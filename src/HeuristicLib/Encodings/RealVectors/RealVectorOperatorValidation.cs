@@ -27,4 +27,13 @@ internal static class RealVectorOperatorValidation
                 throw new ArgumentException("Minimum must not exceed maximum.");
         }
     }
+
+    internal static void Nonnegative(double value, string parameterName)
+    {
+        if (!double.IsFinite(value) || value < 0)
+            throw new ArgumentOutOfRangeException(parameterName, "Value must be finite and nonnegative.");
+    }
+
+    internal static double Interpolate(double lower, double upper, double weight) =>
+        Math.Clamp((1 - weight) * lower + weight * upper, lower, upper);
 }
