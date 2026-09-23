@@ -1,0 +1,46 @@
+using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Operators.Crossovers;
+using HEAL.HeuristicLib.Random;
+
+namespace HEAL.HeuristicLib.Encodings.Permutations;
+
+/// <summary>
+/// Keeps sampled positions from Parent2 and fills the gaps in Parent1 order. Position sampling permits repeats, as in HeuristicLab.
+/// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
+/// </summary>
+public record PositionBasedCrossover : SingleCandidateCrossover<Permutation>
+{
+    public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>
+        Cross(parents.Parent1, parents.Parent2, random);
+
+    public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator random)
+    {
+        if (parent1.Count < 2)
+            return parent1;
+
+        var length = parent1.Count;
+        var attempts = random.NextInt(length);
+        var selected = new bool[length];
+        for (var i = 0; i < attempts; i++)
+            selected[random.NextInt(length)] = true;
+        var used = new bool[length];
+        var result = new int[length];
+        for (var i = 0; i < length; i++)
+        {
+            if (!selected[i])
+                continue;
+            result[i] = parent2[i];
+            used[result[i]] = true;
+        }
+        var next = 0;
+        foreach (var value in parent1)
+        {
+            if (used[value])
+                continue;
+            while (selected[next])
+                next++;
+            result[next++] = value;
+        }
+        return Permutation.FromOwnedArray(result);
+    }
+}
