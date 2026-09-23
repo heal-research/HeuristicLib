@@ -212,4 +212,50 @@ public class RemainingRealOperatorMigrationTests
         for (var i = 0; i < actual.Count; i++)
             actual[i].ShouldBe(expected[i], 1e-12);
     }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void NewConfigurations_RejectEveryInvalidNumericParameter(double value)
+    {
+        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new BlendAlphaCrossover { Alpha = value }));
+        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new BlendAlphaBetaCrossover { Alpha = value }));
+        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new BlendAlphaBetaCrossover { Beta = value }));
+        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new PolynomialAllPositionsMutator { Contiguity = value }));
+        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new PolynomialAllPositionsMutator { MaximumManipulation = value }));
+        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new PolynomialOnePositionMutator { Contiguity = value }));
+        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new PolynomialOnePositionMutator { MaximumManipulation = value }));
+        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new MichalewiczNonUniformAllPositionsMutator(10) { IterationDependency = value }));
+        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new MichalewiczNonUniformOnePositionMutator(10) { IterationDependency = value }));
+    }
+
+    [Fact]
+    public void ExpandedIntervals_AreValidatedBeforeDrawingForAnyCoordinate()
+    {
+        var random = new SequenceRandomNumberGenerator();
+        RealVector lower = [-double.MaxValue];
+        RealVector upper = [double.MaxValue];
+        Should.Throw<ArgumentException>(() => BlendAlphaCrossover.Cross([0, -double.MaxValue], [1, double.MaxValue], random, lower, upper));
+        Should.Throw<ArgumentException>(() => BlendAlphaBetaCrossover.Cross([0, -double.MaxValue], [1, double.MaxValue], random, lower, upper));
+        Should.Throw<ArgumentException>(() => HeuristicCrossover.Cross([0, -double.MaxValue], [1, double.MaxValue], random, lower, upper));
+    }
+
+    [Fact]
+    public void SymmetricBlend_IsParentSymmetricAndFixedCoordinatesStayFixed()
+    {
+        for (var seed = 0; seed < 100; seed++)
+        {
+            RealVector left = [-1, 2, 7];
+            RealVector right = [1, 4, 7];
+            var domain = new BoundedRealVectorSearchSpace(3, new RealVector(-1, 2, 7), new RealVector(1, 4, 7));
+            var result = BlendAlphaCrossover.Cross(left, right, RandomNumberGenerator.Create(seed), domain);
+            result.ShouldBe(BlendAlphaCrossover.Cross(right, left, RandomNumberGenerator.Create(seed), domain));
+            domain.Contains(result).ShouldBeTrue();
+            result[2].ShouldBe(7);
+            PolynomialAllPositionsMutator.Mutate(left, RandomNumberGenerator.Create(seed), domain)[2].ShouldBe(7);
+            MichalewiczNonUniformAllPositionsMutator.Mutate(left, RandomNumberGenerator.Create(seed), domain, 5, 10)[2].ShouldBe(7);
+        }
+    }
 }

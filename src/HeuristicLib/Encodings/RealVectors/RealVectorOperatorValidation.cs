@@ -11,7 +11,7 @@ internal static class RealVectorOperatorValidation
             throw new ArgumentException("Bounds must be finite.");
     }
 
-    private static void Bounds(int length, RealVector minimum, RealVector maximum)
+    internal static void Bounds(int length, RealVector minimum, RealVector maximum)
     {
         if (!Vector.AreBroadcastableTo(length, minimum, maximum))
             throw new ArgumentException("Bounds must each have length 1 or match the candidate length.");

@@ -61,11 +61,11 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
 
                 if (random.NextDouble() < 0.5)
                 {
-                    result[i] = ((parent1[i] + parent2[i]) / 2.0) - (beta * 0.5 * Math.Abs(parent1[i] - parent2[i]));
+                    result[i] = (parent1[i] * 0.5 + parent2[i] * 0.5) - (beta * Math.Abs(parent1[i] * 0.5 - parent2[i] * 0.5));
                 }
                 else
                 {
-                    result[i] = ((parent1[i] + parent2[i]) / 2.0) + (beta * 0.5 * Math.Abs(parent1[i] - parent2[i]));
+                    result[i] = (parent1[i] * 0.5 + parent2[i] * 0.5) + (beta * Math.Abs(parent1[i] * 0.5 - parent2[i] * 0.5));
                 }
             }
             else
