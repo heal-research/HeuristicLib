@@ -4,6 +4,8 @@ using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Operators.Crossovers;
+using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Random;
 
@@ -42,5 +44,88 @@ public class MigratedEncodingOperatorSpecs
         bits.TrueCount().ShouldBe(1);
         order.Count.ShouldBe(5);
         coordinates.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void RankedRealCrossovers_UseExplicitlyOrderedParents()
+    {
+        var space = new BoundedRealVectorSearchSpace(2, -10, 10);
+        var problem = FuncProblem.Create(
+            evaluateFunc: (RealVector candidate) => candidate.Sum(value => value * value),
+            encoding: space,
+            objective: SingleObjective.Minimize);
+        var resolver = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem);
+        RealVector betterParent = [1, 1];
+        RealVector worseParent = [5, 5];
+        var rankedParents = new Parents<RealVector>(betterParent, worseParent);
+        IOperator<Crossover, RealVector>[] choices =
+        [new BlendAlphaCrossover { Alpha = 0.5 }, new BlendAlphaBetaCrossover { Alpha = 0.75, Beta = 0.25 }, new HeuristicCrossover(), new RandomConvexCrossover()];
+
+        foreach (var choice in choices)
+        {
+            var child = resolver.Resolve(choice).Cross([rankedParents], RandomNumberGenerator.Create(42))[0];
+            space.Contains(child).ShouldBeTrue();
+        }
+    }
+
+    [Fact]
+    public void RealMutators_ProduceCandidatesWithinTheBoundSearchSpace()
+    {
+        var space = new BoundedRealVectorSearchSpace(2, -10, 10);
+        var problem = FuncProblem.Create(
+            evaluateFunc: (RealVector candidate) => candidate.Sum(value => value * value),
+            encoding: space,
+            objective: SingleObjective.Minimize);
+        var resolver = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem);
+        IOperator<Mutation, RealVector>[] choices =
+        [
+            new MichalewiczNonUniformOnePositionMutator(maximumIterations: 100) { IterationDependency = 2 },
+            new MichalewiczNonUniformAllPositionsMutator(maximumIterations: 100) { IterationDependency = 2 },
+            new PolynomialOnePositionMutator { Contiguity = 20, MaximumManipulation = 0.5 },
+            new PolynomialAllPositionsMutator { Contiguity = 20, MaximumManipulation = 0.5 }
+        ];
+        foreach (var choice in choices)
+        {
+            var execution = resolver.Resolve(choice);
+            var offspring = execution.Mutate([[1, 1], [5, 5]], RandomNumberGenerator.Create(42));
+            offspring.All(space.Contains).ShouldBeTrue();
+        }
+
+        var atIteration50 = MichalewiczNonUniformOnePositionMutator.Mutate(
+            [1, 1], RandomNumberGenerator.Create(42), space, currentIteration: 50, maximumIterations: 100, iterationDependency: 2);
+        space.Contains(atIteration50).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void PermutationOperators_ComposeThroughTheResolutionScope()
+    {
+        var space = new PermutationSearchSpace(8);
+        var problem = FuncProblem.Create(
+            evaluateFunc: (Permutation candidate) => candidate.Select((value, index) => Math.Abs(value - index)).Sum(),
+            encoding: space,
+            objective: SingleObjective.Minimize);
+        var resolver = ResolutionScope.Create().For<Permutation, PermutationSearchSpace, IProblem<Permutation, PermutationSearchSpace>>(problem);
+        IOperator<Crossover, Permutation>[] crossoverChoices =
+        [new CyclicCrossover(), new CyclicCrossover2(), new PartiallyMatchedCrossover(), new OrderBasedCrossover(), new OrderCrossover2(),
+            new PositionBasedCrossover(), new UniformLikeCrossover(), new CosaCrossover(), new MaximalPreservativeCrossover()];
+        IOperator<Mutation, Permutation>[] mutationChoices =
+        [new ScrambleMutator(), new Swap3Mutator(), new TranslocationMutator(), new TranslocationInversionMutator()];
+        var random = RandomNumberGenerator.Create(42);
+        var parents = new Parents<Permutation>(Permutation.Range(8), Permutation.CreateRandom(8, random));
+
+        foreach (var crossover in crossoverChoices)
+        {
+            var children = resolver.Resolve(crossover).Cross([parents], random);
+            foreach (var mutator in mutationChoices)
+                resolver.Resolve(mutator).Mutate(children, random).All(space.Contains).ShouldBeTrue();
+        }
+    }
+
+    [Fact]
+    public void BinaryCrossover_ConfiguresTheNumberOfCuts()
+    {
+        var crossover = new NPointCrossover { NumberOfPoints = 2 };
+        var child = crossover.CrossParents(new Parents<BoolVector>([false, false, false, false], [true, true, true, true]), RandomNumberGenerator.Create(42));
+        child.Count.ShouldBe(4);
     }
 }
