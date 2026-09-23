@@ -61,6 +61,26 @@ Operators can also be useful outside a complete algorithm. Direct calls are help
 
 A selection executor takes `Select(population, count, random)`. A replacement executor takes `Replace(previousPopulation, offspringPopulation, count, random)`. Both use the objective of their bound problem. Static selector and replacer helpers that take an objective can be called directly with that objective.
 
+### Vector and permutation variation
+
+`SinglePositionBitFlipMutator` flips exactly one bit of a nonempty `BoolVector`. `BitFlipMutator` instead makes an independent probability decision for each bit, so it may flip none or several. Neither preserves fixed cardinality.
+
+For real vectors, `DiscreteCrossover` chooses a parent independently at each coordinate. Its static `Cross(parents, random)` accepts at least two parents of equal length. `LocalCrossover.Cross(parent1, parent2, random)` draws an independent convex weight at each coordinate and keeps the result between the two parental values. Local crossover requires finite parent values.
+
+`UniformOnePositionMutator` in the real vector namespace resamples one coordinate within a `BoundedRealVectorSearchSpace`. Bounds must be finite and ordered and the parent must belong to the space. Bounds may be scalar or have one value per coordinate. Sampling may return the original value. The integer vector namespace has its own `UniformOnePositionMutator`, so qualify the name when importing both namespaces.
+
+```csharp
+using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Random;
+
+var random = RandomNumberGenerator.Create(42);
+var space = new BoundedRealVectorSearchSpace(3, -10, 10);
+var child = LocalCrossover.Cross([-2, 4, 6], [3, 1, -5], random);
+var mutant = UniformOnePositionMutator.Mutate(child, random, space);
+```
+
+`InsertionMutator` moves one permutation element to a sampled final position while keeping the other elements in order. The two sampled positions may coincide. Empty and singleton permutations are returned unchanged. Single position bit mutation and real uniform mutation also return empty candidates unchanged. All these operations preserve their parent objects.
+
 ## Next steps
 
 - [Algorithms](/guide/fundamentals/algorithms) continues the guide and shows how algorithms run operators.
