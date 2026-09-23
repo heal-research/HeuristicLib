@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Operators.Mutators;
@@ -151,5 +152,57 @@ public class RemainingPermutationMigrationTests
                 }
             }
         }
+    }
+
+    [Fact]
+    public void Crossovers_PreserveEverySmallParentPairAndCycleCoordinates()
+    {
+        var parents = EnumeratePermutations([], [0, 1, 2, 3]).ToArray();
+        foreach (var firstParent in parents)
+        {
+            foreach (var secondParent in parents)
+            {
+                foreach (var crossover in crossovers)
+                {
+                    for (var seed = 0; seed < 3; seed++)
+                    {
+                        var child = crossover.CrossParents(new Parents<Permutation>(firstParent, secondParent), RandomNumberGenerator.Create(seed));
+                        child.Order().ShouldBe([0, 1, 2, 3]);
+                        if (crossover is CyclicCrossover or CyclicCrossover2)
+                            for (var i = 0; i < child.Count; i++)
+                                (child[i] == firstParent[i] || child[i] == secondParent[i]).ShouldBeTrue();
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void NewOperators_AreDeterministicAcrossBatchConcurrencyModes()
+    {
+        var parent = Permutation.Range(8);
+        var other = Permutation.Create(1, 3, 5, 7, 6, 4, 2, 0);
+        Parents<Permutation>[] pairs = [new(parent, other), new(other, parent), new(parent, parent)];
+        foreach (var crossover in crossovers)
+        {
+            var parallel = crossover with { Concurrency = ExecutionConcurrency.Concurrent(2) };
+            crossover.Cross(pairs, RandomNumberGenerator.Create(42))
+                .ShouldBe(parallel.Cross(pairs, RandomNumberGenerator.Create(42)));
+        }
+        foreach (var mutator in mutators)
+        {
+            var parallel = mutator with { Concurrency = ExecutionConcurrency.Concurrent(2) };
+            mutator.Mutate([parent, other, parent], RandomNumberGenerator.Create(42))
+                .ShouldBe(parallel.Mutate([parent, other, parent], RandomNumberGenerator.Create(42)));
+        }
+    }
+
+    private static IEnumerable<Permutation> EnumeratePermutations(int[] prefix, int[] remaining)
+    {
+        if (remaining.Length == 0)
+            yield return Permutation.Create(prefix);
+        foreach (var value in remaining)
+            foreach (var permutation in EnumeratePermutations([.. prefix, value], remaining.Where(item => item != value).ToArray()))
+                yield return permutation;
     }
 }

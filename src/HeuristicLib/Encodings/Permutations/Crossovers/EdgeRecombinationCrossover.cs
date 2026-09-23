@@ -11,6 +11,9 @@ public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator random)
     {
+        if (parent1.Count < 2)
+            return parent1;
+
         var length = parent1.Count;
         var result = new int[length];
         var edgeList = new int[length, 4];
@@ -89,7 +92,7 @@ public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
                     }
                 }
 
-                if (currentEdgeCount >= minEdgeCount && (currentEdgeCount != minEdgeCount || random.NextBool()))
+                if (currentEdgeCount >= minEdgeCount && (currentEdgeCount != minEdgeCount || !random.NextBool()))
                 {
                     continue;
                 }
