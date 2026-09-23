@@ -15,6 +15,8 @@ public record RoundedAverageCrossover : SingleCandidateCrossover<IntegerVector, 
 
     public static IntegerVector Cross(IRandomNumberGenerator random, IReadOnlyList<IntegerVector> parents, IntegerVector minimum, IntegerVector maximum)
     {
+        ArgumentOutOfRangeException.ThrowIfZero(parents.Count);
+        IntegerVectorOperatorValidation.Bounds(parents[0].Count, minimum, maximum);
         int length = parents[0].Count, parentsCount = parents.Count;
         var result = new int[length];
         for (int i = 0; i < length; i++)

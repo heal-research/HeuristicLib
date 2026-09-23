@@ -48,4 +48,28 @@ public class NPointCrossoverTests
         var scope = ResolutionScope.Create().For<BoolVector, BoolVectorSearchSpace, IProblem<BoolVector, BoolVectorSearchSpace>>(problem);
         Should.Throw<InvalidOperationException>(() => scope.Resolve(new NPointCrossover { NumberOfPoints = 0 }));
     }
+
+    [Fact]
+    public void Cross_UsesExactlyTheRequestedNumberOfDistinctCutsAcrossSeeds()
+    {
+        for (var length = 1; length <= 12; length++)
+        {
+            var first = new BoolVector(Enumerable.Repeat(false, length));
+            var second = new BoolVector(Enumerable.Repeat(true, length));
+            for (var cuts = 1; cuts <= length; cuts++)
+            {
+                for (var seed = 0; seed < 20; seed++)
+                {
+                    var child = NPointCrossover.Cross(first, second, RandomNumberGenerator.Create(seed), cuts);
+                    var transitions = child[0] ? 1 : 0;
+                    for (var i = 1; i < length; i++)
+                        if (child[i] != child[i - 1])
+                            transitions++;
+                    transitions.ShouldBe(cuts);
+                    var reversed = NPointCrossover.Cross(second, first, RandomNumberGenerator.Create(seed), cuts);
+                    reversed.ShouldBe(new BoolVector(child.Select(bit => !bit)));
+                }
+            }
+        }
+    }
 }

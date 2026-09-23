@@ -26,13 +26,13 @@ public record BitUniformCrossover : SingleCandidateCrossover<BoolVector, BoolVec
         Cross(random, [parents.Parent1, parents.Parent2]);
 
     /// <summary>
-    /// Builds a child whose length is the shortest parent's, taking each element from a uniformly chosen parent.
+    /// Builds a child from equally sized parents, taking each element from a uniformly chosen parent.
     /// </summary>
     public static BoolVector Cross(IRandomNumberGenerator random, IReadOnlyList<BoolVector> parents)
     {
         ArgumentOutOfRangeException.ThrowIfZero(parents.Count);
 
-        var length = parents.Min(parent => parent.Count);
+        var length = parents[0].Count;
         var elements = new bool[length];
         for (var i = 0; i < length; i++)
         {

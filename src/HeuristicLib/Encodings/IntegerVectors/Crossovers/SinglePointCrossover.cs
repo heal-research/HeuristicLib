@@ -14,6 +14,11 @@ public record SinglePointCrossover : SingleCandidateCrossover<IntegerVector, Int
 
     public static IntegerVector Cross(IntegerVector parent1, IntegerVector parent2, IRandomNumberGenerator random, int? crossoverPoint = null)
     {
+        if (crossoverPoint is { } point && (point < 1 || point >= parent1.Count))
+            throw new ArgumentOutOfRangeException(nameof(crossoverPoint), "A cut must lie strictly inside the vector.");
+        if (parent1.Count < 2)
+            return parent1;
+
         var cutPoint = crossoverPoint ?? random.NextInt(1, parent1.Count);
         var offspringValues = new int[parent1.Count];
         for (var i = 0; i < cutPoint; i++)

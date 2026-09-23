@@ -15,6 +15,7 @@ public record DiscreteCrossover : SingleCandidateCrossover<IntegerVector, Intege
 
     public static IntegerVector Cross(IRandomNumberGenerator random, IReadOnlyList<IntegerVector> parents)
     {
+        ArgumentOutOfRangeException.ThrowIfZero(parents.Count);
         var n = parents.Count;
         int length = parents[0].Count;
 

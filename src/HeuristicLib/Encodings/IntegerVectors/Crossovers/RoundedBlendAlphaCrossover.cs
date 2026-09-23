@@ -38,6 +38,9 @@ public record RoundedBlendAlphaCrossover : SingleCandidateCrossover<IntegerVecto
 
     public static IntegerVector Cross(IRandomNumberGenerator random, IReadOnlyList<IntegerVector> parents, IntegerVector minimum, IntegerVector maximum, double alpha)
     {
+        if (parents.Count != 2)
+            throw new ArgumentException("Exactly two parents are required.", nameof(parents));
+        IntegerVectorOperatorValidation.Bounds(parents[0].Count, minimum, maximum);
         var parent1 = parents[0];
         var parent2 = parents[1];
 
@@ -53,7 +56,7 @@ public record RoundedBlendAlphaCrossover : SingleCandidateCrossover<IntegerVecto
             int maxP = Math.Max(p1, p2);
 
             // BLX-α real interval
-            double d = (maxP - minP) * alpha;
+            double d = ((double)maxP - minP) * alpha;
             double minReal = minP - d;
             double maxReal = maxP + d;
 

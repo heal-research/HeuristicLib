@@ -51,6 +51,7 @@ public record RoundedUniformArithmeticCrossover : SingleCandidateCrossover<Integ
 
     public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector parent1, IntegerVector parent2, IntegerVector minimum, IntegerVector maximum, double alpha, double probability)
     {
+        IntegerVectorOperatorValidation.Bounds(parent1.Count, minimum, maximum);
         int length = parent1.Count;
 
         var result = new int[length];

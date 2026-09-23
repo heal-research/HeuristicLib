@@ -15,6 +15,7 @@ public record RoundedLocalCrossover : SingleCandidateCrossover<IntegerVector, In
 
     public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector parent1, IntegerVector parent2, IntegerVector minimum, IntegerVector maximum)
     {
+        IntegerVectorOperatorValidation.Bounds(parent1.Count, minimum, maximum);
         int length = parent1.Count;
         var result = new int[length];
         for (int i = 0; i < length; i++)

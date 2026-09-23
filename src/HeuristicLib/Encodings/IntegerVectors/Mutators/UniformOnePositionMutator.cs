@@ -20,6 +20,8 @@ public record UniformOnePositionMutator
         if (!Vector.AreBroadcastableTo(candidate.Count, minimum, maximum))
             throw new ArgumentException("Minimum and maximum must each have length 1 or match the candidate length.");
 
+        IntegerVectorOperatorValidation.Bounds(candidate.Count, minimum, maximum);
+
         if (candidate.Count == 0)
             return candidate;
 

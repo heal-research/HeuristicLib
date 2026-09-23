@@ -12,7 +12,7 @@ public static class RandomExtensions
                 return low;
 
             var range = (long)high - low + (inclusiveHigh ? 1L : 0L);
-            return low + (int)(random.NextDouble() * range);
+            return (int)(low + (long)(random.NextDouble() * range));
         }
 
         public bool NextBool(double probability = 0.5) => random.NextDouble() < probability;
@@ -136,7 +136,7 @@ public static class RandomExtensions
             var range = (long)high - low + (inclusiveHigh ? 1L : 0L);
             for (var i = 0; i < destination.Length; i++)
             {
-                destination[i] = low + (int)(random.NextDouble() * range);
+                destination[i] = (int)(low + (long)(random.NextDouble() * range));
             }
         }
     }

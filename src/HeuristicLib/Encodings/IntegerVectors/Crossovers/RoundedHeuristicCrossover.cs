@@ -15,6 +15,9 @@ public record RoundedHeuristicCrossover : SingleCandidateCrossover<IntegerVector
 
     public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector betterParent, IntegerVector worseParent, IntegerVector minimum, IntegerVector maximum)
     {
+        IntegerVectorOperatorValidation.Bounds(betterParent.Count, minimum, maximum);
+        if (betterParent.Count == 0)
+            return betterParent;
         int length = betterParent.Count;
         var result = new int[length];
 
@@ -23,7 +26,7 @@ public record RoundedHeuristicCrossover : SingleCandidateCrossover<IntegerVector
 
         for (int i = 0; i < length; i++)
         {
-            double value = betterParent[i] + factor * (betterParent[i] - worseParent[i]);
+            double value = betterParent[i] + factor * ((double)betterParent[i] - worseParent[i]);
             result[i] = RealVector.RoundToIntegerAt(value, minimum, maximum, i);
         }
 

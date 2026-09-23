@@ -52,6 +52,7 @@ public record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerV
 
     public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector betterParent, IntegerVector worseParent, IntegerVector minimum, IntegerVector maximum, double alpha, double beta)
     {
+        IntegerVectorOperatorValidation.Bounds(betterParent.Count, minimum, maximum);
         int length = betterParent.Count;
         var result = new int[length];
 
@@ -60,7 +61,7 @@ public record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerV
             int bp = betterParent[i];
             int wp = worseParent[i];
 
-            double d = Math.Abs(bp - wp);
+            double d = Math.Abs((double)bp - wp);
 
             // Asymmetric BLX-α-β real interval
             double minReal, maxReal;
