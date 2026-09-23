@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Problems.MetaOptimization;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+using UniformOnePositionMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformOnePositionMutator;
 
 namespace HEAL.HeuristicLib.Tests.Scenarios.Problems.MetaOptimization;
 

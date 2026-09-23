@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using UniformOnePositionMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformOnePositionMutator;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Mutators;
 
