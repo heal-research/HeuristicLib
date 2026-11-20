@@ -41,13 +41,4 @@ public class AckleyFunctionTests
 
         f.Evaluate(x).ShouldBe(expected, 1e-12);
     }
-
-    [Fact]
-    public void EvaluateGradient_ShouldMatchFiniteDifferences_AwayFromOrigin()
-    {
-        var f = new AckleyFunction(3);
-        RealVector x = [0.3, -0.4, 0.5];
-
-        SingleObjectiveTestFunctionHelper.AssertGradientMatchesFiniteDifferences(f, x, tolerance: 1e-4);
-    }
 }

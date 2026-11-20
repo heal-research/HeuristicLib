@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Crossovers;
@@ -25,17 +26,24 @@ public sealed class CrossoverParameterSemanticsTests
         new RandomCrossover<int> { Bias = value }.Bias.ShouldBe(value);
     }
 
+    // bias: never for NaN or bias <= 0; first parent when draw < bias for 0 < bias < 1; always for bias >= 1
     [Theory]
-    [InlineData(-0.1, false)]
-    [InlineData(double.NegativeInfinity, false)]
-    [InlineData(double.NaN, false)]
-    [InlineData(1.1, true)]
-    [InlineData(double.PositiveInfinity, true)]
-    public void Bias_UsesNeverAndAlwaysSemantics(double value, bool takesFirstParent)
+    [InlineData(double.NaN, 0.0, false)]
+    [InlineData(double.NegativeInfinity, 0.0, false)]
+    [InlineData(Boundaries.JustBelowZero, 0.0, false)]
+    [InlineData(0.0, 0.0, false)]
+    [InlineData(Boundaries.JustAboveZero, 0.0, true)]
+    [InlineData(0.5, 0.5, false)]
+    [InlineData(0.5, 0.49999999999999994, true)]
+    [InlineData(Boundaries.JustBelowOne, Boundaries.JustBelowOne, false)]
+    [InlineData(1.0, Boundaries.JustBelowOne, true)]
+    [InlineData(Boundaries.JustAboveOne, Boundaries.JustBelowOne, true)]
+    [InlineData(double.PositiveInfinity, Boundaries.JustBelowOne, true)]
+    public void Bias_FollowsItsPartition(double bias, double draw, bool takesFirstParent)
     {
-        var crossover = new RandomCrossover<int> { Bias = value };
+        var crossover = new RandomCrossover<int> { Bias = bias };
 
-        var result = crossover.CrossParents(Parents.From(1, 2), new SequenceRandomNumberGenerator(0.5));
+        var result = crossover.CrossParents(Parents.From(1, 2), new SequenceRandomNumberGenerator(draw));
 
         result.ShouldBe(takesFirstParent ? 1 : 2);
     }

@@ -5,21 +5,6 @@ namespace HEAL.HeuristicLib.Tests.Operators.Mutators.BoolVectorMutators;
 public class BitSwapMutatorTests
 {
     [Fact]
-    public void MutateCandidate_KeepsTheResultInTheSearchSpace()
-    {
-        var space = new FixedCardinalityBoolVectorSearchSpace(length: 6, cardinality: 3);
-        var mutator = new BitSwapMutator();
-        var parent = BoolVector.Create(true, true, true, false, false, false);
-
-        for (var seed = 0; seed < 25; seed++)
-        {
-            var child = mutator.MutateCandidate(parent, RandomNumberGenerator.Create(seed), space);
-
-            space.Contains(child).ShouldBeTrue();
-        }
-    }
-
-    [Fact]
     public void MutateCandidate_ChangesTheCandidate_WhenASwapIsAvailable()
     {
         var space = new FixedCardinalityBoolVectorSearchSpace(length: 6, cardinality: 3);

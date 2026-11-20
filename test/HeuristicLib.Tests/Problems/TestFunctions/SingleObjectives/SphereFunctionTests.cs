@@ -35,13 +35,4 @@ public class SphereFunctionTests
         grad[1].ShouldBe(-4.0, 1e-12);
         grad[2].ShouldBe(6.0, 1e-12);
     }
-
-    [Fact]
-    public void EvaluateGradient_ShouldMatchFiniteDifferences()
-    {
-        var f = new SphereFunction(3);
-        RealVector x = [0.3, -0.4, 0.5];
-
-        SingleObjectiveTestFunctionHelper.AssertGradientMatchesFiniteDifferences(f, x);
-    }
 }

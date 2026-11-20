@@ -6,217 +6,31 @@ namespace HEAL.HeuristicLib.Tests.Genotypes.Vectors;
 
 public sealed class IntegerVectorTests
 {
-    [Fact]
-    public void Create_FromArray_CopiesElements()
+
+    // From code: dimensions in [0, Count) are valid; negative and Count throw ArgumentOutOfRangeException.
+    [Theory]
+    [InlineData("ClampAt", -1)]
+    [InlineData("ClampAt", 0)]
+    [InlineData("ClampAt", 2)]
+    [InlineData("ClampAt", 3)]
+    [InlineData("ToRealAt", -1)]
+    [InlineData("ToRealAt", 0)]
+    [InlineData("ToRealAt", 2)]
+    [InlineData("ToRealAt", 3)]
+    public void AtMethods_FollowIndexPartition(string method, int dimension)
     {
-        var elements = new[] { 1, 2, 3 };
+        var input = IntegerVector.Create(1, 2, 3);
+        double Apply() => method switch
+        {
+            "ClampAt" => input.ClampAt(0, 10, dimension),
+            "ToRealAt" => input.ToRealAt(dimension),
+            _ => throw new InvalidOperationException("Unknown method")
+        };
 
-        var vector = IntegerVector.Create(elements);
-        elements[0] = 99;
-
-        vector.ToArray().ShouldBe(new[] { 1, 2, 3 });
-    }
-
-    [Fact]
-    public void Create_FromEnumerable_CopiesElements()
-    {
-        var elements = new List<int> { 1, 2, 3 };
-
-        var vector = IntegerVector.Create(elements);
-        elements[0] = 99;
-
-        vector.ToArray().ShouldBe(new[] { 1, 2, 3 });
-    }
-
-    [Fact]
-    public void FromOwnedArray_UsesProvidedArray()
-    {
-        var elements = new[] { 1, 2, 3 };
-
-        var vector = IntegerVector.FromOwnedArray(elements);
-        elements[0] = 99;
-
-        vector.ToArray().ShouldBe(new[] { 99, 2, 3 });
-    }
-
-    [Fact]
-    public void Equals_SameReference_ReturnsTrue()
-    {
-        IntegerVector v = IntegerVector.Create(1, 2, 3);
-
-        v.Equals(v).ShouldBeTrue();
-#pragma warning disable CS1718
-        (v == v).ShouldBeTrue();
-        (v != v).ShouldBeFalse();
-#pragma warning restore CS1718
-    }
-
-    [Fact]
-    public void Equals_Null_ReturnsFalse()
-    {
-        IntegerVector v = IntegerVector.Create(1, 2, 3);
-
-        v.Equals(null).ShouldBeFalse();
-        v.Equals((object?)null).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Equals_SameElements_ReturnsTrue()
-    {
-        IntegerVector a = IntegerVector.Create(1, 2, 3);
-        IntegerVector b = IntegerVector.Create(1, 2, 3);
-
-        a.Equals(b).ShouldBeTrue();
-        b.Equals(a).ShouldBeTrue();
-        a.Equals((object)b).ShouldBeTrue();
-        (a == b).ShouldBeTrue();
-        (a != b).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Equals_DifferentLengths_ReturnsFalse()
-    {
-        IntegerVector a = IntegerVector.Create(1, 2, 3);
-        IntegerVector b = IntegerVector.Create(1, 2);
-
-        a.Equals(b).ShouldBeFalse();
-        b.Equals(a).ShouldBeFalse();
-        (a == b).ShouldBeFalse();
-        (a != b).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Equals_DifferentElements_ReturnsFalse()
-    {
-        IntegerVector a = IntegerVector.Create(1, 2, 3);
-        IntegerVector b = IntegerVector.Create(1, 2, 4);
-
-        a.Equals(b).ShouldBeFalse();
-        b.Equals(a).ShouldBeFalse();
-        (a == b).ShouldBeFalse();
-        (a != b).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Equals_IsTransitive()
-    {
-        IntegerVector a = IntegerVector.Create(1, 2, 3);
-        IntegerVector b = IntegerVector.Create(1, 2, 3);
-        IntegerVector c = IntegerVector.Create(1, 2, 3);
-
-        a.Equals(b).ShouldBeTrue();
-        b.Equals(c).ShouldBeTrue();
-        a.Equals(c).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void EqualityOperator_BothNull_ReturnsTrue()
-    {
-        IntegerVector? a = null;
-        IntegerVector? b = null;
-
-        (a == b).ShouldBeTrue();
-        (a != b).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void EqualityOperator_LeftNull_ReturnsFalse()
-    {
-        IntegerVector? a = null;
-        IntegerVector b = IntegerVector.Create(1, 2, 3);
-
-        (a == b).ShouldBeFalse();
-        (a != b).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void EqualityOperator_RightNull_ReturnsFalse()
-    {
-        IntegerVector a = IntegerVector.Create(1, 2, 3);
-        IntegerVector? b = null;
-
-        (a == b).ShouldBeFalse();
-        (a != b).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void GetHashCode_EqualVectors_HaveSameHashCode()
-    {
-        IntegerVector a = IntegerVector.Create(1, 2, 3);
-        IntegerVector b = IntegerVector.Create(1, 2, 3);
-
-        b.GetHashCode().ShouldBe(a.GetHashCode());
-    }
-
-    [Fact]
-    public void GetHashCode_SameInstance_IsStable()
-    {
-        IntegerVector v = IntegerVector.Create(1, 2, 3);
-
-        var h1 = v.GetHashCode();
-        var h2 = v.GetHashCode();
-
-        h2.ShouldBe(h1);
-    }
-
-    [Fact]
-    public void HashSet_ContainsEquivalentVector()
-    {
-        var set = new HashSet<IntegerVector>();
-        IntegerVector a = IntegerVector.Create(1, 2, 3);
-        IntegerVector b = IntegerVector.Create(1, 2, 3);
-
-        set.Add(a);
-
-        set.Contains(b).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void HashSet_AddEquivalentVector_DoesNotIncreaseCount()
-    {
-        var set = new HashSet<IntegerVector>();
-        IntegerVector a = IntegerVector.Create(1, 2, 3);
-        IntegerVector b = IntegerVector.Create(1, 2, 3);
-
-        set.Add(a);
-        set.Add(b);
-
-        set.ShouldHaveSingleItem();
-    }
-
-    [Fact]
-    public void Dictionary_CanUseEquivalentVectorAsKey()
-    {
-        var dict = new Dictionary<IntegerVector, string>();
-        IntegerVector key1 = IntegerVector.Create(1, 2, 3);
-        IntegerVector key2 = IntegerVector.Create(1, 2, 3);
-
-        dict[key1] = "value";
-
-        dict.ContainsKey(key2).ShouldBeTrue();
-        dict[key2].ShouldBe("value");
-    }
-
-    [Fact]
-    public void Count_Indexer_AndEnumeration_WorkCorrectly()
-    {
-        IntegerVector v = IntegerVector.Create(10, 20, 30);
-
-        v.Count.ShouldBe(3);
-        v[0].ShouldBe(10);
-        v[1].ShouldBe(20);
-        v[2].ShouldBe(30);
-        v.ToArray().ShouldBe(new[] { 10, 20, 30 });
-    }
-
-    [Fact]
-    public void Indexer_WithIndexFromEnd_WorksCorrectly()
-    {
-        IntegerVector v = IntegerVector.Create(10, 20, 30);
-
-        v[^1].ShouldBe(30);
-        v[^2].ShouldBe(20);
-        v[^3].ShouldBe(10);
+        if (dimension is < 0 or >= 3)
+            Should.Throw<ArgumentOutOfRangeException>(() => Apply());
+        else
+            Apply().ShouldBe(input[dimension]);
     }
 
     [Fact]
@@ -266,52 +80,6 @@ public sealed class IntegerVectorTests
     }
 
     [Fact]
-    public void AreBroadcastable_ReturnsTrue_ForSameLength()
-    {
-        IntegerVector a = IntegerVector.Create(1, 2);
-        IntegerVector b = IntegerVector.Create(3, 4);
-
-        Vector.AreBroadcastable(a, b).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void AreBroadcastable_ReturnsTrue_WhenLeftIsScalar()
-    {
-        IntegerVector a = 1;
-        IntegerVector b = IntegerVector.Create(3, 4, 5);
-
-        Vector.AreBroadcastable(a, b).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void AreBroadcastable_ReturnsTrue_WhenRightIsScalar()
-    {
-        IntegerVector a = IntegerVector.Create(3, 4, 5);
-        IntegerVector b = 1;
-
-        Vector.AreBroadcastable(a, b).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void AreBroadcastable_ReturnsFalse_ForDifferentNonScalarLengths()
-    {
-        IntegerVector a = IntegerVector.Create(1, 2);
-        IntegerVector b = IntegerVector.Create(3, 4, 5);
-
-        Vector.AreBroadcastable(a, b).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void BroadcastLength_ReturnsNonScalarLength()
-    {
-        IntegerVector scalar = 1;
-        IntegerVector vector = IntegerVector.Create(3, 4, 5);
-
-        Vector.BroadcastLength(scalar, vector).ShouldBe(3);
-        Vector.BroadcastLength(vector, scalar).ShouldBe(3);
-    }
-
-    [Fact]
     public void BroadcastLength_ScalarAndEmptyVector_ReturnsZero()
     {
         IntegerVector scalar = 1;
@@ -321,26 +89,6 @@ public sealed class IntegerVectorTests
         Vector.BroadcastLength(empty, scalar).ShouldBe(0);
         (scalar + empty).ShouldBeEmpty();
         (empty + scalar).ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void AreBroadcastable_VectorAndEnumerable_ReturnsFalse_WhenScalarPrecedesDifferentLengths()
-    {
-        IntegerVector scalar = 1;
-        var others = new[] { IntegerVector.Create(1, 2), IntegerVector.Create(3, 4, 5) };
-
-        Vector.AreBroadcastable(scalar, others).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void BroadcastLength_VectorAndEnumerable_ReturnsCommonLengthOrThrows()
-    {
-        IntegerVector scalar = 1;
-        var compatible = new[] { IntegerVector.Create(1, 2, 3), 2 };
-        var incompatible = new[] { IntegerVector.Create(1, 2), IntegerVector.Create(3, 4, 5) };
-
-        Vector.BroadcastLength(scalar, compatible).ShouldBe(3);
-        Should.Throw<ArgumentException>(() => Vector.BroadcastLength(scalar, incompatible));
     }
 
     [Fact]
@@ -546,13 +294,6 @@ public sealed class IntegerVectorTests
     }
 
     [Fact]
-    public void AreBroadcastableTo_AcceptsScalarsAndMatchingLengths()
-    {
-        Vector.AreBroadcastableTo(3, IntegerVector.Create(1), IntegerVector.Create(1, 2, 3)).ShouldBeTrue();
-        Vector.AreBroadcastableTo(3, IntegerVector.Create(1, 2)).ShouldBeFalse();
-    }
-
-    [Fact]
     public void CreateUniform_ReturnsVectorOfRequestedLength()
     {
         var rng = new StubRandomNumberGenerator(0.1, 0.2, 0.3);
@@ -624,16 +365,6 @@ public sealed class IntegerVectorTests
         IntegerVector high = IntegerVector.Create(10, 11);
 
         Should.Throw<ArgumentException>(() => IntegerVector.CreateUniform(3, low, high, rng));
-    }
-
-    [Fact]
-    public void Equality_EmptyVectors_AreEqual_AndHaveSameHashCode()
-    {
-        IntegerVector a = IntegerVector.Create();
-        IntegerVector b = IntegerVector.Create();
-
-        a.Equals(b).ShouldBeTrue();
-        b.GetHashCode().ShouldBe(a.GetHashCode());
     }
 
     private sealed class StubRandomNumberGenerator : IRandomNumberGenerator

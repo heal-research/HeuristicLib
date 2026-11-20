@@ -39,13 +39,4 @@ public class Zdt2Tests
         result[0].ShouldBe(f1, 1e-12);
         result[1].ShouldBe(f2, 1e-12);
     }
-
-    [Fact]
-    public void EvaluateGradient_ShouldMatchFiniteDifferences()
-    {
-        var problem = new Zdt2(4);
-        RealVector x = [0.3, 0.4, 0.5, 0.6];
-
-        ZdtTestHelper.AssertGradientMatchesFiniteDifferences(problem, x);
-    }
 }

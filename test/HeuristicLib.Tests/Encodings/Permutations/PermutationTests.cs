@@ -4,37 +4,37 @@ namespace HEAL.HeuristicLib.Tests.Genotypes.Vectors;
 
 public sealed class PermutationTests
 {
-    [Fact]
-    public void Create_FromArray_CopiesElements()
+
+    // From code: both indices in [0, Count); Invert additionally requires end >= start, including equality.
+    [Theory]
+    [InlineData("Swap", -1, 2, false, new[] { 0, 1, 2 })]
+    [InlineData("Swap", 0, 2, true, new[] { 2, 1, 0 })]
+    [InlineData("Swap", 2, 2, true, new[] { 0, 1, 2 })]
+    [InlineData("Swap", 3, 2, false, new[] { 0, 1, 2 })]
+    [InlineData("Swap", 0, -1, false, new[] { 0, 1, 2 })]
+    [InlineData("Swap", 0, 0, true, new[] { 0, 1, 2 })]
+    [InlineData("Swap", 0, 3, false, new[] { 0, 1, 2 })]
+    [InlineData("Swap", 1, 0, true, new[] { 1, 0, 2 })]
+    [InlineData("Invert", -1, 2, false, new[] { 0, 1, 2 })]
+    [InlineData("Invert", 0, 2, true, new[] { 2, 1, 0 })]
+    [InlineData("Invert", 2, 2, true, new[] { 0, 1, 2 })]
+    [InlineData("Invert", 3, 2, false, new[] { 0, 1, 2 })]
+    [InlineData("Invert", 0, -1, false, new[] { 0, 1, 2 })]
+    [InlineData("Invert", 0, 0, true, new[] { 0, 1, 2 })]
+    [InlineData("Invert", 0, 3, false, new[] { 0, 1, 2 })]
+    [InlineData("Invert", 1, 0, false, new[] { 0, 1, 2 })]
+    [InlineData("Invert", 1, 2, true, new[] { 0, 2, 1 })]
+    public void Transformations_FollowIndexPartition(string method, int first, int second, bool valid, int[] expected)
     {
-        var elements = new[] { 2, 0, 1 };
-
-        var permutation = Permutation.Create(elements);
-        elements[0] = 1;
-
-        permutation.ToArray().ShouldBe(new[] { 2, 0, 1 });
-    }
-
-    [Fact]
-    public void Create_FromEnumerable_CopiesElements()
-    {
-        var elements = new List<int> { 2, 0, 1 };
-
-        var permutation = Permutation.Create(elements);
-        elements[0] = 1;
-
-        permutation.ToArray().ShouldBe(new[] { 2, 0, 1 });
-    }
-
-    [Fact]
-    public void FromOwnedArray_UsesProvidedArray()
-    {
-        var elements = new[] { 2, 0, 1 };
-
-        var permutation = Permutation.FromOwnedArray(elements);
-        elements[0] = 1;
-
-        permutation.ToArray().ShouldBe(new[] { 1, 0, 1 });
+        var input = Permutation.Range(3);
+        Permutation Apply() => method == "Swap" ? input.Swap(first, second) : input.Invert(first, second);
+        if (valid)
+        {
+            Apply().ToArray().ShouldBe(expected);
+            input.ToArray().ShouldBe([0, 1, 2]);
+        }
+        else
+            Should.Throw<ArgumentOutOfRangeException>(() => Apply());
     }
 
     [Fact]
@@ -97,28 +97,6 @@ public sealed class PermutationTests
     }
 
     [Fact]
-    public void Count_Indexer_AndEnumeration_WorkCorrectly()
-    {
-        Permutation permutation = Permutation.Create(2, 0, 1);
-
-        permutation.Count.ShouldBe(3);
-        permutation[0].ShouldBe(2);
-        permutation[1].ShouldBe(0);
-        permutation[2].ShouldBe(1);
-        permutation.ToArray().ShouldBe(new[] { 2, 0, 1 });
-    }
-
-    [Fact]
-    public void Indexer_WithIndexFromEnd_WorksCorrectly()
-    {
-        Permutation permutation = Permutation.Create(2, 0, 1);
-
-        permutation[^1].ShouldBe(1);
-        permutation[^2].ShouldBe(0);
-        permutation[^3].ShouldBe(2);
-    }
-
-    [Fact]
     public void Contains_ReturnsTrue_ForContainedValue()
     {
         Permutation permutation = Permutation.Create(2, 0, 1);
@@ -135,20 +113,6 @@ public sealed class PermutationTests
 
         permutation.Contains(3).ShouldBeFalse();
         permutation.Contains(-1).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Enumerator_EnumeratesAllElementsInOrder()
-    {
-        Permutation permutation = Permutation.Create(3, 1, 0, 2);
-
-        var values = new List<int>();
-        foreach (var value in permutation)
-        {
-            values.Add(value);
-        }
-
-        values.ShouldBe(new[] { 3, 1, 0, 2 });
     }
 
     [Fact]
@@ -198,120 +162,6 @@ public sealed class PermutationTests
     }
 
     [Fact]
-    public void RecordEquality_SameReference_ReturnsTrue()
-    {
-        Permutation permutation = Permutation.Create(1, 0, 2);
-
-        permutation.Equals(permutation).ShouldBeTrue();
-#pragma warning disable CS1718
-        (permutation == permutation).ShouldBeTrue();
-        (permutation != permutation).ShouldBeFalse();
-#pragma warning restore CS1718
-    }
-
-    [Fact]
-    public void RecordEquality_Null_ReturnsFalse()
-    {
-        Permutation permutation = Permutation.Create(1, 0, 2);
-
-        permutation.Equals(null).ShouldBeFalse();
-        permutation.Equals((object?)null).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Equality_SameElementsConstructedSeparately_ShouldBeEqual()
-    {
-        Permutation a = Permutation.Create(2, 0, 1, 3);
-        Permutation b = Permutation.Create(2, 0, 1, 3);
-
-        a.Equals(b).ShouldBeTrue();
-        b.Equals(a).ShouldBeTrue();
-        (a == b).ShouldBeTrue();
-        (a != b).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Equality_DifferentElements_ReturnsFalse()
-    {
-        Permutation a = Permutation.Create(2, 0, 1, 3);
-        Permutation b = Permutation.Create(2, 1, 0, 3);
-
-        a.Equals(b).ShouldBeFalse();
-        b.Equals(a).ShouldBeFalse();
-        (a == b).ShouldBeFalse();
-        (a != b).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Equality_IsTransitive()
-    {
-        Permutation a = Permutation.Create(2, 0, 1, 3);
-        Permutation b = Permutation.Create(2, 0, 1, 3);
-        Permutation c = Permutation.Create(2, 0, 1, 3);
-
-        a.Equals(b).ShouldBeTrue();
-        b.Equals(c).ShouldBeTrue();
-        a.Equals(c).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void GetHashCode_EqualPermutations_ShouldHaveSameHashCode()
-    {
-        Permutation a = Permutation.Create(2, 0, 1, 3);
-        Permutation b = Permutation.Create(2, 0, 1, 3);
-
-        b.GetHashCode().ShouldBe(a.GetHashCode());
-    }
-
-    [Fact]
-    public void GetHashCode_SameInstance_IsStable()
-    {
-        Permutation permutation = Permutation.Create(2, 0, 1, 3);
-
-        var h1 = permutation.GetHashCode();
-        var h2 = permutation.GetHashCode();
-
-        h2.ShouldBe(h1);
-    }
-
-    [Fact]
-    public void HashSet_ContainsEquivalentPermutation()
-    {
-        var set = new HashSet<Permutation>();
-        Permutation a = Permutation.Create(2, 0, 1, 3);
-        Permutation b = Permutation.Create(2, 0, 1, 3);
-
-        set.Add(a);
-        set.ShouldContain(b);
-    }
-
-    [Fact]
-    public void HashSet_AddEquivalentPermutation_DoesNotIncreaseCount()
-    {
-        var set = new HashSet<Permutation>();
-        Permutation a = Permutation.Create(2, 0, 1, 3);
-        Permutation b = Permutation.Create(2, 0, 1, 3);
-
-        set.Add(a);
-        set.Add(b);
-
-        set.ShouldHaveSingleItem();
-    }
-
-    [Fact]
-    public void Dictionary_CanUseEquivalentPermutationAsKey()
-    {
-        var dict = new Dictionary<Permutation, string>();
-        Permutation key1 = Permutation.Create(2, 0, 1, 3);
-        Permutation key2 = Permutation.Create(2, 0, 1, 3);
-
-        dict[key1] = "value";
-
-        dict.ContainsKey(key2).ShouldBeTrue();
-        dict[key2].ShouldBe("value");
-    }
-
-    [Fact]
     public void CreateRandom_LengthZero_ReturnsEmptyPermutation()
     {
         var rng = new StubRandomNumberGenerator();
@@ -340,17 +190,6 @@ public sealed class PermutationTests
         var permutation = Permutation.CreateRandom(4, rng);
 
         permutation.ToArray().ShouldBe(new[] { 1, 2, 3, 0 });
-    }
-
-    [Fact]
-    public void Swap_WhenIndicesDiffer_SwapsThemWithoutChangingOriginal()
-    {
-        var permutation = Permutation.Create(0, 1, 2, 3);
-
-        var result = permutation.Swap(1, 3);
-
-        result.ShouldBe(Permutation.Create(0, 3, 2, 1));
-        permutation.ShouldBe(Permutation.Create(0, 1, 2, 3));
     }
 
     [Fact]

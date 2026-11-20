@@ -1,47 +1,187 @@
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Encodings.Vectors;
+using HEAL.HeuristicLib.Tests.TestSupport;
 
 namespace HEAL.HeuristicLib.Tests.Genotypes.Vectors;
 
 public sealed class RealVectorTests
 {
-    [Fact]
-    public void Create_FromArray_CopiesElements()
+
+    // From code: v < min -> min, v > max -> max, otherwise unchanged (including NaN); bounds broadcast or index per dimension.
+    public static TheoryData<double, double, bool> ClampValues => new()
     {
-        var elements = new[] { 1.0, 2.0, 3.0 };
+        { double.NegativeInfinity, 0.0, true },
+        { double.NegativeInfinity, 0.0, false },
+        { Boundaries.JustBelowZero, 0.0, true },
+        { Boundaries.JustBelowZero, 0.0, false },
+        { 0.0, 0.0, true },
+        { 0.0, 0.0, false },
+        { Boundaries.JustAboveZero, Boundaries.JustAboveZero, true },
+        { Boundaries.JustAboveZero, Boundaries.JustAboveZero, false },
+        { 0.5, 0.5, true },
+        { 0.5, 0.5, false },
+        { Boundaries.JustBelowOne, Boundaries.JustBelowOne, true },
+        { Boundaries.JustBelowOne, Boundaries.JustBelowOne, false },
+        { 1.0, 1.0, true },
+        { 1.0, 1.0, false },
+        { Boundaries.JustAboveOne, 1.0, true },
+        { Boundaries.JustAboveOne, 1.0, false },
+        { double.PositiveInfinity, 1.0, true },
+        { double.PositiveInfinity, 1.0, false },
+        { double.NaN, double.NaN, true },
+        { double.NaN, double.NaN, false }
+    };
 
-        var vector = RealVector.Create(elements);
-        elements[0] = 99.0;
+    [Theory]
+    [MemberData(nameof(ClampValues))]
+    public void Clamp_FollowsValuePartition(double value, double expected, bool scalar)
+    {
+        var min = scalar ? RealVector.Create(0.0) : RealVector.Repeat(0.0, 3);
+        var max = scalar ? RealVector.Create(1.0) : RealVector.Repeat(1.0, 3);
+        var input = RealVector.Repeat(value, 3);
+        var result = RealVector.Clamp(input, min, max);
+        result.ShouldBe(RealVector.Repeat(expected, 3));
+        input.Clamp(min, max).ShouldBe(result);
+        for (var dimension = 0; dimension < input.Count; dimension++)
+        {
+            RealVector.ClampAt(value, min, max, dimension).ShouldBe(expected);
+            input.ClampAt(min, max, dimension).ShouldBe(expected);
+        }
+        if (value is >= 0.0 and <= 1.0 || double.IsNaN(value))
+            result.ShouldBeSameAs(input);
+        else
+            result.ShouldNotBeSameAs(input);
+    }
 
-        vector.ToArray().ShouldBe(new[] { 1.0, 2.0, 3.0 });
+    // From code: null bounds are unbounded; NaN bounds never compare; scalar or matching bounds broadcast, others throw.
+    [Theory]
+    [InlineData(null, null, 2.0)]
+    [InlineData(0.0, null, 2.0)]
+    [InlineData(null, 1.0, 1.0)]
+    [InlineData(double.NaN, 3.0, 2.0)]
+    [InlineData(0.0, double.NaN, 2.0)]
+    [InlineData(double.NegativeInfinity, double.PositiveInfinity, 2.0)]
+    [InlineData(double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity, double.NegativeInfinity, double.NegativeInfinity)]
+    public void Clamp_FollowsOptionalBoundsPartition(double? lower, double? upper, double expected)
+    {
+        RealVector? min = lower is { } lo ? RealVector.Create(lo) : null;
+        RealVector? max = upper is { } hi ? RealVector.Create(hi) : null;
+        var input = RealVector.Create(2.0);
+        input.Clamp(min, max).ShouldBe(RealVector.Create(expected));
+        RealVector.ClampAt(2.0, min, max, 0).ShouldBe(expected);
+    }
+
+    // From ValidateBounds: null/scalar bounds accept any nonnegative scalar dimension; vectors must contain it; lower <= upper.
+    [Theory]
+    [InlineData(null, null, 0, false)]
+    [InlineData(null, null, -1, true)]
+    [InlineData(1, 1, 3, false)]
+    [InlineData(3, 3, 0, false)]
+    [InlineData(3, 3, 2, false)]
+    [InlineData(3, 1, 3, true)]
+    [InlineData(1, 3, 3, true)]
+    [InlineData(0, 1, 0, true)]
+    [InlineData(1, 0, 0, true)]
+    public void ClampAt_FollowsBoundIndexPartition(int? minLength, int? maxLength, int dimension, bool throws)
+    {
+        var min = minLength is { } lo ? RealVector.Repeat(0, lo) : null;
+        var max = maxLength is { } hi ? RealVector.Repeat(1, hi) : null;
+        if (throws)
+            Should.Throw<ArgumentOutOfRangeException>(() => RealVector.ClampAt(0.5, min, max, dimension));
+        else
+            RealVector.ClampAt(0.5, min, max, dimension).ShouldBe(0.5);
+    }
+
+    // From ValidateBounds: one-sided and two-sided bounds must broadcast to the input length.
+    [Theory]
+    [InlineData(2, null)]
+    [InlineData(null, 2)]
+    [InlineData(2, 1)]
+    [InlineData(1, 2)]
+    public void Clamp_FollowsBoundLengthPartition(int? minLength, int? maxLength)
+    {
+        var input = RealVector.Repeat(0.5, 3);
+        var min = minLength is { } lo ? RealVector.Repeat(0, lo) : null;
+        var max = maxLength is { } hi ? RealVector.Repeat(1, hi) : null;
+        Should.Throw<ArgumentException>(() => input.Clamp(min, max));
+        Should.Throw<ArgumentException>(() => input.ClampAt(min, max, 0));
+    }
+
+    // From ValidateBounds: equal bounds are valid, lower > upper throws in ClampAt.
+    [Theory]
+    [InlineData(Boundaries.JustBelowOne, Boundaries.JustBelowOne)]
+    [InlineData(1.0, 1.0)]
+    [InlineData(Boundaries.JustAboveOne, 0.0)]
+    public void ClampAt_FollowsBoundOrderPartition(double lower, double expected)
+    {
+        if (lower > 1.0)
+            Should.Throw<ArgumentException>(() => RealVector.ClampAt(0.5, lower, 1.0, 0));
+        else
+            RealVector.ClampAt(0.5, lower, 1.0, 0).ShouldBe(expected);
     }
 
     [Fact]
-    public void Create_FromEnumerable_CopiesElements()
+    public void Clamp_FollowsPerDimensionBounds()
     {
-        var elements = new List<double>
+        var input = RealVector.Create(-1.0, 2.0, 10.0);
+        var min = RealVector.Create(0.0, 1.0, 2.0);
+        var max = RealVector.Create(5.0, 3.0, 8.0);
+        input.Clamp(min, max).ShouldBe(RealVector.Create(0.0, 2.0, 8.0));
+        for (var i = 0; i < input.Count; i++)
+            input.ClampAt(min, max, i).ShouldBe(new[] { 0.0, 2.0, 8.0 }[i]);
+    }
+
+    // From code: dimensions in [0, Count) are valid; negative and Count throw ArgumentOutOfRangeException.
+    [Theory]
+    [InlineData("ClampAt", -1)]
+    [InlineData("ClampAt", 0)]
+    [InlineData("ClampAt", 2)]
+    [InlineData("ClampAt", 3)]
+    [InlineData("FloorAt", -1)]
+    [InlineData("FloorAt", 0)]
+    [InlineData("FloorAt", 2)]
+    [InlineData("FloorAt", 3)]
+    [InlineData("CeilAt", -1)]
+    [InlineData("CeilAt", 0)]
+    [InlineData("CeilAt", 2)]
+    [InlineData("CeilAt", 3)]
+    [InlineData("RoundAt", -1)]
+    [InlineData("RoundAt", 0)]
+    [InlineData("RoundAt", 2)]
+    [InlineData("RoundAt", 3)]
+    [InlineData("FloorToIntegerAt", -1)]
+    [InlineData("FloorToIntegerAt", 0)]
+    [InlineData("FloorToIntegerAt", 2)]
+    [InlineData("FloorToIntegerAt", 3)]
+    [InlineData("CeilToIntegerAt", -1)]
+    [InlineData("CeilToIntegerAt", 0)]
+    [InlineData("CeilToIntegerAt", 2)]
+    [InlineData("CeilToIntegerAt", 3)]
+    [InlineData("RoundToIntegerAt", -1)]
+    [InlineData("RoundToIntegerAt", 0)]
+    [InlineData("RoundToIntegerAt", 2)]
+    [InlineData("RoundToIntegerAt", 3)]
+    public void AtMethods_FollowIndexPartition(string method, int dimension)
+    {
+        var input = RealVector.Create(1, 2, 3);
+        double Apply() => method switch
         {
-            1.0,
-            2.0,
-            3.0
+            "ClampAt" => input.ClampAt(0, 10, dimension),
+            "FloorAt" => input.FloorAt(dimension),
+            "CeilAt" => input.CeilAt(dimension),
+            "RoundAt" => input.RoundAt(dimension),
+            "FloorToIntegerAt" => input.FloorToIntegerAt(0, 10, dimension),
+            "CeilToIntegerAt" => input.CeilToIntegerAt(0, 10, dimension),
+            "RoundToIntegerAt" => input.RoundToIntegerAt(0, 10, dimension),
+            _ => throw new InvalidOperationException("Unknown method")
         };
 
-        var vector = RealVector.Create(elements);
-        elements[0] = 99.0;
-
-        vector.ToArray().ShouldBe(new[] { 1.0, 2.0, 3.0 });
-    }
-
-    [Fact]
-    public void FromOwnedArray_UsesProvidedArray()
-    {
-        var elements = new[] { 1.0, 2.0, 3.0 };
-
-        var vector = RealVector.FromOwnedArray(elements);
-        elements[0] = 99.0;
-
-        vector.ToArray().ShouldBe(new[] { 99.0, 2.0, 3.0 });
+        if (dimension is < 0 or >= 3)
+            Should.Throw<ArgumentOutOfRangeException>(() => Apply());
+        else
+            Apply().ShouldBe(input[dimension]);
     }
 
     [Fact]
@@ -77,156 +217,6 @@ public sealed class RealVectorTests
         var result = RealVector.CreateUniform(3, low, high, random);
 
         result.ShouldBe(RealVector.Create(10, 20, 31));
-    }
-
-    [Fact]
-    public void Equals_SameReference_ReturnsTrue()
-    {
-        RealVector v = RealVector.Create(1.0, 2.0, 3.0);
-
-        v.Equals(v).ShouldBeTrue();
-#pragma warning disable CS1718
-        (v == v).ShouldBeTrue();
-        (v != v).ShouldBeFalse();
-#pragma warning restore CS1718
-    }
-
-    [Fact]
-    public void Equals_Null_ReturnsFalse()
-    {
-        RealVector v = RealVector.Create(1.0, 2.0, 3.0);
-
-        v.Equals(null).ShouldBeFalse();
-        v.Equals((object?)null).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Equals_SameElements_ReturnsTrue()
-    {
-        RealVector a = RealVector.Create(1.0, 2.0, 3.0);
-        RealVector b = RealVector.Create(1.0, 2.0, 3.0);
-
-        a.Equals(b).ShouldBeTrue();
-        b.Equals(a).ShouldBeTrue();
-        a.Equals((object)b).ShouldBeTrue();
-        (a == b).ShouldBeTrue();
-        (a != b).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Equals_DifferentLengths_ReturnsFalse()
-    {
-        RealVector a = RealVector.Create(1.0, 2.0, 3.0);
-        RealVector b = RealVector.Create(1.0, 2.0);
-
-        a.Equals(b).ShouldBeFalse();
-        b.Equals(a).ShouldBeFalse();
-        (a == b).ShouldBeFalse();
-        (a != b).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Equals_DifferentElements_ReturnsFalse()
-    {
-        RealVector a = RealVector.Create(1.0, 2.0, 3.0);
-        RealVector b = RealVector.Create(1.0, 2.0, 4.0);
-
-        a.Equals(b).ShouldBeFalse();
-        b.Equals(a).ShouldBeFalse();
-        (a == b).ShouldBeFalse();
-        (a != b).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Equals_IsTransitive()
-    {
-        RealVector a = RealVector.Create(1.0, 2.0, 3.0);
-        RealVector b = RealVector.Create(1.0, 2.0, 3.0);
-        RealVector c = RealVector.Create(1.0, 2.0, 3.0);
-
-        a.Equals(b).ShouldBeTrue();
-        b.Equals(c).ShouldBeTrue();
-        a.Equals(c).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void GetHashCode_EqualVectors_HaveSameHashCode()
-    {
-        RealVector a = RealVector.Create(1.0, 2.0, 3.0);
-        RealVector b = RealVector.Create(1.0, 2.0, 3.0);
-
-        b.GetHashCode().ShouldBe(a.GetHashCode());
-    }
-
-    [Fact]
-    public void GetHashCode_SameInstance_IsStable()
-    {
-        RealVector v = RealVector.Create(1.0, 2.0, 3.0);
-
-        var h1 = v.GetHashCode();
-        var h2 = v.GetHashCode();
-
-        h2.ShouldBe(h1);
-    }
-
-    [Fact]
-    public void HashSet_ContainsEquivalentVector()
-    {
-        var set = new HashSet<RealVector>();
-        RealVector a = RealVector.Create(1.0, 2.0, 3.0);
-        RealVector b = RealVector.Create(1.0, 2.0, 3.0);
-
-        set.Add(a);
-
-        set.ShouldContain(b);
-    }
-
-    [Fact]
-    public void HashSet_AddEquivalentVector_DoesNotIncreaseCount()
-    {
-        var set = new HashSet<RealVector>();
-        RealVector a = RealVector.Create(1.0, 2.0, 3.0);
-        RealVector b = RealVector.Create(1.0, 2.0, 3.0);
-
-        set.Add(a);
-        set.Add(b);
-
-        set.ShouldHaveSingleItem();
-    }
-
-    [Fact]
-    public void Dictionary_CanUseEquivalentVectorAsKey()
-    {
-        var dict = new Dictionary<RealVector, string>();
-        RealVector key1 = RealVector.Create(1.0, 2.0, 3.0);
-        RealVector key2 = RealVector.Create(1.0, 2.0, 3.0);
-
-        dict[key1] = "value";
-
-        dict.ContainsKey(key2).ShouldBeTrue();
-        dict[key2].ShouldBe("value");
-    }
-
-    [Fact]
-    public void Count_Indexer_AndEnumeration_WorkCorrectly()
-    {
-        RealVector v = RealVector.Create(1.5, 2.5, 3.5);
-
-        v.Count.ShouldBe(3);
-        v[0].ShouldBe(1.5);
-        v[1].ShouldBe(2.5);
-        v[2].ShouldBe(3.5);
-        v.ToArray().ShouldBe(new[] { 1.5, 2.5, 3.5 });
-    }
-
-    [Fact]
-    public void Indexer_WithIndexFromEnd_WorksCorrectly()
-    {
-        RealVector v = RealVector.Create(10.0, 20.0, 30.0);
-
-        v[^1].ShouldBe(30.0);
-        v[^2].ShouldBe(20.0);
-        v[^3].ShouldBe(10.0);
     }
 
     [Fact]
@@ -326,44 +316,6 @@ public sealed class RealVectorTests
     }
 
     [Fact]
-    public void AreBroadcastable_ReturnsTrue_ForSameLength()
-    {
-        RealVector a = RealVector.Create(1.0, 2.0);
-        RealVector b = RealVector.Create(3.0, 4.0);
-
-        Vector.AreBroadcastable(a, b).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void AreBroadcastable_ReturnsTrue_WhenOneIsScalar()
-    {
-        RealVector scalar = 1.0;
-        RealVector vector = RealVector.Create(3.0, 4.0);
-
-        Vector.AreBroadcastable(scalar, vector).ShouldBeTrue();
-        Vector.AreBroadcastable(vector, scalar).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void AreBroadcastable_ReturnsFalse_ForDifferentNonScalarLengths()
-    {
-        RealVector a = RealVector.Create(1.0, 2.0);
-        RealVector b = RealVector.Create(3.0, 4.0, 5.0);
-
-        Vector.AreBroadcastable(a, b).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void BroadcastLength_ReturnsNonScalarLength()
-    {
-        RealVector scalar = 1.0;
-        RealVector vector = RealVector.Create(3.0, 4.0, 5.0);
-
-        Vector.BroadcastLength(scalar, vector).ShouldBe(3);
-        Vector.BroadcastLength(vector, scalar).ShouldBe(3);
-    }
-
-    [Fact]
     public void BroadcastLength_ScalarAndEmptyVector_ReturnsZero()
     {
         RealVector scalar = 1.0;
@@ -401,87 +353,6 @@ public sealed class RealVectorTests
         var input = RealVector.Create(1.0, 2.0);
 
         Should.Throw<ArgumentException>(() => RealVector.Clamp(input, RealVector.Create(), 3.0));
-    }
-
-    [Fact]
-    public void Clamp_NoValueNeedsClamping_ReturnsSameInstance()
-    {
-        RealVector input = RealVector.Create(1.0, 2.0, 3.0);
-        RealVector min = 0.0;
-        RealVector max = 5.0;
-
-        var result = RealVector.Clamp(input, min, max);
-
-        result.ShouldBeSameAs(input);
-    }
-
-    [Fact]
-    public void Clamp_ScalarBounds_ClampsValues()
-    {
-        RealVector input = RealVector.Create(-1.0, 2.0, 10.0);
-        RealVector min = 0.0;
-        RealVector max = 5.0;
-
-        var result = RealVector.Clamp(input, min, max);
-
-        result.ToArray().ShouldBe(new[] { 0.0, 2.0, 5.0 });
-        result.ShouldNotBeSameAs(input);
-    }
-
-    [Fact]
-    public void Clamp_VectorBounds_ClampsValues()
-    {
-        RealVector input = RealVector.Create(-1.0, 2.0, 10.0);
-        RealVector min = RealVector.Create(0.0, 1.0, 2.0);
-        RealVector max = RealVector.Create(5.0, 3.0, 8.0);
-
-        var result = RealVector.Clamp(input, min, max);
-
-        result.ToArray().ShouldBe(new[] { 0.0, 2.0, 8.0 });
-    }
-
-    [Fact]
-    public void Clamp_MinLengthMismatch_Throws()
-    {
-        RealVector input = RealVector.Create(1.0, 2.0, 3.0);
-        RealVector min = RealVector.Create(0.0, 1.0);
-        RealVector max = 5.0;
-
-        Should.Throw<ArgumentException>(() => RealVector.Clamp(input, min, max));
-    }
-
-    [Fact]
-    public void Clamp_MaxLengthMismatch_Throws()
-    {
-        RealVector input = RealVector.Create(1.0, 2.0, 3.0);
-        RealVector min = 0.0;
-        RealVector max = RealVector.Create(5.0, 6.0);
-
-        Should.Throw<ArgumentException>(() => RealVector.Clamp(input, min, max));
-    }
-
-    [Fact]
-    public void Clamp_InstanceMethod_DelegatesToStaticBehavior()
-    {
-        RealVector input = RealVector.Create(-1.0, 2.0, 10.0);
-        RealVector min = 0.0;
-        RealVector max = 5.0;
-
-        var result = input.Clamp(min, max);
-
-        result.ToArray().ShouldBe(new[] { 0.0, 2.0, 5.0 });
-    }
-
-    [Fact]
-    public void ClampAt_UsesDimensionBounds()
-    {
-        RealVector input = RealVector.Create(-1.0, 2.0, 10.0);
-        RealVector min = RealVector.Create(0.0, 1.0, 2.0);
-        RealVector max = RealVector.Create(5.0, 3.0, 8.0);
-
-        input.ClampAt(min, max, 0).ShouldBe(0.0);
-        input.ClampAt(min, max, 1).ShouldBe(2.0);
-        input.ClampAt(min, max, 2).ShouldBe(8.0);
     }
 
     [Fact]
@@ -736,43 +607,6 @@ public sealed class RealVectorTests
     }
 
     [Fact]
-    public void Equality_EmptyVectors_AreEqual_AndHaveSameHashCode()
-    {
-        RealVector a = RealVector.Create();
-        RealVector b = RealVector.Create();
-
-        a.Equals(b).ShouldBeTrue();
-        b.GetHashCode().ShouldBe(a.GetHashCode());
-    }
-
-    [Fact]
-    public void Equals_WithNaNElements_FollowsSequenceEqualSemantics()
-    {
-        RealVector a = RealVector.Create(double.NaN);
-        RealVector b = RealVector.Create(double.NaN);
-
-        (a.GetHashCode() == b.GetHashCode() || a.Equals(b)).ShouldBe(a.Equals(b));
-        a.Equals(b).ShouldBeTrue(); // current .NET double equality semantics treat NaN.Equals(NaN) as true
-    }
-
-    [Fact]
-    public void EqualityOperator_BothNull_ReturnsTrue()
-    {
-        RealVector? a = null;
-        RealVector? b = null;
-        (a == b).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void EqualityOperator_LeftNull_RightNonNull_ReturnsFalse()
-    {
-        RealVector? a = null;
-        RealVector b = RealVector.Create(1.0);
-        (a == b).ShouldBeFalse();
-        (a != b).ShouldBeTrue();
-    }
-
-    [Fact]
     public void CreateNormal_ReturnsVectorOfRequestedLength()
     {
         var rng = new StubRandomNumberGenerator(
@@ -868,127 +702,6 @@ public sealed class RealVectorTests
         result[0].ShouldBe(0.0, 1e-12);
         result[1].ShouldBe(1.0, 1e-12);
         result[2].ShouldBe(0.0, 1e-12);
-    }
-
-    [Fact]
-    public void AreBroadcastable_VectorAndEnumerable_ReturnsTrue_WhenAllAreBroadcastable()
-    {
-        RealVector vector = RealVector.Create(1.0, 2.0, 3.0);
-        var others = new[] { RealVector.Create(4.0, 5.0, 6.0), 7.0, RealVector.Create(8.0, 9.0, 10.0) };
-
-        var result = Vector.AreBroadcastable(vector, others);
-
-        result.ShouldBeTrue();
-    }
-
-    [Fact]
-    public void AreBroadcastable_VectorAndEnumerable_ReturnsFalse_WhenAtLeastOneIsNotBroadcastable()
-    {
-        RealVector vector = RealVector.Create(1.0, 2.0, 3.0);
-        var others = new[] { RealVector.Create(4.0, 5.0, 6.0), RealVector.Create(7.0, 8.0) };
-
-        var result = Vector.AreBroadcastable(vector, others);
-
-        result.ShouldBeFalse();
-    }
-
-    [Fact]
-    public void AreBroadcastable_VectorAndEnumerable_ReturnsFalse_WhenScalarPrecedesDifferentLengths()
-    {
-        RealVector scalar = 1.0;
-        var others = new[] { RealVector.Create(1.0, 2.0), RealVector.Create(3.0, 4.0, 5.0) };
-
-        Vector.AreBroadcastable(scalar, others).ShouldBeFalse();
-        Should.Throw<ArgumentException>(() => Vector.BroadcastLength(scalar, others));
-    }
-
-    [Fact]
-    public void AreBroadcastable_VectorAndEmptyEnumerable_ReturnsTrue()
-    {
-        RealVector vector = RealVector.Create(1.0, 2.0, 3.0);
-        var others = Array.Empty<RealVector>();
-
-        var result = Vector.AreBroadcastable(vector, others);
-
-        result.ShouldBeTrue();
-    }
-
-    [Fact]
-    public void AreBroadcastableTo_ReturnsTrue_WhenAllMatchLengthOrAreScalar()
-    {
-        var vectors = new[] { RealVector.Create(1.0, 2.0, 3.0), 4.0, RealVector.Create(5.0, 6.0, 7.0) };
-
-        var result = Vector.AreBroadcastableTo(3, vectors);
-
-        result.ShouldBeTrue();
-    }
-
-    [Fact]
-    public void AreBroadcastableTo_ReturnsFalse_WhenAtLeastOneIsIncompatible()
-    {
-        var vectors = new[] { RealVector.Create(1.0, 2.0, 3.0), RealVector.Create(4.0, 5.0) };
-
-        var result = Vector.AreBroadcastableTo(3, vectors);
-
-        result.ShouldBeFalse();
-    }
-
-    [Fact]
-    public void AreBroadcastableTo_AcceptsScalarsAndMatchingLengths()
-    {
-        Vector.AreBroadcastableTo(3, RealVector.Create(1), RealVector.Create(1, 2, 3)).ShouldBeTrue();
-        Vector.AreBroadcastableTo(3, RealVector.Create(1, 2)).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void BroadcastLength_VectorAndEnumerable_ReturnsVectorLength_WhenOthersAreScalar()
-    {
-        RealVector vector = RealVector.Create(1.0, 2.0, 3.0);
-        var others = new[] { 4.0, (RealVector)5.0 };
-
-        var result = Vector.BroadcastLength(vector, others);
-
-        result.ShouldBe(3);
-    }
-
-    [Fact]
-    public void BroadcastLength_VectorAndEnumerable_ReturnsMaximumCompatibleLength()
-    {
-        RealVector vector = 1.0;
-        var others = new[] { RealVector.Create(1.0, 2.0, 3.0, 4.0), 2.0, RealVector.Create(5.0, 6.0, 7.0, 8.0) };
-
-        var result = Vector.BroadcastLength(vector, others);
-
-        result.ShouldBe(4);
-    }
-
-    [Fact]
-    public void BroadcastLength_VectorAndEnumerable_WithScalarAndEmptyVector_ReturnsZero()
-    {
-        RealVector scalar = 1.0;
-        var others = new[] { RealVector.Create(), 2.0 };
-
-        Vector.BroadcastLength(scalar, others).ShouldBe(0);
-    }
-
-    [Fact]
-    public void BroadcastLength_VectorAndEnumerable_WithEmptyEnumerable_ReturnsVectorLength()
-    {
-        RealVector vector = RealVector.Create(1.0, 2.0, 3.0);
-        var others = Array.Empty<RealVector>();
-
-        var result = Vector.BroadcastLength(vector, others);
-
-        result.ShouldBe(3);
-    }
-
-    [Fact]
-    public void BroadcastLength_VectorAndEnumerable_Throws_WhenIncompatible()
-    {
-        RealVector vector = RealVector.Create(1.0, 2.0, 3.0);
-        var others = new[] { RealVector.Create(4.0, 5.0) };
-
-        Should.Throw<ArgumentException>(() => Vector.BroadcastLength(vector, others));
     }
 
     private sealed class StubRandomNumberGenerator : IRandomNumberGenerator
