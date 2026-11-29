@@ -12,52 +12,6 @@ namespace HEAL.HeuristicLib.Tests.Operators.Mutators;
 public class MutatorConfigurationEqualityTests
 {
     [Fact]
-    public void PipelineMutator_WithEqualChildMutators_IsEqual()
-    {
-        var left = PipelineMutator.Create(new AddOffsetMutator(1), new AddOffsetMutator(2));
-        var right = PipelineMutator.Create(new AddOffsetMutator(1), new AddOffsetMutator(2));
-
-        left.ShouldBe(right);
-        left.GetHashCode().ShouldBe(right.GetHashCode());
-    }
-
-    [Fact]
-    public void PipelineMutator_WithDifferentChildMutators_IsNotEqual()
-    {
-        var left = PipelineMutator.Create(new AddOffsetMutator(1), new AddOffsetMutator(2));
-        var right = PipelineMutator.Create(new AddOffsetMutator(1), new AddOffsetMutator(3));
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
-    public void PipelineMutator_WithReorderedChildMutators_IsNotEqual()
-    {
-        var left = PipelineMutator.Create(new AddOffsetMutator(1), new AddOffsetMutator(2));
-        var right = PipelineMutator.Create(new AddOffsetMutator(2), new AddOffsetMutator(1));
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
-    public void PipelineMutator_WithDifferentChildCount_IsNotEqual()
-    {
-        var left = PipelineMutator.Create(new AddOffsetMutator(1), new AddOffsetMutator(2));
-        var right = PipelineMutator.Create(new AddOffsetMutator(1));
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
-    public void ChoosePerItemMutation_WithDifferentChildMutators_IsNotEqual()
-    {
-        var left = ChoosePerItem.Create([new AddOffsetMutator(1)], [1.0]);
-        var right = ChoosePerItem.Create([new AddOffsetMutator(2)], [1.0]);
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
     public void ChoosePerItemMutation_WithDifferentWeights_IsNotEqual()
     {
         var children = new IOperator<Mutation, int>[]

@@ -259,6 +259,11 @@ If the developer wants the "no `IEnumerable` in records" rule enforced rather th
 
 **Phase 1 estimate:** about 300 cases and 3,600 lines become about 130 cases and 1,400 lines. The mutation score of the targeted files must not fall.
 
+The first part of step 1.4 replaces 14 facts for mutation, refinement, interception and termination with six theory
+rows. The theory checks snapshotting and ordered child equality. The same Stryker 5.1.0 run found both sets killed
+the same two mutants. The full suite killed 12 of the 14 tested mutants, with no timeouts or runtime errors.
+The report is in the core test project's ignored `StrykerOutput/2026-11-29.23-57-26` directory.
+
 ### Phase 2: operator and algorithm parameter compression
 
 #### Step 2.1: inventory documented parameter semantics

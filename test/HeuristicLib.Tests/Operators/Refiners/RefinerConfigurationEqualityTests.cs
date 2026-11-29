@@ -8,52 +8,6 @@ namespace HEAL.HeuristicLib.Tests.Operators.Refiners;
 public class RefinerConfigurationEqualityTests
 {
     [Fact]
-    public void PipelineRefiner_WithEqualChildRefiners_IsEqual()
-    {
-        var left = PipelineRefiner.Create(new AddOffsetRefiner(1), new AddOffsetRefiner(2));
-        var right = PipelineRefiner.Create(new AddOffsetRefiner(1), new AddOffsetRefiner(2));
-
-        left.ShouldBe(right);
-        left.GetHashCode().ShouldBe(right.GetHashCode());
-    }
-
-    [Fact]
-    public void PipelineRefiner_WithDifferentChildRefiners_IsNotEqual()
-    {
-        var left = PipelineRefiner.Create(new AddOffsetRefiner(1), new AddOffsetRefiner(2));
-        var right = PipelineRefiner.Create(new AddOffsetRefiner(1), new AddOffsetRefiner(3));
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
-    public void PipelineRefiner_WithReorderedChildRefiners_IsNotEqual()
-    {
-        var left = PipelineRefiner.Create(new AddOffsetRefiner(1), new AddOffsetRefiner(2));
-        var right = PipelineRefiner.Create(new AddOffsetRefiner(2), new AddOffsetRefiner(1));
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
-    public void PipelineRefiner_WithDifferentChildCount_IsNotEqual()
-    {
-        var left = PipelineRefiner.Create(new AddOffsetRefiner(1), new AddOffsetRefiner(2));
-        var right = PipelineRefiner.Create(new AddOffsetRefiner(1));
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
-    public void ChoosePerItemRefinement_WithDifferentChildRefiners_IsNotEqual()
-    {
-        var left = ChoosePerItem.Create([new AddOffsetRefiner(1)], [1.0]);
-        var right = ChoosePerItem.Create([new AddOffsetRefiner(2)], [1.0]);
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
     public void ChoosePerItemRefinement_WithDifferentWeights_IsNotEqual()
     {
         var children = new IOperator<Refinement, int>[]
