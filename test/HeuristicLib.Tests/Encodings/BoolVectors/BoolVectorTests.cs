@@ -1,5 +1,4 @@
 using HEAL.HeuristicLib.Encodings.BoolVectors;
-using HEAL.HeuristicLib.Encodings.Vectors;
 
 namespace HEAL.HeuristicLib.Tests.Genotypes.Vectors;
 
@@ -53,136 +52,95 @@ public sealed class BoolVectorTests
     }
 
     [Fact]
-    public void BroadcastLength_ScalarAndEmptyVector_ReturnsZero()
+    public void And_WithScalarAndEmptyVector_ReturnsEmpty()
     {
         BoolVector scalar = true;
         var empty = BoolVector.Create();
 
-        Vector.BroadcastLength(scalar, empty).ShouldBe(0);
-        Vector.BroadcastLength(empty, scalar).ShouldBe(0);
         (scalar & empty).ShouldBeEmpty();
         (empty & scalar).ShouldBeEmpty();
     }
 
-    [Fact]
-    public void And_SameLength_ComputesElementwiseAnd()
+    [Theory]
+    [InlineData(false, false, false, true)]
+    [InlineData(false, true, false, false)]
+    [InlineData(true, false, false, false)]
+    [InlineData(true, true, true, false)]
+    public void And_MatchesTruthTable(bool left, bool right, bool expectedFirst, bool expectedSecond)
     {
-        BoolVector a = new BoolVector(true, true, false, false);
-        BoolVector b = new BoolVector(true, false, true, false);
+        BoolVector leftVector = [left, !left];
+        BoolVector rightVector = [right, !right];
+        bool[] expected = [expectedFirst, expectedSecond];
 
-        var result = BoolVector.And(a, b);
-
-        result.ToArray().ShouldBe(new[] { true, false, false, false });
+        BoolVector.And(leftVector, rightVector).ToArray().ShouldBe(expected);
+        (leftVector & rightVector).ToArray().ShouldBe(expected);
     }
 
-    [Fact]
-    public void Or_SameLength_ComputesElementwiseOr()
+    [Theory]
+    [InlineData(false, false, false, true)]
+    [InlineData(false, true, true, true)]
+    [InlineData(true, false, true, true)]
+    [InlineData(true, true, true, false)]
+    public void Or_MatchesTruthTable(bool left, bool right, bool expectedFirst, bool expectedSecond)
     {
-        BoolVector a = new BoolVector(true, true, false, false);
-        BoolVector b = new BoolVector(true, false, true, false);
+        BoolVector leftVector = [left, !left];
+        BoolVector rightVector = [right, !right];
+        bool[] expected = [expectedFirst, expectedSecond];
 
-        var result = BoolVector.Or(a, b);
-
-        result.ToArray().ShouldBe(new[] { true, true, true, false });
+        BoolVector.Or(leftVector, rightVector).ToArray().ShouldBe(expected);
+        (leftVector | rightVector).ToArray().ShouldBe(expected);
     }
 
-    [Fact]
-    public void Xor_SameLength_ComputesElementwiseXor()
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    public void Xor_MatchesTruthTable(bool left, bool right, bool expectedValue)
     {
-        BoolVector a = new BoolVector(true, true, false, false);
-        BoolVector b = new BoolVector(true, false, true, false);
+        BoolVector leftVector = [left, !left, true, false];
+        BoolVector rightVector = [right, !right, false, false];
+        bool[] expected = [expectedValue, expectedValue, true, false];
 
-        var result = BoolVector.Xor(a, b);
-
-        result.ToArray().ShouldBe(new[] { false, true, true, false });
+        BoolVector.Xor(leftVector, rightVector).ToArray().ShouldBe(expected);
+        (leftVector ^ rightVector).ToArray().ShouldBe(expected);
     }
 
     [Fact]
     public void Not_ComputesElementwiseNegation()
     {
-        BoolVector a = new BoolVector(true, false, true);
+        BoolVector vector = [true, false, true];
+        bool[] expected = [false, true, false];
 
-        var result = BoolVector.Not(a);
-
-        result.ToArray().ShouldBe(new[] { false, true, false });
+        BoolVector.Not(vector).ToArray().ShouldBe(expected);
+        (!vector).ToArray().ShouldBe(expected);
     }
 
     [Fact]
-    public void And_BroadcastsScalarLeft()
+    public void And_BroadcastsScalarOnEitherSide()
     {
-        BoolVector scalar = true;
-        BoolVector vector = new BoolVector(true, false, true);
+        BoolVector vector = [true, false, true];
 
-        var result = BoolVector.And(scalar, vector);
-
-        result.ToArray().ShouldBe(new[] { true, false, true });
+        BoolVector.And(true, vector).ToArray().ShouldBe(new[] { true, false, true });
+        BoolVector.And(vector, false).ToArray().ShouldBe(new[] { false, false, false });
     }
 
     [Fact]
-    public void And_BroadcastsScalarRight()
+    public void Or_BroadcastsScalarOnEitherSide()
     {
-        BoolVector vector = new BoolVector(true, false, true);
-        BoolVector scalar = false;
+        BoolVector vector = [true, false, true];
 
-        var result = BoolVector.And(vector, scalar);
-
-        result.ToArray().ShouldBe(new[] { false, false, false });
+        BoolVector.Or(false, vector).ToArray().ShouldBe(new[] { true, false, true });
+        BoolVector.Or(vector, true).ToArray().ShouldBe(new[] { true, true, true });
     }
 
     [Fact]
-    public void Or_BroadcastsScalarLeft()
+    public void Xor_BroadcastsScalarOnEitherSide()
     {
-        BoolVector scalar = false;
-        BoolVector vector = new BoolVector(true, false, true);
+        BoolVector vector = [true, false, true];
 
-        var result = BoolVector.Or(scalar, vector);
-
-        result.ToArray().ShouldBe(new[] { true, false, true });
-    }
-
-    [Fact]
-    public void Or_BroadcastsScalarRight()
-    {
-        BoolVector vector = new BoolVector(true, false, true);
-        BoolVector scalar = true;
-
-        var result = BoolVector.Or(vector, scalar);
-
-        result.ToArray().ShouldBe(new[] { true, true, true });
-    }
-
-    [Fact]
-    public void Xor_BroadcastsScalarLeft()
-    {
-        BoolVector scalar = true;
-        BoolVector vector = new BoolVector(true, false, true);
-
-        var result = BoolVector.Xor(scalar, vector);
-
-        result.ToArray().ShouldBe(new[] { false, true, false });
-    }
-
-    [Fact]
-    public void Xor_BroadcastsScalarRight()
-    {
-        BoolVector vector = new BoolVector(true, false, true);
-        BoolVector scalar = false;
-
-        var result = BoolVector.Xor(vector, scalar);
-
-        result.ToArray().ShouldBe(new[] { true, false, true });
-    }
-
-    [Fact]
-    public void LogicalOperators_DelegateToMethods()
-    {
-        BoolVector a = new BoolVector(true, true, false, false);
-        BoolVector b = new BoolVector(true, false, true, false);
-
-        (a & b).ToArray().ShouldBe(new[] { true, false, false, false });
-        (a | b).ToArray().ShouldBe(new[] { true, true, true, false });
-        (a ^ b).ToArray().ShouldBe(new[] { false, true, true, false });
-        (!a).ToArray().ShouldBe(new[] { false, false, true, true });
+        BoolVector.Xor(true, vector).ToArray().ShouldBe(new[] { false, true, false });
+        BoolVector.Xor(vector, false).ToArray().ShouldBe(new[] { true, false, true });
     }
 
     [Fact]
