@@ -1,15 +1,18 @@
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Encodings.Permutations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Tests.Architecture;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
+using Microsoft.CodeAnalysis;
 
 namespace HEAL.HeuristicLib.Tests.Operators;
 
 public class OperatorStaticMethodGuidelineTests
 {
+    private static readonly Lazy<IAssemblySymbol> Main =
+        new(() => SourceCompilation.CreateMainCompilation(SourceCompilation.FindRepositoryRoot()).Compilation.Assembly);
+
     [Fact]
     public void TournamentSelector_InstanceAndStaticProduceSameSelection()
     {
@@ -89,19 +92,26 @@ public class OperatorStaticMethodGuidelineTests
         child.Order().ToArray().ShouldBe([0, 1, 2, 3]);
     }
 
-    [Fact]
-    public void ChangedOperatorRecords_ExposeOnlyImmutableConfigurationProperties()
+    [Theory]
+    [InlineData(typeof(NormalDistributedCreator))]
+    [InlineData(typeof(Encodings.IntegerVectors.NormalDistributedCreator))]
+    [InlineData(typeof(BalancedTreeCreator))]
+    [InlineData(typeof(SelfAdaptiveSimulatedBinaryCrossover))]
+    [InlineData(typeof(SubtreeCrossover))]
+    [InlineData(typeof(TournamentSelector<>))]
+    [InlineData(typeof(ParetoCrowdingTournamentSelector<>))]
+    [InlineData(typeof(ProportionalSelector<>))]
+    [InlineData(typeof(TargetTerminator<>))]
+    [InlineData(typeof(RemoveDuplicatesInterceptor<,>))]
+    public void ChangedOperatorRecords_ExposeOnlyImmutableConfigurationProperties(Type type)
     {
-        AssertImmutableDeclaredProperties(typeof(NormalDistributedCreator));
-        AssertImmutableDeclaredProperties(typeof(Encodings.IntegerVectors.NormalDistributedCreator));
-        AssertImmutableDeclaredProperties(typeof(BalancedTreeCreator));
-        AssertImmutableDeclaredProperties(typeof(SelfAdaptiveSimulatedBinaryCrossover));
-        AssertImmutableDeclaredProperties(typeof(SubtreeCrossover));
-        AssertImmutableDeclaredProperties(typeof(TournamentSelector<int>));
-        AssertImmutableDeclaredProperties(typeof(ParetoCrowdingTournamentSelector<int>));
-        AssertImmutableDeclaredProperties(typeof(ProportionalSelector<int>));
-        AssertImmutableDeclaredProperties(typeof(TargetTerminator<int>));
-        AssertImmutableDeclaredProperties(typeof(RemoveDuplicatesInterceptor<string, PopulationState<string>>));
+        var record = Main.Value.GetTypeByMetadataName(type.FullName!).ShouldNotBeNull();
+
+        var mutableProperties = record.GetMembers().OfType<IPropertySymbol>()
+            .Where(property => property is { DeclaredAccessibility: Accessibility.Public, IsStatic: false, SetMethod.IsInitOnly: false })
+            .Select(property => property.Name);
+
+        mutableProperties.ShouldBeEmpty();
     }
 
     private static IReadOnlyList<EvaluatedCandidate<int>> CreateSingleObjectivePopulation()
@@ -147,19 +157,4 @@ public class OperatorStaticMethodGuidelineTests
             StringComparer.OrdinalIgnoreCase.GetHashCode(obj);
     }
 
-    private static void AssertImmutableDeclaredProperties(Type type)
-    {
-        var mutableProperties = type
-                                .GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
-                                .Where(property => property.SetMethod is not null && !IsInitOnly(property))
-                                .Select(property => property.Name)
-                                .ToArray();
-
-        mutableProperties.ShouldBeEmpty();
-    }
-
-    private static bool IsInitOnly(PropertyInfo property)
-    {
-        return property.SetMethod?.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit)) == true;
-    }
 }

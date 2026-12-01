@@ -67,22 +67,22 @@ public class BatchExecutionTests
         maximumActive.ShouldBe(2);
     }
 
-    [Fact]
-    public void RandomForks_DoNotDependOnConcurrency()
+    [Theory]
+    [InlineData(3, null)]
+    [InlineData(20, 1)]
+    [InlineData(20, 4)]
+    public void CountOverloads_UseTheForkForEachBatchPosition(int count, int? maximumConcurrency)
     {
-        var sequential = BatchExecution.Sequential(20, random => random.NextInt(), RandomNumberGenerator.Create(42));
-        var concurrent = BatchExecution.Parallel(20, random => random.NextInt(), RandomNumberGenerator.Create(42), maximumConcurrency: 4);
+        var random = RandomNumberGenerator.Create(42);
+        var expected = Enumerable.Range(0, count).Select(index => random.Fork((ulong)index).NextInt()).ToArray();
 
-        concurrent.ShouldBe(sequential);
-    }
+        var sequential = BatchExecution.Sequential(count, item => item.NextInt(), RandomNumberGenerator.Create(42));
+        var parallel = maximumConcurrency is { } limit
+            ? BatchExecution.Parallel(count, item => item.NextInt(), RandomNumberGenerator.Create(42), limit)
+            : BatchExecution.Parallel(count, item => item.NextInt(), RandomNumberGenerator.Create(42));
 
-    [Fact]
-    public void CountConvenienceMethods_PreserveIndexedResults()
-    {
-        var sequential = BatchExecution.Sequential(3, random => random.NextInt(), RandomNumberGenerator.Create(42));
-        var parallel = BatchExecution.Parallel(3, random => random.NextInt(), RandomNumberGenerator.Create(42));
-
-        parallel.ShouldBe(sequential);
+        sequential.ShouldBe(expected);
+        parallel.ShouldBe(expected);
     }
 
     [Fact]
@@ -96,14 +96,37 @@ public class BatchExecutionTests
     }
 
     [Fact]
-    public void StateCarryingRandomForks_DoNotDependOnConcurrency()
+    public void StateCarryingCountOverloads_ApplyTheSameStateToEachFork()
     {
-        var inputs = Enumerable.Range(0, 20).ToArray();
+        const int count = 4;
+        const long factor = 3;
+        var random = RandomNumberGenerator.Create(42);
+        var expected = Enumerable.Range(0, count).Select(index => random.Fork((ulong)index).NextInt() * factor).ToArray();
+        Func<IRandomNumberGenerator, long, long> operation = (item, scale) => item.NextInt() * scale;
 
-        var sequential = BatchExecution.Execute(inputs, 3, (value, random, factor) => value + (random.NextInt() * factor), RandomNumberGenerator.Create(42), ExecutionConcurrency.Sequential());
-        var concurrent = BatchExecution.Execute(inputs, 3, (value, random, factor) => value + (random.NextInt() * factor), RandomNumberGenerator.Create(42), ExecutionConcurrency.Concurrent(4));
+        BatchExecution.Sequential(count, factor, operation, RandomNumberGenerator.Create(42)).ShouldBe(expected);
+        BatchExecution.Execute(count, factor, operation, RandomNumberGenerator.Create(42), ExecutionConcurrency.Sequential()).ShouldBe(expected);
+        BatchExecution.Parallel(count, factor, operation, RandomNumberGenerator.Create(42)).ShouldBe(expected);
+        BatchExecution.Parallel(count, factor, operation, RandomNumberGenerator.Create(42), maximumConcurrency: 2).ShouldBe(expected);
+    }
 
-        concurrent.ShouldBe(sequential);
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void StateCarryingOverloads_UseTheForkForEachBatchPosition(int maximumConcurrency)
+    {
+        var inputs = new[] { 3, 1, 2 };
+        const long factor = 3;
+        var random = RandomNumberGenerator.Create(42);
+        var expected = inputs.Select((value, index) => value + (random.Fork((ulong)index).NextInt() * factor)).ToArray();
+
+        var sequential = BatchExecution.Execute(inputs, factor, (value, item, scale) => value + (item.NextInt() * scale),
+            RandomNumberGenerator.Create(42), ExecutionConcurrency.Sequential());
+        var concurrent = BatchExecution.Execute(inputs, factor, (value, item, scale) => value + (item.NextInt() * scale),
+            RandomNumberGenerator.Create(42), ExecutionConcurrency.Concurrent(maximumConcurrency));
+
+        sequential.ShouldBe(expected);
+        concurrent.ShouldBe(expected);
     }
 
     [Fact]

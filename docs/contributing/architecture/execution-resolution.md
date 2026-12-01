@@ -74,7 +74,9 @@ Pipeline stages and dynamic racing contenders resolve fresh children through chi
 
 An adaptation is an `IConfigurationNode<IAdaptation>` that an executor resolves and applies to its configured base value. A scope resolves one runtime adaptation per configuration reference, and independent runs remain independent. The resolver does not detect unused links. [Adaptable parameters](/guide/fundamentals/operator-composition#adaptable-parameters) shows the wiring and what to share when an adaptation is retained across Cycle turns.
 
-A construction failure ends the entire scope tree. Published results remain readable, but further resolution requires a new root. Rejections before construction, such as signature checks, leave the scope usable. `TryResolve` reports those rejections as reasons. A construction failure propagates.
+A failure that escapes execution node construction propagates and ends the entire scope tree. Results remain readable, including a result first requested after the failure. Further resolution requires a new root. Rejections before construction, such as signature checks, leave the scope usable. `TryResolve` reports those rejections as reasons.
+
+`RunResults.Result` supports lookup on one thread while another builds an executor in the same scope tree, including when the executor's construction looks up the same result. If the result's construction hook throws, lookup propagates the exception and publishes no result for that configuration. A later lookup in the same run can retry creation. If the exception escapes executor construction, it still ends the scope tree as described above.
 
 Executors live with their owning scopes and results with the root scope tree. Deferred executors may retain a scope. Neither resolution nor run completion disposes caller-owned dependencies. Table synchronization does not synchronize execution.
 

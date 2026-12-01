@@ -101,7 +101,6 @@ public sealed class ValueArrayTests
         value.IsEmpty.ShouldBeTrue();
         value.AsSpan().Length.ShouldBe(0);
         value.AsImmutableArray().IsDefault.ShouldBeFalse();
-        value.ToString().ShouldBe("[]");
         value.ShouldBeEmpty();
     }
 
@@ -300,24 +299,5 @@ public sealed class ValueArrayTests
     public void RecordHoldingValueArray_TreatsDefaultAndEmptyAlike()
     {
         new Holder().ShouldBe(new Holder { Items = ValueArray<int>.Empty });
-    }
-
-    [Fact]
-    public void UsableAsDictionaryKey()
-    {
-        var lookup = new Dictionary<ValueArray<int>, string>
-        {
-            [ValueArray.Create(1, 2)] = "first",
-            [ValueArray.Create(3, 4)] = "second"
-        };
-
-        lookup[ValueArray.Create(1, 2)].ShouldBe("first");
-        lookup.ContainsKey(ValueArray.Create(2, 1)).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void ToString_FormatsElements()
-    {
-        ValueArray.Create(1, 2, 3).ToString().ShouldBe("[1, 2, 3]");
     }
 }

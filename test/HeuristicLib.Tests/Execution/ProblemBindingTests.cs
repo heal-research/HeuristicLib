@@ -94,12 +94,19 @@ public sealed class ProblemBindingTests
         var configuration = new ProbedWrapper(new ProblemSpecificMutator(), probe);
         var problem = new BoundProblem(new Space(), 0);
 
-        ResolutionScope.Create().For<int, Space, IProblem<int, Space>>(problem)
+        var root = ResolutionScope.Create();
+
+        root.For<int, Space, IProblem<int, Space>>(problem)
             .TryResolve(configuration, out var rejected, out var reason).ShouldBeFalse();
 
         rejected.ShouldBeNull();
         reason.ShouldContain(nameof(ProblemSpecificMutator));
         probe.Constructions.ShouldBe(0);
+
+        var compatible = root.For<int, Space, BoundProblem>(problem);
+        var executor = compatible.Resolve(configuration);
+        compatible.Resolve(configuration).ShouldBeSameAs(executor);
+        probe.Constructions.ShouldBe(1);
     }
 
     [Fact]

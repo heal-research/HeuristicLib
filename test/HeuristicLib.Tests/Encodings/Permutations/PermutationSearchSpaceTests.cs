@@ -5,82 +5,32 @@ namespace HEAL.HeuristicLib.Tests.SearchSpaces.Vectors;
 
 public class PermutationSearchSpaceTests
 {
-    [Fact]
-    public void Constructor_SetsLength()
+    [Theory]
+    [InlineData(0, 0, true)]
+    [InlineData(0, 1, false)]
+    [InlineData(1, 0, false)]
+    [InlineData(1, 1, true)]
+    [InlineData(4, 3, false)]
+    [InlineData(4, 4, true)]
+    [InlineData(4, 5, false)]
+    public void Contains_AcceptsExactlyTheConfiguredLength(int length, int candidateLength, bool expected)
     {
-        var space = new PermutationSearchSpace(5);
+        var space = new PermutationSearchSpace(length);
+        var candidate = Permutation.Create(Enumerable.Range(0, candidateLength).Reverse().ToArray());
 
-        space.Length.ShouldBe(5);
+        space.Contains(candidate).ShouldBe(expected);
     }
 
-    [Fact]
-    public void Contains_ReturnsTrue_WhenLengthMatches()
+    [Theory]
+    [InlineData(0, -1)]
+    [InlineData(1, 0)]
+    [InlineData(5, 4)]
+    public void ConversionToIntegerVectorSearchSpace_PreservesLengthAndPermutationRange(int length, int maximum)
     {
-        var space = new PermutationSearchSpace(4);
+        IntegerVectorSearchSpace converted = new PermutationSearchSpace(length);
 
-        int[] values = [0, 1, 2, 3];
-        space.Contains(Permutation.Create(values)).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Contains_ReturnsFalse_WhenLengthIsTooShort()
-    {
-        var space = new PermutationSearchSpace(4);
-
-        int[] values = [0, 1, 2];
-        space.Contains(Permutation.Create(values)).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Contains_ReturnsFalse_WhenLengthIsTooLong()
-    {
-        var space = new PermutationSearchSpace(4);
-
-        int[] values = [0, 1, 2, 3, 4];
-        space.Contains(Permutation.Create(values)).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Contains_ReturnsTrue_ForEmptyPermutation_WhenLengthIsZero()
-    {
-        var space = new PermutationSearchSpace(0);
-
-        space.Contains(Permutation.Create()).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void ImplicitConversion_ToIntegerVectorSearchSpace_SetsLengthAndBounds()
-    {
-        var permutationSpace = new PermutationSearchSpace(5);
-
-        IntegerVectorSearchSpace intSpace = permutationSpace;
-
-        intSpace.Length.ShouldBe(5);
-        intSpace.Minimum.ShouldBe(new IntegerVector(0));
-        intSpace.Maximum.ShouldBe(new IntegerVector(4));
-    }
-
-    [Fact]
-    public void ImplicitConversion_ForLengthOne_CreatesSingleValueRange()
-    {
-        var permutationSpace = new PermutationSearchSpace(1);
-
-        IntegerVectorSearchSpace intSpace = permutationSpace;
-
-        intSpace.Length.ShouldBe(1);
-        intSpace.Minimum.ShouldBe(new IntegerVector(0));
-        intSpace.Maximum.ShouldBe(new IntegerVector(0));
-    }
-
-    [Fact]
-    public void ImplicitConversion_ForLengthZero_CreatesCollapsedRange()
-    {
-        var permutationSpace = new PermutationSearchSpace(0);
-
-        IntegerVectorSearchSpace intSpace = permutationSpace;
-
-        intSpace.Length.ShouldBe(0);
-        intSpace.Minimum.ShouldBe(new IntegerVector(0));
-        intSpace.Maximum.ShouldBe(new IntegerVector(-1));
+        converted.Length.ShouldBe(length);
+        converted.Minimum.ShouldBe(new IntegerVector(0));
+        converted.Maximum.ShouldBe(new IntegerVector(maximum));
     }
 }

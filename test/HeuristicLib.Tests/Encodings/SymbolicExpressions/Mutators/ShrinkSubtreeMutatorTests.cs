@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 using static HEAL.HeuristicLib.Encodings.SymbolicExpressions.ExpressionDraft;
 
@@ -5,22 +6,23 @@ namespace HEAL.HeuristicLib.Tests.Operators.Mutators.SymbolicExpressionMutators;
 
 public sealed class ShrinkSubtreeMutatorTests
 {
-    [Fact]
-    public void Mutate_ReplacesTheSelectedOperationWithAnAllowedTerminal()
+    // Two eligible operation points split the draw range at one-half.
+    [Theory]
+    [InlineData(0.0, "x2", 1)]
+    [InlineData(0.49999999999999994, "x2", 1)] // Math.BitDecrement(0.5)
+    [InlineData(0.5, "(x0 + x2)", 3)]
+    [InlineData(Boundaries.JustBelowOne, "(x0 + x2)", 3)]
+    public void MutateCandidate_SelectsOnlyOperationPoints(double draw, string expectedTree, int expectedLength)
     {
-        var searchSpace = CreateSearchSpace();
-        var parent = (Variable("x0") + Variable("x1") * Variable("x2")).Build(searchSpace);
+        var space = CreateSearchSpace();
+        var parent = (Variable("x0") + Variable("x1") * Variable("x2")).Build(space);
 
-        var offspring = ShrinkSubtreeMutation.Mutate(
-            parent,
-            new SequenceRandomNumberGenerator(
-                0.0,  // Select the root from the two operation points.
-                0.75), // Sample x2 from the variable symbol.
-            searchSpace);
+        var offspring = new ShrinkSubtreeMutator().MutateCandidate(parent,
+            new SequenceRandomNumberGenerator(draw, 0.75), space);
 
-        offspring.ToInfixString().ShouldBe("x2");
-        offspring.Length.ShouldBe(1);
-        searchSpace.Contains(offspring).ShouldBeTrue();
+        offspring.ToInfixString().ShouldBe(expectedTree);
+        offspring.Length.ShouldBe(expectedLength);
+        space.Contains(offspring).ShouldBeTrue();
         parent.ToInfixString().ShouldBe("(x0 + (x1 * x2))");
     }
 
@@ -58,21 +60,6 @@ public sealed class ShrinkSubtreeMutatorTests
             searchSpace);
 
         offspring.ShouldBeSameAs(parent);
-    }
-
-    [Fact]
-    public void Mutate_UsesTheOperatorEntryPointAndPreservesContainment()
-    {
-        var searchSpace = CreateSearchSpace();
-        var parent = (Variable("x0") + Variable("x1") * Variable("x2")).Build(searchSpace);
-
-        var offspring = new ShrinkSubtreeMutator().MutateCandidate(
-            parent,
-            new SequenceRandomNumberGenerator(0.75, 0.75),
-            searchSpace);
-
-        offspring.ToInfixString().ShouldBe("(x0 + x2)");
-        searchSpace.Contains(offspring).ShouldBeTrue();
     }
 
     private static ExpressionTreeSearchSpace CreateSearchSpace() =>

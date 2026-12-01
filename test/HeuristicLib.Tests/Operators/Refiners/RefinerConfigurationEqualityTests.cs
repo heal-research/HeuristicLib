@@ -8,20 +8,6 @@ namespace HEAL.HeuristicLib.Tests.Operators.Refiners;
 public class RefinerConfigurationEqualityTests
 {
     [Fact]
-    public void ChoosePerItemRefinement_WithDifferentWeights_IsNotEqual()
-    {
-        var children = new IOperator<Refinement, int>[]
-        {
-            new AddOffsetRefiner(1),
-            new AddOffsetRefiner(2),
-        };
-        var left = ChoosePerItem.Create(children, [1.0, 2.0]);
-        var right = ChoosePerItem.Create(children, [2.0, 1.0]);
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
     public void MultiRefinerTopologies_WithEqualChildRefiners_AreNotEqualAcrossTypes()
     {
         var pipeline = PipelineRefiner.Create(new AddOffsetRefiner(1), new AddOffsetRefiner(2));

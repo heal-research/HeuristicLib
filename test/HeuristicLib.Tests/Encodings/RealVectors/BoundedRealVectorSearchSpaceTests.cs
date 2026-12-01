@@ -1,196 +1,68 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Tests.TestSupport;
 
 namespace HEAL.HeuristicLib.Tests.SearchSpaces.Vectors;
 
 public class BoundedRealVectorSearchSpaceTests
 {
-    // ---------------------------
-    // Constructor tests
-    // ---------------------------
+    [Theory]
+    [InlineData(2, 3)]
+    [InlineData(3, 2)]
+    [InlineData(4, 3)]
+    [InlineData(3, 4)]
+    public void Constructor_RejectsEitherIncompatibleBoundLength(int minimumCount, int maximumCount)
+    {
+        var minimum = RealVector.Create(new double[minimumCount]);
+        var maximum = RealVector.Create(new double[maximumCount]);
 
-    [Fact]
-    public void Constructor_WithScalars_SetsPropertiesCorrectly()
+        Should.Throw<ArgumentException>(() => new BoundedRealVectorSearchSpace(3, minimum, maximum));
+    }
+
+    [Theory]
+    [InlineData(false, false, 1.0, 4.0)]
+    [InlineData(true, false, 0.0, 4.0)]
+    [InlineData(false, true, 1.0, 10.0)]
+    [InlineData(true, true, 0.0, 10.0)]
+    public void GetBounds_BroadcastsEachBoundIndependently(bool scalarMinimum, bool scalarMaximum, double expectedMinimum, double expectedMaximum)
+    {
+        var minimum = scalarMinimum ? new RealVector(0) : new RealVector(0, 1, 2);
+        var maximum = scalarMaximum ? new RealVector(10) : new RealVector(10, 4, 12);
+        var space = new BoundedRealVectorSearchSpace(3, minimum, maximum);
+
+        space.GetMinimum(1).ShouldBe(expectedMinimum);
+        space.GetMaximum(1).ShouldBe(expectedMaximum);
+    }
+
+    [Theory]
+    [InlineData(double.NegativeInfinity, false)]
+    [InlineData(Boundaries.JustBelowOne, false)]
+    [InlineData(1.0, true)]
+    [InlineData(2.5, true)]
+    [InlineData(4.0, true)]
+    [InlineData(4.000000000000001, false)] // Math.BitIncrement(4.0)
+    [InlineData(double.PositiveInfinity, false)]
+    [InlineData(double.NaN, false)]
+    public void MembershipAndInvariants_UseInclusiveBoundsForEachPosition(double secondValue, bool expected)
+    {
+        var space = new BoundedRealVectorSearchSpace(3, new RealVector(0, 1, 2), new RealVector(10, 4, 12));
+        var candidate = new RealVector(0, secondValue, 12);
+
+        space.Contains(candidate).ShouldBe(expected);
+        space.Invariants.All(invariant => invariant.Holds(candidate)).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(new[] { 0.0, 5.5, 10.0 }, true)]
+    [InlineData(new[] { -1.0, 5.0, 10.0 }, false)]
+    [InlineData(new[] { 0.0, 5.0, 11.0 }, false)]
+    [InlineData(new[] { 0.0, 5.0 }, false)]
+    [InlineData(new[] { 0.0, 5.0, 10.0, 5.0 }, false)]
+    public void MembershipAndInvariants_BroadcastScalarBoundsAndRequireExactLength(double[] values, bool expected)
     {
         var space = new BoundedRealVectorSearchSpace(3, 0.0, 10.0);
+        var candidate = RealVector.Create(values);
 
-        space.Length.ShouldBe(3);
-        double[] values = [0.0];
-        space.Minimum.ShouldBe(RealVector.Create(values));
-        double[] values1 = [10.0];
-        space.Maximum.ShouldBe(RealVector.Create(values1));
-    }
-
-    [Fact]
-    public void Constructor_WithVectors_SetsPropertiesCorrectly()
-    {
-        double[] values = [0.0, 1.0, 2.0];
-        double[] values1 = [10.0, 11.0, 12.0];
-        var space = new BoundedRealVectorSearchSpace(
-          3,
-          RealVector.Create(values),
-          RealVector.Create(values1));
-
-        space.Length.ShouldBe(3);
-        double[] values2 = [0.0, 1.0, 2.0];
-        space.Minimum.ShouldBe(RealVector.Create(values2));
-        double[] values3 = [10.0, 11.0, 12.0];
-        space.Maximum.ShouldBe(RealVector.Create(values3));
-    }
-
-    [Fact]
-    public void Constructor_AllowsScalarBroadcast()
-    {
-        var ex = Record.Exception(() =>
-        {
-            double[] values = [0.0];
-            double[] values1 = [10.0];
-            return new BoundedRealVectorSearchSpace(
-              4,
-              RealVector.Create(values),
-              RealVector.Create(values1));
-        });
-
-        ex.ShouldBeNull();
-    }
-
-    [Fact]
-    public void Constructor_Throws_WhenMinimumIsIncompatible()
-    {
-        Should.Throw<ArgumentException>(() =>
-        {
-            double[] values = [0.0, 1.0];
-            double[] values1 = [10.0, 11.0, 12.0];
-            return new BoundedRealVectorSearchSpace(
-              3,
-              RealVector.Create(values),
-              RealVector.Create(values1));
-        });
-    }
-
-    [Fact]
-    public void Constructor_Throws_WhenMaximumIsIncompatible()
-    {
-        Should.Throw<ArgumentException>(() =>
-        {
-            double[] values = [0.0, 1.0, 2.0];
-            double[] values1 = [10.0, 11.0];
-            return new BoundedRealVectorSearchSpace(
-              3,
-              RealVector.Create(values),
-              RealVector.Create(values1));
-        });
-    }
-
-    // ---------------------------
-    // Contains tests
-    // ---------------------------
-
-    [Fact]
-    public void Contains_ReturnsTrue_ForVectorInsideBounds()
-    {
-        double[] values = [0.0, 1.0, 2.0];
-        double[] values1 = [10.0, 11.0, 12.0];
-        var space = new BoundedRealVectorSearchSpace(
-          3,
-          RealVector.Create(values),
-          RealVector.Create(values1));
-
-        double[] values2 = [0.0, 5.5, 12.0];
-        space.Contains(RealVector.Create(values2)).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Contains_ReturnsFalse_WhenLengthDoesNotMatch()
-    {
-        double[] values = [0.0];
-        double[] values1 = [10.0];
-        var space = new BoundedRealVectorSearchSpace(
-          3,
-          RealVector.Create(values),
-          RealVector.Create(values1));
-
-        double[] values2 = [1.0, 2.0];
-        space.Contains(RealVector.Create(values2)).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Contains_ReturnsFalse_WhenValueBelowMinimum()
-    {
-        double[] values = [0.0, 1.0, 2.0];
-        double[] values1 = [10.0, 11.0, 12.0];
-        var space = new BoundedRealVectorSearchSpace(
-          3,
-          RealVector.Create(values),
-          RealVector.Create(values1));
-
-        double[] values2 = [0.0, 0.5, 12.0];
-        space.Contains(RealVector.Create(values2)).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Contains_ReturnsFalse_WhenValueAboveMaximum()
-    {
-        double[] values = [0.0, 1.0, 2.0];
-        double[] values1 = [10.0, 11.0, 12.0];
-        var space = new BoundedRealVectorSearchSpace(
-          3,
-          RealVector.Create(values),
-          RealVector.Create(values1));
-
-        double[] values2 = [0.0, 5.0, 13.0];
-        space.Contains(RealVector.Create(values2)).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Contains_WorksWithScalarBounds()
-    {
-        var space = new BoundedRealVectorSearchSpace(
-          3,
-          0.0,
-          10.0);
-
-        double[] values = [0.0, 5.5, 10.0];
-        space.Contains(RealVector.Create(values)).ShouldBeTrue();
-        double[] values1 = [-1.0, 5.0, 10.0];
-        space.Contains(RealVector.Create(values1)).ShouldBeFalse();
-        double[] values2 = [0.0, 5.0, 11.0];
-        space.Contains(RealVector.Create(values2)).ShouldBeFalse();
-    }
-
-    // ---------------------------
-    // Edge / boundary behavior
-    // ---------------------------
-
-    [Fact]
-    public void Contains_IncludesBoundaryValues()
-    {
-        double[] values = [0.0, 1.0];
-        double[] values1 = [10.0, 11.0];
-        var space = new BoundedRealVectorSearchSpace(
-          2,
-          RealVector.Create(values),
-          RealVector.Create(values1));
-
-        double[] values2 = [0.0, 1.0];
-        space.Contains(RealVector.Create(values2)).ShouldBeTrue(); // min
-        double[] values3 = [10.0, 11.0];
-        space.Contains(RealVector.Create(values3)).ShouldBeTrue(); // max
-    }
-
-    [Fact]
-    public void Contains_DoesNotThrow_WithScalarBounds()
-    {
-        var space = new BoundedRealVectorSearchSpace(
-          3,
-          0.0,
-          10.0);
-
-        var ex = Record.Exception(() =>
-        {
-            double[] values = [1.0, 2.0, 3.0];
-            return space.Contains(RealVector.Create(values));
-        });
-
-        ex.ShouldBeNull();
+        space.Contains(candidate).ShouldBe(expected);
+        space.Invariants.All(invariant => invariant.Holds(candidate)).ShouldBe(expected);
     }
 }

@@ -16,43 +16,6 @@ public class ReplacerConfigurationEqualityTests
     }
 
     [Fact]
-    public void MultiReplacer_ExposesAndSnapshotsConfiguredChildReplacers()
-    {
-        var first = new OffsetReplacer(1);
-        var second = new OffsetReplacer(2);
-        var children = new List<IOperator<Replacement, int>> { first, second };
-        var replacer = new FirstOfReplacer(children);
-
-        children.Clear();
-
-        replacer.ChildOperators.ShouldBe([first, second]);
-    }
-
-    [Fact]
-    public void MultiReplacer_UsesOrderedStructuralEquality()
-    {
-        var left = ChoosePerInvocation.Create(new OffsetReplacer(1), new OffsetReplacer(2));
-        var equal = ChoosePerInvocation.Create(new OffsetReplacer(1), new OffsetReplacer(2));
-        var reordered = ChoosePerInvocation.Create(new OffsetReplacer(2), new OffsetReplacer(1));
-
-        left.ShouldBe(equal);
-        left.GetHashCode().ShouldBe(equal.GetHashCode());
-        left.ShouldNotBe(reordered);
-    }
-
-    [Fact]
-    public void ChoosePerInvocationReplacer_WithDifferentWeights_IsNotEqual()
-    {
-        IOperator<Replacement, int>[] children = [new OffsetReplacer(1), new OffsetReplacer(2)];
-        var left = new ChoosePerInvocation<Replacement, int>(children) { Weights = [1.0, 2.0] };
-        var right = left with { Weights = [2.0, 1.0] };
-
-        left.ShouldNotBe(right);
-    }
-
-
-
-    [Fact]
     public void ParetoCrowdingReplacer_WithReconfiguredSetting_IsNotEqual()
     {
         var left = new ParetoCrowdingReplacer<int>(false);
@@ -68,7 +31,7 @@ public class ReplacerConfigurationEqualityTests
             previousPopulation.Concat(offspringPopulation).Skip(Offset).Take(count).ToArray();
     }
 
-    private sealed record FirstOfReplacer
+    internal sealed record FirstOfReplacer
         : MultiOperator<Replacement, int>
     {
         public FirstOfReplacer(IReadOnlyList<IOperator<Replacement, int>> childReplacers)

@@ -158,6 +158,17 @@ public class SubstitutionTests
     }
 
     [Fact]
+    public void Predicate_PropagatesTheOriginalException()
+    {
+        var ga = Ga();
+        var failure = new InvalidOperationException("Predicate failed.");
+
+        Should.Throw<InvalidOperationException>(() =>
+            ga.Substitute((IOperator<Mutation, int> _) => throw failure, mutator => mutator.Named("a")))
+            .ShouldBeSameAs(failure);
+    }
+
+    [Fact]
     public void Type_SelectsEveryNodeOfThatType()
     {
         var multi = new MultiMutator(new Stub<Mutation>("x"), new Stub<Mutation>("y"));
@@ -168,14 +179,18 @@ public class SubstitutionTests
         substituted.Mutator.ShouldBe(new MultiMutator(new Stub<Mutation>("x").Named("a"), new Stub<Mutation>("y").Named("a")).Named("a"));
     }
 
-    [Fact]
-    public void Type_AlsoSelectsAWrapperFromAnEarlierSubstitution()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Type_SelectsAWrapperIntroducedByAnEarlierSubstitution(bool combineCalls)
     {
         var ga = Ga();
-
-        var substituted = ga
-            .Substitute(ga.Mutator, mutator => mutator.Named("a"))
-            .Substitute((Named<Mutation, int> named) => named with { Name = "b" });
+        var substituted = combineCalls
+            ? ga.Substitute(
+                Substitution.Of(ga.Mutator, mutator => mutator.Named("a")),
+                Substitution.Of<Named<Mutation, int>>(named => named with { Name = "b" }))
+            : ga.Substitute(ga.Mutator, mutator => mutator.Named("a"))
+                .Substitute((Named<Mutation, int> named) => named with { Name = "b" });
 
         substituted.Mutator.ShouldBe(Mutator.Named("b"));
     }
@@ -205,6 +220,17 @@ public class SubstitutionTests
             Substitution.Of(ga.Mutator, mutator => mutator.Named("B")));
 
         substituted.Mutator.ShouldBe(Mutator.Named("B").Named("A"));
+    }
+
+    [Fact]
+    public void ASubstitutionInstance_AppliesAgainInASeparateCall()
+    {
+        var ga = Ga();
+        var substitution = Substitution.Of(ga.Mutator, mutator => mutator.Named("a"));
+
+        var substituted = ga.Substitute(substitution).Substitute(substitution);
+
+        substituted.Mutator.ShouldBe(ga.Mutator.Named("a").Named("a"));
     }
 
     [Fact]
@@ -389,14 +415,18 @@ public class SubstitutionTests
 
     // Leaving out the comparer means reference equality.
 
-    [Fact]
-    public void Target_MatchesByReferenceByDefault()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Target_MatchesOnlyTheRequestedReference(bool supplyComparer)
     {
         var a = Ga(mutator: new Stub<Mutation>("same"));
         var b = Ga(mutator: new Stub<Mutation>("same"));
         var cycle = CycleAlgorithm.Create<int, PopulationState<int>>(a, b);
 
-        var substituted = cycle.Substitute(a.Mutator, mutator => mutator.Named("a"));
+        var substituted = supplyComparer
+            ? cycle.Substitute(a.Mutator, mutator => mutator.Named("a"), ReferenceEqualityComparer.Instance)
+            : cycle.Substitute(a.Mutator, mutator => mutator.Named("a"));
 
         ((GeneticAlgorithm<int>)substituted.Algorithms[0]).Mutator.ShouldBe(a.Mutator.Named("a"));
         ((GeneticAlgorithm<int>)substituted.Algorithms[1]).Mutator.ShouldBeSameAs(b.Mutator);
@@ -422,15 +452,6 @@ public class SubstitutionTests
 
         Should.Throw<InvalidOperationException>(() =>
             ga.Substitute(Substitution.Of<IOperator<Mutation, int>>(new Stub<Mutation>("absent"), mutator => mutator.Named("a"), EqualityComparer<IConfigurationNode>.Default)));
-    }
-
-    [Fact]
-    public void Target_ReferenceEqualityComparerWorksAsItIs()
-    {
-        var ga = Ga();
-
-        ga.Substitute(ga.Mutator, mutator => mutator.Named("a"), ReferenceEqualityComparer.Instance)
-            .ShouldBe(ga.Substitute(ga.Mutator, mutator => mutator.Named("a")));
     }
 
     // A substitution copies only the path from the root to what it changes, so a sibling, the replaced node itself and
@@ -614,18 +635,6 @@ public class SubstitutionTests
         var substituted = ga.Sharing(ga.Mutator).Substitute(ga.Mutator, _ => replacement);
 
         substituted.Shared[0].ShouldBeSameAs(replacement);
-    }
-
-    [Fact]
-    public void Type_SelectsAWrapperAnEarlierSubstitutionOfTheCallIntroduced()
-    {
-        var ga = Ga();
-
-        var substituted = ga.Substitute(
-            Substitution.Of(ga.Mutator, mutator => mutator.Named("a")),
-            Substitution.Of<Named<Mutation, int>>(named => named with { Name = "b" }));
-
-        substituted.Mutator.ShouldBe(Mutator.Named("b"));
     }
 
     [Fact]

@@ -12,20 +12,6 @@ namespace HEAL.HeuristicLib.Tests.Operators.Mutators;
 public class MutatorConfigurationEqualityTests
 {
     [Fact]
-    public void ChoosePerItemMutation_WithDifferentWeights_IsNotEqual()
-    {
-        var children = new IOperator<Mutation, int>[]
-        {
-            new AddOffsetMutator(1),
-            new AddOffsetMutator(2),
-        };
-        var left = ChoosePerItem.Create(children, [1.0, 2.0]);
-        var right = ChoosePerItem.Create(children, [2.0, 1.0]);
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
     public void MultiMutatorTopologies_WithEqualChildMutators_AreNotEqualAcrossTypes()
     {
         var pipeline = PipelineMutator.Create(new AddOffsetMutator(1), new AddOffsetMutator(2));

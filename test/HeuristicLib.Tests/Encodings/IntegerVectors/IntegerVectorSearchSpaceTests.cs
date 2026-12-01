@@ -5,65 +5,58 @@ namespace HEAL.HeuristicLib.Tests.SearchSpaces.Vectors;
 
 public class IntegerVectorSearchSpaceTests
 {
-    [Fact]
-    public void Constructor_SetsProperties_WhenArgumentsAreValid()
+    [Theory]
+    [InlineData(2, 3)]
+    [InlineData(3, 2)]
+    [InlineData(4, 3)]
+    [InlineData(3, 4)]
+    public void Constructor_RejectsEitherIncompatibleBoundLength(int minimumCount, int maximumCount)
     {
-        int[] values = [0, 1, 2];
-        int[] values1 = [10, 11, 12];
-        var space = new IntegerVectorSearchSpace(
-          Length: 3,
-          Minimum: IntegerVector.Create(values),
-          Maximum: IntegerVector.Create(values1));
+        var minimum = IntegerVector.Create(new int[minimumCount]);
+        var maximum = IntegerVector.Create(new int[maximumCount]);
 
-        space.Length.ShouldBe(3);
-        int[] values3 = [0, 1, 2];
-        space.Minimum.ShouldBe(values3);
-        int[] values4 = [10, 11, 12];
-        space.Maximum.ShouldBe(values4);
+        Should.Throw<ArgumentException>(() => new IntegerVectorSearchSpace(3, minimum, maximum));
     }
 
-    [Fact]
-    public void Constructor_AllowsScalarBounds_ThatBroadcastToAllDimensions()
+    [Theory]
+    [InlineData(false, false, 1, 4)]
+    [InlineData(true, false, 0, 4)]
+    [InlineData(false, true, 1, 10)]
+    [InlineData(true, true, 0, 10)]
+    public void GetBounds_BroadcastsEachBoundIndependently(bool scalarMinimum, bool scalarMaximum, int expectedMinimum, int expectedMaximum)
     {
-        var ex = Record.Exception(() =>
-        {
-            int[] values = [0];
-            int[] values1 = [9];
-            return new IntegerVectorSearchSpace(
-              Length: 4,
-              Minimum: IntegerVector.Create(values),
-              Maximum: IntegerVector.Create(values1));
-        });
+        var minimum = scalarMinimum ? new IntegerVector(0) : new IntegerVector(0, 1, 2);
+        var maximum = scalarMaximum ? new IntegerVector(10) : new IntegerVector(10, 4, 12);
+        var space = new IntegerVectorSearchSpace(3, minimum, maximum);
 
-        ex.ShouldBeNull();
+        space.GetMinimum(1).ShouldBe(expectedMinimum);
+        space.GetMaximum(1).ShouldBe(expectedMaximum);
     }
 
-    [Fact]
-    public void Constructor_Throws_WhenMinimumCountIsInvalid()
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(4, true)]
+    [InlineData(5, false)]
+    public void Contains_UsesInclusiveBoundsForEachPosition(int secondValue, bool expected)
     {
-        Should.Throw<ArgumentException>(() =>
-        {
-            int[] values = [0, 1];
-            int[] values1 = [10, 10, 10];
-            return new IntegerVectorSearchSpace(
-              Length: 3,
-              Minimum: IntegerVector.Create(values),
-              Maximum: IntegerVector.Create(values1));
-        });
+        var space = new IntegerVectorSearchSpace(3, new IntegerVector(0, 1, 2), new IntegerVector(10, 4, 12));
+
+        space.Contains(new IntegerVector(0, secondValue, 12)).ShouldBe(expected);
     }
 
-    [Fact]
-    public void Constructor_Throws_WhenMaximumCountIsInvalid()
+    [Theory]
+    [InlineData(new[] { 0, 5, 10 }, true)]
+    [InlineData(new[] { -1, 5, 10 }, false)]
+    [InlineData(new[] { 0, 5, 11 }, false)]
+    [InlineData(new[] { 0, 5 }, false)]
+    [InlineData(new[] { 0, 5, 10, 5 }, false)]
+    public void Contains_BroadcastsScalarBoundsAndRequiresExactLength(int[] values, bool expected)
     {
-        Should.Throw<ArgumentException>(() =>
-        {
-            int[] values = [0, 0, 0];
-            int[] values1 = [10, 10];
-            return new IntegerVectorSearchSpace(
-              Length: 3,
-              Minimum: IntegerVector.Create(values),
-              Maximum: IntegerVector.Create(values1));
-        });
+        var space = new IntegerVectorSearchSpace(3, 0, 10);
+
+        space.Contains(IntegerVector.Create(values)).ShouldBe(expected);
     }
 
     [Fact]
@@ -76,62 +69,6 @@ public class IntegerVectorSearchSpaceTests
 
         space.Minimum.ShouldBe(IntegerVector.Create(0, 5, 0));
         space.Maximum.ShouldBe(IntegerVector.Create(10, 4, 10));
-    }
-
-    [Fact]
-    public void Contains_ReturnsTrue_ForVectorInsideBoundsWithCorrectLength()
-    {
-        int[] values = [0, 1, 2];
-        int[] values1 = [10, 11, 12];
-        var space = new IntegerVectorSearchSpace(
-          Length: 3,
-          Minimum: IntegerVector.Create(values),
-          Maximum: IntegerVector.Create(values1));
-
-        int[] values2 = [0, 5, 12];
-        space.Contains(IntegerVector.Create(values2)).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Contains_ReturnsFalse_WhenLengthDoesNotMatch()
-    {
-        int[] values = [0];
-        int[] values1 = [10];
-        var space = new IntegerVectorSearchSpace(
-          Length: 3,
-          Minimum: IntegerVector.Create(values),
-          Maximum: IntegerVector.Create(values1));
-
-        int[] values2 = [1, 2];
-        space.Contains(IntegerVector.Create(values2)).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Contains_ReturnsFalse_WhenAnyValueIsBelowMinimum()
-    {
-        int[] values = [0, 1, 2];
-        int[] values1 = [10, 11, 12];
-        var space = new IntegerVectorSearchSpace(
-          Length: 3,
-          Minimum: IntegerVector.Create(values),
-          Maximum: IntegerVector.Create(values1));
-
-        int[] values2 = [0, 0, 12];
-        space.Contains(IntegerVector.Create(values2)).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Contains_ReturnsFalse_WhenAnyValueIsAboveMaximum()
-    {
-        int[] values = [0, 1, 2];
-        int[] values1 = [10, 11, 12];
-        var space = new IntegerVectorSearchSpace(
-          Length: 3,
-          Minimum: IntegerVector.Create(values),
-          Maximum: IntegerVector.Create(values1));
-
-        int[] values2 = [0, 5, 13];
-        space.Contains(IntegerVector.Create(values2)).ShouldBeFalse();
     }
 
     [Fact]
@@ -149,42 +86,5 @@ public class IntegerVectorSearchSpaceTests
         realSpace.Length.ShouldBe(3);
         realSpace.Minimum.ShouldBe(intSpace.Minimum);
         realSpace.Maximum.ShouldBe(intSpace.Maximum);
-    }
-
-    [Fact]
-    public void Contains_Works_WithScalarBounds()
-    {
-        var space = new IntegerVectorSearchSpace(
-          3,
-          0,
-          10);
-
-        space.Contains(new IntegerVector(0, 2, 10)).ShouldBeTrue();
-        space.Contains(new IntegerVector(0, 11, 10)).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Contains_Works_WithPerDimensionBounds()
-    {
-        var space = new IntegerVectorSearchSpace(
-          3,
-          new IntegerVector(0, 10, 100),
-          new IntegerVector(10, 20, 110));
-
-        space.Contains(new IntegerVector(4, 16, 109)).ShouldBeTrue();
-        space.Contains(new IntegerVector(4, 21, 109)).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Contains_DoesNotThrow_WithScalarBounds()
-    {
-        var space = new IntegerVectorSearchSpace(
-          3,
-          0,
-          10);
-
-        var ex = Record.Exception(() => space.Contains(IntegerVector.Create(0, 2, 4)));
-
-        ex.ShouldBeNull();
     }
 }

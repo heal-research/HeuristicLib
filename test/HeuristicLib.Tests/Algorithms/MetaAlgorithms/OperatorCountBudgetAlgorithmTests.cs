@@ -122,234 +122,51 @@ public class OperatorCountBudgetAlgorithmTests
         first.Result(duration).ShouldNotBeSameAs(second.Result(duration));
     }
 
-    [Fact]
-    public void WithMaxEvaluatorCalls_StopsAfterObservedEvaluatorCallUsage()
+    // One evaluator call handles five candidates. The rows reach each limit in the first or the second state.
+    [Theory]
+    [InlineData(OperatorCountMetric.Invocations, 1, 1)]
+    [InlineData(OperatorCountMetric.Invocations, 2, 2)]
+    [InlineData(OperatorCountMetric.Candidates, 2, 1)]
+    [InlineData(OperatorCountMetric.Candidates, 6, 2)]
+    public void EvaluatorBudget_YieldsThroughTheStateReachingTheLimit(OperatorCountMetric metric, int limit, int expectedStates)
     {
         var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5
-        };
+        var algorithm = CreateAlgorithm(problem) with { MaximumGenerations = 5 };
+        var limited = metric == OperatorCountMetric.Invocations
+            ? algorithm.LimitedToInvocations(algorithm.Evaluator, limit)
+            : algorithm.LimitedToCandidates(algorithm.Evaluator, limit);
 
-        var results = algorithm.LimitedToInvocations(algorithm.Evaluator, 1).RunStreaming(
-            problem,
-            RandomNumberGenerator.Create(42),
-            ct: TestContext.Current.CancellationToken).ToList();
+        var results = limited.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
 
-        results.Count.ShouldBe(1);
-        results.Single().Population.EvaluatedCandidates.Count.ShouldBe(5);
+        results.Count.ShouldBe(expectedStates);
+        results[0].Population.EvaluatedCandidates.Count.ShouldBe(5);
     }
 
-    [Fact]
-    public void WithMaxEvaluatorCalls_StopsAfterObservedEvaluatorCallCount()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5
-        };
 
-        var results = algorithm.LimitedToInvocations(algorithm.Evaluator, 2).RunStreaming(
-            problem,
-            RandomNumberGenerator.Create(42),
-            ct: TestContext.Current.CancellationToken).ToList();
-
-        results.Count.ShouldBe(2);
-    }
-
-    [Fact]
-    public void WithMaxEvaluatedCandidates_StopsAfterObservedEvaluatedCandidateCount()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5
-        };
-
-        var results = algorithm.LimitedToCandidates(algorithm.Evaluator, 2).RunStreaming(
-            problem,
-            RandomNumberGenerator.Create(42),
-            ct: TestContext.Current.CancellationToken).ToList();
-
-        results.Count.ShouldBe(1);
-        results.Single().Population.EvaluatedCandidates.Count.ShouldBe(5);
-    }
-
-    [Fact]
-    public void WithMaxEvaluatedCandidates_AllowsAnotherStateWhenBudgetIsNotReached()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5
-        };
-
-        var results = algorithm.LimitedToCandidates(algorithm.Evaluator, 6).RunStreaming(
-            problem,
-            RandomNumberGenerator.Create(42),
-            ct: TestContext.Current.CancellationToken).ToList();
-
-        results.Count.ShouldBe(2);
-    }
-
-    [Fact]
-    public void WithMaxEvaluatorDuration_StopsAfterObservedEvaluatorDuration()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5
-        };
-
-        var results = algorithm.LimitedToDuration(
-            algorithm.Evaluator,
-            TimeSpan.FromSeconds(3))
-            .RunStreamingWithTime(
-                problem,
-                RandomNumberGenerator.Create(42),
-                new AdvancingTimeProvider(TimeSpan.FromSeconds(2)),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        results.Count.ShouldBe(2);
-    }
-
-    [Fact]
-    public void WithMaxEvaluatorDuration_YieldsCrossingStateBeforeStopping()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5
-        };
-
-        var results = algorithm.LimitedToDuration(
-            algorithm.Evaluator,
-            TimeSpan.FromSeconds(1))
-            .RunStreamingWithTime(
-                problem,
-                RandomNumberGenerator.Create(42),
-                new AdvancingTimeProvider(TimeSpan.FromSeconds(2)),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        results.Count.ShouldBe(1);
-        results.Single().Population.EvaluatedCandidates.Count.ShouldBe(5);
-    }
-
-    [Fact]
-    public void WithMaxEvaluatorDuration_DoesNotInternallyCompleteAlgorithm()
+    // Each state contributes one two-second measurement. At equality the first state is the last.
+    // One tick above that measurement allows the second state, which crosses the limit.
+    [Theory]
+    [InlineData(BudgetKind.OperatorDuration, 0, 1)]
+    [InlineData(BudgetKind.OperatorDuration, 1, 2)]
+    [InlineData(BudgetKind.AlgorithmDuration, 0, 1)]
+    [InlineData(BudgetKind.AlgorithmDuration, 1, 2)]
+    public void DurationBudget_YieldsThroughTheStateReachingTheLimit(BudgetKind budget, int extraTicks, int expectedStates)
     {
         var problem = CreateProblem();
         var internalTerminator = new RecordingPopulationTerminator(5);
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5,
-            Terminator = internalTerminator
-        };
+        var algorithm = CreateAlgorithm(problem) with { MaximumGenerations = 5, Terminator = internalTerminator };
+        var step = TimeSpan.FromSeconds(2);
+        var limit = step + TimeSpan.FromTicks(extraTicks);
+        IAlgorithm<RealVector, PopulationState<RealVector>> limited = budget == BudgetKind.OperatorDuration
+            ? algorithm.LimitedToDuration(algorithm.Evaluator, limit)
+            : algorithm.LimitedToDuration(limit);
 
-        var results = algorithm.LimitedToDuration(
-            algorithm.Evaluator,
-            TimeSpan.FromSeconds(3))
-            .RunStreamingWithTime(
-                problem,
-                RandomNumberGenerator.Create(42),
-                new AdvancingTimeProvider(TimeSpan.FromSeconds(2)),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
+        var results = limited.RunStreamingWithTime(
+            problem, RandomNumberGenerator.Create(42), new AdvancingTimeProvider(step), ct: TestContext.Current.CancellationToken).ToList();
 
-        results.Count.ShouldBe(2);
-        internalTerminator.CheckedStateCount.ShouldBe(2);
-        internalTerminator.HasTerminated.ShouldBeFalse();
-    }
-
-    [Fact]
-    public void WithMaxEvaluatorDuration_CanObserveExplicitEvaluator()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5
-        };
-
-        var results = algorithm.LimitedToDuration(
-            algorithm.Evaluator,
-            TimeSpan.FromSeconds(1))
-            .RunStreamingWithTime(
-                problem,
-                RandomNumberGenerator.Create(42),
-                new AdvancingTimeProvider(TimeSpan.FromSeconds(2)),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        results.Count.ShouldBe(1);
-    }
-
-    [Fact]
-    public void WithMaxAlgorithmDuration_StopsAfterObservedStateProductionDuration()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5
-        };
-
-        var results = algorithm.LimitedToDuration(
-            TimeSpan.FromSeconds(3))
-            .RunStreamingWithTime(
-                problem,
-                RandomNumberGenerator.Create(42),
-                new AdvancingTimeProvider(TimeSpan.FromSeconds(2)),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        results.Count.ShouldBe(2);
-    }
-
-    [Fact]
-    public void WithMaxAlgorithmDuration_YieldsCrossingStateBeforeStopping()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5
-        };
-
-        var results = algorithm.LimitedToDuration(
-            TimeSpan.FromSeconds(1))
-            .RunStreamingWithTime(
-                problem,
-                RandomNumberGenerator.Create(42),
-                new AdvancingTimeProvider(TimeSpan.FromSeconds(2)),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        results.Count.ShouldBe(1);
-        results.Single().Population.EvaluatedCandidates.Count.ShouldBe(5);
-    }
-
-    [Fact]
-    public void WithMaxAlgorithmDuration_DoesNotInternallyCompleteAlgorithm()
-    {
-        var problem = CreateProblem();
-        var internalTerminator = new RecordingPopulationTerminator(5);
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5,
-            Terminator = internalTerminator
-        };
-
-        var results = algorithm.LimitedToDuration(
-            TimeSpan.FromSeconds(3))
-            .RunStreamingWithTime(
-                problem,
-                RandomNumberGenerator.Create(42),
-                new AdvancingTimeProvider(TimeSpan.FromSeconds(2)),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        results.Count.ShouldBe(2);
-        internalTerminator.CheckedStateCount.ShouldBe(2);
+        results.Count.ShouldBe(expectedStates);
+        results[^1].Population.EvaluatedCandidates.Count.ShouldBe(5);
+        internalTerminator.CheckedStateCount.ShouldBe(expectedStates);
         internalTerminator.HasTerminated.ShouldBeFalse();
     }
 
@@ -374,202 +191,67 @@ public class OperatorCountBudgetAlgorithmTests
         results.Count.ShouldBe(2);
     }
 
-    [Fact]
-    public void WithMaxCreatorCalls_CanObserveExplicitCreator()
+    // The creator is called in the initial state, while crossover and mutation first run in the next state.
+    // Each batch contains five candidates, so a candidate limit of six takes a second batch to reach.
+    [Theory]
+    [InlineData(BudgetKind.OperatorInvocations, 1)]
+    [InlineData(BudgetKind.OperatorCandidates, 2)]
+    [InlineData(BudgetKind.OperatorDuration, 1)]
+    public void CreatorBudget_StopsAtTheInitialState(BudgetKind budget, int limit)
     {
         var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5
-        };
+        var algorithm = CreateAlgorithm(problem) with { MaximumGenerations = 5 };
 
-        var results = algorithm.LimitedToInvocations(
-            algorithm.Creator,
-            maximumInvocations: 1)
-            .RunStreaming(
-                problem,
-                RandomNumberGenerator.Create(42),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        results.Count.ShouldBe(1);
+        AssertOperatorBudget(problem, algorithm, algorithm.Creator, budget, limit, expectedStates: 1);
     }
 
-    [Fact]
-    public void WithMaxCreatedCandidates_CanObserveExplicitCreator()
+    [Theory]
+    [InlineData(BudgetKind.OperatorInvocations, 1, 2)]
+    [InlineData(BudgetKind.OperatorCandidates, 6, 3)]
+    [InlineData(BudgetKind.OperatorDuration, 1, 2)]
+    public void CrossoverBudget_StopsAtTheStateReachingTheLimit(BudgetKind budget, int limit, int expectedStates)
     {
         var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5
-        };
+        var algorithm = CreateAlgorithm(problem) with { MaximumGenerations = 5, MutationRate = 0.0 };
 
-        var results = algorithm.LimitedToCandidates(
-            algorithm.Creator,
-            maximumCandidates: 2)
-            .RunStreaming(
-                problem,
-                RandomNumberGenerator.Create(42),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        results.Count.ShouldBe(1);
+        AssertOperatorBudget(problem, algorithm, algorithm.Crossover, budget, limit, expectedStates);
     }
 
-    [Fact]
-    public void WithMaxCreatorDuration_CanObserveExplicitCreator()
+    [Theory]
+    [InlineData(BudgetKind.OperatorInvocations, 1, 2)]
+    [InlineData(BudgetKind.OperatorCandidates, 6, 3)]
+    [InlineData(BudgetKind.OperatorDuration, 1, 2)]
+    public void MutatorBudget_StopsAtTheStateReachingTheLimit(BudgetKind budget, int limit, int expectedStates)
     {
         var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5
-        };
+        var algorithm = CreateAlgorithm(problem) with { MaximumGenerations = 5, MutationRate = 1.0 };
 
-        var results = algorithm.LimitedToDuration(
-            algorithm.Creator,
-            TimeSpan.FromSeconds(1))
-            .RunStreamingWithTime(
-                problem,
-                RandomNumberGenerator.Create(42),
-                new AdvancingTimeProvider(TimeSpan.FromSeconds(2)),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        results.Count.ShouldBe(1);
+        AssertOperatorBudget(problem, algorithm, algorithm.Mutator, budget, limit, expectedStates);
     }
 
-    [Fact]
-    public void WithMaxCrossoverCalls_CanObserveExplicitCrossover()
+    private static void AssertOperatorBudget<TOperation>(
+        TestFunctionProblem problem,
+        GeneticAlgorithm<RealVector> algorithm,
+        IOperator<TOperation, RealVector> @operator,
+        BudgetKind budget,
+        int limit,
+        int expectedStates)
+        where TOperation : IOperation<TOperation>
     {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
+        IAlgorithm<RealVector, PopulationState<RealVector>> limited = budget switch
         {
-            MaximumGenerations = 5,
-            MutationRate = 0.0
+            BudgetKind.OperatorInvocations => algorithm.LimitedToInvocations(@operator, limit),
+            BudgetKind.OperatorCandidates => algorithm.LimitedToCandidates(@operator, limit),
+            BudgetKind.OperatorDuration => algorithm.LimitedToDuration(@operator, TimeSpan.FromSeconds(limit)),
+            _ => throw new ArgumentOutOfRangeException(nameof(budget))
         };
+        var random = RandomNumberGenerator.Create(42);
+        var cancellation = TestContext.Current.CancellationToken;
+        var results = budget == BudgetKind.OperatorDuration
+            ? limited.RunStreamingWithTime(problem, random, new AdvancingTimeProvider(TimeSpan.FromSeconds(2)), ct: cancellation)
+            : limited.RunStreaming(problem, random, ct: cancellation);
 
-        var results = algorithm.LimitedToInvocations(
-            algorithm.Crossover,
-            maximumInvocations: 1)
-            .RunStreaming(
-                problem,
-                RandomNumberGenerator.Create(42),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        results.Count.ShouldBe(2);
-    }
-
-    [Fact]
-    public void WithMaxCrossedCandidates_CanObserveExplicitCrossover()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5,
-            MutationRate = 0.0
-        };
-
-        var results = algorithm.LimitedToCandidates(
-            algorithm.Crossover,
-            maximumCandidates: 6)
-            .RunStreaming(
-                problem,
-                RandomNumberGenerator.Create(42),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        results.Count.ShouldBe(3);
-    }
-
-    [Fact]
-    public void WithMaxCrossoverDuration_CanObserveExplicitCrossover()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5,
-            MutationRate = 0.0
-        };
-
-        var results = algorithm.LimitedToDuration(
-            algorithm.Crossover,
-            TimeSpan.FromSeconds(1))
-            .RunStreamingWithTime(
-                problem,
-                RandomNumberGenerator.Create(42),
-                new AdvancingTimeProvider(TimeSpan.FromSeconds(2)),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        results.Count.ShouldBe(2);
-    }
-
-    [Fact]
-    public void WithMaxMutatorCalls_CanObserveExplicitMutator()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5,
-            MutationRate = 1.0
-        };
-
-        var results = algorithm.LimitedToInvocations(
-            algorithm.Mutator,
-            maximumInvocations: 1)
-            .RunStreaming(
-                problem,
-                RandomNumberGenerator.Create(42),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        results.Count.ShouldBe(2);
-    }
-
-    [Fact]
-    public void WithMaxMutatedCandidates_CanObserveExplicitMutator()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5,
-            MutationRate = 1.0
-        };
-
-        var results = algorithm.LimitedToCandidates(
-            algorithm.Mutator,
-            maximumCandidates: 6)
-            .RunStreaming(
-                problem,
-                RandomNumberGenerator.Create(42),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        results.Count.ShouldBe(3);
-    }
-
-    [Fact]
-    public void WithMaxMutatorDuration_CanObserveExplicitMutator()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem) with
-        {
-            MaximumGenerations = 5,
-            MutationRate = 1.0
-        };
-
-        var results = algorithm.LimitedToDuration(
-            algorithm.Mutator,
-            TimeSpan.FromSeconds(1))
-            .RunStreamingWithTime(
-                problem,
-                RandomNumberGenerator.Create(42),
-                new AdvancingTimeProvider(TimeSpan.FromSeconds(2)),
-                ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        results.Count.ShouldBe(2);
+        results.Count().ShouldBe(expectedStates);
     }
 
     // One counter counts the evaluator where it is attached and the mutator where it is placed explicitly, and the
@@ -640,54 +322,43 @@ public class OperatorCountBudgetAlgorithmTests
         return executor.IsTerminalState(state, RandomNumberGenerator.Create(42));
     }
 
-    /// <summary>
-    /// A nonpositive budget is a stable value rather than a rejected one. The budget is checked after each produced
-    /// state, so the stream stops after the first one.
-    /// </summary>
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public void RunStreaming_WithNonpositiveMaximumCount_StopsAfterFirstState(int maximumCount)
+    public enum BudgetKind
     {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem);
-
-        var budgeted =
-            new OperatorCountBudgetAlgorithm<RealVector, PopulationState<RealVector>>(
-                algorithm.Counting(algorithm.Evaluator, out var calls), calls, maximumCount);
-
-        budgeted.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).Count().ShouldBe(1);
+        OperatorInvocations,
+        OperatorDuration,
+        AlgorithmDuration,
+        OperatorCandidates
     }
 
+    // A nonpositive limit is already reached by the first state, even before crossover reports any candidate work.
     [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public void OperatorDurationBudget_WithNonpositiveMaximumDuration_StopsAfterFirstState(int ticks)
+    [InlineData(BudgetKind.OperatorInvocations, 0)]
+    [InlineData(BudgetKind.OperatorInvocations, -1)]
+    [InlineData(BudgetKind.OperatorCandidates, 0)]
+    [InlineData(BudgetKind.OperatorCandidates, -1)]
+    [InlineData(BudgetKind.OperatorDuration, 0)]
+    [InlineData(BudgetKind.OperatorDuration, -1)]
+    [InlineData(BudgetKind.AlgorithmDuration, 0)]
+    [InlineData(BudgetKind.AlgorithmDuration, -1)]
+    public void RunStreaming_WithNonpositiveBudget_StopsAfterFirstState(BudgetKind budget, int limit)
     {
         var problem = CreateProblem();
         var algorithm = CreateAlgorithm(problem);
 
-        var budgeted =
-            new OperatorDurationBudgetAlgorithm<RealVector, PopulationState<RealVector>>(
-                algorithm.Timing(algorithm.Evaluator, out var time), time, TimeSpan.FromTicks(ticks));
-
-        budgeted.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).Count().ShouldBe(1);
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public void AlgorithmDurationBudget_WithNonpositiveMaximumDuration_StopsAfterFirstState(int ticks)
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem);
-
-        var budgeted =
-            new AlgorithmDurationBudgetAlgorithm<RealVector, PopulationState<RealVector>>
+        IAlgorithm<RealVector, PopulationState<RealVector>> budgeted = budget switch
+        {
+            BudgetKind.OperatorInvocations => new OperatorCountBudgetAlgorithm<RealVector, PopulationState<RealVector>>(
+                algorithm.Counting(algorithm.Evaluator, out var calls), calls, limit),
+            BudgetKind.OperatorCandidates => algorithm.LimitedToCandidates(algorithm.Crossover, limit),
+            BudgetKind.OperatorDuration => new OperatorDurationBudgetAlgorithm<RealVector, PopulationState<RealVector>>(
+                algorithm.Timing(algorithm.Evaluator, out var time), time, TimeSpan.FromTicks(limit)),
+            BudgetKind.AlgorithmDuration => new AlgorithmDurationBudgetAlgorithm<RealVector, PopulationState<RealVector>>
             {
                 Algorithm = algorithm,
-                MaximumDuration = TimeSpan.FromTicks(ticks)
-            };
+                MaximumDuration = TimeSpan.FromTicks(limit)
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(budget))
+        };
 
         budgeted.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).Count().ShouldBe(1);
     }

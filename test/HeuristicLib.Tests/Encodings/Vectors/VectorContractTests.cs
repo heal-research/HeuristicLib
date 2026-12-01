@@ -100,6 +100,11 @@ public abstract class VectorContractTests<TVector, TElement>
 
             vector.Count.ShouldBe(elements.Length);
             vector.ToArray().ShouldBe(elements);
+            var enumerated = new List<TElement>();
+            foreach (var element in vector)
+                enumerated.Add(element);
+            enumerated.ShouldBe(elements);
+            ((IEnumerable<TElement>)vector).Select(static element => element).ShouldBe(elements);
             for (var index = 0; index < elements.Length; index++)
             {
                 vector[index].ShouldBe(elements[index]);

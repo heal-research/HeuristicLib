@@ -19,9 +19,7 @@ public sealed class VectorTests
     [InlineData(3, 1, 3)]
     [InlineData(3, 3, 3)]
     [InlineData(2, 3, null)]
-    [InlineData(3, 2, null)]
     [InlineData(0, 2, null)]
-    [InlineData(2, 0, null)]
     public void PairBroadcasting_FollowsTheScalarRule(int leftLength, int rightLength, int? expectedLength)
     {
         var left = OfLength(leftLength);
@@ -36,15 +34,12 @@ public sealed class VectorTests
 
     [Theory]
     [InlineData(new[] { 3 }, 3)]
-    [InlineData(new[] { 1 }, 1)]
     [InlineData(new[] { 1, 1 }, 1)]
     [InlineData(new[] { 1, 0 }, 0)]
     [InlineData(new[] { 0, 1 }, 0)]
     [InlineData(new[] { 1, 3, 1, 3 }, 3)]
-    [InlineData(new[] { 3, 1, 1 }, 3)]
     [InlineData(new[] { 2, 3 }, null)]
     [InlineData(new[] { 1, 2, 3 }, null)]
-    [InlineData(new[] { 2, 1, 3 }, null)]
     public void ManyVectorBroadcasting_FollowsTheScalarRule(int[] lengths, int? expectedLength)
     {
         var first = OfLength(lengths[0]);
@@ -67,7 +62,6 @@ public sealed class VectorTests
     [InlineData(0, new int[0], true)]
     [InlineData(0, new[] { 0, 1 }, true)]
     [InlineData(-1, new int[0], false)]
-    [InlineData(-1, new[] { 1 }, false)]
     public void BroadcastingToALength_AcceptsScalarsAndThatLength(int length, int[] lengths, bool expected)
     {
         Vector[] vectors = [.. lengths.Select(OfLength)];
@@ -82,20 +76,6 @@ public sealed class VectorTests
     {
         IntegerVector.Create(1, 2, 3).All(static value => value > 0).ShouldBeTrue();
         BoolVector.Create(true, false).All(static value => value).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void DirectEnumeration_ReturnsAllElements()
-    {
-        var vector = IntegerVector.Create(1, 2, 3);
-        var elements = new List<int>();
-
-        foreach (var element in vector)
-        {
-            elements.Add(element);
-        }
-
-        elements.ShouldBe([1, 2, 3]);
     }
 
     [Fact]

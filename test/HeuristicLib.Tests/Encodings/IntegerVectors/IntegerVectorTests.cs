@@ -34,34 +34,6 @@ public sealed class IntegerVectorTests
     }
 
     [Fact]
-    public void ImplicitConversion_FromScalar_CreatesSingleElementVector()
-    {
-        IntegerVector v = 42;
-
-        v.Count.ShouldBe(1);
-        v[0].ShouldBe(42);
-    }
-
-    [Fact]
-    public void ImplicitConversion_FromArray_CreatesVectorWithArrayValues()
-    {
-        IntegerVector v = IntegerVector.Create(1, 2, 3);
-
-        v.Count.ShouldBe(3);
-        v.ToArray().ShouldBe(new[] { 1, 2, 3 });
-    }
-
-    [Fact]
-    public void ImplicitConversion_ToRealVector_ConvertsAllElementsToDouble()
-    {
-        IntegerVector input = IntegerVector.Create(1, -2, 3);
-
-        RealVector result = input;
-
-        result.ToArray().ShouldBe(new[] { 1.0, -2.0, 3.0 });
-    }
-
-    [Fact]
     public void ToRealVector_ConvertsAllElementsToDouble()
     {
         IntegerVector input = IntegerVector.Create(1, -2, 3);
@@ -221,40 +193,26 @@ public sealed class IntegerVectorTests
         input.ClampAt(min, max, 2).ShouldBe(8);
     }
 
-    [Fact]
-    public void GreaterThan_SameLength_WorksElementwise()
+    [Theory]
+    [InlineData(">", false, false, true)]
+    [InlineData("<", true, false, false)]
+    [InlineData(">=", false, true, true)]
+    [InlineData("<=", true, true, false)]
+    public void ComparisonOperators_SameLength_WorkElementwise(string comparison, bool less, bool equal, bool greater)
     {
-        IntegerVector a = IntegerVector.Create(1, 5, 3);
-        IntegerVector b = IntegerVector.Create(2, 5, 1);
+        var left = IntegerVector.Create(1, 5, 3);
+        var right = IntegerVector.Create(4, 5, 1);
 
-        (a > b).ToArray().ShouldBe(new[] { false, false, true });
-    }
+        var result = comparison switch
+        {
+            ">" => left > right,
+            "<" => left < right,
+            ">=" => left >= right,
+            "<=" => left <= right,
+            _ => throw new ArgumentOutOfRangeException(nameof(comparison)),
+        };
 
-    [Fact]
-    public void LessThan_SameLength_WorksElementwise()
-    {
-        IntegerVector a = IntegerVector.Create(1, 5, 3);
-        IntegerVector b = IntegerVector.Create(2, 5, 4);
-
-        (a < b).ToArray().ShouldBe(new[] { true, false, true });
-    }
-
-    [Fact]
-    public void GreaterThanOrEqual_SameLength_WorksElementwise()
-    {
-        IntegerVector a = IntegerVector.Create(1, 5, 3);
-        IntegerVector b = IntegerVector.Create(2, 5, 1);
-
-        (a >= b).ToArray().ShouldBe(new[] { false, true, true });
-    }
-
-    [Fact]
-    public void LessThanOrEqual_SameLength_WorksElementwise()
-    {
-        IntegerVector a = IntegerVector.Create(1, 5, 3);
-        IntegerVector b = IntegerVector.Create(2, 5, 3);
-
-        (a <= b).ToArray().ShouldBe(new[] { true, true, true });
+        result.ToArray().ShouldBe(new[] { less, equal, greater });
     }
 
     [Fact]

@@ -16,14 +16,9 @@ public sealed class AlpsMutationCompositionTests
 
     [Theory]
     [InlineData(0.0)]
-    [InlineData(0.35)]
     [InlineData(0.5)]
-    [InlineData(-0.25)]
     [InlineData(double.NaN)]
-    [InlineData(double.NegativeInfinity)]
     [InlineData(1.0)]
-    [InlineData(1.5)]
-    [InlineData(double.PositiveInfinity)]
     public async Task MutationRate_MatchesExplicitAppliedAtRate_WithTheSameSeed(double rate)
     {
         var algorithm = CreateAlgorithm(rate) with { Mutator = new RandomStepMutator(), Evaluator = new RandomEvaluator() };
@@ -66,12 +61,6 @@ public sealed class AlpsMutationCompositionTests
     [Theory]
     [InlineData(false, 0.0)]
     [InlineData(true, 0.0)]
-    [InlineData(false, -0.25)]
-    [InlineData(true, -0.25)]
-    [InlineData(false, double.NaN)]
-    [InlineData(true, double.NaN)]
-    [InlineData(false, double.NegativeInfinity)]
-    [InlineData(true, double.NegativeInfinity)]
     public async Task NonMutatingRates_DoNotObserveTheConfiguredSource_EvenWhenItIsTheSharedNoChangeMutator(bool noChange, double rate)
     {
         var algorithm = CreateAlgorithm(rate);

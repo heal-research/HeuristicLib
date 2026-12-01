@@ -2,6 +2,7 @@ using System.Diagnostics;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Mutators;
@@ -17,17 +18,96 @@ public sealed class OperationBindingTests
     private static readonly TestFunctionProblem Problem = new(new SphereFunction(1));
     private static readonly RealVector[] Candidates = [new(1.0), new(2.0), new(3.0)];
 
+    public enum OperationCase
+    {
+        Creation,
+        Crossover,
+        Mutation,
+        Evaluation,
+        Selection,
+        Refinement,
+        Replacement,
+        Termination,
+        Interception,
+    }
+
+    public static TheoryData<OperationCase> Operations => new(Enum.GetValues<OperationCase>());
+
+    public static TheoryData<OperationCase, int> OperationsWithDeclaredWork => new()
+    {
+        { OperationCase.Creation, 2 },
+        { OperationCase.Crossover, 2 },
+        { OperationCase.Mutation, 2 },
+        { OperationCase.Evaluation, 3 },
+        { OperationCase.Selection, 2 },
+        { OperationCase.Refinement, 2 },
+        { OperationCase.Replacement, 2 },
+        { OperationCase.Termination, 0 },
+        { OperationCase.Interception, 0 },
+    };
+
+    public static TheoryData<OperationCase> OperationsWithoutCandidateWork => new()
+    {
+        OperationCase.Termination,
+        OperationCase.Interception,
+    };
+
+    public static TheoryData<OperationCase, int> CandidateCountingOperations =>
+        new(OperationsWithDeclaredWork.Where(row => row.Data.Item2 > 0).Select(row => row.Data));
+
     [Theory]
-    [InlineData(0, 2)]
-    [InlineData(1, 2)]
-    [InlineData(2, 2)]
-    [InlineData(3, 3)]
-    [InlineData(4, 2)]
-    [InlineData(5, 2)]
-    [InlineData(6, 2)]
-    [InlineData(7, 0)]
-    [InlineData(8, 0)]
-    public void EveryOperationPreservesItsDomainCallAndReportsDeclaredWork(int operation, int expectedWork)
+    [MemberData(nameof(Operations))]
+    public void Inspection_CountsAndTimesSuccessfulCallsOnTheSameExecutor(OperationCase operation)
+    {
+        var source = new AllOperations();
+        var inspection = new Inspection(new Counter(), new Duration());
+        var scope = ResolutionScope.Create(new AdvancingTimeProvider());
+        var executor = ResolveOperation(scope, source, operation, inspection: inspection);
+
+        InvokeOperation(executor, operation);
+        InvokeOperation(executor, operation);
+
+        scope.Results.Result(inspection.Counter).CurrentCount.ShouldBe(2);
+        scope.Results.Result(inspection.Duration).CurrentDuration.ShouldBe(TimeSpan.FromSeconds(2));
+        source.Invocations.ShouldBe(2);
+    }
+
+    [Theory]
+    [MemberData(nameof(Operations))]
+    public void Inspection_TimesFailedCallsAndLeavesTheInvocationCountAtZero(OperationCase operation)
+    {
+        var failure = new InvalidOperationException("operation failure");
+        var source = new AllOperations { Failure = failure };
+        var inspection = new Inspection(new Counter(), new Duration());
+        var scope = ResolutionScope.Create(new AdvancingTimeProvider());
+        var executor = ResolveOperation(scope, source, operation, inspection: inspection);
+
+        Should.Throw<InvalidOperationException>(() => InvokeOperation(executor, operation)).ShouldBeSameAs(failure);
+
+        scope.Results.Result(inspection.Counter).CurrentCount.ShouldBe(0);
+        scope.Results.Result(inspection.Duration).CurrentDuration.ShouldBe(TimeSpan.FromSeconds(1));
+        source.Invocations.ShouldBe(1);
+    }
+
+    [Theory]
+    [MemberData(nameof(CandidateCountingOperations))]
+    public void Inspection_CountsEachOperationsDeclaredCandidateWork(OperationCase operation, int expectedPerCall)
+    {
+        var source = new AllOperations();
+        var inspection = new Inspection(new Counter(), new Duration(), OperatorCountMetric.Candidates);
+        var scope = ResolutionScope.Create();
+        var executor = ResolveOperation(scope, source, operation, inspection: inspection);
+
+        InvokeOperation(executor, operation);
+        InvokeOperation(executor, operation);
+
+        scope.Results.Result(inspection.Counter).CurrentCount.ShouldBe(expectedPerCall * 2);
+        source.Invocations.ShouldBe(2);
+    }
+
+    [Theory]
+    [MemberData(nameof(OperationsWithDeclaredWork))]
+    public void EveryOperationPreservesItsDomainCallAndReportsDeclaredWork(OperationCase operation, int expectedWork)
     {
         var source = new AllOperations();
         var probe = new HookProbe();
@@ -40,16 +120,8 @@ public sealed class OperationBindingTests
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(4)]
-    [InlineData(5)]
-    [InlineData(6)]
-    [InlineData(7)]
-    [InlineData(8)]
-    public void EveryOperationRetriesItsNamedCallWithoutReconstructingTheChild(int operation)
+    [MemberData(nameof(Operations))]
+    public void EveryOperationRetriesItsNamedCallWithoutReconstructingTheChild(OperationCase operation)
     {
         foreach (var failures in new[] { 0, 2, 3 })
         {
@@ -69,16 +141,8 @@ public sealed class OperationBindingTests
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(4)]
-    [InlineData(5)]
-    [InlineData(6)]
-    [InlineData(7)]
-    [InlineData(8)]
-    public void EveryOperationSupportsAnInvocationWrapperThatInvokesItsChildTwice(int operation)
+    [MemberData(nameof(Operations))]
+    public void EveryOperationSupportsAnInvocationWrapperThatInvokesItsChildTwice(OperationCase operation)
     {
         var source = new AllOperations();
         var twice = new TwiceWrapping();
@@ -94,16 +158,8 @@ public sealed class OperationBindingTests
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(4)]
-    [InlineData(5)]
-    [InlineData(6)]
-    [InlineData(7)]
-    [InlineData(8)]
-    public void EveryOperationExposesTheCallsRandomAndProceedsWithAnotherRandom(int operation)
+    [MemberData(nameof(Operations))]
+    public void EveryOperationExposesTheCallsRandomAndProceedsWithAnotherRandom(OperationCase operation)
     {
         var source = new AllOperations();
         var fork = RandomNumberGenerator.Create(2);
@@ -117,16 +173,8 @@ public sealed class OperationBindingTests
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(4)]
-    [InlineData(5)]
-    [InlineData(6)]
-    [InlineData(7)]
-    [InlineData(8)]
-    public void EveryOperationProceedsWithAnotherExecutorOfTheSameOperation(int operation)
+    [MemberData(nameof(Operations))]
+    public void EveryOperationProceedsWithAnotherExecutorOfTheSameOperation(OperationCase operation)
     {
         var source = new AllOperations();
         var other = new AllOperations();
@@ -174,16 +222,8 @@ public sealed class OperationBindingTests
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(4)]
-    [InlineData(5)]
-    [InlineData(6)]
-    [InlineData(7)]
-    [InlineData(8)]
-    public void EveryOperationReportsFaultAndCleansUpOnce(int operation)
+    [MemberData(nameof(Operations))]
+    public void EveryOperationReportsFaultAndCleansUpOnce(OperationCase operation)
     {
         var failure = new OperationCanceledException("operation canceled");
         var source = new AllOperations { Failure = failure };
@@ -197,15 +237,14 @@ public sealed class OperationBindingTests
     }
 
     [Theory]
-    [InlineData(7, "Termination")]
-    [InlineData(8, "Interception")]
-    public void CandidateMetricRejectionPrecedesPrivateDataConstruction(int operation, string name)
+    [MemberData(nameof(OperationsWithoutCandidateWork))]
+    public void CandidateMetricRejectionPrecedesPrivateDataConstruction(OperationCase operation)
     {
         var source = new AllOperations();
         var root = ResolutionScope.Create();
         var measured = root.CreateChildScope();
         var failure = Assert.Throws<InvalidOperationException>(() => InvokeOperation(measured, source, operation, new CandidateMetric()));
-        failure.Message.ShouldContain(name);
+        failure.Message.ShouldContain(operation.ToString());
         failure.Message.ShouldContain("candidate budget");
         failure.Message.ShouldContain(nameof(AllOperations));
         source.Constructions.ShouldBe(0);
@@ -217,9 +256,8 @@ public sealed class OperationBindingTests
     }
 
     [Theory]
-    [InlineData(7)]
-    [InlineData(8)]
-    public void OperationsWithoutCandidateWorkReportNoneAndThrowWhenAskedForIt(int operation)
+    [MemberData(nameof(OperationsWithoutCandidateWork))]
+    public void OperationsWithoutCandidateWorkReportNoneAndThrowWhenAskedForIt(OperationCase operation)
     {
         var source = new AllOperations();
         var probe = new HookProbe();
@@ -270,70 +308,86 @@ public sealed class OperationBindingTests
         scope.For<int, ISearchSpace<int>, IProblem<int, ISearchSpace<int>>>(integerProblem).Resolve((IOperator<Mutation, int>)source).ShouldNotBeNull();
     }
 
-    private static IExecutor ResolveOperation(ResolutionScope scope, AllOperations source, int operation, Wrapping? wrapping = null)
+    private static IExecutor ResolveOperation(ResolutionScope scope, AllOperations source, OperationCase operation, Wrapping? wrapping = null, bool retry = false, Inspection? inspection = null)
     {
         var typed = scope.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, ProbeState>(Problem);
         IOperator<TOperation, RealVector> Wrap<TOperation>(IOperator<TOperation, RealVector> child)
-            where TOperation : IOperation<TOperation> => wrapping is null ? child : new Wrapped<TOperation>(child, wrapping);
+            where TOperation : IOperation<TOperation>
+        {
+            IOperator<TOperation, RealVector> wrapped = wrapping is null ? child : new Wrapped<TOperation>(child, wrapping);
+            if (retry)
+                wrapped = wrapped.Retry(3);
+            if (inspection is { } measure)
+                wrapped = (measure.Metric == OperatorCountMetric.Invocations
+                    ? wrapped.Counted(measure.Counter)
+                    : wrapped.Counted(measure.Counter, measure.Metric)).Timed(measure.Duration);
+            return wrapped;
+        }
+
         return operation switch
         {
-            0 => typed.ResolveOperator(Wrap((IOperator<Creation, RealVector>)source)),
-            1 => typed.ResolveOperator(Wrap((IOperator<Crossover, RealVector>)source)),
-            2 => typed.ResolveOperator(Wrap((IOperator<Mutation, RealVector>)source)),
-            3 => typed.ResolveOperator(Wrap((IOperator<Evaluation, RealVector>)source)),
-            4 => typed.ResolveOperator(Wrap((IOperator<Selection, RealVector>)source)),
-            5 => typed.ResolveOperator(Wrap((IOperator<Refinement, RealVector>)source)),
-            6 => typed.ResolveOperator(Wrap((IOperator<Replacement, RealVector>)source)),
-            7 => typed.ResolveOperator(Wrap((IOperator<Termination, RealVector>)source)),
-            8 => typed.ResolveOperator(Wrap((IOperator<Interception<ProbeState>, RealVector>)source)),
+            OperationCase.Creation => typed.ResolveOperator(Wrap((IOperator<Creation, RealVector>)source)),
+            OperationCase.Crossover => typed.ResolveOperator(Wrap((IOperator<Crossover, RealVector>)source)),
+            OperationCase.Mutation => typed.ResolveOperator(Wrap((IOperator<Mutation, RealVector>)source)),
+            OperationCase.Evaluation => typed.ResolveOperator(Wrap((IOperator<Evaluation, RealVector>)source)),
+            OperationCase.Selection => typed.ResolveOperator(Wrap((IOperator<Selection, RealVector>)source)),
+            OperationCase.Refinement => typed.ResolveOperator(Wrap((IOperator<Refinement, RealVector>)source)),
+            OperationCase.Replacement => typed.ResolveOperator(Wrap((IOperator<Replacement, RealVector>)source)),
+            OperationCase.Termination => typed.ResolveOperator(Wrap((IOperator<Termination, RealVector>)source)),
+            OperationCase.Interception => typed.ResolveOperator(Wrap((IOperator<Interception<ProbeState>, RealVector>)source)),
             _ => throw new ArgumentOutOfRangeException(nameof(operation))
         };
     }
 
-    private static void InvokeOperation(ResolutionScope scope, AllOperations source, int operation, Wrapping? wrapping = null, bool retry = false)
+    private static void InvokeOperation(ResolutionScope scope, AllOperations source, OperationCase operation, Wrapping? wrapping = null, bool retry = false) =>
+        InvokeOperation(ResolveOperation(scope, source, operation, wrapping, retry), operation);
+
+    private static void InvokeOperation(IExecutor executor, OperationCase operation)
     {
-        var typed = scope.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, ProbeState>(Problem);
         var random = RandomNumberGenerator.Create(1);
         var population = Candidates.ToEvaluated<RealVector>([1.0, 2.0, 3.0]);
-        IOperator<TOperation, RealVector> Wrap<TOperation>(IOperator<TOperation, RealVector> child)
-            where TOperation : IOperation<TOperation>
-        {
-            var wrapped = wrapping is null ? child : new Wrapped<TOperation>(child, wrapping);
-            return retry ? wrapped.Retry(3) : wrapped;
-        }
         switch (operation)
         {
-            case 0:
-                typed.Resolve(Wrap((IOperator<Creation, RealVector>)source)).Create(3, random).ShouldBeSameAs(AllOperations.Output);
+            case OperationCase.Creation:
+                ((ICreationExecutor<RealVector>)executor).Create(3, random).ShouldBeSameAs(AllOperations.Output);
                 break;
-            case 1:
-                typed.Resolve(Wrap((IOperator<Crossover, RealVector>)source)).Cross([new(Candidates[0], Candidates[1])], random).ShouldBeSameAs(AllOperations.Output);
+            case OperationCase.Crossover:
+                ((ICrossoverExecutor<RealVector>)executor).Cross([new(Candidates[0], Candidates[1])], random).ShouldBeSameAs(AllOperations.Output);
                 break;
-            case 2:
-                typed.Resolve(Wrap((IOperator<Mutation, RealVector>)source)).Mutate(Candidates, random).ShouldBeSameAs(AllOperations.Output);
+            case OperationCase.Mutation:
+                ((IMutationExecutor<RealVector>)executor).Mutate(Candidates, random).ShouldBeSameAs(AllOperations.Output);
                 break;
-            case 3:
-                typed.Resolve(Wrap((IOperator<Evaluation, RealVector>)source)).Evaluate(Candidates, random).ShouldBeEmpty();
+            case OperationCase.Evaluation:
+                ((IEvaluationExecutor<RealVector>)executor).Evaluate(Candidates, random).ShouldBeEmpty();
                 break;
-            case 4:
-                typed.Resolve(Wrap((IOperator<Selection, RealVector>)source)).Select(population, 3, random).ShouldBeSameAs(AllOperations.Population);
+            case OperationCase.Selection:
+                ((ISelectionExecutor<RealVector>)executor).Select(population, 3, random).ShouldBeSameAs(AllOperations.Population);
                 break;
-            case 5:
-                typed.Resolve(Wrap((IOperator<Refinement, RealVector>)source)).Refine(Candidates, random).ShouldBeSameAs(AllOperations.Output);
+            case OperationCase.Refinement:
+                ((IRefinementExecutor<RealVector>)executor).Refine(Candidates, random).ShouldBeSameAs(AllOperations.Output);
                 break;
-            case 6:
-                typed.Resolve(Wrap((IOperator<Replacement, RealVector>)source)).Replace(population, population, 3, random).ShouldBeSameAs(AllOperations.Population);
+            case OperationCase.Replacement:
+                ((IReplacementExecutor<RealVector>)executor).Replace(population, population, 3, random).ShouldBeSameAs(AllOperations.Population);
                 break;
-            case 7:
-                typed.Resolve(Wrap((IOperator<Termination, RealVector>)source)).IsTerminalState(new ProbeState(), random).ShouldBeTrue();
+            case OperationCase.Termination:
+                ((ITerminationExecutor<ProbeState>)executor).IsTerminalState(new ProbeState(), random).ShouldBeTrue();
                 break;
-            case 8:
+            case OperationCase.Interception:
                 var state = new ProbeState();
-                typed.Resolve(Wrap((IOperator<Interception<ProbeState>, RealVector>)source)).Transform(state, null, random).ShouldBeSameAs(state);
+                ((IInterceptionExecutor<ProbeState>)executor).Transform(state, null, random).ShouldBeSameAs(state);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(operation));
         }
+    }
+
+    private sealed record Inspection(Counter Counter, Duration Duration, OperatorCountMetric Metric = OperatorCountMetric.Invocations);
+
+    private sealed class AdvancingTimeProvider : TimeProvider
+    {
+        private long timestamp;
+        public override long TimestampFrequency => 1;
+        public override long GetTimestamp() => timestamp++;
     }
 
     private sealed class HookProbe

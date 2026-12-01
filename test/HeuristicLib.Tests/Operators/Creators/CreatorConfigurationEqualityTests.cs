@@ -23,92 +23,6 @@ public class CreatorConfigurationEqualityTests
     }
 
     [Fact]
-    public void MultiCreator_ExposesConfiguredChildCreators()
-    {
-        var first = new ConstantCreator(1);
-        var second = new ConstantCreator(2);
-
-        var creator = ChoosePerItem.Create(first, second);
-
-        creator.ChildOperators.ShouldBe([first, second]);
-    }
-
-    [Fact]
-    public void MultiCreator_SnapshotsConfiguredChildCreators()
-    {
-        var first = new ConstantCreator(1);
-        var second = new ConstantCreator(2);
-        var childCreators = new List<IOperator<Creation, int>> { first, second };
-        var creator = new FirstOfCreator(childCreators);
-
-        childCreators.Clear();
-
-        creator.ChildOperators.ShouldBe([first, second]);
-    }
-
-    [Fact]
-    public void MultiCreator_WithSeparatelyBuiltEqualChildCollections_IsEqual()
-    {
-        var left = ChoosePerItem.Create(new ConstantCreator(1), new ConstantCreator(2));
-        var right = ChoosePerItem.Create(new ConstantCreator(1), new ConstantCreator(2));
-
-        left.ShouldBe(right);
-        left.GetHashCode().ShouldBe(right.GetHashCode());
-    }
-
-    [Fact]
-    public void MultiCreator_WithDifferentChildCreators_IsNotEqual()
-    {
-        var left = ChoosePerItem.Create(new ConstantCreator(1), new ConstantCreator(2));
-        var right = ChoosePerItem.Create(new ConstantCreator(1), new ConstantCreator(3));
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
-    public void MultiCreator_WithReorderedChildCreators_IsNotEqual()
-    {
-        var left = ChoosePerItem.Create(new ConstantCreator(1), new ConstantCreator(2));
-        var right = ChoosePerItem.Create(new ConstantCreator(2), new ConstantCreator(1));
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
-    public void MultiCreator_WithDifferentChildCount_IsNotEqual()
-    {
-        var left = ChoosePerItem.Create(new ConstantCreator(1), new ConstantCreator(2));
-        var right = ChoosePerItem.Create(new ConstantCreator(1));
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
-    public void ChoosePerItemCreation_WithDifferentWeights_IsNotEqual()
-    {
-        IOperator<Creation, int>[] childCreators = [new ConstantCreator(1), new ConstantCreator(2)];
-        var left = new ChoosePerItem<Creation, int>(childCreators) { Weights = [1.0, 2.0] };
-        var right = new ChoosePerItem<Creation, int>(childCreators) { Weights = [2.0, 1.0] };
-
-        left.ShouldNotBe(right);
-    }
-
-    /// <summary>
-    /// Omitted weights are retained as an empty collection meaning uniform selection, so an explicitly uniform
-    /// configuration stays distinguishable from an unweighted one.
-    /// </summary>
-    [Fact]
-    public void ChoosePerItemCreation_WithOmittedWeights_IsNotEqualToExplicitUniformWeights()
-    {
-        IOperator<Creation, int>[] childCreators = [new ConstantCreator(1), new ConstantCreator(2)];
-        var omitted = new ChoosePerItem<Creation, int>(childCreators);
-        var explicitUniform = new ChoosePerItem<Creation, int>(childCreators) { Weights = [0.5, 0.5] };
-
-        omitted.Weights.ShouldBeEmpty();
-        omitted.ShouldNotBe(explicitUniform);
-    }
-
-    [Fact]
     public void MultiCreatorTopologies_WithEqualChildCreators_AreNotEqualAcrossTypes()
     {
         var chooseOne = ChoosePerItem.Create(new ConstantCreator(1), new ConstantCreator(2));
@@ -222,7 +136,7 @@ public class CreatorConfigurationEqualityTests
         public override int MutateCandidate(int parent, IRandomNumberGenerator random, DummySearchSpace<int> searchSpace) => parent + 1;
     }
 
-    private sealed record FirstOfCreator
+    internal sealed record FirstOfCreator
         : MultiOperator<Creation, int>
     {
         public FirstOfCreator(IReadOnlyList<IOperator<Creation, int>> childCreators)

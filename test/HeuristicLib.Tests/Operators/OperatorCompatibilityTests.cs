@@ -51,6 +51,7 @@ public class OperatorCompatibilityTests
 
     private static bool DoesCompile(string code, params Type[] usedTypes)
     {
+        // Use the loaded assemblies and runtime facade as metadata references for the consumer compilation.
         var references = usedTypes
             .Concat([typeof(object), typeof(IAlgorithm<>), typeof(Algorithm<,,,,>)])
             .Select(t => t.Assembly)
@@ -241,13 +242,11 @@ public class OperatorCompatibilityTests
     }
 
     /// <summary>
-    /// What trial resolution accepts, which is where the search space and problem are now checked. These are the
-    /// answers the compiler gave before the role migrated, so nothing stopped being checked — the check moved.
+    /// What the run-signature preflight accepts for the crossover's declared search space and problem.
     /// </summary>
     /// <remarks>
-    /// The check is <c>scope.TryResolve(...)</c>, which reports rather than throws and hands back the instance the
-    /// run will use when it succeeds — so a pairing that validates here cannot fail when the run builds it.
-    /// <see cref="AlgorithmValidationExtensions"/> answers a different question, about declared search invariants.
+    /// The check uses <see cref="ExecutionSignature"/> without constructing an executor.
+    /// <see cref="AlgorithmValidationExtensions"/> checks declared search invariants.
     /// </remarks>
     [Theory]
     [MemberData(nameof(CrossoverCompatibility))]

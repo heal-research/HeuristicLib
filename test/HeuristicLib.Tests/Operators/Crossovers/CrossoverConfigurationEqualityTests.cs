@@ -22,92 +22,6 @@ public class CrossoverConfigurationEqualityTests
     }
 
     [Fact]
-    public void MultiCrossover_ExposesConfiguredChildCrossovers()
-    {
-        var first = new OffsetCrossover(1);
-        var second = new OffsetCrossover(2);
-
-        var crossover = ChoosePerItem.Create(first, second);
-
-        crossover.ChildOperators.ShouldBe([first, second]);
-    }
-
-    [Fact]
-    public void MultiCrossover_SnapshotsConfiguredChildCrossovers()
-    {
-        var first = new OffsetCrossover(1);
-        var second = new OffsetCrossover(2);
-        var childCrossovers = new List<IOperator<Crossover, int>> { first, second };
-        var crossover = new FirstOfCrossover(childCrossovers);
-
-        childCrossovers.Clear();
-
-        crossover.ChildOperators.ShouldBe([first, second]);
-    }
-
-    [Fact]
-    public void MultiCrossover_WithSeparatelyBuiltEqualChildCollections_IsEqual()
-    {
-        var left = ChoosePerItem.Create(new OffsetCrossover(1), new OffsetCrossover(2));
-        var right = ChoosePerItem.Create(new OffsetCrossover(1), new OffsetCrossover(2));
-
-        left.ShouldBe(right);
-        left.GetHashCode().ShouldBe(right.GetHashCode());
-    }
-
-    [Fact]
-    public void MultiCrossover_WithDifferentChildCrossovers_IsNotEqual()
-    {
-        var left = ChoosePerItem.Create(new OffsetCrossover(1), new OffsetCrossover(2));
-        var right = ChoosePerItem.Create(new OffsetCrossover(1), new OffsetCrossover(3));
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
-    public void MultiCrossover_WithReorderedChildCrossovers_IsNotEqual()
-    {
-        var left = ChoosePerItem.Create(new OffsetCrossover(1), new OffsetCrossover(2));
-        var right = ChoosePerItem.Create(new OffsetCrossover(2), new OffsetCrossover(1));
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
-    public void MultiCrossover_WithDifferentChildCount_IsNotEqual()
-    {
-        var left = ChoosePerItem.Create(new OffsetCrossover(1), new OffsetCrossover(2));
-        var right = ChoosePerItem.Create(new OffsetCrossover(1));
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
-    public void ChoosePerItemCrossover_WithDifferentWeights_IsNotEqual()
-    {
-        IOperator<Crossover, int>[] childCrossovers = [new OffsetCrossover(1), new OffsetCrossover(2)];
-        var left = new ChoosePerItem<Crossover, int>(childCrossovers) { Weights = [1.0, 2.0] };
-        var right = new ChoosePerItem<Crossover, int>(childCrossovers) { Weights = [2.0, 1.0] };
-
-        left.ShouldNotBe(right);
-    }
-
-    /// <summary>
-    /// Omitted weights are retained as an empty collection meaning uniform selection, so an explicitly uniform
-    /// configuration stays distinguishable from an unweighted one.
-    /// </summary>
-    [Fact]
-    public void ChoosePerItemCrossover_WithOmittedWeights_IsNotEqualToExplicitUniformWeights()
-    {
-        IOperator<Crossover, int>[] childCrossovers = [new OffsetCrossover(1), new OffsetCrossover(2)];
-        var omitted = new ChoosePerItem<Crossover, int>(childCrossovers);
-        var explicitUniform = new ChoosePerItem<Crossover, int>(childCrossovers) { Weights = [0.5, 0.5] };
-
-        omitted.Weights.ShouldBeEmpty();
-        omitted.ShouldNotBe(explicitUniform);
-    }
-
-    [Fact]
     public void MultiCrossoverTopologies_WithEqualChildCrossovers_AreNotEqualAcrossTypes()
     {
         var chooseOne = ChoosePerItem.Create(new OffsetCrossover(1), new OffsetCrossover(2));
@@ -222,7 +136,7 @@ public class CrossoverConfigurationEqualityTests
         public override int MutateCandidate(int parent, IRandomNumberGenerator random, DummySearchSpace<int> searchSpace) => parent + 1;
     }
 
-    private sealed record FirstOfCrossover
+    internal sealed record FirstOfCrossover
         : MultiOperator<Crossover, int>
     {
         public FirstOfCrossover(IReadOnlyList<IOperator<Crossover, int>> childCrossovers)

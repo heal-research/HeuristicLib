@@ -6,16 +6,6 @@ namespace HEAL.HeuristicLib.Tests.Operators.Mutators;
 public class PolynomialMutatorTests
 {
     [Fact]
-    public void Configuration_IsPubliclyInspectable()
-    {
-        var mutator = new PolynomialMutator { Eta = 30, Positions = 2 };
-
-        mutator.Eta.ShouldBe(30);
-        mutator.Positions.ShouldBe(2);
-        new PolynomialMutator().Positions.ShouldBeNull();
-    }
-
-    [Fact]
     public void Mutate_KeepsASubnormalValueForAZeroDisplacementOverAnOverflowingWidth()
     {
         // A sample of 0.5 yields a displacement of exactly zero.
@@ -73,23 +63,31 @@ public class PolynomialMutatorTests
         result.ShouldBe(RealVector.Create(0, 0.5));
     }
 
-    [Fact]
-    public void Mutate_NoPositionsReturnsTheParentWithoutRandomness()
+    // The sample 0.0 reaches the lower bound for any distribution index. At 0.25, Eta = 0 moves linearly and Eta = 1
+    // gives (2 * 0.25)^(1/2) - 1 of the half-width below the parent.
+    [Theory]
+    [InlineData(20.0, 0.0, 0.0)]
+    [InlineData(0.0, 0.25, 0.25)]
+    [InlineData(1.0, 0.25, 0.2905694150420949)]
+    public void MutateCandidate_UsesTheDistributionIndex(double eta, double sample, double expected)
     {
-        var parent = RealVector.Create(0.5, 0.5);
+        var parent = RealVector.Create(0.5);
+        var searchSpace = new BoundedRealVectorSearchSpace(1, minimum: 0.0, maximum: 1.0);
+        var mutator = new PolynomialMutator { Eta = eta, Positions = 1.0 };
 
-        PolynomialMutator.Mutate(parent, new SequenceRandomNumberGenerator(), minimum: 0, maximum: 1, eta: 20, positions: 0)
-            .ShouldBe(parent);
-        PolynomialMutator.Mutate(parent, new SequenceRandomNumberGenerator(), minimum: 0, maximum: 1, eta: 20, positions: 0.0)
-            .ShouldBe(parent);
+        var result = mutator.MutateCandidate(parent, new SequenceRandomNumberGenerator(sample), searchSpace);
+
+        result.ShouldHaveSingleItem().ShouldBe(expected, tolerance: 1e-12);
     }
 
     [Fact]
-    public void Mutate_ChangesNothingForNegativePositionsWithoutRandomness()
+    public void MutateCandidate_SkipsTheMutationSampleForASelectedFixedCoordinate()
     {
-        var parent = RealVector.Create(0.5);
+        var searchSpace = new BoundedRealVectorSearchSpace(2, RealVector.Create(0.5, 0.0), RealVector.Create(0.5, 1.0));
+        var parent = RealVector.Create(0.5, 0.5);
 
-        PolynomialMutator.Mutate(parent, new SequenceRandomNumberGenerator(), minimum: 0, maximum: 1, eta: 20, positions: -1).ShouldBe(parent);
-        PolynomialMutator.Mutate(parent, new SequenceRandomNumberGenerator(), minimum: 0, maximum: 1, eta: 20, positions: -0.5).ShouldBe(parent);
+        var mutant = new PolynomialMutator().MutateCandidate(parent, new SequenceRandomNumberGenerator(0.0, 0.0, 0.0), searchSpace);
+
+        mutant.ShouldBe([0.5, 0.0]);
     }
 }

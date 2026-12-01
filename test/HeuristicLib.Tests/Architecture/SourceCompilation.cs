@@ -57,6 +57,7 @@ internal static class SourceCompilation
             .GroupBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First())
             .ToList();
+        // The consumer compilation must reference the actual core assembly used by this test run.
         if (includeMain)
             paths.Add(typeof(IAlgorithm<>).Assembly.Location);
 

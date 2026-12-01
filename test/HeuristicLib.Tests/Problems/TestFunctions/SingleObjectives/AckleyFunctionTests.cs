@@ -28,17 +28,13 @@ public class AckleyFunctionTests
     }
 
     [Fact]
-    public void Evaluate_ShouldReturnExpectedValue_ForKnownPoint()
+    public void Evaluate_AtUnitCoordinatesMatchesTheClosedForm()
     {
-        var f = new AckleyFunction(2);
-        RealVector x = [1.0, 1.0];
+        var function = new AckleyFunction(2);
+        RealVector point = [1.0, 1.0];
 
-        var sumSquares = (1.0 * 1.0 + 1.0 * 1.0) / 2.0;
-        var rootMeanSquare = Math.Sqrt(sumSquares);
-        var meanCos = (Math.Cos(2.0 * Math.PI * 1.0) + Math.Cos(2.0 * Math.PI * 1.0)) / 2.0;
-
-        var expected = -20.0 * Math.Exp(-0.2 * rootMeanSquare) - Math.Exp(meanCos) + 20.0 + Math.E;
-
-        f.Evaluate(x).ShouldBe(expected, 1e-12);
+        // The cosine term cancels e, giving 20 * (1 - exp(-0.2)).
+        // https://www.sfu.ca/~ssurjano/ackley
+        function.Evaluate(point).ShouldBe(3.6253849384403628, 1e-12);
     }
 }

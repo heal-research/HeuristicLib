@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.SearchSpaces;
 
@@ -13,28 +14,19 @@ public class RealVectorInvariantTests
         UnitBox.Invariants.Select(invariant => invariant.Name).ShouldBe(["Length(3)", "Bounds([-1], [1])"]);
     }
 
-    [Fact]
-    public void BoundsDescribeTheCandidatesInsideThem()
+    [Theory]
+    [InlineData(new[] { -0.5, -0.25, -0.5 }, new[] { 0.5, 0.75, 0.5 }, true)]
+    [InlineData(new[] { -1.0 }, new[] { 1.0 }, true)]
+    [InlineData(new[] { -0.5, -0.25, -0.5 }, new[] { 1.0 }, true)]
+    [InlineData(new[] { -1.0 }, new[] { 0.5, 0.75, 0.5 }, true)]
+    [InlineData(new[] { -1.0, 0.0, -1.0 }, new[] { 1.0 }, false)]
+    [InlineData(new[] { -1.0 }, new[] { 1.0, 0.5, 1.0 }, false)]
+    public void Bounds_ImpliesARequirementThatContainsEachPosition(double[] minimum, double[] maximum, bool expected)
     {
-        var bounds = new RealVectorBounds(new RealVector(-1.0), new RealVector(1.0));
+        var actual = new RealVectorBounds(new RealVector(-0.5, -0.25, -0.5), new RealVector(0.5, 0.75, 0.5));
+        var requirement = new RealVectorBounds(RealVector.Create(minimum), RealVector.Create(maximum));
 
-        bounds.Holds(new RealVector(0.5, -0.5, 1.0)).ShouldBeTrue();
-        bounds.Holds(new RealVector(0.5, -0.5, 1.5)).ShouldBeFalse();
-    }
-
-    /// <summary>
-    /// Tighter bounds entail looser ones. This is the direction that lets an operator producing within a narrow box be
-    /// used over a wider search space, and stops the reverse.
-    /// </summary>
-    [Fact]
-    public void TighterBoundsEntailLooserOnes()
-    {
-        var narrow = new RealVectorBounds(new RealVector(-0.5), new RealVector(0.5));
-        var wide = new RealVectorBounds(new RealVector(-1.0), new RealVector(1.0));
-
-        narrow.Implies(wide).ShouldBeTrue();
-        wide.Implies(narrow).ShouldBeFalse();
-        narrow.Implies(narrow).ShouldBeTrue();
+        actual.Implies(requirement).ShouldBe(expected);
     }
 
     [Fact]
@@ -94,6 +86,32 @@ public class RealVectorInvariantTests
         creator.Ensures(new RealVectorBounds(new RealVector(-1.0), new RealVector(1.0))).ShouldBe(true);
         SearchSpaceCompatibility.IsCompatible(creator, UnitBox).ShouldBeTrue();
         SearchSpaceCompatibility.IsCompatible(creator, new BoundedRealVectorSearchSpace(length: 7, minimum: -9.0, maximum: 9.0)).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnOutOfRangeOneSidedOverride_IsRejectedWhenCreatingACandidate(bool overrideMinimum)
+    {
+        var creator = overrideMinimum
+            ? new UniformDistributedCreator { Minimum = new RealVector(-1.0, -5.0, 0.0) }
+            : new UniformDistributedCreator { Maximum = new RealVector(0.0, 5.0, 1.0) };
+
+        SearchSpaceCompatibility.IsCompatible(creator, UnitBox).ShouldBeTrue();
+        Should.Throw<ArgumentException>(() => creator.CreateCandidate(RandomNumberGenerator.Create(42), UnitBox));
+    }
+
+    [Theory]
+    [InlineData(true, new[] { 0.0, 0.5, 0.75 })]
+    [InlineData(false, new[] { -1.0, -0.5, -0.25 })]
+    public void AOneSidedOverride_UsesTheConfiguredBound(bool overrideMinimum, double[] expected)
+    {
+        var creator = overrideMinimum
+            ? new UniformDistributedCreator { Minimum = new RealVector(0.0) }
+            : new UniformDistributedCreator { Maximum = new RealVector(0.0) };
+        var random = new SequenceRandomNumberGenerator(0.0, 0.5, 0.75);
+
+        creator.CreateCandidate(random, UnitBox).ShouldBe(new RealVector(expected));
     }
 
     /// <summary>

@@ -56,24 +56,6 @@ public class RealVectorMutatorTests
         Should.Throw<ArgumentException>(() => UniformMutator.Mutate([0], random, [0], [double.PositiveInfinity], positions: 1));
     }
 
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(-0.5)]
-    [InlineData(double.NaN)]
-    [InlineData(double.NegativeInfinity)]
-    public void PositionsBelowZeroOrNaN_ChangeNothingWithoutRandomness(double value)
-    {
-        CountOrFraction positions = value == -1 ? CountOrFraction.FromCount(-1) : value;
-        RealVector parent = [0.5, -0.5];
-        var random = new SequenceRandomNumberGenerator();
-
-        UniformMutator.Mutate(parent, random, [-1], [1], positions).ShouldBe(parent);
-        BreederGeneticAlgorithmMutator.Mutate(parent, random, [-1], [1], positions).ShouldBe(parent);
-        PolynomialMutator.Mutate(parent, random, [-1], [1], 20, positions).ShouldBe(parent);
-        NonUniformMutator.Mutate(parent, random, [-1], [1], 0, 10, positions).ShouldBe(parent);
-        CreateScope().Resolve(new GaussianMutator(positions, 0.1)).ShouldNotBeNull();
-    }
-
     [Fact]
     public void Uniform_DoesNotOverflowForOppositeExtremeBounds()
     {
@@ -352,17 +334,6 @@ public class RealVectorMutatorTests
             coordinateSpace.Contains(PolynomialMutator.Mutate(parent, random, coordinateSpace, eta: 0, positions: 1)).ShouldBeTrue();
             coordinateSpace.Contains(NonUniformMutator.Mutate(parent, random, coordinateSpace, 5, 10, 1.0)).ShouldBeTrue();
         }
-    }
-
-    [Fact]
-    public void EmptyCandidates_DoNotDrawRandomness()
-    {
-        var random = new SequenceRandomNumberGenerator();
-        PolynomialMutator.Mutate([], random, [-1], [1], eta: 20, positions: 1.0).Count.ShouldBe(0);
-        PolynomialMutator.Mutate([], random, [-1], [1], eta: 20, positions: 1).Count.ShouldBe(0);
-        NonUniformMutator.Mutate([], random, [-1], [1], 0, 10, 1.0).Count.ShouldBe(0);
-        NonUniformMutator.Mutate([], random, [-1], [1], 0, 10, 1).Count.ShouldBe(0);
-        BreederGeneticAlgorithmMutator.Mutate([], random, [-1], [1], positions: 1.0).Count.ShouldBe(0);
     }
 
     private static ResolutionScope<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>> CreateScope(

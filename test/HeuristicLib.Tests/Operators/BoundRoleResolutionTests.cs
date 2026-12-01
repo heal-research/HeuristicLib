@@ -1,4 +1,3 @@
-using System.Reflection;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Operators.Evaluators;
@@ -24,17 +23,18 @@ namespace HEAL.HeuristicLib.Tests.Operators;
 /// </remarks>
 public class BoundRoleResolutionTests
 {
-    public static TheoryData<string> Roles =>
-    [
-        "Creator", "Crossover", "Evaluator", "Mutator", "Refiner", "Replacer", "Selector", "Terminator", "Interceptor"
-    ];
+    private static readonly TestFunctionProblem Problem = new(new SphereFunction(1));
+    private static IProblem<RealVector, BoundedRealVectorSearchSpace> WiderProblem => Problem;
+
+    public static TheoryData<string> Roles => new(BoundOperators.Keys);
 
     [Theory]
     [MemberData(nameof(Roles))]
     public void ABoundOperator_ResolvesOverItsOwnSearchSpaceAndProblem(string role)
     {
-        var (executor, reason) = TryResolve(role, typeof(TestFunctionProblem));
+        var (succeeded, executor, reason) = TryResolve(role, Problem);
 
+        succeeded.ShouldBeTrue();
         executor.ShouldNotBeNull();
         reason.ShouldBeNull();
     }
@@ -43,8 +43,9 @@ public class BoundRoleResolutionTests
     [MemberData(nameof(Roles))]
     public void ABoundOperator_IsReportedOverAWiderProblem(string role)
     {
-        var (executor, reason) = TryResolve(role, typeof(IProblem<RealVector, BoundedRealVectorSearchSpace>));
+        var (succeeded, executor, reason) = TryResolve(role, WiderProblem);
 
+        succeeded.ShouldBeFalse();
         executor.ShouldBeNull();
         reason.ShouldNotBeNull();
         reason.ShouldContain(nameof(TestFunctionProblem));
@@ -62,70 +63,107 @@ public class BoundRoleResolutionTests
     [MemberData(nameof(Roles))]
     public void TheTypedForm_AgreesWithTheUntypedForm(string role)
     {
-        var throughUntyped = TryResolve(role, typeof(IProblem<RealVector, BoundedRealVectorSearchSpace>));
-        var throughTyped = TryResolve(role, typeof(IProblem<RealVector, BoundedRealVectorSearchSpace>), viaTypedScope: true);
+        var throughUntyped = TryResolve(role, WiderProblem);
+        var throughTyped = TryResolve(role, WiderProblem, viaTypedScope: true);
 
+        throughTyped.Succeeded.ShouldBe(throughUntyped.Succeeded);
         throughTyped.Execution.ShouldBe(throughUntyped.Execution);
         throughTyped.Reason.ShouldBe(throughUntyped.Reason);
 
-        TryResolve(role, typeof(TestFunctionProblem), viaTypedScope: true).Execution.ShouldNotBeNull();
+        var accepted = TryResolve(role, Problem, viaTypedScope: true);
+        accepted.Succeeded.ShouldBeTrue();
+        accepted.Execution.ShouldNotBeNull();
+        accepted.Reason.ShouldBeNull();
     }
 
-    /// <summary>Invocations the role's own <c>TryResolve</c> reflectively, so the test is the same for all nine.</summary>
-    private static (object? Execution, string? Reason) TryResolve(string role, Type problem, bool viaTypedScope = false)
+    private static (bool Succeeded, IExecutor? Execution, string? Reason) TryResolve<TProblem>(
+        string role, TProblem problem, bool viaTypedScope = false)
+        where TProblem : class, IProblem<RealVector, BoundedRealVectorSearchSpace>
     {
-        var extensionName = role switch
-        {
-            "Creator" => "CreationOperation",
-            "Crossover" => "CrossoverOperation",
-            "Mutator" => "MutationOperation",
-            "Evaluator" => "EvaluationOperation",
-            "Refiner" => "RefinementOperation",
-            "Replacer" => "ReplacementOperation",
-            "Selector" => "SelectionOperation",
-            "Terminator" => "TerminationOperation",
-            "Interceptor" => "InterceptionOperation",
-            _ => throw new ArgumentOutOfRangeException(nameof(role))
-        };
-        var extensions = typeof(IOperator<,>).Assembly
-            .GetType($"HEAL.HeuristicLib.Operators.{extensionName}ResolutionExtensions")!;
-
-        var stateAware = role is "Terminator" or "Interceptor";
-        Type[] typeArguments = stateAware
-            ? [typeof(RealVector), typeof(BoundedRealVectorSearchSpace), problem, typeof(SingleSolutionState<RealVector>)]
-            : [typeof(RealVector), typeof(BoundedRealVectorSearchSpace), problem];
-
         var scope = ResolutionScope.Create();
-        var instance = new TestFunctionProblem(new HEAL.HeuristicLib.Problems.TestFunctions.SphereFunction(1));
-        object receiver = scope;
+        var typed = scope.For<RealVector, BoundedRealVectorSearchSpace, TProblem>(problem);
+        var stateScope = scope.For<RealVector, BoundedRealVectorSearchSpace, TProblem, SingleSolutionState<RealVector>>(problem);
 
-        if (viaTypedScope)
+        switch (BoundOperators[role])
         {
-            // An extension block's own type parameters are merged into the emitted static method, so the typed
-            // form takes the same type arguments reflectively even though a C# call site names none of them. A
-            // state-aware role's scope carries the state too, which is the whole reason it takes four.
-            var forMethod = typeof(ResolutionScopeExtensions)
-                .GetMethods(BindingFlags.Public | BindingFlags.Static)
-                .Single(method => method.Name == nameof(ResolutionScopeExtensions.For)
-                    && method.GetGenericArguments().Length == typeArguments.Length)
-                .MakeGenericMethod(typeArguments);
-            receiver = forMethod.Invoke(null, [scope, instance])!;
+            case IOperator<Creation, RealVector> creator:
+                {
+                    ICreationExecutor<RealVector>? executor;
+                    var succeeded = viaTypedScope
+                        ? typed.TryResolve(creator, out executor, out var reason)
+                        : scope.TryResolve<RealVector, BoundedRealVectorSearchSpace, TProblem>(creator, problem, out executor, out reason);
+                    return (succeeded, executor, reason);
+                }
+            case IOperator<Crossover, RealVector> crossover:
+                {
+                    ICrossoverExecutor<RealVector>? executor;
+                    var succeeded = viaTypedScope
+                        ? typed.TryResolve(crossover, out executor, out var reason)
+                        : scope.TryResolve<RealVector, BoundedRealVectorSearchSpace, TProblem>(crossover, problem, out executor, out reason);
+                    return (succeeded, executor, reason);
+                }
+            case IOperator<Evaluation, RealVector> evaluator:
+                {
+                    IEvaluationExecutor<RealVector>? executor;
+                    var succeeded = viaTypedScope
+                        ? typed.TryResolve(evaluator, out executor, out var reason)
+                        : scope.TryResolve<RealVector, BoundedRealVectorSearchSpace, TProblem>(evaluator, problem, out executor, out reason);
+                    return (succeeded, executor, reason);
+                }
+            case IOperator<Mutation, RealVector> mutator:
+                {
+                    IMutationExecutor<RealVector>? executor;
+                    var succeeded = viaTypedScope
+                        ? typed.TryResolve(mutator, out executor, out var reason)
+                        : scope.TryResolve<RealVector, BoundedRealVectorSearchSpace, TProblem>(mutator, problem, out executor, out reason);
+                    return (succeeded, executor, reason);
+                }
+            case IOperator<Refinement, RealVector> refiner:
+                {
+                    IRefinementExecutor<RealVector>? executor;
+                    var succeeded = viaTypedScope
+                        ? typed.TryResolve(refiner, out executor, out var reason)
+                        : scope.TryResolve<RealVector, BoundedRealVectorSearchSpace, TProblem>(refiner, problem, out executor, out reason);
+                    return (succeeded, executor, reason);
+                }
+            case IOperator<Replacement, RealVector> replacer:
+                {
+                    IReplacementExecutor<RealVector>? executor;
+                    var succeeded = viaTypedScope
+                        ? typed.TryResolve(replacer, out executor, out var reason)
+                        : scope.TryResolve<RealVector, BoundedRealVectorSearchSpace, TProblem>(replacer, problem, out executor, out reason);
+                    return (succeeded, executor, reason);
+                }
+            case IOperator<Selection, RealVector> selector:
+                {
+                    ISelectionExecutor<RealVector>? executor;
+                    var succeeded = viaTypedScope
+                        ? typed.TryResolve(selector, out executor, out var reason)
+                        : scope.TryResolve<RealVector, BoundedRealVectorSearchSpace, TProblem>(selector, problem, out executor, out reason);
+                    return (succeeded, executor, reason);
+                }
+            case IOperator<Termination, RealVector> terminator:
+                {
+                    ITerminationExecutor<SingleSolutionState<RealVector>>? executor;
+                    var succeeded = viaTypedScope
+                        ? stateScope.TryResolve(terminator, out executor, out var reason)
+                        : scope.TryResolve<RealVector, BoundedRealVectorSearchSpace, TProblem, SingleSolutionState<RealVector>>(terminator, problem, out executor, out reason);
+                    return (succeeded, executor, reason);
+                }
+            case IOperator<Interception<SingleSolutionState<RealVector>>, RealVector> interceptor:
+                {
+                    IInterceptionExecutor<SingleSolutionState<RealVector>>? executor;
+                    var succeeded = viaTypedScope
+                        ? stateScope.TryResolve(interceptor, out executor, out var reason)
+                        : scope.TryResolve<RealVector, BoundedRealVectorSearchSpace, TProblem, SingleSolutionState<RealVector>>(interceptor, problem, out executor, out reason);
+                    return (succeeded, executor, reason);
+                }
+            default:
+                throw new ArgumentOutOfRangeException(nameof(role));
         }
-
-        // An interceptor's typed form also takes the search state its operation names, which here is the scope's.
-        Type[] methodArguments = viaTypedScope && role == "Interceptor" ? [.. typeArguments, typeof(SingleSolutionState<RealVector>)] : typeArguments;
-        var tryResolve = extensions
-            .GetMethods(BindingFlags.Public | BindingFlags.Static)
-            .Single(method => method.Name == "TryResolve"
-                && method.GetParameters()[0].ParameterType.IsGenericType == viaTypedScope
-                && method.GetGenericArguments().Length == methodArguments.Length)
-            .MakeGenericMethod(methodArguments);
-        object?[] arguments = viaTypedScope ? [receiver, BoundOperators[role], null, null] : [receiver, BoundOperators[role], instance, null, null];
-        tryResolve.Invoke(null, arguments);
-        return (arguments[^2], (string?)arguments[^1]);
     }
 
-    private static readonly Dictionary<string, object> BoundOperators = new()
+    private static readonly Dictionary<string, IOperator<RealVector>> BoundOperators = new()
     {
         ["Creator"] = new BoundCreator(),
         ["Crossover"] = new BoundCrossover(),

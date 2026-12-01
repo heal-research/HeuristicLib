@@ -53,6 +53,7 @@ public sealed class ExperimentalBoundaryTests
             "HEAL.HeuristicLib.SearchSpaces.Trees"
         ];
 
+        // Inspect the compiled exports so this also catches new types under the retired namespaces.
         var obsoleteTypes = typeof(AlpsGeneticAlgorithm<>).Assembly
             .GetExportedTypes()
             .Where(type => obsoletePrefixes.Any(prefix => type.Namespace?.StartsWith(prefix, StringComparison.Ordinal) == true))

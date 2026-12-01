@@ -42,28 +42,27 @@ public class BoolVectorOperatorTests
         best.Candidate.TrueCount().ShouldBeGreaterThan(12);
     }
 
-    [Fact]
-    public void RandomBoolVectorCreator_ProducesTheSearchSpaceLength()
+    // NextBool owns the threshold partition. A draw just below the probability sets the first position and a draw at it
+    // leaves the second unset, through both the configured operator and the static entry point.
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0.25)]
+    public void RandomBoolVectorCreator_ForwardsItsSetProbability(double? setProbability)
     {
-        var searchSpace = new BoolVectorSearchSpace(16);
-        var random = RandomNumberGenerator.Create(seed: 7);
+        var searchSpace = new BoolVectorSearchSpace(2);
+        var probability = setProbability ?? 0.5;
+        double[] draws = [Math.BitDecrement(probability), probability];
+        var creator = setProbability is { } configuredProbability
+            ? new RandomBoolVectorCreator { SetProbability = configuredProbability }
+            : new RandomBoolVectorCreator();
 
-        var candidate = RandomBoolVectorCreator.Create(random, searchSpace);
+        var configured = creator.CreateCandidate(new SequenceRandomNumberGenerator(draws), searchSpace);
+        var direct = setProbability is { } directProbability
+            ? RandomBoolVectorCreator.Create(new SequenceRandomNumberGenerator(draws), searchSpace.Length, directProbability)
+            : RandomBoolVectorCreator.Create(new SequenceRandomNumberGenerator(draws), searchSpace);
 
-        candidate.Count.ShouldBe(16);
-        searchSpace.Contains(candidate).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void BitFlipMutator_PreservesLengthAndCanChangeTheSetCount()
-    {
-        var random = RandomNumberGenerator.Create(seed: 11);
-        var parent = new BoolVector(Enumerable.Repeat(false, 32));
-
-        var mutant = BitFlipMutator.Mutate(parent, random, positions: 0.5);
-
-        mutant.Count.ShouldBe(32);
-        mutant.TrueCount().ShouldBeGreaterThan(0);
+        configured.ShouldBe([true, false]);
+        direct.ShouldBe([true, false]);
     }
 
     [Fact]

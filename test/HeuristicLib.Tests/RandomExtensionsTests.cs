@@ -29,9 +29,7 @@ public sealed class RandomExtensionsTests
     [InlineData(4, 3, false, 0.0, 4)]
     [InlineData(4, 4, false, 0.0, 4)]
     [InlineData(4, 4, true, 0.0, 4)]
-    [InlineData(4, 5, false, 0.0, 4)]
     [InlineData(4, 5, false, Boundaries.JustBelowOne, 4)]
-    [InlineData(4, 5, true, 0.0, 4)]
     [InlineData(4, 5, true, Boundaries.JustBelowOne, 5)]
     [InlineData(4, 8, false, 0.5, 6)]
     [InlineData(int.MinValue, int.MaxValue, false, 0.0, int.MinValue)]
@@ -39,7 +37,7 @@ public sealed class RandomExtensionsTests
     // Observed failure: offset narrows to int before low is added; both full-range rows return -1.
     [InlineData(int.MinValue, int.MaxValue, false, Boundaries.JustBelowOne, int.MaxValue - 1, Skip = "Full-range offset narrows before addition: observed -1 instead of 2147483646.")]
     [InlineData(int.MinValue, int.MaxValue, true, Boundaries.JustBelowOne, int.MaxValue, Skip = "Full-range offset narrows before addition: observed -1 instead of 2147483647.")]
-    public void NextInt_FollowsItsPartition(int low, int high, bool inclusiveHigh, double draw, int expected)
+    public void NextInt_CoversRangeBoundaries(int low, int high, bool inclusiveHigh, double draw, int expected)
     {
         var random = high <= low ? new SequenceRandomNumberGenerator() : new SequenceRandomNumberGenerator(draw);
         random.NextInt(low, high, inclusiveHigh).ShouldBe(expected);
@@ -53,27 +51,28 @@ public sealed class RandomExtensionsTests
     [InlineData(0.0, 1.0, 0.0, 0.0)]
     [InlineData(0.0, 1.0, Boundaries.JustBelowOne, Boundaries.JustBelowOne)]
     [InlineData(10.0, 20.0, 0.5, 15.0)]
-    [InlineData(4.0, 4.0, 0.0, 4.0)]
-    [InlineData(7.0, 3.0, 0.0, 7.0)]
     [InlineData(double.NaN, 1.0, 0.5, double.NaN)]
     [InlineData(0.0, double.NaN, 0.5, double.NaN)]
     [InlineData(double.NegativeInfinity, 1.0, 0.5, double.NaN)]
     [InlineData(double.PositiveInfinity, 1.0, 0.0, double.PositiveInfinity)]
     [InlineData(0.0, double.NegativeInfinity, 0.0, 0.0)]
     [InlineData(0.0, double.PositiveInfinity, 0.5, double.PositiveInfinity)]
-    public void NextDouble_FollowsItsPartition(double low, double high, double draw, double expected)
+    public void NextDouble_CoversRangeAndDrawBoundaries(double low, double high, double draw, double expected)
     {
-        var random = high <= low ? new SequenceRandomNumberGenerator() : new SequenceRandomNumberGenerator(draw);
+        var collapsed = high <= low;
+        var random = collapsed ? new SequenceRandomNumberGenerator() : new SequenceRandomNumberGenerator(draw, 0.125);
+
         random.NextDouble(low, high).ShouldBe(expected);
+        if (!collapsed)
+            random.NextDouble().ShouldBe(0.125);
     }
 
     // Forwarding classes: never (NaN or p <= 0), threshold (0 < p < 1), always (p >= 1).
     [Theory]
     [InlineData(double.NaN, false, false)]
-    [InlineData(-1.0, false, false)]
     [InlineData(0.5, true, false)]
     [InlineData(double.PositiveInfinity, true, true)]
-    public void NextBools_ForwardsProbabilityClasses(double probability, bool first, bool second)
+    public void NextBools_ForwardsTheThreeProbabilityClasses(double probability, bool first, bool second)
     {
         new SequenceRandomNumberGenerator(0.1, 0.9).NextBools(2, probability).ShouldBe([first, second]);
     }
@@ -168,11 +167,16 @@ public sealed class RandomExtensionsTests
         }
     }
 
-    [Fact]
-    public void NextPositions_ACountAboveTheLength_SelectsEveryPositionWithoutRandomness()
-    {
-        new SequenceRandomNumberGenerator().NextPositions(5, 3).ShouldBe([0, 1, 2]);
-    }
+    // Counts at most zero select no position and counts at least the length select every position, both without drawing.
+    [Theory]
+    [InlineData(int.MinValue, false)]
+    [InlineData(-1, false)]
+    [InlineData(0, false)]
+    [InlineData(3, true)]
+    [InlineData(4, true)]
+    [InlineData(int.MaxValue, true)]
+    public void NextPositions_ACountOutsideTheInterior_SelectsAllOrNoneWithoutDrawing(int count, bool all) =>
+        new SequenceRandomNumberGenerator().NextPositions(count, 3).ShouldBe(all ? new[] { 0, 1, 2 } : []);
 
     [Fact]
     public void NextPositions_ACount_ChoosesEverySubsetOfThatSizeEquallyOften()
@@ -232,34 +236,25 @@ public sealed class RandomExtensionsTests
         sizes[length / 2].ShouldBeGreaterThan(0);
     }
 
-    [Fact]
-    public void NextPositions_AFraction_UsesOneStrictDrawPerPosition()
-    {
-        new SequenceRandomNumberGenerator(0.49, 0.5, 0.0, 0.99).NextPositions(0.5, 4).ShouldBe([0, 2]);
-    }
-
-    [Fact]
-    public void NextPositions_FractionsOneAndZero_SelectAllOrNoneWithoutRandomness()
-    {
-        new SequenceRandomNumberGenerator().NextPositions(1.0, 3).ShouldBe([0, 1, 2]);
-        new SequenceRandomNumberGenerator().NextPositions(0.0, 3).ShouldBeEmpty();
-        new SequenceRandomNumberGenerator().NextPositions(0, 3).ShouldBeEmpty();
-    }
-
+    // An interior fraction takes one strict draw per position: a draw just below the fraction selects, the fraction does not.
     [Theory]
-    [InlineData(-0.1)]
-    [InlineData(double.NaN)]
-    [InlineData(double.NegativeInfinity)]
-    public void NextPositions_FractionsBelowZeroAndNaN_SelectNoneWithoutRandomness(double fraction) =>
-        new SequenceRandomNumberGenerator().NextPositions(fraction, 3).ShouldBeEmpty();
+    [InlineData(Boundaries.JustAboveZero)]
+    [InlineData(0.5)]
+    [InlineData(Boundaries.JustBelowOne)]
+    public void NextPositions_AnInteriorFraction_SelectsWhereTheDrawIsStrictlyBelowIt(double fraction) =>
+        new SequenceRandomNumberGenerator(Math.BitDecrement(fraction), fraction, Math.BitDecrement(fraction))
+            .NextPositions(fraction, 3).ShouldBe([0, 2]);
 
+    // Following the threshold-rate semantics, NaN and fractions at most zero select none and fractions at least one select
+    // all, both without drawing.
     [Theory]
-    [InlineData(1.1)]
-    [InlineData(double.PositiveInfinity)]
-    public void NextPositions_FractionsAboveOne_SelectAllWithoutRandomness(double fraction) =>
-        new SequenceRandomNumberGenerator().NextPositions(fraction, 3).ShouldBe([0, 1, 2]);
-
-    [Fact]
-    public void NextPositions_ANegativeCount_SelectsNoneWithoutRandomness() =>
-        new SequenceRandomNumberGenerator().NextPositions(-1, 3).ShouldBeEmpty();
+    [InlineData(double.NaN, false)]
+    [InlineData(double.NegativeInfinity, false)]
+    [InlineData(Boundaries.JustBelowZero, false)]
+    [InlineData(0.0, false)]
+    [InlineData(1.0, true)]
+    [InlineData(Boundaries.JustAboveOne, true)]
+    [InlineData(double.PositiveInfinity, true)]
+    public void NextPositions_AFractionOutsideTheInterior_SelectsAllOrNoneWithoutDrawing(double fraction, bool all) =>
+        new SequenceRandomNumberGenerator().NextPositions(fraction, 3).ShouldBe(all ? new[] { 0, 1, 2 } : []);
 }

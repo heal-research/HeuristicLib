@@ -5,7 +5,9 @@ namespace HEAL.HeuristicLib.Execution;
 /// <para>
 /// The root scope of a resolution tree owns the run's results, so direct resolution without an <c>AlgorithmRun</c> has
 /// them too. A successfully created result stays for the rest of the run, also if later construction or execution fails.
-/// Lookup is synchronized; each result defines how it may be read while the run writes to it.
+/// Lookup is synchronized with executor construction in the same scope tree. A caller can look up a result while
+/// another thread builds an executor, including one whose construction also looks up that result.
+/// Each result defines how it may be read while the run writes to it.
 /// </para>
 /// <para>
 /// <c>AlgorithmRun</c> measures each call advancing its retained iterator. <see cref="Elapsed"/> includes time inside an
@@ -42,8 +44,15 @@ public sealed class RunResults
 
     /// <summary>Returns the run result of the configuration, such as the accumulator of a counter, building it at the first lookup.</summary>
     /// <remarks>
+    /// <para>
     /// Always reads the root scope, even when a child scope shares the configuration. Unlike
     /// <see cref="AlgorithmRun.Result{TResult}"/>, this does not check whether the algorithm holds the configuration.
+    /// </para>
+    /// <para>
+    /// If creating the result throws, the exception propagates and no result for that configuration is published.
+    /// A later lookup in the same run can retry creation. A failure that escapes executor construction still ends
+    /// the resolution scope tree.
+    /// </para>
     /// </remarks>
     /// <param name="configuration">The result-producing configuration, identified by reference.</param>
     /// <exception cref="InvalidOperationException">Result construction recursively requests the same configuration.</exception>

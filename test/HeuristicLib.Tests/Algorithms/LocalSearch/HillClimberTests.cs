@@ -8,31 +8,19 @@ namespace HEAL.HeuristicLib.Tests.Algorithms.LocalSearch;
 
 public class HillClimberTests
 {
-    [Fact]
-    public void RunStreaming_WhenNoImprovingNeighborExists_YieldsOnlyGeneratedInitialState()
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public void RunStreaming_AtALocalOptimum_YieldsOnlyANewlyCreatedState(bool supplyInitialState, int expectedStates)
     {
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
         var algorithm = CreateHillClimber(initialValue: 0, mutationOffset: 1);
-
-        var states = algorithm.TerminatedAfterIterations(5)
-            .RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken)
-            .ToList();
-
-        states.Select(StateCandidate).ShouldBe([0]);
-    }
-
-    [Fact]
-    public void RunStreaming_WithInitialLocalOptimum_YieldsNoStates()
-    {
-        var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
-        var algorithm = CreateHillClimber(initialValue: 0, mutationOffset: 1);
-        var initialState = SingleSolutionState.From(0, new ObjectiveVector(0.0));
-
+        var initialState = supplyInitialState ? SingleSolutionState.From(0, new ObjectiveVector(0.0)) : null;
         var states = algorithm.TerminatedAfterIterations(5)
             .RunStreaming(problem, RandomNumberGenerator.Create(42), initialState, TestContext.Current.CancellationToken)
             .ToList();
 
-        states.ShouldBeEmpty();
+        states.Select(StateCandidate).ShouldBe(Enumerable.Repeat(0, expectedStates));
     }
 
     private static HillClimber<int> CreateHillClimber(

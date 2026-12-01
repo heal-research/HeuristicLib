@@ -49,23 +49,14 @@ public sealed class MutatorSelectionTests
 
     [Theory]
     [InlineData(false, 0.0)]
-    [InlineData(false, 0.35)]
     [InlineData(false, 0.5)]
-    [InlineData(false, -0.25)]
     [InlineData(false, double.NaN)]
-    [InlineData(false, double.NegativeInfinity)]
     [InlineData(false, 1.0)]
-    [InlineData(false, 1.5)]
     [InlineData(false, double.PositiveInfinity)]
     [InlineData(true, 0.0)]
-    [InlineData(true, 0.35)]
     [InlineData(true, 0.5)]
-    [InlineData(true, -0.25)]
     [InlineData(true, double.NaN)]
-    [InlineData(true, double.NegativeInfinity)]
     [InlineData(true, 1.0)]
-    [InlineData(true, 1.5)]
-    [InlineData(true, double.PositiveInfinity)]
     public async Task MutationRate_MatchesExplicitAppliedAtRate_WithTheSameSeed(bool nsga, double rate)
     {
         IOperator<Mutation, int> source = new RandomStepMutator();
@@ -141,18 +132,6 @@ public sealed class MutatorSelectionTests
     [InlineData(false, true, 0.0)]
     [InlineData(true, false, 0.0)]
     [InlineData(true, true, 0.0)]
-    [InlineData(false, false, -0.25)]
-    [InlineData(false, true, -0.25)]
-    [InlineData(true, false, -0.25)]
-    [InlineData(true, true, -0.25)]
-    [InlineData(false, false, double.NaN)]
-    [InlineData(false, true, double.NaN)]
-    [InlineData(true, false, double.NaN)]
-    [InlineData(true, true, double.NaN)]
-    [InlineData(false, false, double.NegativeInfinity)]
-    [InlineData(false, true, double.NegativeInfinity)]
-    [InlineData(true, false, double.NegativeInfinity)]
-    [InlineData(true, true, double.NegativeInfinity)]
     public async Task NonMutatingRates_DoNotObserveTheConfiguredSource_EvenWhenItIsTheSharedNoChangeMutator(bool nsga, bool noChange, double rate)
     {
         IOperator<Mutation, int> source = noChange ? NoChangeMutator<int>.Instance : new StepMutator(1);

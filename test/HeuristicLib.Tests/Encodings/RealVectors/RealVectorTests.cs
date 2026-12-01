@@ -355,24 +355,26 @@ public sealed class RealVectorTests
         Should.Throw<ArgumentException>(() => RealVector.Clamp(input, RealVector.Create(), 3.0));
     }
 
-    [Fact]
-    public void FloorCeilRound_InstanceMethods_ReturnExpectedValues()
+    [Theory]
+    [InlineData("Floor", 0, 1.0, -2.0, 0.0)]
+    [InlineData("Ceil", 1, 2.0, -1.0, 1.0)]
+    [InlineData("Round", 2, 1.0, -2.0, 1.0)]
+    public void Rounding_UsesTheSameRuleForTheVectorAndTheSelectedElement(
+        string operation, int index, double first, double second, double third)
     {
-        RealVector input = RealVector.Create(1.2, -1.8, 0.5);
+        var input = RealVector.Create(1.2, -1.8, 0.5);
 
-        input.Floor().ToArray().ShouldBe(new[] { 1.0, -2.0, 0.0 });
-        input.Ceil().ToArray().ShouldBe(new[] { 2.0, -1.0, 1.0 });
-        input.Round().ToArray().ShouldBe(new[] { 1.0, -2.0, 1.0 });
-    }
+        var (vector, element) = operation switch
+        {
+            "Floor" => (input.Floor(), input.FloorAt(index)),
+            "Ceil" => (input.Ceil(), input.CeilAt(index)),
+            "Round" => (input.Round(), input.RoundAt(index)),
+            _ => throw new ArgumentOutOfRangeException(nameof(operation)),
+        };
 
-    [Fact]
-    public void FloorCeilRoundAt_InstanceMethods_ReturnExpectedValues()
-    {
-        RealVector input = RealVector.Create(1.2, -1.8, 0.5);
-
-        input.FloorAt(0).ShouldBe(1.0);
-        input.CeilAt(1).ShouldBe(-1.0);
-        input.RoundAt(2).ShouldBe(1.0);
+        double[] expected = [first, second, third];
+        vector.ToArray().ShouldBe(expected);
+        element.ShouldBe(expected[index]);
     }
 
     [Fact]
@@ -578,32 +580,6 @@ public sealed class RealVectorTests
         var result = v.AsIntegerVector();
 
         result.ToArray().ShouldBe(new[] { 1, 2, 3, -2 });
-    }
-
-    [Fact]
-    public void ToString_FormatsElements()
-    {
-        RealVector v = RealVector.Create(1.0, 2.0, 3.0);
-
-        v.ToString().ShouldBe("[1, 2, 3]");
-    }
-
-    [Fact]
-    public void ImplicitConversion_FromScalar_CreatesSingleElementVector()
-    {
-        RealVector v = 42.0;
-
-        v.ShouldHaveSingleItem();
-        v[0].ShouldBe(42.0);
-    }
-
-    [Fact]
-    public void ImplicitConversion_FromArray_CreatesVectorWithArrayValues()
-    {
-        RealVector v = RealVector.Create(1.0, 2.0, 3.0);
-
-        v.Count.ShouldBe(3);
-        v.ToArray().ShouldBe(new[] { 1.0, 2.0, 3.0 });
     }
 
     [Fact]

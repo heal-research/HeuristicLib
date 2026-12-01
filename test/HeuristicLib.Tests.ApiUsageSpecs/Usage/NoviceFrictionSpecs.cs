@@ -100,8 +100,6 @@ public class NoviceFrictionSpecs
         var widened = WidenPopulation(declared, populationSize: 40);
         var configured = new List<GeneticAlgorithm<RealVector>> { declared, widened };
 
-        // One argument on the declared type, and it is the candidate.
-        typeof(GeneticAlgorithm<RealVector>).GetGenericArguments().ShouldHaveSingleItem().ShouldBe(typeof(RealVector));
         configured.Count.ShouldBe(2);
         widened.PopulationSize.ShouldBe(40);
     }
@@ -154,6 +152,7 @@ public class NoviceFrictionSpecs
     [Fact]
     public void EveryOperatorSlot_NamesOnlyWhatTheOperatorIsWrittenAbout()
     {
+        // Inspect the exact public slot types because an assignment would also accept a broader type.
         var algorithm = typeof(GeneticAlgorithm<RealVector>);
 
         // Every slot identifies the operation and candidate, without the run's search space or problem.
@@ -184,14 +183,16 @@ public class NoviceFrictionSpecs
     [Fact]
     public void TheOneArgumentAlgorithm_TakesAnOperatorThatReadsTheSearchSpace()
     {
+        var problem = new TestFunctionProblem(new RastriginFunction(dimension: 3));
         IOperator<Mutation, RealVector> encodingBoundMutator =
             new GaussianMutator(positions: 0.2, mutationStrength: 0.1);
 
-        var mutatorSlot = typeof(GeneticAlgorithm<RealVector>)
-            .GetProperty(nameof(GeneticAlgorithm<RealVector>.Mutator))!;
+        GeneticAlgorithm<RealVector> algorithm = GeneticAlgorithm.Create(
+            new UniformDistributedCreator(problem.SearchSpace),
+            new SinglePointCrossover(),
+            encodingBoundMutator);
 
-        mutatorSlot.PropertyType.ShouldBe(typeof(IOperator<Mutation, RealVector>));
-        mutatorSlot.PropertyType.IsInstanceOfType(encodingBoundMutator).ShouldBeTrue();
+        algorithm.Mutator.ShouldBeSameAs(encodingBoundMutator);
     }
 
     /// <summary>
@@ -207,6 +208,7 @@ public class NoviceFrictionSpecs
     [Fact]
     public void SearchSpacesAreDeterminedByTheirCandidateType_ExceptWhereMembershipDiffers()
     {
+        // Discover implementations from the assembly so an added search space participates automatically.
         var searchSpacesByCandidate = CoreAssembly.GetTypes()
             .Where(type => type is { IsAbstract: false, IsGenericTypeDefinition: false })
             .SelectMany(type => type.GetInterfaces()
@@ -394,7 +396,7 @@ public class NoviceFrictionSpecs
 
         var cycled = stage.CycleWith(stage with { PopulationSize = 40 }, maximumCycles: 2);
 
-        cycled.GetType().GetGenericArguments().Length.ShouldBe(2);
+        cycled.GetType().ShouldBe(typeof(CycleAlgorithm<Permutation, PopulationState<Permutation>>));
         cycled.Algorithms.Count.ShouldBe(2);
     }
 
@@ -421,7 +423,6 @@ public class NoviceFrictionSpecs
         var inferred = CreateRastriginAlgorithm(problem);
 
         // Both spellings produce the same one-argument type, and the run supplies the problem either way.
-        constructed.GetType().GetGenericArguments().ShouldHaveSingleItem().ShouldBe(typeof(RealVector));
         inferred.GetType().ShouldBe(constructed.GetType());
     }
 

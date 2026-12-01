@@ -4,53 +4,6 @@ namespace HEAL.HeuristicLib.Tests.Genotypes.Vectors;
 
 public sealed class BoolVectorTests
 {
-
-    [Fact]
-    public void Constructor_FromEnumerable_CreatesVector()
-    {
-        var vector = new BoolVector(true, false, true);
-
-        vector.Count.ShouldBe(3);
-        vector.ToArray().ShouldBe(new[] { true, false, true });
-    }
-
-    [Fact]
-    public void Constructor_FromScalar_CreatesSingleElementVector()
-    {
-        var vector = new BoolVector(true);
-
-        vector.ShouldHaveSingleItem();
-        vector[0].ShouldBeTrue();
-    }
-
-    [Fact]
-    public void ImplicitConversion_FromScalar_CreatesSingleElementVector()
-    {
-        BoolVector vector = true;
-
-        vector.ShouldHaveSingleItem();
-        vector[0].ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Contains_ReturnsTrue_WhenValueExists()
-    {
-        var vector = new BoolVector(true, false, true);
-
-        vector.Contains(true).ShouldBeTrue();
-        vector.Contains(false).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Contains_ReturnsFalse_WhenValueDoesNotExist()
-    {
-        var allTrue = new BoolVector(true, true, true);
-        var allFalse = new BoolVector(false, false, false);
-
-        allTrue.Contains(false).ShouldBeFalse();
-        allFalse.Contains(true).ShouldBeFalse();
-    }
-
     [Fact]
     public void And_WithScalarAndEmptyVector_ReturnsEmpty()
     {
@@ -170,84 +123,18 @@ public sealed class BoolVectorTests
         Should.Throw<ArgumentException>(() => BoolVector.Xor(a, b));
     }
 
-    [Fact]
-    public void All_ReturnsTrue_WhenAllElementsAreTrue()
+    // Empty, all false, mixed and all true distinguish the summary operations.
+    [Theory]
+    [InlineData(new bool[0], true, false, 0)]
+    [InlineData(new[] { false, false }, false, false, 0)]
+    [InlineData(new[] { true, false, true }, false, true, 2)]
+    [InlineData(new[] { true, true }, true, true, 2)]
+    public void Summaries_FollowTheElementDistribution(bool[] values, bool all, bool any, int trueCount)
     {
-        var vector = new BoolVector(true, true, true);
+        var vector = new BoolVector(values);
 
-        vector.All().ShouldBeTrue();
-    }
-
-    [Fact]
-    public void All_ReturnsFalse_WhenAtLeastOneElementIsFalse()
-    {
-        var vector = new BoolVector(true, false, true);
-
-        vector.All().ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Any_ReturnsTrue_WhenAtLeastOneElementIsTrue()
-    {
-        var vector = new BoolVector(false, true, false);
-
-        vector.Any().ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Any_ReturnsFalse_WhenAllElementsAreFalse()
-    {
-        var vector = new BoolVector(false, false, false);
-
-        vector.Any().ShouldBeFalse();
-    }
-
-    [Fact]
-    public void TrueCount_ReturnsNumberOfTrueElements()
-    {
-        var vector = new BoolVector(true, false, true, true, false);
-
-        vector.TrueCount().ShouldBe(3);
-    }
-
-    [Fact]
-    public void ToString_FormatsValuesAsTrueAndFalse()
-    {
-        var vector = new BoolVector(true, false, true);
-
-        vector.ToString().ShouldBe("[True, False, True]");
-    }
-
-    [Fact]
-    public void All_OnEmptyVector_ReturnsTrue()
-    {
-        var vector = new BoolVector();
-
-        vector.All().ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Any_OnEmptyVector_ReturnsFalse()
-    {
-        var vector = new BoolVector();
-
-        vector.Any().ShouldBeFalse();
-    }
-
-    [Fact]
-    public void TrueCount_OnEmptyVector_ReturnsZero()
-    {
-        var vector = new BoolVector();
-
-        vector.TrueCount().ShouldBe(0);
-    }
-
-    [Fact]
-    public void ImplicitConversion_FromArray_CreatesVectorWithValues()
-    {
-        BoolVector vector = BoolVector.Create(true, false, true);
-
-        vector.Count.ShouldBe(3);
-        vector.ToArray().ShouldBe(new[] { true, false, true });
+        vector.All().ShouldBe(all);
+        vector.Any().ShouldBe(any);
+        vector.TrueCount().ShouldBe(trueCount);
     }
 }

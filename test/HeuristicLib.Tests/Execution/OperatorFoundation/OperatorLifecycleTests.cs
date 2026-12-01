@@ -12,23 +12,8 @@ namespace HEAL.HeuristicLib.Tests.ExecutionInfrastructure.OperatorFoundation;
 
 public sealed class OperatorLifecycleTests
 {
-    private static void Check(bool condition, string description) => Assert.True(condition, description);
-
     private static readonly TestFunctionProblem Problem = new(new SphereFunction(1));
     private static readonly RealVector[] Input = [new(2.0)];
-
-    private static Exception? Capture(Action action)
-    {
-        try
-        {
-            action();
-            return null;
-        }
-        catch (Exception failure)
-        {
-            return failure;
-        }
-    }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowFailure(Exception failure) => throw failure;
@@ -39,55 +24,68 @@ public sealed class OperatorLifecycleTests
     private static void InvokeOperation(IMutationExecutor<RealVector> operation) =>
         operation.Mutate(Input, RandomNumberGenerator.Create(4));
 
+    private static IMutationExecutor<RealVector> ResolveWithLifecycle(Probe probe) =>
+        Typed(ResolutionScope.Create()).Resolve(new Lifecycle<Mutation>(new ProbeMutation(probe), probe));
+
     [Fact]
-    public void FailureMatrix()
+    public void SuccessfulInvocation_RunsTheChildAndCleanupOnce()
     {
-        foreach (var childKind in new[] { "success", "failure", "cancellation" })
-        {
-            var probe = new Probe
-            {
-                ChildFailure = childKind switch
-                {
-                    "failure" => new InvalidOperationException("child failure"),
-                    "cancellation" => new OperationCanceledException("child cancellation"),
-                    _ => null
-                }
-            };
-            var source = new ProbeMutation(probe);
-            var operationScope = ResolutionScope.Create();
-            var operation = Typed(operationScope).Resolve(new Lifecycle<Mutation>(source, probe));
-            var failure = Capture(() => InvokeOperation(operation));
-            Check(ReferenceEquals(failure, probe.ChildFailure), "a child failure propagates unchanged and success returns normally");
-            Check(probe.ChildFailure?.StackTrace?.Contains(nameof(ThrowFailure), StringComparison.Ordinal) != false,
-                "the original throw-site stack survives the wrapper");
-            Check(probe.Events.SequenceEqual(new[] { "enter:1", "child", probe.ChildFailure is null ? "success:1" : "fault:1", "finally:1" }),
-                "the wrapper observes success or failure and cleans up exactly once");
-            Check(probe.ChildCalls == 1 && probe.SuccessCalls == (probe.ChildFailure is null ? 1 : 0), "no child work is repeated");
-        }
+        var probe = new Probe();
+        var operation = ResolveWithLifecycle(probe);
 
-        var entryFailure = new InvalidOperationException("enter failure");
-        var entry = new Probe { EntryFailure = entryFailure };
-        var entrySource = new ProbeMutation(entry);
-        var entryOperationScope = ResolutionScope.Create();
-        var entryOperation = Typed(entryOperationScope).Resolve(new Lifecycle<Mutation>(entrySource, entry));
-        Check(ReferenceEquals(Capture(() => InvokeOperation(entryOperation)), entryFailure) && entry.Events.SequenceEqual(new[] { "enter:1" }) && entry.ChildCalls == 0,
-            "a failure before Proceed invokes neither the child nor cleanup");
+        InvokeOperation(operation);
 
-        var nestedFailure = new AggregateException(new InvalidOperationException("inner a"), new InvalidOperationException("inner b"));
-        var nested = new Probe { ChildFailure = nestedFailure };
-        var nestedSource = new ProbeMutation(nested);
-        var nestedOperationScope = ResolutionScope.Create();
-        var nestedOperation = Typed(nestedOperationScope).Resolve(new Lifecycle<Mutation>(nestedSource, nested));
-        Check(ReferenceEquals(Capture(() => InvokeOperation(nestedOperation)), nestedFailure), "an aggregate child failure is neither wrapped nor flattened");
+        probe.Events.ShouldBe(["enter:1", "child", "success:1", "finally:1"]);
+        probe.ChildCalls.ShouldBe(1);
+        probe.SuccessCalls.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ChildFailure_PropagatesTheOriginalExceptionAndRunsCleanupOnce(bool cancellation)
+    {
+        Exception failure = cancellation
+            ? new OperationCanceledException("child cancellation")
+            : new InvalidOperationException("child failure");
+        var probe = new Probe { ChildFailure = failure };
+        var operation = ResolveWithLifecycle(probe);
+
+        var observed = Record.Exception(() => InvokeOperation(operation));
+
+        observed.ShouldBeSameAs(failure);
+        failure.StackTrace.ShouldNotBeNull().ShouldContain(nameof(ThrowFailure));
+        probe.Events.ShouldBe(["enter:1", "child", "fault:1", "finally:1"]);
+        probe.ChildCalls.ShouldBe(1);
+        probe.SuccessCalls.ShouldBe(0);
     }
 
     [Fact]
-    public void NestedInvocations()
+    public void EntryFailure_InvokesNeitherTheChildNorCleanup()
+    {
+        var entryFailure = new InvalidOperationException("enter failure");
+        var entry = new Probe { EntryFailure = entryFailure };
+        var operation = ResolveWithLifecycle(entry);
+
+        Should.Throw<InvalidOperationException>(() => InvokeOperation(operation)).ShouldBeSameAs(entryFailure);
+        entry.Events.ShouldBe(["enter:1"]);
+        entry.ChildCalls.ShouldBe(0);
+    }
+
+    [Fact]
+    public void AggregateChildFailure_PropagatesWithoutFlattening()
+    {
+        var nestedFailure = new AggregateException(new InvalidOperationException("inner a"), new InvalidOperationException("inner b"));
+        var operation = ResolveWithLifecycle(new Probe { ChildFailure = nestedFailure });
+
+        Should.Throw<AggregateException>(() => InvokeOperation(operation)).ShouldBeSameAs(nestedFailure);
+    }
+
+    [Fact]
+    public void NestedInvocations_KeepSeparateInvocationData()
     {
         var probe = new Probe();
-        var source = new ProbeMutation(probe);
-        var operationScope = ResolutionScope.Create();
-        var operation = Typed(operationScope).Resolve(new Lifecycle<Mutation>(source, probe));
+        var operation = ResolveWithLifecycle(probe);
         var entered = false;
         probe.ChildAction = () =>
         {
@@ -97,12 +95,11 @@ public sealed class OperatorLifecycleTests
             InvokeOperation(operation);
         };
         InvokeOperation(operation);
-        Check(probe.Events.SequenceEqual(new[] { "enter:1", "child", "enter:2", "child", "success:2", "finally:2", "success:1", "finally:1" }),
-            "nested calls keep their own invocation data");
+        probe.Events.ShouldBe(["enter:1", "child", "enter:2", "child", "success:2", "finally:2", "success:1", "finally:1"]);
     }
 
     [Fact]
-    public void OperationsAndViews()
+    public void WrappersForDifferentOperationsAndStateViews_ShareTheUnderlyingExecutor()
     {
         var probe = new Probe();
         var source = new SharedOperations(new ProbeLog());
@@ -110,28 +107,37 @@ public sealed class OperatorLifecycleTests
         var mutation = Typed(scope).Resolve(new Lifecycle<Mutation>(source, probe));
         var control = Typed(scope).Resolve((IOperator<Mutation, RealVector>)source).ShouldBeAssignableTo<ILiveValue>();
         control.Value = 14;
-        Check(mutation.Mutate(Input, RandomNumberGenerator.Create(1))[0][0] == 14,
-            "invocation wrappers preserve the live state used by the callable operation");
+        mutation.Mutate(Input, RandomNumberGenerator.Create(1))[0][0].ShouldBe(14.0);
         _ = Typed(scope).Resolve(new Lifecycle<Evaluation>(source, probe)).Evaluate([Input[0], Input[0]], RandomNumberGenerator.Create(1));
-        Check(Typed(scope).Resolve(new Lifecycle<Checksum>(source, probe)).Read(RandomNumberGenerator.Create(1)) == 14,
-            "an external scalar adapter uses the same wrapper around the scope's one executor");
+        Typed(scope).Resolve(new Lifecycle<Checksum>(source, probe)).Read(RandomNumberGenerator.Create(1)).ShouldBe(14);
         var broad = scope.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, ISearchState>(Problem);
         var narrow = scope.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, ProbeState>(Problem);
         _ = broad.Resolve(new Lifecycle<Termination>(source, probe)).IsTerminalState(new ProbeState(), RandomNumberGenerator.Create(0));
         _ = narrow.Resolve(new Lifecycle<Termination>(source, probe).Named("term")).IsTerminalState(new ProbeState(), RandomNumberGenerator.Create(0));
-        Check(probe.Wraps == 5 && source.Log.Preparations == 1, "the wrappers wrap the scope's one executor, whichever operation or state view they name");
-        var interceptor = new IdentityInterceptor(new ProbeLog());
-        var interceptScope = ResolutionScope.Create();
-        var state = new ProbeState();
-        Check(ReferenceEquals(state, interceptScope.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, ProbeState>(Problem)
-            .Resolve(new Lifecycle<Interception<ProbeState>>(interceptor, probe)).Transform(state, null, RandomNumberGenerator.Create(1))),
-            "interception keeps its exact state result through a wrapper");
-        Check(probe.Work.SequenceEqual(new[] { 1, 2, 0, 0, 0, 0 }) && probe.SuccessCalls == 6,
-            "a wrapper reads declared candidate work only where the operation supports it");
+        probe.Wraps.ShouldBe(5);
+        source.Log.Preparations.ShouldBe(1);
+        probe.Work.ShouldBe([1, 2, 0, 0, 0]);
+        probe.SuccessCalls.ShouldBe(5);
     }
 
     [Fact]
-    public void Duration()
+    public void WrappedInterception_ReturnsTheExactStateAndReportsNoCandidateWork()
+    {
+        var probe = new Probe();
+        var interceptor = new IdentityInterceptor(new ProbeLog());
+        var state = new ProbeState();
+        var scoped = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, ProbeState>(Problem);
+        var operation = scoped.Resolve(new Lifecycle<Interception<ProbeState>>(interceptor, probe));
+
+        var result = operation.Transform(state, null, RandomNumberGenerator.Create(1));
+
+        result.ShouldBeSameAs(state);
+        probe.Work.ShouldBe([0]);
+        probe.SuccessCalls.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Duration_AccumulatesElapsedTimeAcrossSuccessFailureAndCancellation()
     {
         var clock = new ManualClock();
         var timed = new Duration();
@@ -141,43 +147,52 @@ public sealed class OperatorLifecycleTests
         var operation = Typed(operationScope).Resolve(source.Timed(timed));
         var duration = operationScope.Results.Result(timed);
         InvokeOperation(operation);
-        Check(duration.CurrentDuration.Ticks == 17 && clock.Reads == 2, "duration reads the supplied TimeProvider at entry and cleanup");
-        probe.ChildFailure = new InvalidOperationException("timed failure");
-        Check(ReferenceEquals(Capture(() => InvokeOperation(operation)), probe.ChildFailure) && duration.CurrentDuration.Ticks == 34,
-            "failed work is included in elapsed duration");
-        probe.ChildFailure = new OperationCanceledException("timed cancellation");
-        Check(ReferenceEquals(Capture(() => InvokeOperation(operation)), probe.ChildFailure) && duration.CurrentDuration.Ticks == 51,
-            "normal cancellation retains its exception and contributes duration during cleanup");
+        duration.CurrentDuration.Ticks.ShouldBe(17);
+        clock.Reads.ShouldBe(2);
 
-        var timestampFailure = new InvalidOperationException("timestamp failure");
-        clock.FailOnRead = clock.Reads + 1;
-        clock.Failure = timestampFailure;
-        var before = probe.ChildCalls;
-        Check(ReferenceEquals(Capture(() => InvokeOperation(operation)), timestampFailure) && probe.ChildCalls == before,
-            "a failing entry timestamp does not run the child");
-        clock.FailOnRead = clock.Reads + 2;
-        Check(ReferenceEquals(Capture(() => InvokeOperation(operation)), timestampFailure),
-            "a failing cleanup timestamp follows ordinary finally semantics");
+        var failure = new InvalidOperationException("timed failure");
+        probe.ChildFailure = failure;
+        Should.Throw<InvalidOperationException>(() => InvokeOperation(operation)).ShouldBeSameAs(failure);
+        duration.CurrentDuration.Ticks.ShouldBe(34);
+
+        var cancellation = new OperationCanceledException("timed cancellation");
+        probe.ChildFailure = cancellation;
+        Should.Throw<OperationCanceledException>(() => InvokeOperation(operation)).ShouldBeSameAs(cancellation);
+        duration.CurrentDuration.Ticks.ShouldBe(51);
     }
 
-    [Fact]
-    public void TimingOrder()
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(2, 1)]
+    public void TimestampFailure_PropagatesAndOnlyRunsTheChildIfEntrySucceeded(int failingRead, int expectedChildCalls)
     {
-        foreach (var timingInside in new[] { false, true })
-        {
-            var clock = new ManualClock();
-            var duration = new Duration();
-            var source = new ProbeMutation(new Probe { ChildAction = () => clock.Advance(17) });
-            var observer = new Probe { AfterSuccess = () => clock.Advance(5) };
-            // The wrapper closer to the executor runs inside the other.
-            IOperator<Mutation, RealVector> configured = timingInside
-                ? new Lifecycle<Mutation>(source.Timed(duration), observer)
-                : new Lifecycle<Mutation>(source, observer).Timed(duration);
-            var scope = ResolutionScope.Create(clock);
-            InvokeOperation(Typed(scope).Resolve(configured));
-            Check(scope.Results.Result(duration).CurrentDuration.Ticks == (timingInside ? 17 : 22),
-                "the nesting of the wrappers determines whether an observer's callback is inside the timed boundary");
-        }
+        var timestampFailure = new InvalidOperationException("timestamp failure");
+        var clock = new ManualClock { FailOnRead = failingRead, Failure = timestampFailure };
+        var probe = new Probe { ChildFailure = new OperationCanceledException("timed cancellation") };
+        var source = new ProbeMutation(probe);
+        var operation = Typed(ResolutionScope.Create(clock)).Resolve(source.Timed(new Duration()));
+
+        Should.Throw<InvalidOperationException>(() => InvokeOperation(operation)).ShouldBeSameAs(timestampFailure);
+        probe.ChildCalls.ShouldBe(expectedChildCalls);
+    }
+
+    [Theory]
+    [InlineData(false, 22)]
+    [InlineData(true, 17)]
+    public void Timing_IncludesTheObserverOnlyWhenItIsInsideTheTimedBoundary(bool timingInside, long expectedTicks)
+    {
+        var clock = new ManualClock();
+        var duration = new Duration();
+        var source = new ProbeMutation(new Probe { ChildAction = () => clock.Advance(17) });
+        var observer = new Probe { AfterSuccess = () => clock.Advance(5) };
+        IOperator<Mutation, RealVector> configured = timingInside
+            ? new Lifecycle<Mutation>(source.Timed(duration), observer)
+            : new Lifecycle<Mutation>(source, observer).Timed(duration);
+        var scope = ResolutionScope.Create(clock);
+
+        InvokeOperation(Typed(scope).Resolve(configured));
+
+        scope.Results.Result(duration).CurrentDuration.Ticks.ShouldBe(expectedTicks);
     }
 
     private sealed class Probe

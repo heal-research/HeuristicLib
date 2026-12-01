@@ -16,6 +16,7 @@ Read the guidance relevant to the task:
 | Authoring or changing operators                     | [Operator implementation](docs/contributing/architecture/operator-implementation.md)                                                                    |
 | Analyzers, observations and result ownership        | [Analyzer architecture](docs/contributing/architecture/analyzers.md)                                                                                    |
 | Test placement, API usage specs and suite selection | [Test suite guide](test/README.md)                                                                                                                      |
+| Writing or reworking tests, choosing test values    | [Writing tests](test/README.md#writing-tests)                                                                                                           |
 
 ## Work tracking
 

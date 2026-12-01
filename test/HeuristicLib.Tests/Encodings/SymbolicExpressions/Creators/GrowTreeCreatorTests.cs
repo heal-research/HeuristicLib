@@ -4,6 +4,25 @@ namespace HEAL.HeuristicLib.Tests.Operators.Creators.SymbolicExpressionCreators;
 
 public sealed class GrowTreeCreatorTests
 {
+    // Scripted draws choose unary operations and enough nodes to reach any permitted depth.
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    [InlineData(4, 4)]
+    [InlineData(null, 4)]
+    public void CreateCandidate_StopsGrowthAtTheEffectiveMaximumDepth(int? maximumDepth, int expectedDepth)
+    {
+        var space = new ExpressionTreeSearchSpace(10, 4, [Symbols.Negation], ["x0"], constants: []);
+        var random = new SequenceRandomNumberGenerator(0.0, 0.99, 0.0, 0.99, 0.0, 0.99, 0.0);
+        var creator = new GrowTreeCreator { MaximumDepth = maximumDepth };
+
+        var expression = creator.CreateCandidate(random, space);
+
+        expression.Depth.ShouldBe(expectedDepth);
+        expression.Length.ShouldBe(expectedDepth);
+        space.Contains(expression).ShouldBeTrue();
+    }
+
     [Fact]
     public void Create_UsesSampledSymbolsAndRespectsStructuralBudgets()
     {
@@ -30,51 +49,49 @@ public sealed class GrowTreeCreatorTests
     }
 
     [Fact]
-    public void Create_ProducesOnlyATerminalAtMaximumDepthOne()
+    public void CreateSubtree_LaterSiblingCanUseNodesTheFirstChildDidNotNeed()
     {
-        var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 31,
-            maximumDepth: 1,
-            operations: [Symbols.Addition],
-            variables: ["x0"]);
+        var space = new ExpressionTreeSearchSpace(7, 3, [Symbols.Addition], ["x0"], constants: []);
+        const double nextDraw = 0.625;
+        var random = new SequenceRandomNumberGenerator(
+            0.0,        // Select Addition at the root.
+            0.99, 0.99, // Allow five nodes for the first child, which selects a terminal.
+            0.99, 0.0,  // Allow five nodes for the second child, which selects Addition.
+            0.0, 0.0,   // Choose a one-node budget for each of its leaves.
+            nextDraw);
 
-        var expression = GrowTreeCreation.Create(RandomNumberGenerator.Create(123), searchSpace);
+        var root = GrowTreeCreation.CreateSubtree(random, space, maximumLength: 7, maximumDepth: 3);
 
-        expression.Root.ShouldBeAssignableTo<TerminalExpressionNode>();
-        expression.Length.ShouldBe(1);
-        expression.Depth.ShouldBe(1);
+        root.Arity.ShouldBe(2);
+        root.GetChild(0).Length.ShouldBe(1);
+        root.GetChild(1).Length.ShouldBe(3);
+        random.NextDouble().ShouldBe(nextDraw);
     }
 
-    [Fact]
-    public void CreatorExecution_UsesTheSearchSpaceSuppliedByTheAlgorithmContract()
+    // A binary operation requires room for itself and both leaves.
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 1)]
+    [InlineData(3, 3)]
+    public void CreateSubtree_UsesOnlySymbolsThatFitTheLengthBudget(int lengthBudget, int expectedLength)
     {
-        var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"]);
+        var space = new ExpressionTreeSearchSpace(7, 3, [Symbols.Addition], ["x0"], constants: []);
+        var random = new SequenceRandomNumberGenerator(0.0, 0.0, 0.0);
 
-        var expression = new GrowTreeCreator().CreateCandidate(RandomNumberGenerator.Create(123), searchSpace);
+        var root = GrowTreeCreation.CreateSubtree(random, space, lengthBudget, maximumDepth: 3);
 
-        searchSpace.Contains(expression).ShouldBeTrue();
+        root.Length.ShouldBe(expectedLength);
     }
 
-    [Fact]
-    public void CreatorExecution_RestrictsCreationToTheConfiguredMaximumDepth()
-    {
-        var searchSpace = new ExpressionTreeSearchSpace(31, 5, [Symbols.Addition], ["x0"]);
-        var creator = new GrowTreeCreator { MaximumDepth = 2 };
-
-        var expression = creator.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace);
-
-        creator.MaximumDepth.ShouldBe(2);
-        expression.Depth.ShouldBeLessThanOrEqualTo(2);
-        searchSpace.Contains(expression).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Create_RejectsNonPositiveMaximumDepth()
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    public void Create_RejectsNonPositiveMaximumDepth(int maximumDepth)
     {
         var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"], constants: []);
 
         Should.Throw<ArgumentOutOfRangeException>(() =>
-            new GrowTreeCreator { MaximumDepth = 0 }.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace));
+            new GrowTreeCreator { MaximumDepth = maximumDepth }.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace));
     }
 
     [Fact]
@@ -92,17 +109,23 @@ public sealed class GrowTreeCreatorTests
     }
 
     [Theory]
-    [InlineData(16, 4)]
-    [InlineData(15, 5)]
-    public void CreateSubtree_RejectsBudgetsBeyondTheSearchSpace(int maximumLength, int maximumDepth)
+    [InlineData(-1, 4, "maximumLength")]
+    [InlineData(0, 4, "maximumLength")]
+    [InlineData(16, 4, "maximumLength")]
+    [InlineData(15, -1, "maximumDepth")]
+    [InlineData(15, 0, "maximumDepth")]
+    [InlineData(15, 5, "maximumDepth")]
+    public void CreateSubtree_IdentifiesTheInvalidBudget(int maximumLength, int maximumDepth, string expectedParameter)
     {
         var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"]);
 
-        Should.Throw<ArgumentOutOfRangeException>(() =>
+        var error = Should.Throw<ArgumentOutOfRangeException>(() =>
             GrowTreeCreation.CreateSubtree(
-                RandomNumberGenerator.Create(123),
+                new SequenceRandomNumberGenerator(),
                 searchSpace,
                 maximumLength,
                 maximumDepth));
+
+        error.ParamName.ShouldBe(expectedParameter);
     }
 }

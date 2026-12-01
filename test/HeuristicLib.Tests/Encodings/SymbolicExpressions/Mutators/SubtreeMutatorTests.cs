@@ -5,6 +5,26 @@ namespace HEAL.HeuristicLib.Tests.Operators.Mutators.SymbolicExpressionMutators;
 
 public sealed class SubtreeMutatorTests
 {
+    // A binary replacement fits when the selected leaf has spare depth and space for two more nodes.
+    [Theory]
+    [InlineData(5, 4, new[] { 0.3, 0.75 }, "(x1 + (x1 * x0))", 5)]
+    [InlineData(7, 3, new[] { 0.7, 0.0 }, "(x0 + (x0 * x0))", 5)]
+    [InlineData(7, 3, new[] { 0.3, 0.0, 0.75, 0.0 }, "((x1 + x0) + (x1 * x0))", 7)]
+    public void MutateCandidate_UsesTheLengthAndDepthAvailableAtTheSelectedPoint(
+        int maximumLength, int maximumDepth, double[] draws, string expectedTree, int expectedLength)
+    {
+        var space = new ExpressionTreeSearchSpace(maximumLength, maximumDepth, [Symbols.Addition, Symbols.Multiplication],
+            ["x0", "x1"], constants: []);
+        var parent = (Variable("x0") + Variable("x1") * Variable("x0")).Build(space);
+
+        var offspring = new SubtreeMutator().MutateCandidate(parent, new SequenceRandomNumberGenerator(draws), space);
+
+        offspring.ToInfixString().ShouldBe(expectedTree);
+        offspring.Length.ShouldBe(expectedLength);
+        offspring.Depth.ShouldBe(3);
+        space.Contains(offspring).ShouldBeTrue();
+    }
+
     [Fact]
     public void Mutate_PreservesAggregateContainmentForANonCanonicalVariableOrigin()
     {
@@ -53,27 +73,5 @@ public sealed class SubtreeMutatorTests
         searchSpace.Contains(offspring).ShouldBeTrue();
         parent.ToInfixString().ShouldBe("(x0 + (x1 * x0))");
         offspring.Root.ShouldBeOfType<BinaryExpressionNode>().Left.ShouldBeSameAs(parentRoot.Left);
-    }
-
-    [Fact]
-    public void Mutate_UsesATerminalWhenOnlyOneNodeRemainsAvailable()
-    {
-        var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 5,
-            maximumDepth: 3,
-            operations: [Symbols.Addition, Symbols.Multiplication],
-            variables: ["x0", "x1"],
-            constants: []);
-        var parent = (Variable("x0") + Variable("x1") * Variable("x0")).Build(searchSpace);
-        var random = new SequenceRandomNumberGenerator(
-            0.3,  // Select the left terminal at preorder index 1.
-            0.75); // Sample x1.
-
-        var offspring = new SubtreeMutator().MutateCandidate(parent, random, searchSpace);
-
-        offspring.ToInfixString().ShouldBe("(x1 + (x1 * x0))");
-        offspring.Length.ShouldBe(5);
-        offspring.Depth.ShouldBe(3);
-        searchSpace.Contains(offspring).ShouldBeTrue();
     }
 }

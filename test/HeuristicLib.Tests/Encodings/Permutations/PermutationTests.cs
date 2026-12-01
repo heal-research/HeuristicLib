@@ -4,6 +4,42 @@ namespace HEAL.HeuristicLib.Tests.Genotypes.Vectors;
 
 public sealed class PermutationTests
 {
+    public static TheoryData<string, int[], bool> ValidityCases => new()
+    {
+        { "empty", [], true },
+        { "single element", [0], true },
+        { "non-identity order", [2, 0, 1, 3], true },
+        { "duplicate", [0, 1, 1], false },
+        { "negative", [0, -1, 1], false },
+        { "at the exclusive upper bound", [0, 1, 3], false },
+        { "missing element", [0, 2], false },
+    };
+
+    [Theory]
+    [MemberData(nameof(ValidityCases))]
+    public void Construction_ValidatesEveryEntryPoint(string inputCase, int[] elements, bool valid)
+    {
+        var immutable = elements.ToImmutableArray();
+        (string Name, Func<Permutation> Construct)[] constructors =
+        [
+#pragma warning disable S3220 // The ImmutableArray arguments deliberately target the params overloads.
+            ("constructor from immutable array", () => new Permutation(immutable)),
+            ("Create from immutable array", () => Permutation.Create(immutable)),
+#pragma warning restore S3220
+            ("constructor from enumerable", () => new Permutation((IEnumerable<int>)elements)),
+            ("Create from enumerable", () => Permutation.Create((IEnumerable<int>)elements)),
+            ("FromOwnedArray", () => Permutation.FromOwnedArray([.. elements])),
+        ];
+
+        foreach (var (name, construct) in constructors)
+        {
+            var description = $"{name} with {inputCase} input";
+            if (valid)
+                construct().ToArray().ShouldBe(elements, description);
+            else
+                Should.Throw<ArgumentException>(() => _ = construct(), description);
+        }
+    }
 
     // From code: both indices in [0, Count); Invert additionally requires end >= start, including equality.
     [Theory]
@@ -38,57 +74,6 @@ public sealed class PermutationTests
     }
 
     [Fact]
-    public void Constructor_ValidPermutation_CreatesInstance()
-    {
-        Permutation permutation = Permutation.Create(2, 0, 1, 3);
-
-        permutation.Count.ShouldBe(4);
-        permutation.ToArray().ShouldBe(new[] { 2, 0, 1, 3 });
-    }
-
-    [Fact]
-    public void Constructor_EmptyPermutation_IsValid()
-    {
-        Permutation permutation = Permutation.Create();
-
-        permutation.Count.ShouldBe(0);
-        permutation.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void Constructor_WithDuplicate_ThrowsArgumentException()
-    {
-        Should.Throw<ArgumentException>(() => new Permutation(0, 1, 1));
-    }
-
-    [Fact]
-    public void Constructor_WithNegativeValue_ThrowsArgumentException()
-    {
-        Should.Throw<ArgumentException>(() => new Permutation(0, -1, 1));
-    }
-
-    [Fact]
-    public void Constructor_WithValueTooLarge_ThrowsArgumentException()
-    {
-        Should.Throw<ArgumentException>(() => new Permutation(0, 1, 3));
-    }
-
-    [Fact]
-    public void Constructor_WithMissingValue_ThrowsArgumentException()
-    {
-        Should.Throw<ArgumentException>(() => new Permutation(0, 2));
-    }
-
-    [Fact]
-    public void ImplicitConversion_FromArray_CreatesPermutation()
-    {
-        Permutation permutation = Permutation.Create(1, 0, 2);
-
-        permutation.Count.ShouldBe(3);
-        permutation.ToArray().ShouldBe(new[] { 1, 0, 2 });
-    }
-
-    [Fact]
     public void Range_CreatesIdentityPermutation()
     {
         var permutation = Permutation.Range(5);
@@ -113,52 +98,6 @@ public sealed class PermutationTests
 
         permutation.Contains(3).ShouldBeFalse();
         permutation.Contains(-1).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Enumerator_Reset_RewindsEnumeration()
-    {
-        Permutation permutation = Permutation.Create(2, 1, 0);
-        using var enumerator = ((IEnumerable<int>)permutation).GetEnumerator();
-
-        enumerator.MoveNext().ShouldBeTrue();
-        enumerator.Current.ShouldBe(2);
-
-        enumerator.MoveNext().ShouldBeTrue();
-        enumerator.Current.ShouldBe(1);
-
-        enumerator.Reset();
-
-        enumerator.MoveNext().ShouldBeTrue();
-        enumerator.Current.ShouldBe(2);
-    }
-
-    [Fact]
-    public void FromOwnedArray_ValidPermutation_CreatesInstance()
-    {
-        var elements = new[] { 1, 2, 0 };
-
-        var permutation = Permutation.FromOwnedArray(elements);
-
-        permutation.ToArray().ShouldBe(new[] { 1, 2, 0 });
-    }
-
-    [Fact]
-    public void FromOwnedArray_InvalidPermutation_ThrowsArgumentException()
-    {
-        var elements = new[] { 1, 1, 0 };
-
-        Should.Throw<ArgumentException>(() => Permutation.FromOwnedArray(elements));
-    }
-
-    [Theory]
-    [InlineData(0, 1, 1)]
-    [InlineData(0, -1, 1)]
-    [InlineData(0, 1, 3)]
-    [InlineData(0, 2)]
-    public void Create_InvalidPermutation_ThrowsArgumentException(params int[] elements)
-    {
-        Should.Throw<ArgumentException>(() => Permutation.Create(elements));
     }
 
     [Fact]

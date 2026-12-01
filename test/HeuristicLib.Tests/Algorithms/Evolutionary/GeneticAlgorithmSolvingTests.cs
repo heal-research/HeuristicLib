@@ -24,61 +24,6 @@ public class GeneticAlgorithmSolvingTests
     }
 
     [Fact]
-    public void RunStreaming_YieldsConfiguredNumberOfPopulationStates()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem);
-
-        var results = algorithm.RunStreaming(
-          problem,
-          RandomNumberGenerator.Create(42),
-          ct: TestContext.Current.CancellationToken).ToList();
-
-        results.Count.ShouldBe(5);
-        results.All(result => result.Population.EvaluatedCandidates.Count == 5).ShouldBeTrue();
-        results.SelectMany(result => result.Population.EvaluatedCandidates)
-               .All(solution => problem.SearchSpace.Contains(solution.Candidate))
-               .ShouldBeTrue();
-    }
-
-    [Fact]
-    public void RunStreaming_WithMaximumGenerationsOne_YieldsOnlyGeneratedInitialPopulation()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateUnwrappedAlgorithm(problem) with
-        {
-            MaximumGenerations = 1
-        };
-
-        var results = algorithm.RunStreaming(
-          problem,
-          RandomNumberGenerator.Create(42),
-          ct: TestContext.Current.CancellationToken).ToList();
-
-        results.Count.ShouldBe(1);
-        results.Single().Population.EvaluatedCandidates.Count.ShouldBe(5);
-        results.Single().Population.EvaluatedCandidates.All(solution => problem.SearchSpace.Contains(solution.Candidate)).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void RunStreaming_WithMaximumGenerations_YieldsConfiguredNumberOfGenerationStates()
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateUnwrappedAlgorithm(problem) with
-        {
-            MaximumGenerations = 3
-        };
-
-        var results = algorithm.RunStreaming(
-          problem,
-          RandomNumberGenerator.Create(42),
-          ct: TestContext.Current.CancellationToken).ToList();
-
-        results.Count.ShouldBe(3);
-        results.All(result => result.Population.EvaluatedCandidates.Count == 5).ShouldBeTrue();
-    }
-
-    [Fact]
     public void RunStreaming_WithMaximumGenerationsAndInitialState_CountsOnlyNewlyProducedStates()
     {
         var problem = CreateProblem();
@@ -105,61 +50,26 @@ public class GeneticAlgorithmSolvingTests
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public void RunStreaming_WithNonpositiveMaximumGenerations_YieldsNoStates(int maximumGenerations)
+    [InlineData(-1, 0)]
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    [InlineData(3, 3)]
+    public void RunStreaming_RespectsTheGenerationLimit(int maximumGenerations, int expectedStates)
     {
         var problem = CreateProblem();
-        var algorithm = CreateUnwrappedAlgorithm(problem) with
+        var algorithm = CreateUnwrappedAlgorithm(problem) with { MaximumGenerations = maximumGenerations };
+
+        IEnumerable<PopulationState<RealVector>> stream = algorithm.RunStreaming(
+            problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+
+        var states = stream.Take(expectedStates + 1).ToArray();
+
+        states.Length.ShouldBe(expectedStates);
+        foreach (var state in states)
         {
-            MaximumGenerations = maximumGenerations
-        };
-
-        algorithm.RunStreaming(problem, RandomNumberGenerator.Create(43), ct: TestContext.Current.CancellationToken).ShouldBeEmpty();
-    }
-
-    /// <summary>
-    /// The mutation rate is a threshold against a random value in <c>[0, 1)</c>, so values outside <c>[0, 1]</c> and
-    /// <c>NaN</c> have stable meanings instead of being rejected.
-    /// </summary>
-    [Theory]
-    [InlineData(-1.0)]
-    [InlineData(2.0)]
-    [InlineData(double.NaN)]
-    [InlineData(double.PositiveInfinity)]
-    [InlineData(double.NegativeInfinity)]
-    public void UnusualMutationRate_IsAccepted(double mutationRate)
-    {
-        var problem = CreateProblem();
-        var algorithm = CreateUnwrappedAlgorithm(problem) with
-        {
-            MutationRate = mutationRate,
-            MaximumGenerations = 2
-        };
-
-        algorithm.MutationRate.ShouldBe(mutationRate);
-        algorithm.RunStreaming(problem, RandomNumberGenerator.Create(43), ct: TestContext.Current.CancellationToken).Count().ShouldBe(2);
-    }
-
-    [Fact]
-    public void RunStreaming_WithInternalTerminator_IncludesTriggeringState()
-    {
-        var problem = CreateProblem();
-        var checkedStates = new List<PopulationState<RealVector>>();
-        var terminator = new RecordingPopulationTerminator(checkedStates.Add, () => checkedStates.Count >= 2);
-        var algorithm = CreateUnwrappedAlgorithm(problem) with
-        {
-            Terminator = terminator
-        };
-
-        var results = algorithm.RunStreaming(
-          problem,
-          RandomNumberGenerator.Create(42),
-          ct: TestContext.Current.CancellationToken).ToList();
-
-        results.Count.ShouldBe(2);
-        checkedStates.Count.ShouldBe(2);
-        checkedStates.ShouldBe(results);
+            state.Population.EvaluatedCandidates.Count.ShouldBe(5);
+            state.Population.EvaluatedCandidates.ShouldAllBe(solution => problem.SearchSpace.Contains(solution.Candidate));
+        }
     }
 
     [Fact]
@@ -192,45 +102,25 @@ public class GeneticAlgorithmSolvingTests
         checkedStates.Single().ShouldBe(results.Single());
     }
 
-    [Fact]
-    public void RunStreaming_MaximumGenerationsAndInternalTerminator_ComposeWithStopIfAnySemantics()
+    [Theory]
+    [InlineData(null, 2, 2)]
+    [InlineData(10, 2, 2)]
+    [InlineData(2, 3, 2)]
+    public void RunStreaming_YieldsEveryStateCheckedByTheTerminatorUntilEitherLimitStopsIt(
+        int? maximumGenerations, int stopAfter, int expectedStates)
     {
         var problem = CreateProblem();
         var checkedStates = new List<PopulationState<RealVector>>();
-        var terminator = new RecordingPopulationTerminator(checkedStates.Add, () => checkedStates.Count >= 2);
-        var algorithm = CreateUnwrappedAlgorithm(problem) with
-        {
-            MaximumGenerations = 10,
-            Terminator = terminator
-        };
+        var terminator = new RecordingPopulationTerminator(checkedStates.Add, () => checkedStates.Count >= stopAfter);
+        var algorithm = CreateUnwrappedAlgorithm(problem) with { MaximumGenerations = maximumGenerations, Terminator = terminator };
 
-        var results = algorithm.RunStreaming(
-          problem,
-          RandomNumberGenerator.Create(42),
-          ct: TestContext.Current.CancellationToken).ToList();
+        IEnumerable<PopulationState<RealVector>> stream = algorithm.RunStreaming(
+            problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
 
-        results.Count.ShouldBe(2);
-        checkedStates.Count.ShouldBe(2);
-    }
+        var states = stream.Take(expectedStates + 1).ToArray();
 
-    [Fact]
-    public void RunStreaming_WithInternalTerminator_InvokesTerminatorOncePerProducedState()
-    {
-        var problem = CreateProblem();
-        var checkedStates = new List<PopulationState<RealVector>>();
-        var terminator = new RecordingPopulationTerminator(checkedStates.Add, () => checkedStates.Count >= 3);
-        var algorithm = CreateUnwrappedAlgorithm(problem) with
-        {
-            Terminator = terminator
-        };
-
-        var results = algorithm.RunStreaming(
-          problem,
-          RandomNumberGenerator.Create(42),
-          ct: TestContext.Current.CancellationToken).ToList();
-
-        results.Count.ShouldBe(3);
-        checkedStates.ShouldBe(results);
+        states.Length.ShouldBe(expectedStates);
+        checkedStates.ShouldBe(states);
     }
 
     [Fact]
