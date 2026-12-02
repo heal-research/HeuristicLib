@@ -15,7 +15,7 @@ using HEAL.HeuristicLib.SearchSpaces;
 namespace HEAL.HeuristicLib.Tests.Docs.Extending;
 
 #region stateful-composition-type
-public sealed record RoundRobinMutator<TCandidate> : MultiOperator<Mutation, TCandidate>
+internal sealed record RoundRobinMutator<TCandidate> : MultiOperator<Mutation, TCandidate>
 {
     public RoundRobinMutator(IReadOnlyList<IOperator<Mutation, TCandidate>> childMutators)
         : base(childMutators)

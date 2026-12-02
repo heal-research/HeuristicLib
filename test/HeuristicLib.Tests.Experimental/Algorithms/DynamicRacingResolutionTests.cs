@@ -453,7 +453,7 @@ public sealed class DynamicRacingResolutionTests
         diagnostic.Path.ShouldEndWith(".Evaluator");
         Should.Throw<InvalidOperationException>(() => scope.Resolve(invalid)).Message.ShouldContain("EvaluatorUnder");
 
-        ReevaluationInterceptor<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>> Interceptor(IOperator<Evaluation, int> evaluator) =>
+        static ReevaluationInterceptor<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>> Interceptor(IOperator<Evaluation, int> evaluator) =>
             new(evaluator);
     }
 

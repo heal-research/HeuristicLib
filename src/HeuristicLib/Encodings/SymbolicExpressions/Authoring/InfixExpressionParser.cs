@@ -27,7 +27,7 @@ public enum NumericLiteralInterpretation
 /// </remarks>
 public static class InfixExpressionParser
 {
-    private static readonly Parser<SyntaxNode> Parser = CreateParser().Compile();
+    private static readonly Parser<SyntaxNode> Parser = CreateParser();
 
     public static ExpressionDraft ParseDraft(string text, NumericLiteralInterpretation numericLiterals = NumericLiteralInterpretation.Fixed)
     {
@@ -113,10 +113,10 @@ public static class InfixExpressionParser
             (Terms.Char('-'), static (left, right) => new BinarySyntax(BinaryOperator.Subtract, left, right)));
 
         expression.Parser = additive;
+        // A separate end check reports a trailing error after the parsed expression, not at the start of the input.
         return expression
             .ElseError("Expected an expression.")
-            .Eof()
-            .ElseError("Unexpected token.");
+            .AndSkip(Always().Eof().ElseError("Unexpected token."));
     }
 
     private static SyntaxNode ParseSyntax(string text) => Parser.Parse(text)!;

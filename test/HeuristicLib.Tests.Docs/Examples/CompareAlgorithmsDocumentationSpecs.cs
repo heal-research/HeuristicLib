@@ -55,7 +55,7 @@ public sealed class CompareAlgorithmsDocumentationSpecs
         foreach (var row in rows)
             Console.WriteLine(row);
 
-        async Task<string> Summarize<TSearchState>(
+        static async Task<string> Summarize<TSearchState>(
             TestFunctionProblem problem, string label, IAlgorithm<RealVector, TSearchState> algorithm)
             where TSearchState : class, ISearchState
         {

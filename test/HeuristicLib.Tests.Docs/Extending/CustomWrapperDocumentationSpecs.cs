@@ -12,7 +12,7 @@ using HEAL.HeuristicLib.Random;
 namespace HEAL.HeuristicLib.Tests.Docs.Extending;
 
 #region custom-wrapper-type
-public sealed partial record LoggedMutator<TCandidate> : WrappingOperator<Mutation, TCandidate>
+internal sealed partial record LoggedMutator<TCandidate> : WrappingOperator<Mutation, TCandidate>
 {
     public LoggedMutator(IOperator<Mutation, TCandidate> childMutator, Action<IOperator<Mutation, TCandidate>, int, int> write)
         : base(childMutator)
@@ -48,7 +48,7 @@ public sealed partial record LoggedMutator<TCandidate> : WrappingOperator<Mutati
 #endregion custom-wrapper-type
 
 #region custom-wrapper-parameters
-public sealed partial record LoggedMutator<TCandidate>
+internal sealed partial record LoggedMutator<TCandidate>
 {
     public static Parameter<LoggedMutator<TCandidate>, Action<IOperator<Mutation, TCandidate>, int, int>> WriteParameter { get; } =
         new(nameof(Write), static wrapper => wrapper.Write, static (wrapper, value) => wrapper with { Write = value });
@@ -60,7 +60,7 @@ public sealed partial record LoggedMutator<TCandidate>
 #endregion custom-wrapper-parameters
 
 #region general-wrapper-type
-public sealed partial record SlowCallReporter<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
+internal sealed partial record SlowCallReporter<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {
     public SlowCallReporter(IOperator<TOperation, TCandidate> childOperator, TimeSpan threshold,
@@ -98,7 +98,7 @@ public sealed partial record SlowCallReporter<TOperation, TCandidate> : Wrapping
 #endregion general-wrapper-type
 
 #region general-wrapper-parameters
-public sealed partial record SlowCallReporter<TOperation, TCandidate>
+internal sealed partial record SlowCallReporter<TOperation, TCandidate>
 {
     public static Parameter<SlowCallReporter<TOperation, TCandidate>, TimeSpan> ThresholdParameter { get; } =
         new(nameof(Threshold), static wrapper => wrapper.Threshold, static (wrapper, value) => wrapper with { Threshold = value });

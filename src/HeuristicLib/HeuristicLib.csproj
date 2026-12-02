@@ -18,12 +18,12 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="CsvHelper" Version="33.1.0" />
+        <PackageReference Include="CsvHelper" Version="34.1.0" />
         <PackageReference Include="MathNet.Numerics" Version="6.0.0-beta2" />
-        <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.11" />
+        <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.15" />
         <PackageReference Include="morelinq" Version="4.4.0" />
-        <PackageReference Include="Parlot" Version="1.5.8" />
+        <PackageReference Include="Parlot" Version="2.5.1" />
         <PackageReference Include="System.Linq.Async" Version="7.0.1" />
-        <PackageReference Include="System.Numerics.Tensors" Version="10.0.11" />
+        <PackageReference Include="System.Numerics.Tensors" Version="10.0.15" />
     </ItemGroup>
 </Project>

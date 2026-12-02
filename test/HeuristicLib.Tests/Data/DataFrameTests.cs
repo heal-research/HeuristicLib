@@ -147,6 +147,48 @@ public sealed class DataFrameTests
     }
 
     [Fact]
+    public void ReadCsv_ReadsAHeaderWithoutRowsAsEmptyStringColumns()
+    {
+        using var csv = new TemporaryCsvFile("x,y");
+
+        var data = DataFrame.ReadCsv(csv.Path);
+
+        data.RowCount.ShouldBe(0);
+        data.Columns.Select(x => x.Name).ShouldBe(["x", "y"]);
+        data.Get<string>("x").Values.ToArray().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ReadCsv_RejectsAnEmptyFile()
+    {
+        using var csv = new TemporaryCsvFile("");
+
+        Should.Throw<InvalidDataException>(() => DataFrame.ReadCsv(csv.Path));
+        Should.Throw<InvalidDataException>(() => DataFrame.ReadCsv(csv.Path, hasHeader: false));
+    }
+
+    [Fact]
+    public void ReadCsv_SkipsBlankLines()
+    {
+        using var csv = new TemporaryCsvFile("x,y\n\n1,2\n\n3,4\n");
+
+        var data = DataFrame.ReadCsv(csv.Path);
+
+        data.Get<int>("x").Values.ToArray().ShouldBe([1, 3]);
+        data.Get<int>("y").Values.ToArray().ShouldBe([2, 4]);
+    }
+
+    [Theory]
+    [InlineData("x,y\n1,a\"b\n")]
+    [InlineData("x,y\n1,\"a\"b\n")]
+    public void ReadCsv_RejectsMalformedQuotes(string content)
+    {
+        using var csv = new TemporaryCsvFile(content);
+
+        Should.Throw<FormatException>(() => DataFrame.ReadCsv(csv.Path));
+    }
+
+    [Fact]
     public void ReadCsv_RejectsSchemaAndRowWidthMismatches()
     {
         using var csv = new TemporaryCsvFile(

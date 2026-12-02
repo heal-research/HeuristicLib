@@ -18,7 +18,7 @@ public interface IHasKnownOptimum
     double Optimum { get; }
 }
 
-public sealed record OptimumGapEvaluator<TCandidate> : WrappingOperator<Evaluation, TCandidate>
+internal sealed record OptimumGapEvaluator<TCandidate> : WrappingOperator<Evaluation, TCandidate>
 {
     public OptimumGapEvaluator(IOperator<Evaluation, TCandidate> childEvaluator)
         : base(childEvaluator)
