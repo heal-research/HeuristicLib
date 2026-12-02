@@ -44,6 +44,17 @@ For a documentation change, run `npm run docs:build` and the documentation tests
 
 Write each commit message as one imperative line of at most 72 characters, such as `Forward root executor controls`.
 
+## Release
+
+A maintainer releases by tagging a commit on `main` with its version and pushing the tag:
+
+```console
+git tag v0.2.0-alpha.1 <commit>
+git push origin v0.2.0-alpha.1
+```
+
+The tag is the only source of the package version. CI builds and tests the tagged commit, publishes the NuGet packages, deploys this site from the same commit and creates a GitHub release. A tag that is not on `main`, or that is not the highest `v*` tag, fails before anything is published. If a release fails partway, rerun it; packages already on NuGet are skipped. Builds without a release tag are versioned `0.0.0-dev`.
+
 ## Read further
 
 | Page                                                       | Use it for                                                      |

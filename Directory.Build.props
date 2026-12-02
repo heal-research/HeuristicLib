@@ -11,6 +11,8 @@
     </PropertyGroup>
 
     <PropertyGroup>
+        <!-- Release builds set the version from the release tag. -->
+        <Version>0.0.0-dev</Version>
         <Authors>Heuristic and Evolutionary Algorithms Laboratory (HEAL)</Authors>
         <Company>University of Applied Sciences Upper Austria</Company>
         <Copyright>(c) Heuristic and Evolutionary Algorithms Laboratory (HEAL)</Copyright>
@@ -28,10 +30,6 @@
 
     <ItemGroup>
         <PackageReference Include="SonarAnalyzer.CSharp" Version="10.33.0.1635">
-            <PrivateAssets>all</PrivateAssets>
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
-        <PackageReference Include="Nerdbank.GitVersioning" Version="3.10.94">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>

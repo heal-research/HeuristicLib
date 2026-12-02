@@ -29,6 +29,5 @@
     <File Path=".gitignore" />
     <File Path="Directory.Build.props" />
     <File Path="README.md" />
-    <File Path="version.json" />
   </Folder>
 </Solution>
