@@ -80,6 +80,8 @@ jobs:
         run: npm ci
 
       - name: Build documentation
+        env:
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: npm run docs:build
 
       - name: Upload documentation artifact

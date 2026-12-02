@@ -53,7 +53,7 @@ git tag v0.2.0-alpha.1 <commit>
 git push origin v0.2.0-alpha.1
 ```
 
-The tag is the only source of the package version. CI builds and tests the tagged commit, publishes the NuGet packages, deploys this site from the same commit and creates a GitHub release. A tag that is not on `main`, or that is not the highest `v*` tag, fails before anything is published. If a release fails partway, rerun it; packages already on NuGet are skipped. Builds without a release tag are versioned `0.0.0-dev`.
+The tag is the only source of the package version. CI builds and tests the tagged commit, publishes the NuGet packages, deploys this site from the same commit, with the version shown in its navigation, and creates a GitHub release. A tag that is not on `main`, or that is not the highest `v*` tag, fails before anything is published. If a release fails partway, rerun it; packages already on NuGet are skipped. Builds without a release tag are versioned `0.0.0-dev`, and their site shows `dev`.
 
 ## Read further
 

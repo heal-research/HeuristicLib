@@ -1,6 +1,13 @@
-import { defineConfig } from "vitepress";
+import { type DefaultTheme, defineConfigWithTheme } from "vitepress";
 
-export default defineConfig({
+// CI passes the release tag, such as v0.2.0-alpha.1; other builds are labeled dev.
+const releaseTag = process.env.RELEASE_TAG;
+const version = releaseTag || "dev";
+const nugetLink = releaseTag
+    ? `https://www.nuget.org/packages/HEAL.HeuristicLib/${releaseTag.replace(/^v/, "")}`
+    : "https://www.nuget.org/packages/HEAL.HeuristicLib";
+
+export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>({
     title: "HeuristicLib",
     description: "Heuristic and evolutionary algorithms for modern .NET",
     base: "/",
@@ -22,13 +29,14 @@ export default defineConfig({
         },
     },
     themeConfig: {
+        version,
         nav: [
             { text: "Guide", link: "/guide/", activeMatch: "^/guide/" },
             { text: "Examples", link: "/examples/", activeMatch: "^/examples/" },
             { text: "Extend", link: "/extend/", activeMatch: "^/extend/" },
             { text: "Reference", link: "/reference/", activeMatch: "^/reference/" },
             { text: "Contributing", link: "/contributing/", activeMatch: "^/contributing/" },
-            { text: "NuGet", link: "https://www.nuget.org/packages/HEAL.HeuristicLib" },
+            { text: "NuGet", link: nugetLink },
         ],
         sidebar: {
             "/guide/": [
