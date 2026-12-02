@@ -67,7 +67,7 @@ Use the .NET SDK selected by `global.json`. Tests use Microsoft.Testing.Platform
 - Markdown, JSON and YAML: `npx --no-install prettier --check <files>`.
 - Packaging: `dotnet pack --configuration Release --no-restore`.
 
-Select tests by the [validation order](test/README.md#validation-order). For prose-only changes, run the relevant documentation and formatting checks; validate tooling and build changes through the affected workflows. The CI formatting job is non-blocking, so a green CI run does not prove formatting is clean.
+Select tests by the [validation order](test/README.md#validation-order). For prose-only changes, run the relevant documentation and formatting checks; validate tooling and build changes through the affected workflows.
 
 ## Agent skills
 
