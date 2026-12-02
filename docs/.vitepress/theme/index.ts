@@ -23,12 +23,17 @@ import RunLifecycle from "./figures/RunLifecycle.vue";
 import ScatterChart from "./figures/ScatterChart.vue";
 import TourPanels from "./figures/TourPanels.vue";
 import WrapperOrder from "./figures/WrapperOrder.vue";
+import VersionBadge from "./VersionBadge.vue";
 import "./custom.css";
 import "./figures/figures.css";
 
 export default {
     extends: DefaultTheme,
-    Layout: () => h(DefaultTheme.Layout, null, { "home-hero-image": () => h(HeroSearch) }),
+    Layout: () =>
+        h(DefaultTheme.Layout, null, {
+            "home-hero-image": () => h(HeroSearch),
+            "nav-bar-content-after": () => h(VersionBadge),
+        }),
     enhanceApp({ app }) {
         app.component("AnalysisChoice", AnalysisChoice);
         app.component("CacheLimitOrder", CacheLimitOrder);
