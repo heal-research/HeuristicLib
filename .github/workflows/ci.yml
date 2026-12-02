@@ -198,7 +198,7 @@ jobs:
           publish_branch: gh-pages
           publish_dir: ./site
           force_orphan: true
-          commit_message: Deploy documentation from ${{ github.repository }}@${{ github.sha }}
+          full_commit_message: Deploy documentation from ${{ github.repository }}@${{ github.sha }}
 
   github-release:
     name: GitHub release
