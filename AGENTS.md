@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Contributor contract for coding agents. `CLAUDE.md` imports this file.
+Contributor contract for coding agents. `CLAUDE.md` imports this file. `AGENTS.md`, the developer guidelines and the glossary take precedence over any skill or tool default.
 
 ## Guidance
 
@@ -19,7 +19,7 @@ Read the guidance relevant to the task:
 
 ## Work tracking
 
-Planned work, design repairs and their decisions live in GitHub Issues; an active handover lives on its owning branch. Do not add local plan or backlog files. Take scope from the assigned issue, its parent, dependencies and decisions, not from the branch name, and check related open and closed issues before revisiting a design.
+Planned work, design repairs and their decisions live in GitHub Issues. Take scope from the assigned issue, its parent, dependencies and decisions, not from the branch name, and check related open and closed issues before revisiting a design.
 
 An issue does not by itself approve implementation. Use sub-issues only for deliverables that are reviewed or completed separately. An implementation issue closes when its completion criteria are met on its integration branch; an investigation issue closes once its decision and follow-up issues are recorded.
 
@@ -36,9 +36,11 @@ Discuss architectural changes with the developer and obtain explicit acceptance 
 
 Routine changes that follow established patterns may proceed. Before editing code, state in one line whether the change is routine or architectural.
 
-Before proposing a design, inspect the relevant code and guidance and try to express the scenario with existing mechanisms (developer guidelines § 2.5). Present it as § 2.1 describes, with unresolved risks, assumptions and a recommendation. Ask only about requirements and tradeoffs, recommend an answer to each question, and challenge weak designs, including the developer's own. Use the `grilling` skill when several decisions are open. Record accepted decisions on the owning issue; they need no repeated approval.
+Before proposing a design, inspect the relevant code and guidance and try to express the scenario with existing mechanisms (developer guidelines § 2.5). Present it as § 2.1 describes, with unresolved risks, assumptions and a recommendation. Ask only about requirements and tradeoffs, recommend an answer to each question, and challenge weak designs, including the developer's own. Record accepted decisions on the owning issue; they need no repeated approval.
 
 A general implementation or refactoring request does not approve an agent-invented redesign; list unrequested architectural improvements as suggestions in the final reply. Return to the discussion when implementation deviates from the accepted design or starts to need workarounds, flags, casts, parallel hierarchies or adapters the design did not name.
+
+A requested public rename, move or removal is an authorized breaking change: migrate every in-repository caller and add no compatibility shims (developer guidelines § 1.1).
 
 ## Repository map
 
@@ -50,7 +52,6 @@ A general implementation or refactoring request does not approve an agent-invent
 - `docs`: published VitePress documentation.
 - `samples`: runnable C# applications in the solution, referencing `src` projects.
 - `python-samples`: Python demonstrations outside the solution; solution validation does not cover them.
-- `.agents/skills` and `.claude`: shared skills and agent-specific configuration.
 
 ## Validation commands
 
@@ -68,16 +69,6 @@ Use the .NET SDK selected by `global.json`. Tests use Microsoft.Testing.Platform
 - Packaging: `dotnet pack --configuration Release --no-restore`.
 
 Select tests by the [validation order](test/README.md#validation-order). For prose-only changes, run the relevant documentation and formatting checks; validate tooling and build changes through the affected workflows.
-
-## Agent skills
-
-Skills in `.agents/skills` are verbatim upstream copies; [their inventory](.agents/skills/README.md) records provenance and updates. This file, the developer guidelines and the glossary override them. Adjust skill behavior here, not in the copies:
-
-- `grill-with-docs`: apply both `grilling` and `domain-modeling`. Without a `Skill` tool, read both skills and follow their workflows directly.
-- `domain-modeling` and `grill-with-docs`: `docs/reference/glossary.md` is the domain glossary; challenge terms against it and record resolved terms there in its entry format. Create no `CONTEXT.md`, `CONTEXT-MAP.md`, ADRs or `docs/adr/`; decisions go on the owning issue.
-- `two-axis-review`: for the working tree, diff against `git merge-base <fixed-point> HEAD` and include untracked files. Skip the `docs/agents/issue-tracker.md` and `/setup-matt-pocock-skills` prerequisite. The spec is the assigned issue or branch handover; the standards are this file, the developer guidelines, the design goals, the glossary and `test/README.md`. Assess smells with developer guidelines § 2.4 and § 3.6: extraction, new types and polymorphism need justification, and removing or inlining machinery or keeping limited duplication may be the better fix.
-- `csharp-refactoring`: backward compatibility is not a goal (developer guidelines § 1.1). A requested public rename, move or removal is an authorized breaking change: migrate every in-repository caller, including tests, samples and documentation snippets, and add no `[Obsolete]` shims, forwarding members or `[TypeForwardedTo]`.
-- All skills: use the validation commands above instead of a skill's generic build and test commands.
 
 ## Commits
 

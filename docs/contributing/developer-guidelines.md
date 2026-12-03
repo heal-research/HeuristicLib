@@ -30,6 +30,7 @@ User-facing documentation describes current behavior and contracts. Describe how
 - Backward compatibility is not currently a design goal.
 - Existing code and APIs are evidence, not permanent commitments.
 - Replace a weak API when a materially stronger design is available instead of adding compatibility around the weak design.
+- A requested public rename, move or removal migrates every in-repository caller, including tests, samples and documentation snippets, and adds no `[Obsolete]` shims, forwarding members or `[TypeForwardedTo]`.
 - Every change must solve a concrete problem. Alpha status does not justify arbitrary churn.
 - Current folders, assemblies, namespaces and packages are provisional. Do not treat them as the final architecture.
 
