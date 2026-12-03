@@ -8,6 +8,10 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 /// <summary>
 /// Uses an independent uniform convex weight at each position. Parents must be finite and have equal lengths.
 /// </summary>
+/// <remarks>
+/// Described as local crossover by Dumitrescu, Lazzerini, Jain and Dumitrescu (2000), Evolutionary Computation, CRC
+/// Press.
+/// </remarks>
 public record LocalCrossover : SingleCandidateCrossover<RealVector>, IOperatorContract<RealVector>
 {
     public ValueArray<ICandidateInvariant<RealVector>> Requires =>

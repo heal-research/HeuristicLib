@@ -149,7 +149,7 @@ public class PractitionerUsageSpecs
         RealVector otherParent = [9.0, 9.0, 9.0];
 
         NoChangeMutator.Mutate(parent, RandomNumberGenerator.Create(2030)).ShouldBe(parent);
-        var gaussianChild = GaussianMutator.Mutate(parent, RandomNumberGenerator.Create(2031), realSearchSpace, mutationRate: 1.0, mutationStrength: 100.0);
+        var gaussianChild = GaussianMutator.Mutate(parent, RandomNumberGenerator.Create(2031), realSearchSpace, positions: 1.0, mutationStrength: 100.0);
         realSearchSpace.Contains(gaussianChild).ShouldBeTrue();
 
         SelectFirstParentCrossover.Cross(Parents.From(parent, otherParent), RandomNumberGenerator.Create(2032)).ShouldBe(parent);
@@ -194,8 +194,8 @@ public class PractitionerUsageSpecs
         var problem = CreateRastriginProblem(dimension: 4);
         var algorithm = GeneticAlgorithm.Create(
             new UniformDistributedCreator(problem.SearchSpace),
-            new AlphaBetaBlendCrossover { Alpha = 0.7 },
-            new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            new UniformArithmeticCrossover { Alpha = 0.7 },
+            new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             selector: TournamentSelector.For(problem, tournamentSize: 2),
             populationSize: 24,
             maximumGenerations: 8,
@@ -464,7 +464,7 @@ public class PractitionerUsageSpecs
         var algorithm = new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             Direction = LocalSearchDirection.FirstImprovement,
             BatchSize = 4,
             MaxNeighbors = 12
@@ -507,7 +507,7 @@ public class PractitionerUsageSpecs
         var algorithm = new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             Direction = LocalSearchDirection.FirstImprovement,
             BatchSize = 4,
             MaxNeighbors = 12
@@ -534,7 +534,7 @@ public class PractitionerUsageSpecs
             NumberOfChildren = 8,
             Strategy = EvolutionStrategyType.Plus,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             Crossover = null,
             Selector = TournamentSelector.For(problem, tournamentSize: 2),
             MaximumGenerations = 5
@@ -561,8 +561,8 @@ public class PractitionerUsageSpecs
         {
             PopulationSize = 16,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Crossover = new AlphaBetaBlendCrossover { Alpha = 0.7 },
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Crossover = new UniformArithmeticCrossover { Alpha = 0.7 },
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             Selector = TournamentSelector.For(problem, tournamentSize: 2),
             MutationRate = 0.2,
             Elites = 1

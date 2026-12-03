@@ -1,6 +1,7 @@
 using HEAL.HeuristicLib.Encodings.BoolVectors;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 // Deliberately not mirroring the folder: a HEAL.HeuristicLib.Tests.Encodings namespace would shadow
 // HEAL.HeuristicLib.Encodings for every unqualified reference elsewhere in this assembly.
@@ -59,10 +60,31 @@ public class BoolVectorOperatorTests
         var random = RandomNumberGenerator.Create(seed: 11);
         var parent = new BoolVector(Enumerable.Repeat(false, 32));
 
-        var mutant = BitFlipMutator.Mutate(parent, random, flipProbability: 0.5);
+        var mutant = BitFlipMutator.Mutate(parent, random, positions: 0.5);
 
         mutant.Count.ShouldBe(32);
         mutant.TrueCount().ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public void BitUniformCrossover_MatchesBothReferenceExamples()
+    {
+        BoolVector first = [false, false, false, false, true, false, false, false, false];
+        BoolVector second = [true, true, false, true, false, false, false, false, true];
+        double[] draws = [0.35, 0.62, 0.18, 0.42, 0.83, 0.76, 0.39, 0.51, 0.36];
+        BitUniformCrossover.Cross(new SequenceRandomNumberGenerator(draws), [first, second])
+            .ShouldBe(new BoolVector(false, true, false, false, false, false, false, false, false));
+        BitUniformCrossover.Cross(new SequenceRandomNumberGenerator(draws), [second, first])
+            .ShouldBe(new BoolVector(true, false, false, true, true, false, false, false, true));
+        first[4].ShouldBeTrue();
+        second[4].ShouldBeFalse();
+    }
+
+    [Fact]
+    public void BitUniformCrossover_ValidatesParentCountAndAcceptsEmptyCandidates()
+    {
+        Should.Throw<ArgumentException>(() => BitUniformCrossover.Cross(new SequenceRandomNumberGenerator(), []));
+        BitUniformCrossover.Cross(new SequenceRandomNumberGenerator(), [[], []]).ShouldBeEmpty();
     }
 
     /// <remarks>

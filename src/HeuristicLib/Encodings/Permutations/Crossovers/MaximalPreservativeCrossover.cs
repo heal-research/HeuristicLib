@@ -8,6 +8,10 @@ namespace HEAL.HeuristicLib.Encodings.Permutations;
 /// Retains a circular segment of Parent1 and extends it using unused successors from Parent2, then Parent1. Inputs shorter than four are returned unchanged.
 /// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
+/// <remarks>
+/// Described as maximal preservative crossover by Mühlenbein (1991), Evolution in Time and Space: The Parallel Genetic
+/// Algorithm, Foundations of Genetic Algorithms.
+/// </remarks>
 public record MaximalPreservativeCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>

@@ -297,7 +297,7 @@ public class OperatorRecommendationSpecs
         public bool TryCreateRecommendedOperator(
             [NotNullWhen(true)] out IOperator<Mutation, RealVector>? recommendation)
         {
-            recommendation = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.1);
+            recommendation = new GaussianMutator(positions: 0.2, mutationStrength: 0.1);
             return true;
         }
 

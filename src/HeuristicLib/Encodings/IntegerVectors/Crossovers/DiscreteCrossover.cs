@@ -5,8 +5,8 @@ using HEAL.HeuristicLib.Random;
 namespace HEAL.HeuristicLib.Encodings.IntegerVectors;
 
 /// <remarks>
-/// It is implemented as described in Gwiazda, T.D. 2006.
-/// Genetic algorithms reference Volume I Crossover for single-objective numerical optimization problems, p.17.
+/// Described as discrete recombination by Beyer and Schwefel (2002), Evolution Strategies: A Comprehensive
+/// Introduction, Natural Computing 1(1).
 /// </remarks>
 public record DiscreteCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {

@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests;
@@ -109,4 +110,119 @@ public sealed class RandomExtensionsTests
 
         destination.ShouldBe([12, 17]);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(5)]
+    [InlineData(8)]
+    public void NextPositions_ACount_SelectsExactlyThatManyDistinctPositionsCappedAtTheLength(int length)
+    {
+        for (var count = 0; count <= 10; count++)
+        {
+            for (var seed = 0; seed < 20; seed++)
+            {
+                var positions = RandomNumberGenerator.Create(seed).NextPositions(count, length).ToArray();
+
+                positions.Length.ShouldBe(Math.Min(count, length));
+                positions.ShouldBe(positions.Distinct().Order().ToArray());
+                positions.ShouldAllBe(position => position >= 0 && position < length);
+            }
+        }
+    }
+
+    [Fact]
+    public void NextPositions_ACountAboveTheLength_SelectsEveryPositionWithoutRandomness()
+    {
+        new SequenceRandomNumberGenerator().NextPositions(5, 3).ShouldBe([0, 1, 2]);
+    }
+
+    [Fact]
+    public void NextPositions_ACount_ChoosesEverySubsetOfThatSizeEquallyOften()
+    {
+        const int trials = 60_000;
+        var random = RandomNumberGenerator.Create(42);
+        var frequencies = new Dictionary<string, int>();
+        for (var trial = 0; trial < trials; trial++)
+        {
+            var key = string.Join(",", random.NextPositions(2, 4));
+            frequencies[key] = frequencies.GetValueOrDefault(key) + 1;
+        }
+
+        frequencies.Count.ShouldBe(6);
+        frequencies.Values.ShouldAllBe(frequency => Math.Abs(frequency / (double)trials - 1.0 / 6) < 0.01);
+    }
+
+    [Fact]
+    public void NextPositions_DrawsEachPositionOnlyWhenEnumerated()
+    {
+        // The caller's draw of 0.9 between two positions must not be taken by the selection.
+        var random = new SequenceRandomNumberGenerator(0.0, 0.9, 0.4);
+        using var positions = random.NextPositions(2, 4).GetEnumerator();
+
+        positions.MoveNext().ShouldBeTrue();
+        positions.Current.ShouldBe(0);
+        random.NextDouble().ShouldBe(0.9);
+        positions.MoveNext().ShouldBeTrue();
+        positions.Current.ShouldBe(2);
+        positions.MoveNext().ShouldBeFalse();
+    }
+
+    [Fact]
+    public void NextPositions_ACountOfOne_DrawsOnePositionDirectly()
+    {
+        new SequenceRandomNumberGenerator(0.6).NextPositions(1, 4).ShouldBe([2]);
+    }
+
+    [Fact]
+    public void NextPositions_AFraction_SelectsEachPositionIndependentlyWithThatProbability()
+    {
+        const int trials = 20_000;
+        const int length = 10;
+        var random = RandomNumberGenerator.Create(7);
+        var frequencies = new int[length];
+        var sizes = new int[length + 1];
+        for (var trial = 0; trial < trials; trial++)
+        {
+            var positions = random.NextPositions(0.3, length).ToArray();
+            sizes[positions.Length]++;
+            foreach (var position in positions)
+                frequencies[position]++;
+        }
+
+        frequencies.ShouldAllBe(frequency => Math.Abs(frequency / (double)trials - 0.3) < 0.02);
+        sizes[0].ShouldBeGreaterThan(0);
+        sizes[length / 2].ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public void NextPositions_AFraction_UsesOneStrictDrawPerPosition()
+    {
+        new SequenceRandomNumberGenerator(0.49, 0.5, 0.0, 0.99).NextPositions(0.5, 4).ShouldBe([0, 2]);
+    }
+
+    [Fact]
+    public void NextPositions_FractionsOneAndZero_SelectAllOrNoneWithoutRandomness()
+    {
+        new SequenceRandomNumberGenerator().NextPositions(1.0, 3).ShouldBe([0, 1, 2]);
+        new SequenceRandomNumberGenerator().NextPositions(0.0, 3).ShouldBeEmpty();
+        new SequenceRandomNumberGenerator().NextPositions(0, 3).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(-0.1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.NegativeInfinity)]
+    public void NextPositions_FractionsBelowZeroAndNaN_SelectNoneWithoutRandomness(double fraction) =>
+        new SequenceRandomNumberGenerator().NextPositions(fraction, 3).ShouldBeEmpty();
+
+    [Theory]
+    [InlineData(1.1)]
+    [InlineData(double.PositiveInfinity)]
+    public void NextPositions_FractionsAboveOne_SelectAllWithoutRandomness(double fraction) =>
+        new SequenceRandomNumberGenerator().NextPositions(fraction, 3).ShouldBe([0, 1, 2]);
+
+    [Fact]
+    public void NextPositions_ANegativeCount_SelectsNoneWithoutRandomness() =>
+        new SequenceRandomNumberGenerator().NextPositions(-1, 3).ShouldBeEmpty();
 }

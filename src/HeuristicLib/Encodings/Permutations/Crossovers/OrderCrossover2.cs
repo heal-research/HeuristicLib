@@ -8,6 +8,10 @@ namespace HEAL.HeuristicLib.Encodings.Permutations;
 /// Retains an inclusive segment from Parent1 and fills the other positions with Parent2's values in linear order.
 /// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
+/// <remarks>
+/// Described as a variant of order crossover by Affenzeller, Winkler, Wagner and Beham (2009), Genetic Algorithms and
+/// Genetic Programming: Modern Concepts and Practical Applications, CRC Press.
+/// </remarks>
 public record OrderCrossover2 : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>

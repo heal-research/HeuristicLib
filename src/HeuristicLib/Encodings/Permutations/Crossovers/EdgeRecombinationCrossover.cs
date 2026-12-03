@@ -4,6 +4,11 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.Permutations;
 
+/// <remarks>
+/// Described as edge recombination by Whitley, Starkweather and Fuquay (1989), Scheduling Problems and Traveling
+/// Salesmen: The Genetic Edge Recombination Operator, Proceedings of the Third International Conference on Genetic
+/// Algorithms.
+/// </remarks>
 public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>

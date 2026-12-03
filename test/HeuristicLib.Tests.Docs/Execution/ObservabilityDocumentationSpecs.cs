@@ -467,7 +467,7 @@ public sealed class ObservabilityDocumentationSpecs
     [Fact]
     public async Task ATypeSelectionCountsEverySelectedConfiguration()
     {
-        var algorithm = CreateAlgorithm(maximumGenerations: 3) with { Mutator = new GaussianMutator(mutationRate: 1.0, mutationStrength: 0.5) };
+        var algorithm = CreateAlgorithm(maximumGenerations: 3) with { Mutator = new GaussianMutator(positions: 1.0, mutationStrength: 0.5) };
         var counter = new Counter();
 
         #region observability-type-selection

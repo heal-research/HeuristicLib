@@ -7,6 +7,10 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <remarks>
+/// Described as tournament selection by Goldberg and Deb (1991), A Comparative Analysis of Selection Schemes Used in
+/// Genetic Algorithms, Foundations of Genetic Algorithms.
+/// </remarks>
 public record TournamentSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {

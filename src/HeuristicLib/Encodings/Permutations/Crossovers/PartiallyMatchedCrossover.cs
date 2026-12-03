@@ -8,6 +8,10 @@ namespace HEAL.HeuristicLib.Encodings.Permutations;
 /// Copies an inclusive segment from Parent1 by swapping mapped values in Parent2. For lengths at least four, the segment leaves at least two positions outside it. Cut selection uses bounded draws without rejection.
 /// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
+/// <remarks>
+/// Described as partially mapped crossover (PMX) by Goldberg and Lingle (1985), Alleles, Loci, and the Traveling
+/// Salesman Problem, Proceedings of the First International Conference on Genetic Algorithms and Their Applications.
+/// </remarks>
 public record PartiallyMatchedCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>

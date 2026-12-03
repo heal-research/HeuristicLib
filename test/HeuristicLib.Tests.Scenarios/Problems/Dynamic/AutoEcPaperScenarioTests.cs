@@ -9,8 +9,8 @@ using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using HEAL.HeuristicLib.Problems.TravelingSalesman;
 using HEAL.HeuristicLib.SearchSpaces;
+using IntegerUniformMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformMutator;
 using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
-using UniformOnePositionMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformOnePositionMutator;
 
 namespace HEAL.HeuristicLib.Tests.Scenarios.Problems.Dynamic;
 
@@ -79,8 +79,8 @@ public class AutoEcPaperScenarioTests
             new UniformDistributedCreator(),
             new Encodings.IntegerVectors.UniformDistributedCreator());
         var metaMutator = metaSpace.CombineMutator(
-            new GaussianMutator(mutationRate: 1.0, mutationStrength: 0.1),
-            new UniformOnePositionMutator());
+            new GaussianMutator(positions: 1.0, mutationStrength: 0.1),
+            new IntegerUniformMutator());
         IOperator<Evaluation, Permutation> evaluator = problem.CreateEvaluator().ScaledToDynamicBestKnown(
             new ActivatedTravelingSalesmanExactBestKnownProvider(
                 new ConcordeTravelingSalesmanExactSolver(concordePath)));
@@ -132,8 +132,8 @@ public class AutoEcPaperScenarioTests
             new UniformDistributedCreator(),
             new Encodings.IntegerVectors.UniformDistributedCreator());
         var metaMutator = metaSpace.CombineMutator(
-            new GaussianMutator(mutationRate: 1.0, mutationStrength: 0.15),
-            new UniformOnePositionMutator());
+            new GaussianMutator(positions: 1.0, mutationStrength: 0.15),
+            new IntegerUniformMutator());
         IOperator<Evaluation, RealVector> evaluator = problem.CreateEvaluator();
         var epoch = Clock.FromEpoch(problem);
         var qualityCurve = evaluator.Invocations.Trace(o => o.Candidates.ToEvaluated(o.ObjectiveVectors).Best(o.Problem.Objective), [epoch]);
@@ -255,7 +255,7 @@ public class AutoEcPaperScenarioTests
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
             Crossover = new SimulatedBinaryCrossover(),
-            Mutator = new GaussianMutator(mutationRate: 1.0, mutationStrength: 0.5),
+            Mutator = new GaussianMutator(positions: 1.0, mutationStrength: 0.5),
             MutationRate = hyperParameters.Part1[0],
             Selector = TournamentSelector.For(problem, tournamentSize: 2),
             PopulationSize = hyperParameters.Part2[0],

@@ -1,72 +1,73 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Crossovers;
+using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.IntegerVectors;
 
 /// <summary>
-/// Blends two integer vectors position by position. Each position is crossed with probability
-/// <see cref="Probability"/>; a crossed position becomes the <see cref="Alpha"/> weighted average of both parents,
-/// rounded and clamped to the search space bounds, while an uncrossed position keeps the first parent's value.
+/// Computes a fixed weighted average of both parents at selected positions, then rounds and clamps it to the search space bounds.
+/// Unselected positions keep the first parent's value.
 /// </summary>
+/// <remarks>
+/// <para>
+/// Described as arithmetic crossover by Michalewicz (1992), Genetic Algorithms + Data Structures = Evolution Programs,
+/// Springer. Applied at a fraction of the positions, it is described as continuous recombination by Dumitrescu,
+/// Lazzerini, Jain and Dumitrescu (2000), Evolutionary Computation, CRC Press. With <c>Alpha = 0.5</c> at all positions
+/// it is the intermediate recombination of two parents described by Beyer and Schwefel (2002), Evolution Strategies: A
+/// Comprehensive Introduction, Natural Computing 1(1).
+/// </para>
+/// <para>
+/// This variant rounds each value to an integer within the search space bounds.
+/// </para>
+/// </remarks>
 public record RoundedUniformArithmeticCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
     /// <summary>
-    /// Weight of the first parent in the blend, normally in <c>[0,1]</c>. The second parent receives the complementary
-    /// weight, so <c>0.5</c> is the midpoint and <c>1</c> keeps the first parent's value.
+    /// Weight of the first parent. The second parent receives the complementary weight.
+    /// A value outside <c>[0, 1]</c> extrapolates beyond the parents.
     /// </summary>
-    /// <remarks>
-    /// A value outside <c>[0,1]</c> extrapolates beyond the parents instead of interpolating between them, and the
-    /// result is still clamped to the search space bounds.
-    /// </remarks>
     public double Alpha { get; init; } = 0.5;
 
     /// <summary>
-    /// Probability of blending an individual position, normally in <c>[0,1]</c>. The default of <c>1</c> blends every
-    /// position.
+    /// An integer is an exact count of positions to change, and a count above the vector length changes all of them. A
+    /// fraction is a per-position probability, and <c>1.0</c> means all positions.
     /// </summary>
-    /// <remarks>
-    /// The value is used as a threshold rather than a validated ratio: at most zero, and <c>NaN</c>, never blends a
-    /// position, while at least one always blends it.
-    /// </remarks>
-    public double Probability { get; init; } = 1;
+    public CountOrFraction Positions { get; init; } = 1.0;
 
     public static Parameter<RoundedUniformArithmeticCrossover, double> AlphaParameter { get; } =
         new(nameof(Alpha), static crossover => crossover.Alpha, static (crossover, value) => crossover with { Alpha = value });
 
-    public static Parameter<RoundedUniformArithmeticCrossover, double> ProbabilityParameter { get; } =
-        new(nameof(Probability), static crossover => crossover.Probability, static (crossover, value) => crossover with { Probability = value });
+    public static Parameter<RoundedUniformArithmeticCrossover, CountOrFraction> PositionsParameter { get; } =
+        new(nameof(Positions), static crossover => crossover.Positions, static (crossover, value) => crossover with { Positions = value });
 
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [AlphaParameter, ProbabilityParameter];
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [AlphaParameter, PositionsParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override IntegerVector CrossParents(Parents<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
-        Cross(random, parents.Parent1, parents.Parent2, searchSpace, Alpha, Probability);
+        Cross(random, parents.Parent1, parents.Parent2, searchSpace, Alpha, Positions);
 
-    public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector parent1, IntegerVector parent2, IntegerVectorSearchSpace searchSpace, double alpha, double probability) =>
-        Cross(random, parent1, parent2, searchSpace.Minimum, searchSpace.Maximum, alpha, probability);
-
-    public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector parent1, IntegerVector parent2, IntegerVector minimum, IntegerVector maximum, double alpha, double probability)
+    public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector parent1, IntegerVector parent2, IntegerVectorSearchSpace searchSpace,
+        double alpha, CountOrFraction positions)
     {
+        return Cross(random, parent1, parent2, searchSpace.Minimum, searchSpace.Maximum, alpha, positions);
+    }
+
+    public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector parent1, IntegerVector parent2, IntegerVector minimum,
+        IntegerVector maximum, double alpha, CountOrFraction positions)
+    {
+        if (parent1.Count != parent2.Count)
+            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         IntegerVectorOperatorValidation.Bounds(parent1.Count, minimum, maximum);
-        int length = parent1.Count;
-
-        var result = new int[length];
-
-        for (int i = 0; i < length; i++)
+        var result = parent1.ToArray();
+        foreach (var index in random.NextPositions(positions, result.Length))
         {
-            if (random.NextDouble() < probability)
-            {
-                double value = alpha * parent1[i] + (1.0 - alpha) * parent2[i];
-                result[i] = RealVector.RoundToIntegerAt(value, minimum, maximum, i);
-            }
-            else
-            {
-                result[i] = parent1[i];
-            }
+            var value = alpha * parent1[index] + (1 - alpha) * parent2[index];
+            result[index] = RealVector.RoundToIntegerAt(value, minimum, maximum, index);
         }
 
         return IntegerVector.FromOwnedArray(result);

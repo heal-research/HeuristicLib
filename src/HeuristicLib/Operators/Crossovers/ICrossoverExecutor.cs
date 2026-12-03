@@ -7,6 +7,13 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <summary>
+/// Parent order has no meaning unless a crossover documents otherwise. A crossover that depends on order
+/// takes the better parent as <c>Parent1</c>. Use <see cref="OrderedParentPairsSelector{TCandidate}"/>
+/// to supply that order, or pass the objective to
+/// <see cref="ParentsExtensions.ToParents{TCandidate}(IReadOnlyList{EvaluatedCandidate{TCandidate}}, ObjectiveDirections?)"/>
+/// when pairing parents by hand.
+/// </summary>
 public readonly record struct Parents<T>(T Parent1, T Parent2);
 
 public interface ICrossoverExecutor<TCandidate> : IOperatorExecutor
@@ -21,6 +28,13 @@ public static class Parents
 
 public static class ParentsExtensions
 {
+    // Decides parent order. Without a total order, as for several objectives, only Pareto dominance makes a parent
+    // better, and mutually nondominated parents count as equal, so they keep their order.
+    internal static bool IsBetter(ObjectiveVector candidate, ObjectiveVector other, ObjectiveDirections objective) =>
+        objective.TotalOrderComparer is NoTotalOrderComparer
+            ? candidate.Dominates(other, objective)
+            : objective.TotalOrderComparer.Compare(candidate, other) < 0;
+
     extension<T>((T Parent1, T Parent2) parents)
     {
         public Parents<T> ToParents() => Parents.From(parents.Parent1, parents.Parent2);
@@ -45,6 +59,13 @@ public static class ParentsExtensions
 
     extension<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> parents)
     {
+        /// <summary>
+        /// Pairs consecutive candidates (0 + 1, 2 + 3, and so on) and drops an unpaired last candidate.
+        /// </summary>
+        /// <param name="objective">
+        /// When given, puts the better candidate of each pair first, as
+        /// <see cref="OrderedParentPairsSelector{TCandidate}"/> does. When omitted, each pair keeps its order.
+        /// </param>
         public Parents<TCandidate>[] ToParents(ObjectiveDirections? objective = null)
         {
             var offspringCount = parents.Count / 2;
@@ -53,9 +74,7 @@ public static class ParentsExtensions
             {
                 var p1 = parents[j];
                 var p2 = parents[j + 1];
-                if (objective is not null
-                    && objective.TotalOrderComparer is not NoTotalOrderComparer
-                    && objective.TotalOrderComparer.Compare(p1.ObjectiveVector, p2.ObjectiveVector) > 0)
+                if (objective is not null && IsBetter(p2.ObjectiveVector, p1.ObjectiveVector, objective))
                     (p1, p2) = (p2, p1);
                 parentPairs[i] = Parents.From(p1.Candidate, p2.Candidate);
             }

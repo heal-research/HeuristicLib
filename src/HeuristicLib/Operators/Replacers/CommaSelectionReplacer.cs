@@ -6,6 +6,9 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <remarks>
+/// Described as (μ, λ) selection by Schwefel (1981), Numerical Optimization of Computer Models, Wiley.
+/// </remarks>
 public sealed record CommaSelectionReplacer<TCandidate>
     : StatelessReplacer<TCandidate>
 {

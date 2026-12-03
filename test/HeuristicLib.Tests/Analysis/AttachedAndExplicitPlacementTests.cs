@@ -322,7 +322,7 @@ public sealed class AttachedAndExplicitPlacementTests
             PopulationSize = 8,
             MaximumGenerations = maximumGenerations,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Crossover = new AlphaBetaBlendCrossover { Alpha = 0.7 },
+            Crossover = new UniformArithmeticCrossover { Alpha = 0.7 },
             Mutator = new GaussianMutator(0.3, 0.2),
             Selector = TournamentSelector.For(problem, 2),
             Elites = 1

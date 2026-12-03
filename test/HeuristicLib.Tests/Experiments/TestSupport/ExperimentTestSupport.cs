@@ -174,7 +174,7 @@ internal static class ExperimentTestSupport
         {
             Creator = new UniformDistributedCreator(),
             Crossover = SelectFirstParentCrossover<RealVector>.Instance,
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             MaximumGenerations = 2
         };
     }

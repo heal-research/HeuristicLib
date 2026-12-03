@@ -28,7 +28,7 @@ public sealed class ExperimentalUsageSpecs
         {
             PopulationSize = 20,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Crossover = new AlphaBetaBlendCrossover(),
+            Crossover = new UniformArithmeticCrossover(),
             Mutator = new GaussianMutator(0.2, 0.1),
             Selector = TournamentSelector.For(problem, tournamentSize: 2),
             MaxEffort = 100,

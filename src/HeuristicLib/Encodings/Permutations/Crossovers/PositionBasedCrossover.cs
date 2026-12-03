@@ -8,6 +8,10 @@ namespace HEAL.HeuristicLib.Encodings.Permutations;
 /// Keeps sampled positions from Parent2 and fills the gaps in Parent1 order. Position sampling permits repeats, as in HeuristicLab.
 /// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
+/// <remarks>
+/// Described as position-based crossover by Syswerda (1991), Schedule Optimization Using Genetic Algorithms, in Davis
+/// (ed.), Handbook of Genetic Algorithms, Van Nostrand Reinhold.
+/// </remarks>
 public record PositionBasedCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>

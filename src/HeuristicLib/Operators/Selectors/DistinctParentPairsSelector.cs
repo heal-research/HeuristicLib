@@ -1,16 +1,22 @@
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Selectors;
-using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
-public record NoSameMatesSelector<TCandidate>
+/// <summary>
+/// Retries consecutive pairs with equal objective vectors, falling back to equal-vector pairs after the last attempt.
+/// </summary>
+/// <remarks>
+/// Described as selecting parents with different fitness values by Gustafson, Burke and Krasnogor (2005), On Improving
+/// Genetic Programming for Symbolic Regression, IEEE Congress on Evolutionary Computation. The bounded retries and the
+/// fallback to equal pairs are specific to this implementation.
+/// </remarks>
+public record DistinctParentPairsSelector<TCandidate>
     : WrappingOperator<Selection, TCandidate>
 {
-    public NoSameMatesSelector(IOperator<Selection, TCandidate> childSelector, int maxAttempts)
+    public DistinctParentPairsSelector(IOperator<Selection, TCandidate> childSelector, int maxAttempts)
         : base(childSelector)
     {
         MaxAttempts = maxAttempts;
@@ -18,7 +24,7 @@ public record NoSameMatesSelector<TCandidate>
 
     public int MaxAttempts { get; init; }
 
-    public static Parameter<NoSameMatesSelector<TCandidate>, int> MaxAttemptsParameter { get; } =
+    public static Parameter<DistinctParentPairsSelector<TCandidate>, int> MaxAttemptsParameter { get; } =
         new(nameof(MaxAttempts), static selector => selector.MaxAttempts, static (selector, value) => selector with { MaxAttempts = value });
 
     public new static IReadOnlyList<IParameter> Parameters { get; } = [MaxAttemptsParameter];
@@ -28,6 +34,8 @@ public record NoSameMatesSelector<TCandidate>
     protected override IExecutor CreateExecutor<TRunSearchSpace, TRunProblem, TRunSearchState>(
         ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)
     {
+        if (MaxAttempts <= 0)
+            throw new InvalidOperationException("MaxAttempts must be positive.");
         var childSelector = scope.Resolve(ChildOperator);
         return new Executor(childSelector, MaxAttempts);
     }
@@ -39,13 +47,15 @@ public record NoSameMatesSelector<TCandidate>
         {
             var selectedParents = 0;
             var poolCount = 0;
+            var pairedCount = count - (count % 2);
 
             var selected = new EvaluatedCandidate<TCandidate>[count];
             var parentsPool = new EvaluatedCandidate<TCandidate>[count];
-            for (var attempts = 1; attempts <= maxAttempts && selectedParents < count; attempts++)
+            IReadOnlyList<EvaluatedCandidate<TCandidate>> parents = [];
+            for (var attempts = 1; attempts <= maxAttempts && (attempts == 1 || selectedParents < pairedCount); attempts++)
             {
-                var parents = childSelector.Select(population, count, random);
-                for (int indexParent1 = 0, indexParent2 = 1; indexParent1 < parents.Count - 1 && selectedParents < count - 1; indexParent1 += 2, indexParent2 += 2)
+                parents = childSelector.Select(population, count, random);
+                for (int indexParent1 = 0, indexParent2 = 1; indexParent1 < parents.Count - 1 && selectedParents < pairedCount; indexParent1 += 2, indexParent2 += 2)
                 {
                     var qualityParent1 = parents[indexParent1].ObjectiveVector;
                     var qualityParent2 = parents[indexParent2].ObjectiveVector;
@@ -63,25 +73,29 @@ public record NoSameMatesSelector<TCandidate>
                 }
             }
 
-            if (selectedParents < count - 1)
-            {
-                Array.Copy(parentsPool, 0, selected, selectedParents, count - selectedParents);
-            }
+            // A child selector may return fewer candidates than requested, so fill only from what it supplied.
+            var fromPool = Math.Min(poolCount, pairedCount - selectedParents);
+            Array.Copy(parentsPool, 0, selected, selectedParents, fromPool);
+            selectedParents += fromPool;
 
-            return selected;
+            // An odd count leaves one candidate without a partner; keep the trailing candidate of the last selection.
+            if (pairedCount < count && parents.Count > pairedCount)
+                selected[selectedParents++] = parents[pairedCount];
+
+            return selectedParents == count ? selected : selected[..selectedParents];
         }
     }
 }
 
-public static class NoSameMatesSelector
+public static class DistinctParentPairsSelector
 {
-    public static NoSameMatesSelector<TCandidate> Create<TCandidate>(IOperator<Selection, TCandidate> selector, int maximumAttempts) => new(selector, maximumAttempts);
+    public static DistinctParentPairsSelector<TCandidate> Create<TCandidate>(IOperator<Selection, TCandidate> selector, int maximumAttempts) => new(selector, maximumAttempts);
 }
 
-public static class NoSameMatesSelectorExtensions
+public static class DistinctParentPairsSelectorExtensions
 {
     extension<TCandidate>(IOperator<Selection, TCandidate> selector)
     {
-        public NoSameMatesSelector<TCandidate> AvoidSameMates(int maximumAttempts) => NoSameMatesSelector.Create(selector, maximumAttempts);
+        public DistinctParentPairsSelector<TCandidate> DistinctParentPairs(int maximumAttempts) => DistinctParentPairsSelector.Create(selector, maximumAttempts);
     }
 }

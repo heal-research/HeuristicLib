@@ -139,7 +139,7 @@ var problem = new ProductMixProblem(workshop);
 var algorithm = GeneticAlgorithm.Create(
     new UniformDistributedCreator(),
     new SinglePointCrossover(),
-    new UniformSomePositionsMutator { Probability = 0.15 },
+    new UniformMutator { Positions = 0.15 },
     selector: TournamentSelector.For(problem, tournamentSize: 3),
     populationSize: 300,
     maximumGenerations: 500,

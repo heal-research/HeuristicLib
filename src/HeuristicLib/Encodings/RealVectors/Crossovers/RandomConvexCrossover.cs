@@ -8,6 +8,10 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 /// <summary>
 /// Uses one uniformly sampled convex weight for the entire offspring vector. Parents must be finite and equally long.
 /// </summary>
+/// <remarks>
+/// Described as a convex combination of the parents with one random weight by Dumitrescu, Lazzerini, Jain and
+/// Dumitrescu (2000), Evolutionary Computation, CRC Press.
+/// </remarks>
 public record RandomConvexCrossover : SingleCandidateCrossover<RealVector>, IOperatorContract<RealVector>
 {
     public ValueArray<ICandidateInvariant<RealVector>> Requires => [new RealVectorBounds([-double.MaxValue], [double.MaxValue])];

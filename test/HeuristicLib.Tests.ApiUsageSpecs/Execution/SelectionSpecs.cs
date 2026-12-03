@@ -21,7 +21,7 @@ public class SelectionSpecs
     public void NamingWrappersUseTheirChildsExplicitAdaptationLink()
     {
         var adaptation = new ScaleAdaptation();
-        var child = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.5) { MutationStrengthAdaptation = adaptation };
+        var child = new GaussianMutator(positions: 0.2, mutationStrength: 0.5) { MutationStrengthAdaptation = adaptation };
         var exploration = new Named<Mutation, RealVector>(child, "exploration");
         var refinement = new Named<Mutation, RealVector>(child, "refinement");
         var problem = new TestFunctionProblem(new SphereFunction(3));
@@ -42,14 +42,14 @@ public class SelectionSpecs
     public async Task OneSubstitutionCanCountEveryConfiguredMutatorInAnAlgorithm(bool useGroup)
     {
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
-        var exploration = new GaussianMutator(mutationRate: 0.5, mutationStrength: 1.0);
-        var refinement = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.1);
+        var exploration = new GaussianMutator(positions: 0.5, mutationStrength: 1.0);
+        var refinement = new GaussianMutator(positions: 0.2, mutationStrength: 0.1);
         var algorithm = new GeneticAlgorithm<RealVector>
         {
             PopulationSize = 16,
             MaximumGenerations = 5,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Crossover = new AlphaBetaBlendCrossover { Alpha = 0.7 },
+            Crossover = new UniformArithmeticCrossover { Alpha = 0.7 },
             Mutator = ChoosePerItem.Create<Mutation, RealVector>(exploration, refinement),
             Selector = TournamentSelector.For(problem, tournamentSize: 2),
             MutationRate = 0.5,

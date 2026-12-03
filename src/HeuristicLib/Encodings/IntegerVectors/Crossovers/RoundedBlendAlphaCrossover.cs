@@ -11,6 +11,10 @@ namespace HEAL.HeuristicLib.Encodings.IntegerVectors;
 /// It creates new offspring by sampling a new value in the range [min_i - d * alpha, max_i + d * alpha) at each position i
 /// Here min_i and max_i are the smaller and larger value of the two parents at position i and d is max_i - min_i.
 /// </summary>
+/// <remarks>
+/// Described as BLX-α by Eshelman and Schaffer (1993), Real-Coded Genetic Algorithms and Interval-Schemata, Foundations
+/// of Genetic Algorithms 2. This variant rounds each value to an integer within the search space bounds.
+/// </remarks>
 public record RoundedBlendAlphaCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
     /// <summary>

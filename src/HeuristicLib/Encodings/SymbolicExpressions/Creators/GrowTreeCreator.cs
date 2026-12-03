@@ -4,6 +4,10 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 
+/// <remarks>
+/// Described as the grow method by Koza (1992), Genetic Programming: On the Programming of Computers by Means of
+/// Natural Selection, MIT Press.
+/// </remarks>
 public sealed record GrowTreeCreator
     : SingleCandidateCreator<ExpressionTree, ExpressionTreeSearchSpace>
 {

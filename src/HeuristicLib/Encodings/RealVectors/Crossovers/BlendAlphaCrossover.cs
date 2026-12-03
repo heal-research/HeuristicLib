@@ -11,6 +11,10 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 /// Samples the parental interval expanded by Alpha at both ends, then clamps to the search space bounds.
 /// Alpha must be finite and nonnegative.
 /// </summary>
+/// <remarks>
+/// Described as BLX-α by Eshelman and Schaffer (1993), Real-Coded Genetic Algorithms and Interval-Schemata, Foundations
+/// of Genetic Algorithms 2.
+/// </remarks>
 public record BlendAlphaCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     public double Alpha { get; init; } = 0.5;

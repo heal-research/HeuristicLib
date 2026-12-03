@@ -46,10 +46,10 @@ public class ExperimentDocumentationSpecs
         qualities[0].ShouldBeLessThan(qualities[^1]);
 
         // The page quotes this output.
-        Math.Round(qualities[0], 4).ShouldBe(0.0);
-        Math.Round(median, 4).ShouldBe(0.0010);
-        Math.Round(qualities[^1], 4).ShouldBe(0.9965);
-        qualities.Count(quality => quality < 0.01).ShouldBe(13);
+        Math.Round(qualities[0], 4).ShouldBe(0.0002);
+        Math.Round(median, 4).ShouldBe(0.0020);
+        Math.Round(qualities[^1], 4).ShouldBe(1.9921);
+        qualities.Count(quality => quality < 0.01).ShouldBe(12);
     }
 
     [Fact]
@@ -97,11 +97,11 @@ public class ExperimentDocumentationSpecs
         // The page quotes this output as (median, best) per population size and mutation rate.
         var quoted = new Dictionary<(int, double), (double Median, double Best)>
         {
-            [(50, 0.1)] = (0.9953, 0.0060),
-            [(50, 0.3)] = (1.9899, 0.9950),
-            [(100, 0.1)] = (0.9955, 0.0013),
+            [(50, 0.1)] = (1.0547, 0.0108),
+            [(50, 0.3)] = (1.9900, 0.0000),
+            [(100, 0.1)] = (0.9976, 0.9951),
             [(100, 0.3)] = (0.9950, 0.0000),
-            [(200, 0.1)] = (0.0000, 0.0000),
+            [(200, 0.1)] = (0.0009, 0.0001),
             [(200, 0.3)] = (0.0000, 0.0000)
         };
         foreach (var group in bySettings)
@@ -153,8 +153,8 @@ public class ExperimentDocumentationSpecs
     {
         return GeneticAlgorithm.Create(
             new UniformDistributedCreator(),
-            new AlphaBetaBlendCrossover { Alpha = 0.7 },
-            new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            new UniformArithmeticCrossover { Alpha = 0.7 },
+            new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             populationSize: 100,
             maximumGenerations: 100,
             mutationRate: 0.2);

@@ -8,6 +8,10 @@ namespace HEAL.HeuristicLib.Encodings.Permutations;
 /// Alternates the parent supplying each cycle, starting at position zero. The first parent is chosen by one random draw.
 /// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
+/// <remarks>
+/// Described as cycle crossover by Oliver, Smith and Holland (1987), A Study of Permutation Crossover Operators on the
+/// Traveling Salesman Problem, Proceedings of the Second International Conference on Genetic Algorithms.
+/// </remarks>
 public record CyclicCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>

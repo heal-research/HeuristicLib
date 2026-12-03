@@ -36,14 +36,14 @@ public sealed class CompareAlgorithmsDocumentationSpecs
 
             var geneticAlgorithm = GeneticAlgorithm.Create(
                 creator,
-                new AlphaBetaBlendCrossover { Alpha = 0.7 },
-                new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+                new UniformArithmeticCrossover { Alpha = 0.7 },
+                new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
                 populationSize: 100,
                 maximumGenerations: null,
                 mutationRate: 0.2);
             var hillClimber = HillClimber.Create(
                 creator,
-                new GaussianMutator(mutationRate: 1.0, mutationStrength: 0.1));
+                new GaussianMutator(positions: 1.0, mutationStrength: 0.1));
 
             rows.Add(await Summarize(problem, $"{name}, GA",
                 geneticAlgorithm.LimitedToCandidates(geneticAlgorithm.Evaluator, budget)));
@@ -81,9 +81,9 @@ public sealed class CompareAlgorithmsDocumentationSpecs
     // The page quotes these rows.
     private static readonly string[] Expected =
     [
-        "Sphere, GA                9.11E-07   8.97E-06   3.29E-05        20000",
-        "Sphere, hill climber       0.00165    0.00299      0.006        14561",
-        "Rastrigin, GA              0.00199       1.99       4.98        20000",
-        "Rastrigin, hill climber       34.3       99.3        163         1931"
+        "Sphere, GA                8.53E-06    2.4E-05    6.5E-05        20000",
+        "Sphere, hill climber        0.0126      0.024     0.0506         4381",
+        "Rastrigin, GA                0.997       1.99       3.99        20000",
+        "Rastrigin, hill climber       40.4       98.8        154          716"
     ];
 }

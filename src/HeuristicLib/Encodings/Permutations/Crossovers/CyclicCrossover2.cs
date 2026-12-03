@@ -8,6 +8,10 @@ namespace HEAL.HeuristicLib.Encodings.Permutations;
 /// Copies one cycle from Parent1 starting at a random position, then fills the other cycles from Parent2.
 /// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
+/// <remarks>
+/// Described as a variant of cycle crossover by Affenzeller, Winkler, Wagner and Beham (2009), Genetic Algorithms and
+/// Genetic Programming: Modern Concepts and Practical Applications, CRC Press.
+/// </remarks>
 public record CyclicCrossover2 : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>

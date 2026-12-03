@@ -12,7 +12,7 @@ using SHA256 = System.Security.Cryptography.SHA256;
 
 namespace HEAL.HeuristicLib.Tests.Algorithms.Fixtures;
 
-internal static class OperatorCutoverScenarios
+internal static class GeneticAlgorithmTrajectoryScenarios
 {
     public static readonly string[] Cases = ["recommendedDefaults", "defaults", "seed7", "seed42", "rate0", "rate1", "rateNaN", "zeroLimit", "negativeLimit", "unlimited"];
 

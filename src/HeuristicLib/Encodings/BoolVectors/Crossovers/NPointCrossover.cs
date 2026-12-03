@@ -12,6 +12,12 @@ namespace HEAL.HeuristicLib.Encodings.BoolVectors;
 /// A cut at zero switches to Parent2 before copying any elements. NumberOfPoints must be positive and no greater
 /// than the parent length, so empty parents are rejected.
 /// </summary>
+/// <remarks>
+/// Described as generalized crossover by De Jong (1975), An Analysis of the Behavior of a Class of Genetic Adaptive
+/// Systems, PhD thesis, University of Michigan, and as n-point crossover by Eiben and Smith (2003), Introduction to
+/// Evolutionary Computing, Springer. One point is the crossover of Holland (1975), Adaptation in Natural and Artificial
+/// Systems, University of Michigan Press.
+/// </remarks>
 public record NPointCrossover : SingleCandidateCrossover<BoolVector>, IOperatorContract<BoolVector>
 {
     public int NumberOfPoints { get; init; } = 2;

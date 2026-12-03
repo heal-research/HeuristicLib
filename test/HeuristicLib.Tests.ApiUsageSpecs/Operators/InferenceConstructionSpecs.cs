@@ -62,8 +62,8 @@ public class InferenceConstructionSpecs
         var fluentEliteSelector = algorithm.Selector.CombinedWithElites(elites: 1);
         var genderSpecificSelector = GenderSpecificSelector.Create(algorithm.Selector, algorithm.Selector);
         var fluentGenderSpecificSelector = algorithm.Selector.PairWith(algorithm.Selector);
-        var noSameMatesSelector = NoSameMatesSelector.Create(algorithm.Selector, maximumAttempts: 3);
-        var fluentNoSameMatesSelector = algorithm.Selector.AvoidSameMates(maximumAttempts: 3);
+        var distinctParentPairsSelector = DistinctParentPairsSelector.Create(algorithm.Selector, maximumAttempts: 3);
+        var fluentDistinctParentPairsSelector = algorithm.Selector.DistinctParentPairs(maximumAttempts: 3);
         var predefinedCreator = PredefinedCandidatesCreator.Create([RealVector.Create(0.0)], algorithm.Creator);
         var fluentPredefinedCreator = algorithm.Creator.SeededWith([RealVector.Create(0.0)]);
         var unchangedMutator = NoChangeMutator.For(problem);
@@ -130,8 +130,8 @@ public class InferenceConstructionSpecs
         fluentEliteSelector.SelectorForRemaining.ShouldBeSameAs(algorithm.Selector);
         genderSpecificSelector.FemaleSelector.ShouldBeSameAs(algorithm.Selector);
         fluentGenderSpecificSelector.MaleSelector.ShouldBeSameAs(algorithm.Selector);
-        noSameMatesSelector.MaxAttempts.ShouldBe(3);
-        fluentNoSameMatesSelector.MaxAttempts.ShouldBe(3);
+        distinctParentPairsSelector.MaxAttempts.ShouldBe(3);
+        fluentDistinctParentPairsSelector.MaxAttempts.ShouldBe(3);
         predefinedCreator.PredefinedCandidates.Count.ShouldBe(1);
         fluentPredefinedCreator.PredefinedCandidates.Count.ShouldBe(1);
         unchangedMutator.ShouldBeSameAs(NoChangeMutator<RealVector>.Instance);
@@ -196,8 +196,8 @@ public class InferenceConstructionSpecs
             PopulationSize = 10,
             MaximumGenerations = 2,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Crossover = new AlphaBetaBlendCrossover(),
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.1),
+            Crossover = new UniformArithmeticCrossover(),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.1),
             Selector = TournamentSelector.For(problem, tournamentSize: 2)
         };
     }

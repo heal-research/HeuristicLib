@@ -7,6 +7,10 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <remarks>
+/// Described as the elitist model by De Jong (1975), An Analysis of the Behavior of a Class of Genetic Adaptive
+/// Systems, PhD thesis, University of Michigan.
+/// </remarks>
 public sealed record ElitismReplacer<TCandidate>
     : StatelessReplacer<TCandidate>
 {

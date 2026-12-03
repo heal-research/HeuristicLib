@@ -3,8 +3,8 @@ using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Problems.MetaOptimization;
 using HEAL.HeuristicLib.Problems.TestFunctions;
+using IntegerUniformMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformMutator;
 using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
-using UniformOnePositionMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformOnePositionMutator;
 
 namespace HEAL.HeuristicLib.Tests.Scenarios.Problems.MetaOptimization;
 
@@ -31,7 +31,7 @@ public class MetaOptimizationTests
                 new GaussianMutator(0.5, 0.5),
                 new GaussianMutator(0.5, 1),
                 new PolynomialMutator(),
-                new PolynomialMutator { AtLeastOnce = true }
+                new PolynomialMutator { Positions = 1 }
             });
         var metaSpace = b.Build();
         var metaProblem = problem.AsMetaProblem<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>(metaSpace, x =>
@@ -47,7 +47,7 @@ public class MetaOptimizationTests
             new Encodings.IntegerVectors.UniformDistributedCreator()), //operator name clash ...
           mutator: metaSpace.CombineMutator(
             new PolynomialMutator(),
-            new UniformOnePositionMutator()),
+            new IntegerUniformMutator()),
           batchSize: 4);
         hc = hc with
         {

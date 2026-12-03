@@ -9,6 +9,10 @@ namespace HEAL.HeuristicLib.Encodings.BoolVectors;
 /// Takes each element from one parent chosen at random, so the child inherits position by position rather than in
 /// contiguous runs.
 /// </summary>
+/// <remarks>
+/// Described as uniform crossover by Syswerda (1989), Uniform Crossover in Genetic Algorithms, Proceedings of the Third
+/// International Conference on Genetic Algorithms.
+/// </remarks>
 public record BitUniformCrossover : SingleCandidateCrossover<BoolVector, BoolVectorSearchSpace>, IOperatorContract<BoolVector>
 {
     /// <remarks>

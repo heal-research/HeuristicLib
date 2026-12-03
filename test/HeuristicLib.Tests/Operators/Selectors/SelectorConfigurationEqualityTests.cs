@@ -16,7 +16,7 @@ public class SelectorConfigurationEqualityTests
     {
         var childSelector = new RangeSelector(1);
 
-        var selector = childSelector.AvoidSameMates(maximumAttempts: 3);
+        var selector = childSelector.DistinctParentPairs(maximumAttempts: 3);
 
         selector.ChildOperator.ShouldBeSameAs(childSelector);
     }
@@ -127,8 +127,8 @@ public class SelectorConfigurationEqualityTests
     [Fact]
     public void WrappingSelector_WithEqualChildSelector_IsEqual()
     {
-        var left = new RangeSelector(1).AvoidSameMates(maximumAttempts: 3);
-        var right = new RangeSelector(1).AvoidSameMates(maximumAttempts: 3);
+        var left = new RangeSelector(1).DistinctParentPairs(maximumAttempts: 3);
+        var right = new RangeSelector(1).DistinctParentPairs(maximumAttempts: 3);
 
         left.ShouldBe(right);
         left.GetHashCode().ShouldBe(right.GetHashCode());
@@ -137,8 +137,8 @@ public class SelectorConfigurationEqualityTests
     [Fact]
     public void WrappingSelector_WithDifferentChildSelector_IsNotEqual()
     {
-        var left = new RangeSelector(1).AvoidSameMates(maximumAttempts: 3);
-        var right = new RangeSelector(2).AvoidSameMates(maximumAttempts: 3);
+        var left = new RangeSelector(1).DistinctParentPairs(maximumAttempts: 3);
+        var right = new RangeSelector(2).DistinctParentPairs(maximumAttempts: 3);
 
         left.ShouldNotBe(right);
     }

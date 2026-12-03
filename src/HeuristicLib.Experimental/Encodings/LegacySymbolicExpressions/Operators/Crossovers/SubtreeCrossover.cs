@@ -11,6 +11,10 @@ namespace HEAL.HeuristicLib.Encodings.LegacySymbolicExpressions;
 ///   N0 and N1
 ///   until a valid configuration is found.
 /// </summary>
+/// <remarks>
+/// Described as crossover by Koza (1992), Genetic Programming: On the Programming of Computers by Means of Natural
+/// Selection, MIT Press, and now usually called subtree crossover.
+/// </remarks>
 public record SubtreeCrossover : SymbolicExpressionTreeCrossover
 {
     /// <summary>

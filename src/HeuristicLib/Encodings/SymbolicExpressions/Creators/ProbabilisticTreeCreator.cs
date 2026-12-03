@@ -7,6 +7,10 @@ namespace HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 /// <summary>
 /// Creates expression trees using Luke's Probabilistic Tree Creation 2 (PTC2) algorithm.
 /// </summary>
+/// <remarks>
+/// Described as probabilistic tree creation 2 (PTC2) by Luke (2000), Two Fast Tree-Creation Algorithms for Genetic
+/// Programming, IEEE Transactions on Evolutionary Computation 4(3).
+/// </remarks>
 public sealed record ProbabilisticTreeCreator
     : SingleCandidateCreator<ExpressionTree, ExpressionTreeSearchSpace>
 {

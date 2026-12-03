@@ -50,6 +50,10 @@ Algorithms use the router to apply parameter-derived behavior in their execution
 
 A new operation consists of an executor interface, an operation type implementing `IOperation<TSelf>`, typed resolution extensions and, to be observable, an observation record and an `Invocations` source. [Defining operations](/extend/defining-operations) shows the parts. A built-in operation is defined the same way.
 
+## Literature references
+
+An operator with a published origin cites it in a paragraph of its type-level `<remarks>`: `Described as <original name> by <Authors> (<year>), <title>, <venue>.` Name the original operator explicitly when the class name differs, as `PartiallyMatchedCrossover` names partially mapped crossover, and say so when the operator follows a library's variant rather than the original paper. An operator that covers several original operators, through a setting such as `Positions` or a default such as `Alpha = 0.5`, cites the source of each of them. Cite only a confirmed source. Composition and infrastructure operators, and operators without a known source, carry no reference.
+
 ## Scaffolding roles and cross-cutting concerns
 
 Coding agents are useful optional aids for the repetitive parts of operator authoring. Adding a concrete operator to an existing role is usually small work, because deriving from an existing authoring base is most of it. A new operator role is not: it brings a whole family with it, including a configuration arity ladder and an executor base, stateless bases, applicable single-candidate bases, wrapping and multi topologies, construction companions, tests and API usage specs. A new cross-cutting concern brings one role-specific adapter for every applicable role. That expansion is mechanical enough for an agent to draft and large enough to make agent assistance worthwhile.

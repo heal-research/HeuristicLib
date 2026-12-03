@@ -81,7 +81,7 @@ public record NSGA2<TCandidate>
         var replacer = scope.Resolve(Replacer);
         var refiner = scope.ResolveOptional(Refiner);
         return new Executor(interceptor, evaluator, creator, crossover, mutator, selector, replacer, refiner,
-            PopulationSize, MaximumGenerations, MutationRate, scope.Problem);
+            PopulationSize, MaximumGenerations, MutationRate);
     }
 
     private sealed class Executor(
@@ -95,7 +95,7 @@ public record NSGA2<TCandidate>
         IRefinementExecutor<TCandidate>? refiner,
         int populationSize,
         int? maximumGenerations,
-        double mutationRate, IProblem problem)
+        double mutationRate)
         : IterativeAlgorithmExecutor<PopulationState<TCandidate>>(interceptor)
     {
         private readonly WeightedRouter<IMutationExecutor<TCandidate>?> mutationRouter = WeightedRouter.AtRate(mutator, mutationRate);
@@ -117,7 +117,7 @@ public record NSGA2<TCandidate>
                 return Population.From(initialPopulation).ToPopulationState();
             }
 
-            var parents = selector.Select(previousState.Population.EvaluatedCandidates, populationSize * 2, random).ToParents(problem.Objective);
+            var parents = selector.Select(previousState.Population.EvaluatedCandidates, populationSize * 2, random).ToParents();
             var children = crossover.Cross(parents, random);
             var mutants = mutationRouter.Route(children, random, (selected, batch) =>
                 selected is null ? batch : selected.Mutate(batch, random));

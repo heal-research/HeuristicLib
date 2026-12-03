@@ -5,7 +5,8 @@ using HEAL.HeuristicLib.Random;
 namespace HEAL.HeuristicLib.Encodings.IntegerVectors;
 
 /// <remarks>
-/// It is implemented as described in Michalewicz, Z. 1999. Genetic Algorithms + Data Structures = Evolution Programs. Third, Revised and Extended Edition, Spring-Verlag Berlin Heidelberg.
+/// Described as crossover by Holland (1975), Adaptation in Natural and Artificial Systems, University of Michigan
+/// Press, and now usually called one-point crossover.
 /// </remarks>
 public record SinglePointCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {

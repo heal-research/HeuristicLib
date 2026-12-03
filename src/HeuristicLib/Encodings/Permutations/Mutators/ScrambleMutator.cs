@@ -6,6 +6,10 @@ namespace HEAL.HeuristicLib.Encodings.Permutations;
 /// <summary>
 /// Shuffles an inclusive random segment with Fisher Yates. Inputs shorter than two are returned unchanged.
 /// </summary>
+/// <remarks>
+/// Described as scramble mutation by Syswerda (1991), Schedule Optimization Using Genetic Algorithms, in Davis (ed.),
+/// Handbook of Genetic Algorithms, Van Nostrand Reinhold.
+/// </remarks>
 public record ScrambleMutator : SingleCandidateMutator<Permutation>
 {
     public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) => Mutate(parent, random);

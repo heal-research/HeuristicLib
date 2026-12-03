@@ -51,14 +51,14 @@ Nondominated: 100 of 100
 
  material    volume   radius   height    h/r
      89.7      63.3     2.48     3.28   1.32
-    455.5     745.7     5.03     9.38   1.86
-    743.2    1555.5     6.31    12.44   1.97
-   1126.7    2903.4     7.67    15.70   2.05
-   1524.2    4567.2     8.86    18.53   2.09
-   1828.9    6001.6     9.66    20.45   2.12
-   2134.8    7567.7    10.41    22.23   2.14
-   2343.0    8700.3    10.89    23.37   2.15
-   2518.4    9694.2    11.27    24.29   2.15
+    561.3    1020.6     5.54    10.59   1.91
+    885.6    2023.5     6.86    13.67   1.99
+   1337.4    3754.7     8.34    17.18   2.06
+   1562.9    4742.2     8.98    18.72   2.09
+   1857.9    6145.7     9.76    20.54   2.10
+   2129.9    7538.5    10.34    22.43   2.17
+   2333.7    8649.7    10.89    23.21   2.13
+   2538.0    9808.0    11.32    24.35   2.15
 ```
 
 Every row is a valid answer. The table shows nine of the hundred.
@@ -86,7 +86,7 @@ The front is the input to a decision. A requirement from the domain usually pick
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/MultiObjectiveDocumentationSpecs.cs#multi-objective-choice{csharp}
 
 ```
-Cheapest design holding at least 2000: radius 6.89, height 13.85, material 898.5
+Cheapest design holding at least 2000: radius 6.86, height 13.67, material 885.6
 ```
 
 <ScatterChart v-bind="front">
@@ -154,7 +154,7 @@ foreach (var budget in new[] { 1_000, 5_000, 20_000 })
 Console.WriteLine($"Archived nondominated designs: {run.Result(archive).Count}");
 ```
 
-For seed `5` the hypervolume is `14594509` within 1000 evaluations, `14642391` within 5000 and `14648361` within 20000.
+For seed `5` the hypervolume is `14593362` within 1000 evaluations, `14644405` within 5000 and `14650664` within 20000.
 
 The counting substitution is listed last, so it counts each evaluation before the trace reads the clock. A hypervolume that stops growing early is the multiobjective counterpart of a flat best-so-far curve. Compare configurations by their hypervolume at a common evaluation budget, with the same reference point, over several seeds.
 

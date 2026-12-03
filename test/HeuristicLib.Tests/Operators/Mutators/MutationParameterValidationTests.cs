@@ -1,10 +1,11 @@
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
-using UniformOnePositionMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformOnePositionMutator;
+using IntegerUniformMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformMutator;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Mutators;
 
@@ -22,30 +23,21 @@ public sealed class MutatorParameterSemanticsTests
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
     [InlineData(double.NegativeInfinity)]
-    public void ThresholdParameters_PreserveUnconventionalValues(double value)
+    public void OutOfRangePositionsResolveAndRunOnDirectCalls(double value)
     {
         var gaussian = new GaussianMutator(value, mutationStrength: 1);
-        var uniform = new UniformSomePositionsMutator { Probability = value };
+        var uniform = new IntegerUniformMutator { Positions = value };
+        var realProblem = FuncProblem.Create(static (RealVector _) => 0.0, emptyRealSearchSpace, SingleObjective.Minimize);
+        var integerProblem = FuncProblem.Create(static (IntegerVector _) => 0.0, emptyIntegerSearchSpace, SingleObjective.Minimize);
 
-        gaussian.MutationRate.ShouldBe(value);
-        uniform.Probability.ShouldBe(value);
-        GaussianMutator.Mutate(emptyRealVector, random, emptyRealSearchSpace, value, mutationStrength: 1).ShouldBeSameAs(emptyRealVector);
-        UniformSomePositionsMutator.Mutate(emptyIntegerVector, random, emptyIntegerSearchSpace, value).ShouldBeSameAs(emptyIntegerVector);
-    }
-
-    [Theory]
-    [InlineData(-0.1, false)]
-    [InlineData(double.NegativeInfinity, false)]
-    [InlineData(double.NaN, false)]
-    [InlineData(1.1, true)]
-    [InlineData(double.PositiveInfinity, true)]
-    public void ThresholdParameters_UseNeverAndAlwaysSemantics(double value, bool mutates)
-    {
-        var candidate = IntegerVector.Create(0);
-        var searchSpace = new IntegerVectorSearchSpace(1, IntegerVector.Create(1), IntegerVector.Create(2));
-        var result = UniformSomePositionsMutator.Mutate(candidate, new SequenceRandomNumberGenerator(0.5, 0.5), searchSpace, value, atLeastOnce: false);
-
-        result.ShouldBe(mutates ? IntegerVector.Create(2) : candidate);
+        gaussian.Positions.ShouldBe(CountOrFraction.FromFraction(value));
+        uniform.Positions.ShouldBe(CountOrFraction.FromFraction(value));
+        ResolutionScope.Create()
+            .For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(realProblem).Resolve(gaussian).ShouldNotBeNull();
+        ResolutionScope.Create()
+            .For<IntegerVector, IntegerVectorSearchSpace, IProblem<IntegerVector, IntegerVectorSearchSpace>>(integerProblem).Resolve(uniform).ShouldNotBeNull();
+        GaussianMutator.Mutate(emptyRealVector, random, emptyRealSearchSpace, value, mutationStrength: 1).Count.ShouldBe(0);
+        IntegerUniformMutator.Mutate(emptyIntegerVector, random, emptyIntegerSearchSpace, value).Count.ShouldBe(0);
     }
 
     [Theory]
@@ -56,7 +48,7 @@ public sealed class MutatorParameterSemanticsTests
     public void ArithmeticMutationSettings_PreserveUnconventionalValues(double value)
     {
         var adaptation = new ScaleAdaptation();
-        var gaussian = new GaussianMutator(mutationRate: 1, mutationStrength: value) { MutationStrengthAdaptation = adaptation };
+        var gaussian = new GaussianMutator(positions: 1.0, mutationStrength: value) { MutationStrengthAdaptation = adaptation };
         var polynomial = new PolynomialMutator { Eta = value };
         var scope = ResolutionScope.Create();
         var executor = scope
@@ -69,8 +61,8 @@ public sealed class MutatorParameterSemanticsTests
         polynomial.Eta.ShouldBe(value);
         scope.Resolve(adaptation).Factor.ShouldBe(value);
         executor.Mutate([emptyRealVector], random).ShouldBe([emptyRealVector]);
-        GaussianMutator.Mutate(emptyRealVector, random, emptyRealSearchSpace, mutationRate: 1, mutationStrength: value).ShouldBeSameAs(emptyRealVector);
-        PolynomialMutator.Mutate(emptyRealVector, random, emptyRealSearchSpace, eta: value, atLeastOnce: false).ShouldBeSameAs(emptyRealVector);
+        GaussianMutator.Mutate(emptyRealVector, random, emptyRealSearchSpace, positions: 1.0, mutationStrength: value).ShouldBeSameAs(emptyRealVector);
+        PolynomialMutator.Mutate(emptyRealVector, random, emptyRealSearchSpace, eta: value, positions: 0.0).ShouldBeSameAs(emptyRealVector);
     }
 
     [Theory]
@@ -84,8 +76,8 @@ public sealed class MutatorParameterSemanticsTests
         var searchSpace = new IntegerVectorSearchSpace(1, IntegerVector.Create(0), IntegerVector.Create(10));
         var expected = double.IsPositiveInfinity(value) ? 10 : 0;
 
-        var onePosition = RoundedNormalOnePositionMutator.Mutate(candidate, new SequenceRandomNumberGenerator(0, 0.75, 0.5), searchSpace, sigma);
-        var allPositions = RoundedNormalAllPositionsMutator.Mutate(candidate, new SequenceRandomNumberGenerator(0.75, 0.5), searchSpace, sigma);
+        var onePosition = RoundedNormalMutator.Mutate(candidate, new SequenceRandomNumberGenerator(0.75, 0.5), searchSpace, sigma, positions: 1);
+        var allPositions = RoundedNormalMutator.Mutate(candidate, new SequenceRandomNumberGenerator(0.75, 0.5), searchSpace, sigma, positions: 1.0);
 
         onePosition.ShouldBe([expected]);
         allPositions.ShouldBe([expected]);
@@ -95,26 +87,26 @@ public sealed class MutatorParameterSemanticsTests
     public void NegativeSigma_IsPreserved()
     {
         var sigma = RealVector.Create(-0.1);
-        var onePosition = new RoundedNormalOnePositionMutator { Sigma = sigma };
-        var allPositions = new RoundedNormalAllPositionsMutator { Sigma = sigma };
+        var onePosition = new RoundedNormalMutator { Sigma = sigma, Positions = 1 };
+        var allPositions = new RoundedNormalMutator { Sigma = sigma, Positions = 1.0 };
 
         onePosition.Sigma.ShouldBeSameAs(sigma);
         allPositions.Sigma.ShouldBeSameAs(sigma);
-        RoundedNormalOnePositionMutator.Mutate(emptyIntegerVector, random, emptyIntegerSearchSpace, sigma).ShouldBeSameAs(emptyIntegerVector);
-        RoundedNormalAllPositionsMutator.Mutate(emptyIntegerVector, random, emptyIntegerSearchSpace, sigma).ShouldBeSameAs(emptyIntegerVector);
+        RoundedNormalMutator.Mutate(emptyIntegerVector, random, emptyIntegerSearchSpace, sigma, positions: 1).ShouldBeSameAs(emptyIntegerVector);
+        RoundedNormalMutator.Mutate(emptyIntegerVector, random, emptyIntegerSearchSpace, sigma, positions: 1.0).ShouldBeSameAs(emptyIntegerVector);
     }
 
     [Fact]
     public void EmptySigma_IsCompatibleWithAnEmptyCandidate()
     {
         var sigma = RealVector.Create();
-        var onePosition = new RoundedNormalOnePositionMutator { Sigma = sigma };
-        var allPositions = new RoundedNormalAllPositionsMutator { Sigma = sigma };
+        var onePosition = new RoundedNormalMutator { Sigma = sigma, Positions = 1 };
+        var allPositions = new RoundedNormalMutator { Sigma = sigma, Positions = 1.0 };
 
         onePosition.Sigma.ShouldBeSameAs(sigma);
         allPositions.Sigma.ShouldBeSameAs(sigma);
-        RoundedNormalOnePositionMutator.Mutate(emptyIntegerVector, random, emptyIntegerSearchSpace, sigma).ShouldBeSameAs(emptyIntegerVector);
-        RoundedNormalAllPositionsMutator.Mutate(emptyIntegerVector, random, emptyIntegerSearchSpace, sigma).ShouldBeSameAs(emptyIntegerVector);
+        RoundedNormalMutator.Mutate(emptyIntegerVector, random, emptyIntegerSearchSpace, sigma, positions: 1).ShouldBeSameAs(emptyIntegerVector);
+        RoundedNormalMutator.Mutate(emptyIntegerVector, random, emptyIntegerSearchSpace, sigma, positions: 1.0).ShouldBeSameAs(emptyIntegerVector);
     }
 
     [Fact]
@@ -125,9 +117,9 @@ public sealed class MutatorParameterSemanticsTests
         var searchSpace = new IntegerVectorSearchSpace(3, IntegerVector.Create(0), IntegerVector.Create(10));
         var randomWithoutValues = new SequenceRandomNumberGenerator();
 
-        Should.Throw<ArgumentException>(() => RoundedNormalOnePositionMutator.Mutate(candidate, randomWithoutValues, searchSpace, sigma))
+        Should.Throw<ArgumentException>(() => RoundedNormalMutator.Mutate(candidate, randomWithoutValues, searchSpace, sigma, positions: 1))
             .Message.ShouldContain("Minimum, maximum, and sigma");
-        Should.Throw<ArgumentException>(() => RoundedNormalAllPositionsMutator.Mutate(candidate, randomWithoutValues, searchSpace, sigma))
+        Should.Throw<ArgumentException>(() => RoundedNormalMutator.Mutate(candidate, randomWithoutValues, searchSpace, sigma, positions: 1.0))
             .Message.ShouldContain("Minimum, maximum, and sigma");
     }
 
@@ -138,8 +130,8 @@ public sealed class MutatorParameterSemanticsTests
         var sigma = RealVector.Create(0, 0);
         var searchSpace = new IntegerVectorSearchSpace(2, IntegerVector.Create(0), IntegerVector.Create(10));
 
-        RoundedNormalOnePositionMutator.Mutate(candidate, RandomNumberGenerator.Create(42), searchSpace, sigma).ShouldBe(candidate);
-        RoundedNormalAllPositionsMutator.Mutate(candidate, RandomNumberGenerator.Create(42), searchSpace, sigma).ShouldBe(candidate);
+        RoundedNormalMutator.Mutate(candidate, RandomNumberGenerator.Create(42), searchSpace, sigma, positions: 1).ShouldBe(candidate);
+        RoundedNormalMutator.Mutate(candidate, RandomNumberGenerator.Create(42), searchSpace, sigma, positions: 1.0).ShouldBe(candidate);
     }
 
     [Fact]
@@ -153,17 +145,17 @@ public sealed class MutatorParameterSemanticsTests
         RealVector realMaximum = 10;
         var randomWithoutValues = new SequenceRandomNumberGenerator();
 
-        Should.Throw<ArgumentException>(() => UniformOnePositionMutator.Mutate(integerCandidate, randomWithoutValues, incompatibleIntegerMinimum, integerMaximum))
+        Should.Throw<ArgumentException>(() => IntegerUniformMutator.Mutate(integerCandidate, randomWithoutValues, incompatibleIntegerMinimum, integerMaximum, positions: 1))
             .Message.ShouldContain("Minimum and maximum");
-        Should.Throw<ArgumentException>(() => UniformSomePositionsMutator.Mutate(integerCandidate, randomWithoutValues, incompatibleIntegerMinimum, integerMaximum, probability: 0.5))
+        Should.Throw<ArgumentException>(() => IntegerUniformMutator.Mutate(integerCandidate, randomWithoutValues, incompatibleIntegerMinimum, integerMaximum, positions: 0.5))
             .Message.ShouldContain("Minimum and maximum");
-        Should.Throw<ArgumentException>(() => RoundedNormalOnePositionMutator.Mutate(integerCandidate, randomWithoutValues, incompatibleIntegerMinimum, integerMaximum, sigma: 1))
+        Should.Throw<ArgumentException>(() => RoundedNormalMutator.Mutate(integerCandidate, randomWithoutValues, incompatibleIntegerMinimum, integerMaximum, sigma: 1, positions: 1))
             .Message.ShouldContain("Minimum, maximum, and sigma");
-        Should.Throw<ArgumentException>(() => RoundedNormalAllPositionsMutator.Mutate(integerCandidate, randomWithoutValues, incompatibleIntegerMinimum, integerMaximum, sigma: 1))
+        Should.Throw<ArgumentException>(() => RoundedNormalMutator.Mutate(integerCandidate, randomWithoutValues, incompatibleIntegerMinimum, integerMaximum, sigma: 1, positions: 1.0))
             .Message.ShouldContain("Minimum, maximum, and sigma");
-        Should.Throw<ArgumentException>(() => GaussianMutator.Mutate(realCandidate, randomWithoutValues, incompatibleRealMinimum, realMaximum, mutationRate: 0.5, mutationStrength: 1))
+        Should.Throw<ArgumentException>(() => GaussianMutator.Mutate(realCandidate, randomWithoutValues, incompatibleRealMinimum, realMaximum, positions: 0.5, mutationStrength: 1))
             .Message.ShouldContain("Minimum and maximum");
-        Should.Throw<ArgumentException>(() => PolynomialMutator.Mutate(realCandidate, randomWithoutValues, incompatibleRealMinimum, realMaximum, eta: 20, atLeastOnce: false))
+        Should.Throw<ArgumentException>(() => PolynomialMutator.Mutate(realCandidate, randomWithoutValues, incompatibleRealMinimum, realMaximum, eta: 20, positions: 0.0))
             .Message.ShouldContain("Minimum and maximum");
     }
 }

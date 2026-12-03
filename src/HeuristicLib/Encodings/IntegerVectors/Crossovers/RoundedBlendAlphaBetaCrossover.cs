@@ -11,7 +11,13 @@ namespace HEAL.HeuristicLib.Encodings.IntegerVectors;
 /// At each position it samples a new value from the interval spanned by both parents, widened by <see cref="Alpha"/>
 /// towards the better parent and by <see cref="Beta"/> towards the worse one, then rounds and clamps it to the search
 /// space bounds.
+/// Parent1 must be the better parent. Use <see cref="OrderedParentPairsSelector{TCandidate}"/> to supply that order.
 /// </summary>
+/// <remarks>
+/// Described as BLX-α-β by Herrera, Lozano and Sánchez (2003), A Taxonomy for the Crossover Operator for Real-Coded
+/// Genetic Algorithms: An Experimental Study, International Journal of Intelligent Systems 18(3). This variant rounds
+/// each value to an integer within the search space bounds.
+/// </remarks>
 public record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
     /// <summary>

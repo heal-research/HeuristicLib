@@ -75,7 +75,7 @@ public class NoviceFrictionSpecs
             problem,
             creator: new UniformDistributedCreator(problem.SearchSpace),
             crossover: new SinglePointCrossover(),
-            mutator: new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.1));
+            mutator: new GaussianMutator(positions: 0.2, mutationStrength: 0.1));
 
         explicitlyConfigured.Creator.ShouldBeOfType<UniformDistributedCreator>();
     }
@@ -185,7 +185,7 @@ public class NoviceFrictionSpecs
     public void TheOneArgumentAlgorithm_TakesAnOperatorThatReadsTheSearchSpace()
     {
         IOperator<Mutation, RealVector> encodingBoundMutator =
-            new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.1);
+            new GaussianMutator(positions: 0.2, mutationStrength: 0.1);
 
         var mutatorSlot = typeof(GeneticAlgorithm<RealVector>)
             .GetProperty(nameof(GeneticAlgorithm<RealVector>.Mutator))!;
@@ -413,8 +413,8 @@ public class NoviceFrictionSpecs
             PopulationSize = 20,
             MaximumGenerations = 5,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Crossover = new AlphaBetaBlendCrossover(),
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.1),
+            Crossover = new UniformArithmeticCrossover(),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.1),
             Selector = TournamentSelector.For(problem, tournamentSize: 2)
         };
 
@@ -432,8 +432,8 @@ public class NoviceFrictionSpecs
     private static GeneticAlgorithm<RealVector> CreateRastriginAlgorithm(TestFunctionProblem problem) =>
         GeneticAlgorithm.Create(
             new UniformDistributedCreator(problem.SearchSpace),
-            new AlphaBetaBlendCrossover(),
-            new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.1),
+            new UniformArithmeticCrossover(),
+            new GaussianMutator(positions: 0.2, mutationStrength: 0.1),
             selector: TournamentSelector.For(problem, tournamentSize: 2),
             populationSize: 20,
             maximumGenerations: 5);

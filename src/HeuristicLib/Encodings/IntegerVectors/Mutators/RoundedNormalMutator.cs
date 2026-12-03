@@ -1,0 +1,71 @@
+using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Encodings.Vectors;
+using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Numerics;
+using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Operators.Mutators;
+using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.Random;
+
+namespace HEAL.HeuristicLib.Encodings.IntegerVectors;
+
+/// <summary>
+/// Adds normal noise with standard deviation <see cref="Sigma"/> to the selected positions, then rounds and clamps
+/// to the search space bounds.
+/// </summary>
+/// <remarks>
+/// Described as the Gaussian mutation of evolution strategies by Rechenberg (1973), Evolutionsstrategie: Optimierung
+/// technischer Systeme nach Prinzipien der biologischen Evolution, Frommann-Holzboog, and by Schwefel (1981), Numerical
+/// Optimization of Computer Models, Wiley. This variant rounds each value to an integer within the search space bounds.
+/// </remarks>
+public record RoundedNormalMutator
+    : SingleCandidateMutator<IntegerVector, IntegerVectorSearchSpace>
+{
+    /// <summary>
+    /// Standard deviations per dimension. A scalar is broadcast to every dimension.
+    /// </summary>
+    public RealVector Sigma { get; init; } = new(1.0);
+
+    public static Parameter<RoundedNormalMutator, RealVector> SigmaParameter { get; } =
+        new(nameof(Sigma), static mutator => mutator.Sigma, static (mutator, value) => mutator with { Sigma = value });
+
+    /// <summary>
+    /// An integer is an exact count of positions to change, and a count above the vector length changes all of them. A
+    /// fraction is a per-position probability, and <c>1.0</c> means all positions.
+    /// </summary>
+    public CountOrFraction Positions { get; init; } = 1.0;
+
+    public static Parameter<RoundedNormalMutator, CountOrFraction> PositionsParameter { get; } =
+        new(nameof(Positions), static mutator => mutator.Positions, static (mutator, value) => mutator with { Positions = value });
+
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [SigmaParameter, PositionsParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    public override IntegerVector MutateCandidate(IntegerVector parent, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
+        Mutate(parent, random, searchSpace, Sigma, Positions);
+
+    public static IntegerVector Mutate(IntegerVector candidate, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace, RealVector sigma, CountOrFraction positions)
+    {
+        return Mutate(candidate, random, searchSpace.Minimum, searchSpace.Maximum, sigma, positions);
+    }
+
+    public static IntegerVector Mutate(IntegerVector candidate, IRandomNumberGenerator random, IntegerVector minimum, IntegerVector maximum, RealVector sigma, CountOrFraction positions)
+    {
+        if (!Vector.AreBroadcastableTo(candidate.Count, minimum, maximum, sigma))
+            throw new ArgumentException("Minimum, maximum, and sigma must each have length 1 or match the candidate length.");
+
+        IntegerVectorOperatorValidation.Bounds(candidate.Count, minimum, maximum);
+
+        var length = candidate.Count;
+        var result = candidate.ToArray();
+        foreach (var i in random.NextPositions(positions, length))
+        {
+            var s = sigma.Count == 1 ? sigma[0] : sigma[i];
+            var value = random.NextNormal(candidate[i], s);
+            result[i] = RealVector.RoundToIntegerAt(value, minimum, maximum, i);
+        }
+
+        return length == 0 ? candidate : IntegerVector.FromOwnedArray(result);
+    }
+}

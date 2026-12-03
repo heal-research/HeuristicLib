@@ -17,10 +17,10 @@ public sealed class ConfigurationDocumentationSpecs
         var problem = new TestFunctionProblem(new RastriginFunction(2));
 
         #region configuration-graph
-        var mutator = new GaussianMutator(mutationRate: 0.5, mutationStrength: 0.2);
-        var lookAlike = new GaussianMutator(mutationRate: 0.5, mutationStrength: 0.2);
+        var mutator = new GaussianMutator(positions: 0.5, mutationStrength: 0.2);
+        var lookAlike = new GaussianMutator(positions: 0.5, mutationStrength: 0.2);
         var algorithm = GeneticAlgorithm.For(problem,
-            creator: new UniformDistributedCreator(), crossover: new AlphaBetaBlendCrossover(),
+            creator: new UniformDistributedCreator(), crossover: new UniformArithmeticCrossover(),
             mutator: mutator, maximumGenerations: 100);
 
         // Every declared parameter reports the child configurations it holds.
@@ -40,7 +40,7 @@ public sealed class ConfigurationDocumentationSpecs
     [Fact]
     public void ParametersReadAConfigurationAndCreateCopies()
     {
-        var algorithm = CreateAlgorithm(new GaussianMutator(mutationRate: 0.5, mutationStrength: 0.2));
+        var algorithm = CreateAlgorithm(new GaussianMutator(positions: 0.5, mutationStrength: 0.2));
 
         #region configuration-parameters
         var populationSize = GeneticAlgorithm<RealVector>.PopulationSizeParameter;
@@ -59,8 +59,8 @@ public sealed class ConfigurationDocumentationSpecs
     public void SubstitutingByReferenceReturnsTheConfigurationThatRuns()
     {
         var problem = new TestFunctionProblem(new RastriginFunction(2));
-        var mutator = new GaussianMutator(mutationRate: 0.5, mutationStrength: 0.2);
-        var lookAlike = new GaussianMutator(mutationRate: 0.5, mutationStrength: 0.2);
+        var mutator = new GaussianMutator(positions: 0.5, mutationStrength: 0.2);
+        var lookAlike = new GaussianMutator(positions: 0.5, mutationStrength: 0.2);
         var algorithm = CreateAlgorithm(mutator);
         var cancellationToken = TestContext.Current.CancellationToken;
 
@@ -84,9 +84,9 @@ public sealed class ConfigurationDocumentationSpecs
         #region configuration-substitute-by-type
         // A cycle of two algorithms that differ in the strength of their Gaussian mutator.
         var exploration = GeneticAlgorithm.For(problem,
-            creator: new UniformDistributedCreator(), crossover: new AlphaBetaBlendCrossover(),
-            mutator: new GaussianMutator(mutationRate: 0.5, mutationStrength: 0.5), maximumGenerations: 100);
-        var exploitation = exploration with { Mutator = new GaussianMutator(mutationRate: 0.5, mutationStrength: 0.01) };
+            creator: new UniformDistributedCreator(), crossover: new UniformArithmeticCrossover(),
+            mutator: new GaussianMutator(positions: 0.5, mutationStrength: 0.5), maximumGenerations: 100);
+        var exploitation = exploration with { Mutator = new GaussianMutator(positions: 0.5, mutationStrength: 0.01) };
         var cycle = CycleAlgorithm.Create(exploration, exploitation) with { MaximumCycles = 2 };
 
         // Every GaussianMutator in the graph.
@@ -113,7 +113,7 @@ public sealed class ConfigurationDocumentationSpecs
     public async Task SubstitutionsOfCreateRunApplyToThatRunOnly()
     {
         var problem = new TestFunctionProblem(new RastriginFunction(2));
-        var algorithm = CreateAlgorithm(new GaussianMutator(mutationRate: 0.5, mutationStrength: 0.2), maximumGenerations: 3);
+        var algorithm = CreateAlgorithm(new GaussianMutator(positions: 0.5, mutationStrength: 0.2), maximumGenerations: 3);
         var evaluator = algorithm.Evaluator;
         var cancellationToken = TestContext.Current.CancellationToken;
 
@@ -141,8 +141,8 @@ public sealed class ConfigurationDocumentationSpecs
         #region configuration-sharing
         var terminator = new AfterIterationsTerminator<RealVector>(maximumIterations: 3);
         var inner = GeneticAlgorithm.For(problem,
-            creator: new UniformDistributedCreator(), crossover: new AlphaBetaBlendCrossover(),
-            mutator: new GaussianMutator(mutationRate: 0.5, mutationStrength: 0.2),
+            creator: new UniformDistributedCreator(), crossover: new UniformArithmeticCrossover(),
+            mutator: new GaussianMutator(positions: 0.5, mutationStrength: 0.2),
             terminator: terminator, maximumGenerations: null);
         var cycle = CycleAlgorithm.Create(inner) with { MaximumCycles = 3 };
 
@@ -168,8 +168,8 @@ public sealed class ConfigurationDocumentationSpecs
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
         var algorithm = GeneticAlgorithm.Create(
             new UniformDistributedCreator(),
-            new AlphaBetaBlendCrossover { Alpha = 0.7 },
-            new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            new UniformArithmeticCrossover { Alpha = 0.7 },
+            new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             selector: TournamentSelector.For(problem, tournamentSize: 2),
             populationSize: 200,
             maximumGenerations: 500,
@@ -209,7 +209,7 @@ public sealed class ConfigurationDocumentationSpecs
     {
         var problem = new TestFunctionProblem(new RastriginFunction(2));
         return GeneticAlgorithm.For(problem,
-            creator: new UniformDistributedCreator(), crossover: new AlphaBetaBlendCrossover(),
+            creator: new UniformDistributedCreator(), crossover: new UniformArithmeticCrossover(),
             mutator: mutator, populationSize: 20, maximumGenerations: maximumGenerations);
     }
 

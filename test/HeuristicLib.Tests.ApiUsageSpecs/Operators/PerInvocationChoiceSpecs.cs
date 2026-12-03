@@ -15,12 +15,12 @@ public sealed class PerInvocationChoiceSpecs
     public void AWeightedChoiceMutatesEachOffspringBatchWithOneOfItsMutators()
     {
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 3));
-        var fineTuning = new GaussianMutator(mutationRate: 0.3, mutationStrength: 0.1);
-        var exploring = new GaussianMutator(mutationRate: 1.0, mutationStrength: 2.0);
+        var fineTuning = new GaussianMutator(positions: 0.3, mutationStrength: 0.1);
+        var exploring = new GaussianMutator(positions: 1.0, mutationStrength: 2.0);
         var mutator = ChoosePerInvocation.Create([fineTuning, exploring], weights: [3.0, 1.0]);
         var algorithm = GeneticAlgorithm.For(problem,
             creator: new UniformDistributedCreator(problem.SearchSpace),
-            crossover: new AlphaBetaBlendCrossover(),
+            crossover: new UniformArithmeticCrossover(),
             mutator: mutator,
             populationSize: 10,
             maximumGenerations: 5,

@@ -9,8 +9,14 @@ namespace HEAL.HeuristicLib.Operators;
 /// Selects equal numbers of female and male candidates, then aligns them as consecutive pairs.
 /// </summary>
 /// <remarks>
+/// <para>
 /// The result order is female 0, male 0, female 1, male 1 and so on. For an odd requested count, the final
 /// candidate is selected by the female selector.
+/// </para>
+/// <para>
+/// Described as gender-specific selection by Wagner and Affenzeller (2005), SexualGA: Gender-Specific Selection for
+/// Genetic Algorithms, Proceedings of the 9th World Multi-Conference on Systemics, Cybernetics and Informatics.
+/// </para>
 /// </remarks>
 public record GenderSpecificSelector<TCandidate>
     : Operator<Selection, TCandidate>

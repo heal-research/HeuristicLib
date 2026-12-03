@@ -8,6 +8,10 @@ namespace HEAL.HeuristicLib.Encodings.Permutations;
 /// Selects a subset of values from Parent1 and imposes their relative order on the positions they occupy in Parent2.
 /// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
+/// <remarks>
+/// Described as order-based crossover by Syswerda (1991), Schedule Optimization Using Genetic Algorithms, in Davis
+/// (ed.), Handbook of Genetic Algorithms, Van Nostrand Reinhold.
+/// </remarks>
 public record OrderBasedCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>

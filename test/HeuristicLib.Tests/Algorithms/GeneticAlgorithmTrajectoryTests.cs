@@ -2,7 +2,7 @@ using HEAL.HeuristicLib.Tests.Algorithms.Fixtures;
 
 namespace HEAL.HeuristicLib.Tests.Algorithms;
 
-public sealed class OperatorCutoverTests
+public sealed class GeneticAlgorithmTrajectoryTests
 {
     // Baselines cover every candidate and quality in each retained generation.
     // The recommended defaults baseline includes the edge recombination tie-break correction.
@@ -19,5 +19,5 @@ public sealed class OperatorCutoverTests
     [InlineData("negativeLimit", "4F53CDA18C2BAA0C0354BB5F9A3ECBE5ED12AB4D8E11BA873C2F11161202B945")]
     [InlineData("unlimited", "EFA193040D35A5467EB19D2802A954CD7476EF736532D891A34AEF7291D03D7F")]
     public async Task GeneticAlgorithm_PreservesEveryCapturedGeneration(string scenario, string baseline) =>
-        (await OperatorCutoverScenarios.CaptureAsync(scenario)).ShouldBe(baseline);
+        (await GeneticAlgorithmTrajectoryScenarios.CaptureAsync(scenario)).ShouldBe(baseline);
 }

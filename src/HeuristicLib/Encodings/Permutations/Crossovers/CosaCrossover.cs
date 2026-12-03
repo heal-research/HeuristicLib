@@ -8,6 +8,11 @@ namespace HEAL.HeuristicLib.Encodings.Permutations;
 /// Inserts a successor edge from Parent2 by reversing a circular segment of Parent1.
 /// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
+/// <remarks>
+/// Described as the cooperative transition of cooperative simulated annealing (COSA) by Wendt (1995), Tourenplanung
+/// durch Einsatz naturanaloger Verfahren: Integration von Genetischen Algorithmen und Simulated Annealing, Deutscher
+/// Universitätsverlag.
+/// </remarks>
 public record CosaCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>

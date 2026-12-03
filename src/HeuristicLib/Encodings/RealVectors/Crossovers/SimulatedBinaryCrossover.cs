@@ -5,6 +5,10 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.RealVectors;
 
+/// <remarks>
+/// Described as simulated binary crossover (SBX) by Deb and Agrawal (1995), Simulated Binary Crossover for Continuous
+/// Search Space, Complex Systems 9(2).
+/// </remarks>
 public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>
 {
     /// <summary>
@@ -59,14 +63,7 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
                     _ => 0
                 };
 
-                if (random.NextDouble() < 0.5)
-                {
-                    result[i] = (parent1[i] * 0.5 + parent2[i] * 0.5) - (beta * Math.Abs(parent1[i] * 0.5 - parent2[i] * 0.5));
-                }
-                else
-                {
-                    result[i] = (parent1[i] * 0.5 + parent2[i] * 0.5) + (beta * Math.Abs(parent1[i] * 0.5 - parent2[i] * 0.5));
-                }
+                result[i] = Offspring(parent1[i], parent2[i], beta, lower: random.NextDouble() < 0.5);
             }
             else
             {
@@ -75,6 +72,33 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
         }
 
         return RealVector.FromOwnedArray(result);
+    }
+
+    // A spread factor of one reproduces a parent exactly, which rounding the halves of subnormal values can miss. When
+    // the spread alone overflows, combining it with the midpoint in one rounding still yields a finite offspring.
+    private static double Offspring(double a, double b, double beta, bool lower)
+    {
+        if (beta == 1)
+            return lower ? Math.Min(a, b) : Math.Max(a, b);
+
+        var signedBeta = lower ? -beta : beta;
+        var midpoint = Midpoint(a, b);
+        var halfDistance = HalfDistance(a, b);
+        var spread = signedBeta * halfDistance;
+        return double.IsFinite(spread) ? midpoint + spread : Math.FusedMultiplyAdd(signedBeta, halfDistance, midpoint);
+    }
+
+    // Halve before combining only when the direct sum or difference overflows, so tiny values do not underflow.
+    private static double Midpoint(double a, double b)
+    {
+        var sum = a + b;
+        return double.IsFinite(sum) ? sum / 2.0 : (a * 0.5) + (b * 0.5);
+    }
+
+    private static double HalfDistance(double a, double b)
+    {
+        var difference = a - b;
+        return double.IsFinite(difference) ? Math.Abs(difference) / 2.0 : Math.Abs((a * 0.5) - (b * 0.5));
     }
 
     protected RealVector Cross(IRandomNumberGenerator random, RealVector[] parents)

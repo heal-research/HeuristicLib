@@ -4,6 +4,9 @@ using HEAL.HeuristicLib.Random;
 namespace HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 
 /// <summary>Replaces one operation occurrence with a terminal sampled from the search space.</summary>
+/// <remarks>
+/// Described as shrink mutation by Poli, Langdon and McPhee (2008), A Field Guide to Genetic Programming, Lulu.com.
+/// </remarks>
 public sealed record ShrinkSubtreeMutator
     : SingleCandidateMutator<ExpressionTree, ExpressionTreeSearchSpace>
 {

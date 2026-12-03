@@ -8,6 +8,10 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 /// <summary>
 /// Chooses a parent independently at each position. Parents must have equal lengths.
 /// </summary>
+/// <remarks>
+/// Described as discrete recombination by Beyer and Schwefel (2002), Evolution Strategies: A Comprehensive
+/// Introduction, Natural Computing 1(1).
+/// </remarks>
 public record DiscreteCrossover : SingleCandidateCrossover<RealVector>, IOperatorContract<RealVector>
 {
     public bool? Ensures(ICandidateInvariant<RealVector> invariant) => invariant switch

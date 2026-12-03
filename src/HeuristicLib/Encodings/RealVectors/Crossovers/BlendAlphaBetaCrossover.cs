@@ -9,9 +9,14 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 
 /// <summary>
 /// Samples an interval extended by Alpha beyond the better parent and Beta beyond the worse parent, then clamps
-/// to the search space bounds. Parent1 must be the better parent. This operator does not evaluate or rank parents.
+/// to the search space bounds.
 /// Both extension factors must be finite and nonnegative.
+/// Parent1 must be the better parent. Use <see cref="OrderedParentPairsSelector{TCandidate}"/> to supply that order.
 /// </summary>
+/// <remarks>
+/// Described as BLX-α-β by Herrera, Lozano and Sánchez (2003), A Taxonomy for the Crossover Operator for Real-Coded
+/// Genetic Algorithms: An Experimental Study, International Journal of Intelligent Systems 18(3).
+/// </remarks>
 public record BlendAlphaBetaCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     public double Alpha { get; init; } = 0.75;

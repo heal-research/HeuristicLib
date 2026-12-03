@@ -15,7 +15,7 @@ public class TestPythonWithSymbolicRegression
             {
                 AlgorithmName = "nsga2",
                 Creator = new UniformDistributedCreator(),
-                Crossover = new AlphaBetaBlendCrossover { Alpha = 0.7 },
+                Crossover = new UniformArithmeticCrossover { Alpha = 0.7 },
                 Mutator = new GaussianMutator(0.2, 0.15),
                 PopulationSize = 10,
                 Iterations = 1,

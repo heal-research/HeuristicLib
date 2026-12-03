@@ -5,6 +5,10 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Encodings.RealVectors;
 
+/// <remarks>
+/// Described as crossover by Holland (1975), Adaptation in Natural and Artificial Systems, University of Michigan
+/// Press, and now usually called one-point crossover.
+/// </remarks>
 public record SinglePointCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     /// <summary>

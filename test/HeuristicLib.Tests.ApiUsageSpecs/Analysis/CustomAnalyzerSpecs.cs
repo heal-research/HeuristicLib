@@ -154,7 +154,7 @@ public class CustomAnalyzerSpecs
             MaximumGenerations = 4,
             MutationRate = 1.0,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Crossover = new AlphaBetaBlendCrossover { Alpha = 0.7 },
+            Crossover = new UniformArithmeticCrossover { Alpha = 0.7 },
             Mutator = new GaussianMutator(0.2, 0.15),
             Selector = TournamentSelector.For(problem, 2),
             Elites = 1

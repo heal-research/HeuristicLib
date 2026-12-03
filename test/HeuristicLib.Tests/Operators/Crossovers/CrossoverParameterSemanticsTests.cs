@@ -23,7 +23,6 @@ public sealed class CrossoverParameterSemanticsTests
     public void ThresholdParameters_PreserveUnconventionalValues(double value)
     {
         new RandomCrossover<int> { Bias = value }.Bias.ShouldBe(value);
-        new RoundedUniformArithmeticCrossover { Probability = value }.Probability.ShouldBe(value);
     }
 
     [Theory]
@@ -42,17 +41,15 @@ public sealed class CrossoverParameterSemanticsTests
     }
 
     [Theory]
-    [InlineData(-0.1, false)]
-    [InlineData(double.NegativeInfinity, false)]
-    [InlineData(double.NaN, false)]
-    [InlineData(1.1, true)]
-    [InlineData(double.PositiveInfinity, true)]
-    public void UniformArithmeticProbability_UsesNeverAndAlwaysSemantics(double value, bool blends)
+    [InlineData(0.0, false)]
+    [InlineData(1.0, true)]
+    public void RoundedUniformArithmeticPositions_CanSelectNoneOrAll(double positions, bool blends)
     {
         var parent1 = IntegerVector.Create(2);
         var parent2 = IntegerVector.Create(8);
 
-        var result = RoundedUniformArithmeticCrossover.Cross(new SequenceRandomNumberGenerator(0.5), parent1, parent2, IntegerSearchSpace, alpha: 0.5, probability: value);
+        var result = RoundedUniformArithmeticCrossover.Cross(new SequenceRandomNumberGenerator(), parent1, parent2,
+            IntegerSearchSpace, alpha: 0.5, positions: positions);
 
         result.ShouldBe(blends ? IntegerVector.Create(5) : parent1);
     }
@@ -77,7 +74,7 @@ public sealed class CrossoverParameterSemanticsTests
 
         var blendAlpha = RoundedBlendAlphaCrossover.Cross(Random, [parent1, parent2], offsetSearchSpace, value);
         var blendAlphaBeta = RoundedBlendAlphaBetaCrossover.Cross(Random, parent1, parent2, offsetSearchSpace, value, value);
-        var arithmetic = RoundedUniformArithmeticCrossover.Cross(Random, parent1, parent2, offsetSearchSpace, value, probability: 1);
+        var arithmetic = RoundedUniformArithmeticCrossover.Cross(Random, parent1, parent2, offsetSearchSpace, value, positions: 1.0);
 
         blendAlpha[0].ShouldBeInRange(3, 10);
         blendAlphaBeta[0].ShouldBeInRange(3, 10);

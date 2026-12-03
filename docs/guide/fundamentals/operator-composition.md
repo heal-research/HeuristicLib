@@ -276,7 +276,7 @@ Some compositions express a role specific policy rather than a general choose on
 
 1. `PredefinedCandidatesCreator` emits configured candidates before delegating remaining requests to a fallback creator.
 2. Evaluator wrappers provide caching, repeated evaluation and evaluation limits. These policies rely on objective vectors remaining aligned with their input candidates.
-3. Selector wrappers provide policies such as elite inclusion and avoiding equal mates.
+3. Selector wrappers provide policies such as elite inclusion and avoiding parent pairs with equal objective vectors.
 4. `GenderSpecificSelector` requests half of the candidates from its female selector and half from its male selector, then returns consecutive female and male pairs.
 5. Domain specific operators may provide narrower composition, such as selecting among symbolic expression tree mutations.
 
@@ -292,8 +292,8 @@ var fluentEliteSelector = selector.CombinedWithElites(elites: 2);
 var pairedSelector = GenderSpecificSelector.Create(femaleSelector, maleSelector);
 var fluentPairedSelector = femaleSelector.PairWith(maleSelector);
 
-var distinctMateSelector = NoSameMatesSelector.Create(selector, maximumAttempts: 10);
-var fluentDistinctMateSelector = selector.AvoidSameMates(maximumAttempts: 10);
+var distinctParentPairsSelector = DistinctParentPairsSelector.Create(selector, maximumAttempts: 10);
+var fluentDistinctParentPairsSelector = selector.DistinctParentPairs(maximumAttempts: 10);
 ```
 
 Each of these follows its own rule for the candidates it returns:
@@ -301,7 +301,7 @@ Each of these follows its own rule for the candidates it returns:
 - `PredefinedCandidatesCreator` returns its configured candidates in order across successive calls and asks the fallback creator only for the remaining places. Each executor returns each predefined candidate at most once.
 - `EliteSelector` takes up to `elites` best candidates and asks its selector only for the remaining count. When the elites fill the request, the selector is not called and consumes no random draws.
 - `GenderSpecificSelector` returns female 0, male 0, female 1, male 1 and so on. For an odd requested count, the female selector supplies the last candidate.
-- For requests of complete mate pairs, `NoSameMatesSelector` asks its child selector up to `maximumAttempts` times. It keeps pairs whose objective vectors differ and fills any remaining places with equal-vector pairs from the last attempt.
+- For requests of complete parent pairs, `DistinctParentPairsSelector` asks its child selector up to `maximumAttempts` times. It keeps pairs whose objective vectors differ and fills any remaining places with equal-vector pairs from the last attempt.
 
 ## Budgets on operator work
 

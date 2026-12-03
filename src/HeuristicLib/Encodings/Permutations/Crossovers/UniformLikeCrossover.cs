@@ -8,6 +8,10 @@ namespace HEAL.HeuristicLib.Encodings.Permutations;
 /// Chooses available parental values at each position, then assigns unused values to randomly chosen remaining positions.
 /// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
+/// <remarks>
+/// Described as a permutation reproduction scheme by Tate and Smith (1995), A Genetic Approach to the Quadratic
+/// Assignment Problem, Computers &amp; Operations Research 22(1).
+/// </remarks>
 public record UniformLikeCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>

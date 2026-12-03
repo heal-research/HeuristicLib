@@ -128,7 +128,7 @@ public record EvolutionStrategy<TCandidate>
             else
             {
                 var parentSolutions = selector.Select(previousState.Population.EvaluatedCandidates, numberOfChildren * 2, random);
-                parents = crossover.Cross(parentSolutions.ToParents(problem.Objective), random);
+                parents = crossover.Cross(parentSolutions.ToParents(), random);
                 parentQualities = parentSolutions.Where((_, i) => i % 2 == 0).Select(x => x.ObjectiveVector).ToArray();
             }
 

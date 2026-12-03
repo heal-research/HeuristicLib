@@ -7,6 +7,11 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <remarks>
+/// Described as the elitist replacement of NSGA-II, by nondominated sorting and crowding distance, by Deb, Pratap,
+/// Agarwal and Meyarivan (2002), A Fast and Elitist Multiobjective Genetic Algorithm: NSGA-II, IEEE Transactions on
+/// Evolutionary Computation 6(2).
+/// </remarks>
 public sealed record ParetoCrowdingReplacer<TCandidate>
     : StatelessReplacer<TCandidate>
 {
