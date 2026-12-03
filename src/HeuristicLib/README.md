@@ -41,8 +41,8 @@ var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
 
 var algorithm = GeneticAlgorithm.Create(
     new UniformDistributedCreator(),
-    new AlphaBetaBlendCrossover { Alpha = 0.7 },
-    new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+    new UniformArithmeticCrossover { Alpha = 0.7 },
+    new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
     populationSize: 200,
     maximumGenerations: 500,
     mutationRate: 0.2);
