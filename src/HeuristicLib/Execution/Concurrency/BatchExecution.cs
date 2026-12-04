@@ -13,17 +13,17 @@ public static class BatchExecution
     public static IReadOnlyList<TOut> Execute<TIn, TOut>(IReadOnlyList<TIn> list, Func<TIn, IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random, ExecutionConcurrency concurrency) =>
         Run<ListBatch<TIn, TOut>, TOut>(list.Count, new(list, func), random, concurrency);
 
-    public static IReadOnlyList<TOut> Sequential<TOut>(int count, Func<IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random) =>
-        Execute(count, func, random, SequentialConcurrency);
-
-    public static IReadOnlyList<TOut> Sequential<TIn, TOut>(IReadOnlyList<TIn> list, Func<TIn, IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random) =>
-        Execute(list, func, random, SequentialConcurrency);
-
     public static IReadOnlyList<TOut> Execute<TIn, TState, TOut>(IReadOnlyList<TIn> list, TState state, Func<TIn, IRandomNumberGenerator, TState, TOut> func, IRandomNumberGenerator random, ExecutionConcurrency concurrency) =>
         Run<StatefulListBatch<TIn, TState, TOut>, TOut>(list.Count, new(list, state, func), random, concurrency);
 
     public static IReadOnlyList<TOut> Execute<TState, TOut>(int count, TState state, Func<IRandomNumberGenerator, TState, TOut> func, IRandomNumberGenerator random, ExecutionConcurrency concurrency) =>
         Run<StatefulCountBatch<TState, TOut>, TOut>(count, new(state, func), random, concurrency);
+
+    public static IReadOnlyList<TOut> Sequential<TOut>(int count, Func<IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random) =>
+        Execute(count, func, random, SequentialConcurrency);
+
+    public static IReadOnlyList<TOut> Sequential<TIn, TOut>(IReadOnlyList<TIn> list, Func<TIn, IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random) =>
+        Execute(list, func, random, SequentialConcurrency);
 
     public static IReadOnlyList<TOut> Sequential<TIn, TState, TOut>(IReadOnlyList<TIn> list, TState state, Func<TIn, IRandomNumberGenerator, TState, TOut> func, IRandomNumberGenerator random) =>
         Execute(list, state, func, random, SequentialConcurrency);
