@@ -558,8 +558,8 @@ public class TsplibParser
         Distances = new double[Dimension, Dimension];
 
         var triangular = edgeWeightFormat != TSPLIBEdgeWeightFormats.FULL_MATRIX;
-        var upperTriangular = edgeWeightFormat is TSPLIBEdgeWeightFormats.UPPER_COLUMN or TSPLIBEdgeWeightFormats.Upper_Diag_Column or TSPLIBEdgeWeightFormats.UPPER_DIAG_ROW or TSPLIBEdgeWeightFormats.UPPER_ROW;
-        var diagonal = edgeWeightFormat is TSPLIBEdgeWeightFormats.Lower_Diag_Column or TSPLIBEdgeWeightFormats.LOWER_DIAG_ROW or TSPLIBEdgeWeightFormats.Upper_Diag_Column or TSPLIBEdgeWeightFormats.UPPER_DIAG_ROW;
+        var upperTriangular = edgeWeightFormat is TSPLIBEdgeWeightFormats.UPPER_COL or TSPLIBEdgeWeightFormats.UPPER_DIAG_COL or TSPLIBEdgeWeightFormats.UPPER_DIAG_ROW or TSPLIBEdgeWeightFormats.UPPER_ROW;
+        var diagonal = edgeWeightFormat is TSPLIBEdgeWeightFormats.LOWER_DIAG_COL or TSPLIBEdgeWeightFormats.LOWER_DIAG_ROW or TSPLIBEdgeWeightFormats.UPPER_DIAG_COL or TSPLIBEdgeWeightFormats.UPPER_DIAG_ROW;
         var rowWise = edgeWeightFormat is TSPLIBEdgeWeightFormats.LOWER_DIAG_ROW or TSPLIBEdgeWeightFormats.LOWER_ROW or TSPLIBEdgeWeightFormats.UPPER_DIAG_ROW or TSPLIBEdgeWeightFormats.UPPER_ROW;
 
         var diagonalInt = diagonal ? 0 : 1;
@@ -698,11 +698,10 @@ public class TsplibParser
         LOWER_ROW = 4,
         UPPER_DIAG_ROW = 5,
         LOWER_DIAG_ROW = 6,
-        UPPER_COLUMN = 7,
-
-        // LowerColumn = 8,
-        Upper_Diag_Column = 9,
-        Lower_Diag_Column = 10
+        UPPER_COL = 7,
+        LOWER_COL = 8,
+        UPPER_DIAG_COL = 9,
+        LOWER_DIAG_COL = 10
     }
 
     private enum TSPLIBEdgeWeightDataFormats;
