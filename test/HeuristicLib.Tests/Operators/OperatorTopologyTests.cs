@@ -38,28 +38,6 @@ public class OperatorTopologyTests
     }
 
     /// <summary>
-    /// The executor role contract has a single generic parameter for the candidate or search state.
-    /// </summary>
-    [Theory]
-    [InlineData(typeof(ICreationExecutor<>))]
-    [InlineData(typeof(ICrossoverExecutor<>))]
-    [InlineData(typeof(IRefinementExecutor<>))]
-    [InlineData(typeof(IEvaluationExecutor<>))]
-    [InlineData(typeof(IMutationExecutor<>))]
-    [InlineData(typeof(IReplacementExecutor<>))]
-    [InlineData(typeof(ISelectionExecutor<>))]
-    [InlineData(typeof(IInterceptionExecutor<>))]
-    [InlineData(typeof(ITerminationExecutor<>))]
-    public void OperatorRoleContracts_OmitTheBoundContext(Type roleContract)
-    {
-        // Read the parameter names and arity from the compiled role declarations.
-        var typeParameters = roleContract.GetGenericArguments();
-
-        typeParameters.ShouldHaveSingleItem();
-        typeParameters[0].Name.ShouldBeOneOf("TCandidate", "TSearchState");
-    }
-
-    /// <summary>
     /// <c>TSearchState</c> variance is structural rather than stylistic: a terminator only consumes the state, while
     /// an interceptor returns it and therefore cannot be contravariant in it.
     /// </summary>

@@ -133,7 +133,6 @@ public sealed class OperationBindingTests
             else
                 error.ShouldBeSameAs(failure);
             source.Invocations.ShouldBe(Math.Min(failures + 1, 3));
-            source.Preparations.ShouldBe(1);
             source.Constructions.ShouldBe(1);
             source.RandomSources[0].ShouldNotBeNull();
             source.RandomSources.ShouldAllBe(random => ReferenceEquals(random, source.RandomSources[0]));
@@ -151,7 +150,6 @@ public sealed class OperationBindingTests
         InvokeOperation(scope, source, operation, twice);
 
         twice.Wraps.ShouldBe(1);
-        source.Preparations.ShouldBe(1);
         source.Constructions.ShouldBe(1);
         source.Invocations.ShouldBe(2);
         source.RandomSources.ShouldAllBe(random => ReferenceEquals(random, source.RandomSources[0]));
@@ -215,7 +213,6 @@ public sealed class OperationBindingTests
         contextCalls.CurrentCount.ShouldBe(2);
         first.Mutate(Candidates, random).ShouldBeSameAs(AllOperations.Output);
         contextCalls.CurrentCount.ShouldBe(2);
-        source.Preparations.ShouldBe(2);
         source.Constructions.ShouldBe(2);
         source.Invocations.ShouldBe(10);
         factory.Wraps.ShouldBe(2);
@@ -236,23 +233,21 @@ public sealed class OperationBindingTests
         source.Invocations.ShouldBe(1);
     }
 
+    // The candidate counter checks the operation before it resolves its child, so the child's hook never runs.
     [Theory]
     [MemberData(nameof(OperationsWithoutCandidateWork))]
-    public void CandidateMetricRejectionPrecedesPrivateDataConstruction(OperationCase operation)
+    public void CandidateCounting_RejectsAnOperationWithoutCandidateWorkBeforeConstructingIt(OperationCase operation)
     {
         var source = new AllOperations();
-        var root = ResolutionScope.Create();
-        var measured = root.CreateChildScope();
-        var failure = Assert.Throws<InvalidOperationException>(() => InvokeOperation(measured, source, operation, new CandidateMetric()));
-        failure.Message.ShouldContain(operation.ToString());
-        failure.Message.ShouldContain("candidate budget");
-        failure.Message.ShouldContain(nameof(AllOperations));
+        var inspection = new Inspection(new Counter(), new Duration(), OperatorCountMetric.Candidates);
+
+        var failure = Should.Throw<InvalidOperationException>(() => ResolveOperation(ResolutionScope.Create(), source, operation, inspection: inspection));
+
+        failure.Message.ShouldStartWith($"Counting candidates cannot measure candidate work for {nameof(AllOperations)}: {operation}");
+        failure.Message.ShouldEndWith("reports none.");
         source.Constructions.ShouldBe(0);
-        // Rejection precedes the hook and all private data construction.
-        source.Preparations.ShouldBe(0);
-        InvokeOperation(root, source, operation);
+        ResolveOperation(ResolutionScope.Create(), source, operation);
         source.Constructions.ShouldBe(1);
-        source.Preparations.ShouldBe(1);
     }
 
     [Theory]
@@ -266,18 +261,6 @@ public sealed class OperationBindingTests
         Assert.Throws<NotSupportedException>(() => InvokeOperation(scope, source, operation, new CandidateWorkWrapping(probe)));
         probe.Successes.ShouldBe(0);
         source.Invocations.ShouldBe(1);
-    }
-
-    [Fact]
-    public void UnsupportedExternalScalarMetricRejectsBeforeItsChildIsResolved()
-    {
-        var child = new SharedOperations(new ProbeLog());
-        var source = new Forward<Checksum, RealVector>(child);
-        var scope = ResolutionScope.Create();
-        var failure = Assert.Throws<InvalidOperationException>(() =>
-            scope.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(Problem).Resolve(new Wrapped<Checksum>(source, new CandidateMetric())));
-        failure.Message.ShouldContain(nameof(Checksum));
-        child.Log.Preparations.ShouldBe(0);
     }
 
     // The one hook's executor must serve each operation requested, and resolution says so whichever comes first.
@@ -302,10 +285,19 @@ public sealed class OperationBindingTests
     {
         var source = new TwoCandidateMutator();
         var scope = ResolutionScope.Create();
-        scope.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(Problem).Resolve((IOperator<Mutation, RealVector>)source);
-
         var integerProblem = FuncProblem.Create(static (int x) => x, HEAL.HeuristicLib.Tests.TestSupport.Mocks.DummySearchSpace<int>.Instance, SingleObjective.Minimize);
-        scope.For<int, ISearchSpace<int>, IProblem<int, ISearchSpace<int>>>(integerProblem).Resolve((IOperator<Mutation, int>)source).ShouldNotBeNull();
+        var real = scope.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(Problem);
+        var integer = scope.For<int, ISearchSpace<int>, IProblem<int, ISearchSpace<int>>>(integerProblem);
+
+        var realExecutor = real.Resolve((IOperator<Mutation, RealVector>)source);
+        var integerExecutor = integer.Resolve((IOperator<Mutation, int>)source);
+
+        source.RealConstructions.ShouldBe(1);
+        source.IntegerConstructions.ShouldBe(1);
+        real.Resolve((IOperator<Mutation, RealVector>)source).ShouldBeSameAs(realExecutor);
+        integer.Resolve((IOperator<Mutation, int>)source).ShouldBeSameAs(integerExecutor);
+        integerExecutor.Mutate([7], RandomNumberGenerator.Create(1)).ShouldBe([7]);
+        source.IntegerConstructions.ShouldBe(1);
     }
 
     private static IExecutor ResolveOperation(ResolutionScope scope, AllOperations source, OperationCase operation, Wrapping? wrapping = null, bool retry = false, Inspection? inspection = null)
@@ -317,10 +309,10 @@ public sealed class OperationBindingTests
             IOperator<TOperation, RealVector> wrapped = wrapping is null ? child : new Wrapped<TOperation>(child, wrapping);
             if (retry)
                 wrapped = wrapped.Retry(3);
-            if (inspection is { } measure)
-                wrapped = (measure.Metric == OperatorCountMetric.Invocations
-                    ? wrapped.Counted(measure.Counter)
-                    : wrapped.Counted(measure.Counter, measure.Metric)).Timed(measure.Duration);
+            if (inspection is not null)
+                wrapped = (inspection.Metric == OperatorCountMetric.Invocations
+                    ? wrapped.Counted(inspection.Counter)
+                    : wrapped.Counted(inspection.Counter, inspection.Metric)).Timed(inspection.Duration);
             return wrapped;
         }
 
@@ -339,8 +331,10 @@ public sealed class OperationBindingTests
         };
     }
 
-    private static void InvokeOperation(ResolutionScope scope, AllOperations source, OperationCase operation, Wrapping? wrapping = null, bool retry = false) =>
+    private static void InvokeOperation(ResolutionScope scope, AllOperations source, OperationCase operation, Wrapping? wrapping = null, bool retry = false)
+    {
         InvokeOperation(ResolveOperation(scope, source, operation, wrapping, retry), operation);
+    }
 
     private static void InvokeOperation(IExecutor executor, OperationCase operation)
     {
@@ -429,7 +423,6 @@ public sealed class OperationBindingTests
         public Wrapped(IOperator<TOperation, RealVector> childOperator, Wrapping wrapping)
             : base(childOperator)
         {
-            wrapping.Check(childOperator);
             Wrapping = wrapping;
         }
 
@@ -439,11 +432,9 @@ public sealed class OperationBindingTests
             Wrapping.Wrap(scope.ResolveOperator(ChildOperator), OperationInfo.For<TOperation, RealVector, TSearchState>());
     }
 
-    // What a wrapper does around the executor of any operation, and what it rejects when it is placed.
+    // What a wrapper does around the executor of any operation.
     private abstract class Wrapping
     {
-        public virtual void Check<TOperation>(IOperator<TOperation, RealVector> child) where TOperation : IOperation<TOperation> { }
-
         public abstract IExecutor Wrap(IExecutor executor, OperationInfo operation);
     }
 
@@ -503,19 +494,6 @@ public sealed class OperationBindingTests
             operation.Wrap(executor, new RedirectingWrapper(target, random, recorder));
     }
 
-
-    // Rejects an operation without candidate work when it is placed, before anything is resolved.
-    private sealed class CandidateMetric : Wrapping
-    {
-        public override void Check<TOperation>(IOperator<TOperation, RealVector> child)
-        {
-            if (!TOperation.SupportsCandidateWork)
-                throw new InvalidOperationException($"{typeof(TOperation).Name} declares no candidate work, so a candidate budget cannot measure {child.GetType().Name}.");
-        }
-
-        public override IExecutor Wrap(IExecutor executor, OperationInfo operation) => executor;
-    }
-
     // Inherits its mutator's hook, whose executor performs no evaluation.
     private sealed record MutatorAddingEvaluation : StatelessMutator<RealVector>, IOperator<Evaluation, RealVector>
     {
@@ -525,11 +503,22 @@ public sealed class OperationBindingTests
     // Implements the hook once per candidate, and each executor serves its own candidate only.
     private sealed class TwoCandidateMutator : IOperator<Mutation, RealVector>, IOperator<Mutation, int>
     {
+        public int RealConstructions { get; private set; }
+        public int IntegerConstructions { get; private set; }
+
         IExecutor IOperator<RealVector>.CreateExecutor<TSearchSpace, TProblem, TSearchState>(
-            ResolutionScope<RealVector, TSearchSpace, TProblem, TSearchState> scope) => new Executor<RealVector>();
+            ResolutionScope<RealVector, TSearchSpace, TProblem, TSearchState> scope)
+        {
+            RealConstructions++;
+            return new Executor<RealVector>();
+        }
 
         IExecutor IOperator<int>.CreateExecutor<TSearchSpace, TProblem, TSearchState>(
-            ResolutionScope<int, TSearchSpace, TProblem, TSearchState> scope) => new Executor<int>();
+            ResolutionScope<int, TSearchSpace, TProblem, TSearchState> scope)
+        {
+            IntegerConstructions++;
+            return new Executor<int>();
+        }
 
         private sealed class Executor<TCandidate> : MutationExecutor<TCandidate>
         {
@@ -544,7 +533,6 @@ public sealed class OperationBindingTests
     {
         public static readonly RealVector[] Output = [new(4.0), new(5.0)];
         public static readonly IReadOnlyList<EvaluatedCandidate<RealVector>> Population = Output.ToEvaluated<RealVector>([4.0, 5.0]);
-        public int Preparations { get; private set; }
         public int Constructions { get; private set; }
         public int Invocations { get; private set; }
         public Exception? Failure { get; init; }
@@ -558,7 +546,6 @@ public sealed class OperationBindingTests
             where TProblem : class, IProblem<RealVector, TSearchSpace>
             where TSearchState : class, ISearchState
         {
-            Preparations++;
             Constructions++;
             return new Executor(this);
         }

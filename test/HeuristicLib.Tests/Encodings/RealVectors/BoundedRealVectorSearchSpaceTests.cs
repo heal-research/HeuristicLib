@@ -18,6 +18,99 @@ public class BoundedRealVectorSearchSpaceTests
         Should.Throw<ArgumentException>(() => new BoundedRealVectorSearchSpace(3, minimum, maximum));
     }
 
+    // Inverted scalar bounds, an inverted last coordinate, and NaN on either side.
+    [Theory]
+    [InlineData(new[] { 1.0 }, new[] { 0.0 })]
+    [InlineData(new[] { 0.0, 0.0, 2.0 }, new[] { 1.0, 1.0, 1.0 })]
+    [InlineData(new[] { double.NaN }, new[] { 1.0 })]
+    [InlineData(new[] { 0.0 }, new[] { 0.0, double.NaN, 1.0 })]
+    public void Constructor_RejectsInvertedOrNaNBounds(double[] minimum, double[] maximum)
+    {
+        Should.Throw<ArgumentException>(() => new BoundedRealVectorSearchSpace(3, RealVector.Create(minimum), RealVector.Create(maximum)));
+    }
+
+    // A zero-length space still takes bounds of length 1 or of its own length 0.
+    [Fact]
+    public void Constructor_RejectsNonBroadcastableBoundsForZeroLength()
+    {
+        Should.Throw<ArgumentException>(() => new BoundedRealVectorSearchSpace(0, [0, 0], [1]));
+        Should.Throw<ArgumentException>(() => new BoundedRealVectorSearchSpace(0, [0], [1, 1]));
+    }
+
+    // One row per rule: each bound's length, NaN on either side, the order at an existing coordinate, and lengths and
+    // order at length 0. Valid rows cover per-coordinate, equal and infinite bounds.
+    [Theory]
+    [InlineData(3, new[] { 0.0, 1.0, 2.0 }, new[] { 5.0 }, true)]
+    [InlineData(3, new[] { 1.0 }, new[] { 1.0 }, true)]
+    [InlineData(3, new[] { double.NegativeInfinity }, new[] { double.PositiveInfinity }, true)]
+    [InlineData(0, new[] { 1.0 }, new[] { 0.0 }, true)]
+    [InlineData(0, new double[0], new double[0], true)]
+    [InlineData(3, new[] { 0.0, 0.0 }, new[] { 1.0 }, false)]
+    [InlineData(3, new[] { 0.0 }, new[] { 1.0, 1.0 }, false)]
+    [InlineData(0, new[] { 0.0, 0.0 }, new[] { 1.0 }, false)]
+    [InlineData(3, new[] { double.NaN }, new[] { 1.0 }, false)]
+    [InlineData(3, new[] { 0.0 }, new[] { 1.0, double.NaN, 1.0 }, false)]
+    [InlineData(3, new[] { 0.0, 0.0, 2.0 }, new[] { 1.0 }, false)]
+    public void AreValidBounds_AnswersTheRuleTheGuardEnforces(int length, double[] minimum, double[] maximum, bool expected)
+    {
+        RealVector min = RealVector.Create(minimum);
+        RealVector max = RealVector.Create(maximum);
+
+        BoundedRealVectorSearchSpace.AreValidBounds(length, min, max).ShouldBe(expected);
+        if (expected)
+            Should.NotThrow(() => BoundedRealVectorSearchSpace.ThrowIfInvalidBounds(length, min, max));
+        else
+            Should.Throw<ArgumentException>(() => BoundedRealVectorSearchSpace.ThrowIfInvalidBounds(length, min, max));
+    }
+
+    // The finite rule adds infinities to the general rule: an infinite bound on either side fails only the finite rule,
+    // and a general violation fails both.
+    [Theory]
+    [InlineData(3, new[] { -1.0 }, new[] { 1.0 }, true, true)]
+    [InlineData(0, new[] { 1.0 }, new[] { 0.0 }, true, true)]
+    [InlineData(3, new[] { double.NegativeInfinity }, new[] { 1.0 }, true, false)]
+    [InlineData(3, new[] { 0.0 }, new[] { 1.0, double.PositiveInfinity, 1.0 }, true, false)]
+    [InlineData(3, new[] { double.NaN }, new[] { 1.0 }, false, false)]
+    [InlineData(3, new[] { 2.0 }, new[] { 1.0 }, false, false)]
+    public void AreValidFiniteBounds_AddsFinitenessToTheGeneralRule(int length, double[] minimum, double[] maximum, bool valid, bool validFinite)
+    {
+        RealVector min = RealVector.Create(minimum);
+        RealVector max = RealVector.Create(maximum);
+
+        BoundedRealVectorSearchSpace.AreValidBounds(length, min, max).ShouldBe(valid);
+        BoundedRealVectorSearchSpace.AreValidFiniteBounds(length, min, max).ShouldBe(validFinite);
+        if (validFinite)
+            Should.NotThrow(() => BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(length, min, max));
+        else
+            Should.Throw<ArgumentException>(() => BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(length, min, max));
+    }
+
+    [Fact]
+    public void ThrowIfInvalidBounds_NamesTheBoundAtFault()
+    {
+        Should.Throw<ArgumentException>(() => BoundedRealVectorSearchSpace.ThrowIfInvalidBounds(1, [0], [double.NaN]))
+            .ParamName.ShouldBe("maximum");
+        Should.Throw<ArgumentException>(() => BoundedRealVectorSearchSpace.ThrowIfInvalidBounds(1, [2], [1]))
+            .ParamName.ShouldBe("minimum");
+        Should.Throw<ArgumentException>(() => BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(1, [0], [double.PositiveInfinity]))
+            .ParamName.ShouldBe("maximum");
+    }
+
+    [Fact]
+    public void Constructor_IgnoresBoundOrderForZeroLength()
+    {
+        new BoundedRealVectorSearchSpace(0, 1, 0).Contains([]).ShouldBeTrue();
+    }
+
+    // Equal bounds hold a single point, and infinite bounds leave the space unbounded.
+    [Theory]
+    [InlineData(1.0, 1.0)]
+    [InlineData(double.NegativeInfinity, double.PositiveInfinity)]
+    public void Constructor_AcceptsEqualAndInfiniteBounds(double minimum, double maximum)
+    {
+        new BoundedRealVectorSearchSpace(3, minimum, maximum).Contains([minimum, minimum, maximum]).ShouldBeTrue();
+    }
+
     [Theory]
     [InlineData(false, false, 1.0, 4.0)]
     [InlineData(true, false, 0.0, 4.0)]

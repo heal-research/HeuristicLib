@@ -137,13 +137,16 @@ public sealed class RealZdtContractTests : ZdtContractTests<Zdt>
     }
 
     // The front definitions in trial spec Z1, independently of each implementation's G/H decomposition.
-    protected override double FrontValue(string name, double f1) => name switch
+    protected override double FrontValue(string name, double f1)
     {
-        "ZDT1" or "ZDT4" => 1 - Math.Sqrt(f1),
-        "ZDT2" or "ZDT6" => 1 - f1 * f1,
-        "ZDT3" => 1 - Math.Sqrt(f1) - f1 * Math.Sin(10 * Math.PI * f1),
-        _ => throw new ArgumentOutOfRangeException(nameof(name))
-    };
+        return name switch
+        {
+            "ZDT1" or "ZDT4" => 1 - Math.Sqrt(f1),
+            "ZDT2" or "ZDT6" => 1 - f1 * f1,
+            "ZDT3" => 1 - Math.Sqrt(f1) - f1 * Math.Sin(10 * Math.PI * f1),
+            _ => throw new ArgumentOutOfRangeException(nameof(name))
+        };
+    }
 }
 
 public sealed class BinaryZdtContractTests : ZdtContractTests<Zdt5>
@@ -153,19 +156,24 @@ public sealed class BinaryZdtContractTests : ZdtContractTests<Zdt5>
 
     public static TheoryData<string> Names => new() { "ZDT5" };
 
+    // Rejected: the first 30-bit block alone, and one dimension either side of the valid 35.
     [Theory]
     [InlineData(30)]
     [InlineData(34)]
     [InlineData(36)]
-    public void Constructor_RejectsDimensionsOutsideTheEncoding(int dimension) =>
+    public void Constructor_RejectsDimensionsOutsideTheEncoding(int dimension)
+    {
         Should.Throw<ArgumentOutOfRangeException>(() => new Zdt5(dimension));
+    }
 
     // Both endpoints satisfy the block layout. Construction does not allocate a candidate.
     [Theory]
     [InlineData(35)]
     [InlineData(int.MaxValue - 2)]
-    public void Constructor_AcceptsAlignedLengthsAtBothEnds(int dimension) =>
+    public void Constructor_AcceptsAlignedLengthsAtBothEnds(int dimension)
+    {
         new Zdt5(dimension).SearchSpace.Length.ShouldBe(dimension);
+    }
 
     // Definition 4 gives a leading 30-bit block followed by five-bit blocks.
     // The four points include both extremes and distinguish four set bits from a full tail block.
@@ -205,7 +213,9 @@ public sealed class BinaryZdtContractTests : ZdtContractTests<Zdt5>
                     check(function.Evaluate(CreatePoint(head, firstTail, secondTail), DummyRandomNumberGenerator.Instance));
     }
 
-    private static BoolVector CreatePoint(int headOnes, params int[] tailOnes) =>
-        BoolVector.Create(Enumerable.Range(0, 30).Select(i => i < headOnes)
+    private static BoolVector CreatePoint(int headOnes, params int[] tailOnes)
+    {
+        return BoolVector.Create(Enumerable.Range(0, 30).Select(i => i < headOnes)
             .Concat(tailOnes.SelectMany(ones => Enumerable.Range(0, 5).Select(i => i < ones))));
+    }
 }

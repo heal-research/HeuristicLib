@@ -26,7 +26,7 @@ public sealed class VectorTests
         var right = OfLength(rightLength);
 
         Vector.AreBroadcastable(left, right).ShouldBe(expectedLength is not null);
-        if (expectedLength is { } length)
+        if (expectedLength is int length)
             Vector.BroadcastLength(left, right).ShouldBe(length);
         else
             Should.Throw<ArgumentException>(() => Vector.BroadcastLength(left, right)).Message.ShouldContain("broadcastable");

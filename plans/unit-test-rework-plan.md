@@ -347,12 +347,36 @@ rate distinguishes the strict comparison at the threshold.
 | `EliteSelector.Elites`, `ElitismReplacer.Elites`                                                                         | Nonpositive takes no elites. The request count caps the number taken.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `DistinctParentPairsSelector.MaxAttempts`                                                                                | The limit bounds attempts for complete mate pairs. Remaining places use equal-vector pairs from the last attempt. [Specialized wrappers](../docs/guide/fundamentals/operator-composition.md#specialized-wrappers).                                                                                                                                                                                                                                                                                         |
 
-Open contract questions for the developer:
+#### Settings outside their intended range
 
-- Should positive infinite `Alpha` and `Beta` in the rounded blend samplers open the affected sides up to the search-space bounds? The XML describes interval collapse, while clamping the unbounded interval can make bounded sampling possible. Decide the behavior before adding exact nonfinite expectations.
-- How should the binary crossover distribution indices behave at and below `-1`? The XML groups all negative values together. The formulas have a singularity at `-1` and vary by the draw on each side of the singularity.
-- Which values define the contract boundaries for negative and nonfinite `GaussianMutator.MutationStrength` and `PolynomialMutator.Eta`? Existing comments describe length and bounds across values. The current parameter cases exercise empty candidates, and supply no arithmetic expectations for unusual values.
-- What input classes do `TournamentSelector.TournamentSize`, `ParetoCrowdingTournamentSelector.TournamentSize` and `GeneralizedRankSelector.Pressure` support? The catalog describes their roles. The unusual-value boundaries need a documented decision. [Selectors](../docs/reference/operators.md#selectors).
+The open contract questions recorded here earlier are answered by [D-T9](#6-decisions): a setting value never
+throws. A finite value outside the intended range runs the ordinary formula, infinities follow IEEE arithmetic,
+results are clamped to the bounds wherever the operator already clamps, and `NaN` disables the setting's effect.
+A zero parental distance or a zero delta adds nothing for any setting, so `0 · ∞` never produces `NaN`.
+
+[D-T12](#6-decisions) refines this into three tiers. Intended values run as documented. Unintended values with an
+arguable behaviour get that behaviour: `IteratedRefiner.Iterations` of zero or less returns the candidates
+unchanged, `CachingEvaluator.SizeLimit` below zero caches nothing, and `DistinctParentPairsSelector.MaxAttempts` of
+zero or less selects once without retrying. Values for which no behaviour can be determined still throw:
+`Retry.MaximumAttempts` and `RepeatingEvaluator.Repetitions` below one, a nonpositive `ExecutionConcurrency` limit,
+experiment repetitions or trace interval, tree creator depths and lengths outside the search space, negative fitter
+iterations and ZDT dimensions below the benchmark's minimum.
+
+The migration added these settings after the inventory above. The developer accepted these outcomes on
+2026-12-04, and each owner now has its boundary table. `Positions` settings forward to `NextPositions` and get one row per class.
+
+| Owner and setting                                                                                                                                                            | Current behaviour                                                                                                                     | Proposed outcome                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Real-vector `BlendAlphaCrossover.Alpha`, `BlendAlphaBetaCrossover.Alpha` and `.Beta`; `RoundedBlendAlphaCrossover.Alpha`, `RoundedBlendAlphaBetaCrossover.Alpha` and `.Beta` | The real-vector forms throw for negative and non-finite values and for an overflowing interval. The rounded forms run the arithmetic. | Positive values extend the interval. Negative values narrow it, and an inverted interval is sampled between its swapped ends. Positive infinity extends that side to the bound. Negative infinity flips the side to the opposite bound. `NaN` adds no extension. An overflowing interval is cut at the bounds.                                                       |
+| `UniformArithmeticCrossover.Alpha`, `RoundedUniformArithmeticCrossover.Alpha`                                                                                                | Finite values outside `[0, 1]` extrapolate and clamp. Infinities and `NaN` can produce `NaN`.                                         | Finite values are unchanged. Infinities move the child to the bound on the extrapolated side; equal parents stay unchanged. `NaN` keeps the first parent, as at an unselected position.                                                                                                                                                                              |
+| `BreederGeneticAlgorithmMutator.SearchIntervalFactor`                                                                                                                        | Throws for negative and non-finite values.                                                                                            | Negative values mirror the step, which has a random sign anyway. Infinities move a selected position with a nonzero delta to a bound. `NaN` returns the parent without drawing, like zero.                                                                                                                                                                           |
+| `NonUniformMutator.IterationDependency`                                                                                                                                      | Throws for negative and non-finite values.                                                                                            | Negative values enlarge later steps. Positive infinity allows a step only in the first iteration. `NaN` acts as zero: the step size does not depend on the iteration.                                                                                                                                                                                                |
+| `NonUniformMutator.MaximumIterations`                                                                                                                                        | Throws for zero and negative values.                                                                                                  | Zero or less means the schedule is complete: parents return unchanged without drawing. Later iterations keep the end of the schedule, where HeuristicLab throws (D-T12).                                                                                                                                                                                             |
+| `GaussianMutator.MutationStrength`                                                                                                                                           | Negative values mirror. `NaN` produces `NaN` positions.                                                                               | Negative values mirror, as before. Infinities move a selected position to the bound on the side of its normal sample. `NaN` leaves the positions unchanged.                                                                                                                                                                                                          |
+| `PolynomialMutator.Eta`, `SimulatedBinaryCrossover.Contiguity`, `SelfAdaptiveSimulatedBinaryCrossover.Eta`                                                                   | Run the arithmetic; `NaN` and the singularity at `-1` are untested.                                                                   | Values below `-1` continue the formulas. At `-1` the SBX spread is zero or infinite by the draw, and the polynomial distribution is one, so the parent stays; beside `-1` the step is ill-conditioned but stays finite. Infinite results are clamped where the operator clamps; plain SBX stays unclamped as documented. Positive infinity and `NaN` mean no spread. |
+| `NPointCrossover.NumberOfPoints`                                                                                                                                             | Throws for zero, negative and above the parent length.                                                                                | A count clamped to `[0, length]`, as `Positions` counts: zero or less copies the first parent without drawing, and above the length cuts at every position.                                                                                                                                                                                                          |
+| `TournamentSelector.TournamentSize`, `ParetoCrowdingTournamentSelector.TournamentSize`                                                                                       | Zero returns null entries; negative values throw from an array allocation.                                                            | Sizes below one act as one: a uniform random pick. Participants are drawn one at a time, so a huge size allocates nothing.                                                                                                                                                                                                                                           |
+| `GeneralizedRankSelector.Pressure`                                                                                                                                           | Runs the arithmetic.                                                                                                                  | Larger values favour better ranks. Zero and both infinities always pick the best, and a pressure just above zero saturates at the worst rank. `NaN` acts as one. One is uniform over all ranks: the scale uses the population size plus one, which fixes the HeuristicLab port's unreachable worst rank (D-T12).                                                     |
 
 #### Step 2.2: boundary tables at the owner
 
@@ -1008,18 +1032,23 @@ The guard fixtures passed with their full lists. In the temporary checkout, remo
 
 ## 6. Decisions
 
-The developer accepted these decisions on 2026-11-13. D-T5 was revised from the recommendation to remove all reflection from tests.
+The developer accepted D-T1 to D-T8 on 2026-11-13. D-T5 was revised from the recommendation to remove all reflection from tests.
 
-| ID   | Question                                                                                                                                                   | Decision                                                                                                                                                                                                                                | Needed by |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| D-T1 | Should the framework in section 2 and the rules in section 4 become repository guidance in `test/README.md`, referenced from `AGENTS.md`?                  | Yes, after phase 1 has tried them on real tests, so the text reflects what worked.                                                                                                                                                      | Phase 4   |
-| D-T2 | Should `CsCheck` be added to the core and Experimental unit test projects?                                                                                 | Yes, after the step 0.2 spike.                                                                                                                                                                                                          | Step 1.2  |
-| D-T3 | Should Stryker.NET be added as a local tool with scoped manual runs, without a CI gate at first?                                                           | Yes, provided step 0.1 shows it runs on Microsoft.Testing.Platform or the VSTest fallback.                                                                                                                                              | Phase 1   |
-| D-T4 | Should vector contracts use a shared abstract generic test class in `TestSupport`, or only property tests per type?                                        | The abstract class with properties inside, as sketched in step 1.2. It keeps per-type reporting while writing each rule once.                                                                                                           | Step 1.2  |
-| D-T5 | How should tests treat reflection, and should the backlog sentence "Use reflection for compiled API shape" change?                                         | Reflection is generally avoided but not categorically prohibited. Step 3.4 replaces it where a simpler alternative exists and keeps it with a stated reason otherwise. The backlog sentence now prefers compile-time checks and Roslyn. | Step 3.4  |
-| D-T6 | Is the cross-role equality theory of step 1.4 enough, or should an analyzer also enforce that configuration records hold collections only as `ValueArray`? | The theory now; the analyzer as a separate backlog item if the rule is broken again.                                                                                                                                                    | Step 1.4  |
-| D-T7 | When a cited test is renamed or merged, is a mapping row in appendix C enough, leaving historical plans unchanged?                                         | Yes. Plans record decisions as taken.                                                                                                                                                                                                   | Phase 1   |
-| D-T8 | Which execution rules without documentation, found in step 3.1, should be documented rather than have their tests deleted?                                 | Decided per rule from the matrix, with the developer; no blanket answer.                                                                                                                                                                | Step 3.1  |
+| ID    | Question                                                                                                                                                   | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Needed by |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| D-T1  | Should the framework in section 2 and the rules in section 4 become repository guidance in `test/README.md`, referenced from `AGENTS.md`?                  | Yes, after phase 1 has tried them on real tests, so the text reflects what worked.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Phase 4   |
+| D-T2  | Should `CsCheck` be added to the core and Experimental unit test projects?                                                                                 | Yes, after the step 0.2 spike.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Step 1.2  |
+| D-T3  | Should Stryker.NET be added as a local tool with scoped manual runs, without a CI gate at first?                                                           | Yes, provided step 0.1 shows it runs on Microsoft.Testing.Platform or the VSTest fallback.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Phase 1   |
+| D-T4  | Should vector contracts use a shared abstract generic test class in `TestSupport`, or only property tests per type?                                        | The abstract class with properties inside, as sketched in step 1.2. It keeps per-type reporting while writing each rule once.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Step 1.2  |
+| D-T5  | How should tests treat reflection, and should the backlog sentence "Use reflection for compiled API shape" change?                                         | Reflection is generally avoided but not categorically prohibited. Step 3.4 replaces it where a simpler alternative exists and keeps it with a stated reason otherwise. The backlog sentence now prefers compile-time checks and Roslyn.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Step 3.4  |
+| D-T6  | Is the cross-role equality theory of step 1.4 enough, or should an analyzer also enforce that configuration records hold collections only as `ValueArray`? | The theory now; the analyzer as a separate backlog item if the rule is broken again.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Step 1.4  |
+| D-T7  | When a cited test is renamed or merged, is a mapping row in appendix C enough, leaving historical plans unchanged?                                         | Yes. Plans record decisions as taken.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Phase 1   |
+| D-T8  | Which execution rules without documentation, found in step 3.1, should be documented rather than have their tests deleted?                                 | Decided per rule from the matrix, with the developer; no blanket answer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Step 3.1  |
+| D-T9  | How should operator settings behave outside their intended range?                                                                                          | Never throw for a setting value. Finite values run the ordinary formula, infinities follow IEEE, results clamp where the operator clamps, and `NaN` disables the setting's effect. Accepted 2026-12-04.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Step 2.2  |
+| D-T10 | Should `WeightedRouter.AtRate` be an exact `draw < rate` threshold?                                                                                        | Yes. The weighted sampler sums weights as given unless the sum overflows or is below `2^-969`, where a draw times it could become subnormal, so `[rate, 1 - rate]` is exact for `AtRate` and `AppliedAtRate`. Accepted 2026-12-04.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Step 2.3  |
+| D-T11 | Is the exception wrapping of concurrent batches part of the contract?                                                                                      | Yes. Concurrent batches follow TPL and throw an `AggregateException` with the item failures; sequential batches throw the original exception. Accepted 2026-12-04.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Step 3.1  |
+| D-T12 | Which setting values outside the intended range should still throw?                                                                                        | Three tiers. Intended values run as documented, unintended values with an arguable behaviour get that behaviour, and values for which no behaviour can be determined throw. Rank selection with pressure one is uniform over all ranks, and the nonuniform mutator returns the parent after its schedule. Accepted 2026-12-04.                                                                                                                                                                                                                                                                                                                                                                                                    | Step 2.2  |
+| D-T13 | Where do the shared real and integer vector bounds checks and blend arithmetic belong?                                                                     | With their owners, and both operator validation helper classes are removed. The search spaces reject `NaN` and inverted bounds at existing coordinates and offer that rule publicly as `AreValidBounds` and `ThrowIfInvalidBounds`. `BoundedRealVectorSearchSpace` adds `AreValidFiniteBounds` and `ThrowIfInvalidFiniteBounds` for operators that need finite bounds. Each pair shares one private rule, so exceptions are not needed for branching. The blend ends move to `BlendAlphaBetaCrossover` and the weighted average to `UniformArithmeticCrossover`. Range sampling in the random layer stays within finite bounds whose width overflows, and the blend crossover keeps one draw per coordinate. Accepted 2026-12-04. | Step 2.2  |
 
 ## 7. Expected outcome
 
@@ -1074,40 +1103,53 @@ routing precision case. The [algorithm trial](#trial-batch-2) records the Evolut
 [Appendix D](#appendix-d-execution-rule-matrix) covers all 48 fixtures. It individually cites 69 tests across
 run lifecycle, result lookup, batch, concurrency, Cycle, Pipeline and external termination,
 [92 across substitution and scope resolution](#individual-substitution-and-scope-resolution-tests),
-[16 across compatibility and typed resolution](#individual-compatibility-and-typed-resolution-tests), and
-[180 across observation and analysis](#individual-observation-and-analysis-tests). The other grouped fixtures
-still need a method-level pass. Exact TPL exception wrapping for concurrent batches is covered by a regression
-test and still needs a contract decision.
+[16 across compatibility and typed resolution](#individual-compatibility-and-typed-resolution-tests),
+[179 across observation and analysis](#individual-observation-and-analysis-tests),
+[54 across operator ownership, lifecycle and binding](#individual-operator-ownership-lifecycle-and-binding-tests),
+[54 across roles, topology and contracts](#individual-role-topology-and-contract-tests) and
+[74 across budgets and deferred resolution](#individual-budget-and-deferred-resolution-tests). Of the last 182, 13
+are also named in the rule tables.
+
+The method-level pass removed nine tests that repeated a surviving test or only exercised fixture code, renamed
+four whose names disagreed with their assertions, and added budget tests for a failing child, a budget placed before
+the analysis and the random number draws of the mutation rate's extremes. Two findings were rejected:
+`OperatorCountBudgetAlgorithmTests.OperatorBudget_KeepsAnalysisObservationsOnTheCountedOperator` tests a candidate
+budget rather than a duration budget and was strengthened instead, and the empty child list really is handled
+differently by `MultiOperator`, the routers and the combining terminators, which the documentation now states.
 
 The substitution suite verifies unchanged predicate exceptions and repeated application across separate calls.
 Problem binding verifies recovery after preflight rejects a declared child, and observation verifies that a failed
 evaluation publishes nothing and a later successful call is observed through the same executor.
-The branch-wide check for numeric partition comments and reflection justifications also remains open.
+Every theory over a numeric setting now states its partition, and every remaining reflection use in the tests states
+why metadata is needed. `LayerDependencyTests.MainAssembly_DoesNotReferenceExperimental` duplicated
+`AssemblyDependencyTests.Main_DoesNotReferenceExperimental` and was removed.
 Candidate-count budgets now exercise zero and negative limits before the selected crossover does any work.
 
 ## Appendix A: progress record
 
-| Step                                          | Date       | Cases before → after                                                                | Lines before → after                             | Targeted files                                                                | Mutation score before → after                                                                       |
-| --------------------------------------------- | ---------- | ----------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| baseline                                      | 2026-11-13 | 3,340                                                                               | 55,542                                           | —                                                                             | not measured                                                                                        |
-| phase 0 pilot                                 | 2026-11-13 | core 2,816 → 2,867, nothing deleted                                                 | +296                                             | `Vector.cs` and the four vector types                                         | `Vector.cs` 33/36 → 35/36                                                                           |
-| steps 1.1–1.2, vector types (prototype)       | 2026-11-13 | core 2,867 → 2,755                                                                  | core 40,156 → 39,269 (−887 against the baseline) | `Vector.cs` and the four vector types                                         | no kill lost; `Vector.cs` 35/36                                                                     |
-| boundary trial, `RandomCrossover.Bias`        | 2026-11-14 | core 2,755 → 2,761                                                                  | test file 102 → 110 (+8)                         | `RandomCrossover.cs`                                                          | old 3/4 → new 4/4; no kill lost                                                                     |
-| boundary trial, `RandomExtensions.NextBool`   | 2026-11-14 | core 2,761 → 2,767                                                                  | test file +6                                     | `RandomExtensions.cs`                                                         | `NextBool` old 1 → new 2; no kill lost                                                              |
-| trial batch 2, T1 boundaries                  | 2026-11-14 | core 2,767 → 2,882                                                                  | targeted test files 1,394 → 1,568 (+174)         | `RandomExtensions.cs`, `RealVector.cs`, `IntegerVector.cs`, `Permutation.cs`  | random old 12 → new 21; clamp 42 → 100; swap 7 → 19; no kill lost                                   |
-| trial batch 2, T2 mutator/G                   | 2026-11-14 | core 2,882 → 2,930                                                                  | BitSwap tests plus contracts 91 → 285 (+194)     | `BitSwapMutator.cs`                                                           | membership old 15 → new 15; 24/27 overall before and after; no kill lost                            |
-| trial batch 2, T2 crossover/G                 | 2026-11-14 | core 2,930 → 3,020                                                                  | +242                                             | encoding crossover role contracts                                             | additive; no deletion or mutation comparison                                                        |
-| trial batch 2, T2 creator/G                   | 2026-11-14 | core 3,020 → 3,042                                                                  | +161                                             | encoding creator role contracts                                               | additive; no deletion or mutation comparison                                                        |
-| trial batch 2, T2 selector/G                  | 2026-11-14 | core 3,042 → 3,098                                                                  | +195                                             | single-objective selector role contracts                                      | additive; no deletion or mutation comparison                                                        |
-| trial batch 2, T4 algorithms                  | 2026-11-14 | core 3,098 → 3,128                                                                  | +284                                             | GA, both ES modes, NSGA2, HillClimber; GA/base mutation scope                 | 35/48 overall; old 15, new 15, 2 old-only; retained both GA facts                                   |
-| trial batch 2, T3 functions                   | 2026-11-14 | core 3,128 → 3,234 (3,247 before deletion)                                          | affected tests/helpers 754 → 853 (+99)           | `Problems/TestFunctions/**`                                                   | old 329 → new 333; 0 old-only; post-deletion 383/399 → 389/399; no kill lost                        |
-| Bool-vector operator thresholds               | 2026-11-30 | 2 smoke cases → 15 boundary and default cases                                       | `BoolVectorOperatorTests.cs` 80 → 126            | `RandomBoolVectorCreator.cs`, `BitFlipMutator.cs`, `RandomExtensions.cs`      | 6 → 14 detected mutations, none lost                                                                |
-| Elite-count boundaries                        | 2026-11-30 | 7 facts → 18 theory rows                                                            | two test files 154 → 105                         | `BestSelector.cs`, `EliteSelector.cs`, `ElitismReplacer.cs`                   | 14 → 14 detected mutations, none lost                                                               |
-| Mate-selection attempt limit                  | 2026-11-30 | 1 case → 5 cases                                                                    | `SelectorCompositionTests.cs` 71 → 131           | `DistinctParentPairsSelector.cs`                                              | 11 → 25 detected mutations, none lost                                                               |
-| Polynomial mutation settings                  | 2026-11-30 | 3 facts → 6 cases                                                                   | `PolynomialMutatorTests.cs` 50 → 57              | `PolynomialMutator.cs`                                                        | 28 → 35 detected mutations, one from the retained fixed-coordinate fact                             |
-| Permutation validation and vector enumeration | 2026-11-30 | 14 old cases → 7 construction rows, with enumeration added to the existing contract | two test files 500 → 444                         | `Permutation.cs`, `Vector.cs`                                                 | All old construction mutations and reset coverage retained across the new table and vector contract |
-| Permutation search-space boundaries           | 2026-11-30 | 8 facts → 10 theory rows                                                            | `PermutationSearchSpaceTests.cs` 86 → 36         | `PermutationSearchSpace.cs`                                                   | The replacement rows caught the single mutation caught by the older facts                           |
-| Integer and real search-space bounds          | 2026-11-30 | 23 facts → 39 theory rows                                                           | two test files 386 → 154                         | `IntegerVectorSearchSpace.cs`, `BoundedRealVectorSearchSpace.cs`, `Vector.cs` | 31 → 39 detected mutations, none lost in the comparison                                             |
+| Step                                          | Date       | Cases before → after                                                                | Lines before → after                             | Targeted files                                                                                                                                                                                                         | Mutation score before → after                                                                                                                               |
+| --------------------------------------------- | ---------- | ----------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| baseline                                      | 2026-11-13 | 3,340                                                                               | 55,542                                           | —                                                                                                                                                                                                                      | not measured                                                                                                                                                |
+| phase 0 pilot                                 | 2026-11-13 | core 2,816 → 2,867, nothing deleted                                                 | +296                                             | `Vector.cs` and the four vector types                                                                                                                                                                                  | `Vector.cs` 33/36 → 35/36                                                                                                                                   |
+| steps 1.1–1.2, vector types (prototype)       | 2026-11-13 | core 2,867 → 2,755                                                                  | core 40,156 → 39,269 (−887 against the baseline) | `Vector.cs` and the four vector types                                                                                                                                                                                  | no kill lost; `Vector.cs` 35/36                                                                                                                             |
+| boundary trial, `RandomCrossover.Bias`        | 2026-11-14 | core 2,755 → 2,761                                                                  | test file 102 → 110 (+8)                         | `RandomCrossover.cs`                                                                                                                                                                                                   | old 3/4 → new 4/4; no kill lost                                                                                                                             |
+| boundary trial, `RandomExtensions.NextBool`   | 2026-11-14 | core 2,761 → 2,767                                                                  | test file +6                                     | `RandomExtensions.cs`                                                                                                                                                                                                  | `NextBool` old 1 → new 2; no kill lost                                                                                                                      |
+| trial batch 2, T1 boundaries                  | 2026-11-14 | core 2,767 → 2,882                                                                  | targeted test files 1,394 → 1,568 (+174)         | `RandomExtensions.cs`, `RealVector.cs`, `IntegerVector.cs`, `Permutation.cs`                                                                                                                                           | random old 12 → new 21; clamp 42 → 100; swap 7 → 19; no kill lost                                                                                           |
+| trial batch 2, T2 mutator/G                   | 2026-11-14 | core 2,882 → 2,930                                                                  | BitSwap tests plus contracts 91 → 285 (+194)     | `BitSwapMutator.cs`                                                                                                                                                                                                    | membership old 15 → new 15; 24/27 overall before and after; no kill lost                                                                                    |
+| trial batch 2, T2 crossover/G                 | 2026-11-14 | core 2,930 → 3,020                                                                  | +242                                             | encoding crossover role contracts                                                                                                                                                                                      | additive; no deletion or mutation comparison                                                                                                                |
+| trial batch 2, T2 creator/G                   | 2026-11-14 | core 3,020 → 3,042                                                                  | +161                                             | encoding creator role contracts                                                                                                                                                                                        | additive; no deletion or mutation comparison                                                                                                                |
+| trial batch 2, T2 selector/G                  | 2026-11-14 | core 3,042 → 3,098                                                                  | +195                                             | single-objective selector role contracts                                                                                                                                                                               | additive; no deletion or mutation comparison                                                                                                                |
+| trial batch 2, T4 algorithms                  | 2026-11-14 | core 3,098 → 3,128                                                                  | +284                                             | GA, both ES modes, NSGA2, HillClimber; GA/base mutation scope                                                                                                                                                          | 35/48 overall; old 15, new 15, 2 old-only; retained both GA facts                                                                                           |
+| trial batch 2, T3 functions                   | 2026-11-14 | core 3,128 → 3,234 (3,247 before deletion)                                          | affected tests/helpers 754 → 853 (+99)           | `Problems/TestFunctions/**`                                                                                                                                                                                            | old 329 → new 333; 0 old-only; post-deletion 383/399 → 389/399; no kill lost                                                                                |
+| Bool-vector operator thresholds               | 2026-11-30 | 2 smoke cases → 15 boundary and default cases                                       | `BoolVectorOperatorTests.cs` 80 → 126            | `RandomBoolVectorCreator.cs`, `BitFlipMutator.cs`, `RandomExtensions.cs`                                                                                                                                               | 6 → 14 detected mutations, none lost                                                                                                                        |
+| Elite-count boundaries                        | 2026-11-30 | 7 facts → 18 theory rows                                                            | two test files 154 → 105                         | `BestSelector.cs`, `EliteSelector.cs`, `ElitismReplacer.cs`                                                                                                                                                            | 14 → 14 detected mutations, none lost                                                                                                                       |
+| Mate-selection attempt limit                  | 2026-11-30 | 1 case → 5 cases                                                                    | `SelectorCompositionTests.cs` 71 → 131           | `DistinctParentPairsSelector.cs`                                                                                                                                                                                       | 11 → 25 detected mutations, none lost                                                                                                                       |
+| Polynomial mutation settings                  | 2026-11-30 | 3 facts → 6 cases                                                                   | `PolynomialMutatorTests.cs` 50 → 57              | `PolynomialMutator.cs`                                                                                                                                                                                                 | 28 → 35 detected mutations, one from the retained fixed-coordinate fact                                                                                     |
+| Permutation validation and vector enumeration | 2026-11-30 | 14 old cases → 7 construction rows, with enumeration added to the existing contract | two test files 500 → 444                         | `Permutation.cs`, `Vector.cs`                                                                                                                                                                                          | All old construction mutations and reset coverage retained across the new table and vector contract                                                         |
+| Permutation search-space boundaries           | 2026-11-30 | 8 facts → 10 theory rows                                                            | `PermutationSearchSpaceTests.cs` 86 → 36         | `PermutationSearchSpace.cs`                                                                                                                                                                                            | The replacement rows caught the single mutation caught by the older facts                                                                                   |
+| Integer and real search-space bounds          | 2026-11-30 | 23 facts → 39 theory rows                                                           | two test files 386 → 154                         | `IntegerVectorSearchSpace.cs`, `BoundedRealVectorSearchSpace.cs`, `Vector.cs`                                                                                                                                          | 31 → 39 detected mutations, none lost in the comparison                                                                                                     |
+| Migrated operator consolidation               | 2026-12-04 | core → 3,771 after merging the operator fixtures added by `main`                    | −176 test lines net                              | the migrated crossover, mutator and selector tests; `LinearRank` index fix                                                                                                                                             | No killed mutant lost; the added cases restored three that the merged tests had caught                                                                      |
+| Unusual setting values (D-T9 to D-T11)        | 2026-12-04 | core 3,771 → 3,888, skips 44 → 39                                                   | test sources 60,750 → 61,158 (+408)              | `RealVectorOperatorValidation.cs`, the blend, arithmetic and SBX crossovers, the BGA, nonuniform, Gaussian and polynomial mutators, `NPointCrossover.cs`, the tournament and rank selectors, `WeightedIndexSampler.cs` | 81.53 % on the 11 changed files (392 killed, 23 timeouts, 71 survived, 23 uncovered); no baseline run, survivors are mostly in untouched or equivalent code |
 
 ## Appendix B: reproducing the measurements
 
@@ -1135,9 +1177,14 @@ Test names cited in plans: write the method names from the listing above to a fi
 
 ## Appendix C: renamed and merged tests
 
-| Old test                           | New test or theory row                                                                                                                                      | Cited in           |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `OperatorOwnershipTests.PublicApi` | Named configuration, stateless domain result, optional resolution, successful `TryResolve` and consumer-defined operation cases in `OperatorOwnershipTests` | § 1.2 and step 3.2 |
+| Old test                                                                                 | New test or theory row                                                                                                                                      | Cited in           |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `OperatorOwnershipTests.PublicApi`                                                       | Named configuration, stateless domain result, optional resolution, successful `TryResolve` and consumer-defined operation cases in `OperatorOwnershipTests` | § 1.2 and step 3.2 |
+| `OperationBindingTests.CandidateMetricRejectionPrecedesPrivateDataConstruction`          | `OperationBindingTests.CandidateCounting_RejectsAnOperationWithoutCandidateWorkBeforeConstructingIt`                                                        | appendix D         |
+| `RoleResolutionTests.StatefulLeaf_ChildObservationKeepsStateAndCreatesItOnce`            | `RoleResolutionTests.StatefulLeaf_ChildScopeObservationBuildsItsOwnStateAndKeepsTheParents`                                                                 | appendix D         |
+| `RoleResolutionTests.StatefulLeaf_CreatesStateOnFirstBuildAndEachOwningStateKeepsItsOwn` | `RoleResolutionTests.StatefulLeaf_EachScopeBuildsItsOwnPrivateFields`                                                                                       | appendix D         |
+| `OperatorOwnershipTests.PreparationFailure_RejectsFurtherResolutionInTheSameScope`       | `OperatorOwnershipTests.ConstructionFailure_RejectsFurtherResolutionInTheSameScope`                                                                         | appendix D         |
+| `TopologyResolutionTests.StateCreationFailure_EndsTheScopeTreeAndDoesNotResolveChildren` | `TopologyResolutionTests.StateCreationFailure_EndsTheScopeTreeAndIsRetriedInANewScope`                                                                      | appendix D         |
 
 ## Appendix D: execution rule matrix
 
@@ -1199,7 +1246,7 @@ Test names cited in plans: write the method names from the listing above to a fi
 | Sequential execution completes inputs in order. Concurrent execution can overlap work up to its configured limit, including a limit of one. [Control concurrency](../docs/guide/execution/experiments.md#control-concurrency).                                                                                                                                                                                                       | `BatchExecutionTests` methods `Sequential_ProcessesInputsInOrder`, `Concurrent_DoesNotExceedMaximumConcurrency`, `Concurrent_RunsOperationsConcurrently`. `ExecutionConcurrencyTests.Factories_PreserveSchedulingKindAndLimit`.                                                                                        | Keep the distinction between the limit and its scheduling category and verify execution separately.         |
 | Each batch item has a fork keyed by its position. The batch keeps its result order across degrees of parallelism. Empty inputs produce empty results without invoking the operation. [Parallel work](../docs/guide/execution/randomness.md#parallel-work), [Developer guidelines § 4.15](../docs/contributing/developer-guidelines.md#§-4-15-keep-single-candidate-batching-explicit-and-deterministic).                             | `BatchExecutionTests` methods `Concurrent_PreservesOutputOrder`, `CountOverloads_UseTheForkForEachBatchPosition`, `StateCarryingOverloads_PreserveOutputOrder`, `StateCarryingCountOverloads_ApplyTheSameStateToEachFork`, `StateCarryingOverloads_UseTheForkForEachBatchPosition`, `EmptyInputs_ProduceEmptyOutputs`. | Compare each result with an explicit fork from the batch index and verify that empty inputs invoke nothing. |
 | The concurrent factory requires a positive limit. Single-candidate evaluators and single-solution problems default to sequential execution. [ExecutionConcurrency](../src/HeuristicLib/Execution/Concurrency/ExecutionConcurrency.cs), [SingleCandidateEvaluator](../src/HeuristicLib/Operators/Evaluators/BaseClasses/SingleCandidateEvaluator.cs), [SingleSolutionProblem](../src/HeuristicLib/Problems/SingleSolutionProblem.cs). | `ExecutionConcurrencyTests.Concurrent_RequiresPositiveMaximumConcurrency`. `ExecutionConcurrencyDefaultTests` methods `SingleCandidateEvaluator_DefaultsToSequentialExecution`, `SingleSolutionProblem_DefaultsToSequentialExecution`.                                                                                 | Keep invalid limits separate from the scheduling behavior and the callers’ defaults.                        |
-| Concurrent batch failures currently surface as an `AggregateException` from TPL. [BatchExecution](../src/HeuristicLib/Execution/Concurrency/BatchExecution.cs).                                                                                                                                                                                                                                                                      | `BatchExecutionTests.Parallel_FollowsTplExceptionBehavior`.                                                                                                                                                                                                                                                            | Keep the regression check. Whether exact exception wrapping is a supported library guarantee remains open.  |
+| Sequential batches throw the failing item's original exception and stop there. Concurrent batches follow TPL and throw an `AggregateException` with the item failures (D-T11). [BatchExecution](../src/HeuristicLib/Execution/Concurrency/BatchExecution.cs).                                                                                                                                                                        | `BatchExecutionTests.Parallel_WrapsItemFailuresInAnAggregateException`, `BatchExecutionTests.Sequential_ThrowsTheFirstFailureUnwrapped`.                                                                                                                                                                               | Covered. The contract is documented on `BatchExecution` and `ExecutionConcurrency`.                         |
 | Cache misses evaluate outside the shared store and publish results safely. [A concurrent cache wrapper](../docs/extend/writing-compositions.md#a-concurrent-cache-wrapper).                                                                                                                                                                                                                                                          | `CacheConcurrencyTests.ConcurrentCacheMissesEvaluateOutsideTheSharedStoreAndPublishSafely`.                                                                                                                                                                                                                            | Keep the rendezvous that requires simultaneous evaluations and the following cache hit.                     |
 
 ### Budget accounting and termination
@@ -1465,8 +1512,7 @@ The test names below are grouped by the rule their assertions exercise.
 #### Accounting and clocks
 
 - The selected operation boundary determines the work counted. Invocation counts include successful calls, timing includes failed calls and the recorded work can drive termination. Budget placement derives its targets from the held graph. [Contract](../docs/guide/execution/observability-and-analysis.md#count-time-and-observe-an-operator).
-  `Analyzers_DoNotChangeASeededRun`, `Counting_LeavesOutAFailedAttempt`,
-  `CountingAndObservationUnderARetry_SeeTheSuccessfulCalls`, `ACounter_ReachesASeparateTerminator`,
+  `Analyzers_DoNotChangeASeededRun`, `CountingAndObservationUnderARetry_SeeTheSuccessfulCalls`, `ACounter_ReachesASeparateTerminator`,
   `AnExternalOperation_IsCountedAndTraced`, `AnExternalOperation_IsCountedWithTheNewCounter`,
   `CountingAnAlgorithmBoundary_CountsStatesOrStartedCalls`, `OneCall_CountsAnOperatorAndTheReceiversBoundary`,
   `CountingAnInnerAlgorithmBoundary_SpansItsTurns`, `SourceCountingAndTiming_EqualTheirExplicitWrapperGraphs`,
@@ -1552,3 +1598,287 @@ The test names below are grouped by the rule their assertions exercise.
   `BestSoFarLatestOnly_KeepsTheLatestObservationAndItsCoordinates`,
   `BestSoFarEvaluations_DrivesATerminatorThroughBothPlacementPaths`,
   `IndependentRuns_KeepTheirOwnBestSoFarAndRetentionThroughBothPaths`.
+
+### Individual operator ownership, lifecycle and binding tests
+
+Covers `OperatorOwnershipTests`, `OperatorLifecycleTests`, `OperationBindingTests`, `OperatorInspectionTests` and
+`MixedOperatorResolutionTests`. A † marks a test that the rule tables above also cite.
+
+#### Names and resolution entry points
+
+- A named wrapper forwards its child's executor and remains a separate selectable configuration. [Contract](../docs/contributing/architecture/execution-resolution.md#substitution-and-ordering).
+  `NamedConfigurations_ResolveToTheChildExecutor`, `NamedConfiguration_HasItsOwnSelectableName`.
+
+- A stateless base's executor returns its domain method's result. `ResolveOptional` returns null for an absent operator, and a successful `TryResolve` returns the executor without a reason. [Contract](../docs/contributing/architecture/operator-implementation.md#inputs-and-executors), [ResolutionScope](../src/HeuristicLib/Execution/ResolutionScope.cs).
+  `StatelessEvaluation_ReturnsTheObjectiveVectorFromTheDomainMethod` †, `ResolveOptional_ReturnsNullForAnAbsentOperator`,
+  `TryResolve_InfersTheExecutorAndReturnsNoRejectionOnSuccess`.
+
+- A consumer-defined operation resolves through the generic topologies and names. A recommendation returns a fresh configuration on each call. [Contract](../docs/contributing/developer-guidelines.md#§-3-3-treat-consumer-provided-types-as-first-class).
+  `ConsumerDefinedOperation_ResolvesThroughAGenericTopologyAndName`,
+  `ConsumerDefinedOperation_RecommendationReturnsFreshConfigurations`.
+
+#### Executor identity across operations, views and scopes
+
+- A configuration has one construction hook, so its operations and compatible state views share one executor in a scope. Typed and untyped requests reach the same executor in either order. [Contract](../docs/contributing/architecture/execution-resolution.md#operation-parameterized-operators).
+  `DifferentOperationsAndCompatibleStateViews_ShareOneExecutor`, `TerminationViews_ShareTheExecutorBuiltFirst`,
+  `InterceptionViews_ResolveTheStateNamedByTheOperation`,
+  `WrappersForDifferentOperationsAndStateViews_ShareTheUnderlyingExecutor`,
+  `TypedAndUntypedResolutionShareTheExecutorOfTheirScopeInEitherOrder`.
+
+- A scope keys executors by configuration reference and problem reference. Equal configurations, child and sibling scopes, other roots and consumer-defined roles construct their own private state. [Contract](../docs/contributing/architecture/execution-resolution.md#results-and-construction).
+  `IndependentRoots_CreateIndependentExecutorState`, `ChildAndParentScopes_BuildIndependentPrivateState`,
+  `EqualConfigurations_UseIndependentExecutorsWithinOneScope`, `SiblingScopes_BuildIndependentPrivateState`,
+  `EachScope_ConstructsPrivateStateForAConsumerDefinedRole` †,
+  `DifferentCandidatesOnDifferentProblems_ConstructTheirOwnExecutors`.
+
+- An executor keeps the children it resolved. A composite uses the child executor its scope already holds, and a wrapper binds once per executor around it. [Contract](../docs/contributing/architecture/operator-implementation.md#wrapping-and-multi-operators).
+  `RebindingInAChildScope_KeepsTheEarlierExecutorsChild` †,
+  `CompositeResolvedInAChildScope_UsesTheScopesExistingChildExecutor` †,
+  `MixedChildrenUseTheSameAncestryAndWrappersInBothDirections`,
+  `InvocationWrappersBindOncePerExecutorAndRetainTheirOwnChildWrappers`.
+
+- Discarded child scopes and their executors can be collected while the root and the configuration stay alive. [Contract](../docs/contributing/architecture/execution-nodes.md#ownership).
+  `LiveRootAndSource_DoNotRetainDiscardedChildExecutors` †.
+
+#### Construction failures and executor checks
+
+- A failure in a construction hook ends the scope tree, and a new root can resolve again. A configuration that requests itself during its construction, through another operation or a configuration node, fails as recursive construction. [Contract](../docs/contributing/architecture/execution-resolution.md#adaptation-failures-and-lifetime), [ResolutionScope](../src/HeuristicLib/Execution/ResolutionScope.cs).
+  `ConstructionFailure_RejectsFurtherResolutionInTheSameScope`, `NewRoot_CanResolveAfterAnEarlierRootFailed`,
+  `RecursiveConstruction_IsRejectedWhenTheOperationChanges`,
+  `RecursiveConstruction_IsRejectedAcrossOperatorAndConfigurationNode`.
+
+- Resolution checks the built executor against the requested operation and rejects one that does not serve it. [Contract](../docs/contributing/architecture/execution-resolution.md#operation-parameterized-operators).
+  `AnOperationTheHooksExecutorDoesNotServe_IsRejected`.
+
+- A wrapper rejects a child it cannot serve before the child is constructed. [Contract](../docs/contributing/developer-guidelines.md#§-4-7-validate-complete-configurations-when-building).
+  `CandidateCounting_RejectsAnOperationWithoutCandidateWorkBeforeConstructingIt`.
+
+#### Invocation wrappers
+
+- Wrappers use ordinary `try`/`finally`. An entry failure skips the child and cleanup. A child failure, cancellation or aggregate failure propagates as the same instance from its original throw site after cleanup. Nested calls keep separate invocation data. [Contract](../docs/contributing/architecture/execution-resolution.md#operation-parameterized-operators), [Contract](../docs/contributing/architecture/execution-nodes.md#ownership).
+  `SuccessfulInvocation_RunsTheChildAndCleanupOnce`, `ChildFailure_PropagatesTheOriginalExceptionAndRunsCleanupOnce`,
+  `EntryFailure_InvokesNeitherTheChildNorCleanup`, `AggregateChildFailure_PropagatesWithoutFlattening`,
+  `NestedInvocations_KeepSeparateInvocationData`, `EveryOperationReportsFaultAndCleansUpOnce`.
+
+- Every operation's invocation returns the domain result and reports its candidate work: input count for evaluation, returned count for producing operations and none for termination and interception. Asking an operation without candidate work for it throws. [Contract](../docs/contributing/developer-guidelines.md#§-4-19-keep-role-execution-contracts-role-specific).
+  `EveryOperationPreservesItsDomainCallAndReportsDeclaredWork`,
+  `WrappedInterception_ReturnsTheExactStateAndReportsNoCandidateWork` †,
+  `OperationsWithoutCandidateWorkReportNoneAndThrowWhenAskedForIt`.
+
+- A wrapper can proceed several times, on another executor of the same operation or with another random number generator. Retry repeats with the same child and generator. [Contract](../docs/extend/writing-wrappers.md#wrap-every-operation), [Contract](../docs/guide/fundamentals/operator-composition.md#adaptable-parameters).
+  `EveryOperationRetriesItsNamedCallWithoutReconstructingTheChild`,
+  `EveryOperationSupportsAnInvocationWrapperThatInvokesItsChildTwice`,
+  `EveryOperationExposesTheCallsRandomAndProceedsWithAnotherRandom`,
+  `EveryOperationProceedsWithAnotherExecutorOfTheSameOperation`.
+
+#### Counting and timing
+
+- Counting updates after a successful call. Timing records in `finally` with the run's time provider, including failed and canceled calls. A timer failure while recording replaces the operation's failure, and a failure starting the timer skips the operation. [Contract](../docs/contributing/architecture/execution-resolution.md#inspection-and-budgets).
+  `Inspection_CountsAndTimesSuccessfulCallsOnTheSameExecutor`,
+  `Inspection_TimesFailedCallsAndLeavesTheInvocationCountAtZero`, `Inspection_CountsEachOperationsDeclaredCandidateWork`,
+  `Duration_AccumulatesElapsedTimeAcrossSuccessFailureAndCancellation`,
+  `TimestampFailure_PropagatesAndOnlyRunsTheChildIfEntrySucceeded`, `TimedMutator_PropagatesTheOperationOrTimerFailure`,
+  `TimedMutator_WhenStartingTheTimerFails_DoesNotCallTheOperationOrFinishTheTimer`.
+
+- Nested timers pass the same call to one child call, and each duration includes the wrappers inside it, also on failure. Wrapper order decides whether timing includes an observer. [Contract](../docs/extend/writing-wrappers.md#keep-ordering-explicit).
+  `NestedTimedMutators_ForwardTheSameInvocationDataAndInvokeTheChildMutatorOnce`,
+  `NestedTimedMutators_RecordEveryDurationWhenTheChildMutatorThrows`,
+  `Timing_IncludesTheObserverOnlyWhenItIsInsideTheTimedBoundary`.
+
+- Without sharing, a counter or duration resolves to one root result per run. New executors in child scopes add to it, and another run has its own. [Contract](../docs/guide/fundamentals/configurations.md#sharing-executors).
+  `CountingMutator_NewExecutorsShareOnlyTheCounterOfTheirRun`, `TimedMutator_NewExecutorsShareOnlyTheDurationOfTheirRun`.
+
+### Individual role, topology and contract tests
+
+Covers `OperatorTopologyTests`, `RoleContractArityTests`, `OperatorContractCompilationTests`, `BoundRoleResolutionTests`,
+`RoleResolutionTests`, `ExecutionSupportTests` and `TopologyResolutionTests`.
+
+#### Contract shape
+
+- The operator configuration contract names the operation, then the candidate, and has one construction hook generic in the run types. Each of the nine role executors names only its candidate or search state. [Contract](../docs/contributing/architecture/operator-implementation.md#arities), [Contract](../docs/contributing/developer-guidelines.md#§-4-4-expose-one-construction-hook).
+  `OperatorConfigurationContract_OmitsRunTypes`,
+  `EveryRole_SharesTheConfigurationContractAndDeclaresItsExecution`,
+  `TheSharedConsumingContractNamesOperationThenCandidateAndBuildsInOneHook`,
+  `ItsExecution_OmitsTheBoundSearchSpaceAndProblem`.
+
+- `TSearchState` is contravariant on the termination executor and invariant on the interception executor. [Contract](../docs/contributing/developer-guidelines.md#§-8-3-use-variance-only-when-substitution-is-meaningful).
+  `SearchStateAwareRoleContracts_DeclareExpectedSearchStateVariance`.
+
+- A generic type or method that names an operation lists it first. [Contract](../docs/contributing/developer-guidelines.md#§-8-7-keep-operator-parameter-groups-in-a-common-order).
+  `PublicOperationParametersComeFirstInTypesAndMethods`.
+
+- The algorithm contract has two forms: one names the candidate, the other also the search state it returns. [IAlgorithm](../src/HeuristicLib/Algorithms/IAlgorithm.cs).
+  `TheAlgorithmContract_NamesTheCandidateAndWhatItReturns`.
+
+- Configurations expose their child slots and retain collections as `ValueArray<T>`. Executors keep resolved children private. [Contract](../docs/contributing/developer-guidelines.md#§-4-11-expose-configuration-and-hide-execution-machinery), [Contract](../docs/contributing/developer-guidelines.md#§-5-4-choose-collection-types-by-ownership-and-meaning).
+  `OperatorConfigurations_RetainedChildOperatorsArePubliclyInspectable`,
+  `OperatorExecutions_DoNotPubliclyExposeChildMachinery`, `OperatorConfigurations_RetainCollectionsAsValueArray`.
+
+- The compiler accepts an operator only for its own operation and candidate, and a configuration of several operations implements one construction hook per candidate. [Contract](../docs/contributing/architecture/execution-resolution.md#operation-parameterized-operators).
+  `CandidateOperationAlgorithmAndSubstitutionBoundariesAreCheckedByTheCompiler`,
+  `TheCompilerAllowsOneConstructionHookPerCandidate`.
+
+#### Run-signature preflight
+
+- An operator accepts its declared search space and problem or narrower ones. Other runs fail before construction, and `TryResolve` reports them with a reason naming the declared type. Typed and untyped forms agree. [Contract](../docs/guide/fundamentals/invariants-and-validation.md#the-other-question-was-it-written-for-this-run-at-all), [Contract](../docs/contributing/architecture/execution-resolution.md#adaptation-failures-and-lifetime).
+  `ABoundOperator_ResolvesOverItsOwnSearchSpaceAndProblem`, `ABoundOperator_IsReportedOverAWiderProblem`,
+  `TheTypedForm_AgreesWithTheUntypedForm`, `BoundLeaf_IncompatibleProblemFailsBeforeCreatingState`.
+
+- An algorithm is checked against the requested search state and its bound problem before its hook runs. The reason names every held operator that does not fit. [Contract](../docs/contributing/architecture/execution-resolution.md#algorithms-and-consumer-defined-roles).
+  `AlgorithmBridge_IncompatibleSearchStateFailsBeforeCreatingState`,
+  `BoundAlgorithm_IncompatibleProblemFailsBeforeCreatingState`, `AlgorithmMismatch_NamesEveryOperatorThatDoesNotFit`.
+
+- `Supports` follows declared children. A child is asked about its owner's execution unless its parameter states another, and everything below that parameter uses the stated one. Unset optional slots, reference-list entries, settings and undeclared children are not asked. [Contract](../docs/extend/declaring-invariants.md#a-composition-answers-for-what-it-resolves).
+  `AnUnsetOptionalSlot_IsSupported`, `ADeclaredChild_IsAskedAboutTheExecutionOfItsOwner`,
+  `ACompositionWritesNoCodeToAnswerForItsChildren`, `ChildExecution_IsTheOwnersUnlessTheParameterStatesAnother`,
+  `AForwardedChild_IsAskedAboutTheExecutionItsParameterStates`, `AForwardReachesEverythingBelowIt`,
+  `AReferenceListEntry_IsNotAsked`, `APredefinedCandidateThatIsAConfiguration_IsNotAChild`,
+  `ASettingThatIsAConfiguration_IsNotAsked`, `AnUndeclaredChild_IsNotAsked`.
+
+- Validation reports a mismatch at the path of the declared child, against the execution its parameter states. A failed resolution names the failing child slot or the types the operator is written for. [Contract](../docs/guide/fundamentals/invariants-and-validation.md#what-the-walk-covers).
+  `Validation_ReportsAForwardedChildAgainstTheExecutionItsParameterStates`,
+  `Validation_DoesNotReportAForwardedChildThatSupportsItsExecution`, `AResolveFailingOnAChild_NamesTheChild`,
+  `AResolveFailingOnTheOperatorItself_NamesWhatItIsWrittenFor`.
+
+- A fixed-signature parent passes its declared problem type to its children. A child written for a narrower problem is rejected before construction, and a matching or wider child resolves. [Contract](../docs/contributing/architecture/execution-resolution.md#results-and-construction).
+  `AFixedSignatureParent_RejectsASubclassOnlyChildBeforeConstruction`,
+  `AFixedSignatureParent_ResolvesAndRunsWithAMatchingSubclassChild`,
+  `AFixedSignatureParent_ResolvesAChildWrittenForAWiderProblem`.
+
+#### Executor reuse and construction failures
+
+- A scope builds an executor once at every authoring arity. Compatible problem contracts and search states reuse it, and child scopes and new roots build their own. [Contract](../docs/contributing/architecture/execution-resolution.md#results-and-construction).
+  `StatefulLeaf_ChildScopeObservationBuildsItsOwnStateAndKeepsTheParents`,
+  `StatefulLeaf_EachScopeBuildsItsOwnPrivateFields`,
+  `StatefulLeaf_CompatibleProblemContractsShareTheExecutorOfTheirScope`,
+  `InputFreeTerminator_CompatibleSearchStatesShareTheCounterOfTheirScope`,
+  `AlgorithmBridge_BuildsOncePerScopeThroughTheRequestedRunTypes`.
+
+- A scope that has built a configuration rejects a request for incompatible run types instead of building a second executor. [Contract](../docs/contributing/architecture/execution-resolution.md#shared-configurations).
+  `ATwoStateAlgorithm_IsBuiltForOneOfItsStatesInAScope`.
+
+- A construction failure ends the scope tree, including its child scopes. A new root builds fresh private data. [Contract](../docs/contributing/architecture/execution-resolution.md#adaptation-failures-and-lifetime).
+  `StatefulLeaf_StateCreationFaultEndsTheScopeTreeAndIsRetriedInANewScope`,
+  `StateCreationFailure_EndsTheScopeTreeAndIsRetriedInANewScope`,
+  `ConstructionFailureIsRetriedInANewScopeWithFreshPrivateData`.
+
+#### Composite topology
+
+- A wrapping or multi operator resolves its children on every construction and keeps them. Rebinding in a child scope builds a new composite while the earlier one keeps its children. A composite uses the leaf its scope already built, and independent roots share nothing. [Contract](../docs/contributing/architecture/operator-implementation.md#wrapping-and-multi-operators).
+  `ConcreteComposite_RebindsItsChildWithoutResettingState`, `CompositeTargetWrapperWrapsTheOneExecutorOfItsScope`,
+  `DescendantObservation_RebindsChildrenAndPreservesBothStates`,
+  `CompositeInAChildScope_UsesTheLeafThatScopeAlreadyBuilt`,
+  `IndependentRoots_CreateIndependentCompositeAndChildState`.
+
+- A composite validates its configuration before it resolves children. [Contract](../docs/contributing/developer-guidelines.md#§-4-7-validate-complete-configurations-when-building).
+  `ConcreteComposite_ValidatesBeforeResolvingChildren`.
+
+- A multi operator keeps its child order, repeated references share one child executor, and an empty child list reaches its executor; routers reject one when built. [Contract](../docs/contributing/architecture/operator-implementation.md#wrapping-and-multi-operators), [MultiOperator](../src/HeuristicLib/Operators/Composition/MultiOperator.cs).
+  `MultiFactory_PreservesChildOrder`, `MultiFactory_RepeatedReferencesShareOneChildExecutor`,
+  `MultiFactory_PassesAnEmptyChildCollectionToItsConstructor`.
+
+### Individual budget and deferred resolution tests
+
+Covers `DeferredAlgorithmResolutionTests`, `SubstitutedBudgetTests`, `OperatorCountBudgetAlgorithmTests` and
+`MutatorSelectionTests`. A † marks a test that the rule tables above also cite.
+
+#### Deferred construction and sharing
+
+- Cycle resolves fresh children for each turn unless sharing applies. The sharing scope owns the executor, so a direct request there receives it, while equal but distinct configurations and other owners build their own. A shared executor keeps its children and graph. Each turn forks the random number generator by its index. [Contract](../docs/contributing/architecture/execution-resolution.md#deferred-construction), [Contract](../docs/guide/fundamentals/configurations.md#sharing-executors), [Contract](../docs/extend/writing-meta-algorithms.md#preserve-run-behavior).
+  `Cycle_RepeatedChildrenRespectSharingAcrossInvocations`, `Cycle_SharingBelongsToTheScopeAndUsesReferenceIdentity`,
+  `CycleSiblingsKeepSeparateChildrenWhenTheyAreShared`,
+  `Cycle_SharedActivationsUseTheScopesExecutorAndOtherActivationsTheirOwn`,
+  `Cycle_SharedExecutorsKeepTheirChildrenAndTheObservationOfTheirGraph`.
+
+- Sharing fails for a configuration that the scope is building or has already resolved. [Contract](../docs/contributing/developer-guidelines.md#§-4-3-resolve-declared-children-through-the-resolution-scope).
+  `Algorithm_SharingItselfWhileBuilding_IsAnError`, `Cycle_SharingAnAlgorithmTheScopeHasAlreadyBuilt_IsAnError`.
+
+- Pipeline stages and terminators keep private state per scope. A paused deferred stream keeps its executors and observation while another scope resolves an observed copy. A discarded executor releases its observer. [Contract](../docs/contributing/architecture/execution-resolution.md#deferred-construction), [Contract](../docs/contributing/architecture/execution-resolution.md#adaptation-failures-and-lifetime).
+  `Pipeline_StagesAreFreshAndDoNotPublishStateToTheirParent` †,
+  `PausedDeferredStream_KeepsItsObservationContextForLaterActivations` †, `Cycle_DiscardedExecutorReleasesItsObserver` †,
+  `StateTermination_EachScopeHasItsOwnLimitAndContextualChecks`.
+
+- Each budget construction owns its counter or duration. A paused budget keeps its usage, while a sibling scope, a nested budget or a direct run of the original algorithm counts separately. An algorithm duration budget measures each call of its executor separately. [Contract](../docs/contributing/architecture/execution-resolution.md#inspection-and-budgets).
+  `OperatorBudget_PrivateUsageSurvivesPauseButNotResolutionInASiblingScope`,
+  `Budget_CountsOnlyTheCallsOfTheAlgorithmItHolds`, `NestedCountAndDurationBudgets_KeepBothDeclarationsAcrossRebinding`,
+  `AlgorithmDuration_PausedInvocationKeepsItsOwnDurationAcrossRebinding`,
+  `OperatorBudget_RebindingKeepsClockBeforeTraceAndExcludesObservationDuration` †.
+
+#### Budget configurations and placement
+
+- A budget or counting shortcut equals the graph written by hand and keeps the receiver's type. Counters compare by reference, and copies keep the same counter. Time-based configurations declare only their data and compare by value. [Contract](../docs/guide/fundamentals/operator-composition.md#budgets-on-operator-work), [Contract](../docs/guide/fundamentals/configurations.md#the-configuration-graph).
+  `Budget_EqualsTheGraphWrittenByHand`, `Counting_EqualsTheGraphWrittenByHandAndKeepsTheReceiversType`,
+  `Counters_AreDifferentButCopiesKeepTheSameOne`, `ConcretelyTypedTarget_CanBeWrapped`,
+  `TimeBasedConfigurations_DeclareOnlyTheirDataAndCompareEqual`.
+
+- A placement adds the work of several operators to one budget. Each `Counting` or `Timing` places one wrapper, which counts calls or candidate work. [Contract](../docs/guide/fundamentals/operator-composition.md#budgets-on-operator-work).
+  `CombinedInvocationBudgetCountsMutationAndCrossoverOncePerCallAcrossIndependentRuns`,
+  `CombinedCandidateBudgetSumsWorkFromDifferentOperations`,
+  `CombinedDurationBudgetSumsMutationAndCrossoverWithConstructorParity`,
+  `GeneralDurationBudgetAndSingleSelection_StopAtTheirOwnMeasuredWork`.
+
+- A budget restarts each time it is built, such as in every Cycle turn, and a budget around the Cycle spans the turns. Budgets with distinct targets coexist in one scope, a shared operator receives each requester's budget wrapper, and a direct request for the original is not counted. [Contract](../docs/contributing/architecture/execution-resolution.md#inspection-and-budgets).
+  `BudgetAroundAInsideTheCycle_RestartsEachTurn`, `BudgetAroundTheCycle_CountsEveryCallBeneathIt`,
+  `BudgetsInsideAndAroundTheCycle_CountIndependently`, `TwoBudgetsWithDistinctTargets_ResolveInOneScopeInEitherOrder`,
+  `NestedBudgetsWithDistinctTargets_EachStopAtTheirOwnCount`, `SharedOperator_StillReceivesEachRequestersBudget`,
+  `Budget_DoesNotReachADirectRequestForTheOriginalAlgorithm`.
+
+- A sharing entry follows a budget's substitution. A target inside a shared cache gives its caller a private copy, and a budget around the sharing node reaches inside. [Contract](../docs/guide/fundamentals/configurations.md#sharing-executors).
+  `BudgetInsideASharedCache_GivesItsCallerAPrivateCopy`,
+  `BudgetAroundTheSharingNode_ReachesInsideTheSharedCache`.
+
+- Counting one operation of a multi-operation configuration keeps one executor, including across shared turns. [Contract](../docs/contributing/architecture/execution-resolution.md#operation-parameterized-operators).
+  `MultiOperationOperator_KeepsOneExecutorWhenOneOperationIsCounted`,
+  `MultiOperationOperator_KeepsOneExecutorAcrossTurnsUnderSharing`.
+
+- A counter or duration outside a budget is one result per run. It spans fresh executors, is readable before the run and after a failure, and copied configurations count separately in their runs. [Contract](../docs/guide/fundamentals/configurations.md#sharing-executors), [Contract](../docs/contributing/architecture/execution-nodes.md#ownership).
+  `Counter_SpansTheRunAcrossFreshExecutors`, `Counter_IsPerRun`, `Counter_StaysReadableAfterAFailedRun`,
+  `Counter_CopiedConfigurationsCountSeparatelyInTheirRuns`, `ReadingABudgetsCounterBeforeTheRun_LeavesTheBudgetWorking`,
+  `DurationAccountingAndTheTerminator_UseOneExactlyMeasuredResultPerRun`.
+
+- Counting and invocation budgets count successful calls, and a duration budget times failed calls. A candidate budget counts candidate work and fails when built for an operation without any. [Contract](../docs/guide/fundamentals/operator-composition.md#budgets-on-operator-work).
+  `Counting_DoesNotCountFailedAttempts`, `InvocationBudgetOnAFailingChild_CountsOnlySuccessfulCalls`,
+  `DurationBudgetOnAFailingChild_TimesTheFailedCall`, `CandidateBudget_CountsCandidateWork`,
+  `CandidateCounting_OfAnOperationWithoutCandidateWork_FailsWhenBuilt`.
+
+- Targets after a budget are named from the current configuration. A reference the budget's copy still holds matches, and a wrapper whose child an earlier call changed is an error naming the routes. [Contract](../docs/guide/fundamentals/configurations.md#what-substitute-guarantees).
+  `Counting_AfterABudget_FindsAHookThatIsStillInTheCopy`,
+  `Counting_OfAWrapperWhoseChildAnEarlierCallChanged_IsAnErrorAndTheRoutesWork`.
+
+- Counting and budgets that do not stop leave a seeded run unchanged, including an adaptive mutator. [Contract](../docs/guide/fundamentals/operator-composition.md#budgets-on-operator-work).
+  `CountingAndBudgets_DoNotChangeASeededRun`, `AdaptiveMutator_KeepsItsStrengthControlThroughCounting`.
+
+- A budget placed after the analysis times the operator but not the observer, one placed before it includes the observer's time, and the analysis still observes every call. [Contract](../docs/guide/fundamentals/operator-composition.md#budgets-on-operator-work).
+  `ADurationBudget_WrapsTheOperatorRatherThanTheAnalyzerObservingIt` †,
+  `ADurationBudget_DoesNotHideTheOperatorFromAnAnalyzer` †, `OperatorBudget_KeepsAnalysisObservationsOnTheCountedOperator`,
+  `ADurationBudgetAppliedBeforeTheAnalysis_IncludesTheObserversTime`.
+
+#### Budget stopping and terminators
+
+- A budget is checked after each yielded state and stops after the state that reaches or crosses its limit. A nonpositive limit stops after the first state, and an inner algorithm can complete first. [Contract](../docs/guide/fundamentals/operator-composition.md#budgets-on-operator-work).
+  `Budget_StopsAtTheFirstStateAfterItsLimit` †, `EvaluatorBudget_YieldsThroughTheStateReachingTheLimit`,
+  `DurationBudget_YieldsThroughTheStateReachingTheLimit`,
+  `WithMaxAlgorithmDuration_CompletesNormally_WhenInnerAlgorithmCompletesFirst`, `CreatorBudget_StopsAtTheInitialState`,
+  `CrossoverBudget_StopsAtTheStateReachingTheLimit`, `MutatorBudget_StopsAtTheStateReachingTheLimit`,
+  `RunStreaming_WithNonpositiveBudget_StopsAfterFirstState`.
+
+- A count or duration terminator reads the run result of the node it holds, wherever that node is placed. It stops at the maximum, and a nonpositive maximum is terminal at once. [Contract](../docs/guide/execution/observability-and-analysis.md#share-accounting-with-a-terminator), [AfterOperatorCountTerminator](../src/HeuristicLib/Operators/Terminators/AfterOperatorCountTerminator.cs).
+  `AfterOperatorCountTerminator_CanUseSharedCounterAcrossObservedOperators`,
+  `AfterOperatorCountTerminator_IsImmediatelyTerminal_WhenMaximumCountIsNotPositive`,
+  `AfterOperatorDurationTerminator_IsTerminalAtMaximumDuration`,
+  `AfterOperatorDurationTerminator_IsImmediatelyTerminal_WhenMaximumDurationIsNotPositive`.
+
+#### Mutation selection and routing
+
+- Type selection reaches the mutators of a composite and of the algorithms a Cycle holds. Children are selected before the composite. [Contract](../docs/guide/fundamentals/configurations.md#select-by-type-or-predicate).
+  `RoleSelection_CountsTheConfiguredCompositeAndEachOfItsChildren`,
+  `RoleSelection_ReachesTheMutatorsOfTheAlgorithmsACycleHolds`.
+
+- An algorithm routes each offspring to its mutator at the mutation rate, with the same results as `AppliedAtRate` under one seed. Only the configured mutator is a source, observers count only routed offspring, nonmutating rates never call it, and neither extreme draws a random number. [Contract](../docs/contributing/architecture/operator-implementation.md#wrapping-and-multi-operators).
+  `MutationRate_MatchesExplicitAppliedAtRate_WithTheSameSeed`,
+  `MutationRate_OnlyOffersConfiguredSources_AndCountersSeeOnlyRoutedCandidates`,
+  `NonMutatingRates_DoNotObserveTheConfiguredSource_EvenWhenItIsTheSharedNoChangeMutator`,
+  `MutationRate_DrawsFromTheRandomNumberGeneratorOnlyBetweenItsExtremes`.
+
+- A paused algorithm keeps its executors while another scope resolves an observed copy. [Contract](../docs/contributing/architecture/operator-implementation.md#wrapping-and-multi-operators).
+  `PausedAlgorithm_KeepsItsMutator_WhenAnotherContextAddsASourceObserver`.

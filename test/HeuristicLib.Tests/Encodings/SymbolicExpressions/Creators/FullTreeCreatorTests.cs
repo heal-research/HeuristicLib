@@ -61,6 +61,7 @@ public sealed class FullTreeCreatorTests
         random.NextDouble().ShouldBe(nextDraw);
     }
 
+    // Rejected class: zero and below. One is the smallest valid depth.
     [Theory]
     [InlineData(-1)]
     [InlineData(0)]
@@ -115,6 +116,7 @@ public sealed class FullTreeCreatorTests
         error.ParamName.ShouldBe("maximumLength");
     }
 
+    // Each budget is invalid below one and above the search space limit: -1, 0 and one past the limit.
     [Theory]
     [InlineData(-1, 4, "maximumLength")]
     [InlineData(0, 4, "maximumLength")]

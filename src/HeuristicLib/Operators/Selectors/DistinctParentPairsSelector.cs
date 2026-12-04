@@ -22,6 +22,8 @@ public record DistinctParentPairsSelector<TCandidate>
         MaxAttempts = maxAttempts;
     }
 
+    /// <summary>The number of child selections tried before equal-vector pairs are accepted.</summary>
+    /// <remarks>Zero or less makes one selection without a retry, like one.</remarks>
     public int MaxAttempts { get; init; }
 
     public static Parameter<DistinctParentPairsSelector<TCandidate>, int> MaxAttemptsParameter { get; } =
@@ -34,10 +36,8 @@ public record DistinctParentPairsSelector<TCandidate>
     protected override IExecutor CreateExecutor<TRunSearchSpace, TRunProblem, TRunSearchState>(
         ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)
     {
-        if (MaxAttempts <= 0)
-            throw new InvalidOperationException("MaxAttempts must be positive.");
         var childSelector = scope.Resolve(ChildOperator);
-        return new Executor(childSelector, MaxAttempts);
+        return new Executor(childSelector, Math.Max(MaxAttempts, 1));
     }
 
     private sealed class Executor(ISelectionExecutor<TCandidate> childSelector, int maxAttempts)

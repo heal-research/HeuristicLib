@@ -52,12 +52,12 @@ public class BoolVectorOperatorTests
         var searchSpace = new BoolVectorSearchSpace(2);
         var probability = setProbability ?? 0.5;
         double[] draws = [Math.BitDecrement(probability), probability];
-        var creator = setProbability is { } configuredProbability
+        var creator = setProbability is double configuredProbability
             ? new RandomBoolVectorCreator { SetProbability = configuredProbability }
             : new RandomBoolVectorCreator();
 
         var configured = creator.CreateCandidate(new SequenceRandomNumberGenerator(draws), searchSpace);
-        var direct = setProbability is { } directProbability
+        var direct = setProbability is double directProbability
             ? RandomBoolVectorCreator.Create(new SequenceRandomNumberGenerator(draws), searchSpace.Length, directProbability)
             : RandomBoolVectorCreator.Create(new SequenceRandomNumberGenerator(draws), searchSpace);
 

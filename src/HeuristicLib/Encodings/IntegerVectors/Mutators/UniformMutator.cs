@@ -43,7 +43,7 @@ public record UniformMutator
         if (!Vector.AreBroadcastableTo(candidate.Count, minimum, maximum))
             throw new ArgumentException("Minimum and maximum must each have length 1 or match the candidate length.");
 
-        IntegerVectorOperatorValidation.Bounds(candidate.Count, minimum, maximum);
+        IntegerVectorSearchSpace.ThrowIfInvalidBounds(candidate.Count, minimum, maximum);
         var result = candidate.ToArray();
         foreach (var index in random.NextPositions(positions, candidate.Count))
         {

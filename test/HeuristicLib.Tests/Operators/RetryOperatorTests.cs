@@ -73,6 +73,7 @@ public sealed class RetryOperatorTests
         scope.Results.Result(calls).CurrentCount.ShouldBe(0);
     }
 
+    // Rejected class: zero and below. One is the smallest valid limit.
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

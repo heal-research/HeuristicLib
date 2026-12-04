@@ -29,6 +29,7 @@ public class StagnationTerminatorTests
         executor.IsTerminalState(CreateState(2), RandomNumberGenerator.Create(0)).ShouldBeTrue();
     }
 
+    // Nonpositive class: zero and a negative threshold. The facts above cover positive thresholds.
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

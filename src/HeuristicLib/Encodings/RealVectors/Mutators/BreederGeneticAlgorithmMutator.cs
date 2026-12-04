@@ -26,8 +26,12 @@ public record BreederGeneticAlgorithmMutator : SingleCandidateMutator<RealVector
     public CountOrFraction? Positions { get; init; }
 
     /// <summary>
-    /// A finite, nonnegative multiplier on each coordinate's search interval.
+    /// A multiplier on each coordinate's search interval.
     /// </summary>
+    /// <remarks>
+    /// A negative factor mirrors the step, whose sign is random anyway. An infinite factor moves a position with a
+    /// nonzero delta to a bound. Zero and <c>NaN</c> return the candidate without drawing.
+    /// </remarks>
     public double SearchIntervalFactor { get; init; } = 0.1;
 
     public static Parameter<BreederGeneticAlgorithmMutator, CountOrFraction?> PositionsParameter { get; } =
@@ -48,14 +52,6 @@ public record BreederGeneticAlgorithmMutator : SingleCandidateMutator<RealVector
         _ => null
     };
 
-    protected override IMutationExecutor<RealVector> CreateExecutor<TRunSearchState>(
-        ResolutionScope<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, TRunSearchState> scope)
-    {
-        if (!double.IsFinite(SearchIntervalFactor) || SearchIntervalFactor < 0)
-            throw new InvalidOperationException("SearchIntervalFactor must be finite and nonnegative.");
-        return base.CreateExecutor(scope);
-    }
-
     public override RealVector MutateCandidate(RealVector parent, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) =>
         Mutate(parent, random, searchSpace, Positions, SearchIntervalFactor);
 
@@ -68,11 +64,10 @@ public record BreederGeneticAlgorithmMutator : SingleCandidateMutator<RealVector
     public static RealVector Mutate(RealVector candidate, IRandomNumberGenerator random, RealVector minimum, RealVector maximum,
         CountOrFraction? positions = null, double searchIntervalFactor = 0.1)
     {
-        RealVectorOperatorValidation.Nonnegative(searchIntervalFactor, nameof(searchIntervalFactor));
         var length = candidate.Count;
-        RealVectorOperatorValidation.FiniteBounds(length, minimum, maximum);
+        BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(length, minimum, maximum);
         var selectedPositions = random.NextPositions(positions ?? CountOrFraction.FromFraction(1.0 / length), length);
-        if (length == 0 || searchIntervalFactor == 0)
+        if (length == 0 || searchIntervalFactor == 0 || double.IsNaN(searchIntervalFactor))
             return candidate;
 
         var result = candidate.ToArray();
@@ -94,17 +89,18 @@ public record BreederGeneticAlgorithmMutator : SingleCandidateMutator<RealVector
             if (delta == 0 || range == 0)
                 continue;
 
-            var step = (searchIntervalFactor * delta) * range;
             var value = candidate[index];
-            if (double.IsFinite(step))
+            if (double.IsFinite(range))
             {
+                // A step that overflows is at least the width, so it reaches the bound on its side.
+                var step = (searchIntervalFactor * delta) * range;
                 result[index] = Math.Clamp(value + sign * step, lower, upper);
             }
             else
             {
-                // Work in half units when the width or displacement can overflow before adding it.
-                var halfRange = double.IsFinite(range) ? range * 0.5 : upper * 0.5 - lower * 0.5;
-                var halfStep = (searchIntervalFactor * delta) * halfRange;
+                // Finite bounds whose width overflows: work in half units, where the width is finite and halving the
+                // large bounds is exact.
+                var halfStep = (searchIntervalFactor * delta) * (upper * 0.5 - lower * 0.5);
                 result[index] = 2 * Math.Clamp(value * 0.5 + sign * halfStep, lower * 0.5, upper * 0.5);
             }
         }

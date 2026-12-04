@@ -30,6 +30,7 @@ public sealed class ProbabilisticTreeCreatorTests
         space.Contains(expression).ShouldBeTrue();
     }
 
+    // Invalid sampled lengths: negative, zero and one above the maximum length of 7.
     [Theory]
     [InlineData(-1)]
     [InlineData(0)]
@@ -145,6 +146,7 @@ public sealed class ProbabilisticTreeCreatorTests
         space.Contains(expression).ShouldBeTrue();
     }
 
+    // Each budget is invalid below one and above the search space limit: -1, 0 and one past the limit.
     [Theory]
     [InlineData(-1, 3, "maximumLength")]
     [InlineData(0, 3, "maximumLength")]

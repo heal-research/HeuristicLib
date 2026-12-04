@@ -2,6 +2,7 @@ namespace HEAL.HeuristicLib.Tests.ExecutionModel;
 
 public class ExecutionConcurrencyTests
 {
+    // Limit classes: the default, the smallest valid limit, an interior limit and int.MaxValue, which means unbounded.
     [Theory]
     [InlineData(ExecutionConcurrencyKind.Sequential, null, 1)]
     [InlineData(ExecutionConcurrencyKind.Concurrent, null, int.MaxValue)]
@@ -13,7 +14,7 @@ public class ExecutionConcurrencyTests
         var concurrency = kind switch
         {
             ExecutionConcurrencyKind.Sequential => ExecutionConcurrency.Sequential(),
-            ExecutionConcurrencyKind.Concurrent when configuredLimit is { } limit => ExecutionConcurrency.Concurrent(limit),
+            ExecutionConcurrencyKind.Concurrent when configuredLimit is int limit => ExecutionConcurrency.Concurrent(limit),
             ExecutionConcurrencyKind.Concurrent => ExecutionConcurrency.Concurrent(),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
@@ -22,6 +23,7 @@ public class ExecutionConcurrencyTests
         concurrency.MaximumConcurrency.ShouldBe(expectedLimit);
     }
 
+    // Rejected class: zero and below. One is the smallest valid limit.
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

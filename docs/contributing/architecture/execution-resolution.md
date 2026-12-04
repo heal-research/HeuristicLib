@@ -16,6 +16,8 @@ For each operator or algorithm resolution:
 2. Build an executor through the configuration's `CreateExecutor`, resolving contextual children through the supplied scope, unless the owning scope already holds an executor for the configuration and problem references.
 3. Check that the executor implements the requested executor interface and return it.
 
+`ResolveOptional` returns null for an absent configuration and builds nothing. For a present one it resolves as `Resolve` does.
+
 A scope keeps one execution node per configuration/problem reference pair for algorithms and operators, and per configuration reference for configurations whose execution node needs no problem, such as counters and adaptations, so every request in it returns the same execution node. A child scope builds its own execution node unless an ancestor shares the configuration. A context-free stateless configuration, such as a creator, crossover, mutator or refiner derived from its candidate-only stateless base, can serve as its own immutable executor, because the executor reads nothing from the scope. A stateless selector or replacer reads the objective of the bound problem, so it builds an executor that holds the problem.
 
 ### Shared configurations
@@ -31,6 +33,8 @@ A scope selects sharing by configuration reference and holds each execution node
 ### Operation-parameterized operators
 
 An `IOperator<TOperation, TCandidate>` inherits one construction hook from `IOperator<TCandidate>`, for the run types. The hook names no operation, so a multi-operation configuration can only implement it once, and it shares its executor and private fields across those operation views within the scope. Resolution checks the built executor through the requested operation's `IsExecutor`.
+
+`Interception<TSearchState>` names its own search state, and the typed `Resolve` of an interception operator uses that state instead of the view's. Views of one scope with different search states therefore resolve the same executor.
 
 Operators, algorithms and consumer defined roles use the same run results and configuration reference construction guard. Every operation resolves through the generic path.
 
@@ -84,7 +88,7 @@ Executors live with their owning scopes and results with the root scope tree. De
 
 Predefined observation, counting and timing live in `HEAL.HeuristicLib.Inspection`. Counting updates after a successful call. Timing records duration in `finally`, including failed calls. `Counted` and `Timed` wrap the invocation directly rather than allocating an observation for every call. [Observation boundaries](/contributing/architecture/analyzers#observation-boundaries) states what inspection must preserve.
 
-Operator budgets remain configurations. A budget holds its algorithm with the `Counted` or `Timed` wrappers already in place, and the `Counter` or `Duration` node they add to. [Budgets on operator work](/guide/fundamentals/operator-composition#budgets-on-operator-work) shows the extensions that build one, including the placement form, whose delegate runs during the call and is not stored. Each construction shares the node in its own scope, so it restarts with the budget, and only calls through the wrappers inside the budget's algorithm contribute. Directly resolving the original algorithm builds its own executors, which the budget does not count.
+Operator budgets remain configurations. A budget holds its algorithm with the `Counted` or `Timed` wrappers already in place, and the `Counter` or `Duration` node they add to. [Budgets on operator work](/guide/fundamentals/operator-composition#budgets-on-operator-work) shows the extensions that build one, including the placement form, whose delegate runs during the call and is not stored. Each construction shares the node in its own scope, so it restarts with the budget, and only calls through the wrappers inside the budget's algorithm contribute. Directly resolving the original algorithm builds its own executors, which the budget does not count. `AlgorithmDurationBudgetAlgorithm` measures each call of its executor separately: a paused stream keeps the time it has used while other calls run, and every new call starts at zero.
 
 `LimitEvaluator` accounting is private to its executor. Sharing the limited evaluator lets several uses draw from one allowance. Atomic accumulation does not turn separate checking, evaluation and accounting into a strict concurrent budget. Such reservation semantics remain outside this contract.
 

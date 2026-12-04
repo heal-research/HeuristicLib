@@ -54,8 +54,10 @@ public sealed class SymbolicExpressionTests
         }
     }
 
-    private static INamedTypeSymbol Contract(Type type) =>
-        Main.Value.GetTypeByMetadataName(type.FullName!).ShouldNotBeNull();
+    private static INamedTypeSymbol Contract(Type type)
+    {
+        return Main.Value.GetTypeByMetadataName(type.FullName!).ShouldNotBeNull();
+    }
 
     [Fact]
     public void OperationNodes_RejectSymbolsWithDifferentArities()

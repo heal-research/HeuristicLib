@@ -22,7 +22,7 @@ public sealed class RoleResolutionTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
-    public void StatefulLeaf_ChildObservationKeepsStateAndCreatesItOnce(int arity)
+    public void StatefulLeaf_ChildScopeObservationBuildsItsOwnStateAndKeepsTheParents(int arity)
     {
         var preparations = 0;
         var source = CreateMutator(arity, () => preparations++);
@@ -59,35 +59,16 @@ public sealed class RoleResolutionTests
         var parent = ResolutionScope.Create();
         var child = parent.CreateChildScope();
         var local = child.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(source, Problem);
+        preparations.ShouldBe(1);
         Next(local).ShouldBe(1);
         var ancestor = parent.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(source, Problem);
+        ancestor.ShouldNotBeSameAs(local);
         Next(ancestor).ShouldBe(1);
 
         Next(child.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(source, Problem)).ShouldBe(2);
         Next(parent.CreateChildScope().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(source, Problem)).ShouldBe(1);
-        preparations.ShouldBe(3);
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void StatefulLeaf_CreatesStateOnFirstBuildAndEachOwningStateKeepsItsOwn(int arity)
-    {
-        var preparations = 0;
-        var source = CreateMutator(arity, () => preparations++);
-        var root = ResolutionScope.Create();
-        var first = root.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(source, Problem);
-        preparations.ShouldBe(1);
-
-        var second = root.CreateChildScope().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(source, Problem);
-        first.ShouldNotBeSameAs(second);
-        Next(first).ShouldBe(1);
-        Next(second).ShouldBe(1);
-        preparations.ShouldBe(2);
-
         Next(ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(source, Problem)).ShouldBe(1);
-        preparations.ShouldBe(3);
+        preparations.ShouldBe(4);
     }
 
     [Theory]

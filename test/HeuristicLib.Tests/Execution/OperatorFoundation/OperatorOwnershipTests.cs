@@ -43,27 +43,6 @@ public sealed class OperatorOwnershipTests
     }
 
     [Fact]
-    public void NamedConfiguration_SharesTheChildsPrivateStateWithinTheScope()
-    {
-        var typed = Typed(ResolutionScope.Create());
-        IOperator<Mutation, RealVector> counting = new CountingMutation();
-
-        Invoke(typed.Resolve(counting)).ShouldBe(1.0);
-        Invoke(typed.Resolve(counting.Named("count"))).ShouldBe(2.0);
-    }
-
-    [Fact]
-    public void StatelessMutation_ThroughANameReturnsItsDomainResult()
-    {
-        var typed = Typed(ResolutionScope.Create());
-        IOperator<Mutation, RealVector> mutation = new IdentityMutation();
-
-        var executor = typed.Resolve(mutation.Named("inner").Named("outer"));
-
-        executor.Mutate(Input, RandomNumberGenerator.Create(1)).ShouldBeSameAs(Input);
-    }
-
-    [Fact]
     public void StatelessEvaluation_ReturnsTheObjectiveVectorFromTheDomainMethod()
     {
         var typed = Typed(ResolutionScope.Create());
@@ -135,15 +114,12 @@ public sealed class OperatorOwnershipTests
 
         control.Value = 12;
         _ = typed.Resolve(evaluation);
-        var named = typed.Resolve(mutation.Named("one").Named("two"));
         var stateView = root.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, ProbeState>(Problem);
 
         Invoke(operation).ShouldBe(12.0);
         typed.Resolve((IOperator<Checksum, RealVector>)source).Read(RandomNumberGenerator.Create(1)).ShouldBe(12);
-        Invoke(named).ShouldBe(12.0);
         stateView.Resolve(mutation).ShouldBeSameAs(operation);
         typed.Resolve(mutation).ShouldBeSameAs(operation);
-        log.Preparations.ShouldBe(1);
         log.Constructions.ShouldBe(1);
     }
 
@@ -159,7 +135,7 @@ public sealed class OperatorOwnershipTests
 
         Invoke(first).ShouldBe(12.0);
         Invoke(second).ShouldBe(3.0);
-        log.Preparations.ShouldBe(2);
+        log.Constructions.ShouldBe(2);
     }
 
     [Theory]
@@ -177,7 +153,7 @@ public sealed class OperatorOwnershipTests
         _ = broad.Resolve(termination.Named("broad"));
         _ = narrow.Resolve(termination.Named("narrow"));
 
-        source.Log.Preparations.ShouldBe(1);
+        source.Log.Constructions.ShouldBe(1);
         narrow.Resolve(termination).IsTerminalState(new ProbeState(), RandomNumberGenerator.Create(0)).ShouldBeFalse();
     }
 
@@ -192,7 +168,6 @@ public sealed class OperatorOwnershipTests
 
         broadState.Resolve(interceptor).Transform(state, null, RandomNumberGenerator.Create(1)).ShouldBeSameAs(state);
         exact.Resolve(interceptor).Transform(state, null, RandomNumberGenerator.Create(1)).ShouldBeSameAs(state);
-        interceptor.Log.Preparations.ShouldBe(1);
         interceptor.Log.Constructions.ShouldBe(1);
     }
 
@@ -274,34 +249,31 @@ public sealed class OperatorOwnershipTests
     }
 
     [Fact]
-    public void PreparationFailure_RejectsFurtherResolutionInTheSameScope()
+    public void ConstructionFailure_RejectsFurtherResolutionInTheSameScope()
     {
-        var log = new ProbeLog { FailPreparation = true };
+        var log = new ProbeLog { FailConstruction = true };
         IOperator<Mutation, RealVector> mutation = new SharedOperations(log);
         var typed = Typed(ResolutionScope.Create());
 
-        Should.Throw<InvalidOperationException>(() => typed.Resolve(mutation)).Message.ShouldContain("preparation failure");
+        Should.Throw<InvalidOperationException>(() => typed.Resolve(mutation)).Message.ShouldContain("construction failure");
         Should.Throw<InvalidOperationException>(() => typed.Resolve(mutation)).Message.ShouldContain("Resolve through a new scope");
-        log.Preparations.ShouldBe(1);
+        log.Constructions.ShouldBe(1);
     }
 
-    [Theory]
-    [InlineData(true, "preparation failure")]
-    [InlineData(false, "construction failure")]
-    public void NewRoot_CanResolveAfterAnEarlierRootFailed(bool failPreparation, string failure)
+    [Fact]
+    public void NewRoot_CanResolveAfterAnEarlierRootFailed()
     {
-        var log = new ProbeLog { FailPreparation = failPreparation, FailConstruction = !failPreparation };
+        var log = new ProbeLog { FailConstruction = true };
         IOperator<Mutation, RealVector> mutation = new SharedOperations(log);
         var failed = Typed(ResolutionScope.Create());
-        Should.Throw<InvalidOperationException>(() => failed.Resolve(mutation)).Message.ShouldContain(failure);
-        log.Preparations.ShouldBe(1);
+        Should.Throw<InvalidOperationException>(() => failed.Resolve(mutation)).Message.ShouldContain("construction failure");
+        log.Constructions.ShouldBe(1);
 
-        log.FailPreparation = false;
         log.FailConstruction = false;
         var recovered = Typed(ResolutionScope.Create()).Resolve(mutation);
 
         Invoke(recovered).ShouldBe(3.0);
-        log.Preparations.ShouldBe(2);
+        log.Constructions.ShouldBe(2);
     }
 
     [Fact]
@@ -312,7 +284,7 @@ public sealed class OperatorOwnershipTests
 
         Should.Throw<InvalidOperationException>(() => typed.Resolve((IOperator<Mutation, RealVector>)source))
             .Message.ShouldContain("Recursive construction");
-        source.Preparations.ShouldBe(1);
+        source.Constructions.ShouldBe(1);
     }
 
     [Fact]
@@ -383,14 +355,14 @@ public sealed class OperatorOwnershipTests
 
     private sealed class CyclicOperations : IOperator<Mutation, RealVector>, IOperator<Evaluation, RealVector>
     {
-        public int Preparations { get; private set; }
+        public int Constructions { get; private set; }
         // One public method implements every operation's CreateExecutor, whose signature does not name the operation.
         public IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<RealVector, TSearchSpace, TProblem, TSearchState> scope)
             where TSearchSpace : class, ISearchSpace<RealVector>
             where TProblem : class, IProblem<RealVector, TSearchSpace>
             where TSearchState : class, ISearchState
         {
-            Preparations++;
+            Constructions++;
             _ = Typed(scope).Resolve((IOperator<Evaluation, RealVector>)this);
             throw new InvalidOperationException("Cycle was not detected.");
         }

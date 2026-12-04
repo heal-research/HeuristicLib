@@ -360,9 +360,19 @@ Do not redeclare an inherited child collection with `new`. It changes generated 
 - Do not defend against deliberate contract bypasses such as `null!`, disabled nullable analysis or reflection.
 - Validate `ImmutableArray<T>.IsDefault` only when the API gives it meaning. `ValueArray<T>` needs no such check.
 
-### § 6.2 Preserve unusual values with stable semantics
+### § 6.2 Give every setting value a behavior in one of three tiers
 
-Validate only what safety or the documented contract requires. Preserve unusual floating point values when IEEE behavior gives them stable meaning. Do not reject or clamp them by convention.
+A setting is a value an operator or algorithm configuration holds, such as a rate, a factor, a count or a limit. Sort each setting's values into three tiers:
+
+1. **Intended range.** The values the operator or algorithm was designed for. Run the documented behavior.
+2. **Arguable range.** Values outside the intended range for which one behavior follows from the formula, from IEEE arithmetic or from the nearest intended value. Run that behavior instead of throwing. A negative rate never applies, `IteratedRefiner` with zero iterations returns its candidates unchanged, a negative `CachingEvaluator` size limit caches nothing, and `NonUniformMutator` past its last iteration keeps the zero step of the schedule's end.
+3. **Failure range.** Values for which no behavior can be determined, because the operation would have no result or the definition it implements does not exist there. Throw before any random draw or side effect (§ 6.5). `Retry.MaximumAttempts` and `RepeatingEvaluator.Repetitions` below one, a nonpositive concurrency limit and a tree depth the search space cannot hold are in this tier.
+
+Prefer the arguable range to the failure range, so that an experiment or a schedule can push a setting past its usual range without crashing the run. Preserve unusual floating point values when IEEE behavior gives them stable meaning, and do not reject or clamp them by convention. § 6.3 lists the shared semantics for rates, weights and bounds.
+
+Document the intended range in `<summary>` and the arguable range in `<remarks>` (§ 8.2). When the behavior differs from the cited literature, say so in `<remarks>`.
+
+Operation arguments and execution state, such as a requested count, an index or the candidates passed in, are not settings. They keep ordinary argument validation.
 
 ### § 6.3 Apply the documented unusual numeric semantics
 

@@ -4,6 +4,13 @@ using HEAL.HeuristicLib.SearchSpaces;
 namespace HEAL.HeuristicLib.Operators;
 
 /// <summary>An operator configuration with an ordered collection of children supporting the same operation.</summary>
+/// <remarks>
+/// The base accepts an empty child collection, which the derived construction hook reads from
+/// <see cref="ChildOperators"/>. Each composition decides
+/// what no children mean: <see cref="ChoosePerItem{TOperation, TCandidate}"/> and
+/// <see cref="ChoosePerInvocation{TOperation, TCandidate}"/> reject them when their executor is built, and
+/// <see cref="AnyTerminator{TCandidate}"/> and <see cref="AllTerminator{TCandidate}"/> return a fixed result.
+/// </remarks>
 public abstract record MultiOperator<TOperation, TCandidate> : Operator<TOperation, TCandidate>, IOperatorContract<TCandidate>
     where TOperation : IOperation<TOperation>
 {

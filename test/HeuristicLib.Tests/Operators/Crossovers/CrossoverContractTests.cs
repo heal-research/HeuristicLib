@@ -82,14 +82,18 @@ public abstract class CrossoverContractTests<TCandidate, TSearchSpace, TProblem>
     }
 
     [Fact]
-    public void EveryEncodingCrossover_IsListedOrExempted() =>
+    public void EveryEncodingCrossover_IsListedOrExempted()
+    {
         OperatorContractGuard.AssertListed<Crossover, TCandidate>(
             static name => name.StartsWith("HEAL.HeuristicLib.Encodings.", StringComparison.Ordinal),
             Implementations.Values.Select(create => create().GetType()), GuardExemptions);
+    }
 
-    private IReadOnlyList<TCandidate> Run(string name, IReadOnlyList<Parents<TCandidate>> parents, int seed) =>
-        ResolutionScope.Create().For<TCandidate, TSearchSpace, TProblem>(Problem).Resolve(Implementations[name]())
+    private IReadOnlyList<TCandidate> Run(string name, IReadOnlyList<Parents<TCandidate>> parents, int seed)
+    {
+        return ResolutionScope.Create().For<TCandidate, TSearchSpace, TProblem>(Problem).Resolve(Implementations[name]())
             .Cross(parents, RandomNumberGenerator.Create(seed));
+    }
 
     private void ExemptIfDeclared(string fact, string name)
     {

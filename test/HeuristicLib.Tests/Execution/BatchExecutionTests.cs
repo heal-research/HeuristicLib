@@ -77,7 +77,7 @@ public class BatchExecutionTests
         var expected = Enumerable.Range(0, count).Select(index => random.Fork((ulong)index).NextInt()).ToArray();
 
         var sequential = BatchExecution.Sequential(count, item => item.NextInt(), RandomNumberGenerator.Create(42));
-        var parallel = maximumConcurrency is { } limit
+        var parallel = maximumConcurrency is int limit
             ? BatchExecution.Parallel(count, item => item.NextInt(), RandomNumberGenerator.Create(42), limit)
             : BatchExecution.Parallel(count, item => item.NextInt(), RandomNumberGenerator.Create(42));
 
@@ -146,13 +146,34 @@ public class BatchExecutionTests
         BatchExecution.Parallel(Array.Empty<int>(), 0, statefulOperation, RandomNumberGenerator.Create(42)).ShouldBeEmpty();
     }
 
+    // Failures follow the Task Parallel Library: a concurrent batch wraps the item failure in an AggregateException.
     [Fact]
-    public void Parallel_FollowsTplExceptionBehavior()
+    public void Parallel_WrapsItemFailuresInAnAggregateException()
     {
-        var exception = Should.Throw<AggregateException>(() =>
-            BatchExecution.Parallel<int>(1, _ => throw new InvalidOperationException("Failure"), RandomNumberGenerator.Create(42)));
+        var failure = new InvalidOperationException("Failure");
 
-        exception.InnerExceptions.ShouldHaveSingleItem().ShouldBeOfType<InvalidOperationException>();
+        var exception = Should.Throw<AggregateException>(() =>
+            BatchExecution.Parallel<int>(1, _ => throw failure, RandomNumberGenerator.Create(42)));
+
+        exception.InnerExceptions.ShouldHaveSingleItem().ShouldBeSameAs(failure);
+    }
+
+    // A sequential batch throws the original exception of the first failing item and runs no later item.
+    [Fact]
+    public void Sequential_ThrowsTheFirstFailureUnwrapped()
+    {
+        var failure = new InvalidOperationException("Failure");
+        var processed = new List<int>();
+
+        var exception = Should.Throw<InvalidOperationException>(() =>
+            BatchExecution.Sequential([0, 1, 2], (value, _) =>
+            {
+                processed.Add(value);
+                return value == 1 ? throw failure : value;
+            }, RandomNumberGenerator.Create(42)));
+
+        exception.ShouldBeSameAs(failure);
+        processed.ShouldBe([0, 1]);
     }
 
     private static void UpdateMaximum(ref int maximum, int candidate)

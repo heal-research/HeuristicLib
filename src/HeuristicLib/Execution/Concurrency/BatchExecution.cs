@@ -3,6 +3,16 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Execution;
 
+/// <summary>
+/// Runs one call per batch item, sequentially or concurrently, with a random number generator forked from the item's
+/// batch position, so the results do not depend on the concurrency setting.
+/// </summary>
+/// <remarks>
+/// Failures follow the Task Parallel Library. A sequential batch stops at the first failing item and throws its
+/// original exception. A concurrent batch throws an <see cref="AggregateException"/> whose inner exceptions are the
+/// item failures observed before the remaining items were cancelled, as <see cref="System.Threading.Tasks.Parallel"/>
+/// does. Once an item fails, no further item starts, but items already running finish.
+/// </remarks>
 public static class BatchExecution
 {
     private static readonly ExecutionConcurrency SequentialConcurrency = ExecutionConcurrency.Sequential();
@@ -67,7 +77,7 @@ public static class BatchExecution
         where TBatch : struct, IBatch<TOut>
     {
         var result = new TOut[count];
-        Fill(batch, random, result, 0, count);
+        Fill(batch, random, result, 0, count, loopState: null);
         return result;
     }
 
@@ -81,16 +91,22 @@ public static class BatchExecution
         var partitions = Partitioner.Create(0, count);
         var options = new ParallelOptions { MaxDegreeOfParallelism = ToMaximumDegreeOfParallelism(maximumConcurrency) };
         var result = new TOut[count];
-        System.Threading.Tasks.Parallel.ForEach(partitions, options, range => Fill(batch, random, result, range.Item1, range.Item2));
+        System.Threading.Tasks.Parallel.ForEach(partitions, options, (range, loopState) => Fill(batch, random, result, range.Item1, range.Item2, loopState));
 
         return result;
     }
 
-    private static void Fill<TBatch, TOut>(TBatch batch, IRandomNumberGenerator random, TOut[] result, int start, int end)
+    // A concurrent batch passes its loop state, so that no further item starts once another item has failed.
+    private static void Fill<TBatch, TOut>(TBatch batch, IRandomNumberGenerator random, TOut[] result, int start, int end, ParallelLoopState? loopState)
         where TBatch : struct, IBatch<TOut>
     {
         for (int i = start; i < end; i++)
+        {
+            if (loopState is not null && loopState.ShouldExitCurrentIteration)
+                return;
+
             result[i] = batch.Produce(i, random.Fork(i));
+        }
     }
 
     private static int ToMaximumDegreeOfParallelism(int maximumConcurrency) => maximumConcurrency == int.MaxValue ? -1 : maximumConcurrency;

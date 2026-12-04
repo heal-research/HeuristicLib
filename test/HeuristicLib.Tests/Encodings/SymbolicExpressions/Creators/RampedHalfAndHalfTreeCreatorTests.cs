@@ -79,6 +79,7 @@ public sealed class RampedHalfAndHalfTreeCreatorTests
             creator.Create(1, RandomNumberGenerator.Create(123), searchSpace));
     }
 
+    // Invalid ranges: a minimum at most zero, a maximum at most zero, and a maximum below the minimum.
     [Theory]
     [InlineData(-1, null, "minimum depth must be positive")]
     [InlineData(0, null, "minimum depth must be positive")]

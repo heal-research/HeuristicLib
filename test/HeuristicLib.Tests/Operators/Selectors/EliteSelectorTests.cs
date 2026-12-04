@@ -32,7 +32,7 @@ public class EliteSelectorTests
         var selected = Select(child, elites, count);
 
         selected.Select(candidate => candidate.Candidate).ShouldBe(expected);
-        requestedCounts.ShouldBe(expectedChildCount is { } remaining ? [remaining] : []);
+        requestedCounts.ShouldBe(expectedChildCount is int remaining ? [remaining] : []);
     }
 
     private static IReadOnlyList<EvaluatedCandidate<string>> Select(RecordingSelector childSelector, int elites, int count)

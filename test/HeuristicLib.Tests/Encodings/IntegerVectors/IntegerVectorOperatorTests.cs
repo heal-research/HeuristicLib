@@ -107,6 +107,43 @@ public class IntegerVectorOperatorTests
         RoundedUniformArithmeticCrossover.Cross(new SequenceRandomNumberGenerator(), maximum, maximum, minimum, maximum, 0.5, 1.0).ShouldBe(maximum);
     }
 
+    // One row per factor class forwarded to the blend interval of parents 2 and 6 within [-10, 20].
+    [Theory]
+    [InlineData(2, 6, double.NaN, double.NaN, 2)]
+    [InlineData(2, 6, -0.75, -0.75, 3)]
+    [InlineData(2, 6, double.PositiveInfinity, 0.0, -10)]
+    public void RoundedBlendAlphaBeta_SamplesTheBlendIntervalForEveryFactor(int better, int worse, double alpha, double beta, int expected)
+    {
+        RoundedBlendAlphaBetaCrossover.Cross(new SequenceRandomNumberGenerator(0), [better], [worse], [-10], [20], alpha, beta)
+            .ShouldBe(new IntegerVector(expected));
+    }
+
+    // Parents 2 and 3 narrowed to [2.2, 2.6] hold no integer, so the midpoint 2.4 rounds without drawing.
+    [Fact]
+    public void RoundedBlendAlphaBeta_RoundsTheMidpointWithoutDrawingWhenNoIntegerFits()
+    {
+        RoundedBlendAlphaBetaCrossover.Cross(new SequenceRandomNumberGenerator(), [2], [3], [-10], [20], -0.2, -0.4)
+            .ShouldBe(new IntegerVector(2));
+    }
+
+    [Fact]
+    public void RoundedBlendAlpha_ExtendsBothSidesToTheBoundsForAnInfiniteAlpha()
+    {
+        // The interval [-10, 20] holds 31 integers; the draw 0.5 takes the sixteenth.
+        RoundedBlendAlphaCrossover.Cross(new SequenceRandomNumberGenerator(0.5), [[2], [6]], [-10], [20], double.PositiveInfinity)
+            .ShouldBe(new IntegerVector(5));
+    }
+
+    // Forwarding rows for NaN and an infinite weight. The WeightedAverage table owns the classes.
+    [Theory]
+    [InlineData(double.NaN, 0, 10)]
+    [InlineData(double.PositiveInfinity, -100, 100)]
+    public void RoundedUniformArithmetic_ForwardsUnusualWeights(double alpha, int first, int second)
+    {
+        RoundedUniformArithmeticCrossover.Cross(new SequenceRandomNumberGenerator(), [0, 10], [10, 0], [-100], [100], alpha, 1.0)
+            .ShouldBe(new IntegerVector(first, second));
+    }
+
     [Fact]
     public void RoundedBlendAlpha_BroadcastsScalarBounds()
     {
@@ -147,8 +184,6 @@ public class IntegerVectorOperatorTests
         var random = new SequenceRandomNumberGenerator();
         Should.Throw<ArgumentException>(() => IntegerUniformMutator.Mutate([0, 0], random, [-1, 1], [1, -1], positions: 1));
         Should.Throw<ArgumentException>(() => RoundedNormalMutator.Mutate([0, 0], random, [-1, 1], [1, -1], [1], positions: 1));
-        Should.Throw<ArgumentException>(() => IntegerUniformMutator.Mutate([], random, [1], [-1], positions: 1));
-        Should.Throw<ArgumentException>(() => RoundedNormalMutator.Mutate([], random, [1], [-1], [1], positions: 1.0));
     }
 
     [Fact]

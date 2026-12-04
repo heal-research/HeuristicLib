@@ -26,8 +26,10 @@ internal static class TestFunctionAssertions
             actual[i].ShouldBe(expected[i], tolerance, $"Gradient component {i}");
     }
 
-    internal static void AssertGradientMatchesFiniteDifferences(IGradientTestFunction function, RealVector point, double tolerance = 1e-5, double epsilon = 1e-7) =>
+    internal static void AssertGradientMatchesFiniteDifferences(IGradientTestFunction function, RealVector point, double tolerance = 1e-5, double epsilon = 1e-7)
+    {
         AssertVectorApproximatelyEqual(NumericalGradient(function.Evaluate, point, epsilon), function.EvaluateGradient(point), tolerance);
+    }
 
     internal static void AssertGradientMatchesFiniteDifferences(Zdt function, RealVector point, double tolerance = 1e-5, double epsilon = 1e-7)
     {

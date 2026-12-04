@@ -140,8 +140,10 @@ public sealed class NodeReplacementMutatorTests
         variables.Contains(result).ShouldBeTrue();
     }
 
-    private static ExpressionTreeSearchSpace CreateSearchSpace(IReadOnlyList<string> variables) =>
-        new(20, 10, Symbols.MinimalOperations, variables);
+    private static ExpressionTreeSearchSpace CreateSearchSpace(IReadOnlyList<string> variables)
+    {
+        return new(20, 10, Symbols.MinimalOperations, variables);
+    }
 
     private sealed record ThreeTermSymbol(bool SubtractSecond)
         : OperationSymbol(SubtractSecond ? "subtractSecond" : "sumThree", 3)

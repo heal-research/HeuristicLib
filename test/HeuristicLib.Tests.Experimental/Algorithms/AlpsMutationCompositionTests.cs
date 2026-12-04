@@ -14,6 +14,7 @@ public sealed class AlpsMutationCompositionTests
     private static readonly IProblem<int, UnrestrictedSearchSpace<int>> Problem =
         FuncProblem.Create(static (int candidate) => candidate, UnrestrictedSearchSpace<int>.Instance, SingleObjective.Minimize);
 
+    // Rate classes (developer guidelines § 6.3): never (0, NaN), in between (0.5) and always (1).
     [Theory]
     [InlineData(0.0)]
     [InlineData(0.5)]

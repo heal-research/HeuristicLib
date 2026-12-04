@@ -99,16 +99,80 @@ public class RealVectorCrossoverTests
     }
 
     [Fact]
-    public void InvalidInputs_FailBeforeDrawingRandomness()
+    public void Heuristic_RejectsAnOverflowingParentalDifferenceBeforeDrawing()
     {
-        var random = new SequenceRandomNumberGenerator();
-        RealVector lower = [-double.MaxValue];
-        RealVector upper = [double.MaxValue];
-        // The expanded interval of the second coordinate overflows.
-        Should.Throw<ArgumentException>(() => BlendAlphaCrossover.Cross([0, -double.MaxValue], [1, double.MaxValue], random, lower, upper));
-        Should.Throw<ArgumentException>(() => BlendAlphaBetaCrossover.Cross([0, -double.MaxValue], [1, double.MaxValue], random, lower, upper));
-        Should.Throw<ArgumentException>(() => HeuristicCrossover.Cross([0, -double.MaxValue], [1, double.MaxValue], random, lower, upper));
-        Should.Throw<ArgumentOutOfRangeException>(() => BlendAlphaBetaCrossover.Cross([0], [1], random, [-1], [1], 0, -1));
+        Should.Throw<ArgumentException>(() => HeuristicCrossover.Cross([0, -double.MaxValue], [1, double.MaxValue], new SequenceRandomNumberGenerator(),
+            [-double.MaxValue], [double.MaxValue]));
+    }
+
+    // Parents 2 and 6 are 4 apart within the bounds [-10, 20]. Factor classes: NaN, negative infinity, negative finite
+    // (narrowing, then inverting), zero, positive finite (an end beyond the bound stays finite) and positive infinity.
+    [Theory]
+    [InlineData(2.0, 6.0, double.NaN, double.NaN, 2.0, 6.0)]
+    [InlineData(2.0, 6.0, double.NegativeInfinity, double.NegativeInfinity, 20.0, -10.0)]
+    [InlineData(2.0, 6.0, -0.25, -0.25, 3.0, 5.0)]
+    [InlineData(2.0, 6.0, -0.75, -0.75, 5.0, 3.0)]
+    [InlineData(2.0, 6.0, 0.0, 0.0, 2.0, 6.0)]
+    [InlineData(2.0, 6.0, 0.5, 0.25, 0.0, 7.0)]
+    [InlineData(2.0, 6.0, 10.0, 0.0, -38.0, 6.0)]
+    [InlineData(2.0, 6.0, double.PositiveInfinity, 0.0, -10.0, 6.0)]
+    [InlineData(2.0, 6.0, 0.0, double.PositiveInfinity, 2.0, 20.0)]
+    [InlineData(6.0, 2.0, 0.5, 0.25, 1.0, 8.0)]
+    [InlineData(3.0, 3.0, double.PositiveInfinity, double.NegativeInfinity, 3.0, 3.0)]
+    public void BlendEnds_ExtendBeyondEachParentByItsFactor(double better, double worse, double alpha, double beta, double first, double second)
+    {
+        BlendAlphaBetaCrossover.BlendEnds(better, worse, alpha, beta, -10, 20).ShouldBe((first, second));
+    }
+
+    // Parents whose distance overflows: a widening factor is cut at the bound, and a narrowing one still meets them.
+    [Theory]
+    [InlineData(0.5, 0.0, -double.MaxValue, 1e308)]
+    [InlineData(-0.5, -0.5, 0.0, 0.0)]
+    public void BlendEnds_ScaleAnOverflowingDistance(double alpha, double beta, double first, double second)
+    {
+        BlendAlphaBetaCrossover.BlendEnds(-1e308, 1e308, alpha, beta, -double.MaxValue, double.MaxValue)
+            .ShouldBe((first, second));
+    }
+
+    // One row per factor class forwarded to the blend interval: the sample is taken from the lower end to the upper end,
+    // also for an inverted interval, and then clamped.
+    [Theory]
+    [InlineData(double.NaN, double.NaN, 0.5, 4.0)]
+    [InlineData(-0.75, -0.75, 0.25, 3.5)]
+    [InlineData(10.0, 0.0, 0.0, -10.0)]
+    [InlineData(double.PositiveInfinity, 0.0, 0.5, -2.0)]
+    [InlineData(double.NegativeInfinity, double.NegativeInfinity, 0.25, -2.5)]
+    public void BlendAlphaBeta_SamplesTheBlendIntervalForEveryFactor(double alpha, double beta, double draw, double expected)
+    {
+        BlendAlphaBetaCrossover.Cross([2], [6], new SequenceRandomNumberGenerator(draw), [-10], [20], alpha, beta)
+            .ShouldBe(new RealVector(expected));
+    }
+
+    // The first coordinate's interval collapses to 3 but still takes its draw, so the second coordinate takes 0.75.
+    [Fact]
+    public void BlendAlphaBeta_DrawsOncePerCoordinateEvenForACollapsedInterval()
+    {
+        BlendAlphaBetaCrossover.Cross([3, 2], [3, 6], new SequenceRandomNumberGenerator(0.125, 0.75), [-10], [20], 0, 0)
+            .ShouldBe(new RealVector(3, 5));
+    }
+
+    // A zero first parent adds nothing even at an infinite weight, so the second parent's infinite value extrapolates to
+    // the lower bound instead of becoming NaN.
+    [Fact]
+    public void UniformArithmetic_ExtrapolatesAnInfiniteParentToTheBound()
+    {
+        UniformArithmeticCrossover.Cross([0], [double.PositiveInfinity], new SequenceRandomNumberGenerator(), double.PositiveInfinity,
+                [-10], [double.PositiveInfinity], 1.0)
+            .ShouldBe(new RealVector(-10));
+    }
+
+    [Fact]
+    public void Blends_CutAnOverflowingIntervalAtTheBounds()
+    {
+        // The second coordinate's interval overflows on both sides; the lowest draw takes the lower bound.
+        BlendAlphaCrossover.Cross([0, -double.MaxValue], [1, double.MaxValue], new SequenceRandomNumberGenerator(0.5, 0.0),
+                [-double.MaxValue], [double.MaxValue])
+            .ShouldBe(new RealVector(0.5, -double.MaxValue));
     }
 
     [Fact]
@@ -126,17 +190,16 @@ public class RealVectorCrossoverTests
         SinglePointCrossover.Cross([], [], random, [-1], [1]).ShouldBeEmpty();
     }
 
+    // Unusual factors that configuration accepts: both infinities, a value just below zero and NaN.
     [Theory]
-    [InlineData(double.NegativeInfinity, false)]
-    [InlineData(Boundaries.JustBelowZero, false)]
-    [InlineData(0.0, true)]
-    [InlineData(double.PositiveInfinity, false)]
-    [InlineData(double.NaN, false)]
-    public void BlendConfigurations_AcceptOnlyFiniteNonnegativeParameters(double value, bool valid)
+    [InlineData(double.NegativeInfinity)]
+    [InlineData(Boundaries.JustBelowZero)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NaN)]
+    public void BlendConfigurations_ResolveEveryFactor(double value)
     {
-        AssertResolution(new BlendAlphaCrossover { Alpha = value }, valid);
-        AssertResolution(new BlendAlphaBetaCrossover { Alpha = value }, valid);
-        AssertResolution(new BlendAlphaBetaCrossover { Beta = value }, valid);
+        Resolve(new BlendAlphaCrossover { Alpha = value }).ShouldNotBeNull();
+        Resolve(new BlendAlphaBetaCrossover { Alpha = value, Beta = value }).ShouldNotBeNull();
     }
 
     [Fact]
@@ -166,6 +229,45 @@ public class RealVectorCrossoverTests
     {
         UniformArithmeticCrossover.Cross([0, 10], [10, 0], new SequenceRandomNumberGenerator(0.5), 0.5, [-100], [100], 1)
             .ShouldBe(new RealVector(0, 5));
+    }
+
+    // Weight classes: NaN, negative infinity, extrapolation below zero, the endpoints with their neighbours,
+    // interpolation, extrapolation above one and positive infinity. Equal values stay unchanged even for weights whose
+    // terms would cancel or overflow. When the weighted terms overflow, the result is a step from the second value: finite
+    // for close extremes, saturating for opposite ones.
+    [Theory]
+    [InlineData(0.0, 10.0, double.NaN, 0.0)]
+    [InlineData(0.0, 10.0, double.NegativeInfinity, double.PositiveInfinity)]
+    [InlineData(0.0, 10.0, -0.5, 15.0)]
+    [InlineData(10.0, 0.0, Boundaries.JustBelowZero, -10 * double.Epsilon)]
+    [InlineData(0.0, 10.0, 0.0, 10.0)]
+    [InlineData(10.0, 0.0, Boundaries.JustAboveZero, 10 * double.Epsilon)]
+    [InlineData(0.0, 10.0, 0.5, 5.0)]
+    [InlineData(0.0, 10.0, Boundaries.JustBelowOne, 10 * (1 - Boundaries.JustBelowOne))]
+    [InlineData(0.0, 10.0, 1.0, 0.0)]
+    [InlineData(0.0, 10.0, Boundaries.JustAboveOne, 10 * (1 - Boundaries.JustAboveOne))]
+    [InlineData(0.0, 10.0, 1.5, -5.0)]
+    [InlineData(0.0, 10.0, double.PositiveInfinity, double.NegativeInfinity)]
+    [InlineData(3.0, 3.0, double.PositiveInfinity, 3.0)]
+    [InlineData(3.0, 3.0, 1e16, 3.0)]
+    [InlineData(double.MaxValue, 0.9 * double.MaxValue, -1.5, 0.9 * double.MaxValue + -1.5 * (double.MaxValue - 0.9 * double.MaxValue))]
+    [InlineData(double.MaxValue, -double.MaxValue, 2.0, double.PositiveInfinity)]
+    [InlineData(0.0, double.PositiveInfinity, double.PositiveInfinity, double.NegativeInfinity)]
+    [InlineData(double.PositiveInfinity, 5.0, 0.5, double.PositiveInfinity)]
+    [InlineData(double.PositiveInfinity, double.NegativeInfinity, 0.5, double.PositiveInfinity)]
+    public void WeightedAverage_WeighsTheFirstValueByAlpha(double value1, double value2, double alpha, double expected)
+    {
+        UniformArithmeticCrossover.WeightedAverage(value1, value2, alpha).ShouldBe(expected);
+    }
+
+    // Forwarding rows for NaN and an infinite weight. The WeightedAverage table owns the classes.
+    [Theory]
+    [InlineData(double.NaN, 0.0, 10.0)]
+    [InlineData(double.PositiveInfinity, -100.0, 100.0)]
+    public void UniformArithmetic_ForwardsUnusualWeights(double alpha, double first, double second)
+    {
+        UniformArithmeticCrossover.Cross([0, 10], [10, 0], new SequenceRandomNumberGenerator(), alpha, [-100], [100], 1.0)
+            .ShouldBe(new RealVector(first, second));
     }
 
     [Fact]
@@ -268,14 +370,11 @@ public class RealVectorCrossoverTests
         SinglePointCrossover.Cross([0.3], [0.9], random, [-1], [1]).ShouldBe(new RealVector(0.3));
     }
 
-    private static void AssertResolution(IOperator<Crossover, RealVector> configuration, bool valid)
+    private static ICrossoverExecutor<RealVector> Resolve(IOperator<Crossover, RealVector> configuration)
     {
         var problem = FuncProblem.Create((RealVector candidate) => candidate.Sum(), space, SingleObjective.Minimize);
-        var scope = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem);
-        if (valid)
-            scope.Resolve(configuration).ShouldNotBeNull();
-        else
-            Should.Throw<InvalidOperationException>(() => scope.Resolve(configuration));
+        return ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem)
+            .Resolve(configuration);
     }
 
     private static void AssertNear(RealVector actual, RealVector expected)

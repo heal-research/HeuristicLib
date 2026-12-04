@@ -32,6 +32,11 @@ public record UniformArithmeticCrossover : SingleCandidateCrossover<RealVector, 
     /// Weight of the first parent. The second parent receives the complementary weight.
     /// A value outside <c>[0, 1]</c> extrapolates beyond the parents.
     /// </summary>
+    /// <remarks>
+    /// <c>NaN</c> keeps the first parent's value, and equal parents keep their value at any weight. Positive infinity
+    /// extrapolates beyond the first parent and negative infinity beyond the second, up to the bound on that side. Parents
+    /// at opposite infinities have no average and keep the first parent's value.
+    /// </remarks>
     public double Alpha { get; init; } = 0.5;
 
     /// <summary>
@@ -63,7 +68,7 @@ public record UniformArithmeticCrossover : SingleCandidateCrossover<RealVector, 
         CountOrFraction positions)
     {
         var length = Vector.BroadcastLength(parent1, parent2);
-        RealVectorOperatorValidation.Bounds(length, minimum, maximum);
+        BoundedRealVectorSearchSpace.ThrowIfInvalidBounds(length, minimum, maximum);
         var selectedPositions = random.NextPositions(positions, length);
         var result = new double[length];
         for (var index = 0; index < result.Length; index++)
@@ -73,21 +78,37 @@ public record UniformArithmeticCrossover : SingleCandidateCrossover<RealVector, 
         {
             var value1 = result[index];
             var value2 = parent2[parent2.Count == 1 ? 0 : index];
-            var value = alpha * value1 + (1 - alpha) * value2;
-            if (!double.IsFinite(value))
-                value = ExtrapolateWithoutCancellation(value1, value2, alpha);
-            result[index] = RealVector.ClampAt(value, minimum, maximum, index);
+            result[index] = RealVector.ClampAt(WeightedAverage(value1, value2, alpha), minimum, maximum, index);
         }
 
         return RealVector.FromOwnedArray(result);
     }
 
-    // Both weighted terms of a large extrapolation can overflow to opposite infinities. As a step away from the second
-    // value, equal coordinates stay unchanged and an overflowing step saturates in its direction.
-    private static double ExtrapolateWithoutCancellation(double value1, double value2, double alpha)
+    // The weighted average with weight alpha on the first value. A NaN weight keeps the first value. An extrapolating
+    // weight keeps equal values, so a huge weight cannot cancel them to zero; a weight in [0, 1] runs the ordinary
+    // formula, whose rounding stays within an ulp. A zero weight or a zero value adds nothing, so 0 * infinity never
+    // yields NaN. When the weighted terms of finite values overflow to opposite infinities, the result is taken as a
+    // step away from the second value, and an overflowing step saturates in its direction. An infinite value follows
+    // IEEE arithmetic, and opposite infinite values, which have no average, keep the first value.
+    internal static double WeightedAverage(double value1, double value2, double alpha)
     {
+        if (double.IsNaN(alpha) || (value1 == value2 && alpha is < 0 or > 1))
+            return value1;
+
+        var value = WeightedTerm(alpha, value1) + WeightedTerm(1 - alpha, value2);
+        if (double.IsFinite(value))
+            return value;
+
+        if (!double.IsFinite(value1) || !double.IsFinite(value2))
+            return double.IsNaN(value) ? value1 : value;
+
         var difference = value1 - value2;
         var step = double.IsFinite(difference) ? alpha * difference : 2 * (alpha * ((value1 * 0.5) - (value2 * 0.5)));
         return value2 + step;
+    }
+
+    private static double WeightedTerm(double weight, double value)
+    {
+        return weight == 0 || value == 0 ? 0 : weight * value;
     }
 }

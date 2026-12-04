@@ -26,8 +26,10 @@ public sealed class SingleObjectiveSelectorContractTests
 
     public static TheoryData<string> Names => new(Selectors.Keys);
 
-    protected override FuncProblem<int, DummySearchSpace<int>> CreateProblem(ObjectiveDirections objective) =>
-        FuncProblem.Create(static (int candidate) => candidate, DummySearchSpace<int>.Instance, objective);
+    protected override FuncProblem<int, DummySearchSpace<int>> CreateProblem(ObjectiveDirections objective)
+    {
+        return FuncProblem.Create(static (int candidate) => candidate, DummySearchSpace<int>.Instance, objective);
+    }
 
     // Finite integer-valued objectives include ties; candidate indices distinguish tied population members.
     // x^3+x remains exact here, so rounding cannot change the order or collapse distinct values.

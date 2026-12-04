@@ -69,14 +69,18 @@ public abstract class MutatorContractTests<TCandidate, TSearchSpace, TProblem>
     }
 
     [Fact]
-    public void EveryEncodingMutator_IsListedOrExempted() =>
+    public void EveryEncodingMutator_IsListedOrExempted()
+    {
         OperatorContractGuard.AssertListed<Mutation, TCandidate>(
             static name => name.StartsWith("HEAL.HeuristicLib.Encodings.", StringComparison.Ordinal),
             Implementations.Values.Select(create => create().GetType()), GuardExemptions);
+    }
 
-    private IReadOnlyList<TCandidate> Run(string name, IReadOnlyList<TCandidate> parents, int seed) =>
-        ResolutionScope.Create().For<TCandidate, TSearchSpace, TProblem>(Problem).Resolve(Implementations[name]())
+    private IReadOnlyList<TCandidate> Run(string name, IReadOnlyList<TCandidate> parents, int seed)
+    {
+        return ResolutionScope.Create().For<TCandidate, TSearchSpace, TProblem>(Problem).Resolve(Implementations[name]())
             .Mutate(parents, RandomNumberGenerator.Create(seed));
+    }
 
     private void ExemptIfDeclared(string fact, string name)
     {

@@ -2,7 +2,9 @@ using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Operators.Evaluators;
 using HEAL.HeuristicLib.Operators.Mutators;
+using HEAL.HeuristicLib.Operators.Selectors;
 using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.ExecutionInfrastructure;
@@ -47,6 +49,7 @@ public sealed class MutatorSelectionTests
         selected.ShouldAllBe(selection => scope.Results.Result(selection.Count).CurrentCount > 0);
     }
 
+    // Rate classes (developer guidelines § 6.3): never (0, NaN), in between (0.5) and always (1, positive infinity), for GA and NSGA-II.
     [Theory]
     [InlineData(false, 0.0)]
     [InlineData(false, 0.5)]
@@ -57,12 +60,13 @@ public sealed class MutatorSelectionTests
     [InlineData(true, 0.5)]
     [InlineData(true, double.NaN)]
     [InlineData(true, 1.0)]
+    [InlineData(true, double.PositiveInfinity)]
     public async Task MutationRate_MatchesExplicitAppliedAtRate_WithTheSameSeed(bool nsga, double rate)
     {
         IOperator<Mutation, int> source = new RandomStepMutator();
         var ga = Algorithm(source) with { MutationRate = rate, PopulationSize = 16, MaximumGenerations = 5, Evaluator = new RandomEvaluator() };
         var nsga2 = AsNsga2(ga);
-        var explicitMutator = rate >= 1 ? source : source.AppliedAtRate(rate);
+        var explicitMutator = source.AppliedAtRate(rate);
         IAlgorithm<int, PopulationState<int>> algorithm = nsga ? nsga2 : ga;
         IAlgorithm<int, PopulationState<int>> baseline = nsga
             ? nsga2 with { Mutator = explicitMutator, MutationRate = 1 }
@@ -127,19 +131,58 @@ public sealed class MutatorSelectionTests
         observed.CurrentCount.ShouldBe(counted);
     }
 
+    // Never classes (developer guidelines § 6.3): zero, just below zero, negative infinity and NaN, for GA and NSGA-II,
+    // with a distinct source and with the shared no-change mutator.
+    public static TheoryData<bool, bool, double> NonMutatingRates => new(
+        from nsga in new[] { false, true }
+        from noChange in new[] { false, true }
+        from rate in new[] { 0.0, Boundaries.JustBelowZero, double.NegativeInfinity, double.NaN }
+        select (nsga, noChange, rate));
+
     [Theory]
-    [InlineData(false, false, 0.0)]
-    [InlineData(false, true, 0.0)]
-    [InlineData(true, false, 0.0)]
-    [InlineData(true, true, 0.0)]
+    [MemberData(nameof(NonMutatingRates))]
     public async Task NonMutatingRates_DoNotObserveTheConfiguredSource_EvenWhenItIsTheSharedNoChangeMutator(bool nsga, bool noChange, double rate)
     {
         IOperator<Mutation, int> source = noChange ? NoChangeMutator<int>.Instance : new StepMutator(1);
         var scope = ResolutionScope.Create();
         var algorithm = Algorithm(source) with { MutationRate = rate };
         IAlgorithm<int, PopulationState<int>> root = nsga ? AsNsga2(algorithm) : algorithm;
-        await RunToCompletion(scope, root.Counting(source, out var counter, OperatorCountMetric.Candidates));
+        await RunToCompletion(scope, root.Counting(source, out var counter, OperatorCountMetric.Invocations));
         scope.Results.Result(counter).CurrentCount.ShouldBe(0);
+    }
+
+    // Rate classes (developer guidelines § 6.3): never (zero, just below zero, negative infinity, NaN) and always (one,
+    // just above one, positive infinity) draw nothing. The interior rate 0.5 is the control that draws, for GA and NSGA-II.
+    // Every other operator of the run is deterministic, so any draw comes from the mutation routing.
+    [Theory]
+    [InlineData(false, 0.0, false)]
+    [InlineData(false, Boundaries.JustBelowZero, false)]
+    [InlineData(false, double.NegativeInfinity, false)]
+    [InlineData(false, double.NaN, false)]
+    [InlineData(false, 0.5, true)]
+    [InlineData(false, 1.0, false)]
+    [InlineData(false, Boundaries.JustAboveOne, false)]
+    [InlineData(false, double.PositiveInfinity, false)]
+    [InlineData(true, 0.0, false)]
+    [InlineData(true, Boundaries.JustBelowZero, false)]
+    [InlineData(true, double.NegativeInfinity, false)]
+    [InlineData(true, double.NaN, false)]
+    [InlineData(true, 0.5, true)]
+    [InlineData(true, 1.0, false)]
+    [InlineData(true, Boundaries.JustAboveOne, false)]
+    [InlineData(true, double.PositiveInfinity, false)]
+    public async Task MutationRate_DrawsFromTheRandomNumberGeneratorOnlyBetweenItsExtremes(bool nsga, double rate, bool draws)
+    {
+        var algorithm = Algorithm(new StepMutator(1)) with { MutationRate = rate, Selector = new FirstSelector() };
+        IAlgorithm<int, PopulationState<int>> root = nsga ? AsNsga2(algorithm) : algorithm;
+        var random = new DrawCountingRandom(RandomNumberGenerator.Create(7), new DrawCount());
+
+        await ResolutionScope.Create()
+            .Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(root, Problem)
+            .RunStreamingAsync(random, ct: TestContext.Current.CancellationToken)
+            .LastAsync(TestContext.Current.CancellationToken);
+
+        (random.Count.Draws > 0).ShouldBe(draws);
     }
 
     // Counts the selected mutator's candidates into a counter of its own and records the selection.
@@ -204,6 +247,39 @@ public sealed class MutatorSelectionTests
     {
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random) =>
             candidates.Select(candidate => new ObjectiveVector(candidate + random.NextDouble())).ToArray();
+    }
+
+    private sealed record FirstSelector : StatelessSelector<int>
+    {
+        public override IReadOnlyList<EvaluatedCandidate<int>> Select(IReadOnlyList<EvaluatedCandidate<int>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random)
+        {
+            return Enumerable.Range(0, count).Select(index => population[index % population.Count]).ToArray();
+        }
+    }
+
+    private sealed class DrawCount
+    {
+        public int Draws { get; set; }
+    }
+
+    // Counts the values drawn from it and from its forks. Forking derives a generator and draws nothing.
+    private sealed class DrawCountingRandom(IRandomNumberGenerator inner, DrawCount count) : IRandomNumberGenerator
+    {
+        public DrawCount Count { get; } = count;
+
+        public double NextDouble()
+        {
+            Count.Draws++;
+            return inner.NextDouble();
+        }
+
+        public int NextInt()
+        {
+            Count.Draws++;
+            return inner.NextInt();
+        }
+
+        public IRandomNumberGenerator Fork(ulong forkKey) => new DrawCountingRandom(inner.Fork(forkKey), Count);
     }
 
     private sealed record RandomStepMutator : StatelessMutator<int>

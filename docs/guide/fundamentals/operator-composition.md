@@ -46,7 +46,7 @@ Individual composition policies may require a stronger contract. A composition m
 
 ## Weighted alternatives
 
-`ChoosePerItem<TOperation, TCandidate>` selects a child independently for each item of a call: each requested candidate of a creation, each parent group of a crossover and each candidate of a mutation, evaluation or refinement. Items assigned to the same child are passed to that child as one call. Results are then restored to the original item order.
+`ChoosePerItem<TOperation, TCandidate>` selects a child independently for each item of a call: each requested candidate of a creation, each parent group of a crossover and each candidate of a mutation, evaluation or refinement. Items assigned to the same child are passed to that child as one call. Results are then restored to the original item order. Building its executor rejects an empty child collection, or configured weights whose count differs from the child count.
 
 This order restoration requires every selected child to return exactly one result for each assigned item, so a child creator returns the assigned count and every other child preserves its assigned batch size. Selection, replacement, termination and interception calls have no independent items. Their operations are not marked with `IItemOperation<TSelf>`, so `ChoosePerItem` does not compile for them.
 
@@ -54,7 +54,7 @@ Weights are retained exactly as configured. Omitting weights selects uniformly a
 
 `ChoosePerInvocation<Selection, TCandidate>` and `ChoosePerInvocation<Replacement, TCandidate>` make one weighted choice for each complete selection or replacement call. The selected child receives the complete population inputs and requested count. This preserves the meaning of a selector or replacer policy as a decision over a complete population instead of mixing fragments from several policies.
 
-`ChoosePerInvocation` makes the same per-invocation choice for any operator using `IOperator<TOperation, TCandidate>`, including mutation, evaluation and operations defined outside the library. Each call samples one child with the call's random number generator and runs on that child with the same generator, unchanged inputs and the run's search space and problem. Use it when a batch should stay with one policy, such as evaluating a complete batch with either an exact or a surrogate evaluator, and use `ChoosePerItem` when each item should choose independently. Its weights follow the rules above, and building its executor rejects an empty child collection or a weight count that differs from the child count.
+`ChoosePerInvocation` makes the same per-invocation choice for any operator using `IOperator<TOperation, TCandidate>`, including mutation, evaluation and operations defined outside the library. Each call samples one child with the call's random number generator and runs on that child with the same generator, unchanged inputs and the run's search space and problem. Use it when a batch should stay with one policy, such as evaluating a complete batch with either an exact or a surrogate evaluator, and use `ChoosePerItem` when each item should choose independently. Its weights follow the rules above, and building its executor rejects an empty child collection, or configured weights whose count differs from the child count.
 
 <ChoiceGranularity>
 
@@ -301,7 +301,7 @@ Each of these follows its own rule for the candidates it returns:
 - `PredefinedCandidatesCreator` returns its configured candidates in order across successive calls and asks the fallback creator only for the remaining places. Each executor returns each predefined candidate at most once.
 - `EliteSelector` takes up to `elites` best candidates and asks its selector only for the remaining count. When the elites fill the request, the selector is not called and consumes no random draws.
 - `GenderSpecificSelector` returns female 0, male 0, female 1, male 1 and so on. For an odd requested count, the female selector supplies the last candidate.
-- For requests of complete parent pairs, `DistinctParentPairsSelector` asks its child selector up to `maximumAttempts` times. It keeps pairs whose objective vectors differ and fills any remaining places with equal-vector pairs from the last attempt.
+- For requests of complete parent pairs, `DistinctParentPairsSelector` asks its child selector up to `maximumAttempts` times. It keeps pairs whose objective vectors differ and fills any remaining places with equal-vector pairs from the last attempt. A limit of zero or less asks once, like one.
 
 ## Budgets on operator work
 
@@ -314,6 +314,8 @@ var seconds = algorithm.LimitedToDuration(algorithm.Evaluator, TimeSpan.FromSeco
 ```
 
 `LimitedToInvocations` counts successful calls, and `LimitedToCandidates` counts their candidate work: input candidates for evaluation and returned candidates for candidate-producing operations. `LimitedToCandidates` therefore requires an operation that reports candidate work, as creation, crossover, mutation, evaluation, refinement, selection and replacement do. For a terminator or an interceptor, which report none, the run rejects the budget when it builds the executor. Timing uses the run's time provider and also records failed calls. The operator is matched by reference, and it is an error when the algorithm does not hold it. For an operator implementing several operations, pass it through a variable of the operation's operator type. The budget is checked after a yielded state, so a batch or an iteration can take the count past the limit, and a nonpositive limit stops after the first state. Comparison work of an improvement check counts when the check holds the selected evaluator, as [Evaluations of a refined candidate](#evaluations-of-a-refined-candidate) explains.
+
+Counting and timing wrappers draw no random numbers and return the child's results unchanged. Counting, and a budget that never stops the run, therefore leave a seeded run unchanged.
 
 Pass a placement to combine work from several operators in one budget. It receives the algorithm and the budget's counter or duration, places the wrappers, and returns the algorithm to limit:
 

@@ -102,6 +102,8 @@ public partial class ResolutionScope
         }
     }
 
+    /// <summary>Resolves a configuration as <see cref="Resolve{TExecutionNode}"/> does, or returns null for an absent one.</summary>
+    /// <remarks>An absent configuration builds nothing and leaves the scope unchanged.</remarks>
     [return: NotNullIfNotNull(nameof(configuration))]
     public TExecutionNode? ResolveOptional<TExecutionNode>(IConfigurationNode<TExecutionNode>? configuration)
         where TExecutionNode : class, IExecutionNode => configuration is null ? null : Resolve(configuration);

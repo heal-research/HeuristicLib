@@ -75,6 +75,8 @@ public sealed class NormalDistributedCreatorTests
             .CreateCandidate(random, new IntegerVectorSearchSpace(0, 0, 10)).ShouldBeEmpty();
     }
 
-    private static SequenceRandomNumberGenerator CreateRandom(int length) =>
-        new(Enumerable.Range(0, length).SelectMany(_ => new[] { 0.75, 0.5 }).ToArray());
+    private static SequenceRandomNumberGenerator CreateRandom(int length)
+    {
+        return new(Enumerable.Range(0, length).SelectMany(_ => new[] { 0.75, 0.5 }).ToArray());
+    }
 }

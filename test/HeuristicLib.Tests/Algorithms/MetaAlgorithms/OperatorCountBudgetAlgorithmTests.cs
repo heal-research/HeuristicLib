@@ -277,6 +277,7 @@ public class OperatorCountBudgetAlgorithmTests
         run.Result(counter).CurrentCount.ShouldBe(3);
     }
 
+    // Nonpositive class: zero and a negative limit. The budget theories cover positive limits.
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
@@ -371,13 +372,17 @@ public class OperatorCountBudgetAlgorithmTests
         {
             MaximumGenerations = 3
         };
-        var analyzer = new EvaluationObservingAnalyzer(algorithm.Evaluator);
+        var withoutBudget = new EvaluationObservingAnalyzer(algorithm.Evaluator);
+        var withBudget = new EvaluationObservingAnalyzer(algorithm.Evaluator);
 
+        algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [withoutBudget])
+                 .Complete(cancellationToken: TestContext.Current.CancellationToken);
         algorithm.LimitedToCandidates(algorithm.Evaluator, maximumCandidates: 1000)
-                 .CreateRun(problem, RandomNumberGenerator.Create(42), [analyzer])
+                 .CreateRun(problem, RandomNumberGenerator.Create(42), [withBudget])
                  .Complete(cancellationToken: TestContext.Current.CancellationToken);
 
-        analyzer.ObservedCandidates.ShouldBeGreaterThan(0);
+        withoutBudget.ObservedCandidates.ShouldBe(15);
+        withBudget.ObservedCandidates.ShouldBe(withoutBudget.ObservedCandidates);
     }
 
     /// <summary>
@@ -400,6 +405,27 @@ public class OperatorCountBudgetAlgorithmTests
             .RunStreamingWithTime(problem, RandomNumberGenerator.Create(42), clock, ct: TestContext.Current.CancellationToken).Count();
 
         budgeted.ShouldBe(unbudgeted);
+    }
+
+    /// <summary>
+    /// The opposite placement: limited first, then analyzed, the observation sits inside the budget's timer, so the budget
+    /// measures the observer. Only the observation advances the clock, by one minute for the single evaluation of the
+    /// first state, which exceeds the budget.
+    /// </summary>
+    [Fact]
+    public void ADurationBudgetAppliedBeforeTheAnalysis_IncludesTheObserversTime()
+    {
+        var problem = CreateProblem();
+        var algorithm = CreateAlgorithm(problem) with { MaximumGenerations = 3 };
+        var clock = new ManualTimeProvider();
+        var slowObservation = algorithm.Evaluator.Invocations.Observing(_ => clock.Advance(TimeSpan.FromMinutes(1)));
+        var limited = algorithm.LimitedToDuration(algorithm.Evaluator, TimeSpan.FromSeconds(30));
+
+        var run = new AlgorithmRun<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>(
+            limited.Substitute(slowObservation), problem, RandomNumberGenerator.Create(42), clock);
+
+        run.Stream(cancellationToken: TestContext.Current.CancellationToken).Count().ShouldBe(1);
+        run.Result(limited.Duration).CurrentDuration.ShouldBe(TimeSpan.FromMinutes(1));
     }
 
     /// <summary>

@@ -90,17 +90,23 @@ public abstract class SelectorContractTests<TCandidate, TSearchSpace, TProblem>
 
     // Selectors share the Operators namespace. Compositions with no declared selection role have their own tests.
     [Fact]
-    public void EverySelector_IsListedOrExempted() =>
+    public void EverySelector_IsListedOrExempted()
+    {
         OperatorContractGuard.AssertListed<Selection, TCandidate>(
             static name => name == "HEAL.HeuristicLib.Operators",
             Implementations.Values.Select(create => create().GetType()), GuardExemptions);
+    }
 
-    private IReadOnlyList<EvaluatedCandidate<TCandidate>> Run(string name, IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count, int seed) =>
-        ResolutionScope.Create().For<TCandidate, TSearchSpace, TProblem>(CreateProblem(objective)).Resolve(Implementations[name]())
+    private IReadOnlyList<EvaluatedCandidate<TCandidate>> Run(string name, IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count, int seed)
+    {
+        return ResolutionScope.Create().For<TCandidate, TSearchSpace, TProblem>(CreateProblem(objective)).Resolve(Implementations[name]())
             .Select(population, count, RandomNumberGenerator.Create(seed));
+    }
 
-    private static EvaluatedCandidate<TCandidate>[] Transform(IEnumerable<EvaluatedCandidate<TCandidate>> population, Func<double, double> transform) =>
-        population.Select(member => EvaluatedCandidate.From(member.Candidate, new ObjectiveVector(transform(member.ObjectiveVector[0])))).ToArray();
+    private static EvaluatedCandidate<TCandidate>[] Transform(IEnumerable<EvaluatedCandidate<TCandidate>> population, Func<double, double> transform)
+    {
+        return population.Select(member => EvaluatedCandidate.From(member.Candidate, new ObjectiveVector(transform(member.ObjectiveVector[0])))).ToArray();
+    }
 
     private void RequireOrderBased(string name)
     {

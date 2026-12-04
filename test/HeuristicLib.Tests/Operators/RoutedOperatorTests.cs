@@ -253,11 +253,12 @@ public class RoutedOperatorTests
         result.ShouldAllBe(selected => ReferenceEquals(selected, applied ? choice : null));
     }
 
+    // Rates just above zero, in the interior and just below one. Each row draws below the rate, then exactly at it.
     [Theory]
     [InlineData(Boundaries.JustAboveZero, 0.0)]
     [InlineData(0.5, 0.49999999999999994)]
     [InlineData(Boundaries.JustBelowOne, 0.5)]
-    [InlineData(Boundaries.JustBelowOne, 0.99999999999999978, Skip = "Scaling the draw rounds it to the first cumulative weight and routes it to null.")]
+    [InlineData(Boundaries.JustBelowOne, 0.99999999999999978)]
     public void WeightedRouter_AtRate_TreatsTheThresholdAsExclusive(double rate, double drawBelowRate)
     {
         var random = new SequenceRandomNumberGenerator(drawBelowRate, rate);
@@ -329,6 +330,7 @@ public class RoutedOperatorTests
         executor.Mutate([1, 2], random).ShouldBe([first, second]);
     }
 
+    // One forwarding row per rate class: never (0), in between (0.5) and always (1). AtRate owns the full table.
     [Theory]
     [InlineData(0.0, 1, 2)]
     [InlineData(0.5, 101, 2)]

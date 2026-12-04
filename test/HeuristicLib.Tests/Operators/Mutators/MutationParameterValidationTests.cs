@@ -89,6 +89,6 @@ public sealed class MutatorParameterSemanticsTests
         Should.Throw<ArgumentException>(() => GaussianMutator.Mutate(realCandidate, randomWithoutValues, incompatibleRealMinimum, realMaximum, positions: 0.5, mutationStrength: 1))
             .Message.ShouldContain("Minimum and maximum");
         Should.Throw<ArgumentException>(() => PolynomialMutator.Mutate(realCandidate, randomWithoutValues, incompatibleRealMinimum, realMaximum, eta: 20, positions: 0.0))
-            .Message.ShouldContain("Minimum and maximum");
+            .ParamName.ShouldBe("minimum");
     }
 }

@@ -55,7 +55,7 @@ public record RoundedNormalMutator
         if (!Vector.AreBroadcastableTo(candidate.Count, minimum, maximum, sigma))
             throw new ArgumentException("Minimum, maximum, and sigma must each have length 1 or match the candidate length.");
 
-        IntegerVectorOperatorValidation.Bounds(candidate.Count, minimum, maximum);
+        IntegerVectorSearchSpace.ThrowIfInvalidBounds(candidate.Count, minimum, maximum);
 
         var length = candidate.Count;
         var result = candidate.ToArray();

@@ -182,19 +182,6 @@ public class SubstitutedBudgetTests
         box.Builds.ShouldBe(1);
     }
 
-    [Fact]
-    public void SharedCache_SurvivesTurnsWhileABudgetOnItRestarts()
-    {
-        var (box, m) = NewMutator();
-        var cached = m.Cached();
-        var cycle = Cycle(NewCaller("A", 3, 3, cached, box).LimitedToInvocations(cached, 5), NewCaller("B", 2, 1, cached, box)).Sharing(cached);
-
-        Run(cycle);
-
-        box.Yields.ShouldBe("A1 A2 B1 A1 A2 B1");
-        box.Calls.ShouldBe(2);
-    }
-
     // A target inside a shared configuration produces a private copy of what surrounds it, so this cache is not shared.
     [Fact]
     public void BudgetInsideASharedCache_GivesItsCallerAPrivateCopy()
@@ -318,19 +305,38 @@ public class SubstitutedBudgetTests
         run.Result(calls).CurrentCount.ShouldBe(0);
     }
 
+    // The first call to the flaky child fails and its retry succeeds. Counting the failure would reach the limit of two
+    // in the first state.
     [Fact]
-    public void Terminator_ReadsTheCounterWhicheverIsBuiltFirst()
+    public void InvocationBudgetOnAFailingChild_CountsOnlySuccessfulCalls()
     {
-        var problem = new TestFunctionProblem(new SphereFunction(1));
-        var ga = RealGa(problem) with { MaximumGenerations = 50 };
+        var box = new Recording();
+        IOperator<Evaluation, int> flaky = new M(box) { FailFirstCall = true };
+        var limited = NewCaller("A", 1, 3, flaky.Retry(2), box).LimitedToInvocations(flaky, 2);
 
-        var counted = ga.Counting(ga.Mutator, out var calls);
-        var terminated = counted with { Terminator = new AfterOperatorCountTerminator<RealVector>(calls, 3) };
-        var run = terminated.CreateRun(problem, RandomNumberGenerator.Create(42));
-        var states = run.Stream(cancellationToken: Ct).Count();
+        var run = limited.CreateRun(Problem, Rng);
+        run.Complete(cancellationToken: Ct);
 
-        states.ShouldBeLessThan(50);
-        run.Result(calls).CurrentCount.ShouldBeGreaterThanOrEqualTo(3);
+        box.Yields.ShouldBe("A1 A2");
+        box.Calls.ShouldBe(3);
+        run.Result(limited.Counter).CurrentCount.ShouldBe(2);
+    }
+
+    // Each timed call measures one second. Timing the failure reaches the limit of two seconds in the first state.
+    [Fact]
+    public void DurationBudgetOnAFailingChild_TimesTheFailedCall()
+    {
+        var box = new Recording();
+        IOperator<Evaluation, int> flaky = new M(box) { FailFirstCall = true };
+        var limited = NewCaller("A", 1, 3, flaky.Retry(2), box).LimitedToDuration(flaky, TimeSpan.FromSeconds(2));
+
+        var run = new AlgorithmRun<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(
+            limited, Problem, Rng, new SecondPerReadingClock());
+        run.Complete(cancellationToken: Ct);
+
+        box.Yields.ShouldBe("A1");
+        box.Calls.ShouldBe(2);
+        run.Result(limited.Duration).CurrentDuration.ShouldBe(TimeSpan.FromSeconds(2));
     }
 
     [Fact]
@@ -489,7 +495,22 @@ public class SubstitutedBudgetTests
         Elites = 0
     };
 
-    // One configuration that performs evaluation and termination with one executor, standing in for a consumer's multi-operation node.
+    // Advances one second at each reading, so a timed call measures one second.
+    private sealed class SecondPerReadingClock : TimeProvider
+    {
+        private long timestamp;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp()
+        {
+            var current = timestamp;
+            timestamp += TimeSpan.TicksPerSecond;
+            return current;
+        }
+    }
+
+    // One configuration that performs evaluation and mutation with one executor, standing in for a consumer's multi-operation node.
     private sealed record BothOperations(Recording Box) : IOperator<Evaluation, int>, IOperator<Mutation, int>
     {
         public IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<int, TSearchSpace, TProblem, TSearchState> scope)

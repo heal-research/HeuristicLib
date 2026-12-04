@@ -256,7 +256,10 @@ public class OperatorCompatibilityTests
         OperatorValidatesForAlgorithm(algorithm, @operator).ShouldBe(shouldValidate);
     }
 
-    /// <summary>Reads the run's triple off the algorithm's own declaration.</summary>
+    /// <summary>
+    /// Reads the run's triple off the algorithm's own declaration. The rows are <see cref="Type"/> values shared with
+    /// the compile check, so the runtime check reads the triple from metadata.
+    /// </summary>
     private static (Type Candidate, Type SearchSpace, Type Problem) TripleOf(Type algorithmType)
     {
         for (var type = algorithmType; type is not null; type = type.BaseType)
@@ -278,6 +281,7 @@ public class OperatorCompatibilityTests
     private static bool OperatorValidatesForAlgorithm(Type algorithmType, Type operatorType)
     {
         var (candidate, searchSpace, problem) = TripleOf(algorithmType);
+        // The same Type rows drive the compile check, so the operator and its role are built from them at run time.
         var @operator = Activator.CreateInstance(operatorType)!;
 
         // A crossover for a different candidate is not the same role at all, so it never reaches the binding check.

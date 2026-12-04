@@ -44,11 +44,16 @@ internal static class OperatorContractGuard
         applicable.Except(listed, StringComparer.Ordinal).Order(StringComparer.Ordinal).ShouldBeEmpty();
     }
 
-    private static bool IsPubliclyVisible(INamedTypeSymbol type) =>
-        type.DeclaredAccessibility == Accessibility.Public &&
-        (type.ContainingType is null || IsPubliclyVisible(type.ContainingType));
+    private static bool IsPubliclyVisible(INamedTypeSymbol type)
+    {
+        return type.DeclaredAccessibility == Accessibility.Public &&
+            (type.ContainingType is null || IsPubliclyVisible(type.ContainingType));
+    }
 
-    private static string MetadataName(INamedTypeSymbol type) => type.ContainingType is { } parent
-        ? $"{MetadataName(parent)}+{type.MetadataName}"
-        : $"{type.ContainingNamespace.ToDisplayString()}.{type.MetadataName}";
+    private static string MetadataName(INamedTypeSymbol type)
+    {
+        return type.ContainingType is not null
+            ? $"{MetadataName(type.ContainingType)}+{type.MetadataName}"
+            : $"{type.ContainingNamespace.ToDisplayString()}.{type.MetadataName}";
+    }
 }

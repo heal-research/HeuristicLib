@@ -30,6 +30,7 @@ public sealed class BalancedTreeCreatorTests
         space.Contains(expression).ShouldBeTrue();
     }
 
+    // Invalid sampled lengths: negative, zero and one above the maximum length of 7.
     [Theory]
     [InlineData(-1)]
     [InlineData(0)]
@@ -175,6 +176,7 @@ public sealed class BalancedTreeCreatorTests
         searchSpace.Contains(expression).ShouldBeTrue();
     }
 
+    // Irregularity is a threshold rate: never for NaN or values at most zero, a draw strictly below it in (0, 1), always from one.
     [Theory]
     [InlineData(double.NaN, 0.0, 3)]
     [InlineData(double.NegativeInfinity, 0.0, 3)]
@@ -206,6 +208,7 @@ public sealed class BalancedTreeCreatorTests
         searchSpace.Contains(expression).ShouldBeTrue();
     }
 
+    // Each budget is invalid below one and above the search space limit: -1, 0 and one past the limit.
     [Theory]
     [InlineData(-1, 3, "maximumLength")]
     [InlineData(0, 3, "maximumLength")]

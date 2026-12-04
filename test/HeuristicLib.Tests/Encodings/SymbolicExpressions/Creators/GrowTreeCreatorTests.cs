@@ -83,6 +83,7 @@ public sealed class GrowTreeCreatorTests
         root.Length.ShouldBe(expectedLength);
     }
 
+    // Rejected class: zero and below. One is the smallest valid depth.
     [Theory]
     [InlineData(-1)]
     [InlineData(0)]
@@ -108,6 +109,7 @@ public sealed class GrowTreeCreatorTests
             new GrowTreeCreator { MaximumDepth = 4 }.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace));
     }
 
+    // Each budget is invalid below one and above the search space limit: -1, 0 and one past the limit.
     [Theory]
     [InlineData(-1, 4, "maximumLength")]
     [InlineData(0, 4, "maximumLength")]

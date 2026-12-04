@@ -15,9 +15,11 @@ public abstract class SingleObjectiveTestFunctionContractTests<TFunction> where 
     protected virtual IReadOnlyDictionary<(string Fact, string Implementation), string> FactExemptions => new Dictionary<(string, string), string>();
 
     // Finite members of the advertised closed domain only; NaN/infinities are outside that domain.
-    protected static Gen<RealVector> Points(ITestFunction function, bool interior = false) =>
-        Gen.Double[interior ? 0.01 : 0, interior ? 0.99 : 1].Array[function.Dimension]
+    protected static Gen<RealVector> Points(ITestFunction function, bool interior = false)
+    {
+        return Gen.Double[interior ? 0.01 : 0, interior ? 0.99 : 1].Array[function.Dimension]
             .Select(values => RealVector.Create(values.Select(value => function.Min + value * (function.Max - function.Min))));
+    }
 
     [Theory]
     [MemberData("Names")]

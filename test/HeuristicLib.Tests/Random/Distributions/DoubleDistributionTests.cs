@@ -40,6 +40,7 @@ public sealed class DoubleDistributionTests
         (positive - mean).ShouldBe(mean - negative, tolerance: 1e-12);
     }
 
+    // IEEE classes: a zero deviation returns the mean, NaN in either argument gives NaN, an infinite deviation gives that infinity, and opposite infinities give NaN.
     [Theory]
     [InlineData(3.0, 0.0, 3.0)]
     [InlineData(3.0, double.NaN, double.NaN)]
@@ -120,13 +121,16 @@ public sealed class DoubleDistributionTests
         sampler.Sample(new SequenceRandomNumberGenerator(0.9)).ShouldBe(1);
     }
 
-    [Fact]
-    public void WeightedIndexSampler_ScalesLargeFiniteWeightsWithoutOverflow()
+    // Weights whose sum overflows or is subnormal are compared relative to the largest weight.
+    [Theory]
+    [InlineData(double.MaxValue, double.MaxValue / 2, 0.6, 0.7)]
+    [InlineData(double.Epsilon, 3 * double.Epsilon, 0.2, 0.3)]
+    public void WeightedIndexSampler_ScalesExtremeFiniteWeights(double first, double second, double firstDraw, double secondDraw)
     {
-        var sampler = new WeightedIndexSampler([double.MaxValue, double.MaxValue / 2]);
+        var sampler = new WeightedIndexSampler([first, second]);
 
-        sampler.Sample(new SequenceRandomNumberGenerator(0.2)).ShouldBe(0);
-        sampler.Sample(new SequenceRandomNumberGenerator(0.8)).ShouldBe(1);
+        sampler.Sample(new SequenceRandomNumberGenerator(firstDraw)).ShouldBe(0);
+        sampler.Sample(new SequenceRandomNumberGenerator(secondDraw)).ShouldBe(1);
     }
 
     [Fact]

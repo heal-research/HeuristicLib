@@ -29,7 +29,7 @@ public record SinglePointCrossover : SingleCandidateCrossover<RealVector, Bounde
 
     public static RealVector Cross(RealVector parent1, RealVector parent2, IRandomNumberGenerator random, RealVector minimum, RealVector maximum, int? crossoverPoint = null)
     {
-        RealVectorOperatorValidation.Bounds(parent1.Count, minimum, maximum);
+        BoundedRealVectorSearchSpace.ThrowIfInvalidBounds(parent1.Count, minimum, maximum);
         if (crossoverPoint is { } point && (point < 1 || point >= parent1.Count))
             throw new ArgumentOutOfRangeException(nameof(crossoverPoint));
         if (parent1.Count < 2)

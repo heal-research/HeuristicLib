@@ -24,8 +24,10 @@ public sealed class OperatorLifecycleTests
     private static void InvokeOperation(IMutationExecutor<RealVector> operation) =>
         operation.Mutate(Input, RandomNumberGenerator.Create(4));
 
-    private static IMutationExecutor<RealVector> ResolveWithLifecycle(Probe probe) =>
-        Typed(ResolutionScope.Create()).Resolve(new Lifecycle<Mutation>(new ProbeMutation(probe), probe));
+    private static IMutationExecutor<RealVector> ResolveWithLifecycle(Probe probe)
+    {
+        return Typed(ResolutionScope.Create()).Resolve(new Lifecycle<Mutation>(new ProbeMutation(probe), probe));
+    }
 
     [Fact]
     public void SuccessfulInvocation_RunsTheChildAndCleanupOnce()
@@ -115,7 +117,7 @@ public sealed class OperatorLifecycleTests
         _ = broad.Resolve(new Lifecycle<Termination>(source, probe)).IsTerminalState(new ProbeState(), RandomNumberGenerator.Create(0));
         _ = narrow.Resolve(new Lifecycle<Termination>(source, probe).Named("term")).IsTerminalState(new ProbeState(), RandomNumberGenerator.Create(0));
         probe.Wraps.ShouldBe(5);
-        source.Log.Preparations.ShouldBe(1);
+        source.Log.Constructions.ShouldBe(1);
         probe.Work.ShouldBe([1, 2, 0, 0, 0]);
         probe.SuccessCalls.ShouldBe(5);
     }

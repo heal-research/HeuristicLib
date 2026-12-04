@@ -11,7 +11,8 @@ namespace HEAL.HeuristicLib.Operators;
 /// The candidates produced by the final iteration are returned.
 /// </summary>
 /// <remarks>
-/// The child refiner is applied exactly <see cref="Iterations"/> times. There is no early exit when an iteration
+/// The child refiner is applied exactly <see cref="Iterations"/> times, and zero or less returns the candidates
+/// unchanged. There is no early exit when an iteration
 /// leaves a candidate unchanged, because candidate equality is not generally meaningful and a fixed iteration count
 /// keeps the result reproducible. Each iteration receives its own forked random number generator, so the result does
 /// not depend on how many random draws an individual iteration consumes.
@@ -40,8 +41,6 @@ public sealed record IteratedRefiner<TCandidate>
     protected override IExecutor CreateExecutor<TRunSearchSpace, TRunProblem, TRunSearchState>(
         ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)
     {
-        if (Iterations <= 0)
-            throw new InvalidOperationException("Iterations must be positive.");
         var childRefiner = scope.Resolve(ChildOperator);
         return new Executor(childRefiner, Iterations);
     }

@@ -47,7 +47,8 @@ public abstract class VectorContractTests<TVector, TElement>
         ElementsWithIndex.Sample(sample =>
         {
             var vector = Create(sample.Elements);
-            if (ChangedAt(sample.Elements, sample.Index) is { } changed)
+            var changed = ChangedAt(sample.Elements, sample.Index);
+            if (changed is not null)
                 vector.Equals(Create(changed)).ShouldBeFalse();
             vector.Equals(Create(Extended(sample.Elements))).ShouldBeFalse();
             Create(Extended(sample.Elements)).Equals(vector).ShouldBeFalse();
@@ -60,7 +61,8 @@ public abstract class VectorContractTests<TVector, TElement>
         ElementsWithIndex.Sample(sample =>
         {
             var vector = Create(sample.Elements);
-            var other = ChangedAt(sample.Elements, sample.Index) is { } changed ? Create(changed) : Create(Extended(sample.Elements));
+            var changed = ChangedAt(sample.Elements, sample.Index);
+            var other = changed is not null ? Create(changed) : Create(Extended(sample.Elements));
             var copy = Create(sample.Elements);
 
             AssertOperators(vector, copy, expectedEqual: true);

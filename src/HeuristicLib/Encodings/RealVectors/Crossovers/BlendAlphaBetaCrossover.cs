@@ -10,10 +10,13 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 /// <summary>
 /// Samples an interval extended by Alpha beyond the better parent and Beta beyond the worse parent, then clamps
 /// to the search space bounds.
-/// Both extension factors must be finite and nonnegative.
 /// Parent1 must be the better parent. Use <see cref="OrderedParentPairsSelector{TCandidate}"/> to supply that order.
 /// </summary>
 /// <remarks>
+/// A negative factor narrows the interval, and an inverted interval is sampled between its swapped ends. An infinite
+/// factor, or an extension that overflows, cuts that end at the bound on its side; negative infinity flips it to the
+/// opposite bound. <c>NaN</c> adds no extension, and equal parent values never extend.
+/// <para/>
 /// Described as BLX-α-β by Herrera, Lozano and Sánchez (2003), A Taxonomy for the Crossover Operator for Real-Coded
 /// Genetic Algorithms: An Experimental Study, International Journal of Intelligent Systems 18(3).
 /// </remarks>
@@ -40,14 +43,6 @@ public record BlendAlphaBetaCrossover : SingleCandidateCrossover<RealVector, Bou
         _ => null
     };
 
-    protected override ICrossoverExecutor<RealVector> CreateExecutor<TRunSearchState>(
-        ResolutionScope<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, TRunSearchState> scope)
-    {
-        if (!double.IsFinite(Alpha) || Alpha < 0 || !double.IsFinite(Beta) || Beta < 0)
-            throw new InvalidOperationException("Alpha and Beta must be finite and nonnegative.");
-        return base.CreateExecutor(scope);
-    }
-
     public override RealVector CrossParents(Parents<RealVector> parents, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) =>
         Cross(parents.Parent1, parents.Parent2, random, searchSpace, Alpha, Beta);
 
@@ -56,27 +51,49 @@ public record BlendAlphaBetaCrossover : SingleCandidateCrossover<RealVector, Bou
 
     public static RealVector Cross(RealVector betterParent, RealVector worseParent, IRandomNumberGenerator random, RealVector minimum, RealVector maximum, double alpha = 0.75, double beta = 0.25)
     {
-        RealVectorOperatorValidation.Nonnegative(alpha, nameof(alpha));
-        RealVectorOperatorValidation.Nonnegative(beta, nameof(beta));
-        RealVectorOperatorValidation.FiniteBounds(betterParent.Count, minimum, maximum);
-        var lower = new double[betterParent.Count];
-        var upper = new double[betterParent.Count];
-        for (var i = 0; i < lower.Length; i++)
-        {
-            var distance = Math.Abs(betterParent[i] - worseParent[i]);
-            lower[i] = Math.Min(betterParent[i], worseParent[i]) - distance * (betterParent[i] <= worseParent[i] ? alpha : beta);
-            upper[i] = Math.Max(betterParent[i], worseParent[i]) + distance * (betterParent[i] <= worseParent[i] ? beta : alpha);
-            if (!double.IsFinite(lower[i]) || !double.IsFinite(upper[i]))
-                throw new ArgumentException("The expanded parental interval must be finite.");
-        }
-
-        var result = new double[lower.Length];
+        BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(betterParent.Count, minimum, maximum);
+        var result = new double[betterParent.Count];
         for (var i = 0; i < result.Length; i++)
         {
-            var value = RealVectorOperatorValidation.Interpolate(lower[i], upper[i], random.NextDouble());
-            result[i] = Math.Clamp(value, minimum[minimum.Count == 1 ? 0 : i], maximum[maximum.Count == 1 ? 0 : i]);
+            var low = minimum[minimum.Count == 1 ? 0 : i];
+            var high = maximum[maximum.Count == 1 ? 0 : i];
+            var (first, second) = BlendEnds(betterParent[i], worseParent[i], alpha, beta, low, high);
+            // One draw per coordinate, also when the interval collapses, so later coordinates keep their draws.
+            var sample = RandomExtensions.ScaleToRange(random.NextDouble(), Math.Min(first, second), Math.Max(first, second));
+            result[i] = Math.Clamp(sample, low, high);
         }
 
         return RealVector.FromOwnedArray(result);
+    }
+
+    // The ends of a blend interval, extended by alpha beyond the better value and by beta beyond the worse value. A
+    // negative factor narrows the interval and can invert it, so the ends may come in either order. An infinite end,
+    // from an infinite factor or an overflowing extension, is cut at the bound on its side, so negative infinity flips
+    // to the opposite bound.
+    internal static (double First, double Second) BlendEnds(double better, double worse, double alpha, double beta, double low, double high)
+    {
+        var betterIsLower = better <= worse;
+        var lower = Math.Min(better, worse) - Extension(better, worse, betterIsLower ? alpha : beta);
+        var upper = Math.Max(better, worse) + Extension(better, worse, betterIsLower ? beta : alpha);
+        return (CutInfinite(lower, low, high), CutInfinite(upper, low, high));
+    }
+
+    // A zero distance or factor adds nothing, so 0 * infinity never yields NaN, and a NaN factor adds no extension.
+    // A distance that overflows is scaled in half units, so a narrowing factor still meets the parents.
+    private static double Extension(double better, double worse, double factor)
+    {
+        if (better == worse || factor == 0 || double.IsNaN(factor))
+            return 0;
+
+        var distance = Math.Abs(better - worse);
+        return double.IsFinite(distance) ? distance * factor : 2 * (Math.Abs((better * 0.5) - (worse * 0.5)) * factor);
+    }
+
+    private static double CutInfinite(double end, double low, double high)
+    {
+        if (double.IsPositiveInfinity(end))
+            return high;
+
+        return double.IsNegativeInfinity(end) ? low : end;
     }
 }

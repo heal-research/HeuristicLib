@@ -66,8 +66,8 @@ public sealed class RealVectorTests
     [InlineData(double.NegativeInfinity, double.NegativeInfinity, double.NegativeInfinity)]
     public void Clamp_FollowsOptionalBoundsPartition(double? lower, double? upper, double expected)
     {
-        RealVector? min = lower is { } lo ? RealVector.Create(lo) : null;
-        RealVector? max = upper is { } hi ? RealVector.Create(hi) : null;
+        RealVector? min = lower is double lo ? RealVector.Create(lo) : null;
+        RealVector? max = upper is double hi ? RealVector.Create(hi) : null;
         var input = RealVector.Create(2.0);
         input.Clamp(min, max).ShouldBe(RealVector.Create(expected));
         RealVector.ClampAt(2.0, min, max, 0).ShouldBe(expected);
@@ -86,8 +86,8 @@ public sealed class RealVectorTests
     [InlineData(1, 0, 0, true)]
     public void ClampAt_FollowsBoundIndexPartition(int? minLength, int? maxLength, int dimension, bool throws)
     {
-        var min = minLength is { } lo ? RealVector.Repeat(0, lo) : null;
-        var max = maxLength is { } hi ? RealVector.Repeat(1, hi) : null;
+        var min = minLength is int lo ? RealVector.Repeat(0, lo) : null;
+        var max = maxLength is int hi ? RealVector.Repeat(1, hi) : null;
         if (throws)
             Should.Throw<ArgumentOutOfRangeException>(() => RealVector.ClampAt(0.5, min, max, dimension));
         else
@@ -103,8 +103,8 @@ public sealed class RealVectorTests
     public void Clamp_FollowsBoundLengthPartition(int? minLength, int? maxLength)
     {
         var input = RealVector.Repeat(0.5, 3);
-        var min = minLength is { } lo ? RealVector.Repeat(0, lo) : null;
-        var max = maxLength is { } hi ? RealVector.Repeat(1, hi) : null;
+        var min = minLength is int lo ? RealVector.Repeat(0, lo) : null;
+        var max = maxLength is int hi ? RealVector.Repeat(1, hi) : null;
         Should.Throw<ArgumentException>(() => input.Clamp(min, max));
         Should.Throw<ArgumentException>(() => input.ClampAt(min, max, 0));
     }

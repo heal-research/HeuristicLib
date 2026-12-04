@@ -36,8 +36,10 @@ public sealed class CompositeConfigurationEqualityTests
 
     [Theory]
     [MemberData(nameof(CompositeKinds))]
-    public void Children_AreSnapshottedAndComparedInOrder(string composite) =>
+    public void Children_AreSnapshottedAndComparedInOrder(string composite)
+    {
         Should.NotThrow(Composites[composite]);
+    }
 
     private static void CheckChildren<TOperation>(
         Func<IReadOnlyList<IOperator<TOperation, int>>, MultiOperator<TOperation, int>> create)
@@ -63,6 +65,9 @@ public sealed class CompositeConfigurationEqualityTests
         where TOperation : IOperation<TOperation>
     {
         protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(
-            ResolutionScope<int, TSearchSpace, TProblem, TSearchState> scope) => throw new NotSupportedException();
+            ResolutionScope<int, TSearchSpace, TProblem, TSearchState> scope)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

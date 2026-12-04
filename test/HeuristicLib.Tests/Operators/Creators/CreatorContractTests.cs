@@ -58,14 +58,18 @@ public abstract class CreatorContractTests<TCandidate, TSearchSpace, TProblem>
     }
 
     [Fact]
-    public void EveryEncodingCreator_IsListedOrExempted() =>
+    public void EveryEncodingCreator_IsListedOrExempted()
+    {
         OperatorContractGuard.AssertListed<Creation, TCandidate>(
             static name => name.StartsWith("HEAL.HeuristicLib.Encodings.", StringComparison.Ordinal),
             Implementations.Values.Select(create => create().GetType()), GuardExemptions);
+    }
 
-    private IReadOnlyList<TCandidate> Run(string name, int count, int seed) =>
-        ResolutionScope.Create().For<TCandidate, TSearchSpace, TProblem>(Problem).Resolve(Implementations[name]())
+    private IReadOnlyList<TCandidate> Run(string name, int count, int seed)
+    {
+        return ResolutionScope.Create().For<TCandidate, TSearchSpace, TProblem>(Problem).Resolve(Implementations[name]())
             .Create(count, RandomNumberGenerator.Create(seed));
+    }
 
     private void ExemptIfDeclared(string fact, string name)
     {

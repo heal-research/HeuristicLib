@@ -22,6 +22,10 @@ public record CachingEvaluator<TCandidate, TKey>
     /// <summary>
     /// Gets the maximum number of cached evaluation results, or <see langword="null"/> when the cache has no configured size limit.
     /// </summary>
+    /// <remarks>
+    /// Zero or less keeps nothing between calls, so every call evaluates its candidates through the child. Candidates
+    /// with equal keys within one call are still evaluated once.
+    /// </remarks>
     public long? SizeLimit { get; init; }
 
     public static Parameter<CachingEvaluator<TCandidate, TKey>, ICacheKeySelector<TCandidate, TKey>> KeySelectorParameter { get; } =
@@ -43,9 +47,7 @@ public record CachingEvaluator<TCandidate, TKey>
     protected override IExecutor CreateExecutor<TRunSearchSpace, TRunProblem, TRunSearchState>(
         ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)
     {
-        if (SizeLimit < 0)
-            throw new InvalidOperationException("The evaluation cache size limit must be nonnegative.");
-        var cache = new EvaluationCache<TKey>(SizeLimit);
+        var cache = new EvaluationCache<TKey>(SizeLimit is long limit ? Math.Max(limit, 0) : null);
         var childEvaluator = scope.Resolve(ChildOperator);
         return new Executor(childEvaluator, KeySelector, cache);
     }

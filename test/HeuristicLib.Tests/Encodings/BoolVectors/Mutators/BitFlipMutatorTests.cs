@@ -26,6 +26,7 @@ public class BitFlipMutatorTests
         parent[2].ShouldBeTrue();
     }
 
+    // The default rate is 1 / length. Only the first draw lies below it, so only the first bit may flip.
     [Theory]
     [InlineData(2, 0.5)]
     [InlineData(4, 0.25)]

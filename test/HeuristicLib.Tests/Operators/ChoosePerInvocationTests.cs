@@ -76,6 +76,7 @@ public class ChoosePerInvocationTests
         mutations.Select(call => call.Index).Distinct().Count().ShouldBe(3);
     }
 
+    // Weight classes: zero, negative, NaN and negative infinity never; positive finite weights compete; positive infinity overrides finite weights; nothing selectable falls back to uniform.
     [Theory]
     [InlineData(new[] { 0.0, 1.0 }, new[] { 1 })]
     [InlineData(new[] { -1.0, double.NaN, 2.0, double.NegativeInfinity }, new[] { 2 })]

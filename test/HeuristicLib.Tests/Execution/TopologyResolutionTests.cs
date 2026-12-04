@@ -76,25 +76,6 @@ public sealed class TopologyResolutionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void PrivateData_PrecedesChildResolutionOnEachConstruction(bool multi)
-    {
-        var events = new List<string>();
-        var leaf = new CountingLeaf(() => events.Add("prepare child"));
-        var source = CreateComposite(multi, leaf, () => events.Add("prepare composite"), () => events.Add("bind composite"));
-
-        var scope = ResolutionScope.Create();
-        var first = Resolve(scope, source);
-        events.ShouldBe(["prepare composite", "prepare child", "bind composite"]);
-        Next(first).ShouldBe(101);
-        var second = Resolve(scope.CreateChildScope(), source);
-        Next(second).ShouldBe(101);
-        first.ShouldNotBeSameAs(second);
-        events.ShouldBe(["prepare composite", "prepare child", "bind composite", "prepare composite", "prepare child", "bind composite"]);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
     public void DescendantObservation_RebindsChildrenAndPreservesBothStates(bool multi)
     {
         var preparations = 0;
@@ -169,12 +150,11 @@ public sealed class TopologyResolutionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void StateCreationFailure_EndsTheScopeTreeAndDoesNotResolveChildren(bool multi)
+    public void StateCreationFailure_EndsTheScopeTreeAndIsRetriedInANewScope(bool multi)
     {
         var preparations = 0;
-        var childPreparations = 0;
         var failure = new InvalidOperationException("preparation failed");
-        var leaf = new CountingLeaf(() => childPreparations++);
+        var leaf = new CountingLeaf(static () => { });
         var source = CreateComposite(multi, leaf, () => { preparations++; throw failure; }, static () => { });
         var parent = ResolutionScope.Create();
 
@@ -182,7 +162,6 @@ public sealed class TopologyResolutionTests
         Should.Throw<InvalidOperationException>(() => Resolve(parent.CreateChildScope(), source)).Message.ShouldContain("new scope");
         Should.Throw<InvalidOperationException>(() => Resolve(ResolutionScope.Create(), source)).ShouldBeSameAs(failure);
         preparations.ShouldBe(2);
-        childPreparations.ShouldBe(0);
     }
 
     [Theory]

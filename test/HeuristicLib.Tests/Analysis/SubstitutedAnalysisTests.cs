@@ -171,23 +171,6 @@ public class SubstitutedAnalysisTests
         run.Result(calls).CurrentCount.ShouldBe(3);
     }
 
-    // Aspects table, counting: a failed attempt is not counted.
-    [Fact]
-    public void Counting_LeavesOutAFailedAttempt()
-    {
-        var box = new Recording();
-        IOperator<Evaluation, int> flaky = new M(box) { FailFirstCall = true };
-        var retried = flaky.Retry(2);
-        var counter = new Counter();
-        IAlgorithm<int, PopulationState<int>> a = NewCaller("A", 3, 1, retried, box);
-
-        var run = a.CreateRun(Problem, Rng, [flaky.Invocations.Counting(counter)]);
-        run.Complete(cancellationToken: Ct);
-
-        box.Calls.ShouldBe(4);
-        run.Result(counter).CurrentCount.ShouldBe(3);
-    }
-
     [Fact]
     public void Timing_EqualsTheGraphWrittenByHand()
     {

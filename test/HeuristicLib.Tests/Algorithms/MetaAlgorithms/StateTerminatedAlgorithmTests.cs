@@ -17,7 +17,7 @@ public class StateTerminatedAlgorithmTests
         var checkedCandidates = new List<int>();
         var terminator = new RecordingTerminator(_ => true, checkedCandidates.Add);
         var algorithm = new DrawingIterativeAlgorithm(static _ => { }).TerminatedBy(terminator);
-        var initialState = initialCandidate is { } candidate ? CreateState(candidate) : null;
+        var initialState = initialCandidate is int candidate ? CreateState(candidate) : null;
         var cancellationToken = TestContext.Current.CancellationToken;
         var stream = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), initialState, cancellationToken);
         await using var states = stream.GetAsyncEnumerator(cancellationToken);
@@ -55,6 +55,7 @@ public class StateTerminatedAlgorithmTests
         iterationDraws.ShouldBe(undrawnIterationDraws);
     }
 
+    // Limits at most one stop after the first state, larger limits after that many states.
     [Theory]
     [InlineData(-1, 1)]
     [InlineData(0, 1)]

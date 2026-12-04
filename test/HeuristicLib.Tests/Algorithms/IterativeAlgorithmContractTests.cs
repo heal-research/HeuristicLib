@@ -71,8 +71,11 @@ public abstract class IterativeAlgorithmContractTests<TCandidate, TSearchSpace, 
                 Members(state).Count.ShouldBe(size);
     }
 
-    private TState[] Stream(string name, int seed) => Implementations[name]()
-        .RunStreaming(Problem, RandomNumberGenerator.Create(seed), ct: TestContext.Current.CancellationToken).ToArray();
+    private TState[] Stream(string name, int seed)
+    {
+        return Implementations[name]()
+            .RunStreaming(Problem, RandomNumberGenerator.Create(seed), ct: TestContext.Current.CancellationToken).ToArray();
+    }
 
     private void AssertSameState(TState expected, TState actual)
     {
@@ -133,17 +136,20 @@ public sealed class HillClimberAlgorithmContractTests
 
 internal static class AlgorithmTrial
 {
-    internal static GeneticAlgorithm<RealVector> Genetic(BoundedRealVectorSearchSpace space) => new()
+    internal static GeneticAlgorithm<RealVector> Genetic(BoundedRealVectorSearchSpace space)
     {
-        Creator = new UniformDistributedCreator(space),
-        Crossover = new SinglePointCrossover(),
-        Mutator = new GaussianMutator(1.0, 0.1),
-        Selector = new TournamentSelector<RealVector>(2),
-        PopulationSize = 6,
-        MaximumGenerations = 5,
-        Elites = 1,
-        MutationRate = 1
-    };
+        return new()
+        {
+            Creator = new UniformDistributedCreator(space),
+            Crossover = new SinglePointCrossover(),
+            Mutator = new GaussianMutator(1.0, 0.1),
+            Selector = new TournamentSelector<RealVector>(2),
+            PopulationSize = 6,
+            MaximumGenerations = 5,
+            Elites = 1,
+            MutationRate = 1
+        };
+    }
 
     internal static EvolutionStrategy<RealVector> Strategy(BoundedRealVectorSearchSpace space, EvolutionStrategyType strategy)
     {
@@ -161,22 +167,28 @@ internal static class AlgorithmTrial
         };
     }
 
-    internal static NSGA2<RealVector> Nsga2(BoundedRealVectorSearchSpace space) => new()
+    internal static NSGA2<RealVector> Nsga2(BoundedRealVectorSearchSpace space)
     {
-        Creator = new UniformDistributedCreator(space),
-        Crossover = new SinglePointCrossover(),
-        Mutator = new GaussianMutator(1.0, 0.1),
-        PopulationSize = 6,
-        MaximumGenerations = 5,
-        MutationRate = 1
-    };
+        return new()
+        {
+            Creator = new UniformDistributedCreator(space),
+            Crossover = new SinglePointCrossover(),
+            Mutator = new GaussianMutator(1.0, 0.1),
+            PopulationSize = 6,
+            MaximumGenerations = 5,
+            MutationRate = 1
+        };
+    }
 
-    internal static HillClimber<RealVector> Climber(BoundedRealVectorSearchSpace space) => new()
+    internal static HillClimber<RealVector> Climber(BoundedRealVectorSearchSpace space)
     {
-        Creator = new UniformDistributedCreator(space),
-        Mutator = new GaussianMutator(1.0, 0.1),
-        MaxNeighbors = 32,
-        BatchSize = 4,
-        Direction = LocalSearchDirection.FirstImprovement
-    };
+        return new()
+        {
+            Creator = new UniformDistributedCreator(space),
+            Mutator = new GaussianMutator(1.0, 0.1),
+            MaxNeighbors = 32,
+            BatchSize = 4,
+            Direction = LocalSearchDirection.FirstImprovement
+        };
+    }
 }
