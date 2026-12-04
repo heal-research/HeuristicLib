@@ -15,15 +15,15 @@ Select the picture to watch the recording.
 1. The user draws a curve on a fullscreen canvas in the browser.
 2. The drawn points are sent to a FastAPI/WebSocket backend (`app.py`).
 3. A child process loads the HeuristicLib .NET assemblies via pythonnet and runs Genetic Programming–based symbolic regression (`InteractiveSymbolicRegression.Run`).
-4. Each generation's population is streamed back to the frontend for live visualization of candidate expressions.
-5. The final Pareto front of solutions (expression, R², complexity) is displayed for selection.
+4. Each generation's population is streamed back to the frontend for live visualization of candidate expressions. Pause takes effect when the current generation ends.
+5. The 20 final solutions with the highest R² are listed with their length and depth for selection.
 
 ## Prerequisites
 
 **Easy way** use the available **PythonInteroperability devcontainer**
 
-- uses _.NET 10.0 SDK_, _Python 3.12_ and installs `requirements.txt`
-- proceed with `dotnet publish`
+- uses _.NET 10.0 SDK_, _Python 3.12_ and installs `.devcontainer/PythonInteroperability/requirements.txt`
+- proceed with `dotnet publish src/HeuristicLib.PythonInterop --configuration Release`
 - and `python python-samples/PythonInteractiveDemonstrator/app.py`
 
 **Manual way**:

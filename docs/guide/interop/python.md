@@ -81,7 +81,7 @@ The interop assembly also contains helpers for symbolic regression callbacks, re
 
 ## Run the interactive example
 
-The [interactive symbolic regression demonstrator](https://github.com/heal-research/HeuristicLib/tree/dev/python-samples/PythonInteractiveDemonstrator) is the most complete Python example. It uses FastAPI and pythonnet to run HeuristicLib and stream each generation to a browser.
+The [interactive symbolic regression demonstrator](https://github.com/heal-research/HeuristicLib/tree/main/python-samples/PythonInteractiveDemonstrator) is the most complete Python example. It uses FastAPI and pythonnet to run HeuristicLib and stream each generation to a browser.
 
 From the repository root:
 
@@ -93,7 +93,7 @@ python python-samples/PythonInteractiveDemonstrator/app.py
 
 Open `http://localhost:8765` after the server starts.
 
-The `python-samples/PythonInteroperability` directory contains notebooks for Python callbacks and custom symbolic regression scoring, and `best_so_far_curve.py`, which plots a run's best quality over evaluations. They use the same local publish workflow.
+The `python-samples/PythonInteroperability` directory contains notebooks for core types, Python callbacks and custom symbolic regression scoring, and `best_so_far_curve.py`, which plots a run's best quality over evaluations. They use the same local publish workflow. The [Python samples readme](https://github.com/heal-research/HeuristicLib/tree/main/python-samples) lists their requirements.
 
 ## Current limitations
 
