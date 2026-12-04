@@ -20,6 +20,38 @@ public class DistanceHelperTests
         result.ShouldBe(1.0);
     }
 
+    // TSPLIB EUC_2D defines the distance as nint(sqrt(xd * xd + yd * yd)) with nint(x) = (int)(x + 0.5), so a distance
+    // exactly halfway between two integers rounds up (Reinelt 1995, TSPLIB 95, Universität Heidelberg, § 2.1).
+    [Theory]
+    [InlineData(0.5, 1.0)]
+    [InlineData(1.5, 2.0)]
+    [InlineData(2.5, 3.0)]
+    [InlineData(2.4, 2.0)]
+    public void GetDistance_RoundedEuclidean_ShouldRoundHalfDistancesUp_AsTsplibNint(double distance, double expected)
+    {
+        var result = DistanceHelper.GetDistance(DistanceMeasure.RoundedEuclidean, 0, 0, distance, 0);
+
+        result.ShouldBe(expected);
+    }
+
+    [Fact]
+    public void GetDistanceMatrix_RoundedEuclidean_ShouldRoundHalfDistancesUp_AsTsplibNint()
+    {
+        var coordinates = new double[,] {
+      { 0, 0 },
+      { 2.5, 0 }
+    };
+
+        var result = DistanceHelper.GetDistanceMatrix(
+          DistanceMeasure.RoundedEuclidean,
+          coordinates: coordinates,
+          distances: null,
+          dimension: 2);
+
+        result[0, 1].ShouldBe(3.0);
+        result[1, 0].ShouldBe(3.0);
+    }
+
     [Fact]
     public void GetDistance_UpperEuclidean_ShouldReturnCeilingValue()
     {
