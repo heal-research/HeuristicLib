@@ -5,37 +5,31 @@ namespace HEAL.HeuristicLib.Execution;
 
 public static class BatchExecution
 {
+    private static readonly ExecutionConcurrency SequentialConcurrency = ExecutionConcurrency.Sequential();
+
     public static IReadOnlyList<TOut> Execute<TOut>(int count, Func<IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random, ExecutionConcurrency concurrency) =>
-        concurrency.Kind == ExecutionConcurrencyKind.Sequential
-            ? ExecuteSequentially(count, func, random)
-            : ExecuteConcurrently(count, func, random, concurrency.MaximumConcurrency);
+        Run<CountBatch<TOut>, TOut>(count, new(func), random, concurrency);
 
     public static IReadOnlyList<TOut> Execute<TIn, TOut>(IReadOnlyList<TIn> list, Func<TIn, IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random, ExecutionConcurrency concurrency) =>
-        concurrency.Kind == ExecutionConcurrencyKind.Sequential
-            ? ExecuteSequentially(list, func, random)
-            : ExecuteConcurrently(list, func, random, concurrency.MaximumConcurrency);
-
-    public static IReadOnlyList<TOut> Sequential<TOut>(int count, Func<IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random) =>
-        Execute(count, func, random, ExecutionConcurrency.Sequential());
-
-    public static IReadOnlyList<TOut> Sequential<TIn, TOut>(IReadOnlyList<TIn> list, Func<TIn, IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random) =>
-        Execute(list, func, random, ExecutionConcurrency.Sequential());
+        Run<ListBatch<TIn, TOut>, TOut>(list.Count, new(list, func), random, concurrency);
 
     public static IReadOnlyList<TOut> Execute<TIn, TState, TOut>(IReadOnlyList<TIn> list, TState state, Func<TIn, IRandomNumberGenerator, TState, TOut> func, IRandomNumberGenerator random, ExecutionConcurrency concurrency) =>
-        concurrency.Kind == ExecutionConcurrencyKind.Sequential
-            ? ExecuteSequentially(list, state, func, random)
-            : ExecuteConcurrently(list, state, func, random, concurrency.MaximumConcurrency);
+        Run<StatefulListBatch<TIn, TState, TOut>, TOut>(list.Count, new(list, state, func), random, concurrency);
 
     public static IReadOnlyList<TOut> Execute<TState, TOut>(int count, TState state, Func<IRandomNumberGenerator, TState, TOut> func, IRandomNumberGenerator random, ExecutionConcurrency concurrency) =>
-        concurrency.Kind == ExecutionConcurrencyKind.Sequential
-            ? ExecuteSequentially(count, state, func, random)
-            : ExecuteConcurrently(count, state, func, random, concurrency.MaximumConcurrency);
+        Run<StatefulCountBatch<TState, TOut>, TOut>(count, new(state, func), random, concurrency);
+
+    public static IReadOnlyList<TOut> Sequential<TOut>(int count, Func<IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random) =>
+        Execute(count, func, random, SequentialConcurrency);
+
+    public static IReadOnlyList<TOut> Sequential<TIn, TOut>(IReadOnlyList<TIn> list, Func<TIn, IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random) =>
+        Execute(list, func, random, SequentialConcurrency);
 
     public static IReadOnlyList<TOut> Sequential<TIn, TState, TOut>(IReadOnlyList<TIn> list, TState state, Func<TIn, IRandomNumberGenerator, TState, TOut> func, IRandomNumberGenerator random) =>
-        ExecuteSequentially(list, state, func, random);
+        Execute(list, state, func, random, SequentialConcurrency);
 
     public static IReadOnlyList<TOut> Sequential<TState, TOut>(int count, TState state, Func<IRandomNumberGenerator, TState, TOut> func, IRandomNumberGenerator random) =>
-        ExecuteSequentially(count, state, func, random);
+        Execute(count, state, func, random, SequentialConcurrency);
 
     public static IReadOnlyList<TOut> Parallel<TOut>(int count, Func<IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random) =>
         Execute(count, func, random, ExecutionConcurrency.Concurrent());
@@ -61,55 +55,25 @@ public static class BatchExecution
     public static IReadOnlyList<TOut> Parallel<TState, TOut>(int count, TState state, Func<IRandomNumberGenerator, TState, TOut> func, IRandomNumberGenerator random, int maximumConcurrency) =>
         Execute(count, state, func, random, ExecutionConcurrency.Concurrent(maximumConcurrency));
 
-    private static IReadOnlyList<TOut> ExecuteSequentially<TOut>(int count, Func<IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random)
+    private static IReadOnlyList<TOut> Run<TBatch, TOut>(int count, TBatch batch, IRandomNumberGenerator random, ExecutionConcurrency concurrency)
+        where TBatch : struct, IBatch<TOut>
+    {
+        return concurrency.Kind == ExecutionConcurrencyKind.Sequential
+            ? RunSequentially<TBatch, TOut>(count, batch, random)
+            : RunConcurrently<TBatch, TOut>(count, batch, random, concurrency.MaximumConcurrency);
+    }
+
+    private static TOut[] RunSequentially<TBatch, TOut>(int count, TBatch batch, IRandomNumberGenerator random)
+        where TBatch : struct, IBatch<TOut>
     {
         var result = new TOut[count];
-        for (int i = 0; i < count; i++)
-        {
-            var rng = random.Fork(i);
-            result[i] = func(rng);
-        }
-
+        Fill(batch, random, result, 0, count);
         return result;
     }
 
-    private static IReadOnlyList<TOut> ExecuteSequentially<TState, TOut>(int count, TState state, Func<IRandomNumberGenerator, TState, TOut> func, IRandomNumberGenerator random)
-    {
-        var result = new TOut[count];
-        for (int i = 0; i < count; i++)
-        {
-            var rng = random.Fork(i);
-            result[i] = func(rng, state);
-        }
-
-        return result;
-    }
-
-    private static IReadOnlyList<TOut> ExecuteSequentially<TIn, TOut>(IReadOnlyList<TIn> list, Func<TIn, IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random)
-    {
-        var result = new TOut[list.Count];
-        for (int i = 0; i < list.Count; i++)
-        {
-            var rng = random.Fork(i);
-            result[i] = func(list[i], rng);
-        }
-
-        return result;
-    }
-
-    private static IReadOnlyList<TOut> ExecuteSequentially<TIn, TState, TOut>(IReadOnlyList<TIn> list, TState state, Func<TIn, IRandomNumberGenerator, TState, TOut> func, IRandomNumberGenerator random)
-    {
-        var result = new TOut[list.Count];
-        for (int i = 0; i < list.Count; i++)
-        {
-            var rng = random.Fork(i);
-            result[i] = func(list[i], rng, state);
-        }
-
-        return result;
-    }
-
-    private static IReadOnlyList<TOut> ExecuteConcurrently<TOut>(int count, Func<IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random, int maximumConcurrency)
+    // Separate from RunSequentially so that the sequential path does not allocate the lambda's closure.
+    private static TOut[] RunConcurrently<TBatch, TOut>(int count, TBatch batch, IRandomNumberGenerator random, int maximumConcurrency)
+        where TBatch : struct, IBatch<TOut>
     {
         if (count == 0)
             return [];
@@ -117,81 +81,45 @@ public static class BatchExecution
         var partitions = Partitioner.Create(0, count);
         var options = new ParallelOptions { MaxDegreeOfParallelism = ToMaximumDegreeOfParallelism(maximumConcurrency) };
         var result = new TOut[count];
-        System.Threading.Tasks.Parallel.ForEach(partitions, options, range =>
-        {
-            var (start, end) = range;
-            for (int i = start; i < end; i++)
-            {
-                var rng = random.Fork(i);
-                result[i] = func(rng);
-            }
-        });
+        System.Threading.Tasks.Parallel.ForEach(partitions, options, range => Fill(batch, random, result, range.Item1, range.Item2));
 
         return result;
     }
 
-    private static IReadOnlyList<TOut> ExecuteConcurrently<TState, TOut>(int count, TState state, Func<IRandomNumberGenerator, TState, TOut> func, IRandomNumberGenerator random, int maximumConcurrency)
+    private static void Fill<TBatch, TOut>(TBatch batch, IRandomNumberGenerator random, TOut[] result, int start, int end)
+        where TBatch : struct, IBatch<TOut>
     {
-        if (count == 0)
-            return [];
-
-        var partitions = Partitioner.Create(0, count);
-        var options = new ParallelOptions { MaxDegreeOfParallelism = ToMaximumDegreeOfParallelism(maximumConcurrency) };
-        var result = new TOut[count];
-        System.Threading.Tasks.Parallel.ForEach(partitions, options, range =>
-        {
-            var (start, end) = range;
-            for (int i = start; i < end; i++)
-            {
-                var rng = random.Fork(i);
-                result[i] = func(rng, state);
-            }
-        });
-
-        return result;
-    }
-
-    private static IReadOnlyList<TOut> ExecuteConcurrently<TIn, TOut>(IReadOnlyList<TIn> list, Func<TIn, IRandomNumberGenerator, TOut> func, IRandomNumberGenerator random, int maximumConcurrency)
-    {
-        if (list.Count == 0)
-            return [];
-
-        var partitions = Partitioner.Create(0, list.Count);
-        var options = new ParallelOptions { MaxDegreeOfParallelism = ToMaximumDegreeOfParallelism(maximumConcurrency) };
-        var result = new TOut[list.Count];
-        System.Threading.Tasks.Parallel.ForEach(partitions, options, range =>
-        {
-            var (start, end) = range;
-            for (int i = start; i < end; i++)
-            {
-                var rng = random.Fork(i);
-                result[i] = func(list[i], rng);
-            }
-        });
-
-        return result;
-    }
-
-    private static IReadOnlyList<TOut> ExecuteConcurrently<TIn, TState, TOut>(IReadOnlyList<TIn> list, TState state, Func<TIn, IRandomNumberGenerator, TState, TOut> func, IRandomNumberGenerator random, int maximumConcurrency)
-    {
-        if (list.Count == 0)
-            return [];
-
-        var partitions = Partitioner.Create(0, list.Count);
-        var options = new ParallelOptions { MaxDegreeOfParallelism = ToMaximumDegreeOfParallelism(maximumConcurrency) };
-        var result = new TOut[list.Count];
-        System.Threading.Tasks.Parallel.ForEach(partitions, options, range =>
-        {
-            var (start, end) = range;
-            for (int i = start; i < end; i++)
-            {
-                var rng = random.Fork(i);
-                result[i] = func(list[i], rng, state);
-            }
-        });
-
-        return result;
+        for (int i = start; i < end; i++)
+            result[i] = batch.Produce(i, random.Fork(i));
     }
 
     private static int ToMaximumDegreeOfParallelism(int maximumConcurrency) => maximumConcurrency == int.MaxValue ? -1 : maximumConcurrency;
+
+    // Produces item index of one batch. Each input shape implements it as a struct, so the batch is never boxed. For a
+    // value-type output the generic bodies are specialized per shape and call Produce directly. For a reference-type output
+    // the runtime shares their code and reaches Produce through a generic lookup.
+    private interface IBatch<TOut>
+    {
+        TOut Produce(int index, IRandomNumberGenerator random);
+    }
+
+    private readonly struct CountBatch<TOut>(Func<IRandomNumberGenerator, TOut> func) : IBatch<TOut>
+    {
+        public TOut Produce(int index, IRandomNumberGenerator random) => func(random);
+    }
+
+    private readonly struct StatefulCountBatch<TState, TOut>(TState state, Func<IRandomNumberGenerator, TState, TOut> func) : IBatch<TOut>
+    {
+        public TOut Produce(int index, IRandomNumberGenerator random) => func(random, state);
+    }
+
+    private readonly struct ListBatch<TIn, TOut>(IReadOnlyList<TIn> list, Func<TIn, IRandomNumberGenerator, TOut> func) : IBatch<TOut>
+    {
+        public TOut Produce(int index, IRandomNumberGenerator random) => func(list[index], random);
+    }
+
+    private readonly struct StatefulListBatch<TIn, TState, TOut>(IReadOnlyList<TIn> list, TState state, Func<TIn, IRandomNumberGenerator, TState, TOut> func) : IBatch<TOut>
+    {
+        public TOut Produce(int index, IRandomNumberGenerator random) => func(list[index], random, state);
+    }
 }
