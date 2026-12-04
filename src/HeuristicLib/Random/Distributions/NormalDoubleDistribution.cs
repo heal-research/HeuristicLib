@@ -8,8 +8,5 @@ namespace HEAL.HeuristicLib.Random;
 /// </remarks>
 public sealed record NormalDoubleDistribution(double Mean, double StandardDeviation) : IDistribution<double>
 {
-    public double Sample(IRandomNumberGenerator random) => Sample(random, Mean, StandardDeviation);
-
-    public static double Sample(IRandomNumberGenerator random, double mean, double standardDeviation) =>
-        random.NextNormal(mean, standardDeviation);
+    public double Sample(IRandomNumberGenerator random) => random.NextNormal(Mean, StandardDeviation);
 }
