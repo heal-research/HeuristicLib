@@ -170,7 +170,7 @@ public record ProbabilisticTreeCreator : SymbolicExpressionTreeCreator
 
                 var weights = allowedSymbols.Select(x => x.InitialFrequency).ToList();
 
-                var selectedSymbol = allowedSymbols.SampleProportional(weights, random);
+                var selectedSymbol = allowedSymbols.SampleProportional(random, weights);
 
                 var newTree = selectedSymbol.CreateTreeNode();
                 if (newTree.HasLocalParameters)
@@ -228,7 +228,7 @@ public record ProbabilisticTreeCreator : SymbolicExpressionTreeCreator
                                select g).First().ToList();
         var weights = possibleSymbols.Select(x => x.InitialFrequency).ToList();
 
-        var selectedSymbol = possibleSymbols.SampleProportional(weights, random);
+        var selectedSymbol = possibleSymbols.SampleProportional(random, weights);
 
         var tree = selectedSymbol.CreateTreeNode();
         if (tree.HasLocalParameters)
