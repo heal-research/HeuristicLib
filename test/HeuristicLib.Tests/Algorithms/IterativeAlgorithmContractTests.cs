@@ -96,12 +96,12 @@ public sealed class SphereAlgorithmContractTests
     public static TheoryData<string> Names => new() { "GeneticAlgorithm", "EvolutionStrategy.Plus", "EvolutionStrategy.Comma" };
     protected override TestFunctionProblem Problem { get; } = new(new SphereFunction(3));
     protected override int? PopulationSize => 6;
-    // Possible production defect: both modes yielded 8 after the initial 6 when NumberOfChildren = 8.
+    // Possible production defect, tracked in #51: both modes yielded 8 after the initial 6 when NumberOfChildren = 8.
     // No documentation was found promising that PopulationSize only applies to initialization.
     protected override IReadOnlyDictionary<(string Fact, string Implementation), string> FactExemptions => new Dictionary<(string, string), string>
     {
-        [(nameof(EveryState_HasConfiguredPopulationSize), "EvolutionStrategy.Plus")] = "Possible production defect: replacement uses NumberOfChildren (8), not PopulationSize (6).",
-        [(nameof(EveryState_HasConfiguredPopulationSize), "EvolutionStrategy.Comma")] = "Possible production defect: replacement uses NumberOfChildren (8), not PopulationSize (6)."
+        [(nameof(EveryState_HasConfiguredPopulationSize), "EvolutionStrategy.Plus")] = "Possible production defect (#51): replacement uses NumberOfChildren (8), not PopulationSize (6).",
+        [(nameof(EveryState_HasConfiguredPopulationSize), "EvolutionStrategy.Comma")] = "Possible production defect (#51): replacement uses NumberOfChildren (8), not PopulationSize (6)."
     };
     protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(PopulationState<RealVector> state) => state.Population.EvaluatedCandidates;
     protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, PopulationState<RealVector>>>> Implementations =>
