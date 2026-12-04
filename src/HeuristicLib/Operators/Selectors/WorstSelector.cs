@@ -23,9 +23,13 @@ public static class WorstSelector
 {
     public static WorstSelector<TCandidate> For<TCandidate>(IProblem<TCandidate, ISearchSpace<TCandidate>> problem) => new();
 
-    public static IReadOnlyList<int> Select(IReadOnlyList<ObjectiveVector> population, ObjectiveDirections objective, int count = 1) =>
-        population.Select((solution, index) => (solution, index)).OrderByDescending(x => x.solution, objective.TotalOrderComparer).Take(count).Select(x => x.index).ToList();
+    public static IReadOnlyList<int> Select(IReadOnlyList<ObjectiveVector> population, ObjectiveDirections objective, int count = 1)
+    {
+        return StableOrder.TakeIndices(population, static objectiveVector => objectiveVector, objective.TotalOrderComparer, count, descending: true);
+    }
 
-    public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Select<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count) =>
-        population.OrderByDescending(x => x.ObjectiveVector, objective.TotalOrderComparer).Take(count).ToList();
+    public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Select<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count)
+    {
+        return StableOrder.Take(population, static candidate => candidate.ObjectiveVector, objective.TotalOrderComparer, count, descending: true);
+    }
 }

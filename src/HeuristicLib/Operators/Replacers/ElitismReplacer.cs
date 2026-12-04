@@ -46,10 +46,16 @@ public static class ElitismReplacer
     public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Replace<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> previousPopulation, IReadOnlyList<EvaluatedCandidate<TCandidate>> offspringPopulation, ObjectiveDirections objective, int count, int elites)
     {
         var eliteCount = Math.Clamp(elites, 0, count);
-        var elitesPopulation = previousPopulation.OrderBy(p => p.ObjectiveVector, objective.TotalOrderComparer).Take(eliteCount);
-        var remainingCount = count - Math.Min(previousPopulation.Count, eliteCount);
-        var nonElites = offspringPopulation.Take(remainingCount);
+        var keptElites = Math.Min(previousPopulation.Count, eliteCount);
+        var keptOffspring = Math.Min(count - keptElites, offspringPopulation.Count);
 
-        return elitesPopulation.Concat(nonElites).ToArray();
+        var replacement = new EvaluatedCandidate<TCandidate>[keptElites + keptOffspring];
+        StableOrder.CopyFirst(previousPopulation, static candidate => candidate.ObjectiveVector, objective.TotalOrderComparer, descending: false, replacement.AsSpan(0, keptElites));
+        for (var i = 0; i < keptOffspring; i++)
+        {
+            replacement[keptElites + i] = offspringPopulation[i];
+        }
+
+        return replacement;
     }
 }

@@ -128,8 +128,8 @@ public record GeneticAlgorithm<TCandidate>
 
             var oldPopulation = previousState.Population.EvaluatedCandidates;
             var parentCount = populationSize * 2;
-            var parents = selector.Select(oldPopulation, parentCount, random).Select(x => x.Candidate).ToList();
-            var offspring = crossover.Cross(parents.ToParentPairs(), random);
+            var parents = selector.Select(oldPopulation, parentCount, random);
+            var offspring = crossover.Cross(parents.ToParents(), random);
             offspring = mutationRouter.Route(offspring, random, (selected, batch) =>
                 selected is null ? batch : selected.Mutate(batch, random));
             if (refiner is not null)
