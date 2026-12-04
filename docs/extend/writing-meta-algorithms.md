@@ -6,13 +6,7 @@ A meta-algorithm coordinates child algorithms rather than operators. It is still
 
 Two common schedules need no new type. `Then` creates a `PipelineAlgorithm` that runs each stage to completion and starts the next stage from the last state of the previous one. `CycleWith` creates a `CycleAlgorithm` that repeats its stages in order, each turn continuing from the last state:
 
-```csharp
-var explore = geneticAlgorithm with { MutationRate = 0.5, MaximumGenerations = 200 };
-var exploit = geneticAlgorithm with { MutationRate = 0.05, MaximumGenerations = 300 };
-
-var pipeline = explore.Then(exploit);
-var cycle = explore.CycleWith(exploit, maximumCycles: 3);
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/TwoStageAlgorithmDocumentationSpecs.cs#built-in-meta-algorithms{csharp}
 
 An algorithm counts the generations of each call, so every turn of `cycle` runs up to 200 or 300 generations again. Every stage of a pipeline and every turn of a cycle also resolves its algorithm in a new child scope, so private executor data, such as the count of a terminator, starts fresh. Use [`Sharing`](/guide/fundamentals/configurations#sharing-executors) on the pipeline or cycle to keep one executor for a configuration across stages or turns, such as a cache or a terminator whose count should carry over. Both meta-algorithms yield every state their stages yield, so `pipeline.Iterations` observes the whole run and `explore.Iterations` observes only that stage.
 
@@ -38,71 +32,13 @@ The same rule applies to operators. An operator's `CreateExecutor` resolves fixe
 
 This meta-algorithm runs one algorithm to completion, then hands its final search state to a second algorithm as the initial state. Both children share the candidate, search space, problem and search state types, so the state passes straight through.
 
-```csharp
-using System.Runtime.CompilerServices;
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/TwoStageAlgorithmDocumentationSpecs.cs#two-stage-algorithm-imports{csharp}
 
-public sealed partial record TwoStageAlgorithm<TCandidate, TSearchState>
-    : Algorithm<TwoStageAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
-    where TSearchState : class, ISearchState
-{
-    public required IAlgorithm<TCandidate, TSearchState> First { get; init; }
-
-    public required IAlgorithm<TCandidate, TSearchState> Second { get; init; }
-
-    protected override IAlgorithmExecutor<TSearchState> CreateExecutor<TSearchSpace, TProblem>(
-        ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
-    {
-        var first = scope.Resolve(First);
-        var second = scope.Resolve(Second);
-        return new Executor(first, second);
-    }
-
-    private sealed class Executor(
-        IAlgorithmExecutor<TSearchState> first,
-        IAlgorithmExecutor<TSearchState> second)
-        : AlgorithmExecutor<TSearchState>
-    {
-        public override async IAsyncEnumerable<TSearchState> RunStreamingAsync(
-            IRandomNumberGenerator random,
-            TSearchState? initialState = null,
-            [EnumeratorCancellation] CancellationToken ct = default)
-        {
-            var state = initialState;
-
-            await foreach (var nextState in first.RunStreamingAsync(random.Fork(0), state, ct))
-            {
-                state = nextState;
-                yield return nextState;
-            }
-
-            await foreach (var nextState in second.RunStreamingAsync(random.Fork(1), state, ct))
-            {
-                yield return nextState;
-            }
-        }
-    }
-}
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/TwoStageAlgorithmDocumentationSpecs.cs#two-stage-algorithm-type{csharp}
 
 ::: details Parameter declarations
 
-```csharp
-public sealed partial record TwoStageAlgorithm<TCandidate, TSearchState>
-{
-    public static Parameter<TwoStageAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> FirstParameter { get; } =
-        new(nameof(First), static algorithm => algorithm.First, static (algorithm, value) => algorithm with { First = value });
-
-    public static Parameter<TwoStageAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> SecondParameter { get; } =
-        new(nameof(Second), static algorithm => algorithm.Second, static (algorithm, value) => algorithm with { Second = value });
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), FirstParameter, SecondParameter];
-}
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/TwoStageAlgorithmDocumentationSpecs.cs#two-stage-algorithm-parameters{csharp}
 
 :::
 
@@ -116,37 +52,13 @@ Five details matter:
 
 Use it by naming the two stages:
 
-```csharp
-using HEAL.HeuristicLib.Analysis; // TracePopulationQuality
-using HEAL.HeuristicLib.Inspection; // Iterations
-
-var explore = geneticAlgorithm with { MutationRate = 0.5, MaximumGenerations = 200 };
-var exploit = geneticAlgorithm with { MutationRate = 0.05, MaximumGenerations = 300 };
-
-var staged = new TwoStageAlgorithm<RealVector, PopulationState<RealVector>>
-{
-    First = explore,
-    Second = exploit
-};
-
-var wholeRun = staged.Iterations.TracePopulationQuality();
-var run = staged.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [wholeRun]);
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/TwoStageAlgorithmDocumentationSpecs.cs#two-stage-algorithm-usage{csharp}
 
 `TwoStageAlgorithm` takes the candidate and search state types only. `CreateRun` supplies the search space and the problem, so the same `staged` value composes stages written for any real vector problem. `explore` and `exploit` are copies of one `geneticAlgorithm`, so they hold its creator, mutator and evaluator by the same references. This meta-algorithm resolves both stages in one scope, so the scope builds one executor of each for both stages. The built-in pipeline resolves each stage in a child scope instead and shares nothing unless told to. Stages of `TwoStageAlgorithm` that must not share an executor hold distinct configurations.
 
-Because the children are declared, either stage can also be observed on its own. A trace holds data once the run has produced it, so complete the run before reading the results. Run this code from an async method, passing your host application's `cancellationToken`:
+Because the children are declared, either stage can also be observed on its own. `Iterations` comes from `HEAL.HeuristicLib.Inspection` and `TracePopulationQuality` from `HEAL.HeuristicLib.Analysis`. A trace holds data once the run has produced it, so complete the run before reading the results. Run this code from an async method, passing your host application's `cancellationToken`:
 
-```csharp
-var exploreQuality = explore.Iterations.TracePopulationQuality();
-
-var wholeRun = staged.Iterations.TracePopulationQuality();
-var run = staged.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [exploreQuality, wholeRun]);
-await run.CompleteAsync(cancellationToken: cancellationToken);
-
-var exploreTrace = run.Result(exploreQuality);
-var wholeTrace = run.Result(wholeRun);
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/TwoStageAlgorithmDocumentationSpecs.cs#two-stage-algorithm-observation{csharp}
 
 `exploreTrace` holds only the first stage's generations, and `wholeTrace` holds every state the meta-algorithm yielded. Note that `explore` and `exploit` must be distinct objects for this to work, since observation sources are matched by reference.
 
