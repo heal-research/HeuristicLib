@@ -1,5 +1,7 @@
 numpy
 uvicorn[standard]
 fastapi
+# fastapi 0.165 passes get_logger arguments positionally, which opentelemetry-api 1.46 rejects
+opentelemetry-api<1.46
 pythonnet
 sympy
