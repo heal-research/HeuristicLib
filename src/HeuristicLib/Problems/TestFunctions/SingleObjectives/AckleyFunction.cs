@@ -4,6 +4,14 @@ using HEAL.HeuristicLib.Objectives;
 
 namespace HEAL.HeuristicLib.Problems.TestFunctions;
 
+/// <summary>
+/// -20 exp(-0.2 sqrt(mean of x[i]^2)) - exp(mean of cos(2 pi x[i])) + 20 + e, with its minimum of zero at the origin.
+/// </summary>
+/// <remarks>
+/// Described by Ackley (1987), A Connectionist Machine for Genetic Hillclimbing, Kluwer, and generalized to n dimensions
+/// on the domain [-32.768, 32.768] by Bäck (1996), Evolutionary Algorithms in Theory and Practice, Oxford University
+/// Press.
+/// </remarks>
 public class AckleyFunction(int dimension) : IGradientTestFunction
 {
 

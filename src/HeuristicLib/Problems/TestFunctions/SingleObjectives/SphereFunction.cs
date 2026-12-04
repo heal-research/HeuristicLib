@@ -3,6 +3,13 @@ using HEAL.HeuristicLib.Objectives;
 
 namespace HEAL.HeuristicLib.Problems.TestFunctions;
 
+/// <summary>
+/// The sum of squared elements, with its minimum of zero at the origin.
+/// </summary>
+/// <remarks>
+/// Described as function F1 by De Jong (1975), An Analysis of the Behavior of a Class of Genetic Adaptive Systems, PhD
+/// thesis, University of Michigan, which also defines the domain [-5.12, 5.12].
+/// </remarks>
 public class SphereFunction(int dimension) : IGradientTestFunction
 {
     public int Dimension { get; } = dimension;

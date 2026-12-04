@@ -5,9 +5,14 @@ using HEAL.HeuristicLib.Random;
 namespace HEAL.HeuristicLib.Problems.TestFunctions;
 
 /// <summary>
-///   ZDT5 is a binary-encoded multi-objective optimization problem and therefore can not fit into the RealVector
-///   TestFunctions
+/// ZDT5, the binary-encoded ZDT problem: x1 has 30 bits and every further variable 5 bits, f1 = 1 + u(x1),
+/// g = sum of v(u(x[i])) with v(u) = 2 + u for u &lt; 5 and v(5) = 1, and h = 1 / f1, where u counts the ones of a variable.
+/// The Pareto-optimal front is formed with all further variables set to ones.
 /// </summary>
+/// <remarks>
+/// Described by Zitzler, Deb and Thiele (2000), Comparison of Multiobjective Evolutionary Algorithms: Empirical Results,
+/// Evolutionary Computation 8(2), with eleven variables, that is 80 bits.
+/// </remarks>
 public class Zdt5 : SingleSolutionProblem<Zdt5, BoolVector, BoolVectorSearchSpace>
 {
     private readonly int numberOfVariables;

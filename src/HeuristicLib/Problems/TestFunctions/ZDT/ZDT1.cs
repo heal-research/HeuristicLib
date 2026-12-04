@@ -2,6 +2,13 @@ using HEAL.HeuristicLib.Encodings.RealVectors;
 
 namespace HEAL.HeuristicLib.Problems.TestFunctions;
 
+/// <summary>
+/// ZDT1, with g = 1 + 9 sum(x2..xn) / (n - 1) and h = 1 - sqrt(f1 / g), which has a convex Pareto-optimal front.
+/// </summary>
+/// <remarks>
+/// Described by Zitzler, Deb and Thiele (2000), Comparison of Multiobjective Evolutionary Algorithms: Empirical Results,
+/// Evolutionary Computation 8(2).
+/// </remarks>
 public class Zdt1(int dimension) : Zdt(dimension)
 {
     protected override double G(RealVector solution)

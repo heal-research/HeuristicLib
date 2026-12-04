@@ -2,6 +2,14 @@ using HEAL.HeuristicLib.Encodings.RealVectors;
 
 namespace HEAL.HeuristicLib.Problems.TestFunctions;
 
+/// <summary>
+/// ZDT3, with g = 1 + 9 sum(x2..xn) / (n - 1) and h = 1 - sqrt(f1 / g) - (f1 / g) sin(10 pi f1), which has a
+/// disconnected Pareto-optimal front.
+/// </summary>
+/// <remarks>
+/// Described by Zitzler, Deb and Thiele (2000), Comparison of Multiobjective Evolutionary Algorithms: Empirical Results,
+/// Evolutionary Computation 8(2).
+/// </remarks>
 public class Zdt3(int dimension) : Zdt(dimension)
 {
     protected override double G(RealVector solution)

@@ -3,6 +3,14 @@ using HEAL.HeuristicLib.Objectives;
 
 namespace HEAL.HeuristicLib.Problems.TestFunctions;
 
+/// <summary>
+/// The sum of 100 (x[i+1] - x[i]^2)^2 + (x[i] - 1)^2 over consecutive elements, with its minimum of zero at all ones.
+/// </summary>
+/// <remarks>
+/// Described by Rosenbrock (1960), An Automatic Method for Finding the Greatest or Least Value of a Function, The
+/// Computer Journal 3(3), and as function F2 by De Jong (1975), An Analysis of the Behavior of a Class of Genetic Adaptive
+/// Systems, PhD thesis, University of Michigan, which also defines the domain [-2.048, 2.048].
+/// </remarks>
 public class RosenbrockFunction(int dimension) : IGradientTestFunction
 {
 
