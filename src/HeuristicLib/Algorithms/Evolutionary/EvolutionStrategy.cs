@@ -16,7 +16,22 @@ public enum EvolutionStrategyType
 public record EvolutionStrategy<TCandidate>
     : IterativeAlgorithm<EvolutionStrategy<TCandidate>, TCandidate, PopulationState<TCandidate>>
 {
+    /// <summary>
+    /// Gets the number of parents μ: the size of the initial population and the number of candidates that survive each
+    /// generation. The expected value is positive.
+    /// </summary>
     public int PopulationSize { get; init; } = EvolutionStrategyDefaults.PopulationSize;
+
+    /// <summary>
+    /// Gets the number of children λ produced each generation. The expected value is positive, and above
+    /// <see cref="PopulationSize"/> for the comma strategy.
+    /// </summary>
+    /// <remarks>
+    /// Comma selection as described by Beyer and Schwefel (2002), Evolution Strategies – A Comprehensive Introduction,
+    /// Natural Computing 1(1), selects the survivors among more children than survivors. With fewer children than
+    /// <see cref="PopulationSize"/>, the comma strategy keeps all children, so the population shrinks to
+    /// <see cref="NumberOfChildren"/>. With exactly as many, it keeps all children regardless of their quality.
+    /// </remarks>
     public int NumberOfChildren { get; init; } = EvolutionStrategyDefaults.NumberOfChildren;
     public EvolutionStrategyType Strategy { get; init; } = EvolutionStrategyDefaults.Strategy;
     public required IOperator<Creation, TCandidate> Creator { get; init; }
@@ -157,11 +172,10 @@ public record EvolutionStrategy<TCandidate>
                 };
             }
 
-            var population = Population.From(evaluatedChildren);
             var newPopulation = strategy switch
             {
-                EvolutionStrategyType.Comma => ElitismReplacer.Replace(previousState.Population.EvaluatedCandidates, population.EvaluatedCandidates, problem.Objective, numberOfChildren, 0),
-                EvolutionStrategyType.Plus => PlusSelectionReplacer.Replace(previousState.Population.EvaluatedCandidates, population.EvaluatedCandidates, problem.Objective, numberOfChildren),
+                EvolutionStrategyType.Comma => BestSelector.Select(evaluatedChildren, problem.Objective, populationSize),
+                EvolutionStrategyType.Plus => PlusSelectionReplacer.Replace(previousState.Population.EvaluatedCandidates, evaluatedChildren, problem.Objective, populationSize),
                 _ => throw new InvalidOperationException($"Unknown strategy {strategy}")
             };
 

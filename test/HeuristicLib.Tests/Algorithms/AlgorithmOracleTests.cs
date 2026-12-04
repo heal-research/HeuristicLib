@@ -63,7 +63,7 @@ public sealed class AlgorithmOracleTests
     [Theory]
     // Seed 42: observed 0.0002762090650486988; threshold > 10x.
     [InlineData("GeneticAlgorithm", 0.003)]
-    // Seed 42: observed 1.7283410713603295e-13; threshold > 10x.
+    // Seed 42: observed 2.3188560565205253e-15; threshold > 10x.
     [InlineData("EvolutionStrategy.Plus", 1e-11)]
     // Seed 42: observed 0.04483902436178924; threshold > 10x.
     [InlineData("HillClimber", 0.5)]
