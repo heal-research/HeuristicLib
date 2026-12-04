@@ -9,6 +9,7 @@ using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Evaluators;
 using HEAL.HeuristicLib.Problems.MachineLearning;
 using HEAL.HeuristicLib.Random;
+using static HEAL.HeuristicLib.Encodings.SymbolicExpressions.ExpressionDraft;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.MachineLearning;
 
@@ -38,6 +39,21 @@ public class NumericParameterFittingSpecs
         var bestErrorWithoutFitting = BestMeanSquaredError(CreateAlgorithm(problem), problem);
 
         bestError.ShouldBeLessThan(bestErrorWithoutFitting);
+    }
+
+    // Fitting never edits a candidate in place. It returns a new expression with the fitted values and leaves the
+    // original as it was, so a caller that refines a candidate directly still holds the unfitted one.
+    [Fact]
+    public void FittingReturnsANewExpressionAndLeavesTheOriginalUnchanged()
+    {
+        var problem = CreateProblem();
+        var original = (Constant(1.0) * Variable("x") + Constant(0.0)).Build();
+
+        var fitted = new NumericParameterFittingRefiner { MaximumIterations = 10 }
+            .RefineCandidate(original, RandomNumberGenerator.Create(42), problem.SearchSpace, problem);
+
+        ConstantValues(fitted).ShouldBe([2.5, 1.3], tolerance: 1e-6);
+        ConstantValues(original).ShouldBe([1.0, 0.0]);
     }
 
     // Fitting minimizes squared error against the raw targets, which is not necessarily the problem's objective. Wrap
@@ -105,6 +121,9 @@ public class NumericParameterFittingSpecs
         var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
         return state.Population.EvaluatedCandidates.Min(candidate => candidate.ObjectiveVector[0]);
     }
+
+    private static double[] ConstantValues(ExpressionTree expression) =>
+        [.. expression.TraversePreOrder().OfType<NumericConstantExpressionNode>().Select(node => node.Value)];
 
     private static SymbolicRegressionProblem CreateProblem()
     {
