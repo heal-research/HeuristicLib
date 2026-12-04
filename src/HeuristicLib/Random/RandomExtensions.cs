@@ -57,6 +57,28 @@ public static class RandomExtensions
             }
         }
 
+        /// <summary>Samples a byte uniformly from all byte values.</summary>
+        /// <remarks>Each byte takes one <see cref="IRandomNumberGenerator.NextDouble"/> draw, like a ranged integer.</remarks>
+        public byte NextByte() => (byte)random.NextInt(byte.MaxValue, inclusiveHigh: true);
+
+        /// <summary>Samples <paramref name="length"/> bytes, each as <see cref="NextByte"/> does.</summary>
+        public byte[] NextBytes(int length)
+        {
+            var values = new byte[length];
+            random.NextBytes(values);
+
+            return values;
+        }
+
+        /// <summary>Fills <paramref name="destination"/> with bytes, each sampled as <see cref="NextByte"/> does.</summary>
+        public void NextBytes(Span<byte> destination)
+        {
+            for (var i = 0; i < destination.Length; i++)
+            {
+                destination[i] = random.NextByte();
+            }
+        }
+
         /// <summary>
         /// Draws the positions of a vector of <paramref name="length"/> that a position-based operator changes, in
         /// ascending order.
