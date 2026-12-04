@@ -5,6 +5,18 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Problems.Dynamic;
 
+/// <summary>
+/// A dynamic landscape of cone-shaped peaks whose positions, heights and widths change from epoch to epoch. The
+/// objective is the maximum over all peaks of the peak height minus the peak width times the Euclidean distance to the
+/// peak center.
+/// </summary>
+/// <remarks>
+/// Described as the moving peaks benchmark by Branke (1999), Memory Enhanced Evolutionary Algorithms for Changing
+/// Optimization Problems, Proceedings of the 1999 Congress on Evolutionary Computation. Each change moves every peak by a
+/// random vector of length <see cref="MovingPeaksParameters.ShiftSeverity"/> and adds the respective severity times a
+/// standard normal value to its height and width. A position, height or width that leaves its range is reflected at the
+/// violated bound. Shift vectors are uncorrelated between changes, which is the benchmark with correlation zero.
+/// </remarks>
 public sealed class MovingPeaksProblem
     : DynamicProblem<MovingPeaksProblem, RealVector, BoundedRealVectorSearchSpace>
 {
@@ -113,15 +125,15 @@ public sealed class MovingPeaksProblem
         // Change heights
         for (var i = 0; i < Parameters.NumberOfPeaks; i++)
         {
-            var delta = RandomSigned(EnvironmentRandom) * Parameters.HeightSeverity;
-            peakHeights[i] = Clamp(peakHeights[i] + delta, Parameters.MinHeight, Parameters.MaxHeight);
+            var delta = EnvironmentRandom.NextNormal(sigma: Parameters.HeightSeverity);
+            peakHeights[i] = ReflectIntoBounds(peakHeights[i] + delta, Parameters.MinHeight, Parameters.MaxHeight);
         }
 
         // Change widths
         for (var i = 0; i < Parameters.NumberOfPeaks; i++)
         {
-            var delta = RandomSigned(EnvironmentRandom) * Parameters.WidthSeverity;
-            peakWidths[i] = Clamp(peakWidths[i] + delta, Parameters.MinWidth, Parameters.MaxWidth);
+            var delta = EnvironmentRandom.NextNormal(sigma: Parameters.WidthSeverity);
+            peakWidths[i] = ReflectIntoBounds(peakWidths[i] + delta, Parameters.MinWidth, Parameters.MaxWidth);
         }
     }
 
@@ -181,24 +193,6 @@ public sealed class MovingPeaksProblem
         }
 
         return v;
-    }
-
-    private static double RandomSigned(IRandomNumberGenerator rng) =>
-        rng.NextBool() ? 1.0 : -1.0;
-
-    private static double Clamp(double x, double lo, double hi)
-    {
-        if (x < lo)
-        {
-            return lo;
-        }
-
-        if (x > hi)
-        {
-            return hi;
-        }
-
-        return x;
     }
 
     private static double ReflectIntoBounds(double x, double lo, double hi)
