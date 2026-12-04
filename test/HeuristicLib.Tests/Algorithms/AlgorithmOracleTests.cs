@@ -65,7 +65,7 @@ public sealed class AlgorithmOracleTests
     [InlineData("GeneticAlgorithm", 0.003)]
     // Seed 42: observed 1.7283410713603295e-13; threshold > 10x.
     [InlineData("EvolutionStrategy.Plus", 1e-11)]
-    // Seed 42: observed 0.046039859546658485; threshold > 10x.
+    // Seed 42: observed 0.04483902436178924; threshold > 10x.
     [InlineData("HillClimber", 0.5)]
     public void Sphere_FixedBudgetApproachesOptimum(string name, double threshold)
     {
