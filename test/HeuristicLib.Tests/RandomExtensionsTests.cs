@@ -34,9 +34,8 @@ public sealed class RandomExtensionsTests
     [InlineData(4, 8, false, 0.5, 6)]
     [InlineData(int.MinValue, int.MaxValue, false, 0.0, int.MinValue)]
     [InlineData(int.MinValue, int.MaxValue, true, 0.0, int.MinValue)]
-    // Observed failure: offset narrows to int before low is added; both full-range rows return -1.
-    [InlineData(int.MinValue, int.MaxValue, false, Boundaries.JustBelowOne, int.MaxValue - 1, Skip = "Full-range offset narrows before addition: observed -1 instead of 2147483646.")]
-    [InlineData(int.MinValue, int.MaxValue, true, Boundaries.JustBelowOne, int.MaxValue, Skip = "Full-range offset narrows before addition: observed -1 instead of 2147483647.")]
+    [InlineData(int.MinValue, int.MaxValue, false, Boundaries.JustBelowOne, int.MaxValue - 1)]
+    [InlineData(int.MinValue, int.MaxValue, true, Boundaries.JustBelowOne, int.MaxValue)]
     public void NextInt_CoversRangeBoundaries(int low, int high, bool inclusiveHigh, double draw, int expected)
     {
         var random = high <= low ? new SequenceRandomNumberGenerator() : new SequenceRandomNumberGenerator(draw);
@@ -138,13 +137,13 @@ public sealed class RandomExtensionsTests
     }
 
     [Fact]
-    public void NextInts_FillsDestinationSpan()
+    public void NextInts_FillsDestinationSpanAcrossTheFullRange()
     {
-        var destination = new int[2];
+        var destination = new int[3];
 
-        new SequenceRandomNumberGenerator(0.25, 0.75).NextInts(destination, low: 10, high: 20);
+        new SequenceRandomNumberGenerator(0.0, 0.75, Boundaries.JustBelowOne).NextInts(destination, int.MinValue, int.MaxValue, inclusiveHigh: true);
 
-        destination.ShouldBe([12, 17]);
+        destination.ShouldBe([int.MinValue, 1073741824, int.MaxValue]);
     }
 
     [Theory]

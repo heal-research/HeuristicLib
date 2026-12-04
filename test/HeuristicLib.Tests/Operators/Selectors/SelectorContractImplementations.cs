@@ -48,17 +48,4 @@ public sealed class SingleObjectiveSelectorContractTests
         ["Best"] = "Selects without replacement; Take(count) caps the result at population size.",
         ["Worst"] = "Selects without replacement; Take(count) caps the result at population size."
     };
-
-    // Observed S1-S5: LinearRank throws ArgumentOutOfRangeException from list[index].
-    // With two candidates, count 2 and seed 42, its one-based index reaches list.Count.
-    // This is a possible production defect, not an unsupported signature.
-    protected override IReadOnlyDictionary<(string Fact, string Implementation), string> FactExemptions =>
-        new Dictionary<(string, string), string>
-        {
-            [(nameof(Request_ReturnsRequestedCount), "LinearRank")] = "Possible defect: LinearRank indexes past the population and throws ArgumentOutOfRangeException.",
-            [(nameof(Selections_ArePopulationMembers), "LinearRank")] = "Possible defect: LinearRank indexes past the population and throws ArgumentOutOfRangeException.",
-            [(nameof(SameSeed_ReproducesSelections), "LinearRank")] = "Possible defect: LinearRank indexes past the population and throws ArgumentOutOfRangeException.",
-            [(nameof(IncreasingTransform_PreservesOrderBasedSelections), "LinearRank")] = "Possible defect: LinearRank indexes past the population and throws ArgumentOutOfRangeException.",
-            [(nameof(NegationAndDirectionReversal_PreserveOrderBasedSelections), "LinearRank")] = "Possible defect: LinearRank indexes past the population and throws ArgumentOutOfRangeException."
-        };
 }

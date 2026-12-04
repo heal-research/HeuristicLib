@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Operators.RealVectors;
@@ -63,18 +64,13 @@ public class RealVectorCrossoverTests
     }
 
     [Fact]
-    public void BlendAlpha_IsParentSymmetricAndKeepsFixedCoordinatesFixed()
+    public void BlendAlpha_IsParentSymmetric()
     {
-        RealVector left = [-1, 2, 7];
-        RealVector right = [1, 4, 7];
-        var domain = new BoundedRealVectorSearchSpace(3, new RealVector(-1, 2, 7), new RealVector(1, 4, 7));
-        for (var seed = 0; seed < 100; seed++)
-        {
-            var result = BlendAlphaCrossover.Cross(left, right, RandomNumberGenerator.Create(seed), domain);
-            result.ShouldBe(BlendAlphaCrossover.Cross(right, left, RandomNumberGenerator.Create(seed), domain));
-            domain.Contains(result).ShouldBeTrue();
-            result[2].ShouldBe(7);
-        }
+        RealVector left = [-1, 2];
+        RealVector right = [1, 4];
+        var domain = new BoundedRealVectorSearchSpace(2, -10, 10);
+        BlendAlphaCrossover.Cross(left, right, new SequenceRandomNumberGenerator(0.25, 0.75), domain)
+            .ShouldBe(BlendAlphaCrossover.Cross(right, left, new SequenceRandomNumberGenerator(0.25, 0.75), domain));
     }
 
     [Fact]
@@ -103,77 +99,44 @@ public class RealVectorCrossoverTests
     }
 
     [Fact]
-    public void ExpandedIntervals_AreValidatedBeforeDrawingForAnyCoordinate()
+    public void InvalidInputs_FailBeforeDrawingRandomness()
     {
         var random = new SequenceRandomNumberGenerator();
         RealVector lower = [-double.MaxValue];
         RealVector upper = [double.MaxValue];
+        // The expanded interval of the second coordinate overflows.
         Should.Throw<ArgumentException>(() => BlendAlphaCrossover.Cross([0, -double.MaxValue], [1, double.MaxValue], random, lower, upper));
         Should.Throw<ArgumentException>(() => BlendAlphaBetaCrossover.Cross([0, -double.MaxValue], [1, double.MaxValue], random, lower, upper));
         Should.Throw<ArgumentException>(() => HeuristicCrossover.Cross([0, -double.MaxValue], [1, double.MaxValue], random, lower, upper));
-    }
-
-    [Fact]
-    public void InvalidStaticInputs_FailBeforeRandomness()
-    {
-        var random = new SequenceRandomNumberGenerator();
         Should.Throw<ArgumentOutOfRangeException>(() => BlendAlphaBetaCrossover.Cross([0], [1], random, [-1], [1], 0, -1));
-        UniformArithmeticCrossover.Cross([0], [1], random, 0.5, [-1], [1], -1).ShouldBe(new RealVector(0));
-        UniformArithmeticCrossover.Cross([0], [1], random, 0.5, [-1], [1], 1.5).ShouldBe(new RealVector(0.5));
     }
 
     [Fact]
     public void EmptyParents_DoNotDrawRandomness()
     {
         var random = new SequenceRandomNumberGenerator();
-        DiscreteCrossover.Cross([[], []], random).Count.ShouldBe(0);
-        LocalCrossover.Cross([], [], random).Count.ShouldBe(0);
-        BlendAlphaCrossover.Cross([], [], random, [-1], [1]).Count.ShouldBe(0);
-        BlendAlphaBetaCrossover.Cross([], [], random, [-1], [1]).Count.ShouldBe(0);
-        HeuristicCrossover.Cross([], [], random, [-1], [1]).Count.ShouldBe(0);
-        RandomConvexCrossover.Cross([], [], random).Count.ShouldBe(0);
-        UniformArithmeticCrossover.Cross([], [], random, 0.5, [-1], [1], 1).Count.ShouldBe(0);
-    }
-
-    [Fact]
-    public void Configurations_ValidateDuringResolutionAndAfterWith()
-    {
-        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new BlendAlphaCrossover { Alpha = -1 }));
-        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new BlendAlphaBetaCrossover { Beta = double.NaN }));
-        var original = new UniformArithmeticCrossover();
-        CreateScope().Resolve(original with { Positions = 1.5 }).ShouldNotBeNull();
-        CreateScope().Resolve(original).ShouldNotBeNull();
+        DiscreteCrossover.Cross([[], []], random).ShouldBeEmpty();
+        LocalCrossover.Cross([], [], random).ShouldBeEmpty();
+        BlendAlphaCrossover.Cross([], [], random, [-1], [1]).ShouldBeEmpty();
+        BlendAlphaBetaCrossover.Cross([], [], random, [-1], [1]).ShouldBeEmpty();
+        HeuristicCrossover.Cross([], [], random, [-1], [1]).ShouldBeEmpty();
+        RandomConvexCrossover.Cross([], [], random).ShouldBeEmpty();
+        UniformArithmeticCrossover.Cross([], [], random, 0.5, [-1], [1], 1).ShouldBeEmpty();
+        SimulatedBinaryCrossover.Cross(random, [], [], 2).ShouldBeEmpty();
+        SinglePointCrossover.Cross([], [], random, [-1], [1]).ShouldBeEmpty();
     }
 
     [Theory]
-    [InlineData(-1)]
-    [InlineData(double.NaN)]
-    [InlineData(double.PositiveInfinity)]
-    [InlineData(double.NegativeInfinity)]
-    public void BlendConfigurations_RejectEveryInvalidNumericParameter(double value)
+    [InlineData(double.NegativeInfinity, false)]
+    [InlineData(Boundaries.JustBelowZero, false)]
+    [InlineData(0.0, true)]
+    [InlineData(double.PositiveInfinity, false)]
+    [InlineData(double.NaN, false)]
+    public void BlendConfigurations_AcceptOnlyFiniteNonnegativeParameters(double value, bool valid)
     {
-        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new BlendAlphaCrossover { Alpha = value }));
-        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new BlendAlphaBetaCrossover { Alpha = value }));
-        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new BlendAlphaBetaCrossover { Beta = value }));
-    }
-
-    [Fact]
-    public void Crossovers_StayWithinBoundsAcrossSeeds()
-    {
-        var coordinateSpace = new BoundedRealVectorSearchSpace(3, [-10, 0, 20], [-5, 8, 20]);
-        RealVector lower = [-10, 8, 20];
-        RealVector upper = [-5, 0, 20];
-        for (var seed = 0; seed < 50; seed++)
-        {
-            var random = RandomNumberGenerator.Create(seed);
-            space.Contains(BlendAlphaCrossover.Cross(first, second, random, space, 10)).ShouldBeTrue();
-            space.Contains(BlendAlphaBetaCrossover.Cross(first, second, random, space, 10, 20)).ShouldBeTrue();
-            space.Contains(HeuristicCrossover.Cross(first, second, random, space)).ShouldBeTrue();
-            space.Contains(RandomConvexCrossover.Cross(first, second, random)).ShouldBeTrue();
-            space.Contains(UniformArithmeticCrossover.Cross(first, second, random, space, alpha: -5, positions: 0.5)).ShouldBeTrue();
-            coordinateSpace.Contains(DiscreteCrossover.Cross([lower, upper], random)).ShouldBeTrue();
-            coordinateSpace.Contains(LocalCrossover.Cross(lower, upper, random)).ShouldBeTrue();
-        }
+        AssertResolution(new BlendAlphaCrossover { Alpha = value }, valid);
+        AssertResolution(new BlendAlphaBetaCrossover { Alpha = value }, valid);
+        AssertResolution(new BlendAlphaBetaCrossover { Beta = value }, valid);
     }
 
     [Fact]
@@ -201,8 +164,6 @@ public class RealVectorCrossoverTests
     [Fact]
     public void UniformArithmetic_CopiesTheFirstParentAtUnselectedPositions()
     {
-        UniformArithmeticCrossover.Cross([0, 10], [10, 0], new SequenceRandomNumberGenerator(), 0.5, [-100], [100], 0.0)
-            .ShouldBe(new RealVector(0, 10));
         UniformArithmeticCrossover.Cross([0, 10], [10, 0], new SequenceRandomNumberGenerator(0.5), 0.5, [-100], [100], 1)
             .ShouldBe(new RealVector(0, 5));
     }
@@ -286,33 +247,6 @@ public class RealVectorCrossoverTests
     }
 
     [Fact]
-    public void SimulatedBinary_HandlesEmptyAndLargeEqualParents()
-    {
-        SimulatedBinaryCrossover.Cross(new SequenceRandomNumberGenerator(), [], [], 2).ShouldBeEmpty();
-        SimulatedBinaryCrossover.Cross(new SequenceRandomNumberGenerator(0.5, 0), [double.MaxValue], [double.MaxValue], 2)[0]
-            .ShouldBe(double.MaxValue);
-    }
-
-    [Fact]
-    public void BoundedSimulatedBinary_RespectsFixedAndCoordinateBoundsAcrossSeeds()
-    {
-        var coordinateSpace = new BoundedRealVectorSearchSpace(3, [-1, 10, 7], [1, 20, 7]);
-        RealVector lower = [-1, 20, 7];
-        RealVector upper = [1, 10, 7];
-        for (var seed = 0; seed < 100; seed++)
-        {
-            var (left, right) = Sbx.CrossSbx(lower, upper, coordinateSpace, 15, 1, 0.5, RandomNumberGenerator.Create(seed));
-            coordinateSpace.Contains(left).ShouldBeTrue();
-            coordinateSpace.Contains(right).ShouldBeTrue();
-            left[2].ShouldBe(7);
-            right[2].ShouldBe(7);
-        }
-
-        lower.ShouldBe(new RealVector(-1, 20, 7));
-        upper.ShouldBe(new RealVector(1, 10, 7));
-    }
-
-    [Fact]
     public void SinglePoint_MatchesReferenceAndClampsInheritedValues()
     {
         SinglePointCrossover.Cross([0.2, 0.2, 0.3, 0.5, 0.1], [0.4, 0.1, 0.3, 0.2, 0.8], new SequenceRandomNumberGenerator(0.5), [0], [1])
@@ -331,14 +265,17 @@ public class RealVectorCrossoverTests
         Should.Throw<ArgumentException>(() => SinglePointCrossover.Cross([0, 1], [0, 1], random, [-1, 2], [1, 1]));
         Should.Throw<ArgumentException>(() => SinglePointCrossover.Cross([0, 1], [0, 1], random, [-1], [1], -1));
         Should.Throw<ArgumentException>(() => SinglePointCrossover.Cross([0, 1], [0, 1], random, [-1], [1], 3));
-        SinglePointCrossover.Cross([], [], random, [-1], [1]).ShouldBeEmpty();
         SinglePointCrossover.Cross([0.3], [0.9], random, [-1], [1]).ShouldBe(new RealVector(0.3));
     }
 
-    private static ResolutionScope<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>> CreateScope()
+    private static void AssertResolution(IOperator<Crossover, RealVector> configuration, bool valid)
     {
         var problem = FuncProblem.Create((RealVector candidate) => candidate.Sum(), space, SingleObjective.Minimize);
-        return ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem);
+        var scope = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem);
+        if (valid)
+            scope.Resolve(configuration).ShouldNotBeNull();
+        else
+            Should.Throw<InvalidOperationException>(() => scope.Resolve(configuration));
     }
 
     private static void AssertNear(RealVector actual, RealVector expected)

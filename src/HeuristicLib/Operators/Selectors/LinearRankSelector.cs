@@ -30,7 +30,8 @@ public static class LinearRankSelector
         for (int i = 0; i < count; i++)
         {
             int selectedLot = random.NextInt(lotSum);
-            var index = (int)((Math.Sqrt(1 + 8 * selectedLot) - 1) / 2.0) + 1;
+            // The candidate at zero-based index k holds the k + 1 lots starting at k(k + 1) / 2.
+            var index = (int)((Math.Sqrt(1 + 8 * selectedLot) - 1) / 2.0);
             selected[i] = list[index];
         }
 

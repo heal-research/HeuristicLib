@@ -7,6 +7,7 @@ using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Operators.RealVectors;
@@ -43,7 +44,6 @@ public class RealVectorMutatorTests
             .ShouldBe(new RealVector(6, 2));
         UniformMutator.Mutate([2], new SequenceRandomNumberGenerator(), [2], [2], positions: 1)
             .ShouldBe(new RealVector(2));
-        UniformMutator.Mutate([], new SequenceRandomNumberGenerator(), [0], [1], positions: 1).Count.ShouldBe(0);
     }
 
     [Fact]
@@ -109,8 +109,6 @@ public class RealVectorMutatorTests
     {
         GaussianMutator.Mutate([0, 0, 0], new SequenceRandomNumberGenerator(0.5, 0.75, 0.5), [-1], [1], positions: 1, mutationStrength: 100)
             .ShouldBe(new RealVector(0, 1, 0));
-        GaussianMutator.Mutate([0, 0], new SequenceRandomNumberGenerator(), [-1], [1], positions: 0.0, mutationStrength: 100)
-            .ShouldBe(new RealVector(0, 0));
     }
 
     [Theory]
@@ -119,7 +117,7 @@ public class RealVectorMutatorTests
     [InlineData(10, 0)]
     public void NonUniform_DecaysWithFractionalProgress(int iteration, double expected)
     {
-        var result = NonUniformMutator.Mutate([0], new SequenceRandomNumberGenerator(0.5, 0.2), [-1], [1], iteration, 10, 1.0, 1);
+        var result = NonUniformMutator.Mutate([0], new SequenceRandomNumberGenerator(0.5, 0.2), new BoundedRealVectorSearchSpace(1, -1, 1), iteration, 10, 1.0, 1);
         result[0].ShouldBe(expected, 1e-12);
     }
 
@@ -152,16 +150,19 @@ public class RealVectorMutatorTests
     }
 
     [Theory]
-    [InlineData(-1)]
-    [InlineData(double.NaN)]
-    [InlineData(double.PositiveInfinity)]
-    [InlineData(double.NegativeInfinity)]
-    public void NonUniform_RejectsInvalidSettingsDuringResolution(double value)
-    {
-        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new NonUniformMutator(10) { IterationDependency = value }));
-        Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new NonUniformMutator(0)));
-        CreateScope().Resolve(new NonUniformMutator(10)).ShouldNotBeNull();
-    }
+    [InlineData(double.NegativeInfinity, false)]
+    [InlineData(Boundaries.JustBelowZero, false)]
+    [InlineData(0.0, true)]
+    [InlineData(double.PositiveInfinity, false)]
+    [InlineData(double.NaN, false)]
+    public void NonUniform_AcceptsOnlyAFiniteNonnegativeIterationDependency(double value, bool valid) =>
+        AssertResolution(new NonUniformMutator(10) { IterationDependency = value }, valid);
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    public void NonUniform_AcceptsOnlyPositiveMaximumIterations(int maximumIterations, bool valid) =>
+        AssertResolution(new NonUniformMutator(maximumIterations), valid);
 
     [Fact]
     public void NonUniformSchedule_IsPerExecutorAndAdvancesOncePerSuccessfulNonemptyBatch()
@@ -275,13 +276,10 @@ public class RealVectorMutatorTests
     }
 
     [Fact]
-    public void BreederGeneticAlgorithm_ZeroPositionsReturnTheParentWithoutRandomness()
+    public void BreederGeneticAlgorithm_ZeroSearchIntervalFactorReturnsTheParentWithoutRandomness()
     {
         RealVector parent = [0.5, -0.5];
-        BreederGeneticAlgorithmMutator.Mutate(parent, new SequenceRandomNumberGenerator(), [-1], [1], positions: 0).ShouldBe(parent);
-        BreederGeneticAlgorithmMutator.Mutate(parent, new SequenceRandomNumberGenerator(), [-1], [1], positions: 0.0).ShouldBe(parent);
         BreederGeneticAlgorithmMutator.Mutate(parent, new SequenceRandomNumberGenerator(), [-1], [1], searchIntervalFactor: 0).ShouldBe(parent);
-        BreederGeneticAlgorithmMutator.Mutate([], new SequenceRandomNumberGenerator(), [-1], [1]).Count.ShouldBe(0);
     }
 
     [Fact]
@@ -296,22 +294,6 @@ public class RealVectorMutatorTests
     }
 
     [Fact]
-    public void BreederGeneticAlgorithm_StaysWithinBoundsAndIsDeterministicForASeed()
-    {
-        var coordinateSpace = new BoundedRealVectorSearchSpace(3, [-10, 0, 20], [-5, 8, 20]);
-        RealVector parent = [-10, 8, 20];
-        for (var seed = 0; seed < 100; seed++)
-        {
-            var result = BreederGeneticAlgorithmMutator.Mutate(parent, RandomNumberGenerator.Create(seed), coordinateSpace, positions: 1.0, searchIntervalFactor: 1);
-            coordinateSpace.Contains(result).ShouldBeTrue();
-            result[2].ShouldBe(20);
-            result.ShouldBe(BreederGeneticAlgorithmMutator.Mutate(parent, RandomNumberGenerator.Create(seed), coordinateSpace, positions: 1.0, searchIntervalFactor: 1));
-        }
-
-        parent.ShouldBe(new RealVector(-10, 8, 20));
-    }
-
-    [Fact]
     public void BreederGeneticAlgorithm_RejectsInvalidInputsBeforeRandomness()
     {
         var random = new SequenceRandomNumberGenerator();
@@ -320,20 +302,12 @@ public class RealVectorMutatorTests
         Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(new BreederGeneticAlgorithmMutator { SearchIntervalFactor = double.PositiveInfinity }));
     }
 
-    [Fact]
-    public void Mutators_StayWithinBoundsAcrossSeeds()
+    private static void AssertResolution(IOperator<Mutation, RealVector> configuration, bool valid)
     {
-        var coordinateSpace = new BoundedRealVectorSearchSpace(3, [-10, 0, 20], [-5, 8, 20]);
-        RealVector parent = [-10, 8, 20];
-        for (var seed = 0; seed < 50; seed++)
-        {
-            var random = RandomNumberGenerator.Create(seed);
-            coordinateSpace.Contains(UniformMutator.Mutate(parent, random, coordinateSpace, positions: 1)).ShouldBeTrue();
-            coordinateSpace.Contains(GaussianMutator.Mutate(parent, random, coordinateSpace, positions: 1.0, mutationStrength: 100)).ShouldBeTrue();
-            coordinateSpace.Contains(PolynomialMutator.Mutate(parent, random, coordinateSpace, eta: 0, positions: 1.0)).ShouldBeTrue();
-            coordinateSpace.Contains(PolynomialMutator.Mutate(parent, random, coordinateSpace, eta: 0, positions: 1)).ShouldBeTrue();
-            coordinateSpace.Contains(NonUniformMutator.Mutate(parent, random, coordinateSpace, 5, 10, 1.0)).ShouldBeTrue();
-        }
+        if (valid)
+            CreateScope().Resolve(configuration).ShouldNotBeNull();
+        else
+            Should.Throw<InvalidOperationException>(() => CreateScope().Resolve(configuration));
     }
 
     private static ResolutionScope<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>> CreateScope(

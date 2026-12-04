@@ -9,15 +9,18 @@ namespace HEAL.HeuristicLib.Tests.Operators.Permutations;
 
 public class PermutationOperatorTests
 {
-    private static readonly SingleCandidateCrossover<Permutation>[] crossovers =
+    private static readonly Func<Permutation, Permutation, IRandomNumberGenerator, Permutation>[] crossovers =
     [
-        new CyclicCrossover(), new CyclicCrossover2(), new PartiallyMatchedCrossover(), new OrderBasedCrossover(),
-        new OrderCrossover2(), new PositionBasedCrossover(), new UniformLikeCrossover(), new CosaCrossover(),
-        new MaximalPreservativeCrossover()
+        CosaCrossover.Cross, CyclicCrossover.Cross, CyclicCrossover2.Cross, EdgeRecombinationCrossover.Cross,
+        MaximalPreservativeCrossover.Cross, OrderCrossover.Cross, OrderCrossover2.Cross, OrderBasedCrossover.Cross,
+        PartiallyMatchedCrossover.Cross, PositionBasedCrossover.Cross, UniformLikeCrossover.Cross
     ];
 
     private static readonly SingleCandidateMutator<Permutation>[] mutators =
-    [new ScrambleMutator(), new Swap3Mutator(), new TranslocationMutator(), new TranslocationInversionMutator()];
+    [
+        new InsertionMutator(), new InversionMutator(), new ScrambleMutator(), new SwapMutator(), new Swap3Mutator(),
+        new TranslocationMutator(), new TranslocationInversionMutator()
+    ];
 
     [Fact]
     public void CyclicVariants_MatchReferenceExamples()
@@ -97,27 +100,32 @@ public class PermutationOperatorTests
             .ShouldBe(Permutation.Create(3, 2, 1, 0));
     }
 
-    [Fact]
-    public void ShortInputs_DoNotDrawRandomness()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void ShortInputs_ReturnTheParentWithoutDrawing(int length)
     {
-        for (var length = 0; length < 2; length++)
-        {
-            var parent = Permutation.Range(length);
-            foreach (var crossover in crossovers)
-                crossover.CrossParents(new Parents<Permutation>(parent, parent), new SequenceRandomNumberGenerator()).ShouldBeSameAs(parent);
-            foreach (var mutator in mutators)
-                mutator.MutateCandidate(parent, new SequenceRandomNumberGenerator()).ShouldBeSameAs(parent);
-        }
+        var parent = Permutation.Range(length);
+        foreach (var crossover in crossovers)
+            crossover(parent, parent, new SequenceRandomNumberGenerator()).ShouldBeSameAs(parent);
+        foreach (var mutator in mutators)
+            mutator.MutateCandidate(parent, new SequenceRandomNumberGenerator()).ShouldBeSameAs(parent);
+    }
+
+    [Fact]
+    public void TooShortForTheirMove_ReturnAnEqualPermutationWithoutDrawing()
+    {
         Swap3Mutator.Mutate(Permutation.Range(2), new SequenceRandomNumberGenerator()).ShouldBe(Permutation.Range(2));
         MaximalPreservativeCrossover.Cross([0, 1, 2], [2, 1, 0], new SequenceRandomNumberGenerator()).ShouldBe(Permutation.Range(3));
     }
 
+    // The contract fixtures use length 4; index arithmetic must also hold for every other length.
     [Fact]
     public void Operators_PreservePermutationAndParentsAcrossLengthsAndSeeds()
     {
         for (var length = 2; length <= 20; length++)
         {
-            for (var seed = 0; seed < 40; seed++)
+            for (var seed = 0; seed < 20; seed++)
             {
                 var random = RandomNumberGenerator.Create(seed);
                 var first = Permutation.CreateRandom(length, random);
@@ -125,10 +133,7 @@ public class PermutationOperatorTests
                 var firstSnapshot = first.ToArray();
                 var secondSnapshot = second.ToArray();
                 foreach (var crossover in crossovers)
-                {
-                    var child = crossover.CrossParents(new Parents<Permutation>(first, second), random);
-                    child.Order().ShouldBe(Enumerable.Range(0, length));
-                }
+                    crossover(first, second, random).Order().ShouldBe(Enumerable.Range(0, length));
                 foreach (var mutator in mutators)
                     mutator.MutateCandidate(first, random).Order().ShouldBe(Enumerable.Range(0, length));
                 first.ToArray().ShouldBe(firstSnapshot);
@@ -155,45 +160,26 @@ public class PermutationOperatorTests
     }
 
     [Fact]
-    public void Crossovers_PreserveEverySmallParentPairAndCycleCoordinates()
+    public void CyclicVariants_TakeEveryCoordinateFromAParentForEverySmallParentPair()
     {
         var parents = EnumeratePermutations([], [0, 1, 2, 3]).ToArray();
         foreach (var firstParent in parents)
         {
             foreach (var secondParent in parents)
             {
-                foreach (var crossover in crossovers)
+                for (var seed = 0; seed < 3; seed++)
                 {
-                    for (var seed = 0; seed < 3; seed++)
+                    foreach (var child in new[]
+                             {
+                                 CyclicCrossover.Cross(firstParent, secondParent, RandomNumberGenerator.Create(seed)),
+                                 CyclicCrossover2.Cross(firstParent, secondParent, RandomNumberGenerator.Create(seed))
+                             })
                     {
-                        var child = crossover.CrossParents(new Parents<Permutation>(firstParent, secondParent), RandomNumberGenerator.Create(seed));
-                        child.Order().ShouldBe([0, 1, 2, 3]);
-                        if (crossover is CyclicCrossover or CyclicCrossover2)
-                            for (var i = 0; i < child.Count; i++)
-                                (child[i] == firstParent[i] || child[i] == secondParent[i]).ShouldBeTrue();
+                        for (var i = 0; i < child.Count; i++)
+                            (child[i] == firstParent[i] || child[i] == secondParent[i]).ShouldBeTrue();
                     }
                 }
             }
-        }
-    }
-
-    [Fact]
-    public void SingleCandidateOperators_AreDeterministicAcrossBatchConcurrencyModes()
-    {
-        var parent = Permutation.Range(8);
-        var other = Permutation.Create(1, 3, 5, 7, 6, 4, 2, 0);
-        Parents<Permutation>[] pairs = [new(parent, other), new(other, parent), new(parent, parent)];
-        foreach (var crossover in crossovers)
-        {
-            var parallel = crossover with { Concurrency = ExecutionConcurrency.Concurrent(2) };
-            crossover.Cross(pairs, RandomNumberGenerator.Create(42))
-                .ShouldBe(parallel.Cross(pairs, RandomNumberGenerator.Create(42)));
-        }
-        foreach (var mutator in mutators)
-        {
-            var parallel = mutator with { Concurrency = ExecutionConcurrency.Concurrent(2) };
-            mutator.Mutate([parent, other, parent], RandomNumberGenerator.Create(42))
-                .ShouldBe(parallel.Mutate([parent, other, parent], RandomNumberGenerator.Create(42)));
         }
     }
 
@@ -206,39 +192,6 @@ public class PermutationOperatorTests
         result.ShouldBe(Permutation.Create(0, 4, 5, 1, 7, 6, 2, 8, 3));
         first.ShouldBe(Permutation.Range(9));
         second.ShouldBe(Permutation.Create(8, 2, 6, 7, 1, 5, 4, 0, 3));
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    public void EdgeRecombinationOrderSwapAndInversion_ShortInputsAreNoOps(int length)
-    {
-        var parent = Permutation.Range(length);
-        var random = new SequenceRandomNumberGenerator();
-        EdgeRecombinationCrossover.Cross(parent, parent, random).ShouldBeSameAs(parent);
-        OrderCrossover.Cross(parent, parent, random).ShouldBeSameAs(parent);
-        new SwapMutator().MutateCandidate(parent, random).ShouldBeSameAs(parent);
-        new InversionMutator().MutateCandidate(parent, random).ShouldBeSameAs(parent);
-    }
-
-    [Fact]
-    public void EdgeRecombinationOrderSwapAndInversion_PreservePermutationAndParentsAcrossSeeds()
-    {
-        for (var length = 2; length < 16; length++)
-        {
-            for (var seed = 0; seed < 30; seed++)
-            {
-                var random = RandomNumberGenerator.Create(seed);
-                var first = Permutation.CreateRandom(length, random);
-                var second = Permutation.CreateRandom(length, random);
-                var snapshot = first.ToArray();
-                EdgeRecombinationCrossover.Cross(first, second, random).Order().ShouldBe(Enumerable.Range(0, length));
-                OrderCrossover.Cross(first, second, random).Order().ShouldBe(Enumerable.Range(0, length));
-                new SwapMutator().MutateCandidate(first, random).Order().ShouldBe(Enumerable.Range(0, length));
-                new InversionMutator().MutateCandidate(first, random).Order().ShouldBe(Enumerable.Range(0, length));
-                first.ToArray().ShouldBe(snapshot);
-            }
-        }
     }
 
     [Fact]

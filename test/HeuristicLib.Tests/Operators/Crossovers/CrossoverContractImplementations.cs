@@ -27,9 +27,10 @@ public sealed class RealVectorCrossoverContractTests
 
     public static TheoryData<string> Names => new(Crossovers.Keys);
 
-    protected override BoundedRealVectorSearchSpace SearchSpace { get; } = new(4, -1.0, 1.0);
+    // Each coordinate has its own bounds and the third is fixed, so membership checks per-coordinate clamping.
+    protected override BoundedRealVectorSearchSpace SearchSpace { get; } = new(4, RealVector.Create(-1.0, 0.0, 2.0, -5.0), RealVector.Create(1.0, 8.0, 2.0, 5.0));
     protected override FuncProblem<RealVector, BoundedRealVectorSearchSpace> Problem => FuncProblem.Create((RealVector _) => 0.0, SearchSpace, SingleObjective.Minimize);
-    protected override Gen<RealVector> Members => Gen.Double[-1.0, 1.0].Array[4].Select(values => RealVector.Create(values));
+    protected override Gen<RealVector> Members => Gen.Select(Gen.Double[-1.0, 1.0], Gen.Double[0.0, 8.0], Gen.Double[-5.0, 5.0], (a, b, d) => RealVector.Create(a, b, 2.0, d));
     protected override IReadOnlyDictionary<string, Func<IOperator<Crossover, RealVector>>> Implementations => Crossovers;
     // Reviewed CrossParents/Cross: equal parents collapse blends or preserve copied positions.
     protected override IReadOnlySet<string> IdempotentImplementations { get; } = new HashSet<string> { "BlendAlpha", "BlendAlphaBeta", "Discrete", "Heuristic", "Local", "RandomConvex", "UniformArithmetic", "SimulatedBinary", "SelfAdaptiveSimulatedBinary", "SinglePoint" };
@@ -60,9 +61,10 @@ public sealed class IntegerVectorCrossoverContractTests
 
     public static TheoryData<string> Names => new(Crossovers.Keys);
 
-    protected override IntegerVectorSearchSpace SearchSpace { get; } = new(4, -5, 5);
+    // Each coordinate has its own bounds and the third is fixed, so membership checks per-coordinate clamping.
+    protected override IntegerVectorSearchSpace SearchSpace { get; } = new(4, IntegerVector.Create(-5, 0, 3, -20), IntegerVector.Create(5, 8, 3, -10));
     protected override FuncProblem<IntegerVector, IntegerVectorSearchSpace> Problem => FuncProblem.Create((IntegerVector _) => 0.0, SearchSpace, SingleObjective.Minimize);
-    protected override Gen<IntegerVector> Members => Gen.Int[-5, 5].Array[4].Select(values => IntegerVector.Create(values));
+    protected override Gen<IntegerVector> Members => Gen.Select(Gen.Int[-5, 5], Gen.Int[0, 8], Gen.Int[-20, -10], (a, b, d) => IntegerVector.Create(a, b, 3, d));
     protected override IReadOnlyDictionary<string, Func<IOperator<Crossover, IntegerVector>>> Implementations => Crossovers;
     // Reviewed CrossParents/Cross: equal parents collapse blends or preserve copied positions.
     protected override IReadOnlySet<string> IdempotentImplementations { get; } = new HashSet<string> { "Discrete", "SinglePoint", "RoundedBlendAlpha", "RoundedBlendAlphaBeta", "RoundedHeuristic", "RoundedLocal", "RoundedUniformArithmetic" };
