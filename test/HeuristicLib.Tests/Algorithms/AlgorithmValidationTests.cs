@@ -34,7 +34,7 @@ public class AlgorithmValidationTests
     public void Validate_AcceptsAConfigurationEveryOperatorCanBeBuiltFor()
     {
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 3));
-        var algorithm = CreateAlgorithm(new AlphaBetaBlendCrossover());
+        var algorithm = CreateAlgorithm(new UniformArithmeticCrossover());
 
         algorithm.Validate(problem).IsValid.ShouldBeTrue();
     }
@@ -60,7 +60,7 @@ public class AlgorithmValidationTests
         {
             Creator = new UniformDistributedCreator(),
             Crossover = crossover,
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.1),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.1),
             PopulationSize = 8,
             MaximumGenerations = 2
         };

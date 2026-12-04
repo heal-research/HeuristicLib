@@ -47,7 +47,7 @@ Creators need the search space to produce valid initial candidates. Some mutatio
 ```csharp
 var creator = new UniformDistributedCreator();
 var mutator = new GaussianMutator(
-    mutationRate: 0.2,
+    positions: 0.2,
     mutationStrength: 0.15);
 ```
 

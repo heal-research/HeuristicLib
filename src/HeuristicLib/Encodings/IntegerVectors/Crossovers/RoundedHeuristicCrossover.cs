@@ -5,6 +5,13 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.IntegerVectors;
 
+/// <summary>
+/// Parent1 must be the better parent. Use <see cref="OrderedParentPairsSelector{TCandidate}"/> to supply that order.
+/// </summary>
+/// <remarks>
+/// Described as heuristic crossover by Wright (1991), Genetic Algorithms for Real Parameter Optimization, Foundations
+/// of Genetic Algorithms. This variant rounds each value to an integer within the search space bounds.
+/// </remarks>
 public record RoundedHeuristicCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
     public override IntegerVector CrossParents(Parents<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
@@ -15,6 +22,9 @@ public record RoundedHeuristicCrossover : SingleCandidateCrossover<IntegerVector
 
     public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector betterParent, IntegerVector worseParent, IntegerVector minimum, IntegerVector maximum)
     {
+        IntegerVectorOperatorValidation.Bounds(betterParent.Count, minimum, maximum);
+        if (betterParent.Count == 0)
+            return betterParent;
         int length = betterParent.Count;
         var result = new int[length];
 
@@ -23,7 +33,7 @@ public record RoundedHeuristicCrossover : SingleCandidateCrossover<IntegerVector
 
         for (int i = 0; i < length; i++)
         {
-            double value = betterParent[i] + factor * (betterParent[i] - worseParent[i]);
+            double value = betterParent[i] + factor * ((double)betterParent[i] - worseParent[i]);
             result[i] = RealVector.RoundToIntegerAt(value, minimum, maximum, i);
         }
 

@@ -38,7 +38,7 @@ public class ExperimentSpecs
         {
             Creator = new UniformDistributedCreator(),
             Crossover = SelectFirstParentCrossover<RealVector>.Instance,
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             MaximumGenerations = 2
         };
         var tournament2 = new TournamentSelector<RealVector>(2);
@@ -85,7 +85,7 @@ public class ExperimentSpecs
         {
             Creator = new UniformDistributedCreator(),
             Crossover = SelectFirstParentCrossover<RealVector>.Instance,
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             MaximumGenerations = 2
         };
         var generated = new[] { ga with { PopulationSize = 20 }, ga with { PopulationSize = 40 } };
@@ -176,7 +176,7 @@ public class ExperimentSpecs
     private static HillClimber<RealVector> CreateSimpleHillClimber(TestFunctionProblem problem) => new()
     {
         Creator = new UniformDistributedCreator(problem.SearchSpace),
-        Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+        Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
         Direction = LocalSearchDirection.FirstImprovement,
         BatchSize = 4,
         MaxNeighbors = 12

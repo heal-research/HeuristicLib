@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Numerics;
+
 namespace HEAL.HeuristicLib.Random;
 
 public static class RandomExtensions
@@ -12,7 +14,7 @@ public static class RandomExtensions
                 return low;
 
             var range = (long)high - low + (inclusiveHigh ? 1L : 0L);
-            return low + (int)(random.NextDouble() * range);
+            return (int)(low + (long)(random.NextDouble() * range));
         }
 
         public bool NextBool(double probability = 0.5) => random.NextDouble() < probability;
@@ -30,6 +32,50 @@ public static class RandomExtensions
             for (var i = 0; i < destination.Length; i++)
             {
                 destination[i] = random.NextBool(probability);
+            }
+        }
+
+        /// <summary>
+        /// Draws the positions of a vector of <paramref name="length"/> that a position-based operator changes, in
+        /// ascending order.
+        /// </summary>
+        /// <remarks>
+        /// A count <c>k</c> selects exactly <c>min(k, length)</c> distinct positions, uniformly among all subsets of that
+        /// size, so a negative count selects none. A fraction <c>p</c> selects each position independently with
+        /// probability <c>p</c>, following the threshold-rate semantics of the developer guidelines: <c>p</c> at least
+        /// one selects every position, and <c>p</c> at most zero or <c>NaN</c> none. Selecting every position or none
+        /// draws no randomness. The positions are drawn lazily, as they are enumerated.
+        /// </remarks>
+        internal IEnumerable<int> NextPositions(CountOrFraction positions, int length)
+        {
+            if (positions.Fraction is { } probability)
+            {
+                for (var index = 0; index < length && probability > 0; index++)
+                {
+                    if (probability >= 1 || random.NextBool(probability))
+                        yield return index;
+                }
+
+                yield break;
+            }
+
+            // Selection sampling: position i is taken with probability remaining / (length - i), which gives every
+            // subset of the requested size the same probability. The last remaining position is drawn directly.
+            var remaining = Math.Clamp(positions.Count.GetValueOrDefault(), 0, length);
+            for (var index = 0; remaining > 0; index++)
+            {
+                var left = length - index;
+                if (remaining == 1 && left > 1)
+                {
+                    yield return random.NextInt(index, length);
+                    yield break;
+                }
+
+                if (remaining == left || random.NextInt(left) < remaining)
+                {
+                    remaining--;
+                    yield return index;
+                }
             }
         }
 
@@ -136,7 +182,7 @@ public static class RandomExtensions
             var range = (long)high - low + (inclusiveHigh ? 1L : 0L);
             for (var i = 0; i < destination.Length; i++)
             {
-                destination[i] = low + (int)(random.NextDouble() * range);
+                destination[i] = (int)(low + (long)(random.NextDouble() * range));
             }
         }
     }

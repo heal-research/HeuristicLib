@@ -123,7 +123,7 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
             else
             {
                 var selected = selector.Select(oldPopulation, maxEffort * 2, random);
-                var population = crossover.Cross(selected.ToParents(problem.Objective), random);
+                var population = crossover.Cross(selected.ToParents(), random);
                 population = mutator.Mutate(population, random);
                 if (refiner is not null)
                 {

@@ -7,6 +7,11 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <remarks>
+/// Described as binary tournament selection using the crowded-comparison operator by Deb, Pratap, Agarwal and
+/// Meyarivan (2002), A Fast and Elitist Multiobjective Genetic Algorithm: NSGA-II, IEEE Transactions on Evolutionary
+/// Computation 6(2).
+/// </remarks>
 public record ParetoCrowdingTournamentSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {

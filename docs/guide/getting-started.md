@@ -32,8 +32,8 @@ var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
 
 var algorithm = GeneticAlgorithm.Create(
     new UniformDistributedCreator(),
-    new AlphaBetaBlendCrossover { Alpha = 0.7 },
-    new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+    new UniformArithmeticCrossover { Alpha = 0.7 },
+    new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
     populationSize: 200,
     maximumGenerations: 500,
     mutationRate: 0.2);
@@ -56,11 +56,11 @@ dotnet run
 ```
 
 ```
-Best objective: 0.00000004
-Candidate: -0.000003, 0.000010, -0.000004, 0.000008
+Best objective: 0.00000005
+Candidate: 0.000002, 0.000002, -0.000016, -0.000004
 ```
 
-The run found a candidate with an objective value of about `0.00000004`, close to the known minimum of `0` at the zero vector.
+The run found a candidate with an objective value of about `0.00000005`, close to the known minimum of `0` at the zero vector.
 
 `RunToCompletionAsync` creates and completes a run for you. The algorithm owns the search loop and the library constructs its executors automatically. Keep this entry point when changing operators or using your own problem. For progress use `RunStreaming`. For analysis, inspection or pause and resume, retain an [explicit run](/guide/execution/running-algorithms#explicit-runs-for-control-and-analysis).
 
@@ -80,12 +80,12 @@ Seed `123` reproduces exactly these numbers. A heuristic search does not guarant
 
 `GeneticAlgorithm.Create(...)` infers its candidate type from the operators. The run supplies the search space and problem types and validates compatibility. A real vector algorithm cannot accidentally receive a permutation search space.
 
-### Two settings are both called a mutation rate
+### The mutation rate and the mutated positions
 
-`GaussianMutator(mutationRate: 0.2, ...)` and the algorithm's own `MutationRate = 0.2` are different settings that happen to share a name:
+The algorithm's `MutationRate = 0.2` and `GaussianMutator(positions: 0.2, ...)` are different settings:
 
 - The algorithm's `MutationRate` is the probability that a given child is handed to the mutator at all.
-- The mutator's `mutationRate` is the probability that each individual position within that child is perturbed.
+- The mutator's `positions` decides which positions within that child are perturbed. The fraction `0.2` perturbs each position with probability 0.2, while an integer such as `1` perturbs exactly that many positions.
 
 With both at `0.2`, roughly one child in five is mutated, and in those children roughly one position in five moves. Set them independently.
 
@@ -117,11 +117,11 @@ await foreach (var state in algorithm.RunStreaming(
 ```
 
 ```
-Generation 100: 0.00034423
-Generation 200: 0.00001563
-Generation 300: 0.00000121
-Generation 400: 0.00000014
-Generation 500: 0.00000004
+Generation 100: 0.00059568
+Generation 200: 0.00001871
+Generation 300: 0.00000864
+Generation 400: 0.00000041
+Generation 500: 0.00000005
 ```
 
 The stream yields one state per generation. This example reports every hundredth so the output stays readable. Drop the `continue` to see all 500.
@@ -146,10 +146,10 @@ A stream shows each state as it passes. To keep data about a run, such as how th
 
 ```
 Improvements: 101
-Best within   1000 evaluations: 3.37368239
-Best within  10000 evaluations: 0.00426511
-Best within  50000 evaluations: 0.00000149
-Best reached at 88600 evaluations: 0.00000004
+Best within   1000 evaluations: 3.48798687
+Best within  10000 evaluations: 0.01578921
+Best within  50000 evaluations: 0.00000864
+Best reached at 96800 evaluations: 0.00000005
 ```
 
 Three things work together here:
@@ -158,7 +158,7 @@ Three things work together here:
 - The **analyzer** `bestSoFar` describes what to collect: each improvement of the best objective, with the number of candidates evaluated up to that point. It holds no data itself, so it can be reused for any number of runs.
 - The **run result** holds the data. `CreateRun` attaches the analyzer to one run, and `run.Result(bestSoFar)` returns the curve that run recorded.
 
-The loop reads the curve at three evaluation budgets, which is how you compare runs that use different population sizes or generation counts. The last line shows when the run found its best objective: here, after 88600 evaluations. The remaining generations found nothing better.
+The loop reads the curve at three evaluation budgets, which is how you compare runs that use different population sizes or generation counts. The last line shows when the run found its best objective: here, after 96800 evaluations. The remaining generations found nothing better.
 
 In this run the best value matches the earlier `Best objective` line, but that is not guaranteed. The curve covers every evaluated candidate, while the final population holds only the candidates that survived replacement. The genetic algorithm evaluates offspring before replacement, so a discarded offspring can be better than every member of the final population. The best-so-far value is therefore never worse than the final population's best, and sometimes better.
 

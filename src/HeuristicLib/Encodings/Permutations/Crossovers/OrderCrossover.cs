@@ -4,6 +4,11 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.Permutations;
 
+/// <remarks>
+/// Described as order crossover by Eiben and Smith (2003), Introduction to Evolutionary Computing, Springer. Its
+/// precursor is the modified crossover of Davis (1985), Applying Adaptive Algorithms to Epistatic Domains, Proceedings
+/// of the 9th International Joint Conference on Artificial Intelligence.
+/// </remarks>
 public record OrderCrossover : SingleCandidateCrossover<Permutation, PermutationSearchSpace>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random, PermutationSearchSpace searchSpace)
@@ -14,6 +19,9 @@ public record OrderCrossover : SingleCandidateCrossover<Permutation, Permutation
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator rng)
     {
+        if (parent1.Count < 2)
+            return parent1;
+
         var (start, end) = GetRandomBreakPoints(parent1.Count, rng);
 
         return Cross(parent1, parent2, start, end);

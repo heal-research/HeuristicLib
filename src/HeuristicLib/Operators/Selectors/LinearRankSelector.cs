@@ -6,6 +6,10 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <remarks>
+/// Described as linear ranking by Baker (1985), Adaptive Selection Methods for Genetic Algorithms, Proceedings of the
+/// First International Conference on Genetic Algorithms and Their Applications.
+/// </remarks>
 public record LinearRankSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {

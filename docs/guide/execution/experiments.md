@@ -14,17 +14,17 @@ Summarize the distribution across repetitions.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-summary{csharp}
 
-The examples on this page run a genetic algorithm on the four-dimensional Rastrigin function with a population of 100, 100 generations, a blend crossover with `Alpha = 0.7` and a Gaussian mutator with rate and strength `0.2` and `0.15`. Twenty repetitions with seed `999` print:
+The examples on this page run a genetic algorithm on the four-dimensional Rastrigin function with a population of 100, 100 generations, a uniform arithmetic crossover with `Alpha = 0.7` and a Gaussian mutator with positions and strength `0.2` and `0.15`. Twenty repetitions with seed `999` print:
 
 ```text
 trials:  20
-best:    0.0000
-median:  0.0010
-worst:   0.9965
-reached below 0.01: 13 of 20
+best:    0.0002
+median:  0.0020
+worst:   1.9921
+reached below 0.01: 12 of 20
 ```
 
-The spread is the finding. The best trial reaches the optimum to the displayed precision, while seven of twenty stop near `0.995`, the nearest local minimum, so quoting either end alone would misdescribe this configuration. Retain the seed and trial positions so you can reproduce an unusual run.
+The spread is the finding. Twelve trials come within `0.003` of the optimum, while seven of twenty stop near `0.995`, the nearest local minimum, and one near `1.99`, so quoting either end alone would misdescribe this configuration. Retain the seed and trial positions so you can reproduce an unusual run.
 
 ## Explore a parameter grid
 
@@ -42,11 +42,11 @@ With the same seed, the grid prints:
 
 ```text
 population  mutation   median      best
-        50       0.1   0.9953    0.0060
-        50       0.3   1.9899    0.9950
-       100       0.1   0.9955    0.0013
+        50       0.1   1.0547    0.0108
+        50       0.3   1.9900    0.0000
+       100       0.1   0.9976    0.9951
        100       0.3   0.9950    0.0000
-       200       0.1   0.0000    0.0000
+       200       0.1   0.0009    0.0001
        200       0.3   0.0000    0.0000
 ```
 
@@ -56,11 +56,11 @@ import grid from "../../.vitepress/figures/experiments-grid";
 
 <ExperimentGrid v-bind="grid">
 
-Every trial of the grid. The heatmap shows the median of each configuration and the dot plot its five trials. With a population of 200 both rates reach the optimum in most trials.
+Every trial of the grid. The heatmap shows the median of each configuration and the dot plot its five trials. With a population of 200 both rates come within `0.002` of the optimum in four of five trials.
 
 </ExperimentGrid>
 
-Read the median column, not the best column, to judge typical performance. The best column describes a single trial: with a population of 100 and mutation rate `0.3`, one trial reaches the optimum while the median stops at `0.995`. The two settings interact. With a population of 50, raising the mutation rate to `0.3` doubles the median, while with a population of 200 both rates reach the displayed optimum. A high mutation rate needs a population large enough to hold onto good candidates while exploring, and judging either parameter on its own would miss that.
+Read the median column, not the best column, to judge typical performance. The best column describes a single trial: with a population of 100 and mutation rate `0.3`, one trial reaches the optimum while the median stops at `0.995`. The two settings interact. With a population of 50, raising the mutation rate to `0.3` nearly doubles the median, while with a population of 200 both medians lie within `0.001` of the optimum. A high mutation rate needs a population large enough to hold onto good candidates while exploring, and judging either parameter on its own would miss that.
 
 ## Combine grids
 

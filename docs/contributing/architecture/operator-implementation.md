@@ -24,6 +24,8 @@ The topology bases `WrappingOperator` and `MultiOperator` have no reduced aritie
 
 ## Inputs and executors
 
+Stateless crossover and mutator bases, including their single-candidate bases, allow authors to override the protected `CreateExecutor` hook. Validate configuration settings in the override, throw `InvalidOperationException` for invalid settings and call the base hook to construct the executor. Direct static operations validate their own arguments.
+
 A stateless operation receives everything it reads as arguments: the search space and problem at the arities that name them and, for selection and replacement, the objective at every arity. The base's executor reads them from its bound problem on each call and passes them on, so the bound problem stays their only source. An explicit executor instead holds what it reads, in its constructor.
 
 Derive an explicit executor from its role's executor base, such as `EvaluationExecutor<TCandidate>`. Use that base at every configuration arity and for explicit wrapping and multi executors. Pass the search space or problem the executor reads to its constructor. Type the parameter to the contract the executor uses and retain it as a primary-constructor parameter or field. Name a type's sole nested executor `Executor`.
@@ -47,6 +49,10 @@ Algorithms use the router to apply parameter-derived behavior in their execution
 ## Operations
 
 A new operation consists of an executor interface, an operation type implementing `IOperation<TSelf>`, typed resolution extensions and, to be observable, an observation record and an `Invocations` source. [Defining operations](/extend/defining-operations) shows the parts. A built-in operation is defined the same way.
+
+## Literature references
+
+An operator with a published origin cites it in a paragraph of its type-level `<remarks>`: `Described as <original name> by <Authors> (<year>), <title>, <venue>.` Name the original operator explicitly when the class name differs, as `PartiallyMatchedCrossover` names partially mapped crossover, and say so when the operator follows a library's variant rather than the original paper. An operator that covers several original operators, through a setting such as `Positions` or a default such as `Alpha = 0.5`, cites the source of each of them. Cite only a confirmed source. Composition and infrastructure operators, and operators without a known source, carry no reference.
 
 ## Scaffolding roles and cross-cutting concerns
 

@@ -21,12 +21,12 @@ public class AdaptableMutationStrengthTests
         var other = second.For<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(mutator);
         first.Resolve(adaptation).Factor *= 2.0;
 
-        outer.Mutate([new RealVector(0.0)], new SequenceRandom(0.0, 1.0)).ShouldBe([new RealVector(2.0)]);
-        other.Mutate([new RealVector(0.0)], new SequenceRandom(0.0, 1.0)).ShouldBe([new RealVector(1.0)]);
+        outer.Mutate([new RealVector(0.0)], new SequenceRandom(HalfUp, 0.5)).Single()[0].ShouldBe(2.0, Tolerance);
+        other.Mutate([new RealVector(0.0)], new SequenceRandom(HalfUp, 0.5)).Single()[0].ShouldBe(1.0, Tolerance);
         var child = first.CreateChildScope();
         var calls = new Counter();
         var inner = child.For<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(mutator.Counted(calls));
-        inner.Mutate([new RealVector(0.0)], new SequenceRandom(0.0, 1.0)).ShouldBe([new RealVector(1.0)]);
+        inner.Mutate([new RealVector(0.0)], new SequenceRandom(HalfUp, 0.5)).Single()[0].ShouldBe(1.0, Tolerance);
         first.Results.Result(calls).CurrentCount.ShouldBe(1);
         mutator.MutationStrength.ShouldBe(2.0);
     }
@@ -57,7 +57,7 @@ public class AdaptableMutationStrengthTests
         var executor = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(algorithm, problem);
 
         executor.RunStreaming(new SequenceRandom(), ct: TestContext.Current.CancellationToken)
-            .Select(state => state.Population.EvaluatedCandidates.Single().Candidate[0]).ShouldBe([0.0, -1.5, -2.5]);
+            .Select(state => state.Population.EvaluatedCandidates.Single().Candidate[0]).ShouldBe([0.0, -1.5, -2.5], Tolerance);
         scope.Resolve(adaptation).Factor.ShouldBe(1 / 2.25);
         scope.Results.Result(calls).CurrentCount.ShouldBe(wrapping == "counted" ? 2 : 0);
         gaussian.MutationStrength.ShouldBe(3.0);
@@ -77,7 +77,7 @@ public class AdaptableMutationStrengthTests
         var executor = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(algorithm, problem);
 
         executor.RunStreaming(new SequenceRandom(), ct: TestContext.Current.CancellationToken)
-            .Select(state => state.Population.EvaluatedCandidates.Single().Candidate[0]).ShouldBe([0.0, -1.5, -3.0]);
+            .Select(state => state.Population.EvaluatedCandidates.Single().Candidate[0]).ShouldBe([0.0, -1.5, -3.0], Tolerance);
         scope.Resolve(adaptation).Factor.ShouldBe(1.0);
     }
 
@@ -111,7 +111,7 @@ public class AdaptableMutationStrengthTests
             (false, true) => [0.0, -1.5, -3.0, -4.5],
             _ => [0.0, -1.5, -3.0, -4.0]
         };
-        states.Select(state => state.Population.EvaluatedCandidates.Single().Candidate[0]).ShouldBe(expected);
+        states.Select(state => state.Population.EvaluatedCandidates.Single().Candidate[0]).ShouldBe(expected, Tolerance);
     }
 
     [Fact]
@@ -127,8 +127,8 @@ public class AdaptableMutationStrengthTests
         var scope = ResolutionScope.Create();
         var executor = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(algorithm, problem);
 
-        executor.RunStreaming(new SequenceRandom(0.0, 0.0, 0.0, 0.75, 0.0, 0.0), ct: TestContext.Current.CancellationToken)
-            .Select(state => state.Population.EvaluatedCandidates.Single().Candidate[0]).ShouldBe([0.0, -1.5, -2.5]);
+        executor.RunStreaming(new SequenceRandom(0.0, HalfDown, 0.5, 0.75, HalfDown, 0.5), ct: TestContext.Current.CancellationToken)
+            .Select(state => state.Population.EvaluatedCandidates.Single().Candidate[0]).ShouldBe([0.0, -1.5, -2.5], Tolerance);
         calls.Select(counter => scope.Results.Result(counter).CurrentCount).ShouldBe([1, 1]);
     }
 
@@ -140,7 +140,7 @@ public class AdaptableMutationStrengthTests
         var scope = ResolutionScope.Create();
         var problem = CreateProblem(new BoundedRealVectorSearchSpace(1, -10.0, 10.0));
         var executor = scope.For<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(mutator);
-        executor.Mutate([new RealVector(0.0)], new SequenceRandom(0.0, 1.0)).ShouldBe([new RealVector(2.0)]);
+        executor.Mutate([new RealVector(0.0)], new SequenceRandom(HalfUp, 0.5)).Single()[0].ShouldBe(2.0, Tolerance);
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public class AdaptableMutationStrengthTests
         var executor = scope.For<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(mutator);
         ApplyExternalRule(scope.Resolve(adaptation));
 
-        executor.Mutate([new RealVector(0.0)], new SequenceRandom(0.0, 1.0)).ShouldBe([new RealVector(2.0)]);
+        executor.Mutate([new RealVector(0.0)], new SequenceRandom(HalfUp, 0.5)).Single()[0].ShouldBe(2.0, Tolerance);
         mutator.MutationStrength.ShouldBe(2.0);
 
         static void ApplyExternalRule(AdaptedOffset offset) => offset.Offset += 2.0;
@@ -171,7 +171,7 @@ public class AdaptableMutationStrengthTests
             var scope = ResolutionScope.Create();
             var executor = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(algorithm, problem);
             executor.RunStreaming(new SequenceRandom(), ct: TestContext.Current.CancellationToken)
-                .Select(state => state.Population.EvaluatedCandidates.Single().Candidate[0]).ShouldBe([0.0, -1.5, -2.5]);
+                .Select(state => state.Population.EvaluatedCandidates.Single().Candidate[0]).ShouldBe([0.0, -1.5, -2.5], Tolerance);
         }
     }
 
@@ -184,10 +184,10 @@ public class AdaptableMutationStrengthTests
         var scope = ResolutionScope.Create();
         var executor = scope.For<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(mutator);
 
-        executor.Mutate([new RealVector(0.0), new RealVector(0.0)], new SequenceRandom(0.0, 1.0, 0.0, 1.0))
-            .ShouldBe([new RealVector(1.0), new RealVector(1.0)]);
+        executor.Mutate([new RealVector(0.0), new RealVector(0.0)], new SequenceRandom(HalfUp, 0.5, HalfUp, 0.5))
+            .Select(candidate => candidate[0]).ShouldBe([1.0, 1.0], Tolerance);
         scope.Resolve(adaptation).Reads.ShouldBe(1);
-        executor.Mutate([new RealVector(0.0)], new SequenceRandom(0.0, 1.0)).ShouldBe([new RealVector(2.0)]);
+        executor.Mutate([new RealVector(0.0)], new SequenceRandom(HalfUp, 0.5)).Single()[0].ShouldBe(2.0, Tolerance);
         scope.Resolve(adaptation).Reads.ShouldBe(2);
     }
 
@@ -226,11 +226,19 @@ public class AdaptableMutationStrengthTests
         public override RealVector CreateCandidate(IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) => new(0.0);
     }
 
+    // GaussianMutator draws its noise with the polar method. Uniform draws (u + 1) / 2 and 0.5 give v = 0 and the
+    // standard normal value sign(u) * sqrt(-4 ln |u|), so |u| = e^(-1/16) scripts half a standard deviation.
+    private const double Tolerance = 1e-12;
+    private static readonly double HalfUp = (1 + Math.Exp(-1.0 / 16)) / 2;
+    private static readonly double HalfDown = (1 - Math.Exp(-1.0 / 16)) / 2;
+
+    // Once its values are used up, the generator scripts half a standard deviation down for every normal draw.
     private sealed class SequenceRandom(params double[] values) : IRandomNumberGenerator
     {
         private readonly Queue<double> values = new(values);
+        private int fallbackDraws;
 
-        public double NextDouble() => values.Count == 0 ? 0.0 : values.Dequeue();
+        public double NextDouble() => values.Count > 0 ? values.Dequeue() : fallbackDraws++ % 2 == 0 ? HalfDown : 0.5;
 
         public int NextInt() => 0;
 

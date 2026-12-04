@@ -5,6 +5,10 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Encodings.RealVectors;
 
+/// <remarks>
+/// Described as crossover by Holland (1975), Adaptation in Natural and Artificial Systems, University of Michigan
+/// Press, and now usually called one-point crossover.
+/// </remarks>
 public record SinglePointCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     /// <summary>
@@ -25,6 +29,11 @@ public record SinglePointCrossover : SingleCandidateCrossover<RealVector, Bounde
 
     public static RealVector Cross(RealVector parent1, RealVector parent2, IRandomNumberGenerator random, RealVector minimum, RealVector maximum, int? crossoverPoint = null)
     {
+        RealVectorOperatorValidation.Bounds(parent1.Count, minimum, maximum);
+        if (crossoverPoint is { } point && (point < 1 || point >= parent1.Count))
+            throw new ArgumentOutOfRangeException(nameof(crossoverPoint));
+        if (parent1.Count < 2)
+            return RealVector.Clamp(parent1, minimum, maximum);
         var cutPoint = crossoverPoint ?? random.NextInt(1, parent1.Count);
         var offspringValues = new double[parent1.Count];
         for (var i = 0; i < cutPoint; i++)

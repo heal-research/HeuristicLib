@@ -368,7 +368,7 @@ Validate only what safety or the documented contract requires. Preserve unusual 
 
 Apply these semantics consistently:
 
-- Threshold rates below zero, negative infinity and `NaN` mean never. Rates above one and positive infinity mean always. Documented fallbacks such as `AtLeastOnce` still apply.
+- Threshold rates below zero, negative infinity and `NaN` mean never. Rates above one and positive infinity mean always.
 - Empty weights mean uniform selection. Positive finite weights participate proportionally. Zero, negative values, negative infinity and `NaN` mean never.
 - Positive infinity overrides finite weights. Choose uniformly among multiple positive infinities. If nothing is selectable, choose uniformly among all entries.
 - Do not shift finite weights by their minimum. Weights express ratios, and shifting `[1, 3]` to `[0, 2]` would incorrectly make the first entry impossible.

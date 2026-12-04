@@ -15,8 +15,8 @@ public sealed class HomeDocumentationSpecs
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 2));
         var algorithm = GeneticAlgorithm.Create(
             new UniformDistributedCreator(),
-            new AlphaBetaBlendCrossover { Alpha = 0.7 },
-            new GaussianMutator(mutationRate: 0.5, mutationStrength: 0.3),
+            new UniformArithmeticCrossover { Alpha = 0.7 },
+            new GaussianMutator(positions: 0.5, mutationStrength: 0.3),
             populationSize: 80,
             maximumGenerations: 40,
             mutationRate: 0.3);
@@ -24,7 +24,7 @@ public sealed class HomeDocumentationSpecs
         var generations = new JsonArray();
         var best = new List<double>();
         await foreach (var state in algorithm.RunStreaming(
-                           problem, RandomNumberGenerator.Create(seed: 7), ct: TestContext.Current.CancellationToken))
+                           problem, RandomNumberGenerator.Create(seed: 1), ct: TestContext.Current.CancellationToken))
         {
             var candidates = state.Population.EvaluatedCandidates;
             generations.Add(FigureData.Numbers(candidates.SelectMany(candidate => new[]

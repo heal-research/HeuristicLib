@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using IntegerUniformMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformMutator;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Mutators;
 
@@ -12,10 +13,10 @@ public sealed class ZeroLengthMutatorTests
         var searchSpace = new IntegerVectorSearchSpace(0, IntegerVector.Create(0), IntegerVector.Create(1));
         var random = new ThrowingRandomNumberGenerator();
 
-        UniformOnePositionMutator.Mutate(candidate, random, searchSpace).ShouldBeSameAs(candidate);
-        RoundedNormalOnePositionMutator.Mutate(candidate, random, searchSpace, RealVector.Create(1)).ShouldBeSameAs(candidate);
-        RoundedNormalAllPositionsMutator.Mutate(candidate, random, searchSpace, RealVector.Create(1)).ShouldBeSameAs(candidate);
-        UniformSomePositionsMutator.Mutate(candidate, random, searchSpace, probability: 1, atLeastOnce: true).ShouldBeSameAs(candidate);
+        IntegerUniformMutator.Mutate(candidate, random, searchSpace, positions: 1).ShouldBeSameAs(candidate);
+        RoundedNormalMutator.Mutate(candidate, random, searchSpace, RealVector.Create(1), positions: 1).ShouldBeSameAs(candidate);
+        RoundedNormalMutator.Mutate(candidate, random, searchSpace, RealVector.Create(1), positions: 1.0).ShouldBeSameAs(candidate);
+        IntegerUniformMutator.Mutate(candidate, random, searchSpace, positions: 1.0).ShouldBeSameAs(candidate);
     }
 
     [Fact]
@@ -25,8 +26,8 @@ public sealed class ZeroLengthMutatorTests
         var searchSpace = new BoundedRealVectorSearchSpace(0, minimum: 0, maximum: 1);
         var random = new ThrowingRandomNumberGenerator();
 
-        GaussianMutator.Mutate(candidate, random, searchSpace, mutationRate: 1, mutationStrength: 1).ShouldBeSameAs(candidate);
-        PolynomialMutator.Mutate(candidate, random, searchSpace, eta: 20, atLeastOnce: true).ShouldBeSameAs(candidate);
+        GaussianMutator.Mutate(candidate, random, searchSpace, positions: 1.0, mutationStrength: 1).ShouldBeSameAs(candidate);
+        PolynomialMutator.Mutate(candidate, random, searchSpace, eta: 20, positions: 1.0).ShouldBeSameAs(candidate);
     }
 
     private sealed class ThrowingRandomNumberGenerator : IRandomNumberGenerator

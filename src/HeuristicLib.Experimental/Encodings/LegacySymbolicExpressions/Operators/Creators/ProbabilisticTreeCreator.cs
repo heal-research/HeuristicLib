@@ -2,6 +2,10 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.LegacySymbolicExpressions;
 
+/// <remarks>
+/// Described as probabilistic tree creation 2 (PTC2) by Luke (2000), Two Fast Tree-Creation Algorithms for Genetic
+/// Programming, IEEE Transactions on Evolutionary Computation 4(3).
+/// </remarks>
 public record ProbabilisticTreeCreator : SymbolicExpressionTreeCreator
 {
     private const int MaxTries = 100;

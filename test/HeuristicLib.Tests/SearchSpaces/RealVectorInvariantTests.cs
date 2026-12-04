@@ -40,26 +40,26 @@ public class RealVectorInvariantTests
     [Fact]
     public void ClampingOperatorsAreUsableOverTheSearchSpace()
     {
-        SearchSpaceCompatibility.IsCompatible(new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.1), UnitBox).ShouldBeTrue();
+        SearchSpaceCompatibility.IsCompatible(new GaussianMutator(positions: 0.2, mutationStrength: 0.1), UnitBox).ShouldBeTrue();
         SearchSpaceCompatibility.IsCompatible(new PolynomialMutator(), UnitBox).ShouldBeTrue();
         SearchSpaceCompatibility.IsCompatible(new SinglePointCrossover(), UnitBox).ShouldBeTrue();
-        SearchSpaceCompatibility.IsCompatible(new AlphaBetaBlendCrossover(), UnitBox).ShouldBeTrue();
+        SearchSpaceCompatibility.IsCompatible(new UniformArithmeticCrossover(), UnitBox).ShouldBeTrue();
     }
 
     /// <summary>
     /// An alpha outside <c>[0, 1]</c> extrapolates beyond the parents, but the result is clamped, so bounds still
     /// hold. The contract says so rather than guessing, and verification confirms it. The commented alternative in
-    /// <see cref="AlphaBetaBlendCrossover"/> shows the contract this operator would carry without that clamp.
+    /// <see cref="UniformArithmeticCrossover"/> shows the contract this operator would carry without that clamp.
     /// </summary>
     [Fact]
     public void BlendCrossoverKeepsItsGuaranteeOutsideTheOrdinaryAlphaRange()
     {
-        var extrapolating = new AlphaBetaBlendCrossover { Alpha = 3.0 };
+        var extrapolating = new UniformArithmeticCrossover { Alpha = 3.0 };
 
         SearchSpaceCompatibility.IsCompatible(extrapolating, UnitBox).ShouldBeTrue();
 
         var random = RandomNumberGenerator.Create(seed: 5);
-        var crossed = AlphaBetaBlendCrossover.Cross(new RealVector(1.0, 1.0, 1.0), new RealVector(-1.0, -1.0, -1.0), random, UnitBox, alpha: 3.0);
+        var crossed = UniformArithmeticCrossover.Cross(new RealVector(1.0, 1.0, 1.0), new RealVector(-1.0, -1.0, -1.0), random, UnitBox, alpha: 3.0, positions: 1.0);
 
         UnitBox.Contains(crossed).ShouldBeTrue();
     }
@@ -106,11 +106,11 @@ public class RealVectorInvariantTests
         var samples = Samples().ToArray();
         var random = RandomNumberGenerator.Create(seed: 11);
 
-        OperatorContractVerification.Verify(new GaussianMutator(mutationRate: 1.0, mutationStrength: 5.0), UnitBox, samples,
-            candidate => GaussianMutator.Mutate(candidate, random, UnitBox, mutationRate: 1.0, mutationStrength: 5.0)).ShouldBeEmpty();
+        OperatorContractVerification.Verify(new GaussianMutator(positions: 1.0, mutationStrength: 5.0), UnitBox, samples,
+            candidate => GaussianMutator.Mutate(candidate, random, UnitBox, positions: 1.0, mutationStrength: 5.0)).ShouldBeEmpty();
 
-        OperatorContractVerification.Verify(new AlphaBetaBlendCrossover { Alpha = 3.0 }, UnitBox, samples,
-            candidate => AlphaBetaBlendCrossover.Cross(candidate, new RealVector(-1.0, -1.0, -1.0), random, UnitBox, alpha: 3.0)).ShouldBeEmpty();
+        OperatorContractVerification.Verify(new UniformArithmeticCrossover { Alpha = 3.0 }, UnitBox, samples,
+            candidate => UniformArithmeticCrossover.Cross(candidate, new RealVector(-1.0, -1.0, -1.0), random, UnitBox, alpha: 3.0, positions: 1.0)).ShouldBeEmpty();
 
         OperatorContractVerification.Verify(new PolynomialMutator(), UnitBox, samples,
             candidate => new PolynomialMutator().MutateCandidate(candidate, random, UnitBox)).ShouldBeEmpty();

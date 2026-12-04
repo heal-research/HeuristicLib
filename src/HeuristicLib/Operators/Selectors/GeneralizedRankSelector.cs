@@ -7,6 +7,10 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <remarks>
+/// Described as rank-based selection with adjustable pressure by Tate and Smith (1995), A Genetic Approach to the
+/// Quadratic Assignment Problem, Computers &amp; Operations Research 22(1).
+/// </remarks>
 public record GeneralizedRankSelector<TCandidate>(double Pressure) : StatelessSelector<TCandidate>
 {
     public static Parameter<GeneralizedRankSelector<TCandidate>, double> PressureParameter { get; } =

@@ -1,30 +1,36 @@
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Numerics;
+using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Mutators;
+using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Encodings.BoolVectors;
 
 /// <summary>
-/// Flips each element independently, which changes the number of set elements and so suits
+/// Flips selected bits, which can change the number of set elements and so suits
 /// <see cref="BoolVectorSearchSpace"/> rather than <see cref="FixedCardinalityBoolVectorSearchSpace"/>. Use
 /// <see cref="BitSwapMutator"/> where the count has to survive.
 /// </summary>
+/// <remarks>
+/// Described as bit-flipping mutation by Eiben and Smith (2003), Introduction to Evolutionary Computing, Springer.
+/// Flipping exactly one position follows Michalewicz (1992), Genetic Algorithms + Data Structures = Evolution Programs,
+/// Springer.
+/// </remarks>
 public record BitFlipMutator : SingleCandidateMutator<BoolVector, BoolVectorSearchSpace>, IOperatorContract<BoolVector>
 {
     /// <summary>
-    /// Gets the probability that an element is flipped, or <see langword="null"/> to flip one element per candidate on
-    /// average. The expected value is in <c>[0, 1]</c>.
+    /// An integer is an exact count of positions to change, and a count above the vector length changes all of them. A
+    /// fraction is a per-position probability, and <c>1.0</c> means all positions.
+    /// <see langword="null"/> uses the per-position probability <c>1 / length</c>.
     /// </summary>
-    /// <remarks>
-    /// The default scales with the candidate, so a longer vector is not disrupted more than a shorter one.
-    /// </remarks>
-    public double? FlipProbability { get; init; }
+    public CountOrFraction? Positions { get; init; }
 
-    public static Parameter<BitFlipMutator, double?> FlipProbabilityParameter { get; } =
-        new(nameof(FlipProbability), static mutator => mutator.FlipProbability, static (mutator, value) => mutator with { FlipProbability = value });
+    public static Parameter<BitFlipMutator, CountOrFraction?> PositionsParameter { get; } =
+        new(nameof(Positions), static mutator => mutator.Positions, static (mutator, value) => mutator with { Positions = value });
 
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [FlipProbabilityParameter];
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [PositionsParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
@@ -40,29 +46,16 @@ public record BitFlipMutator : SingleCandidateMutator<BoolVector, BoolVectorSear
     };
 
     public override BoolVector MutateCandidate(BoolVector parent, IRandomNumberGenerator random, BoolVectorSearchSpace searchSpace) =>
-        Mutate(parent, random, FlipProbability);
+        Mutate(parent, random, Positions);
 
-    /// <summary>
-    /// Flips each element with <paramref name="flipProbability"/>, or with <c>1 / length</c> when it is
-    /// <see langword="null"/>. An empty candidate is returned unchanged.
-    /// </summary>
-    public static BoolVector Mutate(BoolVector candidate, IRandomNumberGenerator random, double? flipProbability = null)
+    public static BoolVector Mutate(BoolVector candidate, IRandomNumberGenerator random, CountOrFraction? positions = null)
     {
-        if (candidate.Count == 0)
-        {
-            return candidate;
-        }
-
-        var probability = flipProbability ?? 1.0 / candidate.Count;
+        var length = candidate.Count;
+        var selectedPositions = random.NextPositions(positions ?? CountOrFraction.FromFraction(1.0 / length), length);
         var elements = candidate.ToArray();
-        for (var i = 0; i < elements.Length; i++)
-        {
-            if (random.NextBool(probability))
-            {
-                elements[i] = !elements[i];
-            }
-        }
+        foreach (var index in selectedPositions)
+            elements[index] = !elements[index];
 
-        return BoolVector.FromOwnedArray(elements);
+        return length == 0 ? candidate : BoolVector.FromOwnedArray(elements);
     }
 }

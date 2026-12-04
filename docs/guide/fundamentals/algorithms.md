@@ -36,8 +36,8 @@ All three forms work with any problem. `For(...)` chooses each required operator
 ```csharp
 var algorithm = GeneticAlgorithm.Create(
     new UniformDistributedCreator(),
-    new AlphaBetaBlendCrossover { Alpha = 0.7 },
-    new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+    new UniformArithmeticCrossover { Alpha = 0.7 },
+    new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
     selector: TournamentSelector.For(problem, tournamentSize: 2),
     populationSize: 50,
     maximumGenerations: 100,

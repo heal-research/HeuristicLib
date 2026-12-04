@@ -577,8 +577,8 @@ public class TraceCompositionTests
             PopulationSize = 16,
             MaximumGenerations = 2,
             Creator = new UniformDistributedCreator(searchSpace),
-            Crossover = new AlphaBetaBlendCrossover { Alpha = 0.7 },
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Crossover = new UniformArithmeticCrossover { Alpha = 0.7 },
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             Selector = TournamentSelector.For(problem, tournamentSize: 2),
             MutationRate = 0.2
         };
@@ -614,8 +614,8 @@ public class TraceCompositionTests
             PopulationSize = 16,
             MaximumGenerations = maximumGenerations,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Crossover = new AlphaBetaBlendCrossover { Alpha = 0.7 },
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Crossover = new UniformArithmeticCrossover { Alpha = 0.7 },
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             Selector = TournamentSelector.For(problem, tournamentSize: 2),
             MutationRate = 0.2,
             Elites = 1

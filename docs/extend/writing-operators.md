@@ -148,6 +148,10 @@ The child is declared as a parameter, so validation and substitution reach it. E
 
 Your operator is observed through `Invocations`, such as `mutator.Invocations`, like a built-in one. See [Analysis of algorithm runs](/guide/execution/observability-and-analysis).
 
+## Read crossover parents in order
+
+A crossover receives each pair as `Parent1` and `Parent2`. Algorithms pair the selected candidates in order, the first with the second, the third with the fourth and so on, and do not sort them. If the operation treats one parent as the better one, take it from `Parent1`, state that in the operator's documentation and point users to `OrderedParentPairsSelector`, which puts the better candidate of each pair first.
+
 ## Adaptable parameters
 
 To read a value that changes during the run, resolve an `IConfigurationNode<IAdaptation>` child in `CreateExecutor` and apply it to the configured base value. `GaussianMutator` does this for `MutationStrength`. [Adaptable parameters](/guide/fundamentals/operator-composition#adaptable-parameters) shows the wiring.

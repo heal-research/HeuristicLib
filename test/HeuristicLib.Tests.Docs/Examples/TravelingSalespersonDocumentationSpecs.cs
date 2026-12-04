@@ -69,17 +69,17 @@ public sealed class TravelingSalespersonDocumentationSpecs
         // The page quotes this output.
         PrintedOutput.Lines().ShouldBe([
             "Execution: berlin52",
-            "Best tour length: 7797",
-            " 100: best     8283  median     9686  worst    14004",
-            " 200: best     7798  median     7926  worst    10318",
-            " 300: best     7797  median     7797  worst    10502",
-            " 400: best     7797  median     7797  worst     9944",
-            " 500: best     7797  median     7797  worst    10108",
-            " 600: best     7797  median     7797  worst    10156",
-            " 700: best     7797  median     7797  worst    10232",
-            " 800: best     7797  median     7797  worst    10310",
-            " 900: best     7797  median     7797  worst     9953",
-            "1000: best     7797  median     7797  worst    10181"
+            "Best tour length: 7819",
+            " 100: best     9006  median    10877  worst    15368",
+            " 200: best     7824  median     7824  worst    10176",
+            " 300: best     7819  median     7819  worst    10558",
+            " 400: best     7819  median     7819  worst    10032",
+            " 500: best     7819  median     7819  worst    10433",
+            " 600: best     7819  median     7819  worst     9972",
+            " 700: best     7819  median     7819  worst    10524",
+            " 800: best     7819  median     7819  worst    10245",
+            " 900: best     7819  median     7819  worst     9815",
+            "1000: best     7819  median     7819  worst    10012"
         ]);
 
         int[] tourGenerations = [1, 50, 150, 1000];

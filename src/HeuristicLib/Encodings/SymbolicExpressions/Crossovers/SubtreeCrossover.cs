@@ -5,6 +5,10 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 
+/// <remarks>
+/// Described as crossover by Koza (1992), Genetic Programming: On the Programming of Computers by Means of Natural
+/// Selection, MIT Press, and now usually called subtree crossover.
+/// </remarks>
 public sealed record SubtreeCrossover
     : SingleCandidateCrossover<ExpressionTree, ExpressionTreeSearchSpace>
 {

@@ -68,7 +68,7 @@ public class AccumulatingAnalyzerTests
     {
         var problem = new TestFunctionProblem(new SphereFunction(1));
         var algorithm = GeneticAlgorithm.For(problem, creator: new UniformDistributedCreator(problem.SearchSpace),
-            crossover: new AlphaBetaBlendCrossover(), mutator: new GaussianMutator(1, 0.1),
+            crossover: new UniformArithmeticCrossover(), mutator: new GaussianMutator(1.0, 0.1),
             populationSize: 4, maximumGenerations: 3, mutationRate: 1);
         var genealogy = Analyzer.Genealogy(algorithm.Crossover, algorithm.Mutator, algorithm);
         Analyzer<RankState<RealVector>> ranks = Analyzer.Rank(algorithm, algorithm.Crossover, algorithm.Mutator);
@@ -99,7 +99,7 @@ public class AccumulatingAnalyzerTests
     {
         var problem = new TestFunctionProblem(new SphereFunction(1));
         var algorithm = GeneticAlgorithm.For(problem, creator: new UniformDistributedCreator(problem.SearchSpace),
-            crossover: new AlphaBetaBlendCrossover(), mutator: new GaussianMutator(1, 0.1),
+            crossover: new UniformArithmeticCrossover(), mutator: new GaussianMutator(1.0, 0.1),
             populationSize: 4, maximumGenerations: 3, mutationRate: 1);
         var ranks = Analyzer.Rank(algorithm, algorithm.Crossover, algorithm.Mutator);
         var graph = new GenealogyGraph<RealVector>(EqualityComparer<RealVector>.Default);
@@ -139,7 +139,7 @@ public class AccumulatingAnalyzerTests
     {
         var problem = new TestFunctionProblem(new SphereFunction(1));
         var algorithm = GeneticAlgorithm.For(problem, creator: new UniformDistributedCreator(problem.SearchSpace),
-            crossover: new AlphaBetaBlendCrossover(), mutator: new GaussianMutator(1, 0.1),
+            crossover: new UniformArithmeticCrossover(), mutator: new GaussianMutator(1.0, 0.1),
             populationSize: 4, maximumGenerations: 3, mutationRate: 1);
         var attachedRank = Analyzer.Rank(algorithm, algorithm.Crossover, algorithm.Mutator);
         var explicitRank = Analyzer.Rank(algorithm, algorithm.Crossover, algorithm.Mutator);
@@ -165,7 +165,7 @@ public class AccumulatingAnalyzerTests
     public void ARankAnalyzerWithoutAnAlgorithmIsRejected()
     {
         Should.Throw<InvalidOperationException>(() => new RankAnalyzer<RealVector, PopulationState<RealVector>>(
-            algorithms: [], crossovers: [new AlphaBetaBlendCrossover()]));
+            algorithms: [], crossovers: [new UniformArithmeticCrossover()]));
     }
 
     private sealed record TwoEvaluators(IOperator<Evaluation, int> First, IOperator<Evaluation, int> Second) : IConfigurationNode

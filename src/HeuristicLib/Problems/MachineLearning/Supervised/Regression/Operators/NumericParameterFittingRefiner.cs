@@ -29,6 +29,11 @@ namespace HEAL.HeuristicLib.Problems.MachineLearning;
 /// Linear scaling stays an evaluation concern. The fit runs against raw targets even where the problem applies scaling
 /// when it evaluates.
 /// </para>
+/// <para>
+/// Described as constant optimization by Kommenda, Kronberger, Winkler, Affenzeller and Wagner (2013), Effects of
+/// Constant Optimization by Nonlinear Least Squares Minimization in Symbolic Regression, Proceedings of the 15th
+/// Annual Conference Companion on Genetic and Evolutionary Computation.
+/// </para>
 /// </remarks>
 public sealed record NumericParameterFittingRefiner
     : SingleCandidateRefiner<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>

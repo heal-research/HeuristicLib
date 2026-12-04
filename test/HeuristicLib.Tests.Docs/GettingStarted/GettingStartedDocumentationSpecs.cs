@@ -16,8 +16,8 @@ public sealed class GettingStartedDocumentationSpecs
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
         var algorithm = GeneticAlgorithm.Create(
             new UniformDistributedCreator(),
-            new AlphaBetaBlendCrossover { Alpha = 0.7 },
-            new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            new UniformArithmeticCrossover { Alpha = 0.7 },
+            new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             populationSize: 200,
             maximumGenerations: 500,
             mutationRate: 0.2);
@@ -68,8 +68,8 @@ public sealed class GettingStartedDocumentationSpecs
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
         var algorithm = GeneticAlgorithm.Create(
             new UniformDistributedCreator(),
-            new AlphaBetaBlendCrossover { Alpha = 0.7 },
-            new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            new UniformArithmeticCrossover { Alpha = 0.7 },
+            new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             populationSize: 200,
             maximumGenerations: 500,
             mutationRate: 0.2);
@@ -92,7 +92,7 @@ public sealed class GettingStartedDocumentationSpecs
         }
 
         // The page prints the best objective of every hundredth generation.
-        double[] printed = [0.00034423, 0.00001563, 0.00000121, 0.00000014, 0.00000004];
+        double[] printed = [0.00059568, 0.00001871, 0.00000864, 0.00000041, 0.00000005];
         for (var i = 0; i < printed.Length; i++)
             Math.Round(best[(i + 1) * 100 - 1], 8).ShouldBe(printed[i]);
 

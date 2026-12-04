@@ -5,7 +5,8 @@ using HEAL.HeuristicLib.Random;
 namespace HEAL.HeuristicLib.Encodings.IntegerVectors;
 
 /// <remarks>
-/// It is implemented as described in Michalewicz, Z. 1999. Genetic Algorithms + Data Structures = Evolution Programs. Third, Revised and Extended Edition, Spring-Verlag Berlin Heidelberg.
+/// Described as crossover by Holland (1975), Adaptation in Natural and Artificial Systems, University of Michigan
+/// Press, and now usually called one-point crossover.
 /// </remarks>
 public record SinglePointCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
@@ -14,6 +15,11 @@ public record SinglePointCrossover : SingleCandidateCrossover<IntegerVector, Int
 
     public static IntegerVector Cross(IntegerVector parent1, IntegerVector parent2, IRandomNumberGenerator random, int? crossoverPoint = null)
     {
+        if (crossoverPoint is { } point && (point < 1 || point >= parent1.Count))
+            throw new ArgumentOutOfRangeException(nameof(crossoverPoint), "A cut must lie strictly inside the vector.");
+        if (parent1.Count < 2)
+            return parent1;
+
         var cutPoint = crossoverPoint ?? random.NextInt(1, parent1.Count);
         var offspringValues = new int[parent1.Count];
         for (var i = 0; i < cutPoint; i++)
