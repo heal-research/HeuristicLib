@@ -56,6 +56,6 @@ The printed tree does not look like `2.5x + 1.3`, because nothing simplifies it 
 ((((x * 1.581138830091886) * 1.5811388300764972) - 0.9162017001161058) + 2.2162017001161143)
 ```
 
-The result remains an expression tree. You can inspect it, render it as infix, C#, Python or LaTeX, and evaluate it on new rows. There is no algebraic simplifier in the library today.
+The result remains an expression tree. You can inspect it, render it as infix, C#, Python or LaTeX, and evaluate it on new rows. The library has no algebraic simplifier.
 
 Read [Symbolic regression](/guide/domains/symbolic-regression) for train and test partitions, metrics and model export. Read [Symbolic expressions](/guide/domains/symbolic-expressions) to define a different expression language.

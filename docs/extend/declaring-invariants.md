@@ -127,7 +127,7 @@ another problem and declare that on its parameter, see
 
 ## Declarations are claims, so check them
 
-Nothing forces `Ensures` to be truthful. An operator can claim to preserve cardinality and not do it, and the compatibility check will believe it — the check compares declarations, it does not execute operators.
+Nothing forces `Ensures` to be truthful. An operator can claim to preserve cardinality and not do it, and the compatibility check believes it. The check compares declarations and does not execute operators.
 
 `OperatorContractVerification.Verify` closes that loop by running the operator over sample candidates and testing the result with `Holds`:
 
