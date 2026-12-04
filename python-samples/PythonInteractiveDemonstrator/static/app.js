@@ -327,7 +327,7 @@ function drawCurve(curve, color, width) {
   ctx.beginPath();
   let started = false;
   for (const [mx, my] of curve) {
-    if (my < YMIN - 5 || my > YMAX + 5 || !isFinite(my)) { started = false; continue; }
+    if (!Number.isFinite(my) || my < YMIN - 5 || my > YMAX + 5) { started = false; continue; }
     const [cx, cy] = mathToCanvas(mx, my);
     if (!started) { ctx.moveTo(cx, cy); started = true; }
     else          { ctx.lineTo(cx, cy); }
@@ -460,7 +460,7 @@ function buildTopSolutionsTable() {
     const sel  = i === selectedTopIdx ? " selected" : "";
     const best = i === 0 ? " best-row" : "";
     html += '<tr class="top-row' + sel + best + '" data-idx="' + i + '">';
-    html += '<td>' + s.r2 + '</td><td>' + s.length + '</td><td>' + s.depth + '</td>';
+    html += '<td>' + (s.r2 ?? "–") + '</td><td>' + s.length + '</td><td>' + s.depth + '</td>';
     html += '<td id="top-expr-' + i + '"></td></tr>';
   }
   html += '</table>';
@@ -534,7 +534,7 @@ function connectWS() {
         genDisplay.style.display = "block";
 
         // Update overlay with best expression
-        const prefix = "Gen " + gen + "/" + total + " \u2014 R\u00b2: " + r2.toFixed(4);
+        const prefix = "Gen " + gen + "/" + total + " \u2014 R\u00b2: " + (r2 == null ? "\u2013" : r2.toFixed(4));
         renderExpressionOverlay(msg.bestLatex || msg.bestExpr, prefix);
 
         redraw();
