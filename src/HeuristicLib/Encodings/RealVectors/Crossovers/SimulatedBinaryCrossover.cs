@@ -86,8 +86,10 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
     private static double Offspring(double a, double b, double beta, bool lower)
     {
         // Equal parents never spread, so an infinite factor times their zero distance does not yield NaN.
+#pragma warning disable S1244 // exact comparison is the intended semantics here
         if (beta == 1 || a == b)
             return lower ? Math.Min(a, b) : Math.Max(a, b);
+#pragma warning restore S1244
 
         var signedBeta = lower ? -beta : beta;
         var direct = 0.5 * ((a + b) + (signedBeta * Math.Abs(a - b)));
@@ -217,10 +219,12 @@ public static class Sbx
     private static double SpreadFromMidpoint(double y1, double y2, double signedBetaq, double delta)
     {
         // A spread of one reproduces the parent on that side, which rounding the sum of distant parents can miss.
+#pragma warning disable S1244 // exact comparison is the intended semantics here
         if (signedBetaq == -1)
             return y1;
         if (signedBetaq == 1)
             return y2;
+#pragma warning restore S1244
 
         var value = 0.5 * (y1 + y2 + (signedBetaq * delta));
         if (double.IsFinite(value))

@@ -136,7 +136,7 @@ public sealed class RealZdtContractTests : ZdtContractTests<Zdt>
         result[1].ShouldBe(second, 1e-12);
     }
 
-    // The front definitions in trial spec Z1, independently of each implementation's G/H decomposition.
+    // The published Pareto-front definitions, independently of each implementation's G/H decomposition.
     protected override double FrontValue(string name, double f1)
     {
         return name switch

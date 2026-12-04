@@ -82,8 +82,10 @@ public record BlendAlphaBetaCrossover : SingleCandidateCrossover<RealVector, Bou
     // A distance that overflows is scaled in half units, so a narrowing factor still meets the parents.
     private static double Extension(double better, double worse, double factor)
     {
+#pragma warning disable S1244 // exact comparison is the intended semantics here
         if (better == worse || factor == 0 || double.IsNaN(factor))
             return 0;
+#pragma warning restore S1244
 
         var distance = Math.Abs(better - worse);
         return double.IsFinite(distance) ? distance * factor : 2 * (Math.Abs((better * 0.5) - (worse * 0.5)) * factor);

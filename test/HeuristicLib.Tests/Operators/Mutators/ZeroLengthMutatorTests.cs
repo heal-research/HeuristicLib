@@ -31,7 +31,9 @@ public sealed class ZeroLengthMutatorTests
 
     [Theory]
     [MemberData(nameof(Names))]
+#pragma warning disable S2699 // each case asserts through AssertReturnsTheEmptyCandidate
     public void EmptyCandidate_IsReturnedWithoutDrawing(string name) => Cases[name]();
+#pragma warning restore S2699
 
     private static void AssertReturnsTheEmptyCandidate<TCandidate, TSearchSpace>(IOperator<Mutation, TCandidate> mutator, TCandidate candidate, TSearchSpace searchSpace)
         where TCandidate : class

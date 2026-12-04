@@ -3,6 +3,13 @@ using HEAL.HeuristicLib.Objectives;
 
 namespace HEAL.HeuristicLib.Problems.TestFunctions;
 
+/// <summary>
+/// Transforms the input or output of an inner test function.
+/// </summary>
+/// <remarks>
+/// The bounds and the objective direction stay those of the inner function, even where the transformed input leaves the
+/// inner function's domain.
+/// </remarks>
 public abstract class MetaTestFunction : ITestFunction
 {
     protected ITestFunction Inner { get; }

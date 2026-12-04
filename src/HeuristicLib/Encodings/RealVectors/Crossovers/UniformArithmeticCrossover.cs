@@ -92,8 +92,10 @@ public record UniformArithmeticCrossover : SingleCandidateCrossover<RealVector, 
     // IEEE arithmetic, and opposite infinite values, which have no average, keep the first value.
     internal static double WeightedAverage(double value1, double value2, double alpha)
     {
+#pragma warning disable S1244 // exact comparison is the intended semantics here
         if (double.IsNaN(alpha) || (value1 == value2 && alpha is < 0 or > 1))
             return value1;
+#pragma warning restore S1244
 
         var value = WeightedTerm(alpha, value1) + WeightedTerm(1 - alpha, value2);
         if (double.IsFinite(value))

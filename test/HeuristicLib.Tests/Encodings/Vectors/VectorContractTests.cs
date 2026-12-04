@@ -41,6 +41,22 @@ public abstract class VectorContractTests<TVector, TElement>
         Should.NotThrow(() => Elements.Select(Create).Equality());
     }
 
+    // Distinct vectors may share a hash code, so no single pair has to differ. A hash code that ignores the elements
+    // would give every vector of one length the same value and degrade hash-based collections to linear lookups.
+    [Fact]
+    public void HashCode_DependsOnTheElements()
+    {
+        var anyDiffers = false;
+        ElementsWithIndex.Sample(sample =>
+        {
+            var changed = ChangedAt(sample.Elements, sample.Index);
+            if (changed is not null && Create(sample.Elements).GetHashCode() != Create(changed).GetHashCode())
+                anyDiffers = true;
+        });
+
+        anyDiffers.ShouldBeTrue();
+    }
+
     [Fact]
     public void Equality_DistinguishesEveryPositionAndTheLength()
     {

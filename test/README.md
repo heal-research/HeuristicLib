@@ -30,12 +30,21 @@ The suite references only the core library and the test framework's global impor
 
 - **Test each rule where it is implemented.** Put the full table in the owning type's tests. For a caller that forwards the input, choose representative cases that exercise the forwarding. Give derived types cases for their own behavior.
 - **Choose values from the contract.** Identify the input classes, then choose one useful interior value, each boundary and its immediate neighbors. Include NaN and infinities for floating-point settings where they have defined behavior. Use the core test project's `Boundaries` constants for the unit interval.
+  - Write the partition in a one-line comment above a numeric theory, such as `// rate: never for NaN or rate <= 0; Bernoulli(rate) for 0 < rate < 1; always for rate >= 1`. If the documentation does not say which class an input belongs to, document the behavior or ask before writing the test.
+  - A boundary neighbor is the adjacent representable value: `Math.BitDecrement` and `Math.BitIncrement` for doubles, one less and one more for integers. A fixed offset such as `1e-9` cannot tell `<` from `<=`.
+  - Add `-0.0` where the sign of zero matters, `double.MaxValue` or `double.Epsilon` where the arithmetic could overflow or underflow, and `int.MinValue` and `int.MaxValue` where integer arithmetic could overflow.
+  - Leave out a second interior value of the same class, and several out-of-range values of the same class.
+  - For lengths, cover 0, 1 and 2. For broadcasting, cover equal lengths, one or both sides scalar, mismatched lengths and empty against scalar.
 - **Use an independent expected result.** Prefer a closed form or a cited reference value, then an invariant or a relation between inputs. A differential test can compare an explicit composition with the implicit path. Finite differences can verify a gradient.
 - **Assert the observable effect.** Use run results, counters, diagnostics and seeded runs. Check reference identity when the contract depends on it, as resolution, sharing and substitution do. Use behavioral checks for configured settings and equality checks for the library's structural contracts.
 - **Give failures useful names.** Use Shouldly assertions. Use a fact for one case and a theory for cases that share the same setup and check. Give theory rows names or arguments that identify the rule they exercise.
 - **Choose a test that can catch a concrete defect.** Consider whether the test would fail for an inclusive comparison where the contract is exclusive, a missing special-value branch, or swapped arguments.
 - **Use the narrowest mechanism that expresses the check.** Prefer compile-time language checks, `typeof`, `IsAssignableTo` or Roslyn source inspection. When reflection expresses the requirement most clearly, record the reason in the test.
 - **Make randomness reproducible.** Use a stub for an exact draw, a fixed seed for a run, and reproducible seeds for property tests. Describe the behavioral coverage in reviews.
+  - Where a draw is compared with a setting, stub a draw equal to the setting and one just below it. Frequency checks belong only to the owner's tests and need a fixed seed and a stated tolerance.
+  - In CsCheck generators for doubles, mix in the special values through `Gen.Frequency` and `Gen.OneOfConst`. Keep the default iteration count or lower, and when fixing a failure, keep the printed seed as a regression case.
+- **Leave language and runtime behavior to their own tests.** Do not test record equality, hash set membership or dictionary lookups that follow from a type's equality. Keep a `ToString` test only when the format is documented or parsed back.
+- **Exempt, do not weaken, a failing contract fact.** When an implementation fails a fact of a shared contract fixture, add it to the fixture's `FactExemptions` with the observed failure as the reason. Mark a suspected defect as a possible production defect and track it in an issue, and state an applicability limit as such.
 
 ### Before adding a case
 

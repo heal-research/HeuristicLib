@@ -110,9 +110,11 @@ public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedReal
                 continue;
 
             // Halving the value would lose a subnormal coordinate, so only an overflowing range takes the half-unit path.
+#pragma warning disable S1244 // exact comparison is the intended semantics here
             var mutatedValue = scale == 1.0
                 ? value + (mutationOffset * scaledRange)
                 : 2 * ((value * 0.5) + (mutationOffset * scaledRange));
+#pragma warning restore S1244
             if (mutatedValue < lowerBound)
                 mutatedValue = lowerBound;
             else if (mutatedValue > upperBound)

@@ -6,6 +6,12 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <summary>
+/// Selects the best candidates in the objective's total order, each at most once.
+/// </summary>
+/// <remarks>
+/// A count above the population size returns the whole population, ordered from the best.
+/// </remarks>
 public record BestSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {
