@@ -21,33 +21,9 @@ dotnet add package HEAL.HeuristicLib --prerelease
 
 Replace `Program.cs` with this program:
 
-```csharp
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems.TestFunctions;
+<<< ../../test/HeuristicLib.Tests.Docs/GettingStarted/GettingStartedDocumentationSpecs.cs#getting-started-imports{csharp}
 
-var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
-
-var algorithm = GeneticAlgorithm.Create(
-    new UniformDistributedCreator(),
-    new UniformArithmeticCrossover { Alpha = 0.7 },
-    new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
-    populationSize: 200,
-    maximumGenerations: 500,
-    mutationRate: 0.2);
-
-var finalState = await algorithm.RunToCompletionAsync(
-    problem,
-    RandomNumberGenerator.Create(seed: 123));
-
-var best = finalState.Population.EvaluatedCandidates
-    .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.TotalOrderComparer)!;
-
-Console.WriteLine($"Best objective: {best.ObjectiveVector[0]:F8}");
-Console.WriteLine($"Candidate: {string.Join(", ", best.Candidate.Select(x => x.ToString("F6")))}");
-```
+<<< ../../test/HeuristicLib.Tests.Docs/GettingStarted/GettingStartedDocumentationSpecs.cs#getting-started-program{csharp}
 
 Run it:
 
@@ -99,22 +75,7 @@ One generation of a genetic algorithm. Each chip names the setting that controls
 
 `RunToCompletionAsync` returns only the final state. Use `RunStreaming` when you want progress from every generation:
 
-```csharp
-var generation = 0;
-
-await foreach (var state in algorithm.RunStreaming(
-    problem,
-    RandomNumberGenerator.Create(seed: 123)))
-{
-    generation++;
-    if (generation % 100 != 0) continue;
-
-    var currentBest = state.Population.EvaluatedCandidates
-        .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.TotalOrderComparer)!;
-
-    Console.WriteLine($"Generation {generation,3}: {currentBest.ObjectiveVector[0]:F8}");
-}
-```
+<<< ../../test/HeuristicLib.Tests.Docs/GettingStarted/GettingStartedDocumentationSpecs.cs#getting-started-streaming{csharp}
 
 ```
 Generation 100: 0.00059568
@@ -124,7 +85,7 @@ Generation 400: 0.00000041
 Generation 500: 0.00000005
 ```
 
-The stream yields one state per generation. This example reports every hundredth so the output stays readable. Drop the `continue` to see all 500.
+The stream yields one state per generation. This example reports every hundredth so the output stays readable. Remove the `if` statement to see all 500.
 
 Starting the stream creates a fresh run. Reusing seed `123` reproduces the same stochastic decisions for the same configuration, which is why the last line matches the `RunToCompletionAsync` result above.
 
@@ -168,21 +129,9 @@ In this run the best value matches the earlier `Best objective` line, but that i
 
 For a simple function, create a problem without defining a new class:
 
-```csharp
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Problems;
+<<< ../../test/HeuristicLib.Tests.Docs/GettingStarted/OwnObjectiveDocumentationSpecs.cs#getting-started-own-objective-imports{csharp}
 
-var space = new BoundedRealVectorSearchSpace(
-    length: 2,
-    minimum: [-5.0],
-    maximum: [5.0]);
-
-var sphereProblem = FuncProblem.Create(
-    evaluateFunc: (RealVector candidate) => candidate.Sum(x => x * x),
-    encoding: space,
-    objective: SingleObjective.Minimize);
-```
+<<< ../../test/HeuristicLib.Tests.Docs/GettingStarted/OwnObjectiveDocumentationSpecs.cs#getting-started-own-objective{csharp}
 
 You can pass `sphereProblem` to a compatible algorithm just like the built-in benchmark problem.
 
