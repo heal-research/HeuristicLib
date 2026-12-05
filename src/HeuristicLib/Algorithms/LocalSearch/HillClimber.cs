@@ -20,13 +20,36 @@ public record HillClimber<TCandidate>
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = HillClimberDefaults.Evaluator<TCandidate>();
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
+
+    /// <summary>
+    /// Whether a step moves to the best neighbor of the first batch that improves on the current solution, or to the
+    /// best neighbor of all batches.
+    /// </summary>
+    /// <remarks>
+    /// First improvement works per batch: it stops at the first batch that holds an improving neighbor and takes that
+    /// batch's best neighbor, which need not be the first improving neighbor generated. With a
+    /// <see cref="BatchSize"/> of one it takes the first improving neighbor.
+    /// </remarks>
     public LocalSearchDirection Direction { get; init; } = HillClimberDefaults.Direction;
+
+    /// <summary>
+    /// The largest number of neighbors examined in each step. The expected value is positive.
+    /// </summary>
+    /// <remarks>
+    /// Neighbors are generated in batches of <see cref="BatchSize"/>, and the last batch holds only the neighbors left,
+    /// so a step examines no more than this number. Zero or less examines no neighbors, so the search stops after its
+    /// initial solution.
+    /// </remarks>
     public int MaxNeighbors { get; init; } = HillClimberDefaults.MaxNeighbors;
 
     /// <summary>
     /// The number of neighbors generated and evaluated together in each batch. The expected value is positive.
     /// </summary>
-    /// <remarks>Sizes below one act as one, a single neighbor per batch.</remarks>
+    /// <remarks>
+    /// Sizes below one act as one, a single neighbor per batch. A batch is the unit of
+    /// <see cref="LocalSearchDirection.FirstImprovement"/>, so larger batches examine more neighbors before the first
+    /// improvement stops a step.
+    /// </remarks>
     public int BatchSize { get; init; } = HillClimberDefaults.BatchSize;
 
     public static Parameter<HillClimber<TCandidate>, IOperator<Creation, TCandidate>> CreatorParameter { get; } =
@@ -116,12 +139,15 @@ public record HillClimber<TCandidate>
         {
             improvement = null;
 
-            for (int batch = 0, examined = 0; examined < maxNeighbors; batch++, examined += batchSize)
+            for (int batch = 0, examined = 0, neighborCount = 0; examined < maxNeighbors; batch++, examined += neighborCount)
             {
+                // The last batch holds only the neighbors left, so a step never examines more than maxNeighbors.
+                neighborCount = Math.Min(batchSize, maxNeighbors - examined);
+
                 // Operators fork their generator per candidate position without advancing it, so each batch needs its
                 // own stream or it would repeat the neighbors of the first one.
                 var batchRandom = random.Fork(batch);
-                var candidates = mutator.Mutate(Enumerable.Repeat(current.Candidate, batchSize).ToArray(), batchRandom);
+                var candidates = mutator.Mutate(Enumerable.Repeat(current.Candidate, neighborCount).ToArray(), batchRandom);
                 if (refiner is not null)
                 {
                     candidates = refiner.Refine(candidates, batchRandom);
