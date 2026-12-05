@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Encodings.Vectors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.Permutations;
@@ -35,12 +36,9 @@ public sealed class Permutation : Vector<int>, IEquatable<Permutation>
             throw new ArgumentException("The provided elements do not form a valid permutation.");
     }
 
-    // Longer permutations use a heap array, so large inputs cannot exhaust the stack.
-    internal const int MaximumStackAllocatedLength = 1024;
-
     private static bool IsValidPermutation(ReadOnlySpan<int> values)
     {
-        Span<bool> seen = values.Length <= MaximumStackAllocatedLength
+        Span<bool> seen = StackAllocation.Fits<bool>(values.Length)
             ? stackalloc bool[values.Length]
             : new bool[values.Length];
         seen.Clear();

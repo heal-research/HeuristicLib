@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Random;
@@ -41,7 +42,7 @@ public record OrderCrossover : SingleCandidateCrossover<Permutation, Permutation
 
     private static void Cross(Permutation parent1, Permutation parent2, int start, int end, Span<int> offspring)
     {
-        Span<bool> contains = offspring.Length <= Permutation.MaximumStackAllocatedLength
+        Span<bool> contains = StackAllocation.Fits<bool>(offspring.Length)
             ? stackalloc bool[offspring.Length]
             : new bool[offspring.Length];
         contains.Clear();

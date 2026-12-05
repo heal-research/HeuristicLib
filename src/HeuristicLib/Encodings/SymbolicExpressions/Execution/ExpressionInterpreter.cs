@@ -55,7 +55,7 @@ public static class ExpressionInterpreter
         if (rowCount == 0)
             return;
 
-        Span<EvaluationStackEntry> entries = expression.InstructionCount <= 256
+        Span<EvaluationStackEntry> entries = StackAllocation.Fits<EvaluationStackEntry>(expression.InstructionCount)
             ? stackalloc EvaluationStackEntry[expression.InstructionCount]
             : new EvaluationStackEntry[expression.InstructionCount];
 
@@ -140,7 +140,7 @@ public static class ExpressionInterpreter
 
     private static int GetWorkspaceLength(CompiledExpression expression, int rowCount)
     {
-        Span<bool> vectorStack = expression.InstructionCount <= 256
+        Span<bool> vectorStack = StackAllocation.Fits<bool>(expression.InstructionCount)
             ? stackalloc bool[expression.InstructionCount]
             : new bool[expression.InstructionCount];
         var counter = new WorkspaceCounter(vectorStack);
