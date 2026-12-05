@@ -1,14 +1,18 @@
+using HEAL.HeuristicLib.Tests.TestSupport;
+
 namespace HEAL.HeuristicLib.Tests.Random;
 
 public sealed class RandomEngineTests
 {
     public static TheoryData<string> Profiles => ["Default", "Philox", "System"];
 
+    // bits: the top 53 give k / 2^53 and the low 11 are ignored, so 0x800 is the first draw above zero
     [Theory]
     [InlineData(0UL, 0.0)]
     [InlineData(0x7FFUL, 0.0)]
+    [InlineData(0x800UL, 1.0 / (1UL << 53))]
     [InlineData(1UL << 63, 0.5)]
-    [InlineData(ulong.MaxValue, 1.0 - (1.0 / (1UL << 53)))]
+    [InlineData(ulong.MaxValue, Boundaries.JustBelowOne)]
     public void NextDouble_UsesTheTop53BitsOfOneEngineDraw(ulong bits, double expected)
     {
         var random = RandomNumberGenerator.Create(0, FixedProfile(bits));
@@ -53,7 +57,7 @@ public sealed class RandomEngineTests
 
         for (var i = 0; i < 1000; i++)
         {
-            random.NextDouble().ShouldBeInRange(0.0, 1.0 - (1.0 / (1UL << 53)));
+            random.NextDouble().ShouldBeInRange(0.0, Boundaries.JustBelowOne);
         }
     }
 
