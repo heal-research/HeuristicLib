@@ -10,16 +10,18 @@ namespace HEAL.HeuristicLib.Tests.Operators.Evaluators;
 public sealed class EvaluationResolutionTests
 {
     private static readonly FuncProblem<int, DummySearchSpace<int>> Problem = FuncProblem.Create(static (int x) => x, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
+    // The store follows MemoryCache and rejects a negative argument; the configuration setting caches nothing instead.
     [Fact]
-    public void Cache_NegativeLimitsDistinguishArgumentsFromConfigurationAndFailBeforeChildConstruction()
+    public void Cache_TheStoreRejectsANegativeLimitThatTheConfigurationAccepts()
     {
         Should.Throw<ArgumentOutOfRangeException>(() => new EvaluationCache<int>(-1)).ParamName.ShouldBe("sizeLimit");
         var preparations = 0;
         var leaf = new CountingEvaluator(() => preparations++, () => { });
-        Should.Throw<InvalidOperationException>(() => Resolve(ResolutionScope.Create(), leaf.Cached(-1)));
-        preparations.ShouldBe(0);
+        Resolve(ResolutionScope.Create(), leaf.Cached(-1));
+        preparations.ShouldBe(1);
     }
 
+    // Size limits: zero stores nothing, and one and two bound storage at that count.
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -68,11 +70,15 @@ public sealed class EvaluationResolutionTests
         }
     }
 
-    [Fact]
-    public void Cache_ZeroSizeLimitReturnsResultsWithoutCachingThem()
+    // Size limit classes: zero, negative and the smallest value cache nothing.
+    [Theory]
+    [InlineData(long.MinValue)]
+    [InlineData(-1L)]
+    [InlineData(0L)]
+    public void Cache_WithoutAPositiveSizeLimitReturnsResultsWithoutCachingThem(long sizeLimit)
     {
         var calls = 0;
-        var source = new CachingEvaluator<int>(new CountingEvaluator(() => { }, () => calls++)) { SizeLimit = 0 };
+        var source = new CachingEvaluator<int>(new CountingEvaluator(() => { }, () => calls++)) { SizeLimit = sizeLimit };
         var executor = Resolve(ResolutionScope.Create(), source);
 
         Evaluate(executor, 1).ShouldBe([new ObjectiveVector(101)]);

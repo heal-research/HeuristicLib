@@ -12,7 +12,8 @@ namespace HEAL.HeuristicLib.Operators;
 /// The duration measures wherever it is attached or placed in the run, such as <c>evaluator.Invocations.Timing(duration)</c>
 /// attached with <c>CreateRun</c> or placed with <c>Timed</c>, and this terminator reads the same result, whichever is
 /// built first. The duration accumulates over the whole run, but the terminator stops only the stream it is placed on;
-/// place it on the root algorithm to stop the run.
+/// place it on the root algorithm to stop the run. A maximum duration of zero or less is already reached by a duration
+/// that is not negative, so the terminator is terminal at its first check unless something subtracted from the duration.
 /// </remarks>
 public sealed record AfterOperatorDurationTerminator<TCandidate> : Terminator<TCandidate>
 {

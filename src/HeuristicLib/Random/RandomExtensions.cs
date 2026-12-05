@@ -79,12 +79,18 @@ public static class RandomExtensions
             }
         }
 
+        /// <summary>Samples a value uniformly between <paramref name="low"/> and <paramref name="high"/>.</summary>
+        /// <remarks>
+        /// When <paramref name="high"/> is at most <paramref name="low"/>, returns <paramref name="low"/> without a
+        /// random draw. A range wider than <see cref="double.MaxValue"/> is still sampled within its bounds. A
+        /// <see cref="double.NaN"/> bound propagates <see cref="double.NaN"/> and infinite bounds follow IEEE arithmetic.
+        /// </remarks>
         public double NextDouble(double low, double high)
         {
             if (high <= low)
                 return low;
 
-            return random.NextDouble() * (high - low) + low;
+            return ScaleToRange(random.NextDouble(), low, high);
         }
 
         public double NextNormal(double mu = 0, double sigma = 1)
@@ -150,10 +156,9 @@ public static class RandomExtensions
                 return;
             }
 
-            var width = high - low;
             for (var i = 0; i < destination.Length; i++)
             {
-                destination[i] = random.NextDouble() * width + low;
+                destination[i] = ScaleToRange(random.NextDouble(), low, high);
             }
         }
 
@@ -185,5 +190,20 @@ public static class RandomExtensions
                 destination[i] = (int)(low + (long)(random.NextDouble() * range));
             }
         }
+    }
+
+    // Maps a draw from [0, 1) onto [low, high], and to low when high is at most low. A width that overflows, for bounds
+    // of opposite sign near the double limits, is interpolated between the bounds instead, so the result stays finite.
+    // Rounding never leaves the range. Callers that need one draw per value, even for a collapsed range, draw themselves.
+    internal static double ScaleToRange(double fraction, double low, double high)
+    {
+        if (high <= low)
+            return low;
+
+        var width = high - low;
+        var value = double.IsPositiveInfinity(width) && double.IsFinite(low) && double.IsFinite(high)
+            ? (1 - fraction) * low + fraction * high
+            : fraction * width + low;
+        return Math.Clamp(value, low, high);
     }
 }

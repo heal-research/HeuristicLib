@@ -129,7 +129,8 @@ Every form reports **every** failure it finds rather than stopping at the first,
 
 ::: warning Resolution does not validate
 The check happens when a run is created. Resolving an executor directly through `ResolutionScope.Resolve` skips it,
-just as `validate: false` does. Call `ValidateAndThrow` first when you want the same checks as `CreateRun`.
+just as `validate: false` does, and keeps only the type check of resolution. Call `ValidateAndThrow` first when you
+want the same checks as `CreateRun`.
 :::
 
 ## Validation scope {#what-the-walk-covers}
@@ -146,6 +147,8 @@ var report = SearchConfigurationValidation.Validate(pipeline, constrained);
 
 Console.WriteLine(report.Diagnostics.Single().Path); // PipelineMutator`1.ChildOperators[1]
 ```
+
+Resolution makes the same type check, also in a run created with `validate: false`, and its rejection names every configuration that does not fit with the path of the slot that holds it. For a resolved operator that is itself written for other types, it states what the operator is written for instead.
 
 A composition's own failure is suppressed when a child already reported the same invariant. A composed operator inherits its children's limits, so repeating them would bury the one diagnostic naming the operator you actually have to change.
 

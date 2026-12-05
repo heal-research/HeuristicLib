@@ -65,6 +65,7 @@ public class RepeatingEvaluatorTests
         concurrentResult.ShouldBe(sequentialResult);
     }
 
+    // Rejected class: zero and below. One is the smallest valid count.
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

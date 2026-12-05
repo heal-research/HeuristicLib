@@ -9,6 +9,7 @@ using HEAL.HeuristicLib.Operators.Selectors;
 using HEAL.HeuristicLib.Operators.Terminators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
@@ -17,36 +18,27 @@ namespace HEAL.HeuristicLib.Tests.Operators;
 public class RoutedOperatorTests
 {
     [Fact]
-    public void ChoosePerItemMutation_SnapshotsMutatorsAndWeights()
+    public void ChoosePerItem_SnapshotsChildrenAndWeightsWithStructuralEquality()
     {
         var first = new AddOffsetMutator(1);
         var second = new AddOffsetMutator(2);
         var mutators = new List<IOperator<Mutation, int>> { first, second };
         var weightValues = new[] { 1.0, 2.0 };
-        var configuration = new ChoosePerItem<Mutation, int>(mutators) { Weights = weightValues.ToValueArray() };
+        var configuration = ChoosePerItem.Create(mutators, weightValues);
 
         mutators.Clear();
         weightValues[0] = 100.0;
 
         configuration.ChildOperators.ShouldBe([first, second]);
         configuration.Weights.ShouldBe([1.0, 2.0]);
-    }
+        var equal = ChoosePerItem.Create([first, second], [1.0, 2.0]);
+        configuration.ShouldBe(equal);
+        configuration.GetHashCode().ShouldBe(equal.GetHashCode());
+        configuration.ShouldNotBe(configuration with { Weights = [2.0, 1.0] });
 
-    [Fact]
-    public void ChoosePerItemMutation_PreservesStructuralConfigurationEquality()
-    {
-        var first = new AddOffsetMutator(1);
-        var second = new AddOffsetMutator(2);
-
-        var left = ChoosePerItem.Create(
-            [first, second],
-            [1.0, 2.0]);
-        var right = ChoosePerItem.Create(
-            [first, second],
-            [1.0, 2.0]);
-
-        left.ShouldBe(right);
-        left.GetHashCode().ShouldBe(right.GetHashCode());
+        var unweighted = ChoosePerItem.Create(first, second);
+        unweighted.Weights.ShouldBeEmpty();
+        unweighted.ShouldNotBe(unweighted with { Weights = [0.5, 0.5] });
     }
 
     [Fact]
@@ -196,12 +188,16 @@ public class RoutedOperatorTests
     [Fact]
     public void WeightedRouter_RoutesARequestedCountWithoutPlaceholderInputs()
     {
-        var router = WeightedRouter.Create(100, 200);
-        var random = new SequenceRandomNumberGenerator(0.1, 0.6, 0.9);
+        var router = WeightedRouter.Create(100, 200, 300);
+        var random = new SequenceRandomNumberGenerator(0.9, 0.1, 0.8);
 
-        var result = router.Route(3, random, static (value, items) => Enumerable.Repeat(value, items.Count).ToArray());
+        var result = router.Route(3, random, static (value, positions) =>
+        {
+            positions.ShouldNotBeEmpty();
+            return positions.Select(position => value + position).ToArray();
+        });
 
-        result.ShouldBe([100, 200, 200]);
+        result.ShouldBe([300, 101, 302]);
     }
 
     [Fact]
@@ -231,21 +227,6 @@ public class RoutedOperatorTests
             router.Route([1, 2, 3], new SequenceRandomNumberGenerator(0.1, 0.6, 0.9), static (_, batch) => batch.Skip(1).ToArray()));
     }
 
-    [Theory]
-    [InlineData(0.0, false)]
-    [InlineData(-0.1, false)]
-    [InlineData(double.NegativeInfinity, false)]
-    [InlineData(double.NaN, false)]
-    [InlineData(1.0, true)]
-    [InlineData(1.1, true)]
-    [InlineData(double.PositiveInfinity, true)]
-    public void WeightedRouter_AtRate_RoutesExtremeRatesWithoutDrawing(double rate, bool expected)
-    {
-        var result = WeightedRouter.AtRate(rate).Route([1, 2], new SequenceRandomNumberGenerator(), static (routed, batch) => batch.Select(_ => routed).ToArray());
-
-        result.ShouldBe([expected, expected]);
-    }
-
     [Fact]
     public void WeightedRouter_AtRate_RoutesAsAThreshold()
     {
@@ -254,13 +235,14 @@ public class RoutedOperatorTests
         result.ShouldBe([true, false, true]);
     }
 
+    // At and just outside either endpoint, one route is certain. NaN and infinities exercise special weights.
     [Theory]
     [InlineData(0.0, false)]
-    [InlineData(-0.1, false)]
+    [InlineData(Boundaries.JustBelowZero, false)]
     [InlineData(double.NegativeInfinity, false)]
     [InlineData(double.NaN, false)]
     [InlineData(1.0, true)]
-    [InlineData(1.1, true)]
+    [InlineData(Boundaries.JustAboveOne, true)]
     [InlineData(double.PositiveInfinity, true)]
     public void WeightedRouter_AtRate_RoutesTheSuppliedReferenceOrNullWithoutDrawing(double rate, bool applied)
     {
@@ -271,13 +253,20 @@ public class RoutedOperatorTests
         result.ShouldAllBe(selected => ReferenceEquals(selected, applied ? choice : null));
     }
 
-    [Fact]
-    public void WeightedRouter_AtRate_RoutesTheSuppliedReferenceOrNullAsAThreshold()
+    // Rates just above zero, in the interior and just below one. Each row draws below the rate, then exactly at it.
+    [Theory]
+    [InlineData(Boundaries.JustAboveZero, 0.0)]
+    [InlineData(0.5, 0.49999999999999994)]
+    [InlineData(Boundaries.JustBelowOne, 0.5)]
+    [InlineData(Boundaries.JustBelowOne, 0.99999999999999978)]
+    public void WeightedRouter_AtRate_TreatsTheThresholdAsExclusive(double rate, double drawBelowRate)
     {
-        var result = WeightedRouter.AtRate("mutate", 0.3).Route([1, 2, 3], new SequenceRandomNumberGenerator(0.1, 0.5, 0.29),
+        var random = new SequenceRandomNumberGenerator(drawBelowRate, rate);
+
+        var result = WeightedRouter.AtRate("mutate", rate).Route([1, 2], random,
             static (selected, batch) => Enumerable.Repeat(selected, batch.Count).ToArray());
 
-        result.ShouldBe(["mutate", null, "mutate"]);
+        result.ShouldBe(["mutate", null]);
     }
 
     [Fact]
@@ -327,38 +316,32 @@ public class RoutedOperatorTests
         Should.Throw<InvalidOperationException>(() => scope.ResolveReplacer(replacer));
     }
 
+    // At 0 and 1 every item takes the same route. At 0.5 the two draws straddle the exclusive threshold.
     [Theory]
-    [InlineData(-0.1, 1)]
-    [InlineData(double.NegativeInfinity, 1)]
-    [InlineData(double.NaN, 1)]
-    [InlineData(1.1, 101)]
-    [InlineData(double.PositiveInfinity, 101)]
-    public void MutatorWithRate_UsesThresholdSemantics(double mutationRate, int expected)
+    [InlineData(0.0, 1, 2)]
+    [InlineData(0.5, 101, 2)]
+    [InlineData(1.0, 101, 102)]
+    public void MutatorWithRate_ForwardsTheRateAndKeepsUnchangedParents(double rate, int first, int second)
     {
-        var mutator = new AddOffsetMutator(100).AppliedAtRate(mutationRate);
+        var mutator = new AddOffsetMutator(100).AppliedAtRate(rate);
         var executor = ResolutionScope.Create().ResolveMutator(mutator);
+        var random = new SequenceRandomNumberGenerator(Math.BitDecrement(0.5), 0.5);
 
-        // A low draw selects the first entry under uniform fallback, so a rate that fails to make the
-        // mutator unselectable is detected instead of being masked by an accidental fallback draw.
-        var result = executor.Mutate([1], new SequenceRandomNumberGenerator(0.1));
-
-        result.ShouldBe([expected]);
+        executor.Mutate([1, 2], random).ShouldBe([first, second]);
     }
 
+    // One forwarding row per rate class: never (0), in between (0.5) and always (1). AtRate owns the full table.
     [Theory]
-    [InlineData(-0.1, 1)]
-    [InlineData(double.NegativeInfinity, 1)]
-    [InlineData(double.NaN, 1)]
-    [InlineData(1.1, 101)]
-    [InlineData(double.PositiveInfinity, 101)]
-    public void CrossoverWithRate_UsesThresholdSemantics(double crossoverRate, int expected)
+    [InlineData(0.0, 1, 2)]
+    [InlineData(0.5, 101, 2)]
+    [InlineData(1.0, 101, 102)]
+    public void CrossoverWithRate_ForwardsTheRateAndKeepsFirstParents(double rate, int first, int second)
     {
-        var crossover = new FirstParentCrossover(100).AppliedAtRate(crossoverRate);
+        var crossover = new FirstParentCrossover(100).AppliedAtRate(rate);
         var executor = ResolutionScope.Create().ResolveCrossover(crossover);
+        var random = new SequenceRandomNumberGenerator(Math.BitDecrement(0.5), 0.5);
 
-        var result = executor.Cross([Parents.From(1, 10)], new SequenceRandomNumberGenerator(0.1));
-
-        result.ShouldBe([expected]);
+        executor.Cross([Parents.From(1, 10), Parents.From(2, 20)], random).ShouldBe([first, second]);
     }
 
     [Fact]

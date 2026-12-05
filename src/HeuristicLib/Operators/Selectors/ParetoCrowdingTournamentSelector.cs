@@ -15,6 +15,8 @@ namespace HEAL.HeuristicLib.Operators;
 public record ParetoCrowdingTournamentSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {
+    /// <summary>The number of uniformly drawn participants of each tournament; the best one is selected.</summary>
+    /// <remarks>Sizes below one act as one, a uniform random pick.</remarks>
     public int TournamentSize { get; init; } = 2;
     public bool DominateOnEqualities { get; init; }
 

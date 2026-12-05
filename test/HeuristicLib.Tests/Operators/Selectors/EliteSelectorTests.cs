@@ -7,60 +7,40 @@ namespace HEAL.HeuristicLib.Tests.Operators.Selectors;
 
 public class EliteSelectorTests
 {
-    [Fact]
-    public void Select_TakesElitesFirstThenAsksChildForRemainingPlaces()
+    // The requested count and the available population both cap elite selection.
+    public static TheoryData<int, int, string[], int?> EliteCounts => new()
+    {
+        { -1, 3, ["worst", "worst", "worst"], 3 },
+        { 0, 3, ["worst", "worst", "worst"], 3 },
+        { 1, 3, ["best", "worst", "worst"], 2 },
+        { 2, 3, ["best", "middle", "worst"], 1 },
+        { 3, 3, ["best", "middle", "worst"], null },
+        { 4, 3, ["best", "middle", "worst"], null },
+        { 4, 2, ["best", "middle"], null },
+        { 4, 4, ["best", "middle", "worst", "worst"], 1 },
+        { 1, 0, [], null },
+    };
+
+    [Theory]
+    [MemberData(nameof(EliteCounts))]
+    public void Select_TakesTheBestAvailableElitesAndRequestsOnlyTheRemainingPlaces(
+        int elites, int count, string[] expected, int? expectedChildCount)
     {
         var requestedCounts = new List<int>();
-        var recording = new RecordingSelector(requestedCounts.Add);
-        var selected = Select(recording, elites: 1, count: 3);
+        var child = new RecordingSelector(requestedCounts.Add);
 
-        selected.Select(candidate => candidate.Candidate).ShouldBe(["best", "worst", "worst"]);
-        requestedCounts.ShouldBe([2]);
-    }
+        var selected = Select(child, elites, count);
 
-    [Fact]
-    public void Select_WhenElitesFillRequestedCount_DoesNotInvokeChildSelector()
-    {
-        var requestedCounts = new List<int>();
-        var recording = new RecordingSelector(requestedCounts.Add);
-        var selected = Select(recording, elites: 3, count: 3);
-
-        selected.Count.ShouldBe(3);
-        requestedCounts.ShouldBeEmpty();
-    }
-
-    /// <summary>
-    /// Elites above the requested count must not enlarge the selection, and must never ask the child for a
-    /// negative number of places.
-    /// </summary>
-    [Fact]
-    public void Select_WhenElitesExceedRequestedCount_ReturnsExactlyRequestedCountWithoutInvokingChildSelector()
-    {
-        var requestedCounts = new List<int>();
-        var recording = new RecordingSelector(requestedCounts.Add);
-        var selected = Select(recording, elites: 10, count: 2);
-
-        selected.Count.ShouldBe(2);
-        requestedCounts.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void Select_WithNonpositiveElites_AsksChildForTheCompleteSelection()
-    {
-        var requestedCounts = new List<int>();
-        var recording = new RecordingSelector(requestedCounts.Add);
-        var selected = Select(recording, elites: 0, count: 3);
-
-        selected.Count.ShouldBe(3);
-        requestedCounts.ShouldBe([3]);
+        selected.Select(candidate => candidate.Candidate).ShouldBe(expected);
+        requestedCounts.ShouldBe(expectedChildCount is int remaining ? [remaining] : []);
     }
 
     private static IReadOnlyList<EvaluatedCandidate<string>> Select(RecordingSelector childSelector, int elites, int count)
     {
         var population = new[]
         {
-            EvaluatedCandidate.From("best", new ObjectiveVector(0)),
             EvaluatedCandidate.From("middle", new ObjectiveVector(1)),
+            EvaluatedCandidate.From("best", new ObjectiveVector(0)),
             EvaluatedCandidate.From("worst", new ObjectiveVector(2))
         };
 
@@ -68,7 +48,7 @@ public class EliteSelectorTests
         var problem = FuncProblem.Create(static (string _) => 0.0, HEAL.HeuristicLib.Tests.TestSupport.Mocks.DummySearchSpace<string>.Instance, SingleObjective.Minimize);
         var executor = ResolutionScope.Create().Resolve<string, ISearchSpace<string>, IProblem<string, ISearchSpace<string>>>(selector, problem);
 
-        return executor.Select(population, count, new SequenceRandomNumberGenerator(0.5));
+        return executor.Select(population, count, new SequenceRandomNumberGenerator());
     }
 
     /// <summary>

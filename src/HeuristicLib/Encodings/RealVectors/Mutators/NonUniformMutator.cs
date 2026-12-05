@@ -14,7 +14,8 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 /// </summary>
 /// <remarks>
 /// Described as non-uniform mutation by Michalewicz (1992), Genetic Algorithms + Data Structures = Evolution Programs,
-/// Springer.
+/// Springer. The step <c>y * (1 - r^((1 - t/T)^b))</c> is defined up to <c>t = T</c>, where it is zero. Later iterations
+/// keep that end of the schedule and return the candidate.
 /// </remarks>
 public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
@@ -23,7 +24,15 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
         MaximumIterations = maximumIterations;
     }
 
+    /// <summary>The number of iterations over which the step size decays.</summary>
+    /// <remarks>Zero or less means the schedule is complete, so candidates return unchanged without drawing.</remarks>
     public int MaximumIterations { get; init; }
+
+    /// <summary>The exponent with which the remaining progress shrinks the step size.</summary>
+    /// <remarks>
+    /// Zero makes the step size independent of the iteration, and <c>NaN</c> acts as zero. A negative value enlarges
+    /// later steps, and positive infinity allows a step only in the first iteration.
+    /// </remarks>
     public double IterationDependency { get; init; } = 5;
     /// <summary>
     /// An integer is an exact count of positions to change, and a count above the vector length changes all of them. A
@@ -60,8 +69,6 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
     protected override IMutationExecutor<RealVector> CreateExecutor<TRunSearchState>(
         ResolutionScope<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, TRunSearchState> scope)
     {
-        if (MaximumIterations <= 0 || !double.IsFinite(IterationDependency) || IterationDependency < 0)
-            throw new InvalidOperationException("MaximumIterations must be positive and IterationDependency finite and nonnegative.");
         return new Executor(MaximumIterations, IterationDependency, Positions, Concurrency, scope.SearchSpace);
     }
 
@@ -80,7 +87,7 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
             if (parents.Count == 0)
                 return [];
 
-            RealVectorOperatorValidation.FiniteBounds(parents[0].Count, searchSpace.Minimum, searchSpace.Maximum);
+            BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(parents[0].Count, searchSpace.Minimum, searchSpace.Maximum);
             var result = BatchExecution.Execute(parents,
                 (searchSpace, iteration, maximumIterations, iterationDependency, positions),
                 static (parent, itemRandom, state) => MutateValidated(parent, itemRandom,
@@ -101,11 +108,8 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
     public static RealVector Mutate(RealVector candidate, IRandomNumberGenerator random, RealVector minimum, RealVector maximum,
         int currentIteration, int maximumIterations, CountOrFraction positions, double iterationDependency = 5)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumIterations);
         ArgumentOutOfRangeException.ThrowIfNegative(currentIteration);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(currentIteration, maximumIterations);
-        RealVectorOperatorValidation.Nonnegative(iterationDependency, nameof(iterationDependency));
-        RealVectorOperatorValidation.FiniteBounds(candidate.Count, minimum, maximum);
+        BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(candidate.Count, minimum, maximum);
         return MutateValidated(candidate, random, minimum, maximum, currentIteration, maximumIterations, iterationDependency, positions);
     }
 
@@ -113,10 +117,10 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
         int iteration, int maximumIterations, double iterationDependency, CountOrFraction positions)
     {
         var selectedPositions = random.NextPositions(positions, candidate.Count);
-        if (candidate.Count == 0 || iteration == maximumIterations)
+        if (candidate.Count == 0 || iteration >= maximumIterations)
             return candidate;
 
-        var exponent = Math.Pow(1.0 - (double)iteration / maximumIterations, iterationDependency);
+        var exponent = Math.Pow(1.0 - (double)iteration / maximumIterations, double.IsNaN(iterationDependency) ? 0 : iterationDependency);
         var result = candidate.ToArray();
         foreach (var index in selectedPositions)
         {

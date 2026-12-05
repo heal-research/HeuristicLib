@@ -2,33 +2,28 @@ namespace HEAL.HeuristicLib.Tests.ExecutionModel;
 
 public class ExecutionConcurrencyTests
 {
-    [Fact]
-    public void Sequential_IsItsOwnCategory()
+    // Limit classes: the default, the smallest valid limit, an interior limit and int.MaxValue, which means unbounded.
+    [Theory]
+    [InlineData(ExecutionConcurrencyKind.Sequential, null, 1)]
+    [InlineData(ExecutionConcurrencyKind.Concurrent, null, int.MaxValue)]
+    [InlineData(ExecutionConcurrencyKind.Concurrent, 1, 1)]
+    [InlineData(ExecutionConcurrencyKind.Concurrent, 3, 3)]
+    [InlineData(ExecutionConcurrencyKind.Concurrent, int.MaxValue, int.MaxValue)]
+    public void Factories_PreserveSchedulingKindAndLimit(ExecutionConcurrencyKind kind, int? configuredLimit, int expectedLimit)
     {
-        var concurrency = ExecutionConcurrency.Sequential();
+        var concurrency = kind switch
+        {
+            ExecutionConcurrencyKind.Sequential => ExecutionConcurrency.Sequential(),
+            ExecutionConcurrencyKind.Concurrent when configuredLimit is int limit => ExecutionConcurrency.Concurrent(limit),
+            ExecutionConcurrencyKind.Concurrent => ExecutionConcurrency.Concurrent(),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
 
-        concurrency.Kind.ShouldBe(ExecutionConcurrencyKind.Sequential);
-        concurrency.MaximumConcurrency.ShouldBe(1);
+        concurrency.Kind.ShouldBe(kind);
+        concurrency.MaximumConcurrency.ShouldBe(expectedLimit);
     }
 
-    [Fact]
-    public void ConcurrentWithoutLimit_UsesTheConcurrentCategory()
-    {
-        var concurrency = ExecutionConcurrency.Concurrent();
-
-        concurrency.Kind.ShouldBe(ExecutionConcurrencyKind.Concurrent);
-        concurrency.MaximumConcurrency.ShouldBe(int.MaxValue);
-    }
-
-    [Fact]
-    public void ConcurrentWithOne_RemainsCategoricallyConcurrent()
-    {
-        var concurrency = ExecutionConcurrency.Concurrent(1);
-
-        concurrency.Kind.ShouldBe(ExecutionConcurrencyKind.Concurrent);
-        concurrency.MaximumConcurrency.ShouldBe(1);
-    }
-
+    // Rejected class: zero and below. One is the smallest valid limit.
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

@@ -30,6 +30,11 @@ public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedReal
         _ => null
     };
 
+    /// <summary>The distribution index. Larger values keep the mutant closer to its parent.</summary>
+    /// <remarks>
+    /// Values at or below <c>-1</c> follow the same arithmetic, and the result is clamped to the bounds. Positive
+    /// infinity and <c>NaN</c> leave the selected positions unchanged.
+    /// </remarks>
     public double Eta { get; init; } = 20;
 
     public static Parameter<PolynomialMutator, double> EtaParameter { get; } =
@@ -59,8 +64,7 @@ public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedReal
 
     public static RealVector Mutate(RealVector candidate, IRandomNumberGenerator random, RealVector minimum, RealVector maximum, double eta, CountOrFraction? positions = null)
     {
-        if (!Vector.AreBroadcastableTo(candidate.Count, minimum, maximum))
-            throw new ArgumentException("Minimum and maximum must each have length 1 or match the candidate length.");
+        BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(candidate.Count, minimum, maximum);
 
         var length = candidate.Count;
         var selectedPositions = random.NextPositions(positions ?? CountOrFraction.FromFraction(Math.Min(0.5, 1.0 / length)), length);
@@ -101,11 +105,16 @@ public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedReal
                 mutationOffset = 1.0 - Math.Pow(distribution, mutationExponent);
             }
 
-            // Halving the value would lose a subnormal coordinate, so only an overflowing range with a real displacement takes
-            // the half-unit path.
-            var mutatedValue = scale == 1.0 || mutationOffset == 0.0
+            // An undefined offset, as from a NaN Eta, or a zero offset leaves the position unchanged.
+            if (double.IsNaN(mutationOffset) || mutationOffset == 0.0)
+                continue;
+
+            // Halving the value would lose a subnormal coordinate, so only an overflowing range takes the half-unit path.
+#pragma warning disable S1244 // exact comparison is the intended semantics here
+            var mutatedValue = scale == 1.0
                 ? value + (mutationOffset * scaledRange)
                 : 2 * ((value * 0.5) + (mutationOffset * scaledRange));
+#pragma warning restore S1244
             if (mutatedValue < lowerBound)
                 mutatedValue = lowerBound;
             else if (mutatedValue > upperBound)

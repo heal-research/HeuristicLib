@@ -16,8 +16,10 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
     /// typical values are in the range <c>[2;5]</c>.
     /// </summary>
     /// <remarks>
-    /// A value below zero spreads offspring further apart than their parents instead of failing, and a non-finite
-    /// value degenerates the spread factor. The result is not restricted to the search space bounds in either case.
+    /// A value below zero spreads offspring further apart than their parents. At <c>-1</c> the spread factor is zero or
+    /// infinite depending on the draw, and below <c>-1</c> contraction and expansion swap. Positive infinity and
+    /// <c>NaN</c> mean no spread: each crossed position takes a parent value. The result is not restricted to the
+    /// search space bounds.
     /// </remarks>
     public double Contiguity { get; init; } = 2;
 
@@ -32,7 +34,8 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
 
     /// <summary>
     ///   Performs the simulated binary crossover on a real vector. Each position is crossed with a probability of 50% and if
-    ///   crossed either a contracting crossover or an expanding crossover is performed, again with equal probability.
+    ///   crossed either a contracting crossover or an expanding crossover is performed, again with equal probability. A
+    ///   vector with a single position is always crossed, without drawing for the decision.
     ///   For more details refer to the paper by Deb and Agrawal.
     /// </summary>
     /// <remarks>
@@ -62,6 +65,8 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
                     0.5 => 1,
                     _ => 0
                 };
+                if (double.IsNaN(beta))
+                    beta = 1;
 
                 result[i] = Offspring(parent1[i], parent2[i], beta, lower: random.NextDouble() < 0.5);
             }
@@ -74,16 +79,29 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
         return RealVector.FromOwnedArray(result);
     }
 
-    // A spread factor of one reproduces a parent exactly, which rounding the halves of subnormal values can miss. When
-    // the spread alone overflows, combining it with the midpoint in one rounding still yields a finite offspring.
+    // A spread factor of one reproduces a parent exactly. Otherwise the offspring ((a + b) + signedBeta * |a - b|) / 2
+    // is halved last, in a single rounding, so subnormal parents are not halved first. Only when a term overflows is it
+    // computed in half units, and when the spread alone overflows, combining it with the midpoint in one rounding still
+    // yields a finite offspring.
     private static double Offspring(double a, double b, double beta, bool lower)
     {
-        if (beta == 1)
+        // Equal parents never spread, so an infinite factor times their zero distance does not yield NaN.
+#pragma warning disable S1244 // exact comparison is the intended semantics here
+        if (beta == 1 || a == b)
             return lower ? Math.Min(a, b) : Math.Max(a, b);
+#pragma warning restore S1244
 
         var signedBeta = lower ? -beta : beta;
+        var direct = 0.5 * ((a + b) + (signedBeta * Math.Abs(a - b)));
+        if (double.IsFinite(direct))
+            return direct;
+
         var midpoint = Midpoint(a, b);
         var halfDistance = HalfDistance(a, b);
+        // Distinct subnormal parents can halve their distance to zero, so an infinite factor spreads the unhalved distance.
+        if (halfDistance == 0)
+            return midpoint + (signedBeta * Math.Abs(a - b) / 2.0);
+
         var spread = signedBeta * halfDistance;
         return double.IsFinite(spread) ? midpoint + spread : Math.FusedMultiplyAdd(signedBeta, halfDistance, midpoint);
     }
@@ -165,14 +183,14 @@ public static class Sbx
             var rv = rng.NextDouble(); // one random per locus (as in Python)
 
             // lower side
-            var beta = 1.0 + (2.0 * (y1 - xl[v % xl.Count]) / delta);
-            var betaq = CalcBetaQ(beta, eta, rv);
-            var cc1 = 0.5 * (y1 + y2 - (betaq * delta));
+            var beta = 1.0 + (2.0 * RatioToDistance(y1, xl[v % xl.Count], y1, y2));
+            var betaq = SpreadOrNone(CalcBetaQ(beta, eta, rv));
+            var cc1 = SpreadFromMidpoint(y1, y2, -betaq, delta);
 
             // upper side
-            beta = 1.0 + (2.0 * (xu[v % xu.Count] - y2) / delta);
-            betaq = CalcBetaQ(beta, eta, rv);
-            var cc2 = 0.5 * (y1 + y2 + (betaq * delta));
+            beta = 1.0 + (2.0 * RatioToDistance(xu[v % xu.Count], y2, y1, y2));
+            betaq = SpreadOrNone(CalcBetaQ(beta, eta, rv));
+            var cc2 = SpreadFromMidpoint(y1, y2, betaq, delta);
 
             // map back to each parent�s side
             var ch1 = x1 < x2 ? cc1 : cc2; // child for parent 1
@@ -190,6 +208,41 @@ public static class Sbx
 
         return (RealVector.Clamp(RealVector.FromOwnedArray(c1), searchSpace.Minimum, searchSpace.Maximum),
             RealVector.Clamp(RealVector.FromOwnedArray(c2), searchSpace.Minimum, searchSpace.Maximum));
+    }
+
+    // An undefined spread factor, as from a NaN distribution index, keeps the parent values.
+    private static double SpreadOrNone(double betaq) => double.IsNaN(betaq) ? 1.0 : betaq;
+
+    // 0.5 * (y1 + y2 + signedBetaq * delta). A finite result means no term overflowed; otherwise it is computed in half
+    // units, so huge parents or an infinite spread never meet opposite infinities. The clamp afterwards cuts an infinite
+    // child.
+    private static double SpreadFromMidpoint(double y1, double y2, double signedBetaq, double delta)
+    {
+        // A spread of one reproduces the parent on that side, which rounding the sum of distant parents can miss.
+#pragma warning disable S1244 // exact comparison is the intended semantics here
+        if (signedBetaq == -1)
+            return y1;
+        if (signedBetaq == 1)
+            return y2;
+#pragma warning restore S1244
+
+        var value = 0.5 * (y1 + y2 + (signedBetaq * delta));
+        if (double.IsFinite(value))
+            return value;
+
+        return (y1 * 0.5) + (y2 * 0.5) + (signedBetaq * ((y2 * 0.5) - (y1 * 0.5)));
+    }
+
+    // (a - b) / (y2 - y1), in half units when the parent distance or the distance to the bound overflows, so the ratio
+    // keeps its value.
+    private static double RatioToDistance(double a, double b, double y1, double y2)
+    {
+        var numerator = a - b;
+        var distance = y2 - y1;
+        if (double.IsFinite(numerator) && double.IsFinite(distance))
+            return numerator / distance;
+
+        return ((a * 0.5) - (b * 0.5)) / ((y2 * 0.5) - (y1 * 0.5));
     }
 
     public static double CalcBetaQ(double beta, double d, double rv)
@@ -216,8 +269,9 @@ public record SelfAdaptiveSimulatedBinaryCrossover : SingleCandidateCrossover<Re
     /// offspring near the parents; typical values are in the range <c>[5;30]</c>.
     /// </summary>
     /// <remarks>
-    /// A value below zero spreads offspring further apart than their parents, and a non-finite value degenerates the
-    /// spread factor. The result is still clamped to the search space bounds.
+    /// A value below zero spreads offspring further apart than their parents, and at or below <c>-1</c> the spread
+    /// follows the same arithmetic. Positive infinity and <c>NaN</c> mean no spread. The result is clamped to the
+    /// search space bounds.
     /// </remarks>
     public double Eta { get; init; } = 15.0;
 
@@ -227,12 +281,14 @@ public record SelfAdaptiveSimulatedBinaryCrossover : SingleCandidateCrossover<Re
     /// </summary>
     /// <remarks>
     /// Used as a threshold: at most zero, and <c>NaN</c>, always skips the exchange, while at least one always
-    /// performs it.
+    /// performs it. Without the exchange, the first child of every crossed variable is the one on the lower side,
+    /// whatever the order of the parents.
     /// </remarks>
     public double ProbExch { get; init; } = 1.0;
 
     /// <summary>
-    /// Probability of swapping the two offspring at a crossed variable, normally in <c>[0,1]</c>.
+    /// Probability of swapping the two offspring at a crossed variable, normally in <c>[0,1]</c>. Unswapped, the first
+    /// child takes the lower side, as in the pymoo source; a swap gives it the upper side.
     /// </summary>
     /// <remarks>
     /// Used as a threshold: at most zero, and <c>NaN</c>, never swaps, while at least one always swaps.
@@ -261,8 +317,8 @@ public record SelfAdaptiveSimulatedBinaryCrossover : SingleCandidateCrossover<Re
         var pv = probVar ?? ProbVar;
         var pb = probBin ?? ProbBin;
 
-        // Gate exchange once per call (like your simplified version)
-        if (rng.NextDouble() > ProbExch)
+        // One strict threshold draw gates the exchange for the whole call.
+        if (!rng.NextBool(ProbExch))
         {
             pb = 0.0;
         }

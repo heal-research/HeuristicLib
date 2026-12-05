@@ -14,10 +14,11 @@ public sealed class DoubleDistributionTests
     }
 
     [Fact]
-    public void UniformDoubleDistribution_CollapsedRangeReturnsTheMinimum()
+    public void UniformDoubleDistribution_EqualBoundsReturnTheMinimumWithoutDrawing()
     {
-        UniformDoubleDistribution.Sample(new SequenceRandomNumberGenerator(0.0), minimum: 2.0, maximum: 1.0).ShouldBe(2.0);
-        UniformDoubleDistribution.Sample(new SequenceRandomNumberGenerator(0.0), minimum: 2.0, maximum: 2.0).ShouldBe(2.0);
+        var distribution = new UniformDoubleDistribution(2.0, 2.0);
+
+        distribution.Sample(new SequenceRandomNumberGenerator()).ShouldBe(2.0);
     }
 
     [Fact]
@@ -30,17 +31,28 @@ public sealed class DoubleDistributionTests
     [Fact]
     public void NormalDoubleDistribution_NegativeStandardDeviationMirrorsAroundTheMean()
     {
-        var positive = NormalDoubleDistribution.Sample(new SequenceRandomNumberGenerator(0.75, 0.5), mean: 0.0, standardDeviation: 1.0);
-        var negative = NormalDoubleDistribution.Sample(new SequenceRandomNumberGenerator(0.75, 0.5), mean: 0.0, standardDeviation: -1.0);
+        const double mean = 3.0;
+        var positive = NormalDoubleDistribution.Sample(new SequenceRandomNumberGenerator(0.75, 0.5), mean, standardDeviation: 1.0);
+        var negative = NormalDoubleDistribution.Sample(new SequenceRandomNumberGenerator(0.75, 0.5), mean, standardDeviation: -1.0);
 
-        negative.ShouldBe(-positive);
+        positive.ShouldBeGreaterThan(mean);
+        negative.ShouldBeLessThan(mean);
+        (positive - mean).ShouldBe(mean - negative, tolerance: 1e-12);
     }
 
-    [Fact]
-    public void NormalDoubleDistribution_PropagatesNaNStandardDeviation()
+    // IEEE classes: a zero deviation returns the mean, NaN in either argument gives NaN, an infinite deviation gives that infinity, and opposite infinities give NaN.
+    [Theory]
+    [InlineData(3.0, 0.0, 3.0)]
+    [InlineData(3.0, double.NaN, double.NaN)]
+    [InlineData(double.NaN, 1.0, double.NaN)]
+    [InlineData(3.0, double.PositiveInfinity, double.PositiveInfinity)]
+    [InlineData(3.0, double.NegativeInfinity, double.NegativeInfinity)]
+    [InlineData(double.PositiveInfinity, double.NegativeInfinity, double.NaN)]
+    public void NormalDoubleDistribution_CombinesMeanAndDeviationUsingIeeeArithmetic(double mean, double deviation, double expected)
     {
-        NormalDoubleDistribution.Sample(new SequenceRandomNumberGenerator(0.75, 0.5), mean: 0.0, standardDeviation: double.NaN)
-            .ShouldBe(double.NaN);
+        var distribution = new NormalDoubleDistribution(mean, deviation);
+
+        distribution.Sample(new SequenceRandomNumberGenerator(0.75, 0.5)).ShouldBe(expected);
     }
 
     [Fact]
@@ -109,13 +121,16 @@ public sealed class DoubleDistributionTests
         sampler.Sample(new SequenceRandomNumberGenerator(0.9)).ShouldBe(1);
     }
 
-    [Fact]
-    public void WeightedIndexSampler_ScalesLargeFiniteWeightsWithoutOverflow()
+    // Weights whose sum overflows or is subnormal are compared relative to the largest weight.
+    [Theory]
+    [InlineData(double.MaxValue, double.MaxValue / 2, 0.6, 0.7)]
+    [InlineData(double.Epsilon, 3 * double.Epsilon, 0.2, 0.3)]
+    public void WeightedIndexSampler_ScalesExtremeFiniteWeights(double first, double second, double firstDraw, double secondDraw)
     {
-        var sampler = new WeightedIndexSampler([double.MaxValue, double.MaxValue / 2]);
+        var sampler = new WeightedIndexSampler([first, second]);
 
-        sampler.Sample(new SequenceRandomNumberGenerator(0.2)).ShouldBe(0);
-        sampler.Sample(new SequenceRandomNumberGenerator(0.8)).ShouldBe(1);
+        sampler.Sample(new SequenceRandomNumberGenerator(firstDraw)).ShouldBe(0);
+        sampler.Sample(new SequenceRandomNumberGenerator(secondDraw)).ShouldBe(1);
     }
 
     [Fact]

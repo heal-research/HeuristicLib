@@ -7,10 +7,13 @@ using HEAL.HeuristicLib.SearchSpaces;
 namespace HEAL.HeuristicLib.Algorithms;
 
 /// <remarks>
-/// Says nothing about what a run yields, so <c>RunStreaming</c> and <c>RunToCompletion</c> are not available here. Hold this form
-/// to keep algorithms with different search states in one collection, and
-/// <see cref="IAlgorithm{TCandidate, TSearchState}"/> to run one. Resolving it for a search state checks that it
-/// produces that state.
+/// The algorithm contract has two forms: this one names only the candidate, and
+/// <see cref="IAlgorithm{TCandidate, TSearchState}"/> also names the search state the algorithm returns.
+/// <para>
+/// This form says nothing about what a run yields, so <c>RunStreaming</c> and <c>RunToCompletion</c> are not available
+/// here. Hold it to keep algorithms with different search states in one collection, and the other form to run one.
+/// Resolving it for a search state checks that it produces that state.
+/// </para>
 /// </remarks>
 public interface IAlgorithm<TCandidate> : IConfigurationNode;
 

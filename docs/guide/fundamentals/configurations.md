@@ -20,6 +20,18 @@ Each configuration type exposes its parameters as typed values, such as `Genetic
 
 `GetParameters()` lists every declared parameter of a configuration. Each reports its `Name` and `ValueType` and returns its value for an owner with `GetValue`. Experiments use the same declared parameters when they vary a setting across runs ([Experiments](/guide/execution/experiments)).
 
+## Setting values outside the intended range
+
+Every operator and algorithm setting has an intended range, which its documentation states. A value outside that range is not rejected just for being unusual. Each value falls into one of three tiers:
+
+| Tier     | Values                                                                                          | Behavior                                                                                                                                                   |
+| -------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Intended | The values the operator or algorithm was designed for, such as a mutation rate between 0 and 1. | Runs as documented.                                                                                                                                        |
+| Arguable | Values outside the intended range for which one behavior follows naturally.                     | Runs that behavior. A rate below zero or `NaN` never applies and a rate above one always does. Zero refinement iterations return the candidates unchanged. |
+| Failure  | Values for which no behavior can be determined, because the operation would produce no result.  | Throws before the run draws a random number. `Retry` with fewer than one attempt and a `RepeatingEvaluator` with fewer than one repetition are examples.   |
+
+An experiment or a parameter schedule can therefore move a setting past its usual range without the run failing. A setting's remarks state its arguable values, and where its behavior differs from the literature.
+
 ## Configurations that hold delegates
 
 By convention a configuration is data: it compares by value and can be serialized. A configuration you write may still hold a delegate or another live object, such as a callback into your host application. That has three consequences:

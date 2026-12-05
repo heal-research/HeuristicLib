@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 using DiscreteCrossover = HEAL.HeuristicLib.Encodings.IntegerVectors.DiscreteCrossover;
 using IntegerUniformMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformMutator;
@@ -37,8 +38,9 @@ public class IntegerVectorOperatorTests
     }
 
     [Fact]
-    public void UniformMutator_BroadcastsScalarBounds()
+    public void UniformMutator_ChangesOnePositionByDefaultAndBroadcastsScalarBounds()
     {
+        new IntegerUniformMutator().Positions.ShouldBe(1);
         var result = IntegerUniformMutator.Mutate([1, 2, 3], new SequenceRandomNumberGenerator(0, 0.99), [0], [9], positions: 1);
         result.ShouldBe(new IntegerVector(9, 2, 3));
     }
@@ -83,14 +85,10 @@ public class IntegerVectorOperatorTests
     }
 
     [Fact]
-    public void IntegerSampling_CoversTheEntireIntRange()
+    public void UniformMutator_IncludesTheUpperBoundOfTheFullIntRange()
     {
-        var draws = new SequenceRandomNumberGenerator(0, 0.25, 0.5, 0.75, Math.BitDecrement(1.0));
-        draws.NextInts(5, int.MinValue, int.MaxValue, true)
-            .ShouldBe([int.MinValue, -1073741824, 0, 1073741824, int.MaxValue]);
-        new SequenceRandomNumberGenerator(0.75).NextInt(int.MinValue, int.MaxValue, true).ShouldBe(1073741824);
-        IntegerUniformMutator.Mutate([0], new SequenceRandomNumberGenerator(0.75), [int.MinValue], [int.MaxValue], positions: 1)
-            .ShouldBe(new IntegerVector(1073741824));
+        IntegerUniformMutator.Mutate([0], new SequenceRandomNumberGenerator(Boundaries.JustBelowOne), [int.MinValue], [int.MaxValue], positions: 1)
+            .ShouldBe(new IntegerVector(int.MaxValue));
     }
 
     [Fact]
@@ -107,6 +105,51 @@ public class IntegerVectorOperatorTests
         RoundedHeuristicCrossover.Cross(new SequenceRandomNumberGenerator(0.5), minimum, maximum, minimum, maximum)
             .ShouldBe(minimum);
         RoundedUniformArithmeticCrossover.Cross(new SequenceRandomNumberGenerator(), maximum, maximum, minimum, maximum, 0.5, 1.0).ShouldBe(maximum);
+    }
+
+    // One row per factor class forwarded to the blend interval of parents 2 and 6 within [-10, 20].
+    [Theory]
+    [InlineData(2, 6, double.NaN, double.NaN, 2)]
+    [InlineData(2, 6, -0.75, -0.75, 3)]
+    [InlineData(2, 6, double.PositiveInfinity, 0.0, -10)]
+    public void RoundedBlendAlphaBeta_SamplesTheBlendIntervalForEveryFactor(int better, int worse, double alpha, double beta, int expected)
+    {
+        RoundedBlendAlphaBetaCrossover.Cross(new SequenceRandomNumberGenerator(0), [better], [worse], [-10], [20], alpha, beta)
+            .ShouldBe(new IntegerVector(expected));
+    }
+
+    // Parents 2 and 3 narrowed to [2.2, 2.6] hold no integer, so the midpoint 2.4 rounds without drawing.
+    [Fact]
+    public void RoundedBlendAlphaBeta_RoundsTheMidpointWithoutDrawingWhenNoIntegerFits()
+    {
+        RoundedBlendAlphaBetaCrossover.Cross(new SequenceRandomNumberGenerator(), [2], [3], [-10], [20], -0.2, -0.4)
+            .ShouldBe(new IntegerVector(2));
+    }
+
+    [Fact]
+    public void RoundedBlendAlpha_ExtendsBothSidesToTheBoundsForAnInfiniteAlpha()
+    {
+        // The interval [-10, 20] holds 31 integers; the draw 0.5 takes the sixteenth.
+        RoundedBlendAlphaCrossover.Cross(new SequenceRandomNumberGenerator(0.5), [[2], [6]], [-10], [20], double.PositiveInfinity)
+            .ShouldBe(new IntegerVector(5));
+    }
+
+    // Forwarding rows for NaN and an infinite weight. The WeightedAverage table owns the classes.
+    [Theory]
+    [InlineData(double.NaN, 0, 10)]
+    [InlineData(double.PositiveInfinity, -100, 100)]
+    public void RoundedUniformArithmetic_ForwardsUnusualWeights(double alpha, int first, int second)
+    {
+        RoundedUniformArithmeticCrossover.Cross(new SequenceRandomNumberGenerator(), [0, 10], [10, 0], [-100], [100], alpha, 1.0)
+            .ShouldBe(new IntegerVector(first, second));
+    }
+
+    [Fact]
+    public void RoundedBlendAlpha_BroadcastsScalarBounds()
+    {
+        // Without extension each coordinate samples between its parents; the lowest draw takes the lower parent.
+        RoundedBlendAlphaCrossover.Cross(new SequenceRandomNumberGenerator(0, 0), [[0, 7], [2, 9]], [-10], [10], 0)
+            .ShouldBe(new IntegerVector(0, 7));
     }
 
     [Fact]
@@ -126,8 +169,6 @@ public class IntegerVectorOperatorTests
     public void Mutators_SelectPositionsWithinCoordinateBoundsAndLeaveParentsUnchanged()
     {
         IntegerVector parent = [2, 12];
-        IntegerUniformMutator.Mutate(parent, new SequenceRandomNumberGenerator(), [0, 10], [4, 14], 0.0)
-            .ShouldBe(new IntegerVector(2, 12));
         IntegerUniformMutator.Mutate(parent, new SequenceRandomNumberGenerator(0, 0.99), [0, 10], [4, 14], 1.0)
             .ShouldBe(new IntegerVector(0, 14));
         RoundedNormalMutator.Mutate(parent, new SequenceRandomNumberGenerator(0.75, 0.5, 0.75, 0.5), [0, 10], [4, 14], [0, 0], positions: 1.0)
@@ -137,43 +178,12 @@ public class IntegerVectorOperatorTests
         parent.ShouldBe(new IntegerVector(2, 12));
     }
 
-    [Theory]
-    [InlineData("Alpha")]
-    [InlineData("AlphaBeta")]
-    [InlineData("Heuristic")]
-    [InlineData("Local")]
-    [InlineData("Arithmetic")]
-    public void RoundedCrossovers_PreserveCoordinateBoundsAcrossSeeds(string name)
-    {
-        IntegerVector first = [-3, 5, 20];
-        IntegerVector second = [-1, 8, 20];
-        IntegerVector minimum = [-3, 5, 20];
-        IntegerVector maximum = [-1, 8, 20];
-        var space = new IntegerVectorSearchSpace(3, minimum, maximum);
-        for (var seed = 0; seed < 100; seed++)
-            space.Contains(Cross(name, RandomNumberGenerator.Create(seed), first, second, minimum, maximum)).ShouldBeTrue();
-        first.ShouldBe(new IntegerVector(-3, 5, 20));
-        second.ShouldBe(new IntegerVector(-1, 8, 20));
-    }
-
     [Fact]
     public void Mutators_RejectReversedBoundsBeforeRandomness()
     {
         var random = new SequenceRandomNumberGenerator();
         Should.Throw<ArgumentException>(() => IntegerUniformMutator.Mutate([0, 0], random, [-1, 1], [1, -1], positions: 1));
-        Should.Throw<ArgumentException>(() => IntegerUniformMutator.Mutate([0, 0], random, [-1, 1], [1, -1], 0));
         Should.Throw<ArgumentException>(() => RoundedNormalMutator.Mutate([0, 0], random, [-1, 1], [1, -1], [1], positions: 1));
-        Should.Throw<ArgumentException>(() => RoundedNormalMutator.Mutate([0, 0], random, [-1, 1], [1, -1], [1], positions: 1.0));
-        Should.Throw<ArgumentException>(() => IntegerUniformMutator.Mutate([], random, [1], [-1], positions: 1));
-        Should.Throw<ArgumentException>(() => RoundedNormalMutator.Mutate([], random, [1], [-1], [1], positions: 1.0));
-    }
-
-    [Fact]
-    public void UniformMutator_CountAboveTheLengthChangesEveryPosition()
-    {
-        new IntegerUniformMutator().Positions.ShouldBe(1);
-        IntegerUniformMutator.Mutate([1, 2], new SequenceRandomNumberGenerator(0, 0.99), [0], [9], positions: 5)
-            .ShouldBe(new IntegerVector(0, 9));
     }
 
     [Fact]

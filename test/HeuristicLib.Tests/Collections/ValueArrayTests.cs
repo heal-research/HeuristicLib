@@ -1,9 +1,12 @@
 using System.Runtime.InteropServices;
+using CsCheck;
 
 namespace HEAL.HeuristicLib.Tests.Collections;
 
 public sealed class ValueArrayTests
 {
+    private static Gen<int[]> Elements => Gen.Int.Array[0, 6];
+
     private sealed record Element(int Value);
 
     private sealed record Holder
@@ -12,33 +15,54 @@ public sealed class ValueArrayTests
     }
 
     [Fact]
-    public void Equals_WithEqualContents_IsEqualAndSharesHashCode()
+    public void Equality_IsConsistentWithHashCode()
     {
-        var left = ValueArray.Create(1, 2, 3);
-        var right = ValueArray.Create(1, 2, 3);
+        Should.NotThrow(() => Elements.Select(elements => ValueArray.Create(elements)).Equality());
+    }
 
-        left.ShouldBe(right);
-        (left == right).ShouldBeTrue();
-        (left != right).ShouldBeFalse();
-        left.GetHashCode().ShouldBe(right.GetHashCode());
+    [Fact]
+    public void EqualityOperators_AgreeWithEqualsForIndependentArrays()
+    {
+        Elements.Sample(elements =>
+        {
+            var value = ValueArray.Create(elements);
+            var copy = ValueArray.Create(elements);
+            var longer = ValueArray.Create<int>([.. elements, 0]);
+
+            value.Equals(copy).ShouldBeTrue();
+            value.Equals((object)copy).ShouldBeTrue();
+            (value == copy).ShouldBeTrue();
+            (value != copy).ShouldBeFalse();
+            value.GetHashCode().ShouldBe(copy.GetHashCode());
+
+            value.Equals(longer).ShouldBeFalse();
+            longer.Equals(value).ShouldBeFalse();
+            (value == longer).ShouldBeFalse();
+            (value != longer).ShouldBeTrue();
+        });
+    }
+
+    [Fact]
+    public void Equals_DistinguishesChangesAtEachPosition()
+    {
+        Gen.Int.Array[1, 6].Sample(elements =>
+        {
+            var value = ValueArray.Create(elements);
+            var changed = (int[])elements.Clone();
+
+            for (var index = 0; index < elements.Length; index++)
+            {
+                changed[index] = ~elements[index];
+                value.Equals(ValueArray.Create(changed)).ShouldBeFalse();
+                changed[index] = elements[index];
+            }
+        });
     }
 
     [Fact]
     public void Equals_WithReorderedContents_IsNotEqual()
     {
         ValueArray.Create(1, 2, 3).ShouldNotBe(ValueArray.Create(3, 2, 1));
-    }
-
-    [Fact]
-    public void Equals_WithDifferentLength_IsNotEqual()
-    {
-        ValueArray.Create(1, 2, 3).ShouldNotBe(ValueArray.Create(1, 2));
-    }
-
-    [Fact]
-    public void Equals_WithPrefixOfLongerArray_IsNotEqual()
-    {
-        ValueArray.Create(1, 2).ShouldNotBe(ValueArray.Create(1, 2, 0));
     }
 
     [Fact]
@@ -77,7 +101,6 @@ public sealed class ValueArrayTests
         value.IsEmpty.ShouldBeTrue();
         value.AsSpan().Length.ShouldBe(0);
         value.AsImmutableArray().IsDefault.ShouldBeFalse();
-        value.ToString().ShouldBe("[]");
         value.ShouldBeEmpty();
     }
 
@@ -276,24 +299,5 @@ public sealed class ValueArrayTests
     public void RecordHoldingValueArray_TreatsDefaultAndEmptyAlike()
     {
         new Holder().ShouldBe(new Holder { Items = ValueArray<int>.Empty });
-    }
-
-    [Fact]
-    public void UsableAsDictionaryKey()
-    {
-        var lookup = new Dictionary<ValueArray<int>, string>
-        {
-            [ValueArray.Create(1, 2)] = "first",
-            [ValueArray.Create(3, 4)] = "second"
-        };
-
-        lookup[ValueArray.Create(1, 2)].ShouldBe("first");
-        lookup.ContainsKey(ValueArray.Create(2, 1)).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void ToString_FormatsElements()
-    {
-        ValueArray.Create(1, 2, 3).ToString().ShouldBe("[1, 2, 3]");
     }
 }

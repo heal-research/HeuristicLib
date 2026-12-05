@@ -9,9 +9,12 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 
 /// <summary>
 /// Samples the parental interval expanded by Alpha at both ends, then clamps to the search space bounds.
-/// Alpha must be finite and nonnegative.
 /// </summary>
 /// <remarks>
+/// A negative Alpha narrows the interval, and an inverted interval is sampled between its swapped ends. Positive
+/// infinity, or an extension that overflows, cuts the ends at the bounds; negative infinity flips them to the opposite
+/// bounds. <c>NaN</c> adds no extension, and equal parent values never extend.
+/// <para/>
 /// Described as BLX-α by Eshelman and Schaffer (1993), Real-Coded Genetic Algorithms and Interval-Schemata, Foundations
 /// of Genetic Algorithms 2.
 /// </remarks>
@@ -33,14 +36,6 @@ public record BlendAlphaCrossover : SingleCandidateCrossover<RealVector, Bounded
         RealVectorLength or RealVectorBounds => true,
         _ => null
     };
-
-    protected override ICrossoverExecutor<RealVector> CreateExecutor<TRunSearchState>(
-        ResolutionScope<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, TRunSearchState> scope)
-    {
-        if (!double.IsFinite(Alpha) || Alpha < 0)
-            throw new InvalidOperationException("Alpha must be finite and nonnegative.");
-        return base.CreateExecutor(scope);
-    }
 
     public override RealVector CrossParents(Parents<RealVector> parents, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) =>
         Cross(parents.Parent1, parents.Parent2, random, searchSpace, Alpha);

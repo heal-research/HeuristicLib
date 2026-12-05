@@ -101,7 +101,7 @@ var mutant = UniformMutator.Mutate(child, random, space, positions: 1);
 
 `UniformArithmeticCrossover` computes the fixed weighted average `Alpha * Parent1 + (1 - Alpha) * Parent2` at its `Positions`, every position by default, and copies `Parent1` elsewhere. It is different from the sampled `BlendAlphaBetaCrossover`. `RandomConvexCrossover` draws one convex weight shared by all coordinates, while `LocalCrossover` draws a new weight for each coordinate.
 
-Blend and heuristic crossover take a bounded search space and clamp their results. Parents and bounds must be finite and parents must lie within bounds. The expanded blend intervals and heuristic parental differences must also be representable as finite doubles. Operators assume candidates satisfy the search space and declared input contracts. Direct calls with invalid candidates have no validation guarantee. Independent bounds parameters and expanded intervals are validated before drawing randomness. Invalid configuration settings fail when the operator executor is built.
+Blend and heuristic crossover take a bounded search space and clamp their results. Parents and bounds must be finite and parents must lie within bounds. Heuristic parental differences must also be representable as finite doubles. Blend factors outside their usual range still apply: a negative factor narrows the interval, an infinite factor or an overflowing extension reaches the bound, and `NaN` adds no extension. Operators assume candidates satisfy the search space and declared input contracts. Direct calls with invalid candidates have no validation guarantee. Independent bounds parameters are validated before drawing randomness.
 
 `GaussianMutator` adds normal noise with standard deviation `MutationStrength` to its `Positions`, then clamps to bounds. `PolynomialMutator` applies bounded polynomial mutation with distribution index `Eta`, whose distribution accounts for the distance to the bounds. Without a `Positions` setting it changes each position with probability `min(0.5, 1 / length)`.
 
@@ -121,7 +121,7 @@ var changed = NonUniformMutator.Mutate(
     currentIteration: 50, maximumIterations: 100, positions: 1, iterationDependency: 2);
 ```
 
-The schedule uses fractional progress. At the final iteration mutation stops even when `IterationDependency` is zero. Bounds must be finite and ordered and input candidates must belong to the search space.
+The schedule uses fractional progress. At the final iteration mutation stops even when `IterationDependency` is zero, and a `MaximumIterations` of zero or less starts with the schedule complete. Bounds must be finite and ordered and input candidates must belong to the search space.
 
 ### Parent order
 

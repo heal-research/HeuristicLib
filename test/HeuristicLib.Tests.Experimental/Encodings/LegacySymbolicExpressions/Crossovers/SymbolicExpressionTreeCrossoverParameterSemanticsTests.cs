@@ -4,6 +4,7 @@ namespace HEAL.HeuristicLib.Tests.Operators.Crossovers;
 
 public sealed class SymbolicExpressionTreeCrossoverParameterSemanticsTests
 {
+    // Out-of-range probabilities: NaN and values below zero never choose an internal point, values above one always do.
     [Theory]
     [InlineData(-0.1, false)]
     [InlineData(double.NegativeInfinity, false)]

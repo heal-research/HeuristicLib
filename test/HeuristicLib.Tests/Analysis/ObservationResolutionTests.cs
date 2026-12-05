@@ -127,6 +127,28 @@ public class ObservationResolutionTests
     }
 
     [Fact]
+    public void EvaluatorObservation_RecordsOnlySuccessfulCalls()
+    {
+        var events = new List<string>();
+        var failure = new InvalidOperationException("Evaluation failed.");
+        IReadOnlyList<ObjectiveVector>? objectiveVectors = null;
+        IOperator<Evaluation, int> source = new RecordingEvaluator(events.Add, () => objectiveVectors ?? throw failure);
+        var observed = source.Substitute(source.Invocations.Observing(_ => events.Add("observed")));
+        var problem = CreateProblem();
+        var executor = ResolutionScope.Create()
+            .Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(observed, problem);
+        var random = RandomNumberGenerator.Create(1);
+        IReadOnlyList<int> candidates = [3];
+
+        Should.Throw<InvalidOperationException>(() => executor.Evaluate(candidates, random)).ShouldBeSameAs(failure);
+        events.ShouldBe(["operation"]);
+
+        objectiveVectors = [new(3.0)];
+        executor.Evaluate(candidates, random).ShouldBeSameAs(objectiveVectors);
+        events.ShouldBe(["operation", "operation", "observed"]);
+    }
+
+    [Fact]
     public void InterceptorObservation_PreservesSourceAndStates()
     {
         var events = new List<string>();

@@ -15,6 +15,7 @@ namespace HEAL.HeuristicLib.Tests.Docs.Reference;
 /// </remarks>
 public sealed partial class ReferenceCatalogDocumentationSpecs
 {
+    // Enumerate the compiled exports so additions appear in the catalog check automatically.
     private static readonly Assembly Core = typeof(IOperator).Assembly;
 
     [Fact]

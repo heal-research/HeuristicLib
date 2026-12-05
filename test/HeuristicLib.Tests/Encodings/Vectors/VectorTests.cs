@@ -8,63 +8,74 @@ namespace HEAL.HeuristicLib.Tests.Genotypes.Vectors;
 
 public sealed class VectorTests
 {
-    [Fact]
-    public void AreBroadcastableTo_AcceptsMixedVectorTypes()
-    {
-        IntegerVector minimum = 0;
-        IntegerVector maximum = IntegerVector.Create(10, 10, 10);
-        RealVector sigma = RealVector.Create(1, 2, 3);
 
-        Vector.AreBroadcastableTo(3, minimum, maximum, sigma).ShouldBeTrue();
-        Vector.AreBroadcastableTo(2, minimum, maximum, sigma).ShouldBeFalse();
+    // Lengths: 0 is empty, 1 is the broadcast scalar, 2 and 3 are distinct non-scalar lengths.
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(0, 1, 0)]
+    [InlineData(1, 0, 0)]
+    [InlineData(1, 1, 1)]
+    [InlineData(1, 3, 3)]
+    [InlineData(3, 1, 3)]
+    [InlineData(3, 3, 3)]
+    [InlineData(2, 3, null)]
+    [InlineData(0, 2, null)]
+    public void PairBroadcasting_FollowsTheScalarRule(int leftLength, int rightLength, int? expectedLength)
+    {
+        var left = OfLength(leftLength);
+        var right = OfLength(rightLength);
+
+        Vector.AreBroadcastable(left, right).ShouldBe(expectedLength is not null);
+        if (expectedLength is int length)
+            Vector.BroadcastLength(left, right).ShouldBe(length);
+        else
+            Should.Throw<ArgumentException>(() => Vector.BroadcastLength(left, right)).Message.ShouldContain("broadcastable");
     }
 
-    [Fact]
-    public void AreBroadcastableTo_RejectsNegativeTargetLength()
+    [Theory]
+    [InlineData(new[] { 3 }, 3)]
+    [InlineData(new[] { 1, 1 }, 1)]
+    [InlineData(new[] { 1, 0 }, 0)]
+    [InlineData(new[] { 0, 1 }, 0)]
+    [InlineData(new[] { 1, 3, 1, 3 }, 3)]
+    [InlineData(new[] { 2, 3 }, null)]
+    [InlineData(new[] { 1, 2, 3 }, null)]
+    public void ManyVectorBroadcasting_FollowsTheScalarRule(int[] lengths, int? expectedLength)
     {
-        Vector.AreBroadcastableTo(-1, (IntegerVector)1).ShouldBeFalse();
+        var first = OfLength(lengths[0]);
+        Vector[] others = [.. lengths.Skip(1).Select(OfLength)];
+
+        Vector.TryGetBroadcastLength(first, others, out var length).ShouldBe(expectedLength is not null);
+        length.ShouldBe(expectedLength ?? 0);
+        Vector.AreBroadcastable(first, others).ShouldBe(expectedLength is not null);
+        if (expectedLength is not null)
+            Vector.BroadcastLength(first, others).ShouldBe(length);
+        else
+            Should.Throw<ArgumentException>(() => Vector.BroadcastLength(first, others)).Message.ShouldContain("broadcastable");
     }
 
-    [Fact]
-    public void TryGetBroadcastLength_ComputesMixedVectorLength()
+    [Theory]
+    [InlineData(3, new[] { 1, 3, 3 }, true)]
+    [InlineData(2, new[] { 1, 3 }, false)]
+    [InlineData(1, new[] { 1 }, true)]
+    [InlineData(1, new[] { 2 }, false)]
+    [InlineData(0, new int[0], true)]
+    [InlineData(0, new[] { 0, 1 }, true)]
+    [InlineData(-1, new int[0], false)]
+    public void BroadcastingToALength_AcceptsScalarsAndThatLength(int length, int[] lengths, bool expected)
     {
-        IntegerVector scalar = 1;
-        RealVector vector = RealVector.Create(1, 2, 3);
-        BoolVector mask = BoolVector.Create(true, false, true);
+        Vector[] vectors = [.. lengths.Select(OfLength)];
 
-        Vector.TryGetBroadcastLength(scalar, [vector, mask], out var length).ShouldBeTrue();
-        length.ShouldBe(3);
+        Vector.AreBroadcastableTo(length, vectors).ShouldBe(expected);
     }
 
-    [Fact]
-    public void TryGetBroadcastLength_ReturnsZero_WhenVectorsAreNotBroadcastable()
-    {
-        IntegerVector vector = IntegerVector.Create(1, 2);
-        RealVector incompatible = RealVector.Create(1, 2, 3);
-
-        Vector.TryGetBroadcastLength(vector, [incompatible], out var length).ShouldBeFalse();
-        length.ShouldBe(0);
-    }
+    private static IntegerVector OfLength(int length) => IntegerVector.Create(Enumerable.Range(0, length));
 
     [Fact]
     public void All_IsAvailableForEveryElementType()
     {
         IntegerVector.Create(1, 2, 3).All(static value => value > 0).ShouldBeTrue();
         BoolVector.Create(true, false).All(static value => value).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void DirectEnumeration_ReturnsAllElements()
-    {
-        var vector = IntegerVector.Create(1, 2, 3);
-        var elements = new List<int>();
-
-        foreach (var element in vector)
-        {
-            elements.Add(element);
-        }
-
-        elements.ShouldBe([1, 2, 3]);
     }
 
     [Fact]

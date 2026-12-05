@@ -23,15 +23,6 @@ public class InsertionMutatorTests
         InsertionMutator.Mutate(parent, new SequenceRandomNumberGenerator(0.5, 0.5)).ShouldBeSameAs(parent);
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    public void Mutate_ShortCandidatesDoNotDrawRandomness(int length)
-    {
-        var parent = Permutation.Range(length);
-        InsertionMutator.Mutate(parent, new SequenceRandomNumberGenerator()).ShouldBeSameAs(parent);
-    }
-
     [Fact]
     public void Mutate_AllIndexPairsPreservePermutation()
     {

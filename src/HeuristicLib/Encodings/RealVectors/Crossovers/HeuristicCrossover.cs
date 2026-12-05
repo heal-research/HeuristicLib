@@ -31,7 +31,7 @@ public record HeuristicCrossover : SingleCandidateCrossover<RealVector, BoundedR
 
     public static RealVector Cross(RealVector betterParent, RealVector worseParent, IRandomNumberGenerator random, RealVector minimum, RealVector maximum)
     {
-        RealVectorOperatorValidation.FiniteBounds(betterParent.Count, minimum, maximum);
+        BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(betterParent.Count, minimum, maximum);
         var differences = new double[betterParent.Count];
         for (var i = 0; i < differences.Length; i++)
         {

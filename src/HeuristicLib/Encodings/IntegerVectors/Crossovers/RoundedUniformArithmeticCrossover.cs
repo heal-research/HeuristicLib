@@ -30,6 +30,10 @@ public record RoundedUniformArithmeticCrossover : SingleCandidateCrossover<Integ
     /// Weight of the first parent. The second parent receives the complementary weight.
     /// A value outside <c>[0, 1]</c> extrapolates beyond the parents.
     /// </summary>
+    /// <remarks>
+    /// <c>NaN</c> keeps the first parent's value, and equal parents keep their value at any weight. Positive infinity
+    /// extrapolates beyond the first parent and negative infinity beyond the second, up to the bound on that side.
+    /// </remarks>
     public double Alpha { get; init; } = 0.5;
 
     /// <summary>
@@ -62,11 +66,11 @@ public record RoundedUniformArithmeticCrossover : SingleCandidateCrossover<Integ
     {
         if (parent1.Count != parent2.Count)
             throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
-        IntegerVectorOperatorValidation.Bounds(parent1.Count, minimum, maximum);
+        IntegerVectorSearchSpace.ThrowIfInvalidBounds(parent1.Count, minimum, maximum);
         var result = parent1.ToArray();
         foreach (var index in random.NextPositions(positions, result.Length))
         {
-            var value = alpha * parent1[index] + (1 - alpha) * parent2[index];
+            var value = UniformArithmeticCrossover.WeightedAverage(parent1[index], parent2[index], alpha);
             result[index] = RealVector.RoundToIntegerAt(value, minimum, maximum, index);
         }
 

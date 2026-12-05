@@ -1,91 +1,75 @@
+using HEAL.HeuristicLib.Tests.TestSupport.Random;
+
 namespace HEAL.HeuristicLib.Tests.Operators.Creators.SymbolicExpressionCreators;
 
 public sealed class RampedHalfAndHalfTreeCreatorTests
 {
-    [Fact]
-    public void Create_PairsFullAndGrowTreesAcrossFeasibleDepths()
+    // A full tree starts each pair, including an unpaired final candidate. A null maximum uses the feasible depth.
+    [Theory]
+    [InlineData(15, 4, null, null, 6, new[] { 2, 3, 4 })]
+    [InlineData(15, 4, null, null, 12, new[] { 2, 3, 4, 2, 3, 4 })]
+    [InlineData(31, 5, 3, 4, 4, new[] { 3, 4 })]
+    [InlineData(15, 6, null, null, 5, new[] { 2, 3, 4 })]
+    [InlineData(15, 4, 1, 1, 3, new[] { 1, 1 })]
+    [InlineData(15, 4, null, null, 0, new int[] { })]
+    public void Create_PairsFullAndGrowAtEachDepthInTheRamp(
+        int lengthLimit, int depthLimit, int? minimumDepth, int? maximumDepth, int count, int[] pairDepths)
     {
-        var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 15,
-            maximumDepth: 4,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
-        var creator = new RampedHalfAndHalfTreeCreator();
+        var space = new ExpressionTreeSearchSpace(lengthLimit, depthLimit, [Symbols.Addition], ["x0"], constants: []);
+        var creator = new RampedHalfAndHalfTreeCreator { MaximumDepth = maximumDepth };
+        if (minimumDepth is int minimum)
+            creator = creator with { MinimumDepth = minimum };
 
-        var expressions = creator.Create(6, RandomNumberGenerator.Create(123), searchSpace);
+        var expressions = creator.Create(count, RandomNumberGenerator.Create(123), space);
 
-        expressions.Count.ShouldBe(6);
-        expressions[0].Depth.ShouldBe(2);
-        expressions[0].Length.ShouldBe(3);
-        expressions[1].Depth.ShouldBeLessThanOrEqualTo(2);
-        expressions[2].Depth.ShouldBe(3);
-        expressions[2].Length.ShouldBe(7);
-        expressions[3].Depth.ShouldBeLessThanOrEqualTo(3);
-        expressions[4].Depth.ShouldBe(4);
-        expressions[4].Length.ShouldBe(15);
-        expressions[5].Depth.ShouldBeLessThanOrEqualTo(4);
-        expressions.All(searchSpace.Contains).ShouldBeTrue();
+        expressions.Count.ShouldBe(count);
+        var pairs = expressions.Chunk(2).ToArray();
+        pairs.Select(pair => pair[0].Depth).ShouldBe(pairDepths);
+        pairs.Select(pair => pair[0].Length).ShouldBe(pairDepths.Select(depth => (1 << depth) - 1));
+        for (var i = 0; i < count / 2; i++)
+            pairs[i][1].Depth.ShouldBeLessThanOrEqualTo(pairDepths[i]);
+        expressions.ShouldAllBe(expression => space.Contains(expression));
     }
 
     [Fact]
-    public void Create_RepeatsTheRampForLargerPopulations()
+    public void Create_UsesGrowForTheSecondTreeOfAPair()
     {
-        var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(3, 2, [Symbols.Addition], ["x0"], constants: []);
+        var creator = new RampedHalfAndHalfTreeCreator { MinimumDepth = 2, MaximumDepth = 2 };
+        var random = new SequenceRandomNumberGenerator(0.99, 0.99, 0.99, 0.99, 0.99, 0.99);
 
-        var expressions = new RampedHalfAndHalfTreeCreator().Create(
-            12,
-            RandomNumberGenerator.Create(123),
-            searchSpace);
+        var expressions = creator.Create(2, random, space);
 
-        expressions[6].Depth.ShouldBe(2);
-        expressions[8].Depth.ShouldBe(3);
-        expressions[10].Depth.ShouldBe(4);
-        expressions.All(searchSpace.Contains).ShouldBeTrue();
+        expressions.Select(tree => tree.Length).ShouldBe([3, 1]);
     }
 
-    [Fact]
-    public void Create_UsesTheConfiguredDepthRange()
+    [Theory]
+    [InlineData(15, 3)]
+    [InlineData(7, 5)]
+    public void Create_RejectsAnInfeasibleRampEvenWhenOnlyTheFirstDepthIsNeeded(int lengthLimit, int depthLimit)
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 31,
-            maximumDepth: 5,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
-        var creator = new RampedHalfAndHalfTreeCreator { MinimumDepth = 3, MaximumDepth = 4 };
-
-        var expressions = creator.Create(4, RandomNumberGenerator.Create(123), searchSpace);
-
-        expressions[0].Depth.ShouldBe(3);
-        expressions[1].Depth.ShouldBeLessThanOrEqualTo(3);
-        expressions[2].Depth.ShouldBe(4);
-        expressions[3].Depth.ShouldBeLessThanOrEqualTo(4);
-        expressions.All(expression => expression.Depth <= 4).ShouldBeTrue();
-        expressions.All(searchSpace.Contains).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Create_RejectsMaximumDepthBeyondTheSearchSpaceLimits()
-    {
-        var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 7,
-            maximumDepth: 3,
+            maximumLength: lengthLimit,
+            maximumDepth: depthLimit,
             operations: [Symbols.Addition],
             variables: ["x0"],
             constants: []);
         var creator = new RampedHalfAndHalfTreeCreator { MinimumDepth = 2, MaximumDepth = 4 };
 
-        Should.Throw<ArgumentException>(() =>
-            creator.Create(5, RandomNumberGenerator.Create(123), searchSpace));
+        var error = Should.Throw<ArgumentOutOfRangeException>(() =>
+            creator.Create(1, RandomNumberGenerator.Create(123), searchSpace));
+
+        error.ParamName.ShouldBe("maximumDepth");
     }
 
-    [Fact]
-    public void Create_RejectsMinimumDepthBeyondTheDefaultMaximum()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Create_RejectsAnExplicitMinimumBeyondTheDefaultMaximum(int depthLimit)
     {
         var searchSpace = new ExpressionTreeSearchSpace(
             maximumLength: 3,
-            maximumDepth: 2,
+            maximumDepth: depthLimit,
             operations: [Symbols.Addition],
             variables: ["x0"],
             constants: []);
@@ -95,16 +79,34 @@ public sealed class RampedHalfAndHalfTreeCreatorTests
             creator.Create(1, RandomNumberGenerator.Create(123), searchSpace));
     }
 
+    // Invalid ranges: a minimum at most zero, a maximum at most zero, and a maximum below the minimum.
     [Theory]
-    [InlineData(0, null)]
-    [InlineData(2, 1)]
-    public void Create_RejectsInvalidDepthRange(int minimumDepth, int? maximumDepth)
+    [InlineData(-1, null, "minimum depth must be positive")]
+    [InlineData(0, null, "minimum depth must be positive")]
+    [InlineData(1, -1, "maximum depth must be positive")]
+    [InlineData(1, 0, "maximum depth must be positive")]
+    [InlineData(2, 1, "maximum depth must be greater than or equal to the minimum depth")]
+    public void Create_IdentifiesWhyADepthRangeIsInvalid(int minimumDepth, int? maximumDepth, string reason)
     {
         var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"], constants: []);
         var creator = new RampedHalfAndHalfTreeCreator { MinimumDepth = minimumDepth, MaximumDepth = maximumDepth };
 
-        Should.Throw<InvalidOperationException>(() =>
+        var error = Should.Throw<InvalidOperationException>(() =>
             creator.Create(1, RandomNumberGenerator.Create(123), searchSpace));
+
+        error.Message.ShouldContain(reason);
+    }
+
+    [Fact]
+    public void Create_RejectsANegativeCandidateCount()
+    {
+        var space = new ExpressionTreeSearchSpace(3, 2, [Symbols.Addition], ["x0"], constants: []);
+        var creator = new RampedHalfAndHalfTreeCreator();
+
+        var error = Should.Throw<ArgumentOutOfRangeException>(() =>
+            creator.Create(-1, RandomNumberGenerator.Create(123), space));
+
+        error.ParamName.ShouldBe("count");
     }
 
     [Fact]

@@ -14,6 +14,8 @@ namespace HEAL.HeuristicLib.Operators;
 public record TournamentSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {
+    /// <summary>The number of uniformly drawn participants of each tournament; the best one is selected.</summary>
+    /// <remarks>Sizes below one act as one, a uniform random pick.</remarks>
     public int TournamentSize { get; init; }
 
     public static Parameter<TournamentSelector<TCandidate>, int> TournamentSizeParameter { get; } =
@@ -39,13 +41,23 @@ public static class TournamentSelector
 
     public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Select<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random, int tournamentSize)
     {
-        return Enumerable
-            .Range(0, count)
-            .Select(_ => random
-                .NextInts(tournamentSize, population.Count)
-                .Select(i1 => population[i1])
-                .MinBy(participant => participant.ObjectiveVector, objective.TotalOrderComparer)!
-            )
-            .ToArray();
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+
+        // Participants are drawn one at a time, so even the largest tournament needs no participant buffer.
+        var selected = new EvaluatedCandidate<TCandidate>[count];
+        for (var i = 0; i < count; i++)
+        {
+            var best = population[random.NextInt(population.Count)];
+            for (var participant = 1; participant < tournamentSize; participant++)
+            {
+                var challenger = population[random.NextInt(population.Count)];
+                if (objective.TotalOrderComparer.Compare(challenger.ObjectiveVector, best.ObjectiveVector) < 0)
+                    best = challenger;
+            }
+
+            selected[i] = best;
+        }
+
+        return selected;
     }
 }

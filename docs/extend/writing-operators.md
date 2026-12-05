@@ -31,7 +31,7 @@ When no role fits, [define a new operation](/extend/defining-operations).
 
 Every role has both paths. The stateless bases derive from the unprefixed role base. An explicit executor derives from the unprefixed base directly.
 
-Some roles add a single-candidate base for operations that treat each item of a batch independently: `SingleCandidateMutator<...>`, `SingleCandidateCrossover<...>`, `SingleCandidateCreator<...>`, `SingleCandidateRefiner<...>` and `SingleCandidateEvaluator<...>`. Implement the method for one item, such as `MutateCandidate` or `CrossParents`. The inherited batch operation handles batching and forks a random number generator per item. Set `Concurrency` to run the items concurrently. Each generator is forked from the item's batch position, so the result does not depend on the setting.
+Some roles add a single-candidate base for operations that treat each item of a batch independently: `SingleCandidateMutator<...>`, `SingleCandidateCrossover<...>`, `SingleCandidateCreator<...>`, `SingleCandidateRefiner<...>` and `SingleCandidateEvaluator<...>`. Implement the method for one item, such as `MutateCandidate` or `CrossParents`. The inherited batch operation handles batching and forks a random number generator per item. Set `Concurrency` to run the items concurrently. Each generator is forked from the item's batch position, so the result does not depend on the setting. Only failures surface differently, as in the Task Parallel Library: a sequential batch throws the failing item's exception, while a concurrent batch wraps the item failures in an `AggregateException`.
 
 ## Implement a stateless operator
 
@@ -84,6 +84,8 @@ private sealed record FirstValueEvaluator
     }
 }
 ```
+
+A search space checks its own bounds when it is constructed, so an operation that receives one can use them as they are. If your operator also offers a static method that takes bounds directly, as the library operators do, call `BoundedRealVectorSearchSpace.ThrowIfInvalidBounds` or `IntegerVectorSearchSpace.ThrowIfInvalidBounds` before drawing randomness. To choose between code paths instead of rejecting the bounds, ask `AreValidBounds`, which returns the answer without throwing. Both apply the same rule as the constructors. An operator that samples within real bounds or scales by their width also needs them finite, while a search space may be unbounded. It uses `AreValidFiniteBounds` and `ThrowIfInvalidFiniteBounds`, which add that requirement to the same rule.
 
 ## Choose an arity
 

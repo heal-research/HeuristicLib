@@ -32,21 +32,40 @@ public class NPointCrossoverTests
             .ShouldBe(new BoolVector(true, false, true));
     }
 
-    [Fact]
-    public void Cross_RejectsInvalidInputsBeforeRandomness()
+    // The count is clamped to [0, 3] for parents of length three, and each zero draw cuts at the first remaining
+    // position. Count classes: at most zero copies the first parent without drawing, one and two are the edges of the
+    // interior, and a count at or above the length cuts at every position.
+    [Theory]
+    [InlineData(int.MinValue, 0, new[] { false, false, false })]
+    [InlineData(-1, 0, new[] { false, false, false })]
+    [InlineData(0, 0, new[] { false, false, false })]
+    [InlineData(1, 1, new[] { true, true, true })]
+    [InlineData(2, 2, new[] { true, false, false })]
+    [InlineData(3, 3, new[] { true, false, true })]
+    [InlineData(4, 3, new[] { true, false, true })]
+    [InlineData(int.MaxValue, 3, new[] { true, false, true })]
+    public void Cross_ClampsTheCutCountToTheParentLength(int numberOfPoints, int draws, bool[] expected)
     {
-        var random = new SequenceRandomNumberGenerator();
-        Should.Throw<ArgumentOutOfRangeException>(() => NPointCrossover.Cross([], [], random, 1));
-        Should.Throw<ArgumentOutOfRangeException>(() => NPointCrossover.Cross([true], [false], random, 2));
-        Should.Throw<ArgumentOutOfRangeException>(() => NPointCrossover.Cross([true], [false], random, 0));
+        var random = new SequenceRandomNumberGenerator(new double[draws]);
+
+        NPointCrossover.Cross([false, false, false], [true, true, true], random, numberOfPoints).ShouldBe(new BoolVector(expected));
     }
 
     [Fact]
-    public void Configuration_RejectsNonpositiveCutCountsDuringResolution()
+    public void Cross_EmptyParentsGiveAnEmptyChildWithoutDrawing()
+    {
+        NPointCrossover.Cross([], [], new SequenceRandomNumberGenerator(), 2).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Configuration_ResolvesANonpositiveCutCountAndCopiesTheFirstParent()
     {
         var problem = FuncProblem.Create((BoolVector candidate) => candidate.TrueCount(), new BoolVectorSearchSpace(2), SingleObjective.Minimize);
-        var scope = ResolutionScope.Create().For<BoolVector, BoolVectorSearchSpace, IProblem<BoolVector, BoolVectorSearchSpace>>(problem);
-        Should.Throw<InvalidOperationException>(() => scope.Resolve(new NPointCrossover { NumberOfPoints = 0 }));
+        var executor = ResolutionScope.Create().For<BoolVector, BoolVectorSearchSpace, IProblem<BoolVector, BoolVectorSearchSpace>>(problem)
+            .Resolve(new NPointCrossover { NumberOfPoints = 0 });
+
+        executor.Cross([Parents.From(new BoolVector(false, false), new BoolVector(true, true))], new SequenceRandomNumberGenerator())
+            .ShouldHaveSingleItem().ShouldBe(new BoolVector(false, false));
     }
 
     [Fact]

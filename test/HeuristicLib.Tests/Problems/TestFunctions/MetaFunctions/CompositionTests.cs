@@ -1,6 +1,6 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Tests.Problems.TestFunctions.SingleObjectives;
+using HEAL.HeuristicLib.Tests.TestSupport;
 
 namespace HEAL.HeuristicLib.Tests.Problems.TestFunctions.MetaFunctions;
 
@@ -19,6 +19,6 @@ public class CompositionTests
         inner.EvaluateGradient(x);
 
         (value > 0).ShouldBeTrue();
-        SingleObjectiveTestFunctionHelper.AssertGradientMatchesFiniteDifferences(inner, x);
+        TestFunctionAssertions.AssertGradientMatchesFiniteDifferences(inner, x);
     }
 }

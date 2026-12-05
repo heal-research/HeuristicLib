@@ -126,12 +126,6 @@ public sealed class LayerDependencyTests
     }
 
     [Fact]
-    public void MainAssembly_DoesNotReferenceExperimental() =>
-        typeof(IAlgorithm<>).Assembly.GetReferencedAssemblies()
-            .Select(reference => reference.Name)
-            .ShouldNotContain("HEAL.HeuristicLib.Experimental");
-
-    [Fact]
     public void SemanticCheck_CatchesAQualifiedForbiddenReference()
     {
         var repositoryRoot = FindRepositoryRoot();

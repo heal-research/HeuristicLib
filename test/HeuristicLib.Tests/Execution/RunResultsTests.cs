@@ -70,10 +70,13 @@ public sealed class RunResultsTests
     [Fact]
     public void FailedResultCreationPublishesNothingAndCanRetry()
     {
-        var analyzer = new FailsFirstCreation();
-        var results = ResolutionScope.Create().Results;
+        var failure = new InvalidOperationException("Result creation failed.");
+        var analyzer = new FailsFirstCreation(failure);
+        var scope = ResolutionScope.Create();
+        var results = scope.Results;
 
-        Should.Throw<InvalidOperationException>(() => results.Result(analyzer));
+        Should.Throw<InvalidOperationException>(() => results.Result(analyzer)).ShouldBeSameAs(failure);
+        scope.Resolve(new Counter()).CurrentCount.ShouldBe(0);
         var result = results.Result(analyzer);
 
         analyzer.Attempts.ShouldBe(2);
@@ -325,7 +328,7 @@ public sealed class RunResultsTests
 
     // One side creates a result that reads a counter, while the other builds a configuration that reads that result.
     [Fact]
-    public async Task ReadingAResult_AndBuildingAConfigurationThatReadsIt_DoNotDeadlock()
+    public async Task ConcurrentLookupAndConfigurationConstruction_ReturnTheSameResult()
     {
         using var creating = new ManualResetEventSlim();
         using var building = new ManualResetEventSlim();
@@ -343,7 +346,9 @@ public sealed class RunResultsTests
             return scope.Resolve(new ReadsAResult(definition, building.Set));
         }, TestContext.Current.CancellationToken);
 
-        await Task.WhenAll(read, build).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        var results = await Task.WhenAll(read, build).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        results[1].ShouldBeSameAs(results[0]);
     }
 
     // The configuration decides who owns its result, whatever type a caller holds it by.
@@ -399,8 +404,7 @@ public sealed class RunResultsTests
         public CountAccumulator CreateExecutionNode(ResolutionScope scope)
         {
             Building();
-            scope.Results.Result(Definition);
-            return new CountAccumulator();
+            return scope.Results.Result(Definition);
         }
     }
 
@@ -417,7 +421,7 @@ public sealed class RunResultsTests
         }
     }
 
-    private sealed class FailsFirstCreation : Analyzer<CountAccumulator>
+    private sealed class FailsFirstCreation(InvalidOperationException failure) : Analyzer<CountAccumulator>
     {
         protected override IReadOnlyList<ISubstitution> CreateSubstitutions() => [];
 
@@ -427,7 +431,7 @@ public sealed class RunResultsTests
         {
             Attempts++;
             if (Attempts == 1)
-                throw new InvalidOperationException("result creation");
+                throw failure;
             return new CountAccumulator();
         }
     }

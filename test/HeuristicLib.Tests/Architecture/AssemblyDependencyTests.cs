@@ -7,6 +7,7 @@ public sealed class AssemblyDependencyTests
     [Fact]
     public void Main_DoesNotReferenceExperimental()
     {
+        // Assembly references are a property of the compiled assembly, so read them from its metadata.
         typeof(Algorithm<,,,,>).Assembly.GetReferencedAssemblies()
             .Select(reference => reference.Name)
             .ShouldNotContain("HEAL.HeuristicLib.Experimental");
@@ -65,6 +66,7 @@ public sealed class AssemblyDependencyTests
     [Fact]
     public void MainAssembly_OwnsStableBoundaryTypesOnly()
     {
+        // Assembly membership is a property of the compiled assembly, so look the types up by name in its metadata.
         var main = typeof(GeneticAlgorithm<>).Assembly;
 
         main.GetType("HEAL.HeuristicLib.Problems.MachineLearning.SymbolicRegressionProblem").ShouldNotBeNull();

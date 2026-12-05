@@ -22,77 +22,6 @@ public class SelectorConfigurationEqualityTests
     }
 
     [Fact]
-    public void MultiSelector_ExposesConfiguredChildSelectors()
-    {
-        var first = new RangeSelector(1);
-        var second = new RangeSelector(2);
-
-        var selector = ChoosePerInvocation.Create(first, second);
-
-        selector.ChildOperators.ShouldBe([first, second]);
-    }
-
-    [Fact]
-    public void MultiSelector_SnapshotsConfiguredChildSelectors()
-    {
-        var first = new RangeSelector(1);
-        var second = new RangeSelector(2);
-        var childSelectors = new List<IOperator<Selection, int>> { first, second };
-        var selector = new FirstOfSelector(childSelectors);
-
-        childSelectors.Clear();
-
-        selector.ChildOperators.ShouldBe([first, second]);
-    }
-
-    [Fact]
-    public void MultiSelector_WithSeparatelyBuiltEqualChildCollections_IsEqual()
-    {
-        var left = ChoosePerInvocation.Create(new RangeSelector(1), new RangeSelector(2));
-        var right = ChoosePerInvocation.Create(new RangeSelector(1), new RangeSelector(2));
-
-        left.ShouldBe(right);
-        left.GetHashCode().ShouldBe(right.GetHashCode());
-    }
-
-    [Fact]
-    public void MultiSelector_WithDifferentChildSelectors_IsNotEqual()
-    {
-        var left = ChoosePerInvocation.Create(new RangeSelector(1), new RangeSelector(2));
-        var right = ChoosePerInvocation.Create(new RangeSelector(1), new RangeSelector(3));
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
-    public void MultiSelector_WithReorderedChildSelectors_IsNotEqual()
-    {
-        var left = ChoosePerInvocation.Create(new RangeSelector(1), new RangeSelector(2));
-        var right = ChoosePerInvocation.Create(new RangeSelector(2), new RangeSelector(1));
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
-    public void MultiSelector_WithDifferentChildCount_IsNotEqual()
-    {
-        var left = ChoosePerInvocation.Create(new RangeSelector(1), new RangeSelector(2));
-        var right = ChoosePerInvocation.Create(new RangeSelector(1));
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
-    public void ChoosePerInvocationSelector_WithDifferentWeights_IsNotEqual()
-    {
-        IOperator<Selection, int>[] childSelectors = [new RangeSelector(1), new RangeSelector(2)];
-        var left = new ChoosePerInvocation<Selection, int>(childSelectors) { Weights = [1.0, 2.0] };
-        var right = new ChoosePerInvocation<Selection, int>(childSelectors) { Weights = [2.0, 1.0] };
-
-        left.ShouldNotBe(right);
-    }
-
-    [Fact]
     public void MultiSelectorTopologies_WithEqualChildSelectors_AreNotEqualAcrossTypes()
     {
         var chooseOne = ChoosePerInvocation.Create(new RangeSelector(1), new RangeSelector(2));
@@ -187,7 +116,7 @@ public class SelectorConfigurationEqualityTests
             population.Skip(Offset).Take(count).ToArray();
     }
 
-    private sealed record FirstOfSelector
+    internal sealed record FirstOfSelector
         : MultiOperator<Selection, int>
     {
         public FirstOfSelector(IReadOnlyList<IOperator<Selection, int>> childSelectors)

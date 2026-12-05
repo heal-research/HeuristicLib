@@ -16,33 +16,6 @@ public class EvaluatorConfigurationEqualityTests
     }
 
     [Fact]
-    public void MultiEvaluator_ExposesAndSnapshotsConfiguredChildEvaluators()
-    {
-        var first = new OffsetEvaluator(1);
-        var second = new OffsetEvaluator(2);
-        var children = new List<IOperator<Evaluation, int>> { first, second };
-        var evaluator = new FirstOfEvaluator(children);
-
-        children.Clear();
-
-        evaluator.ChildOperators.ShouldBe([first, second]);
-    }
-
-    [Fact]
-    public void MultiEvaluator_UsesOrderedStructuralEquality()
-    {
-        var left = new FirstOfEvaluator([new OffsetEvaluator(1), new OffsetEvaluator(2)]);
-        var equal = new FirstOfEvaluator([new OffsetEvaluator(1), new OffsetEvaluator(2)]);
-        var reordered = new FirstOfEvaluator([new OffsetEvaluator(2), new OffsetEvaluator(1)]);
-
-        left.ShouldBe(equal);
-        left.GetHashCode().ShouldBe(equal.GetHashCode());
-        left.ShouldNotBe(reordered);
-    }
-
-
-
-    [Fact]
     public void ConcreteEvaluatorSettings_ArePubliclyReconfigurable()
     {
         var keySelector = new RemainderCacheKeySelector(3);
@@ -80,7 +53,7 @@ public class EvaluatorConfigurationEqualityTests
         public int SelectKey(int candidate) => candidate % Divisor;
     }
 
-    private sealed record FirstOfEvaluator
+    internal sealed record FirstOfEvaluator
         : MultiOperator<Evaluation, int>
     {
         public FirstOfEvaluator(IReadOnlyList<IOperator<Evaluation, int>> childEvaluators)

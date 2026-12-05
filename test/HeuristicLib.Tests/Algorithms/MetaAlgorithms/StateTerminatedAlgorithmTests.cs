@@ -8,48 +8,26 @@ namespace HEAL.HeuristicLib.Tests.Algorithms.MetaAlgorithms;
 
 public class StateTerminatedAlgorithmTests
 {
-    [Fact]
-    public void RunStreaming_DoesNotCheckSuppliedInitialState()
-    {
-        var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
-        var checkedCandidates = new List<int>();
-        var terminator = new RecordingTerminator(_ => false, checkedCandidates.Add);
-        var algorithm = CreateStateTerminatedAlgorithm(terminator);
-        var initialState = CreateState(41);
-
-        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), initialState, TestContext.Current.CancellationToken).ToList();
-
-        states.Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([42]);
-        checkedCandidates.ShouldBe([42]);
-    }
-
-    [Fact]
-    public void RunStreaming_YieldsFirstProducedStateBeforeCheckingTerminator()
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData(41, 42)]
+    public async Task RunStreaming_YieldsTheTriggeringStateBeforeCheckingIt(int? initialCandidate, int expected)
     {
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
         var checkedCandidates = new List<int>();
         var terminator = new RecordingTerminator(_ => true, checkedCandidates.Add);
-        var algorithm = CreateStateTerminatedAlgorithm(terminator);
-        var initialState = CreateState(41);
+        var algorithm = new DrawingIterativeAlgorithm(static _ => { }).TerminatedBy(terminator);
+        var initialState = initialCandidate is int candidate ? CreateState(candidate) : null;
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var stream = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), initialState, cancellationToken);
+        await using var states = stream.GetAsyncEnumerator(cancellationToken);
 
-        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), initialState, TestContext.Current.CancellationToken).ToList();
+        (await states.MoveNextAsync()).ShouldBeTrue();
+        MetaAlgorithmTestHelpers.StateCandidate(states.Current).ShouldBe(expected);
+        checkedCandidates.ShouldBeEmpty();
 
-        states.Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([42]);
-        checkedCandidates.ShouldBe([42]);
-    }
-
-    [Fact]
-    public void RunStreaming_TerminatorThatStopsImmediatelyStillIncludesTriggeringState()
-    {
-        var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
-        var checkedCandidates = new List<int>();
-        var terminator = new RecordingTerminator(_ => true, checkedCandidates.Add);
-        var algorithm = CreateStateTerminatedAlgorithm(terminator);
-
-        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
-
-        states.Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([1]);
-        checkedCandidates.ShouldBe([1]);
+        (await states.MoveNextAsync()).ShouldBeFalse();
+        checkedCandidates.ShouldBe([expected]);
     }
 
     [Fact]
@@ -77,26 +55,20 @@ public class StateTerminatedAlgorithmTests
         iterationDraws.ShouldBe(undrawnIterationDraws);
     }
 
-    [Fact]
-    public void WithMaxIterations_YieldsTriggeringStateBeforeStopping()
+    // Limits at most one stop after the first state, larger limits after that many states.
+    [Theory]
+    [InlineData(-1, 1)]
+    [InlineData(0, 1)]
+    [InlineData(1, 1)]
+    [InlineData(3, 3)]
+    public void WithMaxIterations_YieldsThroughTheFirstStateThatMeetsTheLimit(int maximumIterations, int expectedStates)
     {
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
-        var algorithm = new AdditiveStepAlgorithm(1).TerminatedAfterIterations(1);
+        var algorithm = new DrawingIterativeAlgorithm(static _ => { }).TerminatedAfterIterations(maximumIterations);
+        IEnumerable<PopulationState<int>> states = algorithm.RunStreaming(
+            problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
 
-        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
-
-        states.Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([1]);
-    }
-
-    [Fact]
-    public void WithMaxIterations_StopsOnFirstCheck_WhenMaximumIterationsIsNotPositive()
-    {
-        var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
-        var algorithm = new AdditiveStepAlgorithm(1).TerminatedAfterIterations(0);
-
-        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
-
-        states.Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([1]);
+        states.Take(expectedStates + 1).Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe(Enumerable.Range(1, expectedStates));
     }
 
     [Fact]
@@ -109,30 +81,23 @@ public class StateTerminatedAlgorithmTests
         Should.Throw<OperationCanceledException>(() => new AdditiveStepAlgorithm(1).RunStreaming(problem, RandomNumberGenerator.Create(42), ct: cts.Token).ToList());
     }
 
-    [Fact]
-    public void RunStreaming_WithCanceledTerminatorToken_YieldsProducedStateThenStops()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RunStreaming_WithCanceledTerminatorToken_YieldsProducedStateThenStops(bool cancelBeforeConfiguration)
     {
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
         using var cts = new CancellationTokenSource();
-        cts.Cancel();
-        var algorithm = CreateStateTerminatedAlgorithm(new CancellationTokenTerminator<int>(cts.Token));
+        if (cancelBeforeConfiguration)
+            cts.Cancel();
+        var algorithm = new DrawingIterativeAlgorithm(static _ => { }).TerminatedBy(new CancellationTokenTerminator<int>(cts.Token));
+        if (!cancelBeforeConfiguration)
+            cts.Cancel();
 
-        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+        IEnumerable<PopulationState<int>> states = algorithm.RunStreaming(
+            problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
 
-        states.Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([1]);
-    }
-
-    [Fact]
-    public void RunStreaming_WithTerminatorTokenCanceledImmediatelyBeforeRun_YieldsProducedStateThenStops()
-    {
-        var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
-        using var cts = new CancellationTokenSource();
-        var algorithm = CreateStateTerminatedAlgorithm(new CancellationTokenTerminator<int>(cts.Token));
-
-        cts.Cancel();
-        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
-
-        states.Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([1]);
+        states.Take(2).Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([1]);
     }
 
     [Fact]
@@ -145,16 +110,21 @@ public class StateTerminatedAlgorithmTests
 
         executor.IsTerminalState(CreateState(1), RandomNumberGenerator.Create(0)).ShouldBeFalse();
 
-        timeProvider.Advance(TimeSpan.FromSeconds(5));
+        timeProvider.Advance(TimeSpan.FromSeconds(5) - TimeSpan.FromTicks(1));
+        executor.IsTerminalState(CreateState(2), RandomNumberGenerator.Create(0)).ShouldBeFalse();
 
-        executor.IsTerminalState(CreateState(2), RandomNumberGenerator.Create(0)).ShouldBeTrue();
+        timeProvider.Advance(TimeSpan.FromTicks(1));
+        executor.IsTerminalState(CreateState(3), RandomNumberGenerator.Create(0)).ShouldBeTrue();
     }
 
-    [Fact]
-    public void AfterElapsedTimeTerminator_StopsOnFirstCheck_WhenMaximumElapsedTimeIsNotPositive()
+    // Both zero and negative limits are already reached at the first check.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void AfterElapsedTimeTerminator_StopsOnFirstCheck_WhenMaximumElapsedTimeIsNotPositive(int limitInTicks)
     {
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(new AfterElapsedTimeTerminator<int>(TimeSpan.Zero), problem);
+        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(new AfterElapsedTimeTerminator<int>(TimeSpan.FromTicks(limitInTicks)), problem);
 
         executor.IsTerminalState(CreateState(1), RandomNumberGenerator.Create(0)).ShouldBeTrue();
     }
@@ -168,11 +138,6 @@ public class StateTerminatedAlgorithmTests
         _ = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(algorithm, MetaAlgorithmTestHelpers.CreateIntegerProblem());
 
         events.ShouldBe(["terminator", "algorithm"]);
-    }
-
-    private static StateTerminatedAlgorithm<int, PopulationState<int>> CreateStateTerminatedAlgorithm(IOperator<Termination, int> terminator)
-    {
-        return new AdditiveStepAlgorithm(1).TerminatedBy(terminator);
     }
 
     private static PopulationState<int> CreateState(int candidate)

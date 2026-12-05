@@ -44,6 +44,10 @@ public record GaussianMutator
     public CountOrFraction Positions { get; init; }
 
     /// <summary>The standard deviation of the normal noise added to each selected position.</summary>
+    /// <remarks>
+    /// A negative strength mirrors the noise. An infinite strength moves a selected position to the bound on the side
+    /// of its normal sample, and <c>NaN</c> leaves the positions unchanged.
+    /// </remarks>
     public double MutationStrength { get; init; }
 
     public IConfigurationNode<IAdaptation>? MutationStrengthAdaptation { get; init; }
@@ -89,7 +93,13 @@ public record GaussianMutator
 
         var newElements = candidate.ToArray();
         foreach (var index in random.NextPositions(positions, candidate.Count))
-            newElements[index] += random.NextNormal(sigma: mutationStrength);
+        {
+            // NaN comes from a NaN strength, an infinite strength times a zero sample, or opposite infinities in the
+            // sum; none of them moves the position.
+            var mutated = newElements[index] + random.NextNormal(sigma: mutationStrength);
+            if (!double.IsNaN(mutated))
+                newElements[index] = mutated;
+        }
 
         return candidate.Count == 0 ? candidate : RealVector.Clamp(RealVector.FromOwnedArray(newElements), minimum, maximum);
     }

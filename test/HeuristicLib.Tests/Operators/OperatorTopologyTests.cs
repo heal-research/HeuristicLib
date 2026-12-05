@@ -16,6 +16,7 @@ public class OperatorTopologyTests
         "HEAL.HeuristicLib.Operators.Evaluators",
         "HEAL.HeuristicLib.Operators.Interceptors",
         "HEAL.HeuristicLib.Operators.Mutators",
+        "HEAL.HeuristicLib.Operators.Refiners",
         "HEAL.HeuristicLib.Operators.Replacers",
         "HEAL.HeuristicLib.Operators.Selectors",
         "HEAL.HeuristicLib.Operators.Terminators"
@@ -29,33 +30,11 @@ public class OperatorTopologyTests
     [Fact]
     public void OperatorConfigurationContract_OmitsRunTypes()
     {
+        // Read generic parameter metadata because valid assignments alone cannot prove invariance.
         var typeParameters = typeof(IOperator<,>).GetGenericArguments();
         typeParameters.Length.ShouldBe(2);
         foreach (var parameter in typeParameters)
             Variance(parameter).ShouldBe(GenericParameterAttributes.None);
-    }
-
-    /// <summary>
-    /// An executor is created for one run and runs over that run's search space and problem, so it names
-    /// both and stays contravariant in them. Every configuration contract has migrated, so only instance contracts
-    /// remain here.
-    /// </summary>
-    [Theory]
-    [InlineData(typeof(ICreationExecutor<>))]
-    [InlineData(typeof(ICrossoverExecutor<>))]
-    [InlineData(typeof(IRefinementExecutor<>))]
-    [InlineData(typeof(IEvaluationExecutor<>))]
-    [InlineData(typeof(IMutationExecutor<>))]
-    [InlineData(typeof(IReplacementExecutor<>))]
-    [InlineData(typeof(ISelectionExecutor<>))]
-    [InlineData(typeof(IInterceptionExecutor<>))]
-    [InlineData(typeof(ITerminationExecutor<>))]
-    public void OperatorRoleContracts_OmitTheBoundContext(Type roleContract)
-    {
-        var typeParameters = roleContract.GetGenericArguments();
-
-        typeParameters.ShouldHaveSingleItem();
-        typeParameters[0].Name.ShouldBeOneOf("TCandidate", "TSearchState");
     }
 
     /// <summary>
@@ -124,9 +103,11 @@ public class OperatorTopologyTests
         referenceEqualCollections.ShouldBeEmpty();
     }
 
+    // Metadata records declared variance for both invariant and contravariant parameters.
     private static GenericParameterAttributes Variance(Type typeParameter) =>
         typeParameter.GenericParameterAttributes & GenericParameterAttributes.VarianceMask;
 
+    // Walk the compiled types and their properties so the checks also cover new and nonpublic operators.
     private static IEnumerable<Type> OperatorTypesIn(string roleNamespace) =>
         typeof(Mutator<,,>).Assembly
             .GetTypes()

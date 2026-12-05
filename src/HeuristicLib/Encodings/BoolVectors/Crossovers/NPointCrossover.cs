@@ -9,8 +9,8 @@ namespace HEAL.HeuristicLib.Encodings.BoolVectors;
 
 /// <summary>
 /// Alternates between equally sized parents at distinct sampled positions in [0, length).
-/// A cut at zero switches to Parent2 before copying any elements. NumberOfPoints must be positive and no greater
-/// than the parent length, so empty parents are rejected.
+/// A cut at zero switches to Parent2 before copying any elements. NumberOfPoints is a count clamped to the parent
+/// length: zero or less copies Parent1 without drawing, and a count above the length cuts at every position.
 /// </summary>
 /// <remarks>
 /// Described as generalized crossover by De Jong (1975), An Analysis of the Behavior of a Class of Genetic Adaptive
@@ -36,25 +36,15 @@ public record NPointCrossover : SingleCandidateCrossover<BoolVector>, IOperatorC
         _ => null
     };
 
-    protected override ICrossoverExecutor<BoolVector> CreateExecutor<TRunSearchState>(
-        ResolutionScope<BoolVector, ISearchSpace<BoolVector>, IProblem<BoolVector, ISearchSpace<BoolVector>>, TRunSearchState> scope)
-    {
-        if (NumberOfPoints <= 0)
-            throw new InvalidOperationException("NumberOfPoints must be positive.");
-        return base.CreateExecutor(scope);
-    }
-
     public override BoolVector CrossParents(Parents<BoolVector> parents, IRandomNumberGenerator random) =>
         Cross(parents.Parent1, parents.Parent2, random, NumberOfPoints);
 
     public static BoolVector Cross(BoolVector parent1, BoolVector parent2, IRandomNumberGenerator random, int numberOfPoints = 2)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(numberOfPoints);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(numberOfPoints, parent1.Count);
-
+        var cutCount = Math.Clamp(numberOfPoints, 0, parent1.Count);
         var available = Enumerable.Range(0, parent1.Count).ToList();
         var cuts = new bool[parent1.Count];
-        for (var i = 0; i < numberOfPoints; i++)
+        for (var i = 0; i < cutCount; i++)
         {
             var selected = random.NextInt(available.Count);
             cuts[available[selected]] = true;

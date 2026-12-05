@@ -29,9 +29,14 @@ public class ChoosePerInvocationTests
 
         choice.ChildOperators.ShouldBe([first, second]);
         choice.Weights.ShouldBe([1.0, 2.0]);
-        choice.ShouldBe(new ChoosePerInvocation<Mutation, int>([first, second]) { Weights = [1.0, 2.0] });
-        ChoosePerInvocation.Create(first, second).Weights.ShouldBeEmpty();
-        ChoosePerInvocation.Create(first, second).ShouldNotBe(choice);
+        var equal = new ChoosePerInvocation<Mutation, int>([first, second]) { Weights = [1.0, 2.0] };
+        choice.ShouldBe(equal);
+        choice.GetHashCode().ShouldBe(equal.GetHashCode());
+        choice.ShouldNotBe(choice with { Weights = [2.0, 1.0] });
+
+        var unweighted = ChoosePerInvocation.Create(first, second);
+        unweighted.Weights.ShouldBeEmpty();
+        unweighted.ShouldNotBe(unweighted with { Weights = [0.5, 0.5] });
     }
 
     [Fact]
@@ -71,6 +76,7 @@ public class ChoosePerInvocationTests
         mutations.Select(call => call.Index).Distinct().Count().ShouldBe(3);
     }
 
+    // Weight classes: zero, negative, NaN and negative infinity never; positive finite weights compete; positive infinity overrides finite weights; nothing selectable falls back to uniform.
     [Theory]
     [InlineData(new[] { 0.0, 1.0 }, new[] { 1 })]
     [InlineData(new[] { -1.0, double.NaN, 2.0, double.NegativeInfinity }, new[] { 2 })]

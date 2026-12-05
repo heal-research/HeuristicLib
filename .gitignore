@@ -437,3 +437,6 @@ Desktop.ini
 /docs/.vitepress/dist/
 /.idea/
 *.DotSettings
+
+# Stryker.NET mutation testing reports
+StrykerOutput/

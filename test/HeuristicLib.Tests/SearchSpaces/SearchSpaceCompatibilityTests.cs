@@ -123,6 +123,17 @@ public class SearchSpaceCompatibilityTests
         exactlyThree.Implies(new BoolVectorLength(3)).ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    public void MinimumCardinality_ImpliesOnlyAnEqualOrWeakerMinimum(int otherMinimum, bool expected)
+    {
+        var atLeastTwo = new BoolVectorMinimumSetElements(2);
+
+        atLeastTwo.Implies(new BoolVectorMinimumSetElements(otherMinimum)).ShouldBe(expected);
+    }
+
     [Fact]
     public void InvariantsDescribeTheCandidatesTheyName()
     {

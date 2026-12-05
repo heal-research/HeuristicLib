@@ -22,7 +22,7 @@ public record RoundedHeuristicCrossover : SingleCandidateCrossover<IntegerVector
 
     public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector betterParent, IntegerVector worseParent, IntegerVector minimum, IntegerVector maximum)
     {
-        IntegerVectorOperatorValidation.Bounds(betterParent.Count, minimum, maximum);
+        IntegerVectorSearchSpace.ThrowIfInvalidBounds(betterParent.Count, minimum, maximum);
         if (betterParent.Count == 0)
             return betterParent;
         int length = betterParent.Count;

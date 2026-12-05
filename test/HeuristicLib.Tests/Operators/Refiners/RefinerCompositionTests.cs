@@ -45,12 +45,20 @@ public class RefinerCompositionTests
         scope.Results.Result(counter).CurrentCount.ShouldBe(4);
     }
 
-    [Fact]
-    public void IteratedRefiner_WithNonPositiveIterations_ThrowsWhenCreatingTheExecution()
+    // Iteration classes: zero, negative and the smallest integer apply the child no time; one is the control.
+    [Theory]
+    [InlineData(int.MinValue, 3, 0)]
+    [InlineData(-1, 3, 0)]
+    [InlineData(0, 3, 0)]
+    [InlineData(1, 4, 1)]
+    public void IteratedRefiner_WithoutPositiveIterationsReturnsTheCandidatesUnchanged(int iterations, int expected, int childCalls)
     {
-        var refiner = AddOffset(1).AsIterated(0);
+        var observed = AddOffset(1);
+        var scope = ResolutionScope.Create();
+        var executor = scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(observed.AsIterated(iterations).Counting(observed, out var counter), CreateProblem());
 
-        Should.Throw<InvalidOperationException>(() => ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(refiner, CreateProblem()));
+        Refine(executor, 3).ShouldBe([expected]);
+        scope.Results.Result(counter).CurrentCount.ShouldBe(childCalls);
     }
 
     [Fact]

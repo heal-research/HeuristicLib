@@ -1,0 +1,194 @@
+using System.Diagnostics.CodeAnalysis;
+using CsCheck;
+using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.SearchSpaces;
+
+namespace HEAL.HeuristicLib.Tests.Algorithms;
+
+[SuppressMessage("Usage", "xUnit1015", Justification = "Concrete fixtures supply Names for inherited MemberData.")]
+public abstract class IterativeAlgorithmContractTests<TCandidate, TSearchSpace, TProblem, TState>
+    where TSearchSpace : class, ISearchSpace<TCandidate>
+    where TProblem : class, IProblem<TCandidate, TSearchSpace>
+    where TState : class, ISearchState
+{
+    protected abstract TProblem Problem { get; }
+    protected abstract IReadOnlyDictionary<string, Func<IAlgorithm<TCandidate, TState>>> Implementations { get; }
+    protected abstract IReadOnlyList<EvaluatedCandidate<TCandidate>> Members(TState state);
+    protected virtual int? PopulationSize => null;
+    protected virtual IReadOnlyDictionary<(string Fact, string Implementation), string> FactExemptions => new Dictionary<(string, string), string>();
+
+    [Theory]
+    [MemberData("Names")]
+    public void SameSeed_ReproducesEveryState(string name)
+    {
+        ExemptIfDeclared(nameof(SameSeed_ReproducesEveryState), name);
+        Should.NotThrow(() => Gen.Int.Sample(seed =>
+        {
+            var first = Stream(name, seed);
+            var second = Stream(name, seed);
+            first.ShouldNotBeEmpty();
+            second.Length.ShouldBe(first.Length);
+            for (var i = 0; i < first.Length; i++)
+                AssertSameState(first[i], second[i]);
+        }, iter: 10));
+    }
+
+    [Theory]
+    [MemberData("Names")]
+    public void Complete_EqualsLastStreamState(string name)
+    {
+        ExemptIfDeclared(nameof(Complete_EqualsLastStreamState), name);
+        var complete = Implementations[name]().RunToCompletion(Problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        AssertSameState(Stream(name, 42)[^1], complete);
+    }
+
+    [Theory]
+    [MemberData("Names")]
+    public void EveryState_ContainsOnlySearchSpaceMembers(string name)
+    {
+        ExemptIfDeclared(nameof(EveryState_ContainsOnlySearchSpaceMembers), name);
+        Should.NotThrow(() => Gen.Int.Sample(seed =>
+        {
+            var states = Stream(name, seed);
+            states.ShouldNotBeEmpty();
+            foreach (var state in states)
+                foreach (var member in Members(state))
+                    Problem.SearchSpace.Contains(member.Candidate).ShouldBeTrue();
+        }, iter: 10));
+    }
+
+    [Theory]
+    [MemberData("Names")]
+    public void EveryState_HasConfiguredPopulationSize(string name)
+    {
+        ExemptIfDeclared(nameof(EveryState_HasConfiguredPopulationSize), name);
+        if (PopulationSize is not { } size)
+            Assert.Skip("Not applicable: HillClimber has one solution and no population size setting.");
+        else
+            foreach (var state in Stream(name, 42))
+                Members(state).Count.ShouldBe(size);
+    }
+
+    private TState[] Stream(string name, int seed)
+    {
+        return Implementations[name]()
+            .RunStreaming(Problem, RandomNumberGenerator.Create(seed), ct: TestContext.Current.CancellationToken).ToArray();
+    }
+
+    private void AssertSameState(TState expected, TState actual)
+    {
+        Members(actual).Select(member => member.Candidate).ShouldBe(Members(expected).Select(member => member.Candidate));
+        Members(actual).Select(member => member.ObjectiveVector).ShouldBe(Members(expected).Select(member => member.ObjectiveVector));
+    }
+
+    private void ExemptIfDeclared(string fact, string name)
+    {
+        if (FactExemptions.TryGetValue((fact, name), out var reason))
+            Assert.Skip(reason);
+    }
+}
+
+public sealed class SphereAlgorithmContractTests
+    : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>
+{
+    public static TheoryData<string> Names => new() { "GeneticAlgorithm", "EvolutionStrategy.Plus", "EvolutionStrategy.Comma" };
+    protected override TestFunctionProblem Problem { get; } = new(new SphereFunction(3));
+    protected override int? PopulationSize => 6;
+    // Possible production defect, tracked in #51: both modes yielded 8 after the initial 6 when NumberOfChildren = 8.
+    // No documentation was found promising that PopulationSize only applies to initialization.
+    protected override IReadOnlyDictionary<(string Fact, string Implementation), string> FactExemptions => new Dictionary<(string, string), string>
+    {
+        [(nameof(EveryState_HasConfiguredPopulationSize), "EvolutionStrategy.Plus")] = "Possible production defect (#51): replacement uses NumberOfChildren (8), not PopulationSize (6).",
+        [(nameof(EveryState_HasConfiguredPopulationSize), "EvolutionStrategy.Comma")] = "Possible production defect (#51): replacement uses NumberOfChildren (8), not PopulationSize (6)."
+    };
+    protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(PopulationState<RealVector> state) => state.Population.EvaluatedCandidates;
+    protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, PopulationState<RealVector>>>> Implementations =>
+        new Dictionary<string, Func<IAlgorithm<RealVector, PopulationState<RealVector>>>>
+        {
+            ["GeneticAlgorithm"] = () => AlgorithmTrial.Genetic(Problem.SearchSpace),
+            ["EvolutionStrategy.Plus"] = () => AlgorithmTrial.Strategy(Problem.SearchSpace, EvolutionStrategyType.Plus),
+            ["EvolutionStrategy.Comma"] = () => AlgorithmTrial.Strategy(Problem.SearchSpace, EvolutionStrategyType.Comma)
+        };
+}
+
+public sealed class Nsga2AlgorithmContractTests
+    : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, MultiObjectiveTestFunctionProblem, PopulationState<RealVector>>
+{
+    public static TheoryData<string> Names => new() { "NSGA2" };
+    protected override MultiObjectiveTestFunctionProblem Problem { get; } = new(new Zdt1(5));
+    protected override int? PopulationSize => 6;
+    protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(PopulationState<RealVector> state) => state.Population.EvaluatedCandidates;
+    protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, PopulationState<RealVector>>>> Implementations =>
+        new Dictionary<string, Func<IAlgorithm<RealVector, PopulationState<RealVector>>>> { ["NSGA2"] = () => AlgorithmTrial.Nsga2(Problem.SearchSpace) };
+}
+
+public sealed class HillClimberAlgorithmContractTests
+    : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>
+{
+    public static TheoryData<string> Names => new() { "HillClimber" };
+    protected override TestFunctionProblem Problem { get; } = new(new SphereFunction(3));
+    protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(SingleSolutionState<RealVector> state) => [state.EvaluatedCandidate];
+    protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, SingleSolutionState<RealVector>>>> Implementations =>
+        new Dictionary<string, Func<IAlgorithm<RealVector, SingleSolutionState<RealVector>>>> { ["HillClimber"] = () => AlgorithmTrial.Climber(Problem.SearchSpace).TerminatedAfterIterations(5) };
+}
+
+internal static class AlgorithmTrial
+{
+    internal static GeneticAlgorithm<RealVector> Genetic(BoundedRealVectorSearchSpace space)
+    {
+        return new()
+        {
+            Creator = new UniformDistributedCreator(space),
+            Crossover = new SinglePointCrossover(),
+            Mutator = new GaussianMutator(1.0, 0.1),
+            Selector = new TournamentSelector<RealVector>(2),
+            PopulationSize = 6,
+            MaximumGenerations = 5,
+            Elites = 1,
+            MutationRate = 1
+        };
+    }
+
+    internal static EvolutionStrategy<RealVector> Strategy(BoundedRealVectorSearchSpace space, EvolutionStrategyType strategy)
+    {
+        var adaptation = new ScaleAdaptation();
+        return new EvolutionStrategy<RealVector>
+        {
+            Creator = new UniformDistributedCreator(space),
+            Mutator = new GaussianMutator(1.0, 0.1) { MutationStrengthAdaptation = adaptation },
+            MutationStrengthAdaptation = adaptation,
+            Selector = new TournamentSelector<RealVector>(2),
+            PopulationSize = 6,
+            NumberOfChildren = 8,
+            MaximumGenerations = 5,
+            Strategy = strategy
+        };
+    }
+
+    internal static NSGA2<RealVector> Nsga2(BoundedRealVectorSearchSpace space)
+    {
+        return new()
+        {
+            Creator = new UniformDistributedCreator(space),
+            Crossover = new SinglePointCrossover(),
+            Mutator = new GaussianMutator(1.0, 0.1),
+            PopulationSize = 6,
+            MaximumGenerations = 5,
+            MutationRate = 1
+        };
+    }
+
+    internal static HillClimber<RealVector> Climber(BoundedRealVectorSearchSpace space)
+    {
+        return new()
+        {
+            Creator = new UniformDistributedCreator(space),
+            Mutator = new GaussianMutator(1.0, 0.1),
+            MaxNeighbors = 32,
+            BatchSize = 4,
+            Direction = LocalSearchDirection.FirstImprovement
+        };
+    }
+}

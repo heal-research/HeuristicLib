@@ -130,7 +130,7 @@ A count terminator holds the counter whose result it reads. Place a counting wra
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-shared-accounting{csharp}
 
-The run stops after two successful mutation invocations and `run.Result(mutations)` returns the measured accumulator. A terminator stops only its own stream, so place it on the root algorithm to stop the run. A counter placed nowhere stays at zero and never stops a positive-limit terminator.
+The run stops after two successful mutation invocations and `run.Result(mutations)` returns the measured accumulator. A terminator stops only its own stream, so place it on the root algorithm to stop the run. A counter placed nowhere stays at zero and never stops a positive-limit terminator. A limit of zero or less is already reached by a count or duration that is not negative, so `AfterOperatorCountTerminator` and `AfterOperatorDurationTerminator` stop at their first check unless something subtracted from the accumulator.
 
 When the algorithm carries a budget, name the targets of an analyzer from the configuration you pass to `CreateRun`, as [Configurations](/guide/fundamentals/configurations#substituting-for-one-run) states.
 

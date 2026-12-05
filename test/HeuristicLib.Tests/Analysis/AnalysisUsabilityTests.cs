@@ -11,33 +11,16 @@ namespace HEAL.HeuristicLib.Tests.Analysis;
 
 public class AnalysisUsabilityTests
 {
-    [Fact]
-    public void SeparateRetentionObjects_CountIndependently()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EachTraceCountsRetentionIndependently(bool sharePolicy)
     {
         IOperator<Evaluation, int> evaluator = new ManualEvaluator();
-        var first = evaluator.Invocations.Trace(observation => observation.ObjectiveVectors[0][0], retention: TraceRetention.EveryNth(2));
-        var second = evaluator.Invocations.Trace(observation => observation.ObjectiveVectors[0][0], retention: TraceRetention.EveryNth(2));
-        var placed = evaluator.Substitute(first, second);
-        var scope = ResolutionScope.Create();
-
-        foreach (var candidate in Enumerable.Range(1, 5))
-            Evaluate(scope, placed, candidate);
-
-        scope.Results.Result(first).Snapshot().Select(entry => entry.Value).ShouldBe([2, 4]);
-        scope.Results.Result(second).Snapshot().Select(entry => entry.Value).ShouldBe([2, 4]);
-    }
-
-    /// <summary>
-    /// A retention is an immutable policy: each trace keeps its own progress, so handing one retention to two traces
-    /// does not couple them.
-    /// </summary>
-    [Fact]
-    public void OneRetentionObjectSharedByTwoTraces_CountsIndependently()
-    {
-        IOperator<Evaluation, int> evaluator = new ManualEvaluator();
-        var shared = TraceRetention.EveryNth(2);
-        var first = evaluator.Invocations.Trace(observation => observation.ObjectiveVectors[0][0], retention: shared);
-        var second = evaluator.Invocations.Trace(observation => observation.ObjectiveVectors[0][0], retention: shared);
+        var firstPolicy = TraceRetention.EveryNth(2);
+        var secondPolicy = sharePolicy ? firstPolicy : TraceRetention.EveryNth(2);
+        var first = evaluator.Invocations.Trace(observation => observation.ObjectiveVectors[0][0], retention: firstPolicy);
+        var second = evaluator.Invocations.Trace(observation => observation.ObjectiveVectors[0][0], retention: secondPolicy);
         var placed = evaluator.Substitute(first, second);
         var scope = ResolutionScope.Create();
 

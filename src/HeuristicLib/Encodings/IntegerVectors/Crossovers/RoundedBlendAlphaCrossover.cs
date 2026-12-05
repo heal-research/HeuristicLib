@@ -22,8 +22,9 @@ public record RoundedBlendAlphaCrossover : SingleCandidateCrossover<IntegerVecto
     /// explore further outside the parents; zero samples only between them.
     /// </summary>
     /// <remarks>
-    /// A negative value narrows the interval instead of widening it, and a non-finite value collapses it. Both cases
-    /// fall back to the nearest feasible integer rather than failing.
+    /// A negative value narrows the interval, and an inverted interval is sampled between its swapped ends. Positive
+    /// infinity extends both sides to the bounds, negative infinity flips them to the opposite bounds, and <c>NaN</c>
+    /// adds no extension. An interval without a feasible integer falls back to the nearest one to its midpoint.
     /// </remarks>
     public double Alpha { get; init; } = 0.5;
 
@@ -44,7 +45,7 @@ public record RoundedBlendAlphaCrossover : SingleCandidateCrossover<IntegerVecto
     {
         if (parents.Count != 2)
             throw new ArgumentException("Exactly two parents are required.", nameof(parents));
-        IntegerVectorOperatorValidation.Bounds(parents[0].Count, minimum, maximum);
+        IntegerVectorSearchSpace.ThrowIfInvalidBounds(parents[0].Count, minimum, maximum);
         var parent1 = parents[0];
         var parent2 = parents[1];
 
@@ -56,30 +57,10 @@ public record RoundedBlendAlphaCrossover : SingleCandidateCrossover<IntegerVecto
             int p1 = parent1[i];
             int p2 = parent2[i];
 
-            int minP = Math.Min(p1, p2);
-            int maxP = Math.Max(p1, p2);
-
-            // BLX-α real interval
-            double d = ((double)maxP - minP) * alpha;
-            double minReal = minP - d;
-            double maxReal = maxP + d;
-
             int minBound = minimum[minimum.Count == 1 ? 0 : i];
             int maxBound = maximum[maximum.Count == 1 ? 0 : i];
-
-            // clamp real interval to integer bounds (as reals) &&
-            // convert to feasible integer interval (inclusive)
-            int lo = RealVector.CeilToInteger(Math.Max(minReal, minBound), minBound, maxBound);
-            int hi = RealVector.FloorToInteger(Math.Min(maxReal, maxBound), minBound, maxBound);
-
-            if (lo > hi)
-            {
-                // interval narrower than one integer; pick the nearest feasible int
-                result[i] = RealVector.RoundToInteger((Math.Max(minReal, minBound) + Math.Min(maxReal, maxBound)) * 0.5, minBound, maxBound);
-                continue;
-            }
-
-            result[i] = random.NextInt(lo, hi, true);
+            var (first, second) = BlendAlphaBetaCrossover.BlendEnds(p1, p2, alpha, alpha, minBound, maxBound);
+            result[i] = RoundedBlendAlphaBetaCrossover.SampleInteger(random, first, second, minBound, maxBound);
         }
 
         return IntegerVector.FromOwnedArray(result);

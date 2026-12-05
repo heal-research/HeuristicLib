@@ -10,8 +10,11 @@ public sealed class OperatorContractCompilationTests
     [InlineData("IOperator<Mutation, RealVector> slot = mutation;", null)]
     [InlineData("IOperator<Mutation, string> slot = mutation;", "CS0266")]
     [InlineData("IOperator<Evaluation, RealVector> slot = mutation;", "CS0266")]
+    [InlineData("IAlgorithm<RealVector> slot = populationAlgorithm;", null)]
     [InlineData("IOperator<Mutation, RealVector> slot = algorithm;", "CS0266")]
+    [InlineData("Forward<Mutation, RealVector>(mutation);", null)]
     [InlineData("Forward<Mutation, RealVector>(algorithm);", "CS1503")]
+    [InlineData("_ = Substitution.Of<IOperator<Mutation, RealVector>>(mutator => mutation);", null)]
     [InlineData("_ = Substitution.Of<IOperator<Mutation, RealVector>>(mutator => evaluation);", "CS1662")]
     [InlineData("_ = ChoosePerItem.Create(mutation);", null)]
     [InlineData("_ = ChoosePerItem.Create<Selection, RealVector>();", "CS0311")]
@@ -23,7 +26,7 @@ public sealed class OperatorContractCompilationTests
             public static class Consumer
             {
                 public static void Use(IOperator<Mutation, RealVector> mutation, IAlgorithm<RealVector> algorithm,
-                    IOperator<Evaluation, RealVector> evaluation)
+                    IAlgorithm<RealVector, PopulationState<RealVector>> populationAlgorithm, IOperator<Evaluation, RealVector> evaluation)
                 {
                     {{statement}}
                 }

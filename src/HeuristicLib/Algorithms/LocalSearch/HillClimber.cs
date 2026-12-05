@@ -8,6 +8,10 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Algorithms;
 
+/// <remarks>
+/// A neighbor replaces the current solution only when it is strictly better. The search stops when none of the examined
+/// neighbors is, so a neighbor of equal quality does not move it across a plateau.
+/// </remarks>
 public record HillClimber<TCandidate>
     : IterativeAlgorithm<HillClimber<TCandidate>, TCandidate, SingleSolutionState<TCandidate>>
 {

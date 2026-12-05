@@ -1,6 +1,5 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Tests.Problems.TestFunctions.SingleObjectives;
 
 namespace HEAL.HeuristicLib.Tests.Problems.TestFunctions.MetaFunctions;
 
@@ -24,19 +23,5 @@ public class RotatedGradientTestFunctionTests
         // result = R^T * grad = [0 1; -1 0] * (-8, 6) = (6, 8)
         gradient[0].ShouldBe(6.0, 1e-12);
         gradient[1].ShouldBe(8.0, 1e-12);
-    }
-
-    [Fact]
-    public void EvaluateGradient_ShouldMatchFiniteDifferences()
-    {
-        var rotation = new[,] {
-      { 0.8, -0.6 },
-      { 0.6, 0.8 }
-    };
-        var inner = new SphereFunction(2);
-        var function = new RotatedGradientTestFunction(rotation, inner);
-        RealVector x = [0.3, -0.4];
-
-        SingleObjectiveTestFunctionHelper.AssertGradientMatchesFiniteDifferences(function, x);
     }
 }

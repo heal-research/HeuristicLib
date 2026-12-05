@@ -1,23 +1,26 @@
+using HEAL.HeuristicLib.Tests.TestSupport.Random;
+
 namespace HEAL.HeuristicLib.Tests.Operators.Creators.SymbolicExpressionCreators;
 
 public sealed class FullTreeCreatorTests
 {
-    [Fact]
-    public void Create_PlacesEveryLeafAtTheDeepestFeasibleDepth()
+    // A null depth uses the length-limited maximum. An explicit depth can request either endpoint.
+    [Theory]
+    [InlineData(null, 4, 15)]
+    [InlineData(1, 1, 1)]
+    [InlineData(3, 3, 7)]
+    [InlineData(4, 4, 15)]
+    public void CreateCandidate_UsesTheExactOrDeepestFeasibleDepth(int? depth, int expectedDepth, int expectedLength)
     {
-        var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 15,
-            maximumDepth: 6,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
+        var space = new ExpressionTreeSearchSpace(15, 6, [Symbols.Addition], ["x0"], constants: []);
+        var creator = new FullTreeCreator { Depth = depth };
 
-        var expression = FullTreeCreation.Create(RandomNumberGenerator.Create(123), searchSpace);
+        var expression = creator.CreateCandidate(RandomNumberGenerator.Create(123), space);
 
-        expression.Length.ShouldBe(15);
-        expression.Depth.ShouldBe(4);
-        AssertFullAtDepth(expression.Root, expression.Depth);
-        searchSpace.Contains(expression).ShouldBeTrue();
+        expression.Depth.ShouldBe(expectedDepth);
+        expression.Length.ShouldBe(expectedLength);
+        AssertFullAtDepth(expression.Root, expectedDepth);
+        space.Contains(expression).ShouldBeTrue();
     }
 
     [Fact]
@@ -38,30 +41,36 @@ public sealed class FullTreeCreatorTests
         searchSpace.Contains(expression).ShouldBeTrue();
     }
 
-    [Fact]
-    public void CreatorExecution_UsesTheConfiguredExactDepth()
+    // The six-node budget fits one binary and one unary child at depth two.
+    [Theory]
+    [InlineData(new[] { 0.0, 0.99, 0.0 }, 3, 2)]
+    [InlineData(new[] { 0.0, 0.0, 0.99, 0.0 }, 2, 3)]
+    public void CreateSubtreeAtDepth_SharesTheLengthBudgetBetweenSiblings(
+        double[] draws, int firstChildLength, int secondChildLength)
     {
-        var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 31,
-            maximumDepth: 5,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
+        var space = new ExpressionTreeSearchSpace(6, 3, [Symbols.Addition, Symbols.Negation], ["x0"], constants: []);
+        const double nextDraw = 0.625;
+        var random = new SequenceRandomNumberGenerator([.. draws, nextDraw]);
 
-        var expression = new FullTreeCreator { Depth = 3 }.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace);
+        var root = FullTreeCreation.CreateSubtreeAtDepth(random, space, maximumLength: 6, depth: 3);
 
-        expression.Depth.ShouldBe(3);
-        expression.Length.ShouldBe(7);
-        AssertFullAtDepth(expression.Root, remainingDepth: 3);
+        root.Arity.ShouldBe(2);
+        root.GetChild(0).Length.ShouldBe(firstChildLength);
+        root.GetChild(1).Length.ShouldBe(secondChildLength);
+        AssertFullAtDepth(root, remainingDepth: 3);
+        random.NextDouble().ShouldBe(nextDraw);
     }
 
-    [Fact]
-    public void Create_RejectsNonPositiveDepth()
+    // Rejected class: zero and below. One is the smallest valid depth.
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    public void Create_RejectsNonPositiveDepth(int depth)
     {
         var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"], constants: []);
 
         Should.Throw<InvalidOperationException>(() =>
-            new FullTreeCreator { Depth = 0 }.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace));
+            new FullTreeCreator { Depth = depth }.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace));
     }
 
     [Fact]
@@ -97,27 +106,36 @@ public sealed class FullTreeCreatorTests
     {
         var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"], constants: []);
 
-        Should.Throw<ArgumentException>(() =>
+        var error = Should.Throw<ArgumentException>(() =>
             FullTreeCreation.CreateSubtreeAtDepth(
-                RandomNumberGenerator.Create(123),
+                new SequenceRandomNumberGenerator(),
                 searchSpace,
                 maximumLength: 6,
                 depth: 3));
+
+        error.ParamName.ShouldBe("maximumLength");
     }
 
+    // Each budget is invalid below one and above the search space limit: -1, 0 and one past the limit.
     [Theory]
-    [InlineData(16, 4)]
-    [InlineData(15, 5)]
-    public void CreateSubtreeAtDepth_RejectsBudgetsBeyondTheSearchSpace(int maximumLength, int depth)
+    [InlineData(-1, 4, "maximumLength")]
+    [InlineData(0, 4, "maximumLength")]
+    [InlineData(16, 4, "maximumLength")]
+    [InlineData(15, -1, "depth")]
+    [InlineData(15, 0, "depth")]
+    [InlineData(15, 5, "depth")]
+    public void CreateSubtreeAtDepth_IdentifiesTheInvalidBudget(int maximumLength, int depth, string expectedParameter)
     {
         var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"], constants: []);
 
-        Should.Throw<ArgumentOutOfRangeException>(() =>
+        var error = Should.Throw<ArgumentOutOfRangeException>(() =>
             FullTreeCreation.CreateSubtreeAtDepth(
-                RandomNumberGenerator.Create(123),
+                new SequenceRandomNumberGenerator(),
                 searchSpace,
                 maximumLength,
                 depth));
+
+        error.ParamName.ShouldBe(expectedParameter);
     }
 
     [Fact]

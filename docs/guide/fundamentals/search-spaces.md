@@ -40,6 +40,8 @@ var mixedSpace = new BoundedRealVectorSearchSpace(
     maximum: [1.0, 10.0, 100.0]);
 ```
 
+The constructor rejects a bound that is `NaN` or a minimum above its maximum, so a space always has members. Equal bounds fix a position, and infinite bounds leave it unbounded. `IntegerVectorSearchSpace` applies the same rule to its bounds.
+
 ## Search spaces and operators
 
 Creators need the search space to produce valid initial candidates. Some mutation and crossover operators also need it to clamp, repair or scale changes. The run supplies its search space to every operator call, so operators are configured without one:

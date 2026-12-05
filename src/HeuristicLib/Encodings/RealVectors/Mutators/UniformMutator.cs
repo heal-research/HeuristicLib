@@ -48,13 +48,13 @@ public record UniformMutator : SingleCandidateMutator<RealVector, BoundedRealVec
 
     public static RealVector Mutate(RealVector candidate, IRandomNumberGenerator random, RealVector minimum, RealVector maximum, CountOrFraction positions)
     {
-        RealVectorOperatorValidation.FiniteBounds(candidate.Count, minimum, maximum);
+        BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(candidate.Count, minimum, maximum);
         var result = candidate.ToArray();
         foreach (var index in random.NextPositions(positions, candidate.Count))
         {
             var low = minimum[minimum.Count == 1 ? 0 : index];
             var high = maximum[maximum.Count == 1 ? 0 : index];
-            result[index] = high <= low ? low : RealVectorOperatorValidation.Interpolate(low, high, random.NextDouble());
+            result[index] = random.NextDouble(low, high);
         }
 
         return candidate.Count == 0 ? candidate : RealVector.FromOwnedArray(result);

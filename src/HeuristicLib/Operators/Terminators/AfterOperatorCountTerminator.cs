@@ -12,7 +12,8 @@ namespace HEAL.HeuristicLib.Operators;
 /// The counter counts wherever it is attached or placed in the run, such as <c>evaluator.Invocations.Counting(counter)</c> applied
 /// with <c>CreateRun</c> or placed with <c>Counted</c>, and this terminator reads the same result, whichever is built
 /// first. The count accumulates over the whole run, but the terminator stops only the stream it is placed on; place it
-/// on the root algorithm to stop the run.
+/// on the root algorithm to stop the run. A maximum count of zero or less is already reached by a count that is not
+/// negative, so the terminator is terminal at its first check unless something subtracted from the counter.
 /// </remarks>
 public sealed record AfterOperatorCountTerminator<TCandidate> : Terminator<TCandidate>
 {

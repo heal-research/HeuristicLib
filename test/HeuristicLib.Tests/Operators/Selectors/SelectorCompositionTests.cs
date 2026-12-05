@@ -79,12 +79,23 @@ public class SelectorCompositionTests
         selected.Select(candidate => candidate.Candidate).ShouldBe([1, 2]);
     }
 
+    // Attempt classes: one, zero, negative and the smallest integer make a single selection whose equal pairs fill the
+    // result. Two is the control that retries: the first draw returns [1, 2, 1, 2], the second [1, 2, 3, 4].
     [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public void DistinctParentPairsSelector_RejectsNonPositiveMaxAttempts(int maximumAttempts) =>
-        Should.Throw<InvalidOperationException>(() => ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
-            new RangeSelector(0).DistinctParentPairs(maximumAttempts), CreateProblem()));
+    [InlineData(int.MinValue, new[] { 1, 2, 1, 2 })]
+    [InlineData(-1, new[] { 1, 2, 1, 2 })]
+    [InlineData(0, new[] { 1, 2, 1, 2 })]
+    [InlineData(1, new[] { 1, 2, 1, 2 })]
+    [InlineData(2, new[] { 3, 4, 1, 2 })]
+    public void DistinctParentPairsSelector_WithoutPositiveMaxAttemptsSelectsOnceWithoutRetrying(int maximumAttempts, int[] expected)
+    {
+        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
+            new ScriptedPairsSelector().DistinctParentPairs(maximumAttempts), CreateProblem());
+
+        var selected = executor.Select(CreatePairPopulation(), 4, new SequenceRandomNumberGenerator(0.9, 0.0));
+
+        selected.Select(candidate => candidate.Candidate).ShouldBe(expected);
+    }
 
     [Fact]
     public void OrderedParentPairsSelector_PutsTheBetterCandidateFirstInEachConsecutivePair()

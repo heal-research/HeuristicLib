@@ -8,6 +8,7 @@ public class TypeCompatibilityTests
     [Fact]
     public void InvalidCodeCompilation_ReturnsErrorDiagnostic()
     {
+        // Give the consumer compilation a reference to the built operator contracts.
         var hlAssembly = typeof(IOperator<,>).Assembly;
         var compilation = CSharpCompilation.Create("asd")
             .AddReferences(MetadataReference.CreateFromFile(hlAssembly.Location))

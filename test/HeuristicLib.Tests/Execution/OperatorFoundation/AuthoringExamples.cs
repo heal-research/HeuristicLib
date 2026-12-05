@@ -61,9 +61,7 @@ public sealed record ContextualMutation(IOperator<Mutation, RealVector> ChildOpe
 
 public sealed class ProbeLog
 {
-    public int Preparations { get; set; }
     public int Constructions { get; set; }
-    public bool FailPreparation { get; set; }
     public bool FailConstruction { get; set; }
 }
 
@@ -82,9 +80,6 @@ public sealed record SharedOperations(ProbeLog Log) : IOperator<Mutation, RealVe
         where TProblem : class, IProblem<RealVector, TSearchSpace>
         where TSearchState : class, ISearchState
     {
-        Log.Preparations++;
-        if (Log.FailPreparation)
-            throw new InvalidOperationException("Requested preparation failure.");
         Log.Constructions++;
         if (Log.FailConstruction)
             throw new InvalidOperationException("Requested construction failure.");
@@ -117,7 +112,6 @@ public sealed record IdentityInterceptor(ProbeLog Log) : IOperator<Interception<
     IExecutor IOperator<RealVector>.CreateExecutor<TSearchSpace, TProblem, TSearchState>(
         ResolutionScope<RealVector, TSearchSpace, TProblem, TSearchState> scope)
     {
-        Log.Preparations++;
         Log.Constructions++;
         return new Executor();
     }
