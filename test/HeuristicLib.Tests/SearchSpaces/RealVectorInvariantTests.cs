@@ -127,6 +127,19 @@ public class RealVectorInvariantTests
         Should.Throw<ArgumentException>(() => new UniformDistributedCreator().CreateCandidate(RandomNumberGenerator.Create(42), unbounded));
     }
 
+    // A scalar override is compared with each coordinate bound of the space, and finite overrides make sampling inside
+    // an unbounded coordinate possible.
+    [Fact]
+    public void ScalarOverridesInsideCoordinateBoundsOfAnUnboundedSpace_CreateCandidatesInsideTheOverrides()
+    {
+        var space = new BoundedRealVectorSearchSpace(3, [double.NegativeInfinity, -1.0, -2.0], [double.PositiveInfinity, 1.0, 2.0]);
+        var creator = new UniformDistributedCreator { Minimum = new RealVector(-1.0), Maximum = new RealVector(1.0) };
+
+        creator.CreateCandidate(new SequenceRandomNumberGenerator(0.0, 0.5, 0.75), space).ShouldBe(new RealVector(-1.0, 0.0, 0.5));
+        Should.Throw<ArgumentException>(() => (creator with { Minimum = new RealVector(-1.5) }).CreateCandidate(RandomNumberGenerator.Create(42), space));
+        Should.Throw<ArgumentException>(() => (creator with { Maximum = new RealVector(1.5) }).CreateCandidate(RandomNumberGenerator.Create(42), space));
+    }
+
     [Theory]
     [InlineData(true, new[] { 0.0, 0.5, 0.75 })]
     [InlineData(false, new[] { -1.0, -0.5, -0.25 })]

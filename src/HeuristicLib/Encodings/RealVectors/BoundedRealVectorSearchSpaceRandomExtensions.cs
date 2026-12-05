@@ -19,13 +19,14 @@ public static class BoundedRealVectorSearchSpaceRandomExtensions
             var upper = maximum ?? searchSpace.Maximum;
             BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(searchSpace.Length, lower, upper);
 
-            // With lower <= upper, these two checks place both bounds inside the search space.
-            if (!(lower >= searchSpace.Minimum).All())
+            // With lower <= upper, these two checks place both bounds inside the search space. A bound taken from the
+            // search space needs no check.
+            if (minimum is not null && !IsAtLeast(minimum, searchSpace.Minimum, searchSpace.Length))
             {
                 throw new ArgumentException("The minimum must not be below the search space minimum.", nameof(minimum));
             }
 
-            if (!(upper <= searchSpace.Maximum).All())
+            if (maximum is not null && !IsAtLeast(searchSpace.Maximum, maximum, searchSpace.Length))
             {
                 throw new ArgumentException("The maximum must not exceed the search space maximum.", nameof(maximum));
             }
@@ -35,5 +36,19 @@ public static class BoundedRealVectorSearchSpaceRandomExtensions
 
         public RealVector NextRealVectorNormal(BoundedRealVectorSearchSpace searchSpace, RealVector means, RealVector sigmas) =>
             RealVector.Clamp(random.NextRealVectorNormal(means, sigmas, searchSpace.Length), searchSpace.Minimum, searchSpace.Maximum);
+    }
+
+    // Compares broadcast bounds of length one or length element by element without allocating.
+    private static bool IsAtLeast(RealVector values, RealVector bounds, int length)
+    {
+        for (var i = 0; i < length; i++)
+        {
+            if (!(values[values.Count == 1 ? 0 : i] >= bounds[bounds.Count == 1 ? 0 : i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
