@@ -194,7 +194,7 @@ public class PermutationOperatorTests
     }
 
     [Fact]
-    public void EdgeRecombination_MatchesReferenceTieBreaking()
+    public void EdgeRecombination_MatchesReferenceExample()
     {
         var first = Permutation.Range(9);
         Permutation second = [8, 2, 6, 7, 1, 5, 4, 0, 3];
@@ -202,6 +202,55 @@ public class PermutationOperatorTests
         result.ShouldBe(Permutation.Create(0, 4, 5, 1, 7, 6, 2, 8, 3));
         first.ShouldBe(Permutation.Range(9));
         second.ShouldBe(Permutation.Create(8, 2, 6, 7, 1, 5, 4, 0, 3));
+    }
+
+    [Theory]
+    [InlineData(0.25, 3)]
+    [InlineData(0.75, 4)]
+    public void EdgeRecombination_StartsAtTheFirstCityOfARandomParent(double draw, int start)
+    {
+        var result = EdgeRecombinationCrossover.Cross([3, 0, 1, 2, 4], [4, 2, 0, 3, 1], new SequenceRandomNumberGenerator([draw, .. new double[20]]));
+
+        result[0].ShouldBe(start);
+    }
+
+    // The parents share no edge, so city 0 has the four neighbors 7, 1, 3 and 2 with three remaining edges each. Every
+    // cell of the grid of tie draws selects one of them, and a uniform tie break selects each in six of the 24 cells.
+    [Fact]
+    public void EdgeRecombination_BreaksTiesUniformly()
+    {
+        var counts = new Dictionary<int, int>();
+        for (var second = 0; second < 2; second++)
+        {
+            for (var third = 0; third < 3; third++)
+            {
+                for (var fourth = 0; fourth < 4; fourth++)
+                {
+                    var random = new SequenceRandomNumberGenerator([0.25, (second + 0.5) / 2, (third + 0.5) / 3, (fourth + 0.5) / 4, .. new double[40]]);
+                    var next = EdgeRecombinationCrossover.Cross(Permutation.Range(8), [0, 2, 4, 6, 1, 7, 5, 3], random)[1];
+                    counts[next] = counts.GetValueOrDefault(next) + 1;
+                }
+            }
+        }
+
+        counts.Keys.Order().ShouldBe([1, 2, 3, 7]);
+        counts.Values.ShouldAllBe(count => count == 6);
+    }
+
+    // The walk starts at 0, keeps 9 over the tied 1, moves to 8 and 3, keeps 2 over the tied 4 and ends at 1, which has
+    // no remaining edge while 4, 5, 6 and 7 are unvisited. The fourth draw selects among them.
+    [Theory]
+    [InlineData(0.1, 4)]
+    [InlineData(0.3, 5)]
+    [InlineData(0.6, 6)]
+    [InlineData(0.9, 7)]
+    public void EdgeRecombination_ContinuesAtARandomUnvisitedCityAfterADeadEnd(double draw, int city)
+    {
+        var random = new SequenceRandomNumberGenerator([0.99, 0.99, 0.99, draw, .. new double[40]]);
+
+        var result = EdgeRecombinationCrossover.Cross(Permutation.Range(10), [0, 1, 2, 6, 5, 7, 4, 3, 8, 9], random);
+
+        result.Take(7).ShouldBe([0, 9, 8, 3, 2, 1, city]);
     }
 
     [Fact]

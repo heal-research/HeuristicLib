@@ -5,10 +5,10 @@ namespace HEAL.HeuristicLib.Tests.Algorithms;
 public sealed class GeneticAlgorithmTrajectoryTests
 {
     // Baselines cover every candidate and quality in each retained generation.
-    // The recommended defaults baseline includes the edge recombination tie-break and segment sampling corrections.
+    // The recommended defaults baseline includes the edge recombination and segment sampling corrections.
     // The other baselines were captured from f576e14a.
     [Theory]
-    [InlineData("recommendedDefaults", "C217A530E3A023A8998764DBB19070F7C03ED7C9E2480A7DD1856F299E3DD930")]
+    [InlineData("recommendedDefaults", "3F5F0D80AFCF3F0457C35A4E23882F9478A2BFA71CBCE2F644E5360677D65B45")]
     [InlineData("defaults", "C8C873343A3E35A0F47B7A304AAC7AFF14E02359C8F521B14A95C9CBE6DF8327")]
     [InlineData("seed7", "F1B2A305E41AC7E934D79DBB877F42FC726304BE6084FC01D8A5910F27946028")]
     [InlineData("seed42", "CD58404AEA99A38177229F9E0B46D3C21186A02DD69370CA689AB06EC0D3FAAB")]
