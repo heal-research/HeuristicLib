@@ -10,7 +10,8 @@ namespace HEAL.HeuristicLib.Encodings.BoolVectors;
 /// <summary>
 /// Alternates between equally sized parents at distinct sampled cut positions in [1, length), so a child starts with
 /// the first element of Parent1. NumberOfPoints is a count clamped to length - 1: zero or less copies Parent1 without
-/// drawing, and a count of at least length - 1 switches parents at every position after the first.
+/// drawing, and a count of at least length - 1 switches parents at every position after the first. Empty parents give
+/// an empty child without drawing.
 /// </summary>
 /// <remarks>
 /// Described as generalized crossover by De Jong (1975), An Analysis of the Behavior of a Class of Genetic Adaptive
