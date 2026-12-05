@@ -164,16 +164,16 @@ These operators work for every candidate type.
 
 ### Interceptors, mutators, crossovers and creators
 
-| Operator                      | Role        | Does                                                            |
-| ----------------------------- | ----------- | --------------------------------------------------------------- |
-| `IdentityInterceptor`         | Interceptor | Returns the state unchanged                                     |
-| `RemoveDuplicatesInterceptor` | Interceptor | Removes duplicate candidates from the state                     |
-| `PipelineInterceptor`         | Interceptor | Applies interceptors in order                                   |
-| `NoChangeMutator`             | Mutator     | Returns the candidates unchanged                                |
-| `PipelineMutator`             | Mutator     | Applies mutators in order                                       |
-| `RandomCrossover`             | Crossover   | Returns one parent unchanged, the first with probability `Bias` |
-| `SelectFirstParentCrossover`  | Crossover   | Returns the first parent                                        |
-| `SelectSecondParentCrossover` | Crossover   | Returns the second parent                                       |
-| `TransformedCrossover`        | Crossover   | Crosses, then always applies a mutator                          |
-| `TransformedCreator`          | Creator     | Creates, then always applies a mutator                          |
-| `PredefinedCandidatesCreator` | Creator     | Returns given candidates first, then asks another creator       |
+| Operator                      | Role        | Does                                                                            |
+| ----------------------------- | ----------- | ------------------------------------------------------------------------------- |
+| `IdentityInterceptor`         | Interceptor | Returns the state unchanged                                                     |
+| `RemoveDuplicatesInterceptor` | Interceptor | Removes duplicate candidates from the state                                     |
+| `PipelineInterceptor`         | Interceptor | Applies interceptors in order                                                   |
+| `NoChangeMutator`             | Mutator     | Returns the candidates unchanged                                                |
+| `PipelineMutator`             | Mutator     | Applies mutators in order                                                       |
+| `RandomCrossover`             | Crossover   | Returns one parent unchanged, the first with probability `Bias`, 0.5 by default |
+| `SelectFirstParentCrossover`  | Crossover   | Returns the first parent                                                        |
+| `SelectSecondParentCrossover` | Crossover   | Returns the second parent                                                       |
+| `TransformedCrossover`        | Crossover   | Crosses, then always applies a mutator                                          |
+| `TransformedCreator`          | Creator     | Creates, then always applies a mutator                                          |
+| `PredefinedCandidatesCreator` | Creator     | Returns given candidates first, then asks another creator                       |

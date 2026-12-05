@@ -43,15 +43,15 @@ A clock gives each recorded entry its time. Pass clocks in the `clocks` argument
 
 Counters and durations record nothing until a placement updates them. Pass the placement to `CreateRun` or `Substitute`, after the analyzers that read it.
 
-| Placement                            | Updates                                                                                                      |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `source.Counting(counter)`           | Counts an operator's successful calls, the states of `algorithm.Iterations` or the started `algorithm.Calls` |
-| `source.CountingCandidates(counter)` | Counts the candidates of an operator's successful calls                                                      |
-| `source.Timing(duration)`            | Adds the time of an operator's calls or of the advances of `algorithm.Iterations`, including failures        |
-| `algorithm.Timed(duration)`          | Adds the time an algorithm spends advancing to each state, including failures                                |
-| `source.Observing(callback)`         | Passes each observation to a callback                                                                        |
+| Placement                            | Updates                                                                                                          |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `source.Counting(counter)`           | Counts an operator's successful calls, the states of `algorithm.Iterations` or the started `algorithm.Calls`     |
+| `source.CountingCandidates(counter)` | Counts the candidates of an operator's successful calls                                                          |
+| `source.Timing(duration)`            | Adds the time of an operator's calls or of each attempt of `algorithm.Iterations` to advance, including failures |
+| `algorithm.Timed(duration)`          | Adds the time of each attempt of an algorithm to advance to its next state, including failures                   |
+| `source.Observing(callback)`         | Passes each observation to a callback                                                                            |
 
-To create a counter or a duration and place it in one step, call `configuration.Counting(target, out var counter)` or `configuration.Timing(target, out var duration)`. The target is an operator the configuration holds, and `Counting` takes `OperatorCountMetric.Candidates` to count candidates instead of calls. An algorithm also takes `algorithm.Iterations` as a target, and `Counting` takes `algorithm.Calls`. Both return a new configuration with the wrapper in place. Read the values after the run with `run.Result(counter).CurrentCount` and `run.Result(duration).CurrentDuration`.
+To create a counter or a duration and place it in one step, call `configuration.Counting(target, out var counter)` or `configuration.Timing(target, out var duration)`. The target is an operator the configuration holds, and `Counting` takes `OperatorCountMetric.Candidates` to count candidates instead of calls. Candidates are counted only for operations that report candidate work: creation, evaluation, selection, crossover, mutation, refinement and replacement. Counting the candidates of an interceptor or a terminator throws. An algorithm also takes `algorithm.Iterations` as a target, and `Counting` takes `algorithm.Calls`. Both return a new configuration with the wrapper in place. Read the values after the run with `run.Result(counter).CurrentCount` and `run.Result(duration).CurrentDuration`.
 
 ## Retention
 
