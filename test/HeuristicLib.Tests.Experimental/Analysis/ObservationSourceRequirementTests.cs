@@ -72,9 +72,10 @@ public class ObservationSourceRequirementTests
                 }
             ]);
 
-        ResolutionScope.Create().Results.Result(withCrossoverOnly).ShouldNotBeNull();
-        ResolutionScope.Create().Results.Result(withMutatorOnly).ShouldNotBeNull();
-        ResolutionScope.Create().Results.Result(withAlgorithmOnly).ShouldNotBeNull();
+        // Each analyzer places exactly one recording substitution, on the source it was given.
+        withCrossoverOnly.Expand().Count.ShouldBe(1);
+        withMutatorOnly.Expand().Count.ShouldBe(1);
+        withAlgorithmOnly.Expand().Count.ShouldBe(1);
     }
 
     private sealed class NoSimilarity : ICandidateSimilarityCalculator<RealVector>

@@ -202,7 +202,8 @@ public class TravelingSalesmanProblemTests
     {
         var data = new TravelingSalesmanDistanceMatrixProblemData(D);
         var env = RandomNumberGenerator.Create(0);
-        var p = new ActivatedTravelingSalesmanProblem(data, env, [true, false, false, true], 1.0, epochSchedule: new EvaluationCountSchedule(200));
+        var schedule = new EvaluationCountSchedule(200);
+        var p = new ActivatedTravelingSalesmanProblem(data, env, [true, false, false, true], 1.0, epochSchedule: schedule);
         Permutation tour = [0, 1, 2, 3];
         var cachedEval = ResolutionScope.Create().Resolve<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(new ProblemEvaluator<Permutation>().CachedPerEpoch(), p);
         p.CurrentEpoch.ShouldBe(0);
@@ -212,6 +213,8 @@ public class TravelingSalesmanProblemTests
         var r2 = cachedEval.Evaluate([tour], TestRandoms.NoRandom)[0];
         r1[0].ShouldBe(6.0, 1e-10);
         r2.ToArray().ShouldBe(r1.ToArray());
+        // The second call is a cache hit, so the problem counted only one evaluation.
+        schedule.EvaluationsInEpoch.ShouldBe(1);
 
         // A switch probability of 1 swaps every active city with an inactive one.
         p.UpdateOnce();

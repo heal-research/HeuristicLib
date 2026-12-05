@@ -38,11 +38,14 @@ public class MovingPeaksTests
         fx.ShouldBe(50.0, 1e-10);
     }
 
-    [Fact]
-    public void Evaluate_UsesMaximumOverPeaks()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Evaluate_UsesMaximumOverPeaks(bool higherPeakLast)
     {
         var rng = RandomNumberGenerator.Create(0);
-        var p = new MovingPeaksProblem(Parameters, rng, Peaks);
+        var peaks = higherPeakLast ? Enumerable.Reverse(Peaks).ToArray() : Peaks;
+        var p = new MovingPeaksProblem(Parameters, rng, peaks);
 
         // (55,55) is nearer the 30-peak, but the 50-peak is higher there: 50 - 45√2 > 30 - 35√2.
         RealVector x = [55.0, 55.0];
