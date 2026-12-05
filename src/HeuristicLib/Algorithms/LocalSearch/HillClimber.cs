@@ -22,6 +22,11 @@ public record HillClimber<TCandidate>
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
     public LocalSearchDirection Direction { get; init; } = HillClimberDefaults.Direction;
     public int MaxNeighbors { get; init; } = HillClimberDefaults.MaxNeighbors;
+
+    /// <summary>
+    /// The number of neighbors generated and evaluated together in each batch. The expected value is positive.
+    /// </summary>
+    /// <remarks>Sizes below one act as one, a single neighbor per batch.</remarks>
     public int BatchSize { get; init; } = HillClimberDefaults.BatchSize;
 
     public static Parameter<HillClimber<TCandidate>, IOperator<Creation, TCandidate>> CreatorParameter { get; } =
@@ -57,7 +62,7 @@ public record HillClimber<TCandidate>
         var creator = scope.Resolve(Creator);
         var mutator = scope.Resolve(Mutator);
         var refiner = scope.ResolveOptional(Refiner);
-        return new Executor(interceptor, evaluator, creator, mutator, refiner, Direction, MaxNeighbors, BatchSize, scope.Problem);
+        return new Executor(interceptor, evaluator, creator, mutator, refiner, Direction, MaxNeighbors, Math.Max(BatchSize, 1), scope.Problem);
     }
 
     private sealed class Executor(

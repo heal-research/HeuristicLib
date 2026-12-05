@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
+using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Algorithms.LocalSearch;
@@ -67,6 +69,28 @@ public class HillClimberTests
 
         states.Count.ShouldBe(2);
         StateCandidate(states[1]).ShouldBe(evaluated.Skip(1).Take(8).Min());
+    }
+
+    // batchSize: acts as one for size <= 0, the nearest intended size.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(int.MinValue)]
+    public void RunStreaming_WithBatchSizeBelowOne_ClimbsLikeBatchSizeOne(int batchSize)
+    {
+        var problem = ExecutorConstruction.RealVectorProblem(SingleObjective.Minimize);
+        var climber = AlgorithmTrial.Climber(ExecutorConstruction.RealVectorSpace);
+
+        var expected = Climb(climber with { BatchSize = 1 });
+
+        expected.Length.ShouldBeGreaterThan(1, "The comparison needs at least one improving step.");
+        Climb(climber with { BatchSize = batchSize }).ShouldBe(expected);
+
+        RealVector[] Climb(HillClimber<RealVector> algorithm)
+        {
+            IEnumerable<SingleSolutionState<RealVector>> states = algorithm.TerminatedAfterIterations(4)
+                .RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+            return states.Select(state => state.EvaluatedCandidate.Candidate).ToArray();
+        }
     }
 
     private static HillClimber<int> CreateHillClimber(

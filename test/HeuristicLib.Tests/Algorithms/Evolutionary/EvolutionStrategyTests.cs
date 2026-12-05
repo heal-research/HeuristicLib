@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Algorithms.Evolutionary;
@@ -9,6 +11,30 @@ namespace HEAL.HeuristicLib.Tests.Algorithms.Evolutionary;
 public class EvolutionStrategyTests
 {
     private const int PopulationSize = 4;
+
+    // populationSize: rejected for size <= 0; built for size >= 1.
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    public void CreateExecutor_RequiresAPositivePopulationSize(int populationSize, bool builds)
+    {
+        var algorithm = AlgorithmTrial.Strategy(ExecutorConstruction.RealVectorSpace, EvolutionStrategyType.Plus) with { PopulationSize = populationSize };
+
+        ExecutorConstruction.ShouldBuildOnlyWhen(builds, () => Build(algorithm), nameof(EvolutionStrategy<>.PopulationSize));
+    }
+
+    // numberOfChildren: rejected for count <= 0; built for count >= 1.
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    public void CreateExecutor_RequiresAPositiveNumberOfChildren(int numberOfChildren, bool builds)
+    {
+        var algorithm = AlgorithmTrial.Strategy(ExecutorConstruction.RealVectorSpace, EvolutionStrategyType.Plus) with { NumberOfChildren = numberOfChildren };
+
+        ExecutorConstruction.ShouldBuildOnlyWhen(builds, () => Build(algorithm), nameof(EvolutionStrategy<>.NumberOfChildren));
+    }
 
     // children: fewer than, as many as and more than PopulationSize. Plus keeps the best PopulationSize of parents and
     // children; comma keeps the best PopulationSize children, or all of them when there are not more.
@@ -48,6 +74,11 @@ public class EvolutionStrategyTests
         children.Length.ShouldBe(numberOfChildren);
         var expected = (strategy == EvolutionStrategyType.Plus ? parents.Concat(children) : children).Order().Take(PopulationSize);
         states[1].Population.Candidates.Order().ShouldBe(expected);
+    }
+
+    private static void Build(EvolutionStrategy<RealVector> algorithm)
+    {
+        ExecutorConstruction.BuildAlgorithm<PopulationState<RealVector>>(algorithm, SingleObjective.Minimize);
     }
 
     private sealed record RandomCreator : StatelessCreator<int>

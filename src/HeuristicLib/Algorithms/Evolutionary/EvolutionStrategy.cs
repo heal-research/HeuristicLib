@@ -20,6 +20,7 @@ public record EvolutionStrategy<TCandidate>
     /// Gets the number of parents μ: the size of the initial population and the number of candidates that survive each
     /// generation. The expected value is positive.
     /// </summary>
+    /// <remarks>Building the executor rejects zero or less, which leaves no population to evolve.</remarks>
     public int PopulationSize { get; init; } = EvolutionStrategyDefaults.PopulationSize;
 
     /// <summary>
@@ -31,8 +32,10 @@ public record EvolutionStrategy<TCandidate>
     /// Natural Computing 1(1), selects the survivors among more children than survivors. With fewer children than
     /// <see cref="PopulationSize"/>, the comma strategy keeps all children, so the population shrinks to
     /// <see cref="NumberOfChildren"/>. With exactly as many, it keeps all children regardless of their quality.
+    /// Building the executor rejects zero or less, which leaves no children to select survivors from.
     /// </remarks>
     public int NumberOfChildren { get; init; } = EvolutionStrategyDefaults.NumberOfChildren;
+
     public EvolutionStrategyType Strategy { get; init; } = EvolutionStrategyDefaults.Strategy;
     public required IOperator<Creation, TCandidate> Creator { get; init; }
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
@@ -87,6 +90,9 @@ public record EvolutionStrategy<TCandidate>
     protected override IterativeAlgorithmExecutor<PopulationState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>> scope)
     {
+        if (PopulationSize <= 0 || NumberOfChildren <= 0)
+            throw new InvalidOperationException("PopulationSize and NumberOfChildren must be positive.");
+
         var interceptor = scope.ResolveOptional(Interceptor);
         var evaluator = scope.Resolve(Evaluator);
         var creator = scope.Resolve(Creator);
