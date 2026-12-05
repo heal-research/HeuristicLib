@@ -3,6 +3,10 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.Permutations;
 
+/// <summary>
+/// Swaps the values at two distinct positions drawn uniformly over all pairs. Inputs shorter than two are returned
+/// unchanged.
+/// </summary>
 /// <remarks>
 /// Described as swap mutation by Eiben and Smith (2003), Introduction to Evolutionary Computing, Springer.
 /// </remarks>

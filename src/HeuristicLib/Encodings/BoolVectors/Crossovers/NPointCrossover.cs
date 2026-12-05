@@ -8,9 +8,10 @@ using HEAL.HeuristicLib.SearchSpaces;
 namespace HEAL.HeuristicLib.Encodings.BoolVectors;
 
 /// <summary>
-/// Alternates between equally sized parents at distinct sampled positions in [0, length).
-/// A cut at zero switches to Parent2 before copying any elements. NumberOfPoints is a count clamped to the parent
-/// length: zero or less copies Parent1 without drawing, and a count above the length cuts at every position.
+/// Alternates between equally sized parents at distinct sampled cut positions in [1, length), so a child starts with
+/// the first element of Parent1. NumberOfPoints is a count clamped to length - 1: zero or less copies Parent1 without
+/// drawing, and a count of at least length - 1 switches parents at every position after the first. Empty parents give
+/// an empty child without drawing.
 /// </summary>
 /// <remarks>
 /// Described as generalized crossover by De Jong (1975), An Analysis of the Behavior of a Class of Genetic Adaptive
@@ -41,8 +42,9 @@ public record NPointCrossover : SingleCandidateCrossover<BoolVector>, IOperatorC
 
     public static BoolVector Cross(BoolVector parent1, BoolVector parent2, IRandomNumberGenerator random, int numberOfPoints = 2)
     {
-        var cutCount = Math.Clamp(numberOfPoints, 0, parent1.Count);
-        var available = Enumerable.Range(0, parent1.Count).ToList();
+        var interiorPositions = Math.Max(parent1.Count - 1, 0);
+        var cutCount = Math.Clamp(numberOfPoints, 0, interiorPositions);
+        var available = Enumerable.Range(1, interiorPositions).ToList();
         var cuts = new bool[parent1.Count];
         for (var i = 0; i < cutCount; i++)
         {

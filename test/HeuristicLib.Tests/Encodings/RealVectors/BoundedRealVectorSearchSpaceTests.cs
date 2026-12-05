@@ -158,4 +158,21 @@ public class BoundedRealVectorSearchSpaceTests
         space.Contains(candidate).ShouldBe(expected);
         space.Invariants.All(invariant => invariant.Holds(candidate)).ShouldBe(expected);
     }
+
+    // The effective bounds rule is checked first, then the minimum override at every coordinate, then the maximum
+    // override, so the first violation in that order is reported even when a later one occurs at an earlier coordinate.
+    [Theory]
+    [InlineData(new[] { 0.0, -1.0 }, new[] { 2.0, 1.0 }, "minimum", "The minimum must not be below the search space minimum.")]
+    [InlineData(new[] { -1.0 }, new[] { double.PositiveInfinity }, "maximum", "The maximum must be finite.")]
+    [InlineData(null, new[] { 2.0 }, "maximum", "The maximum must not exceed the search space maximum.")]
+    public void FindSamplingBoundsViolation_ReportsTheFirstViolatedRule(double[]? minimum, double[] maximum, string parameter, string message)
+    {
+        var space = new BoundedRealVectorSearchSpace(2, 0.0, 1.0);
+
+        var violation = space.FindSamplingBoundsViolation(minimum is null ? null : new RealVector(minimum), new RealVector(maximum));
+
+        violation.ShouldNotBeNull();
+        violation.ParamName.ShouldBe(parameter);
+        violation.Message.ShouldStartWith(message);
+    }
 }

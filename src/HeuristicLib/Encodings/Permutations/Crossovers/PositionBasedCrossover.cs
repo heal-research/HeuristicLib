@@ -5,7 +5,8 @@ using HEAL.HeuristicLib.Random;
 namespace HEAL.HeuristicLib.Encodings.Permutations;
 
 /// <summary>
-/// Keeps sampled positions from Parent2 and fills the gaps in Parent1 order. Position sampling permits repeats, as in HeuristicLab.
+/// Keeps sampled positions from Parent2 and fills the gaps in Parent1 order. It draws a uniform number of positions
+/// below the length, and a position may be drawn more than once.
 /// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
 /// <remarks>

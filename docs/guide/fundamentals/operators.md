@@ -93,7 +93,7 @@ var mutant = UniformMutator.Mutate(child, random, space, positions: 1);
 
 `InsertionMutator` moves one permutation element to a sampled final position while keeping the other elements in order. The two sampled positions may coincide. Empty and singleton permutations are returned unchanged. Bit flip and real uniform mutation also return empty candidates unchanged. All these operations preserve their parent objects.
 
-`NPointCrossover` alternates between binary parents at distinct cut positions. Set `NumberOfPoints`, which defaults to two. A cut may be at zero. Parents must have equal lengths and at least as many elements as the requested cuts.
+`NPointCrossover` alternates between binary parents at distinct cut positions between elements, so a child starts with the first element of the first parent. Set `NumberOfPoints`, which defaults to two. A count of at least the length minus one switches parents at every element after the first. Parents must have equal lengths, and empty parents give an empty child.
 
 ### Real blend and scheduled mutation
 
@@ -155,7 +155,7 @@ var algorithm = GeneticAlgorithm.Create(
 | TranslocationMutator          | Moves an inclusive segment within the remaining sequence.                                  |
 | TranslocationInversionMutator | Reverses the segment before moving it.                                                     |
 
-All permutation crossovers require equal parent lengths. Empty and singleton inputs return unchanged. `Swap3Mutator` also leaves length two unchanged and `MaximalPreservativeCrossover` leaves lengths below four unchanged. Scramble uses Fisher Yates. Swap3 and partially matched crossover use bounded sampling without rejection, so random draw sequences differ from HeuristicLab. Translocation permits insertion at the end of the remaining sequence.
+All permutation crossovers require equal parent lengths. Empty and singleton inputs return unchanged. `Swap3Mutator` also leaves length two unchanged and `MaximalPreservativeCrossover` leaves lengths below four unchanged. Inversion, scramble, translocation and `OrderCrossover2` draw the segment ends as two distinct positions, uniform over all pairs, and `SwapMutator` draws its two positions the same way. Scramble uses Fisher Yates. Swap3 and partially matched crossover use bounded sampling without rejection. Translocation permits insertion at the end of the remaining sequence.
 
 ## Next steps
 

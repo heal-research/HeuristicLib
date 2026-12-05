@@ -22,7 +22,7 @@ public record CyclicCrossover2 : SingleCandidateCrossover<Permutation>
         if (parent1.Count < 2)
             return parent1;
 
-        var inverse = PermutationOperatorHelpers.Inverse(parent1);
+        var inverse = parent1.Inverse();
         var result = parent2.ToArray();
         var start = random.NextInt(result.Length);
         var index = start;

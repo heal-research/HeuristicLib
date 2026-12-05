@@ -10,7 +10,8 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 
 /// <summary>
 /// Moves selected coordinates toward a randomly chosen bound with a strength that decays over MaximumIterations.
-/// Each successful nonempty batch advances the executor's iteration once. Static calls take explicit progress.
+/// Each successful nonempty batch advances the executor's iteration once, also when batches run concurrently. Static
+/// calls take explicit progress.
 /// </summary>
 /// <remarks>
 /// Described as non-uniform mutation by Michalewicz (1992), Genetic Algorithms + Data Structures = Evolution Programs,
@@ -89,13 +90,28 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
 
             BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(parents[0].Count, searchSpace.Minimum, searchSpace.Maximum);
             var result = BatchExecution.Execute(parents,
-                (searchSpace, iteration, maximumIterations, iterationDependency, positions),
+                (searchSpace, iteration: Volatile.Read(ref iteration), maximumIterations, iterationDependency, positions),
                 static (parent, itemRandom, state) => MutateValidated(parent, itemRandom,
                     state.searchSpace.Minimum, state.searchSpace.Maximum, state.iteration, state.maximumIterations, state.iterationDependency, state.positions),
                 random, concurrency);
-            if (iteration < maximumIterations)
-                iteration++;
+            AdvanceIteration();
             return result;
+        }
+
+        // Concurrent batches may share the executor, so each one advances the iteration exactly once, up to the maximum.
+        private void AdvanceIteration()
+        {
+            var current = Volatile.Read(ref iteration);
+            while (current < maximumIterations)
+            {
+                var observed = Interlocked.CompareExchange(ref iteration, current + 1, current);
+                if (observed == current)
+                {
+                    return;
+                }
+
+                current = observed;
+            }
         }
     }
 

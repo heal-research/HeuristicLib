@@ -1,9 +1,18 @@
 using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Tests.TestSupport;
 
 namespace HEAL.HeuristicLib.Tests.Genotypes.Vectors;
 
 public sealed class PermutationTests
 {
+    [Fact]
+    public void Construction_ValidatesALongPermutationWithoutExhaustingTheStack()
+    {
+        const int length = 1_000_000;
+
+        ConstrainedStack.Run(() => Permutation.Create(Enumerable.Range(0, length)).Count.ShouldBe(length));
+    }
+
     public static TheoryData<string, int[], bool> ValidityCases => new()
     {
         { "empty", [], true },
@@ -41,7 +50,7 @@ public sealed class PermutationTests
         }
     }
 
-    // From code: both indices in [0, Count); Invert additionally requires end >= start, including equality.
+    // From code: both indices in [0, Count); Reverse additionally requires end >= start, including equality.
     [Theory]
     [InlineData("Swap", -1, 2, false, new[] { 0, 1, 2 })]
     [InlineData("Swap", 0, 2, true, new[] { 2, 1, 0 })]
@@ -51,19 +60,19 @@ public sealed class PermutationTests
     [InlineData("Swap", 0, 0, true, new[] { 0, 1, 2 })]
     [InlineData("Swap", 0, 3, false, new[] { 0, 1, 2 })]
     [InlineData("Swap", 1, 0, true, new[] { 1, 0, 2 })]
-    [InlineData("Invert", -1, 2, false, new[] { 0, 1, 2 })]
-    [InlineData("Invert", 0, 2, true, new[] { 2, 1, 0 })]
-    [InlineData("Invert", 2, 2, true, new[] { 0, 1, 2 })]
-    [InlineData("Invert", 3, 2, false, new[] { 0, 1, 2 })]
-    [InlineData("Invert", 0, -1, false, new[] { 0, 1, 2 })]
-    [InlineData("Invert", 0, 0, true, new[] { 0, 1, 2 })]
-    [InlineData("Invert", 0, 3, false, new[] { 0, 1, 2 })]
-    [InlineData("Invert", 1, 0, false, new[] { 0, 1, 2 })]
-    [InlineData("Invert", 1, 2, true, new[] { 0, 2, 1 })]
+    [InlineData("Reverse", -1, 2, false, new[] { 0, 1, 2 })]
+    [InlineData("Reverse", 0, 2, true, new[] { 2, 1, 0 })]
+    [InlineData("Reverse", 2, 2, true, new[] { 0, 1, 2 })]
+    [InlineData("Reverse", 3, 2, false, new[] { 0, 1, 2 })]
+    [InlineData("Reverse", 0, -1, false, new[] { 0, 1, 2 })]
+    [InlineData("Reverse", 0, 0, true, new[] { 0, 1, 2 })]
+    [InlineData("Reverse", 0, 3, false, new[] { 0, 1, 2 })]
+    [InlineData("Reverse", 1, 0, false, new[] { 0, 1, 2 })]
+    [InlineData("Reverse", 1, 2, true, new[] { 0, 2, 1 })]
     public void Transformations_FollowIndexPartition(string method, int first, int second, bool valid, int[] expected)
     {
         var input = Permutation.Range(3);
-        Permutation Apply() => method == "Swap" ? input.Swap(first, second) : input.Invert(first, second);
+        Permutation Apply() => method == "Swap" ? input.Swap(first, second) : input.Reverse(first, second);
         if (valid)
         {
             Apply().ToArray().ShouldBe(expected);
@@ -131,26 +140,66 @@ public sealed class PermutationTests
         permutation.ToArray().ShouldBe(new[] { 1, 2, 3, 0 });
     }
 
+    // start in [0, Count); end in [start, Count); destination in [0, Count - (end - start + 1)].
+    [Theory]
+    [InlineData(1, 2, 0, new[] { 1, 2, 0, 3 })]
+    [InlineData(1, 2, 1, new[] { 0, 1, 2, 3 })]
+    [InlineData(1, 2, 2, new[] { 0, 3, 1, 2 })]
+    [InlineData(1, 1, 3, new[] { 0, 2, 3, 1 })]
+    [InlineData(0, 3, 0, new[] { 0, 1, 2, 3 })]
+    public void Translocate_MovesTheSegmentToBeginAtTheDestination(int start, int end, int destination, int[] expected)
+    {
+        var input = Permutation.Range(4);
+
+        input.Translocate(start, end, destination).ToArray().ShouldBe(expected);
+        input.ToArray().ShouldBe([0, 1, 2, 3]);
+    }
+
+    // Checked in order start, end, destination, so the first argument outside its range is named.
+    [Theory]
+    [InlineData(-1, 1, 0, "start")]
+    [InlineData(4, 3, 0, "start")]
+    [InlineData(2, 1, 0, "end")]
+    [InlineData(0, 4, 0, "end")]
+    [InlineData(1, 2, -1, "destination")]
+    [InlineData(1, 2, 3, "destination")]
+    public void Translocate_NamesTheFirstArgumentOutsideItsRange(int start, int end, int destination, string parameter)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => Permutation.Range(4).Translocate(start, end, destination))
+            .ParamName.ShouldBe(parameter);
+    }
+
+    [Theory]
+    [InlineData(new int[0], new int[0])]
+    [InlineData(new[] { 0 }, new[] { 0 })]
+    [InlineData(new[] { 1, 0 }, new[] { 1, 0 })]
+    [InlineData(new[] { 2, 0, 3, 1 }, new[] { 1, 3, 0, 2 })]
+    public void Inverse_MapsEachElementToItsPosition(int[] elements, int[] expected)
+    {
+        Permutation.Create(elements).Inverse().ToArray().ShouldBe(expected);
+    }
+
     [Fact]
-    public void Invert_ReversesInclusiveRangeWithoutChangingOriginal()
+    public void Reverse_ReversesInclusiveRangeWithoutChangingOriginal()
     {
         var permutation = Permutation.Create(0, 1, 2, 3, 4);
 
-        var result = permutation.Invert(1, 3);
+        var result = permutation.Reverse(1, 3);
 
         result.ShouldBe(Permutation.Create(0, 3, 2, 1, 4));
         permutation.ShouldBe(Permutation.Create(0, 1, 2, 3, 4));
     }
 
     [Fact]
-    public void InvertRandomRange_DrawsEndFromStartToCount()
+    public void ReverseRandomRange_ReversesBetweenTwoDistinctPositions()
     {
         var permutation = Permutation.Create(0, 1, 2, 3, 4);
         var random = new StubRandomNumberGenerator(0.3, 0.9);
 
-        var result = permutation.InvertRandomRange(random);
+        var result = permutation.ReverseRandomRange(random);
 
         result.ShouldBe(Permutation.Create(0, 4, 3, 2, 1));
+        Permutation.Create(0, 1).ReverseRandomRange(new StubRandomNumberGenerator(0, 0)).ShouldBe(Permutation.Create(1, 0));
     }
 
     [Theory]
@@ -162,7 +211,7 @@ public sealed class PermutationTests
         var random = new ThrowingRandomNumberGenerator();
 
         permutation.SwapRandomIndices(random).ShouldBeSameAs(permutation);
-        permutation.InvertRandomRange(random).ShouldBeSameAs(permutation);
+        permutation.ReverseRandomRange(random).ShouldBeSameAs(permutation);
     }
 
     [Fact]
@@ -178,15 +227,14 @@ public sealed class PermutationTests
     }
 
     [Fact]
-    public void SwapRandomIndices_WhenIndicesEqual_ReturnsEqualPermutation()
+    public void SwapRandomIndices_SkipsTheFirstIndexWhenDrawingTheSecond()
     {
         Permutation permutation = Permutation.Create(0, 1, 2, 3);
-        var rng = new StubRandomNumberGenerator(0.6, 0.6);
+        var rng = new StubRandomNumberGenerator(0.5, 0.7);
 
         var result = permutation.SwapRandomIndices(rng);
 
-        result.ToArray().ShouldBe(new[] { 0, 1, 2, 3 });
-        result.ShouldBe(permutation);
+        result.ToArray().ShouldBe(new[] { 0, 1, 3, 2 });
     }
 
     [Fact]

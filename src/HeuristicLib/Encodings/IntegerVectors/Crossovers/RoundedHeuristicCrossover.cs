@@ -28,7 +28,7 @@ public record RoundedHeuristicCrossover : SingleCandidateCrossover<IntegerVector
         int length = betterParent.Count;
         var result = new int[length];
 
-        // HL uses one factor for the whole vector
+        // One factor scales the whole difference vector.
         double factor = random.NextDouble(); // in [0,1)
 
         for (int i = 0; i < length; i++)

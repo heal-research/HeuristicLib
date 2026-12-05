@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Inspection;
@@ -14,6 +15,44 @@ namespace HEAL.HeuristicLib.Tests.Operators.RealVectors;
 
 public class RealVectorMutatorTests
 {
+    [Fact]
+    public void NonUniformSchedule_AdvancesExactlyOncePerConcurrentBatch()
+    {
+        // The workers start together, so their batches overlap. The schedule has one step more than the concurrent
+        // batches: a batch before the last step draws a value, which the empty sequence generator rejects without
+        // advancing the schedule, and a batch after it draws nothing. A lost increment leaves two steps and an extra
+        // increment leaves none.
+        const int workers = 8;
+        const int batchesPerWorker = 2_500;
+        const int batches = workers * batchesPerWorker;
+        var executor = CreateScope(new BoundedRealVectorSearchSpace(1, -1, 1)).Resolve(new NonUniformMutator(batches + 1) { Positions = 1.0 });
+        using var start = new Barrier(workers);
+        var failures = new ConcurrentQueue<Exception>();
+        var threads = Enumerable.Range(0, workers).Select(worker => new Thread(() =>
+        {
+            try
+            {
+                start.SignalAndWait(TestContext.Current.CancellationToken);
+                for (var batch = 0; batch < batchesPerWorker; batch++)
+                {
+                    executor.Mutate([[0]], RandomNumberGenerator.Create((worker * batchesPerWorker) + batch));
+                }
+            }
+            catch (Exception exception)
+            {
+                failures.Enqueue(exception);
+            }
+        })).ToList();
+
+        threads.ForEach(thread => thread.Start());
+        threads.ForEach(thread => thread.Join());
+
+        failures.ShouldBeEmpty();
+        Should.Throw<InvalidOperationException>(() => executor.Mutate([[0]], new SequenceRandomNumberGenerator()));
+        executor.Mutate([[0]], RandomNumberGenerator.Create(batches));
+        executor.Mutate([[0]], new SequenceRandomNumberGenerator()).ShouldHaveSingleItem().ShouldBe(new RealVector(0));
+    }
+
     private static readonly RealVector first = [0.2, 0.2, 0.3, 0.5, 0.1];
     private static readonly RealVector second = [0.4, 0.1, 0.3, 0.2, 0.8];
     private static readonly BoundedRealVectorSearchSpace space = new(5, -1, 1);
