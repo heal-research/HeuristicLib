@@ -23,18 +23,22 @@ public enum DistanceMeasure
     UpperEuclidean,
 
     /// <summary>
-    /// The geographical distance on an idealized sphere with radius 6378.388 km, the TSPLIB edge weight type GEO. Coordinates
-    /// are latitude and longitude in DDD.MM format, and the distance is truncated after adding one.
+    /// The geographical distance on an idealized sphere with radius 6378.388 km, the TSPLIB edge weight type GEO.
+    /// Coordinates are latitude and longitude in DDD.MM format, and the distance is truncated after adding one.
     /// </summary>
     Geo,
 
     /// <summary>The Manhattan distance rounded by nint, the TSPLIB edge weight type MAN_2D.</summary>
     Manhattan,
 
-    /// <summary>The larger of the two nint-rounded coordinate differences, the TSPLIB edge weight type MAX_2D.</summary>
+    /// <summary>
+    /// The larger of the two nint-rounded absolute coordinate differences, the TSPLIB edge weight type MAX_2D.
+    /// </summary>
     Maximum,
 
-    /// <summary>The pseudo-Euclidean distance sqrt((xd^2 + yd^2) / 10) rounded up, the TSPLIB edge weight type ATT.</summary>
+    /// <summary>
+    /// The pseudo-Euclidean distance sqrt((xd^2 + yd^2) / 10) rounded up, the TSPLIB edge weight type ATT.
+    /// </summary>
     Att,
 
     /// <summary>The unrounded Chebyshev distance.</summary>

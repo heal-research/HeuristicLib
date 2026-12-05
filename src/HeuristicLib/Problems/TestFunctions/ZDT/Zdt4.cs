@@ -7,8 +7,8 @@ namespace HEAL.HeuristicLib.Problems.TestFunctions;
 /// 21^9 local Pareto-optimal fronts on the published domain.
 /// </summary>
 /// <remarks>
-/// Described by Zitzler, Deb and Thiele (2000), Comparison of Multiobjective Evolutionary Algorithms: Empirical Results,
-/// Evolutionary Computation 8(2), which bounds x1 to [0, 1] and x2..xn to [-5, 5]. <see cref="Zdt.Min"/> and
+/// Described by Zitzler, Deb and Thiele (2000), Comparison of Multiobjective Evolutionary Algorithms: Empirical
+/// Results, Evolutionary Computation 8(2), which bounds x1 to [0, 1] and x2..xn to [-5, 5]. <see cref="Zdt.Min"/> and
 /// <see cref="Zdt.Max"/> report [0, 1] for all variables, so a search space built from them restricts x2..xn.
 /// </remarks>
 public class Zdt4(int dimension) : Zdt(dimension)

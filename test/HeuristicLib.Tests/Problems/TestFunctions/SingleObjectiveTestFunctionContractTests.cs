@@ -111,11 +111,11 @@ public sealed class StandardFunctionContractTests : SingleObjectiveTestFunctionC
         ["Rosenbrock"] = new(new RosenbrockFunction(3), [1, 1, 1], 0)
     };
 
-    // Sphere and Rosenbrock from De Jong (1975), An Analysis of the Behavior of a Class of Genetic Adaptive Systems, PhD
-    // thesis, University of Michigan; Rastrigin from Mühlenbein, Schomisch and Born (1991), The Parallel Genetic Algorithm
-    // as Function Optimizer, Parallel Computing 17; Griewank from Griewank (1981), Generalized Descent for Global
-    // Optimization, Journal of Optimization Theory and Applications 34; Ackley from Bäck (1996), Evolutionary Algorithms in
-    // Theory and Practice, Oxford University Press.
+    // Sphere and Rosenbrock from De Jong (1975), An Analysis of the Behavior of a Class of Genetic Adaptive Systems,
+    // PhD thesis, University of Michigan; Rastrigin from Mühlenbein, Schomisch and Born (1991), The Parallel Genetic
+    // Algorithm as Function Optimizer, Parallel Computing 17; Griewank from Griewank (1981), Generalized Descent for
+    // Global Optimization, Journal of Optimization Theory and Applications 34; Ackley from Bäck (1996), Evolutionary
+    // Algorithms in Theory and Practice, Oxford University Press.
     [Theory]
     [InlineData("Sphere", -5.12, 5.12)]
     [InlineData("Rastrigin", -5.12, 5.12)]

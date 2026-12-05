@@ -4,7 +4,8 @@ using HEAL.HeuristicLib.Objectives;
 namespace HEAL.HeuristicLib.Problems.TestFunctions;
 
 /// <summary>
-/// 1 plus the sum of x[i]^2 / 4000 minus the product of cos(x[i] / sqrt(i + 1)), with its minimum of zero at the origin.
+/// 1 plus the sum of x[i]^2 / 4000 minus the product of cos(x[i] / sqrt(i + 1)), with its minimum of zero at the
+/// origin.
 /// </summary>
 /// <remarks>
 /// Described by Griewank (1981), Generalized Descent for Global Optimization, Journal of Optimization Theory and

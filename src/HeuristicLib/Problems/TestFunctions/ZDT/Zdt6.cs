@@ -7,8 +7,8 @@ namespace HEAL.HeuristicLib.Problems.TestFunctions;
 /// has a nonconvex and nonuniformly populated Pareto-optimal front.
 /// </summary>
 /// <remarks>
-/// Described by Zitzler, Deb and Thiele (2000), Comparison of Multiobjective Evolutionary Algorithms: Empirical Results,
-/// Evolutionary Computation 8(2).
+/// Described by Zitzler, Deb and Thiele (2000), Comparison of Multiobjective Evolutionary Algorithms: Empirical
+/// Results, Evolutionary Computation 8(2).
 /// </remarks>
 public class Zdt6(int dimension) : Zdt(dimension)
 {

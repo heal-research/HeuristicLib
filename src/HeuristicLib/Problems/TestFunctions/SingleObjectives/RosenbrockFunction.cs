@@ -8,8 +8,8 @@ namespace HEAL.HeuristicLib.Problems.TestFunctions;
 /// </summary>
 /// <remarks>
 /// Described by Rosenbrock (1960), An Automatic Method for Finding the Greatest or Least Value of a Function, The
-/// Computer Journal 3(3), and as function F2 by De Jong (1975), An Analysis of the Behavior of a Class of Genetic Adaptive
-/// Systems, PhD thesis, University of Michigan, which also defines the domain [-2.048, 2.048].
+/// Computer Journal 3(3), and as function F2 by De Jong (1975), An Analysis of the Behavior of a Class of Genetic
+/// Adaptive Systems, PhD thesis, University of Michigan, which also defines the domain [-2.048, 2.048].
 /// </remarks>
 public class RosenbrockFunction(int dimension) : IGradientTestFunction
 {

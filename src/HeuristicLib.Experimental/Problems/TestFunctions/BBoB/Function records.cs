@@ -4,13 +4,14 @@ using HEAL.HeuristicLib.Objectives;
 namespace HEAL.HeuristicLib.Problems.TestFunctions.BBoB;
 
 /// <summary>
-/// Base of the raw functions of the noiseless BBOB test suite on the domain [-5, 5]^n.
+/// Base of the raw functions of the noiseless BBOB test suite. The functions are defined on all of R^n; the default
+/// bounds are the suite's search domain [-5, 5]^n.
 /// </summary>
 /// <remarks>
 /// Described by Hansen, Finck, Ros and Auger (2009), Real-Parameter Black-Box Optimization Benchmarking 2009: Noiseless
-/// Functions Definitions, INRIA Research Report RR-6829, and ported from the COCO platform of Hansen, Auger, Ros, Mersmann,
-/// Tušar and Brockhoff (2021), COCO: A Platform for Comparing Continuous Optimizers in a Black-Box Setting, Optimization
-/// Methods and Software 36(1).
+/// Functions Definitions, INRIA Research Report RR-6829, and ported from the COCO platform of Hansen, Auger, Ros,
+/// Mersmann, Tušar and Brockhoff (2021), COCO: A Platform for Comparing Continuous Optimizers in a Black-Box Setting,
+/// Optimization Methods and Software 36(1).
 /// </remarks>
 public abstract record BBoBFunction : ITestFunction
 {
