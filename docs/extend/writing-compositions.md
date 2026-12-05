@@ -27,7 +27,13 @@ A composition deriving from `Operator<TOperation, TCandidate>` declares its own 
 ```csharp
 public record EliteSelector<TCandidate> : Operator<Selection, TCandidate>
 {
-    public required IOperator<Selection, TCandidate> SelectorForRemaining { get; init; }
+    public EliteSelector(IOperator<Selection, TCandidate> selectorForRemaining)
+    {
+        SelectorForRemaining = selectorForRemaining;
+    }
+
+    public IOperator<Selection, TCandidate> SelectorForRemaining { get; init; }
+
     public int Elites { get; init; } = 1;
 
     public static Parameter<EliteSelector<TCandidate>, IOperator<Selection, TCandidate>> SelectorForRemainingParameter { get; } =
