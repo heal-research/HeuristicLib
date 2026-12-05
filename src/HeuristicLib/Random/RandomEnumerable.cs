@@ -130,7 +130,7 @@ public static class RandomEnumerable
         /// <returns>The selected item.</returns>
         /// <exception cref="ArgumentException">The sequence is empty, or the weights are neither empty nor one per item.</exception>
         public T SampleProportional(IRandomNumberGenerator random, IEnumerable<double> weights) =>
-            new WeightedItemSampler<T>(source.ToArray(), weights.ToArray()).Sample(random);
+            new WeightedItemSampler<T>(source.ToValueArray(), weights.ToValueArray()).Sample(random);
 
         /// <summary>
         ///   Chooses elements out of a sequence with repetition. The chance that an item is selected is proportional to the
@@ -155,7 +155,7 @@ public static class RandomEnumerable
                 yield break;
             }
 
-            var sampler = new WeightedItemSampler<T>(source.ToArray(), weights.ToArray());
+            var sampler = new WeightedItemSampler<T>(source.ToValueArray(), weights.ToValueArray());
             for (var i = 0; i < count; i++)
             {
                 yield return sampler.Sample(random);
