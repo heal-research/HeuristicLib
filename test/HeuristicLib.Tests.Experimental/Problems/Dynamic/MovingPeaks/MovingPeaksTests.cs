@@ -147,8 +147,9 @@ public class MovingPeaksTests
         }
     }
 
-    // Branke (1999), Memory Enhanced Evolutionary Algorithms for Changing Optimization Problems, Proceedings of the 1999
-    // Congress on Evolutionary Computation: each change adds severity * N(0, 1) to the height and width of every peak.
+    // Branke (1999), Memory Enhanced Evolutionary Algorithms for Changing Optimization Problems, Proceedings of the
+    // 1999 Congress on Evolutionary Computation: each change adds severity * N(0, 1) to the height and width of every
+    // peak.
     [Fact]
     public void Update_ChangesHeightsAndWidths_ByNormallyDistributedSteps()
     {
@@ -167,32 +168,98 @@ public class MovingPeaksTests
         var heightSteps = updated.Select(pk => (pk.Height - height) / parameters.HeightSeverity).ToArray();
         var widthSteps = updated.Select(pk => (pk.Width - width) / parameters.WidthSeverity).ToArray();
 
-        // P(|Z| < 1) = 0.6827 for a standard normal Z, while fixed steps of one severity never fall inside. With 1000
-        // peaks and seed 0 the tolerance of about five binomial standard deviations (0.015) keeps the check stable.
-        FractionWithinOneStandardDeviation(heightSteps).ShouldBeInRange(0.6, 0.76);
-        FractionWithinOneStandardDeviation(widthSteps).ShouldBeInRange(0.6, 0.76);
+        // P(0 < Z < 1) = P(-1 < Z < 0) = 0.3413 for a standard normal Z; fixed steps of one severity and one-sided
+        // steps miss one of the two. With 1000 peaks the binomial standard error is 0.015, and seed 0 keeps the
+        // asserted interval of about five standard errors stable.
+        foreach (var steps in new[] { heightSteps, widthSteps })
+        {
+            FractionBetween(steps, 0.0, 1.0).ShouldBeInRange(0.27, 0.42);
+            FractionBetween(steps, -1.0, 0.0).ShouldBeInRange(0.27, 0.42);
+        }
     }
 
-    // Branke (1999) reflects a height or width that would leave its range back at the violated bound.
-    [Fact]
-    public void Update_ReflectsHeightsAndWidths_AtTheirBounds()
+    // Values that leave their range are reflected at the bounds until they lie within them. The range is [30, 70] for
+    // heights and widths alike; the draws give the standard normal value z for both, so the step is severity * z.
+    public static TheoryData<string, double, double, double, double> BoundaryCases => new()
     {
-        const int peakCount = 200;
-        var parameters = new MovingPeaksParameters(1, peakCount, 0, 100, 30, 70, 1, 12, 0, 7, 1);
-        var peaks = Enumerable.Range(0, peakCount)
-                              .Select(i => (center: new[] { 50.0 }, height: i % 2 == 0 ? parameters.MaxHeight : parameters.MinHeight, width: i % 2 == 0 ? parameters.MaxWidth : parameters.MinWidth))
-                              .ToArray();
+        { "negative interior step", 50, 1, -3, 47 },
+        { "positive interior step", 50, 1, 3, 53 },
+        { "step onto the upper bound", 67, 1, 3, 70 },
+        { "overshoot of the upper bound", 68, 1, 5, 67 },
+        { "overshoot of the lower bound", 32, 1, -5, 33 },
+        { "overshoot past both bounds upwards", 50, 10, 9, 60 },
+        { "overshoot past both bounds downwards", 50, 10, -9, 40 }
+    };
+
+    [Theory]
+    [MemberData(nameof(BoundaryCases))]
+    public void Update_ReflectsHeightsAndWidths_AtTheirBounds(string rule, double start, double severity, double z,
+        double expected)
+    {
+        var parameters = new MovingPeaksParameters(1, 1, 0, 100, 30, 70, 30, 70, 0, severity, severity);
+        // One draw for the shift direction, then two polar-method draws each for the height and the width step.
+        var draws = new[] { 0.75 }.Concat(NormalDraws(z)).Concat(NormalDraws(z)).ToArray();
+        var p = new MovingPeaksProblem(parameters, new SequenceRandomNumberGenerator(draws),
+            [(center: [50.0], height: start, width: start)]);
+
+        p.UpdateOnce();
+
+        var peak = p.Peaks().Single();
+        peak.Height.ShouldBe(expected, 1e-6, rule);
+        peak.Width.ShouldBe(expected, 1e-6, rule);
+    }
+
+    [Fact]
+    public void Update_KeepsHeightsAndWidths_InRange_WhenSeveritiesExceedTheRanges()
+    {
+        var parameters = new MovingPeaksParameters(1, 100, 0, 100, 30, 70, 1, 12, 0, 1000, 1000);
+        var peaks = Enumerable.Range(0, 100).Select(_ => (center: new[] { 50.0 }, height: 50.0, width: 5.0)).ToArray();
         var p = new MovingPeaksProblem(parameters, RandomNumberGenerator.Create(0), peaks);
 
         p.UpdateOnce();
 
         foreach (var pk in p.Peaks())
         {
-            pk.Height.ShouldBeGreaterThan(parameters.MinHeight);
-            pk.Height.ShouldBeLessThan(parameters.MaxHeight);
-            pk.Width.ShouldBeGreaterThan(parameters.MinWidth);
-            pk.Width.ShouldBeLessThan(parameters.MaxWidth);
+            pk.Height.ShouldBeInRange(parameters.MinHeight, parameters.MaxHeight);
+            pk.Width.ShouldBeInRange(parameters.MinWidth, parameters.MaxWidth);
         }
+    }
+
+    [Fact]
+    public void Update_KeepsHeightsAndWidths_Fixed_WhenTheirRangesHaveZeroWidth()
+    {
+        var parameters = new MovingPeaksParameters(1, 100, 0, 100, 50, 50, 5, 5, 0, 7, 1);
+        var peaks = Enumerable.Range(0, 100).Select(_ => (center: new[] { 50.0 }, height: 50.0, width: 5.0)).ToArray();
+        var p = new MovingPeaksProblem(parameters, RandomNumberGenerator.Create(0), peaks);
+
+        p.UpdateOnce();
+
+        foreach (var pk in p.Peaks())
+        {
+            pk.Height.ShouldBe(50.0);
+            pk.Width.ShouldBe(5.0);
+        }
+    }
+
+    [Fact]
+    public void Update_MovesInfiniteSteps_ToTheOvershotBound()
+    {
+        var parameters = new MovingPeaksParameters(1, 2, 0, 100, 30, 70, 1, 12, 0, double.MaxValue, double.MaxValue);
+        // z = +2 and z = -2 overflow to +infinity and -infinity once scaled by double.MaxValue.
+        var draws = new[] { 0.75, 0.75 }
+                    .Concat(NormalDraws(2)).Concat(NormalDraws(-2))
+                    .Concat(NormalDraws(2)).Concat(NormalDraws(-2))
+                    .ToArray();
+        var p = new MovingPeaksProblem(parameters, new SequenceRandomNumberGenerator(draws),
+            [(center: [50.0], height: 50.0, width: 5.0), (center: [50.0], height: 50.0, width: 5.0)]);
+
+        p.UpdateOnce();
+
+        var peaks = p.Peaks().ToArray();
+        peaks[0].Height.ShouldBe(parameters.MaxHeight);
+        peaks[1].Height.ShouldBe(parameters.MinHeight);
+        peaks[0].Width.ShouldBe(parameters.MaxWidth);
+        peaks[1].Width.ShouldBe(parameters.MinWidth);
     }
 
     [Fact]
@@ -215,8 +282,11 @@ public class MovingPeaksTests
         }
     }
 
-    private static double FractionWithinOneStandardDeviation(double[] standardizedSteps) =>
-        standardizedSteps.Count(step => Math.Abs(step) < 1.0) / (double)standardizedSteps.Length;
+    private static double FractionBetween(double[] standardizedSteps, double low, double high) =>
+        standardizedSteps.Count(step => step > low && step < high) / (double)standardizedSteps.Length;
+
+    // The polar method returns u * sqrt(-2 ln(s) / s) with s = u^2 + v^2, which is z for v = 0 and |u| = exp(-z^2 / 4).
+    private static double[] NormalDraws(double z) => [(Math.Sign(z) * Math.Exp(-z * z / 4) + 1) / 2, 0.5];
 
     private static double Euclidean(double[] a, IReadOnlyList<double> b)
     {

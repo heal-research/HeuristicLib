@@ -11,11 +11,14 @@ namespace HEAL.HeuristicLib.Problems.Dynamic;
 /// peak center.
 /// </summary>
 /// <remarks>
-/// Described as the moving peaks benchmark by Branke (1999), Memory Enhanced Evolutionary Algorithms for Changing
-/// Optimization Problems, Proceedings of the 1999 Congress on Evolutionary Computation. Each change moves every peak by a
-/// random vector of length <see cref="MovingPeaksParameters.ShiftSeverity"/> and adds the respective severity times a
-/// standard normal value to its height and width. A position, height or width that leaves its range is reflected at the
-/// violated bound. Shift vectors are uncorrelated between changes, which is the benchmark with correlation zero.
+/// The change model is the moving peaks benchmark of Branke (1999), Memory Enhanced Evolutionary Algorithms for
+/// Changing Optimization Problems, Proceedings of the 1999 Congress on Evolutionary Computation: each change moves
+/// every peak by a random vector of length <see cref="MovingPeaksParameters.ShiftSeverity"/> and adds the respective
+/// severity times a standard normal value to its height and width. Shift vectors are uncorrelated between changes,
+/// which is the benchmark with correlation zero. The cone-shaped peaks follow scenario 2 of Branke (2002), Evolutionary
+/// Optimization in Dynamic Environments, Kluwer Academic Publishers. A position, height or width that leaves its range
+/// is reflected at the bounds until it lies within them, so an overshoot of at most the range width is reflected once
+/// at the violated bound.
 /// </remarks>
 public sealed class MovingPeaksProblem
     : DynamicProblem<MovingPeaksProblem, RealVector, BoundedRealVectorSearchSpace>
@@ -195,18 +198,37 @@ public sealed class MovingPeaksProblem
         return v;
     }
 
+    // Reflects x at the bounds until it lies within them; for an overshoot of at most the range width this is one
+    // reflection at the violated bound. A range of zero width yields its bound, and an infinite overshoot the bound it
+    // passes.
     private static double ReflectIntoBounds(double x, double lo, double hi)
     {
-        if (x < lo)
+        if (x >= lo && x <= hi)
         {
-            return lo + (lo - x);
+            return x;
         }
 
-        if (x > hi)
+        var width = hi - lo;
+        if (!(width > 0))
         {
-            return hi - (x - hi);
+            return lo;
         }
 
-        return x;
+        var offset = x - lo;
+        if (double.IsInfinity(offset))
+        {
+            return offset > 0 ? hi : lo;
+        }
+
+        var folds = Math.Floor(offset / width);
+        if (!double.IsFinite(folds))
+        {
+            return Math.Clamp(x, lo, hi);
+        }
+
+        var remainder = offset - folds * width;
+        var reflected = folds % 2 == 0 ? lo + remainder : hi - remainder;
+
+        return Math.Clamp(reflected, lo, hi);
     }
 }
