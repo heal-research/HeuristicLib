@@ -1,9 +1,18 @@
 using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Tests.TestSupport;
 
 namespace HEAL.HeuristicLib.Tests.Genotypes.Vectors;
 
 public sealed class PermutationTests
 {
+    [Fact]
+    public void Construction_ValidatesALongPermutationWithoutExhaustingTheStack()
+    {
+        const int length = 1_000_000;
+
+        ConstrainedStack.Run(() => Permutation.Create(Enumerable.Range(0, length)).Count.ShouldBe(length));
+    }
+
     public static TheoryData<string, int[], bool> ValidityCases => new()
     {
         { "empty", [], true },

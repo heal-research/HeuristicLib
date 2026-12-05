@@ -35,9 +35,14 @@ public sealed class Permutation : Vector<int>, IEquatable<Permutation>
             throw new ArgumentException("The provided elements do not form a valid permutation.");
     }
 
+    // Longer permutations use a heap array, so large inputs cannot exhaust the stack.
+    internal const int MaximumStackAllocatedLength = 1024;
+
     private static bool IsValidPermutation(ReadOnlySpan<int> values)
     {
-        Span<bool> seen = stackalloc bool[values.Length];
+        Span<bool> seen = values.Length <= MaximumStackAllocatedLength
+            ? stackalloc bool[values.Length]
+            : new bool[values.Length];
         seen.Clear();
 
         foreach (var value in values)

@@ -41,7 +41,9 @@ public record OrderCrossover : SingleCandidateCrossover<Permutation, Permutation
 
     private static void Cross(Permutation parent1, Permutation parent2, int start, int end, Span<int> offspring)
     {
-        Span<bool> contains = stackalloc bool[offspring.Length];
+        Span<bool> contains = offspring.Length <= Permutation.MaximumStackAllocatedLength
+            ? stackalloc bool[offspring.Length]
+            : new bool[offspring.Length];
         contains.Clear();
 
         // 1. copy segment from parent1

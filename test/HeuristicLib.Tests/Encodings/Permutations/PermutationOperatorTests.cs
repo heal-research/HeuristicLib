@@ -3,12 +3,22 @@ using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Operators.Mutators;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Permutations;
 
 public class PermutationOperatorTests
 {
+    [Fact]
+    public void OrderCrossover_CrossesLongPermutationsWithoutExhaustingTheStack()
+    {
+        const int length = 1_000_000;
+        var parent = Permutation.Range(length);
+
+        ConstrainedStack.Run(() => OrderCrossover.Cross(parent, parent, 1, length - 2).ShouldBe(parent));
+    }
+
     private static readonly Func<Permutation, Permutation, IRandomNumberGenerator, Permutation>[] crossovers =
     [
         CosaCrossover.Cross, CyclicCrossover.Cross, CyclicCrossover2.Cross, EdgeRecombinationCrossover.Cross,
