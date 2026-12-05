@@ -3,6 +3,13 @@ using static System.String;
 
 namespace HEAL.HeuristicLib.Problems.TravelingSalesman;
 
+/// <summary>
+/// Reads a traveling salesman instance or tour file in the TSPLIB format.
+/// </summary>
+/// <remarks>
+/// The format is that of Reinelt (1991), TSPLIB: A Traveling Salesman Problem Library, ORSA Journal on Computing 3(4),
+/// as specified in Reinelt (1995), TSPLIB 95, Universität Heidelberg.
+/// </remarks>
 public class TsplibParser
 {
     private const char SectionSeparator = ':';

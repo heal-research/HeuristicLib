@@ -5,6 +5,13 @@ using HEAL.HeuristicLib.Problems.TravelingSalesman;
 
 namespace HEAL.HeuristicLib.Problems.Dynamic;
 
+/// <summary>
+/// Solves a traveling salesman problem exactly by running an external Concorde executable.
+/// </summary>
+/// <remarks>
+/// Concorde is described by Applegate, Bixby, Chvátal and Cook (2006), The Traveling Salesman Problem: A Computational
+/// Study, Princeton University Press.
+/// </remarks>
 public sealed class ConcordeTravelingSalesmanExactSolver : ITravelingSalesmanExactSolver
 {
     private static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(10);

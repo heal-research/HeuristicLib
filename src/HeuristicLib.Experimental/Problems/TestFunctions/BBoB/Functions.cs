@@ -330,13 +330,14 @@ public static class Functions
             }
         }
 
-        // x_hat
+        // x_hat; evaluations allocate their own vectors so that concurrent evaluations do not share state.
+        var xHat = new double[n];
         for (var i = 0; i < n; i++)
         {
-            data.XHat[i] = 2.0 * x[i];
+            xHat[i] = 2.0 * x[i];
             if (data.XOpt[i] < 0.0)
             {
-                data.XHat[i] *= -1.0;
+                xHat[i] *= -1.0;
             }
         }
 
@@ -350,29 +351,29 @@ public static class Functions
 
             for (var j = 0; j < n; j++)
             {
-                tmpVector[i] += c1 * data.Rot2[i][j] * (data.XHat[j] - mu0);
+                tmpVector[i] += c1 * data.Rot2[i][j] * (xHat[j] - mu0);
             }
         }
 
         // z = rot1 * tmpVector
+        var z = new double[n];
         for (var i = 0; i < n; i++)
         {
-            data.Z[i] = 0.0;
             for (var j = 0; j < n; j++)
             {
-                data.Z[i] += data.Rot1[i][j] * tmpVector[j];
+                z[i] += data.Rot1[i][j] * tmpVector[j];
             }
         }
 
         // Core computation
         for (var i = 0; i < n; i++)
         {
-            var dx0 = data.XHat[i] - mu0;
-            var dx1 = data.XHat[i] - mu1;
+            var dx0 = xHat[i] - mu0;
+            var dx1 = xHat[i] - mu1;
 
             sum1 += dx0 * dx0;
             sum2 += dx1 * dx1;
-            sum3 += Math.Cos(2.0 * Math.PI * data.Z[i]);
+            sum3 += Math.Cos(2.0 * Math.PI * z[i]);
         }
 
         var result = Math.Min(sum1, (d * n) + (s * sum2))

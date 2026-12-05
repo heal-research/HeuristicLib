@@ -296,6 +296,116 @@ public class MovingPeaksTests
         }
     }
 
+    // Scenario 2 of Branke (2002), Evolutionary Optimization in Dynamic Environments, starts every peak at the standard
+    // height 50 and draws only positions and widths.
+    [Fact]
+    public void Constructor_WithScenario2_StartsEveryPeakAtHeight50()
+    {
+        var p = new MovingPeaksProblem(MovingPeaksDefaults.Scenario2(), RandomNumberGenerator.Create(0));
+
+        p.Peaks().Select(pk => pk.Height).ShouldBe(Enumerable.Repeat(50.0, p.Parameters.NumberOfPeaks));
+    }
+
+    // Branke (1999): the shift is (1 - λ) r + λ v rescaled to the shift severity s. With s = √10, the previous shift
+    // v = s (1, 0), the random direction r / s = (0, 1) and λ = 0.25, the combination s (0.25, 0.75) rescales to (1, 3).
+    [Fact]
+    public void Update_CombinesRandomAndPreviousShift_ByCorrelation()
+    {
+        var parameters = new MovingPeaksParameters(2, 1, 0, 100, 30, 70, 1, 12, Math.Sqrt(10), 0, 0)
+        {
+            Correlation = 0.25
+        };
+        // The previous shift (1, 0) at construction, the direction (0, 1) of the update, then the height and width steps.
+        var draws = new[] { 0.75, 0.5, 0.5, 0.75 }.Concat(NormalDraws(1)).Concat(NormalDraws(1)).ToArray();
+        var p = new MovingPeaksProblem(parameters, new SequenceRandomNumberGenerator(draws),
+            [(center: [50.0, 50.0], height: 50.0, width: 5.0)]);
+
+        p.UpdateOnce();
+
+        var center = p.Peaks().Single().Center;
+        center[0].ShouldBe(51.0, 1e-12);
+        center[1].ShouldBe(53.0, 1e-12);
+    }
+
+    // With λ = 1 a peak repeats its previous shift. Branke's implementation negates the reflected component of the
+    // previous shift, so a peak reflected at the upper bound moves away from it on the next change: 99.5 + 1 reflects to
+    // 99.5, then 99.5 - 1 = 98.5. Without the negation the peak would stay at 99.5.
+    [Fact]
+    public void Update_ReversesTheReflectedShiftComponent_ForTheNextChange()
+    {
+        var parameters = new MovingPeaksParameters(1, 1, 0, 100, 30, 70, 1, 12, 1, 0, 0) { Correlation = 1 };
+        // The previous shift +1 at construction; each update draws a direction opposite to the previous shift, which
+        // λ = 1 ignores, then the height and width steps.
+        var draws = new[] { 0.75 }
+                    .Concat([0.25]).Concat(NormalDraws(1)).Concat(NormalDraws(1))
+                    .Concat([0.75]).Concat(NormalDraws(1)).Concat(NormalDraws(1))
+                    .ToArray();
+        var p = new MovingPeaksProblem(parameters, new SequenceRandomNumberGenerator(draws),
+            [(center: [99.5], height: 50.0, width: 5.0)]);
+
+        p.UpdateOnce();
+        p.Peaks().Single().Center[0].ShouldBe(99.5, 1e-12);
+
+        p.UpdateOnce();
+        p.Peaks().Single().Center[0].ShouldBe(98.5, 1e-12);
+    }
+
+    // correlation: rejected below 0, above 1 and for NaN; accepted in [0, 1].
+    public static TheoryData<double, bool> Correlations => new()
+    {
+        { Math.BitDecrement(0.0), false },
+        { 0.0, true },
+        { 1.0, true },
+        { Math.BitIncrement(1.0), false },
+        { double.NaN, false }
+    };
+
+    [Theory]
+    [MemberData(nameof(Correlations))]
+    public void Constructor_ChecksTheCorrelationRange(double correlation, bool accepted)
+    {
+        var parameters = MovingPeaksDefaults.Scenario2() with { Correlation = correlation };
+
+        var create = () => new MovingPeaksProblem(parameters, RandomNumberGenerator.Create(0));
+
+        if (accepted)
+        {
+            create.ShouldNotThrow();
+        }
+        else
+        {
+            create.ShouldThrow<ArgumentOutOfRangeException>();
+        }
+    }
+
+    // initial height: rejected outside [MinHeight, MaxHeight] = [30, 70] of scenario 2 and for NaN; accepted within.
+    public static TheoryData<double, bool> InitialHeights => new()
+    {
+        { Math.BitDecrement(30.0), false },
+        { 30.0, true },
+        { 70.0, true },
+        { Math.BitIncrement(70.0), false },
+        { double.NaN, false }
+    };
+
+    [Theory]
+    [MemberData(nameof(InitialHeights))]
+    public void Constructor_ChecksTheInitialHeightRange(double initialHeight, bool accepted)
+    {
+        var parameters = MovingPeaksDefaults.Scenario2() with { InitialHeight = initialHeight };
+
+        var create = () => new MovingPeaksProblem(parameters, RandomNumberGenerator.Create(0));
+
+        if (accepted)
+        {
+            create.ShouldNotThrow();
+        }
+        else
+        {
+            create.ShouldThrow<ArgumentOutOfRangeException>();
+        }
+    }
+
     private static double FractionBetween(double[] standardizedSteps, double low, double high) =>
         standardizedSteps.Count(step => step > low && step < high) / (double)standardizedSteps.Length;
 
