@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Inspection;
@@ -15,15 +16,40 @@ namespace HEAL.HeuristicLib.Tests.Operators.RealVectors;
 public class RealVectorMutatorTests
 {
     [Fact]
-    public void NonUniformSchedule_AdvancesOncePerBatchUnderConcurrentCalls()
+    public void NonUniformSchedule_AdvancesExactlyOncePerConcurrentBatch()
     {
-        // The schedule completes after exactly MaximumIterations batches, after which a batch draws no randomness.
-        const int batches = 20_000;
-        var executor = CreateScope(new BoundedRealVectorSearchSpace(1, -1, 1)).Resolve(new NonUniformMutator(batches) { Positions = 1.0 });
-        var options = new ParallelOptions { CancellationToken = TestContext.Current.CancellationToken };
+        // The workers start together, so their batches overlap. The schedule has one step more than the concurrent
+        // batches: a batch before the last step draws a value, which the empty sequence generator rejects without
+        // advancing the schedule, and a batch after it draws nothing. A lost increment leaves two steps and an extra
+        // increment leaves none.
+        const int workers = 8;
+        const int batchesPerWorker = 2_500;
+        const int batches = workers * batchesPerWorker;
+        var executor = CreateScope(new BoundedRealVectorSearchSpace(1, -1, 1)).Resolve(new NonUniformMutator(batches + 1) { Positions = 1.0 });
+        using var start = new Barrier(workers);
+        var failures = new ConcurrentQueue<Exception>();
+        var threads = Enumerable.Range(0, workers).Select(worker => new Thread(() =>
+        {
+            try
+            {
+                start.SignalAndWait(TestContext.Current.CancellationToken);
+                for (var batch = 0; batch < batchesPerWorker; batch++)
+                {
+                    executor.Mutate([[0]], RandomNumberGenerator.Create((worker * batchesPerWorker) + batch));
+                }
+            }
+            catch (Exception exception)
+            {
+                failures.Enqueue(exception);
+            }
+        })).ToList();
 
-        Parallel.For(0, batches, options, batch => executor.Mutate([[0]], RandomNumberGenerator.Create(batch)));
+        threads.ForEach(thread => thread.Start());
+        threads.ForEach(thread => thread.Join());
 
+        failures.ShouldBeEmpty();
+        Should.Throw<InvalidOperationException>(() => executor.Mutate([[0]], new SequenceRandomNumberGenerator()));
+        executor.Mutate([[0]], RandomNumberGenerator.Create(batches));
         executor.Mutate([[0]], new SequenceRandomNumberGenerator()).ShouldHaveSingleItem().ShouldBe(new RealVector(0));
     }
 
