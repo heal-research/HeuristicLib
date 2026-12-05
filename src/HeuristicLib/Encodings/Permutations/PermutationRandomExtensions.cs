@@ -28,8 +28,7 @@ public static class PermutationRandomExtensions
                 return permutation;
             }
 
-            var index1 = random.NextInt(permutation.Count);
-            var index2 = random.NextInt(permutation.Count);
+            var (index1, index2) = PermutationOperatorHelpers.DistinctPair(permutation.Count, random);
             return permutation.Swap(index1, index2);
         }
 

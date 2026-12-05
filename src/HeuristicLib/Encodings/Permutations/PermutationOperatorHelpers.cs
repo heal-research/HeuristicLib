@@ -12,8 +12,8 @@ internal static class PermutationOperatorHelpers
         return inverse;
     }
 
-    // Draws two distinct positions uniformly over all pairs and returns them in ascending order.
-    internal static (int Start, int End) Segment(int length, IRandomNumberGenerator random)
+    // Draws two distinct positions uniformly over all pairs. The second draw skips the first position.
+    internal static (int First, int Second) DistinctPair(int length, IRandomNumberGenerator random)
     {
         var first = random.NextInt(length);
         var second = random.NextInt(length - 1);
@@ -22,6 +22,13 @@ internal static class PermutationOperatorHelpers
             second++;
         }
 
+        return (first, second);
+    }
+
+    // Draws two distinct positions uniformly over all pairs and returns them in ascending order.
+    internal static (int Start, int End) Segment(int length, IRandomNumberGenerator random)
+    {
+        var (first, second) = DistinctPair(length, random);
         return first < second ? (first, second) : (second, first);
     }
 

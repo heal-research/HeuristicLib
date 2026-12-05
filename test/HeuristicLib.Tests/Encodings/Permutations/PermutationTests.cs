@@ -187,15 +187,14 @@ public sealed class PermutationTests
     }
 
     [Fact]
-    public void SwapRandomIndices_WhenIndicesEqual_ReturnsEqualPermutation()
+    public void SwapRandomIndices_SkipsTheFirstIndexWhenDrawingTheSecond()
     {
         Permutation permutation = Permutation.Create(0, 1, 2, 3);
-        var rng = new StubRandomNumberGenerator(0.6, 0.6);
+        var rng = new StubRandomNumberGenerator(0.5, 0.7);
 
         var result = permutation.SwapRandomIndices(rng);
 
-        result.ToArray().ShouldBe(new[] { 0, 1, 2, 3 });
-        result.ShouldBe(permutation);
+        result.ToArray().ShouldBe(new[] { 0, 1, 3, 2 });
     }
 
     [Fact]

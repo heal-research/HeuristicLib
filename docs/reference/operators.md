@@ -76,7 +76,7 @@ Candidate `Permutation`, search space `PermutationSearchSpace`.
 | `PartiallyMatchedCrossover`     | Crossover | Copies a segment through swaps that preserve uniqueness                       |
 | `PositionBasedCrossover`        | Crossover | Keeps sampled positions and fills gaps in the other parent's order            |
 | `UniformLikeCrossover`          | Crossover | Chooses available parental values by position and fills gaps randomly         |
-| `SwapMutator`                   | Mutator   | Swaps two elements                                                            |
+| `SwapMutator`                   | Mutator   | Swaps the elements at two distinct positions                                  |
 | `InversionMutator`              | Mutator   | Reverses a segment                                                            |
 | `InsertionMutator`              | Mutator   | Moves one element to a sampled position                                       |
 | `ScrambleMutator`               | Mutator   | Shuffles an inclusive random segment                                          |
