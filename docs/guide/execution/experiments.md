@@ -18,13 +18,13 @@ The examples on this page run a genetic algorithm on the four-dimensional Rastri
 
 ```text
 trials:  20
-best:    0.0002
-median:  0.0020
-worst:   1.9921
-reached below 0.01: 12 of 20
+best:    0.0001
+median:  0.0018
+worst:   1.9918
+reached below 0.01: 15 of 20
 ```
 
-The spread is the finding. Twelve trials come within `0.003` of the optimum, while seven of twenty stop near `0.995`, the nearest local minimum, and one near `1.99`, so quoting either end alone would misdescribe this configuration. Retain the seed and trial positions so you can reproduce an unusual run.
+The spread is the finding. Fifteen trials come within `0.01` of the optimum, while four of twenty stop near `0.995`, the nearest local minimum, and one near `1.99`, so quoting either end alone would misdescribe this configuration. Retain the seed and trial positions so you can reproduce an unusual run.
 
 ## Explore a parameter grid
 
@@ -42,11 +42,11 @@ With the same seed, the grid prints:
 
 ```text
 population  mutation   median      best
-        50       0.1   1.0547    0.0108
-        50       0.3   1.9900    0.0000
-       100       0.1   0.9976    0.9951
-       100       0.3   0.9950    0.0000
-       200       0.1   0.0009    0.0001
+        50       0.1   2.0032    1.0088
+        50       0.3   0.9965    0.9950
+       100       0.1   0.9955    0.0019
+       100       0.3   0.0002    0.0000
+       200       0.1   0.0001    0.0000
        200       0.3   0.0000    0.0000
 ```
 
@@ -56,11 +56,11 @@ import grid from "../../.vitepress/figures/experiments-grid";
 
 <ExperimentGrid v-bind="grid">
 
-Every trial of the grid. The heatmap shows the median of each configuration and the dot plot its five trials. With a population of 200 both rates come within `0.002` of the optimum in four of five trials.
+Every trial of the grid. The heatmap shows the median of each configuration and the dot plot its five trials. With a population of 200 and mutation rate `0.3` all five trials reach the optimum, while with rate `0.1` two of five stop near `0.995`.
 
 </ExperimentGrid>
 
-Read the median column, not the best column, to judge typical performance. The best column describes a single trial: with a population of 100 and mutation rate `0.3`, one trial reaches the optimum while the median stops at `0.995`. The two settings interact. With a population of 50, raising the mutation rate to `0.3` nearly doubles the median, while with a population of 200 both medians lie within `0.001` of the optimum. A high mutation rate needs a population large enough to hold onto good candidates while exploring, and judging either parameter on its own would miss that.
+Read the median column, not the best column, to judge typical performance. The best column describes a single trial: with a population of 100 and mutation rate `0.1`, one trial comes within `0.002` of the optimum while the median stops at `0.995`. The two settings interact. Raising the mutation rate to `0.3` lowers the median at every population size, but by how much depends on the population. With a population of 50 the median falls from `2.00` to `1.00` and no trial gets past the local minimum near `0.995`, while with a population of 100 it falls from `0.995` to `0.0002`. A high mutation rate needs a population large enough to hold onto good candidates while exploring, and judging either parameter on its own would miss that.
 
 ## Combine grids
 

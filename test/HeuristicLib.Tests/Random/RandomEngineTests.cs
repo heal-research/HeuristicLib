@@ -4,7 +4,15 @@ namespace HEAL.HeuristicLib.Tests.Random;
 
 public sealed class RandomEngineTests
 {
-    public static TheoryData<string> Profiles => ["Default", "Philox", "System"];
+    public static TheoryData<string> Profiles => ["Default", "Pcg32", "Philox", "System"];
+
+    // Draws from NumPy's PCG64DXSM after setting the state that this seeding produces.
+    public static TheoryData<ulong, ulong[]> Pcg64DxsmDraws => new()
+    {
+        { 0UL, [0xA0B6259B0B187D87UL, 0xA63DB0CAF23586E4UL, 0x96152EFDFD76696AUL] },
+        { 1UL, [0x9C0CDF2CBEE849EAUL, 0x89FDFCF8C26EDBD0UL, 0x3FE5E6D3C39AE385UL] },
+        { 0x243F6A8885A308D3UL, [0xC83B5FB6F07BA696UL, 0xB5C331DB88B72B23UL, 0x3251EEEB78FDD747UL] }
+    };
 
     // Draws from NumPy's Philox with key [seed, 0] and counter zero. The first four for seed 0 are the published
     // Random123 known-answer vector, and the last two come from the next counter value.
@@ -21,12 +29,30 @@ public sealed class RandomEngineTests
     };
 
     [Theory]
+    [MemberData(nameof(Pcg64DxsmDraws))]
+    public void Pcg64DxsmEngine_MatchesTheReferenceDraws(ulong seed, ulong[] expected)
+    {
+        var engine = new Pcg64DxsmEngine(seed);
+
+        expected.Select(_ => engine.NextUInt64()).ShouldBe(expected);
+    }
+
+    [Theory]
     [MemberData(nameof(PhiloxDraws))]
     public void PhiloxEngine_MatchesTheReferenceDraws(ulong seed, ulong[] expected)
     {
         var engine = new PhiloxEngine(seed);
 
         expected.Select(_ => engine.NextUInt64()).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void Default_UsesThePcg64DxsmEngine()
+    {
+        var random = RandomNumberGenerator.Create(7);
+        var engine = new Pcg64DxsmEngine(7);
+
+        Draws(random, 4).ShouldBe(Enumerable.Range(0, 4).Select(_ => engine.NextUInt64()));
     }
 
     // bits: the top 53 give k / 2^53 and the low 11 are ignored, so 0x800 is the first draw above zero
@@ -90,6 +116,7 @@ public sealed class RandomEngineTests
     private static RandomProfile Profile(string name) => name switch
     {
         "Default" => RandomProfile.Default,
+        "Pcg32" => new RandomProfile(new SplitMix64KeyCombiner(), seed => new Pcg32Engine(seed)),
         "Philox" => RandomProfile.Philox,
         "System" => RandomProfile.System,
         _ => throw new ArgumentOutOfRangeException(nameof(name))

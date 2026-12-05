@@ -47,21 +47,21 @@ Both operators break ties by crowding distance and prefer candidates in sparse r
 `ParetoFront.ExtractFrom` keeps the nondominated members of a population. Late in a run most of an NSGA-II population qualifies, but nothing guarantees it.
 
 ```
-Nondominated: 98 of 100
+Nondominated: 100 of 100
 
  material    volume   radius   height    h/r
-     89.7      63.3     2.48     3.28   1.32
-    429.3     682.2     4.90     9.06   1.85
-    823.9    1815.7     6.61    13.21   2.00
-   1243.3    3365.5     8.04    16.59   2.06
-   1623.9    5022.1     9.13    19.20   2.10
-   1894.1    6325.2     9.83    20.85   2.12
-   2167.5    7741.9    10.49    22.41   2.14
-   2358.2    8784.9    10.92    23.45   2.15
-   2584.5   10078.1    11.41    24.62   2.16
+    108.5      82.4     2.83     3.28   1.16
+    377.1     559.2     4.74     7.92   1.67
+    741.3    1548.3     6.41    11.98   1.87
+   1017.7    2492.4     7.42    14.41   1.94
+   1393.0    3991.5     8.58    17.25   2.01
+   1697.6    5369.6     9.42    19.27   2.05
+   1914.4    6429.6     9.97    20.59   2.07
+   2216.3    8007.9    10.68    22.36   2.09
+   2451.1    9312.7    11.21    23.58   2.10
 ```
 
-Every row is a valid answer. The table shows nine of the 98.
+Every row is a valid answer. The table shows nine of the 100.
 
 <script setup>
 import front from "../.vitepress/figures/multi-objective-front";
@@ -86,7 +86,7 @@ The front is the input to a decision. A requirement from the domain usually pick
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/MultiObjectiveDocumentationSpecs.cs#multi-objective-choice{csharp}
 
 ```
-Cheapest design holding at least 2000: radius 6.98, height 14.05, material 922.1
+Cheapest design holding at least 2000: radius 6.96, height 13.30, material 886.3
 ```
 
 <ScatterChart v-bind="front">
@@ -154,7 +154,7 @@ foreach (var budget in new[] { 1_000, 5_000, 20_000 })
 Console.WriteLine($"Archived nondominated designs: {run.Result(archive).Count}");
 ```
 
-For seed `5` the hypervolume is `14599270` within 1000 evaluations, `14642951` within 5000 and `14649181` within 20000.
+For seed `5` the hypervolume is `14328022` within 1000 evaluations, `14362061` within 5000 and `14367036` within 20000.
 
 The counting substitution is listed last, so it counts each evaluation before the trace reads the clock. A hypervolume that stops growing early is the multiobjective counterpart of a flat best-so-far curve. Compare configurations by their hypervolume at a common evaluation budget, with the same reference point, over several seeds.
 

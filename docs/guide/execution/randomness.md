@@ -29,17 +29,17 @@ RealVector candidate = random.NextRealVectorUniform(searchSpace);
 With `RandomNumberGenerator.Create(seed: 123)` and a four dimensional Rastrigin search space, those four calls produce:
 
 ```
-unitValue     0.9054
-boundedValue  -4.4638
-normalValue   -0.5766
-candidate     [0.812, -3.516, -0.212, -3.938]
+unitValue     0.2107
+boundedValue  1.7587
+normalValue   -0.3852
+candidate     [-2.896, -3.298, 1.059, -4.884]
 ```
 
 Creators such as `UniformDistributedCreator` and `RandomPermutationCreator` use the same random source when an algorithm creates candidates.
 
 ## Choose an engine
 
-An engine produces the raw 64-bit draws, and the generator derives every value from them the same way. `RandomNumberGenerator.Create(seed)` uses the PCG32 engine. Pass `RandomProfile.Philox` or `RandomProfile.System` as a second argument to use the Philox engine or .NET's `System.Random`. The seed and the profile together determine the random sequence.
+An engine produces the raw 64-bit draws, and the generator derives every value from them the same way. `RandomNumberGenerator.Create(seed)` uses the PCG64-DXSM engine. Pass `RandomProfile.Philox` or `RandomProfile.System` as a second argument to use the Philox engine or .NET's `System.Random`. The seed and the profile together determine the random sequence.
 
 ## Fork independent streams
 
@@ -61,9 +61,9 @@ Console.WriteLine($"root.Fork(0) again:      {root.Fork(0).NextDouble():F4}");
 ```
 
 ```
-root.Fork(0) first draw: 0.8665
-root.Fork(1) first draw: 0.6622
-root.Fork(0) again:      0.8665
+root.Fork(0) first draw: 0.7379
+root.Fork(1) first draw: 0.3664
+root.Fork(0) again:      0.7379
 ```
 
 Different keys give unrelated streams, and the same key gives the same stream every time. Note that the third line repeats the first even though a fork happened in between: forking does not advance the parent, so the order in which you fork does not matter.
