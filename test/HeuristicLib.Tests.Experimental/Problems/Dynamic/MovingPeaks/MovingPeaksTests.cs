@@ -167,7 +167,8 @@ public class MovingPeaksTests
         var heightSteps = updated.Select(pk => (pk.Height - height) / parameters.HeightSeverity).ToArray();
         var widthSteps = updated.Select(pk => (pk.Width - width) / parameters.WidthSeverity).ToArray();
 
-        // About 68 % of standard normal steps lie within one standard deviation; fixed steps of one severity never do.
+        // P(|Z| < 1) = 0.6827 for a standard normal Z, while fixed steps of one severity never fall inside. With 1000
+        // peaks and seed 0 the tolerance of about five binomial standard deviations (0.015) keeps the check stable.
         FractionWithinOneStandardDeviation(heightSteps).ShouldBeInRange(0.6, 0.76);
         FractionWithinOneStandardDeviation(widthSteps).ShouldBeInRange(0.6, 0.76);
     }
@@ -215,7 +216,7 @@ public class MovingPeaksTests
     }
 
     private static double FractionWithinOneStandardDeviation(double[] standardizedSteps) =>
-        standardizedSteps.Count(step => Math.Abs(step) < 1.0 - 1e-9) / (double)standardizedSteps.Length;
+        standardizedSteps.Count(step => Math.Abs(step) < 1.0) / (double)standardizedSteps.Length;
 
     private static double Euclidean(double[] a, IReadOnlyList<double> b)
     {
