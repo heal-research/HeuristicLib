@@ -152,7 +152,7 @@ public sealed class PermutationTests
     }
 
     [Fact]
-    public void InvertRandomRange_DrawsEndFromStartToCount()
+    public void InvertRandomRange_ReversesBetweenTwoDistinctPositions()
     {
         var permutation = Permutation.Create(0, 1, 2, 3, 4);
         var random = new StubRandomNumberGenerator(0.3, 0.9);

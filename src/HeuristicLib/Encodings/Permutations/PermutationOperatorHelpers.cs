@@ -12,10 +12,17 @@ internal static class PermutationOperatorHelpers
         return inverse;
     }
 
+    // Draws two distinct positions uniformly over all pairs and returns them in ascending order.
     internal static (int Start, int End) Segment(int length, IRandomNumberGenerator random)
     {
-        var start = random.NextInt(length - 1);
-        return (start, random.NextInt(start + 1, length));
+        var first = random.NextInt(length);
+        var second = random.NextInt(length - 1);
+        if (second >= first)
+        {
+            second++;
+        }
+
+        return first < second ? (first, second) : (second, first);
     }
 
     internal static Permutation Translocate(Permutation candidate, IRandomNumberGenerator random, bool invert)

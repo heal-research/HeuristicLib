@@ -40,8 +40,7 @@ public static class PermutationRandomExtensions
                 return permutation;
             }
 
-            var start = random.NextInt(permutation.Count);
-            var end = random.NextInt(start, permutation.Count);
+            var (start, end) = PermutationOperatorHelpers.Segment(permutation.Count, random);
             return permutation.Invert(start, end);
         }
     }

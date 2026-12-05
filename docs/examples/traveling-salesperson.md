@@ -22,17 +22,17 @@ Run it with `dotnet run`. The search takes a few seconds:
 
 ```
 Execution: berlin52
-Best tour length: 8055
- 100: best     9008  median    11116  worst    13897
- 200: best     8297  median    10194  worst    15110
- 300: best     8055  median     8055  worst    10965
- 400: best     8055  median     8055  worst    10539
- 500: best     8055  median     8055  worst    10821
- 600: best     8055  median     8055  worst    10821
- 700: best     8055  median     8055  worst    10821
- 800: best     8055  median     8055  worst    10939
- 900: best     8055  median     8055  worst    10320
-1000: best     8055  median     8055  worst    10442
+Best tour length: 8037
+ 100: best     8934  median    10742  worst    14474
+ 200: best     8127  median     8577  worst    12472
+ 300: best     8037  median     8037  worst    10742
+ 400: best     8037  median     8037  worst     9968
+ 500: best     8037  median     8037  worst    10472
+ 600: best     8037  median     8037  worst    10492
+ 700: best     8037  median     8037  worst    10648
+ 800: best     8037  median     8037  worst    10834
+ 900: best     8037  median     8037  worst    10911
+1000: best     8037  median     8037  worst    10756
 ```
 
 <script setup>
@@ -66,7 +66,7 @@ Every generation of the same run, as distance above the known optimum on a log s
 
 </LineChart>
 
-The known optimum for `berlin52` is `7542`, and seed `42` finishes at `8055`, about 6.8 percent above it. The best value is `8055` at generation 300 and in every remaining row shown. The median also equals the best in those rows, so at least half of each reported population has that tour length. The worst value stays above `10000`, so those populations still contain much longer tours.
+The known optimum for `berlin52` is `7542`, and seed `42` finishes at `8037`, about 6.6 percent above it. The best value is `8037` at generation 300 and in every remaining row shown. The median also equals the best in those rows, so at least half of each reported population has that tour length. The worst value stays between `9968` and `10911`, so those populations still contain much longer tours.
 
 Equal lengths suggest, but do not prove, that the population has converged onto one tour. Different tours can have the same length. To check, trace the number of distinct tours in each generation:
 
