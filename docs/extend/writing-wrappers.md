@@ -105,4 +105,4 @@ Counters and durations are configurations that wrapper placements add to. [Analy
 ## Next steps
 
 - [Write an algorithm](/extend/writing-algorithms) when the state transition or control flow is new.
-- [Execution resolution](/contributing/architecture/execution-resolution) describes how scopes build executors, and [Operator composition](/extend/writing-compositions) shows configured wrappers with declared children.
+- [Execution resolution](/contributing/architecture/execution-resolution) describes how scopes build executors, and [Write a composition](/extend/writing-compositions) shows configured wrappers with declared children.

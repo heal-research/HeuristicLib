@@ -83,7 +83,7 @@ In the example `b` wins while the ideal point sits where the two candidates put 
 
 ## Recommend operators
 
-Recommendation discovery uses `IRecommends<TOperator>`, where `TOperator` is the requested operator role. `TryCreateRecommendedOperator` returns `true` with a fresh, nonnull operator. It returns `false` with `null` when the source declines for its current state. A problem or search space can implement this contract for built in or consumer defined roles. Consumer algorithms can use `OperatorRecommendationResolution` to apply the same precedence and aggregate missing parameter error. [Use operator recommendations](/guide/fundamentals/algorithms#use-operator-recommendations) describes the precedence from the user's side.
+Recommendation discovery uses `IRecommends<TOperator>`, where `TOperator` is the requested operator role. `TryCreateRecommendedOperator` returns `true` with a fresh, nonnull operator. It returns `false` with `null` when the source declines for its current state. A problem or search space can implement this contract for built in or consumer defined roles. Consumer algorithms can use `OperatorRecommendationResolution` to apply the same precedence. Its `GetOrRecommend` fills one parameter, and `ThrowIfIncomplete` reports every parameter left unresolved in one exception. [Use operator recommendations](/guide/fundamentals/algorithms#use-operator-recommendations) describes the precedence from the user's side.
 
 ## Preserve run behavior
 
