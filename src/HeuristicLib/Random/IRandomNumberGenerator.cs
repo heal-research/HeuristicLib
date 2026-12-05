@@ -12,7 +12,7 @@ public interface IRandomNumberGenerator
     /// <summary>Draws a uniformly distributed double from <c>[0, 1)</c>.</summary>
     double NextDouble();
 
-    /// <summary>Draws 64 uniformly distributed random bits.</summary>
+    /// <summary>Draws the next 64 random bits.</summary>
     ulong NextUInt64();
 
     /// <summary>

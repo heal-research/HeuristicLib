@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 
 namespace HEAL.HeuristicLib.Random;
 
+/// <summary>An engine that draws its bits as bytes from a seeded <see cref="System.Random"/>.</summary>
 public sealed class SystemRandomEngine : IRandomEngine
 {
     private readonly System.Random random;

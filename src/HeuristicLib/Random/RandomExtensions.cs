@@ -8,6 +8,16 @@ public static class RandomExtensions
     {
         public int NextInt(int high, bool inclusiveHigh = false) => random.NextInt(0, high, inclusiveHigh);
 
+        /// <summary>
+        /// Samples an integer uniformly from <c>[low, high)</c>, or from <c>[low, high]</c> when
+        /// <paramref name="inclusiveHigh"/> is set.
+        /// </summary>
+        /// <remarks>
+        /// When <paramref name="high"/> is at most <paramref name="low"/>, returns <paramref name="low"/> without a random
+        /// draw. Otherwise one <see cref="IRandomNumberGenerator.NextDouble"/> draw is scaled to the range. Its 2^53 equally
+        /// likely values divide evenly only for power-of-two ranges, so each integer's probability can differ from uniform by
+        /// a relative error of at most the range size divided by 2^53.
+        /// </remarks>
         public int NextInt(int low, int high, bool inclusiveHigh = false)
         {
             if (high <= low)

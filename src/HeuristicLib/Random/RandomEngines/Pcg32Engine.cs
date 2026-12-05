@@ -1,5 +1,10 @@
 namespace HEAL.HeuristicLib.Random;
 
+/// <summary>A PCG32 engine with a 64-bit state; each 64-bit draw combines two 32-bit outputs.</summary>
+/// <remarks>
+/// Each 32-bit output is equidistributed over the period of 2^64 steps, but the 64-bit state cannot produce every pair
+/// of outputs, so a 64-bit draw does not reach every 64-bit value.
+/// </remarks>
 public sealed class Pcg32Engine : IRandomEngine
 {
     private ulong state;

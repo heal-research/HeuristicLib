@@ -15,7 +15,7 @@ Floating-point results can still differ in their last digits between processors,
 
 Methods such as `NextDouble()` and `NextInt(10)` advance the generator. Changing the order or number of calls changes every value that follows.
 
-The generator offers two basic draws: `NextDouble()` for a value in `[0, 1)` and `NextUInt64()` for 64 random bits. Ranged values, other value types, arrays and span fills are extension methods built on `NextDouble()`, with one draw per value.
+The generator offers two basic draws: `NextDouble()` for a value in `[0, 1)` and `NextUInt64()` for 64 random bits. Ranged values, other value types, arrays and span fills are extension methods built on `NextDouble()`. Their array and span forms draw exactly like repeated single calls.
 
 Use the provided sampling helpers instead of implementing common distributions yourself:
 
