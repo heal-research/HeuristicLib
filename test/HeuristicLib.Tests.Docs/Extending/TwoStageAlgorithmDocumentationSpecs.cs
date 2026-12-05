@@ -10,6 +10,7 @@ using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
+using static HEAL.HeuristicLib.Tests.Docs.Extending.TwoStageAlgorithmExample;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Extending;
 
@@ -115,7 +116,7 @@ public sealed class TwoStageAlgorithmDocumentationSpecs
         var explore = geneticAlgorithm with { MutationRate = 0.5, MaximumGenerations = 200 };
         var exploit = geneticAlgorithm with { MutationRate = 0.05, MaximumGenerations = 300 };
 
-        var staged = new TwoStageAlgorithmExample.TwoStageAlgorithm<RealVector, PopulationState<RealVector>>
+        var staged = new TwoStageAlgorithm<RealVector, PopulationState<RealVector>>
         {
             First = explore,
             Second = exploit
@@ -135,5 +136,22 @@ public sealed class TwoStageAlgorithmDocumentationSpecs
 
         exploreTrace.SampleCount.ShouldBe(200);
         wholeTrace.SampleCount.ShouldBe(500);
+    }
+
+    [Fact]
+    public async Task TheSecondStageStartsFromTheLastStateOfTheFirst()
+    {
+        var explore = geneticAlgorithm with { MaximumGenerations = 20 };
+        var exploit = geneticAlgorithm with { MaximumGenerations = 30 };
+        var staged = new TwoStageAlgorithm<RealVector, PopulationState<RealVector>> { First = explore, Second = exploit };
+        var exploreStates = explore.Iterations.Aggregate(
+            static () => new List<PopulationState<RealVector>>(), static (states, observation) => states.Add(observation.State));
+        var exploitStarts = exploit.Iterations.Aggregate(
+            static () => new List<PopulationState<RealVector>?>(), static (starts, observation) => starts.Add(observation.PreviousState));
+
+        var run = staged.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [exploreStates, exploitStarts]);
+        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        run.Result(exploitStarts).Value[0].ShouldBeSameAs(run.Result(exploreStates).Value[^1]);
     }
 }

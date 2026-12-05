@@ -4,7 +4,7 @@ A meta-algorithm coordinates child algorithms rather than operators. It is still
 
 ## Use the built-in meta-algorithms first
 
-Two common schedules need no new type. `Then` creates a `PipelineAlgorithm` that runs each stage to completion and starts the next stage from the last state of the previous one. `CycleWith` creates a `CycleAlgorithm` that repeats its stages in order, each turn continuing from the last state:
+Two common schedules need no new type. `Then` creates a `PipelineAlgorithm` that runs each stage to completion and starts the next stage from the last state of the previous one. `CycleWith` creates a `CycleAlgorithm` that repeats its stages in order, each turn continuing from the last state. The examples on this page start from `geneticAlgorithm`, a `GeneticAlgorithm<RealVector>` such as the one in [Getting started](/guide/getting-started), and run it on `problem`, a real vector problem:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/TwoStageAlgorithmDocumentationSpecs.cs#built-in-meta-algorithms{csharp}
 
@@ -50,7 +50,7 @@ Five details matter:
 - **Each stage gets its own random stream** through `random.Fork(index)`. Forking by a stable index keeps the stages independent and the run reproducible.
 - **The stages are named by candidate and state only.** `IAlgorithm<TCandidate, TSearchState>` accepts any algorithm over that candidate producing that state, whatever search space or problem it was written for. The run supplies those as the method type arguments `TSearchSpace` and `TProblem` on `CreateExecutor`. The typed scope keeps both `Resolve` calls free of type arguments. The resolved children retain their problem bindings, and the nested executor derives from `AlgorithmExecutor<TSearchState>`. A wrapper can derive from `WrappingAlgorithmExecutor<TSearchState>` and use its protected `ChildAlgorithm`. Pass any problem or search space the wrapper reads to its constructor.
 
-Use it by naming the two stages:
+Use it by naming the two stages. `RealVector` comes from `HEAL.HeuristicLib.Encodings.RealVectors` and `PopulationState` from `HEAL.HeuristicLib.Algorithms`:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/TwoStageAlgorithmDocumentationSpecs.cs#two-stage-algorithm-usage{csharp}
 
