@@ -23,7 +23,7 @@ public sealed class RetryOperatorTests
         {
             input.ShouldBeSameAs(parents);
             rng.ShouldBeSameAs(random);
-            consumed.Add(rng.NextInt());
+            consumed.Add(rng.NextInt(int.MaxValue));
             if (attempts++ < failures)
                 throw new RetryableOperationException("try again");
             return input;
@@ -43,7 +43,7 @@ public sealed class RetryOperatorTests
         scope.Results.Result(innerTime).CurrentDuration.ShouldBe(TimeSpan.FromMilliseconds(failures + 1));
         scope.Results.Result(outerTime).CurrentDuration.ShouldBe(TimeSpan.FromMilliseconds(2 * (failures + 1) + 1));
         var expectedRandom = RandomNumberGenerator.Create(7);
-        consumed.ShouldBe(Enumerable.Range(0, attempts).Select(_ => expectedRandom.NextInt()));
+        consumed.ShouldBe(Enumerable.Range(0, attempts).Select(_ => expectedRandom.NextInt(int.MaxValue)));
     }
 
     [Theory]

@@ -13,7 +13,9 @@ Floating-point results can still differ in their last digits between processors,
 
 ## Draw values
 
-Methods such as `NextInt()` and `NextDouble()` advance the generator. Changing the order or number of calls changes every value that follows.
+Methods such as `NextDouble()` and `NextInt(10)` advance the generator. Changing the order or number of calls changes every value that follows.
+
+The generator offers two basic draws: `NextDouble()` for a value in `[0, 1)` and `NextUInt64()` for 64 random bits. Ranged values, other value types, arrays and span fills are extension methods built on `NextDouble()`, with one draw per value.
 
 Use the provided sampling helpers instead of implementing common distributions yourself:
 
@@ -34,6 +36,10 @@ candidate     [0.812, -3.516, -0.212, -3.938]
 ```
 
 Creators such as `UniformDistributedCreator` and `RandomPermutationCreator` use the same random source when an algorithm creates candidates.
+
+## Choose an engine
+
+An engine produces the raw 64-bit draws, and the generator derives every value from them the same way. `RandomNumberGenerator.Create(seed)` uses the PCG32 engine. Pass `RandomProfile.Philox` or `RandomProfile.System` as a second argument to use the Philox engine or .NET's `System.Random`. The seed and the profile together determine the random sequence.
 
 ## Fork independent streams
 

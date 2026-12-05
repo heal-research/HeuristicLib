@@ -20,14 +20,10 @@ public sealed class PhiloxEngine : IRandomEngine
         }
     }
 
-    private ulong NextUInt64()
+    public ulong NextUInt64()
     {
         var result = PhiloxRound(counter, key);
         counter++;
         return result;
     }
-
-    public int NextInt() => (int)(NextUInt64() & 0x7FFFFFFF);
-
-    public double NextDouble() => (NextUInt64() >> 11) * (1.0 / (1UL << 53));
 }

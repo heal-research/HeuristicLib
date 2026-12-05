@@ -699,7 +699,7 @@ public sealed class RealVectorTests
             return doubles.Dequeue();
         }
 
-        public int NextInt() => throw new NotSupportedException();
+        public ulong NextUInt64() => throw new NotSupportedException();
 
         public IRandomNumberGenerator Fork(ulong forkKey) => throw new NotSupportedException();
 

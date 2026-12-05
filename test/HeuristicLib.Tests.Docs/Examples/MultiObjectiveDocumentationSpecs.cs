@@ -86,19 +86,19 @@ public sealed class MultiObjectiveDocumentationSpecs
 
         // The page quotes this output.
         PrintedOutput.Lines().ShouldBe([
-            "Nondominated: 100 of 100",
+            "Nondominated: 98 of 100",
             "",
             " material    volume   radius   height    h/r",
             "     89.7      63.3     2.48     3.28   1.32",
-            "    561.3    1020.6     5.54    10.59   1.91",
-            "    885.6    2023.5     6.86    13.67   1.99",
-            "   1337.4    3754.7     8.34    17.18   2.06",
-            "   1562.9    4742.2     8.98    18.72   2.09",
-            "   1857.9    6145.7     9.76    20.54   2.10",
-            "   2129.9    7538.5    10.34    22.43   2.17",
-            "   2333.7    8649.7    10.89    23.21   2.13",
-            "   2538.0    9808.0    11.32    24.35   2.15",
-            "Cheapest design holding at least 2000: radius 6.86, height 13.67, material 885.6"
+            "    429.3     682.2     4.90     9.06   1.85",
+            "    823.9    1815.7     6.61    13.21   2.00",
+            "   1243.3    3365.5     8.04    16.59   2.06",
+            "   1623.9    5022.1     9.13    19.20   2.10",
+            "   1894.1    6325.2     9.83    20.85   2.12",
+            "   2167.5    7741.9    10.49    22.41   2.14",
+            "   2358.2    8784.9    10.92    23.45   2.15",
+            "   2584.5   10078.1    11.41    24.62   2.16",
+            "Cheapest design holding at least 2000: radius 6.98, height 14.05, material 922.1"
         ]);
 
         // The same seed again, generation by generation, for the initial population and the hypervolume curve. The

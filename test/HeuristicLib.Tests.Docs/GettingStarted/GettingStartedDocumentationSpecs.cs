@@ -45,8 +45,8 @@ public sealed class GettingStartedDocumentationSpecs
 
         // The page quotes this output.
         PrintedOutput.Lines().ShouldBe([
-            "Best objective: 0.00000005",
-            "Candidate: 0.000002, 0.000002, -0.000016, -0.000004"
+            "Best objective: 0.00000006",
+            "Candidate: 0.000008, 0.000003, -0.000015, -0.000001"
         ]);
     }
 
@@ -87,11 +87,11 @@ public sealed class GettingStartedDocumentationSpecs
 
         // The page quotes this output.
         PrintedOutput.Lines().ShouldBe([
-            "Generation 100: 0.00059568",
-            "Generation 200: 0.00001871",
+            "Generation 100: 0.00059570",
+            "Generation 200: 0.00001873",
             "Generation 300: 0.00000864",
-            "Generation 400: 0.00000041",
-            "Generation 500: 0.00000005"
+            "Generation 400: 0.00000040",
+            "Generation 500: 0.00000006"
         ]);
     }
 
@@ -139,11 +139,11 @@ public sealed class GettingStartedDocumentationSpecs
 
         // The page quotes this output.
         PrintedOutput.Lines().ShouldBe([
-            "Improvements: 101",
-            "Best within   1000 evaluations: 3.48798687",
-            "Best within  10000 evaluations: 0.01578921",
+            "Improvements: 102",
+            "Best within   1000 evaluations: 3.48800609",
+            "Best within  10000 evaluations: 0.01578899",
             "Best within  50000 evaluations: 0.00000864",
-            "Best reached at 96800 evaluations: 0.00000005"
+            "Best reached at 99200 evaluations: 0.00000006"
         ]);
 
         foreach (var budget in new[] { 1_000, 10_000, 50_000 })
@@ -187,7 +187,7 @@ public sealed class GettingStartedDocumentationSpecs
         }
 
         // The page prints the best objective of every hundredth generation.
-        double[] printed = [0.00059568, 0.00001871, 0.00000864, 0.00000041, 0.00000005];
+        double[] printed = [0.00059570, 0.00001873, 0.00000864, 0.00000040, 0.00000006];
         for (var i = 0; i < printed.Length; i++)
             Math.Round(best[(i + 1) * 100 - 1], 8).ShouldBe(printed[i]);
 

@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 namespace HEAL.HeuristicLib.Random;
 
 public sealed class SystemRandomEngine : IRandomEngine
@@ -9,7 +11,10 @@ public sealed class SystemRandomEngine : IRandomEngine
         random = new System.Random(unchecked((int)seed));
     }
 
-    public int NextInt() => random.Next();
-
-    public double NextDouble() => random.NextDouble();
+    public ulong NextUInt64()
+    {
+        Span<byte> bytes = stackalloc byte[sizeof(ulong)];
+        random.NextBytes(bytes);
+        return BinaryPrimitives.ReadUInt64LittleEndian(bytes);
+    }
 }

@@ -1,0 +1,80 @@
+namespace HEAL.HeuristicLib.Tests.Random;
+
+public sealed class RandomEngineTests
+{
+    public static TheoryData<string> Profiles => ["Default", "Philox", "System"];
+
+    [Theory]
+    [InlineData(0UL, 0.0)]
+    [InlineData(0x7FFUL, 0.0)]
+    [InlineData(1UL << 63, 0.5)]
+    [InlineData(ulong.MaxValue, 1.0 - (1.0 / (1UL << 53)))]
+    public void NextDouble_UsesTheTop53BitsOfOneEngineDraw(ulong bits, double expected)
+    {
+        var random = RandomNumberGenerator.Create(0, FixedProfile(bits));
+
+        random.NextDouble().ShouldBe(expected);
+    }
+
+    [Fact]
+    public void NextUInt64_ReturnsTheEngineBits()
+    {
+        var random = RandomNumberGenerator.Create(0, FixedProfile(0x0123_4567_89AB_CDEFUL, ulong.MaxValue));
+
+        random.NextUInt64().ShouldBe(0x0123_4567_89AB_CDEFUL);
+        random.NextUInt64().ShouldBe(ulong.MaxValue);
+    }
+
+    [Theory]
+    [MemberData(nameof(Profiles))]
+    public void NextUInt64_ReturnsTheSameBitsForTheSameSeed(string profile)
+    {
+        var first = Draws(RandomNumberGenerator.Create(5, Profile(profile)), 16);
+        var second = Draws(RandomNumberGenerator.Create(5, Profile(profile)), 16);
+
+        second.ShouldBe(first);
+    }
+
+    [Theory]
+    [MemberData(nameof(Profiles))]
+    public void NextUInt64_VariesEveryBit(string profile)
+    {
+        var draws = Draws(RandomNumberGenerator.Create(5, Profile(profile)), 256);
+
+        draws.Aggregate(0UL, (bits, draw) => bits | draw).ShouldBe(ulong.MaxValue);
+        draws.Aggregate(ulong.MaxValue, (bits, draw) => bits & draw).ShouldBe(0UL);
+    }
+
+    [Theory]
+    [MemberData(nameof(Profiles))]
+    public void NextDouble_StaysInTheUnitInterval(string profile)
+    {
+        var random = RandomNumberGenerator.Create(5, Profile(profile));
+
+        for (var i = 0; i < 1000; i++)
+        {
+            random.NextDouble().ShouldBeInRange(0.0, 1.0 - (1.0 / (1UL << 53)));
+        }
+    }
+
+    private static ulong[] Draws(IRandomNumberGenerator random, int count) =>
+        Enumerable.Range(0, count).Select(_ => random.NextUInt64()).ToArray();
+
+    private static RandomProfile Profile(string name) => name switch
+    {
+        "Default" => RandomProfile.Default,
+        "Philox" => RandomProfile.Philox,
+        "System" => RandomProfile.System,
+        _ => throw new ArgumentOutOfRangeException(nameof(name))
+    };
+
+    private static RandomProfile FixedProfile(params ulong[] bits) =>
+        new(new SimpleKeyCombiner(), _ => new FixedEngine(bits));
+
+    private sealed class FixedEngine(ulong[] bits) : IRandomEngine
+    {
+        private int index;
+
+        public ulong NextUInt64() => bits[index++];
+    }
+}
