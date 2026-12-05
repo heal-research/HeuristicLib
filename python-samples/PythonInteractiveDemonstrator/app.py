@@ -13,7 +13,6 @@ import asyncio
 import json
 import math
 import multiprocessing as mp
-import os
 import random as stdlib_random
 import signal
 import time
@@ -78,12 +77,26 @@ def _expr_to_latex(expr_str: str) -> str:
         return expr_str
 
 
+def _finite_or_none(value):
+    """Return a finite float, or None so the browser's strict JSON parser accepts the message."""
+    value = float(value)
+    return value if math.isfinite(value) else None
+
+
+def _curve(xs, ys):
+    return [[x, _finite_or_none(y)] for x, y in zip(xs, ys)]
+
+
 # ---------------------------------------------------------------------------
 # Regression subprocess
 # ---------------------------------------------------------------------------
 
-def _run_regression(points_json: str, params_json: str, result_queue: mp.Queue):
-    """Run symbolic regression via HeuristicLib in a child process."""
+def _run_regression(points_json: str, params_json: str, result_queue: mp.Queue, running: mp.Event):
+    """Run symbolic regression via HeuristicLib in a child process.
+
+    The population callback blocks while ``running`` is cleared, which pauses the run
+    between generations on every platform.
+    """
     signal.signal(signal.SIGINT, signal.SIG_IGN)
 
     try:
@@ -188,7 +201,7 @@ def _run_regression(points_json: str, params_json: str, result_queue: mp.Queue):
 
             # Predict best curve
             best_y = InteractiveSymbolicRegression.PredictValues(trees[best_idx], Array[Double](x_dense.tolist()))
-            best_curve = list(zip(x_dense.tolist(), [float(v) for v in best_y]))
+            best_curve = _curve(x_dense.tolist(), best_y)
 
             # Sample population curves (up to max_curves)
             sampled_curves = []
@@ -200,8 +213,7 @@ def _run_regression(points_json: str, params_json: str, result_queue: mp.Queue):
             for idx in indices:
                 try:
                     y_pred = InteractiveSymbolicRegression.PredictValues(trees[idx], Array[Double](x_dense.tolist()))
-                    curve = list(zip(x_dense.tolist(), [float(v) for v in y_pred]))
-                    sampled_curves.append(curve)
+                    sampled_curves.append(_curve(x_dense.tolist(), y_pred))
                 except Exception:
                     pass
 
@@ -209,7 +221,7 @@ def _run_regression(points_json: str, params_json: str, result_queue: mp.Queue):
                 "type": "generation",
                 "gen": gen,
                 "totalGens": total_gens,
-                "bestR2": round(best_r2, 6),
+                "bestR2": round(best_r2, 6) if math.isfinite(best_r2) else None,
                 "bestExpr": best_expr,
                 "bestLatex": best_latex,
                 "bestCurve": best_curve,
@@ -218,6 +230,8 @@ def _run_regression(points_json: str, params_json: str, result_queue: mp.Queue):
 
             if step_delay_s > 0:
                 time.sleep(step_delay_s)
+
+            running.wait()
 
             # Pass through original objectives unchanged
             result = []
@@ -248,11 +262,11 @@ def _run_regression(points_json: str, params_json: str, result_queue: mp.Queue):
             latex = _expr_to_latex(expr)
             try:
                 y_pred = InteractiveSymbolicRegression.PredictValues(tree, Array[Double](x_dense.tolist()))
-                curve = list(zip(x_dense.tolist(), [float(v) for v in y_pred]))
+                curve = _curve(x_dense.tolist(), y_pred)
             except Exception:
                 curve = []
             top_solutions.append({
-                "r2": round(r2, 6),
+                "r2": round(r2, 6) if math.isfinite(r2) else None,
                 "length": tree.Length,
                 "depth": tree.Depth,
                 "expr": expr,
@@ -260,8 +274,8 @@ def _run_regression(points_json: str, params_json: str, result_queue: mp.Queue):
                 "curve": curve,
             })
 
-        # Sort by R² descending, take top 20
-        top_solutions.sort(key=lambda s: s["r2"], reverse=True)
+        # Sort by R² descending (non-finite R² last), take top 20
+        top_solutions.sort(key=lambda s: s["r2"] if s["r2"] is not None else float("-inf"), reverse=True)
         top_solutions = top_solutions[:20]
 
         # Best overall
@@ -298,18 +312,14 @@ async def websocket_endpoint(websocket: WebSocket):
 
     process: mp.Process | None = None
     result_queue: mp.Queue | None = None
+    running: mp.Event | None = None
     paused: bool = False
     last_points: str | None = None
     last_params: str | None = None
 
     def _kill_process():
-        nonlocal process, result_queue, paused
+        nonlocal process, result_queue, running, paused
         if process is not None and process.is_alive():
-            if paused:
-                try:
-                    os.kill(process.pid, signal.SIGCONT)
-                except OSError:
-                    pass
             process.terminate()
             process.join(timeout=2)
             if process.is_alive():
@@ -317,17 +327,20 @@ async def websocket_endpoint(websocket: WebSocket):
                 process.join(timeout=1)
         process = None
         result_queue = None
+        running = None
         paused = False
 
     def _start_regression(points_json: str, params_json: str):
-        nonlocal process, result_queue, last_points, last_params, paused
+        nonlocal process, result_queue, running, last_points, last_params, paused
         _kill_process()
         last_points = points_json
         last_params = params_json
         result_queue = mp.Queue()
+        running = mp.Event()
+        running.set()
         process = mp.Process(
             target=_run_regression,
-            args=(points_json, params_json, result_queue),
+            args=(points_json, params_json, result_queue, running),
             daemon=True,
         )
         process.start()
@@ -359,7 +372,7 @@ async def websocket_endpoint(websocket: WebSocket):
 
                 elif mtype == "pause":
                     if process is not None and process.is_alive() and not paused:
-                        os.kill(process.pid, signal.SIGSTOP)
+                        running.clear()
                         paused = True
                         await websocket.send_text(json.dumps({"type": "paused"}))
 
@@ -367,7 +380,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     if process is not None and process.is_alive() and paused:
                         new_params = json.dumps(msg.get("params")) if msg.get("params") else "{}"
                         if new_params == last_params:
-                            os.kill(process.pid, signal.SIGCONT)
+                            running.set()
                             paused = False
                             await websocket.send_text(json.dumps({"type": "resumed"}))
                         else:
