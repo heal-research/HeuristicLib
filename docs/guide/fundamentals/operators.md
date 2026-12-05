@@ -155,7 +155,7 @@ var algorithm = GeneticAlgorithm.Create(
 | TranslocationMutator          | Moves an inclusive segment within the remaining sequence.                                  |
 | TranslocationInversionMutator | Reverses the segment before moving it.                                                     |
 
-All permutation crossovers require equal parent lengths. Empty and singleton inputs return unchanged. `Swap3Mutator` also leaves length two unchanged and `MaximalPreservativeCrossover` leaves lengths below four unchanged. Scramble uses Fisher Yates. Swap3 and partially matched crossover use bounded sampling without rejection, so random draw sequences differ from HeuristicLab. Translocation permits insertion at the end of the remaining sequence.
+All permutation crossovers require equal parent lengths. Empty and singleton inputs return unchanged. `Swap3Mutator` also leaves length two unchanged and `MaximalPreservativeCrossover` leaves lengths below four unchanged. Inversion, scramble, translocation and `OrderCrossover2` draw the segment ends as two distinct positions, uniform over all pairs, and `SwapMutator` draws its two positions the same way. Scramble uses Fisher Yates. Swap3 and partially matched crossover use bounded sampling without rejection. Translocation permits insertion at the end of the remaining sequence.
 
 ## Next steps
 
