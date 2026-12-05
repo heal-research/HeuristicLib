@@ -76,7 +76,11 @@ public sealed class ProportionalSamplingTests
     [InlineData(0)]
     public void SampleProportional_ANonPositiveCountReadsNoInput(int count)
     {
-        Array.Empty<string>().SampleProportional(new SequenceRandomNumberGenerator(), count, []).ShouldBeEmpty();
+        var items = Enumerable.Range(0, 1).Select<int, string>(_ => throw new InvalidOperationException("The items were read."));
+        var weights = Enumerable.Range(0, 1).Select<int, double>(_ => throw new InvalidOperationException("The weights were read."));
+
+        items.SampleProportional(new SequenceRandomNumberGenerator(), count, weights).ShouldBeEmpty();
+        items.SampleProportionalWithoutRepetition(new SequenceRandomNumberGenerator(), count, weights).ShouldBeEmpty();
     }
 
     [Fact]
@@ -92,6 +96,7 @@ public sealed class ProportionalSamplingTests
     {
         Should.Throw<ArgumentException>(() => Items.SampleProportional(new SequenceRandomNumberGenerator(0.5), [1.0, 2.0, 3.0]));
         Should.Throw<ArgumentException>(() => Items.SampleProportionalWithoutRepetition(new SequenceRandomNumberGenerator(0.5), 1, [1.0]).ToArray());
+        Should.Throw<ArgumentException>(() => Array.Empty<string>().SampleProportionalWithoutRepetition(new SequenceRandomNumberGenerator(), 1, [1.0]).ToArray());
     }
 
     [Theory]
@@ -110,10 +115,62 @@ public sealed class ProportionalSamplingTests
         chosen.ShouldBeSubsetOf(items);
     }
 
+    // weights: every path of the sampler, including infinities, never-chosen values, equal weights, tiny and huge totals
+    public static TheoryData<double[]> RemainingWeights => new()
+    {
+        { [1.0, 2.0, 3.0, 4.0, 5.0] },
+        { [0.0, 1.0, 0.0, 2.0] },
+        { [double.NaN, -1.0, 3.0, double.PositiveInfinity, double.PositiveInfinity, 2.0] },
+        { [double.NegativeInfinity, 5.0, 0.0] },
+        { [2.0, 2.0, 2.0, 0.0] },
+        { [0.0, 0.0, 0.0] },
+        { [1e-300, 2e-300, 3e-300] },
+        { [double.MaxValue, double.MaxValue / 2, 1.0] }
+    };
+
+    [Theory]
+    [MemberData(nameof(RemainingWeights))]
+    public void SampleProportionalWithoutRepetition_PicksAsASamplerOverTheRemainingWeights(double[] weights)
+    {
+        var positions = Enumerable.Range(0, weights.Length).ToArray();
+
+        for (ulong seed = 0; seed < 20; seed++)
+        {
+            var chosen = positions.SampleProportionalWithoutRepetition(RandomNumberGenerator.Create(seed), weights.Length, weights);
+
+            chosen.ShouldBe(SamplerPicks(weights, RandomNumberGenerator.Create(seed)));
+        }
+    }
+
+    [Fact]
+    public void SampleProportionalWithoutRepetition_ChoosesEqualItemsAtDifferentPositions()
+    {
+        string[] items = ["same", "same"];
+
+        items.SampleProportionalWithoutRepetition(RandomNumberGenerator.Create(1), 2, [1.0, 1.0]).ShouldBe(["same", "same"]);
+    }
+
     [Fact]
     public void SampleProportionalWithoutRepetition_ChoosesNeverChosenItemsOnlyWhenNothingElseRemains()
     {
         // The positive weight is the only selectable entry, then the zero weight is the only item left; neither pick draws.
         Items.SampleProportionalWithoutRepetition(new SequenceRandomNumberGenerator(), 2, [0.0, 1.0]).ShouldBe(["second", "first"]);
+    }
+
+    // One sampler per pick over the weights of the positions not chosen yet.
+    private static List<int> SamplerPicks(double[] weights, IRandomNumberGenerator random)
+    {
+        var positions = Enumerable.Range(0, weights.Length).ToList();
+        var remainingWeights = weights.ToList();
+        var picks = new List<int>();
+        while (positions.Count > 0)
+        {
+            var index = new WeightedIndexSampler(positions.Count, remainingWeights).Sample(random);
+            picks.Add(positions[index]);
+            positions.RemoveAt(index);
+            remainingWeights.RemoveAt(index);
+        }
+
+        return picks;
     }
 }

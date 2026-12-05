@@ -163,18 +163,19 @@ public static class RandomEnumerable
         }
 
         /// <summary>
-        ///   Chooses up to <paramref name="count" /> distinct items one after another, each with a chance proportional to
-        ///   its weight among the items not chosen yet.
+        ///   Chooses up to <paramref name="count" /> items one after another, each position of the sequence at most once,
+        ///   with a chance proportional to its weight among the positions not chosen yet.
         /// </summary>
         /// <remarks>
         ///   Each pick follows the weight rules of the <c>SampleProportional</c> overload with a count, applied to the
-        ///   remaining items, so once only never-chosen weights remain, the rest are chosen uniformly.
+        ///   remaining items, so once only never-chosen weights remain, the rest are chosen uniformly. Equal items at
+        ///   different positions can each be chosen. Each pick takes at most one draw.
         /// </remarks>
         /// <param name="random">The random number generator to use.</param>
         /// <param name="count">The number of items to be selected.</param>
         /// <param name="weights">The weight values for the items, one per item.</param>
         /// <returns>
-        ///   A sequence of distinct selected items, shorter than <paramref name="count" /> when the sequence has fewer items.
+        ///   A sequence of selected items, shorter than <paramref name="count" /> when the sequence has fewer items.
         /// </returns>
         /// <exception cref="ArgumentException">The weights are neither empty nor one per item.</exception>
         public IEnumerable<T> SampleProportionalWithoutRepetition(IRandomNumberGenerator random, int count, IEnumerable<double> weights) => source.SampleProportionalWithoutRepetition(random, weights).Take(count);
@@ -225,15 +226,107 @@ public static class RandomEnumerable
                 remainingWeights.AddRange(Enumerable.Repeat(1.0, items.Count));
             }
 
+            EnsureOneWeightPerItem(items.Count, remainingWeights.Count, nameof(weights));
+
+            var cumulativeWeights = new double[items.Count];
             while (items.Count > 0)
             {
-                // The sampler rejects weights that do not match the remaining items one to one.
-                var index = new WeightedIndexSampler(items.Count, remainingWeights).Sample(random);
+                var index = SampleRemainingIndex(remainingWeights, cumulativeWeights, random);
                 yield return items[index];
                 items.RemoveAt(index);
                 remainingWeights.RemoveAt(index);
             }
         }
     }
+
+    private static void EnsureOneWeightPerItem(int itemCount, int weightCount, string parameterName)
+    {
+        if (weightCount != itemCount)
+            throw new ArgumentException("Weights must have one entry for each item.", parameterName);
+    }
+
+    // Chooses an index as a WeightedIndexSampler over the weights would, with the same rules and draws, but reuses one
+    // buffer for every pick instead of building a sampler, so sampling every item allocates linearly.
+    private static int SampleRemainingIndex(List<double> weights, double[] cumulativeWeights, IRandomNumberGenerator random)
+    {
+        var count = weights.Count;
+        if (count == 1)
+            return 0;
+
+        var positiveInfinityCount = 0;
+        for (var i = 0; i < count; i++)
+        {
+            if (double.IsPositiveInfinity(weights[i]))
+                positiveInfinityCount++;
+        }
+
+        if (positiveInfinityCount > 0)
+            return NthIndex(weights, double.IsPositiveInfinity, positiveInfinityCount == 1 ? 0 : random.NextInt(positiveInfinityCount));
+
+        var positiveWeightCount = 0;
+        var maximumWeight = 0.0;
+        var firstPositiveWeight = 0.0;
+        var allPositiveWeightsEqual = true;
+        var rawTotal = 0.0;
+        foreach (var weight in weights)
+        {
+            if (double.IsNaN(weight) || weight <= 0)
+                continue;
+
+            if (positiveWeightCount == 0)
+                firstPositiveWeight = weight;
+            else if (!weight.Equals(firstPositiveWeight))
+                allPositiveWeightsEqual = false;
+
+            positiveWeightCount++;
+            maximumWeight = Math.Max(maximumWeight, weight);
+            rawTotal += weight;
+        }
+
+        if (positiveWeightCount == 0)
+            return random.NextInt(count);
+
+        if (allPositiveWeightsEqual)
+            return NthIndex(weights, static weight => weight > 0, positiveWeightCount == 1 ? 0 : random.NextInt(positiveWeightCount));
+
+        var scale = double.IsFinite(rawTotal) && rawTotal >= SmallestUnscaledTotal ? 1.0 : maximumWeight;
+        var totalWeight = 0.0;
+        for (var i = 0; i < count; i++)
+        {
+            if (weights[i] > 0)
+                totalWeight += weights[i] / scale;
+
+            cumulativeWeights[i] = totalWeight;
+        }
+
+        var scaledSample = random.NextDouble() * totalWeight;
+        for (var i = 0; i < count; i++)
+        {
+            if (scaledSample < cumulativeWeights[i])
+                return i;
+        }
+
+        for (var i = count - 1; i > 0; i--)
+        {
+            if (cumulativeWeights[i] > cumulativeWeights[i - 1])
+                return i;
+        }
+
+        return 0;
+    }
+
+    private static int NthIndex(List<double> weights, Func<double, bool> isSelectable, int n)
+    {
+        for (var i = 0; i < weights.Count; i++)
+        {
+            if (isSelectable(weights[i]) && n-- == 0)
+                return i;
+        }
+
+        throw new InvalidOperationException("Weighted sampling has no selectable entry.");
+    }
+
+    // The same threshold as WeightedIndexSampler: a smaller total is scaled so a draw times it stays normal.
+    private static readonly double SmallestUnscaledTotal = Math.ScaleB(1.0, -969);
     #endregion
 }
