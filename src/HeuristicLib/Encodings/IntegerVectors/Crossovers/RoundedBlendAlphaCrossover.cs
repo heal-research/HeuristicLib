@@ -1,4 +1,3 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Crossovers;
@@ -45,24 +44,7 @@ public record RoundedBlendAlphaCrossover : SingleCandidateCrossover<IntegerVecto
     {
         if (parents.Count != 2)
             throw new ArgumentException("Exactly two parents are required.", nameof(parents));
-        IntegerVectorSearchSpace.ThrowIfInvalidBounds(parents[0].Count, minimum, maximum);
-        var parent1 = parents[0];
-        var parent2 = parents[1];
 
-        int length = parent1.Count;
-        var result = new int[length];
-
-        for (int i = 0; i < length; i++)
-        {
-            int p1 = parent1[i];
-            int p2 = parent2[i];
-
-            int minBound = minimum[minimum.Count == 1 ? 0 : i];
-            int maxBound = maximum[maximum.Count == 1 ? 0 : i];
-            var (first, second) = BlendAlphaBetaCrossover.BlendEnds(p1, p2, alpha, alpha, minBound, maxBound);
-            result[i] = RoundedBlendAlphaBetaCrossover.SampleInteger(random, first, second, minBound, maxBound);
-        }
-
-        return IntegerVector.FromOwnedArray(result);
+        return RoundedBlendAlphaBetaCrossover.Cross(random, parents[0], parents[1], minimum, maximum, alpha, alpha);
     }
 }
