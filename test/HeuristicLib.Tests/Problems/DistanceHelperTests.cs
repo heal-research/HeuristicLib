@@ -27,7 +27,8 @@ public class DistanceHelperTests
     public static TheoryData<double, double> HalfwayDistances => new()
     {
         { Math.BitDecrement(2.5), 2.0 },
-        { 2.5, 3.0 }
+        { 2.5, 3.0 },
+        { Math.BitIncrement(2.5), 3.0 }
     };
 
     [Theory]
