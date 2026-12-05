@@ -56,7 +56,7 @@ import grid from "../../.vitepress/figures/experiments-grid";
 
 <ExperimentGrid v-bind="grid">
 
-Every trial of the grid. The heatmap shows the median of each configuration and the dot plot its five trials. With a population of 200 and mutation rate `0.3` all five trials reach the optimum, while with rate `0.1` two of five stop near `0.995`.
+Every trial of the grid. The heatmap shows the median of each configuration and the dot plot its five trials. With a population of 200 and mutation rate `0.3` all five trials come within `0.00002` of the optimum, while with rate `0.1` two of five stop near `0.995`.
 
 </ExperimentGrid>
 
