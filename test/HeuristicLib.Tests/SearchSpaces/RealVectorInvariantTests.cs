@@ -101,6 +101,32 @@ public class RealVectorInvariantTests
         Should.Throw<ArgumentException>(() => creator.CreateCandidate(RandomNumberGenerator.Create(42), UnitBox));
     }
 
+    // An override outside the search space bounds, a NaN override or an inverted pair would create candidates outside
+    // the space or undefined ones.
+    [Theory]
+    [InlineData(5.0, null)]
+    [InlineData(null, -5.0)]
+    [InlineData(double.NaN, null)]
+    [InlineData(0.5, -0.5)]
+    public void AnOverrideThatLeavesNoInteriorOfTheSpace_IsRejectedWhenCreatingACandidate(double? minimum, double? maximum)
+    {
+        var creator = new UniformDistributedCreator
+        {
+            Minimum = minimum is double lower ? new RealVector(lower) : null,
+            Maximum = maximum is double upper ? new RealVector(upper) : null
+        };
+
+        Should.Throw<ArgumentException>(() => creator.CreateCandidate(RandomNumberGenerator.Create(42), UnitBox));
+    }
+
+    [Fact]
+    public void AnInfiniteBoundWithoutOverride_IsRejectedWhenCreatingACandidate()
+    {
+        var unbounded = new BoundedRealVectorSearchSpace(length: 3, minimum: double.NegativeInfinity, maximum: 1.0);
+
+        Should.Throw<ArgumentException>(() => new UniformDistributedCreator().CreateCandidate(RandomNumberGenerator.Create(42), unbounded));
+    }
+
     [Theory]
     [InlineData(true, new[] { 0.0, 0.5, 0.75 })]
     [InlineData(false, new[] { -1.0, -0.5, -0.25 })]

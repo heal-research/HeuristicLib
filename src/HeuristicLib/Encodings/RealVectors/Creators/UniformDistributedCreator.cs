@@ -45,7 +45,10 @@ public record UniformDistributedCreator : SingleCandidateCreator<RealVector, Bou
     /// Length comes from the search space. Bounds do too, unless both are overridden, in which case the override must
     /// lie inside the space's own bounds, which is reported when the configuration is validated.
     /// </summary>
-    /// <remarks>A one sided override cannot be compared without knowing the space, so it is not checked here.</remarks>
+    /// <remarks>
+    /// A one sided override cannot be compared without knowing the space, so it is not checked here. Creating a
+    /// candidate rejects an override outside the space's bounds.
+    /// </remarks>
     public bool? Ensures(ICandidateInvariant<RealVector> invariant) => invariant switch
     {
         RealVectorLength => true,
@@ -57,8 +60,11 @@ public record UniformDistributedCreator : SingleCandidateCreator<RealVector, Bou
     public override RealVector CreateCandidate(IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) =>
         Create(random, searchSpace, Minimum, Maximum);
 
-    public static RealVector Create(IRandomNumberGenerator random, int length, RealVector minimum, RealVector maximum) =>
-        random.NextRealVectorUniform(minimum, maximum, length);
+    public static RealVector Create(IRandomNumberGenerator random, int length, RealVector minimum, RealVector maximum)
+    {
+        BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(length, minimum, maximum);
+        return random.NextRealVectorUniform(minimum, maximum, length);
+    }
 
     public static RealVector Create(IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace, RealVector? minimum = null, RealVector? maximum = null) =>
         random.NextRealVectorUniform(searchSpace, minimum, maximum);
