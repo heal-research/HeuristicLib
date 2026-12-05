@@ -15,8 +15,9 @@ public static class RandomExtensions
         /// <remarks>
         /// When <paramref name="high"/> is at most <paramref name="low"/>, returns <paramref name="low"/> without a random
         /// draw. Otherwise one <see cref="IRandomNumberGenerator.NextDouble"/> draw is scaled to the range. Its 2^53 equally
-        /// likely values divide evenly only for power-of-two ranges, so each integer's probability can differ from uniform by
-        /// a relative error of at most the range size divided by 2^53.
+        /// likely values divide evenly only for power-of-two ranges, and rounding the scaled draw can move each boundary
+        /// between two integers by less than one of those values. Each integer's probability therefore differs from uniform
+        /// by a relative error of less than twice the range size divided by 2^53.
         /// </remarks>
         public int NextInt(int low, int high, bool inclusiveHigh = false)
         {

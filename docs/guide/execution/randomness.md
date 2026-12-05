@@ -34,7 +34,7 @@ Creators such as `UniformDistributedCreator` and `RandomPermutationCreator` use 
 
 ## Choose an engine
 
-An engine produces the raw 64-bit draws, and the generator derives every value from them the same way. `RandomNumberGenerator.Create(seed)` uses the PCG64-DXSM engine. Pass `RandomProfile.Philox` or `RandomProfile.System` as a second argument to use the Philox engine or .NET's `System.Random`. The seed and the profile together determine the random sequence.
+An engine produces the raw 64-bit draws, and the generator derives every value from them the same way. `RandomNumberGenerator.Create(seed)` uses the PCG64-DXSM engine. Pass `RandomProfile.Philox` or `RandomProfile.System` as a second argument to use the Philox engine or .NET's `System.Random`. The seed and the profile together determine the random sequence. `System.Random` keeps only 31 bits of a seed, so with `RandomProfile.System` different seeds or fork keys can produce the same stream. Use it only to reproduce results that depend on `System.Random`.
 
 ## Fork independent streams
 
@@ -55,7 +55,7 @@ root.Fork(1) first draw: 0.3664
 root.Fork(0) again:      0.7379
 ```
 
-Different keys give unrelated streams, and the same key gives the same stream every time. Note that the third line repeats the first even though a fork happened in between: forking does not advance the parent, so the order in which you fork does not matter.
+With the default and Philox profiles, different keys give unrelated streams, and with every profile the same key gives the same stream every time. Note that the third line repeats the first even though a fork happened in between: forking does not advance the parent, so the order in which you fork does not matter.
 
 Use stable keys such as a trial index, iteration number, operator index or candidate index.
 
