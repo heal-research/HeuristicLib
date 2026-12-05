@@ -6,6 +6,29 @@ public sealed class RandomEngineTests
 {
     public static TheoryData<string> Profiles => ["Default", "Philox", "System"];
 
+    // Draws from NumPy's Philox with key [seed, 0] and counter zero. The first four for seed 0 are the published
+    // Random123 known-answer vector, and the last two come from the next counter value.
+    public static TheoryData<ulong, ulong[]> PhiloxDraws => new()
+    {
+        {
+            0UL,
+            [0x16554D9ECA36314CUL, 0xDB20FE9D672D0FDCUL, 0xD7E772CEE186176BUL, 0x7E68B68AEC7BA23BUL, 0x02F4BA6408E4D89BUL, 0x3DD62B0B9CA8C5B2UL]
+        },
+        {
+            0x243F6A8885A308D3UL,
+            [0x5B2DEA3FCAE9DBB3UL, 0xFE064AB42FCD93A6UL, 0x42385F2E32A07743UL, 0xD64E730B51BEF356UL, 0x4ADA7B8A419B39F6UL, 0x7ABCCB565A3C292DUL]
+        }
+    };
+
+    [Theory]
+    [MemberData(nameof(PhiloxDraws))]
+    public void PhiloxEngine_MatchesTheReferenceDraws(ulong seed, ulong[] expected)
+    {
+        var engine = new PhiloxEngine(seed);
+
+        expected.Select(_ => engine.NextUInt64()).ShouldBe(expected);
+    }
+
     // bits: the top 53 give k / 2^53 and the low 11 are ignored, so 0x800 is the first draw above zero
     [Theory]
     [InlineData(0UL, 0.0)]
