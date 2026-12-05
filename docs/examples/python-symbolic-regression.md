@@ -112,11 +112,11 @@ The repository also contains a FastAPI application that streams each population 
 
 <video class="example-demo" src="/interactive-symbolic-regression.mp4" poster="/interactive-symbolic-regression.webp" autoplay loop muted playsinline controls aria-label="Drawing a curve and fitting it with the interactive symbolic regression demonstrator"></video>
 
-Run the [interactive demonstrator](https://github.com/heal-research/HeuristicLib/tree/main/python-samples/PythonInteractiveDemonstrator) after publishing the interop assembly:
+Run the [interactive demonstrator](https://github.com/heal-research/HeuristicLib/tree/main/python-samples/PythonInteractiveDemonstrator) after publishing the interop assembly. With [uv](https://docs.astral.sh/uv/), from the repository root:
 
 ```console
-python -m pip install -r python-samples/PythonInteractiveDemonstrator/requirements.txt
-python python-samples/PythonInteractiveDemonstrator/app.py
+cd python-samples
+uv run PythonInteractiveDemonstrator/app.py
 ```
 
 Read [Python interop](/guide/interop/python) for loading rules, available helpers and current limitations.

@@ -23,15 +23,31 @@ All samples need the interop assembly published locally first; see [the Python i
 
 ```console
 dotnet publish src/HeuristicLib.PythonInterop --configuration Release
-python -m venv .venv
-.venv\Scripts\activate
-python -m pip install -r .devcontainer/PythonInteroperability/requirements.txt
 ```
 
-On Linux or macOS, activate the environment with `source .venv/bin/activate`. The requirements cover the notebooks, `best_so_far_curve.py` and the demonstrator. The `PythonInteroperability` devcontainer installs the same file.
-
-Run the notebooks in VS Code or another Jupyter client with the working directory set to `python-samples/PythonInteroperability`, because they load the assemblies and the data set by relative paths. `best_so_far_curve.py` runs from any directory:
+`pyproject.toml` declares the Python dependencies of all samples, and `uv.lock` pins versions known to work. With [uv](https://docs.astral.sh/uv/), create the environment in `python-samples/.venv` and run a sample from this directory:
 
 ```console
-python python-samples/PythonInteroperability/best_so_far_curve.py
+cd python-samples
+uv sync
+uv run PythonInteractiveDemonstrator/app.py
+uv run PythonInteroperability/best_so_far_curve.py
 ```
+
+The `PythonInteroperability` devcontainer runs `uv sync` when it is created.
+
+Without uv, use pip 25.1 or later, which installs dependency groups. The `demonstrator` group covers the demonstrator, and the `notebooks` group covers the notebooks and `best_so_far_curve.py`:
+
+```console
+cd python-samples
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install --upgrade pip
+python -m pip install --group demonstrator --group notebooks
+```
+
+On Linux or macOS, activate the environment with `source .venv/bin/activate`. pip resolves the latest matching versions instead of the locked ones.
+
+Run the notebooks in VS Code or another Jupyter client with the `python-samples/.venv` kernel and the working directory set to `python-samples/PythonInteroperability`, because they load the assemblies and the data set by relative paths.
+
+After changing dependencies in `pyproject.toml`, run `uv lock` and commit `uv.lock`.

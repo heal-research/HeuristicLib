@@ -83,17 +83,17 @@ The interop assembly also contains helpers for symbolic regression callbacks, re
 
 The [interactive symbolic regression demonstrator](https://github.com/heal-research/HeuristicLib/tree/main/python-samples/PythonInteractiveDemonstrator) is the most complete Python example. It uses FastAPI and pythonnet to run HeuristicLib and stream each generation to a browser.
 
-From the repository root:
+The samples declare their Python dependencies in `python-samples/pyproject.toml`. From the repository root, with [uv](https://docs.astral.sh/uv/):
 
 ```console
 dotnet publish src/HeuristicLib.PythonInterop --configuration Release
-python -m pip install -r python-samples/PythonInteractiveDemonstrator/requirements.txt
-python python-samples/PythonInteractiveDemonstrator/app.py
+cd python-samples
+uv run PythonInteractiveDemonstrator/app.py
 ```
 
 Open `http://localhost:8765` after the server starts.
 
-The `python-samples/PythonInteroperability` directory contains notebooks for core types, Python callbacks and custom symbolic regression scoring, and `best_so_far_curve.py`, which plots a run's best quality over evaluations. They use the same local publish workflow. The [Python samples readme](https://github.com/heal-research/HeuristicLib/tree/main/python-samples) lists their requirements.
+The `python-samples/PythonInteroperability` directory contains notebooks for core types, Python callbacks and custom symbolic regression scoring, and `best_so_far_curve.py`, which plots a run's best quality over evaluations. They use the same local publish workflow and environment. The [Python samples readme](https://github.com/heal-research/HeuristicLib/tree/main/python-samples) shows how to run them and how to install the dependencies with pip instead of uv.
 
 ## Current limitations
 

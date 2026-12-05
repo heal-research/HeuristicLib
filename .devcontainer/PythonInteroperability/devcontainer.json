@@ -16,7 +16,9 @@
   "customizations": {
     // Configure properties specific to VS Code.
     "vscode": {
-      "settings": {},
+      "settings": {
+        "python.defaultInterpreterPath": "${workspaceFolder}/python-samples/.venv/bin/python"
+      },
       "extensions": [
         "ms-python.python",
         "ms-python.vscode-pylance",
@@ -28,7 +30,7 @@
   },
 
   // Use 'postCreateCommand' to run commands after the container is created.
-  "postCreateCommand": "pip3 install --upgrade pip && pip3 install -r .devcontainer/PythonInteroperability/requirements.txt"
+  "postCreateCommand": "pip3 install uv && uv sync --locked --project python-samples"
 
   // Uncomment to connect as root instead. More info: https://aka.ms/dev-containers-non-root.
   // "remoteUser": "root"
