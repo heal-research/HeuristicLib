@@ -556,111 +556,72 @@ public class TsplibParser
         }
 
         Distances = new double[Dimension, Dimension];
-
-        var triangular = edgeWeightFormat != TSPLIBEdgeWeightFormats.FULL_MATRIX;
-        var upperTriangular = edgeWeightFormat is TSPLIBEdgeWeightFormats.UPPER_COL or TSPLIBEdgeWeightFormats.UPPER_DIAG_COL or TSPLIBEdgeWeightFormats.UPPER_DIAG_ROW or TSPLIBEdgeWeightFormats.UPPER_ROW;
-        var diagonal = edgeWeightFormat is TSPLIBEdgeWeightFormats.LOWER_DIAG_COL or TSPLIBEdgeWeightFormats.LOWER_DIAG_ROW or TSPLIBEdgeWeightFormats.UPPER_DIAG_COL or TSPLIBEdgeWeightFormats.UPPER_DIAG_ROW;
-        var rowWise = edgeWeightFormat is TSPLIBEdgeWeightFormats.LOWER_DIAG_ROW or TSPLIBEdgeWeightFormats.LOWER_ROW or TSPLIBEdgeWeightFormats.UPPER_DIAG_ROW or TSPLIBEdgeWeightFormats.UPPER_ROW;
-
-        var diagonalInt = diagonal ? 0 : 1;
-        var dim1 = triangular && !upperTriangular ? diagonalInt : 0;
-        var dim2 = triangular && upperTriangular ? diagonalInt : 0;
-        var finished = false;
-        while (!finished)
+        var symmetric = edgeWeightFormat != TSPLIBEdgeWeightFormats.FULL_MATRIX;
+        var expectedWeights = ExpectedWeightCount(edgeWeightFormat, Dimension);
+        using var cells = EdgeWeightCells(edgeWeightFormat, Dimension).GetEnumerator();
+        for (var readWeights = 0L; readWeights < expectedWeights;)
         {
-            var line = NextLine();
-            var weights = line!.Split(ItemSeparator, StringSplitOptions.RemoveEmptyEntries);
-            foreach (var weightString in weights)
+            var line = NextLine() ?? throw new InvalidDataException(
+                $"Input file ends after {readWeights} of {expectedWeights} edge weights.");
+            foreach (var weightString in line.Split(ItemSeparator, StringSplitOptions.RemoveEmptyEntries))
             {
                 if (!double.TryParse(weightString, NumberStyles.Any, CultureInfo.InvariantCulture.NumberFormat, out var weight))
                 {
-                    throw new InvalidDataException("Input file contains unreadable weight information (" + weightString + ") in line " + currentLineNumber + ".");
+                    throw new InvalidDataException(
+                        $"Input file contains unreadable weight ({weightString}) in line {currentLineNumber}.");
                 }
 
-                Distances[dim1, dim2] = weight;
-                if (triangular)
+                if (!cells.MoveNext())
                 {
-                    Distances[dim2, dim1] = weight;
-                    if (upperTriangular)
-                    {
-                        if (rowWise)
-                        {
-                            dim2++;
-                            if (dim2 != Dimension)
-                            {
-                                continue;
-                            }
-
-                            dim1++;
-                            if (diagonal)
-                            {
-                                dim2 = dim1;
-                            }
-                            else
-                            {
-                                dim2 = dim1 + 1;
-                            }
-                        }
-                        else
-                        { // column-wise
-                            dim1++;
-                            if ((!diagonal || dim1 != dim2 + 1) && (diagonal || dim1 != dim2))
-                            {
-                                continue;
-                            }
-
-                            dim2++;
-                            dim1 = 0;
-                        }
-                    }
-                    else
-                    { // lower-triangular
-                        if (rowWise)
-                        {
-                            dim2++;
-                            if ((!diagonal || dim2 != dim1 + 1)
-                                && (diagonal || dim2 != dim1))
-                            {
-                                continue;
-                            }
-
-                            dim1++;
-                            dim2 = 0;
-                        }
-                        else
-                        { // column-wise
-                            dim1++;
-                            if (dim1 != Dimension)
-                            {
-                                continue;
-                            }
-
-                            dim2++;
-                            if (diagonal)
-                            {
-                                dim1 = dim2;
-                            }
-                            else
-                            {
-                                dim1 = dim2 + 1;
-                            }
-                        }
-                    }
+                    throw new InvalidDataException(
+                        $"Input file contains more than {expectedWeights} edge weights in line {currentLineNumber}.");
                 }
-                else
-                { // full-matrix
-                    dim2++;
-                    if (dim2 != Dimension)
-                    {
-                        continue;
-                    }
 
-                    dim1++;
-                    dim2 = 0;
+                var (row, column) = cells.Current;
+                Distances[row, column] = weight;
+                if (symmetric)
+                {
+                    Distances[column, row] = weight;
                 }
+
+                readWeights++;
             }
+        }
+    }
 
-            finished = dim1 == Dimension || dim2 == Dimension;
+    private static long ExpectedWeightCount(TSPLIBEdgeWeightFormats format, int dimension)
+    {
+        long n = dimension;
+
+        return format switch
+        {
+            TSPLIBEdgeWeightFormats.FULL_MATRIX => n * n,
+            TSPLIBEdgeWeightFormats.UPPER_ROW or TSPLIBEdgeWeightFormats.LOWER_ROW
+                or TSPLIBEdgeWeightFormats.UPPER_COL or TSPLIBEdgeWeightFormats.LOWER_COL => n * (n - 1) / 2,
+            _ => n * (n + 1) / 2
+        };
+    }
+
+    // The matrix cells in the order in which a TSPLIB 95 edge weight format lists them.
+    private static IEnumerable<(int Row, int Column)> EdgeWeightCells(TSPLIBEdgeWeightFormats format, int dimension)
+    {
+        for (var outer = 0; outer < dimension; outer++)
+        {
+            var (first, last) = format switch
+            {
+                TSPLIBEdgeWeightFormats.FULL_MATRIX => (0, dimension - 1),
+                TSPLIBEdgeWeightFormats.UPPER_ROW or TSPLIBEdgeWeightFormats.LOWER_COL => (outer + 1, dimension - 1),
+                TSPLIBEdgeWeightFormats.UPPER_DIAG_ROW or TSPLIBEdgeWeightFormats.LOWER_DIAG_COL
+                    => (outer, dimension - 1),
+                TSPLIBEdgeWeightFormats.LOWER_ROW or TSPLIBEdgeWeightFormats.UPPER_COL => (0, outer - 1),
+                _ => (0, outer)
+            };
+            var columnWise = format is TSPLIBEdgeWeightFormats.UPPER_COL or TSPLIBEdgeWeightFormats.LOWER_COL
+                or TSPLIBEdgeWeightFormats.UPPER_DIAG_COL or TSPLIBEdgeWeightFormats.LOWER_DIAG_COL;
+            for (var inner = first; inner <= last; inner++)
+            {
+                yield return columnWise ? (inner, outer) : (outer, inner);
+            }
         }
     }
 
