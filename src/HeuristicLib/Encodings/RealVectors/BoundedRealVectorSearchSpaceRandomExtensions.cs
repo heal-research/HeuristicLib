@@ -53,17 +53,9 @@ public static class BoundedRealVectorSearchSpaceRandomExtensions
         return null;
     }
 
-    // Compares broadcast bounds of length one or length element by element without allocating.
+    // Compares broadcast bounds of length one or length element by element, without building comparison vectors.
     private static bool IsAtLeast(RealVector values, RealVector bounds, int length)
     {
-        for (var i = 0; i < length; i++)
-        {
-            if (!(values[values.Count == 1 ? 0 : i] >= bounds[bounds.Count == 1 ? 0 : i]))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return Enumerable.Range(0, length).All(i => values[values.Count == 1 ? 0 : i] >= bounds[bounds.Count == 1 ? 0 : i]);
     }
 }
