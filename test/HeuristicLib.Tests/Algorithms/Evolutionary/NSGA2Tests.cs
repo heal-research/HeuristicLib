@@ -1,6 +1,7 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.Tests.TestSupport;
 
 namespace HEAL.HeuristicLib.Tests.Algorithms.Evolutionary;
 
@@ -26,5 +27,19 @@ public class NSGA2Tests
         run.Result(calls).CurrentCount.ShouldBe(expectedGenerations);
         generations.SelectMany(state => state.Population.EvaluatedCandidates)
             .ShouldAllBe(candidate => candidate.ObjectiveVector.Count == 2);
+    }
+
+    // populationSize: rejected for size <= 0; built for size >= 1.
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    public void CreateExecutor_RequiresAPositivePopulationSize(int populationSize, bool builds)
+    {
+        var algorithm = AlgorithmTrial.Nsga2(ExecutorConstruction.RealVectorSpace) with { PopulationSize = populationSize };
+
+        ExecutorConstruction.ShouldBuildOnlyWhen(builds,
+            () => ExecutorConstruction.BuildAlgorithm<PopulationState<RealVector>>(algorithm, MultiObjective.Minimize(2)),
+            nameof(NSGA2<>.PopulationSize));
     }
 }

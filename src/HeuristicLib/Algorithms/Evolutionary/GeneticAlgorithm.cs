@@ -10,6 +10,8 @@ namespace HEAL.HeuristicLib.Algorithms;
 public record GeneticAlgorithm<TCandidate>
     : IterativeAlgorithm<GeneticAlgorithm<TCandidate>, TCandidate, PopulationState<TCandidate>>
 {
+    /// <summary>The number of candidates in each population. The expected value is positive.</summary>
+    /// <remarks>Building the executor rejects zero or less, which leaves no population to evolve.</remarks>
     public int PopulationSize { get; init; } = GeneticAlgorithmDefaults.PopulationSize;
     public required IOperator<Creation, TCandidate> Creator { get; init; }
     public required IOperator<Crossover, TCandidate> Crossover { get; init; }
@@ -77,6 +79,9 @@ public record GeneticAlgorithm<TCandidate>
     protected override IterativeAlgorithmExecutor<PopulationState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>> scope)
     {
+        if (PopulationSize <= 0)
+            throw new InvalidOperationException("PopulationSize must be positive.");
+
         var interceptor = scope.ResolveOptional(Interceptor);
         var evaluator = scope.Resolve(Evaluator);
         var creator = scope.Resolve(Creator);

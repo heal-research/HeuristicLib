@@ -1,5 +1,7 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.Tests.Algorithms;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 using SinglePointCrossover = HEAL.HeuristicLib.Encodings.RealVectors.SinglePointCrossover;
 using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
@@ -40,5 +42,19 @@ public class GeneticAlgorithmTests
         algorithm.Terminator.ShouldBeNull();
         algorithm.MaximumGenerations.ShouldBe(GeneticAlgorithmDefaults.MaximumGenerations);
         algorithm.Interceptor.ShouldBeNull();
+    }
+
+    // populationSize: rejected for size <= 0; built for size >= 1.
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    public void CreateExecutor_RequiresAPositivePopulationSize(int populationSize, bool builds)
+    {
+        var algorithm = AlgorithmTrial.Genetic(ExecutorConstruction.RealVectorSpace) with { PopulationSize = populationSize };
+
+        ExecutorConstruction.ShouldBuildOnlyWhen(builds,
+            () => ExecutorConstruction.BuildAlgorithm<PopulationState<RealVector>>(algorithm, SingleObjective.Minimize),
+            nameof(GeneticAlgorithm<>.PopulationSize));
     }
 }

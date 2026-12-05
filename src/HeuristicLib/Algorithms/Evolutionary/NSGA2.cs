@@ -12,6 +12,8 @@ public record NSGA2<TCandidate>
 #pragma warning restore S101
     : IterativeAlgorithm<NSGA2<TCandidate>, TCandidate, PopulationState<TCandidate>>
 {
+    /// <summary>The number of candidates in each population. The expected value is positive.</summary>
+    /// <remarks>Building the executor rejects zero or less, which leaves no population to evolve.</remarks>
     public int PopulationSize { get; init; } = NSGA2Defaults.PopulationSize;
     public required IOperator<Creation, TCandidate> Creator { get; init; }
     public required IOperator<Crossover, TCandidate> Crossover { get; init; }
@@ -72,6 +74,9 @@ public record NSGA2<TCandidate>
     protected override IterativeAlgorithmExecutor<PopulationState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>> scope)
     {
+        if (PopulationSize <= 0)
+            throw new InvalidOperationException("PopulationSize must be positive.");
+
         var interceptor = scope.ResolveOptional(Interceptor);
         var evaluator = scope.Resolve(Evaluator);
         var creator = scope.Resolve(Creator);
