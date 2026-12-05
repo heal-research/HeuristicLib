@@ -45,9 +45,11 @@ Assign it anywhere an `IOperator<Mutation, Permutation>` is expected:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/OperatorAuthoringDocumentationSpecs.cs#adjacent-swap-usage{csharp}
 
-A stateless operation receives what it reads as arguments. That is the search space and problem at the arities that name them, and the objective for selection and replacement. Its configuration values must not change during execution. This evaluator reads its search space and problem:
+A stateless operation receives what it reads as arguments. That is the search space and problem at the arities that name them, and the objective for selection and replacement. Its configuration values must not change during execution. This evaluator reads its search space and problem. It evaluates the problem at the candidate moved into the bounds, so a candidate outside them scores as the nearest one inside:
 
-<<< ../../test/HeuristicLib.Tests.Docs/Extending/OperatorAuthoringDocumentationSpecs.cs#first-value-evaluator{csharp}
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/EvaluatorAuthoringDocumentationSpecs.cs#evaluator-authoring-imports{csharp}
+
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/EvaluatorAuthoringDocumentationSpecs.cs#clamping-evaluator{csharp}
 
 A search space checks its own bounds when it is constructed, so an operation that receives one can use them as they are. If your operator also offers a static method that takes bounds directly, as the library operators do, call `BoundedRealVectorSearchSpace.ThrowIfInvalidBounds` or `IntegerVectorSearchSpace.ThrowIfInvalidBounds` before drawing randomness. To choose between code paths instead of rejecting the bounds, ask `AreValidBounds`, which returns the answer without throwing. Both apply the same rule as the constructors. An operator that samples within real bounds or scales by their width also needs them finite, while a search space may be unbounded. It uses `AreValidFiniteBounds` and `ThrowIfInvalidFiniteBounds`, which add that requirement to the same rule.
 
@@ -69,13 +71,13 @@ Interceptor and Terminator keep `TSearchState` at every arity, because they tran
 
 Never store counters, caches or other run data in configuration properties. Put them in an executor.
 
-An operator with an explicit executor overrides `CreateExecutor`. The hook receives a typed scope with the bound `Problem` and `SearchSpace`, resolves the declared children and returns a private nested `Executor`. The executor derives from the role's executor base, such as `EvaluationExecutor<TCandidate>`. Pass it what it reads through its constructor and keep mutable data in its fields:
+An operator with an explicit executor overrides `CreateExecutor`. The hook receives a typed scope with the bound `Problem` and `SearchSpace`, resolves the declared children and returns a private nested `Executor`. The executor derives from the role's executor base, such as `EvaluationExecutor<TCandidate>`. Pass it what it reads through its constructor and keep mutable data in its fields. This evaluator forwards to a child evaluator, such as `new ForwardingEvaluator(new ClampingEvaluator())`:
 
-<<< ../../test/HeuristicLib.Tests.Docs/Extending/OperatorAuthoringDocumentationSpecs.cs#forwarding-evaluator{csharp}
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/EvaluatorAuthoringDocumentationSpecs.cs#forwarding-evaluator{csharp}
 
 ::: details Parameter declarations
 
-<<< ../../test/HeuristicLib.Tests.Docs/Extending/OperatorAuthoringDocumentationSpecs.cs#forwarding-evaluator-parameters{csharp}
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/EvaluatorAuthoringDocumentationSpecs.cs#forwarding-evaluator-parameters{csharp}
 
 :::
 
