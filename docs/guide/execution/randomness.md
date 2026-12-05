@@ -34,7 +34,11 @@ Creators such as `UniformDistributedCreator` and `RandomPermutationCreator` use 
 
 ## Choose an engine
 
-An engine produces the raw 64-bit draws, and the generator derives every value from them the same way. `RandomNumberGenerator.Create(seed)` uses the PCG64-DXSM engine. Pass `RandomProfile.Philox` or `RandomProfile.System` as a second argument to use the Philox engine or .NET's `System.Random`. The seed and the profile together determine the random sequence. `System.Random` keeps only 31 bits of a seed, so with `RandomProfile.System` different seeds or fork keys can produce the same stream. Use it only to reproduce results that depend on `System.Random`.
+An engine produces the raw 64-bit draws, and the generator derives every value from them the same way. `RandomNumberGenerator.Create(seed)` uses the PCG64-DXSM engine. Pass `RandomProfile.Philox` or `RandomProfile.System` as a second argument to select a different engine.
+
+`RandomProfile.System` fills eight bytes with `System.Random.NextBytes` for each raw draw. HeuristicLib uses the top 53 bits for `NextDouble()`, so its seeded doubles differ from those returned by `System.Random.NextDouble()`. The engine passes the low 32 bits of the seed to `System.Random`, which treats a seed and its negation alike. Different seeds or fork keys can therefore produce the same stream.
+
+Record the profile alongside the seed and HeuristicLib version. To replay a System-profile run from a version that called `System.Random.NextDouble()` directly, use the original package version.
 
 ## Fork independent streams
 
