@@ -15,27 +15,42 @@ public static class BoundedRealVectorSearchSpaceRandomExtensions
         /// </exception>
         public RealVector NextRealVectorUniform(BoundedRealVectorSearchSpace searchSpace, RealVector? minimum = null, RealVector? maximum = null)
         {
-            var lower = minimum ?? searchSpace.Minimum;
-            var upper = maximum ?? searchSpace.Maximum;
-            BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(searchSpace.Length, lower, upper);
-
-            // With lower <= upper, these two checks place both bounds inside the search space. A bound taken from the
-            // search space needs no check.
-            if (minimum is not null && !IsAtLeast(minimum, searchSpace.Minimum, searchSpace.Length))
+            var violation = FindUniformBoundsViolation(searchSpace, minimum, maximum);
+            if (violation is not null)
             {
-                throw new ArgumentException("The minimum must not be below the search space minimum.", nameof(minimum));
+                throw violation;
             }
 
-            if (maximum is not null && !IsAtLeast(searchSpace.Maximum, maximum, searchSpace.Length))
-            {
-                throw new ArgumentException("The maximum must not exceed the search space maximum.", nameof(maximum));
-            }
-
-            return random.NextRealVectorUniform(lower, upper, searchSpace.Length);
+            return random.NextRealVectorUniform(minimum ?? searchSpace.Minimum, maximum ?? searchSpace.Maximum, searchSpace.Length);
         }
 
         public RealVector NextRealVectorNormal(BoundedRealVectorSearchSpace searchSpace, RealVector means, RealVector sigmas) =>
             RealVector.Clamp(random.NextRealVectorNormal(means, sigmas, searchSpace.Length), searchSpace.Minimum, searchSpace.Maximum);
+    }
+
+    // The rule for uniform sampling: the effective bounds are valid finite bounds and any override lies inside the search
+    // space bounds. Returns null when it holds.
+    internal static ArgumentException? FindUniformBoundsViolation(BoundedRealVectorSearchSpace searchSpace, RealVector? minimum, RealVector? maximum)
+    {
+        var violation = BoundedRealVectorSearchSpace.FindBoundsViolation(searchSpace.Length, minimum ?? searchSpace.Minimum, maximum ?? searchSpace.Maximum, requireFinite: true);
+        if (violation is not null)
+        {
+            return violation;
+        }
+
+        // With minimum <= maximum, these two checks place both bounds inside the search space. A bound taken from the
+        // search space needs no check.
+        if (minimum is not null && !IsAtLeast(minimum, searchSpace.Minimum, searchSpace.Length))
+        {
+            return new ArgumentException("The minimum must not be below the search space minimum.", nameof(minimum));
+        }
+
+        if (maximum is not null && !IsAtLeast(searchSpace.Maximum, maximum, searchSpace.Length))
+        {
+            return new ArgumentException("The maximum must not exceed the search space maximum.", nameof(maximum));
+        }
+
+        return null;
     }
 
     // Compares broadcast bounds of length one or length element by element without allocating.

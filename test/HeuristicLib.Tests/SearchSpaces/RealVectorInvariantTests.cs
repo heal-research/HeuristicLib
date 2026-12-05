@@ -1,4 +1,7 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
@@ -117,6 +120,42 @@ public class RealVectorInvariantTests
         };
 
         Should.Throw<ArgumentException>(() => creator.CreateCandidate(RandomNumberGenerator.Create(42), UnitBox));
+    }
+
+    // Building rejects bounds the creator cannot sample before any candidate is created: an infinite space bound
+    // without an override, an override outside the space, a NaN override and an inverted pair. Finite overrides make
+    // an unbounded space sampleable.
+    [Theory]
+    [InlineData(-1.0, null, null, true)]
+    [InlineData(double.NegativeInfinity, null, null, false)]
+    [InlineData(double.NegativeInfinity, -1.0, 1.0, true)]
+    [InlineData(-1.0, 5.0, null, false)]
+    [InlineData(-1.0, null, -5.0, false)]
+    [InlineData(-1.0, double.NaN, null, false)]
+    [InlineData(-1.0, 0.5, -0.5, false)]
+    public void Building_AcceptsOnlyBoundsTheCreatorCanSample(double spaceMinimum, double? minimum, double? maximum, bool builds)
+    {
+        var space = new BoundedRealVectorSearchSpace(length: 3, minimum: spaceMinimum, maximum: 1.0);
+        var problem = FuncProblem.Create((RealVector candidate) => candidate[0], space, SingleObjective.Minimize);
+        var creator = new UniformDistributedCreator
+        {
+            Minimum = minimum is double lower ? new RealVector(lower) : null,
+            Maximum = maximum is double upper ? new RealVector(upper) : null
+        };
+
+        void Build()
+        {
+            ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(creator);
+        }
+
+        if (builds)
+        {
+            Should.NotThrow(Build);
+        }
+        else
+        {
+            Should.Throw<InvalidOperationException>(Build);
+        }
     }
 
     [Fact]

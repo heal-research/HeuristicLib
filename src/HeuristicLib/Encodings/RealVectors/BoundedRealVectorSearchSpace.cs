@@ -91,7 +91,7 @@ public record BoundedRealVectorSearchSpace : SearchSpace<RealVector>
     }
 
     // The bounds rules, shared by the checks and the guards: the first violation found, unthrown, or null.
-    private static ArgumentException? FindBoundsViolation(int length, RealVector minimum, RealVector maximum, bool requireFinite)
+    internal static ArgumentException? FindBoundsViolation(int length, RealVector minimum, RealVector maximum, bool requireFinite)
     {
         if (!Vector.AreBroadcastableTo(length, minimum))
             return new ArgumentException("The minimum must have length 1 or match the length.", nameof(minimum));
