@@ -28,21 +28,19 @@ public static class PermutationRandomExtensions
                 return permutation;
             }
 
-            var index1 = random.NextInt(permutation.Count);
-            var index2 = random.NextInt(permutation.Count);
+            var (index1, index2) = random.NextDistinctPair(permutation.Count);
             return permutation.Swap(index1, index2);
         }
 
-        public Permutation InvertRandomRange(IRandomNumberGenerator random)
+        public Permutation ReverseRandomRange(IRandomNumberGenerator random)
         {
             if (permutation.Count < 2)
             {
                 return permutation;
             }
 
-            var start = random.NextInt(permutation.Count);
-            var end = random.NextInt(start, permutation.Count);
-            return permutation.Invert(start, end);
+            var (start, end) = random.NextSegment(permutation.Count);
+            return permutation.Reverse(start, end);
         }
     }
 }

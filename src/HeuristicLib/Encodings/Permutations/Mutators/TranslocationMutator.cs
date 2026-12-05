@@ -15,6 +15,13 @@ public record TranslocationMutator : SingleCandidateMutator<Permutation>
 {
     public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) => Mutate(parent, random);
 
-    public static Permutation Mutate(Permutation candidate, IRandomNumberGenerator random) =>
-        PermutationOperatorHelpers.Translocate(candidate, random, false);
+    public static Permutation Mutate(Permutation candidate, IRandomNumberGenerator random)
+    {
+        if (candidate.Count < 2)
+            return candidate;
+        var (start, end) = random.NextSegment(candidate.Count);
+        var remainder = candidate.Count - (end - start + 1);
+        var destination = remainder == 0 ? 0 : random.NextInt(remainder + 1);
+        return candidate.Translocate(start, end, destination);
+    }
 }

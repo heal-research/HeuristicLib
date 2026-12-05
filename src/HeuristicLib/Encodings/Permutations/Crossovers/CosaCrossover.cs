@@ -25,8 +25,8 @@ public record CosaCrossover : SingleCandidateCrossover<Permutation>
 
         var length = parent1.Count;
         var cut = random.NextInt(length);
-        var inverse1 = PermutationOperatorHelpers.Inverse(parent1);
-        var inverse2 = PermutationOperatorHelpers.Inverse(parent2);
+        var inverse1 = parent1.Inverse();
+        var inverse2 = parent2.Inverse();
         var start = (cut + 1) % length;
         var successor = parent2[(inverse2[parent1[cut]] + 1) % length];
         var end = inverse1[successor];

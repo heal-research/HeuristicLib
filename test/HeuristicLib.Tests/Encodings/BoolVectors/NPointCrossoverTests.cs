@@ -14,37 +14,36 @@ public class NPointCrossoverTests
     {
         BoolVector first = [false, false, false, false, true, false, false, false, false];
         BoolVector second = [true, true, false, true, false, false, false, false, true];
-        NPointCrossover.Cross(first, second, new SequenceRandomNumberGenerator(4.0 / 9), 1)
+        NPointCrossover.Cross(first, second, new SequenceRandomNumberGenerator(3.5 / 8), 1)
             .ShouldBe(new BoolVector(false, false, false, false, false, false, false, false, true));
-        NPointCrossover.Cross(first, second, new SequenceRandomNumberGenerator(4.0 / 9, 5.0 / 8), 2)
+        NPointCrossover.Cross(first, second, new SequenceRandomNumberGenerator(3.5 / 8, 4.5 / 7), 2)
             .ShouldBe(new BoolVector(false, false, false, false, false, false, false, false, false));
-        NPointCrossover.Cross(second, first, new SequenceRandomNumberGenerator(4.0 / 9, 5.0 / 8), 2)
+        NPointCrossover.Cross(second, first, new SequenceRandomNumberGenerator(3.5 / 8, 4.5 / 7), 2)
             .ShouldBe(new BoolVector(true, true, false, true, true, false, false, false, true));
         first[4].ShouldBeTrue();
         second[4].ShouldBeFalse();
     }
 
     [Fact]
-    public void Cross_CanCutAtZeroAndAtEveryPosition()
+    public void Cross_CutsOnlyBetweenElements()
     {
-        NPointCrossover.Cross([false], [true], new SequenceRandomNumberGenerator(0), 1).ShouldBe(new BoolVector(true));
-        NPointCrossover.Cross([false, false, false], [true, true, true], new SequenceRandomNumberGenerator(0, 0, 0), 3)
-            .ShouldBe(new BoolVector(true, false, true));
+        NPointCrossover.Cross([false], [true], new SequenceRandomNumberGenerator(), 1).ShouldBe(new BoolVector(false));
+        NPointCrossover.Cross([false, false, false], [true, true, true], new SequenceRandomNumberGenerator(0.99, 0.99), 3)
+            .ShouldBe(new BoolVector(false, true, false));
     }
 
-    // The count is clamped to [0, 3] for parents of length three, and each zero draw cuts at the first remaining
-    // position. Count classes: at most zero copies the first parent without drawing, one and two are the edges of the
-    // interior, and a count at or above the length cuts at every position.
+    // Parents of length three have two positions between elements, so the count is clamped to [0, 2], and each zero
+    // draw cuts at the first remaining position. Count classes: at most zero copies the first parent without drawing,
+    // one cuts once, and a count at or above two switches at every position after the first.
     [Theory]
     [InlineData(int.MinValue, 0, new[] { false, false, false })]
     [InlineData(-1, 0, new[] { false, false, false })]
     [InlineData(0, 0, new[] { false, false, false })]
-    [InlineData(1, 1, new[] { true, true, true })]
-    [InlineData(2, 2, new[] { true, false, false })]
-    [InlineData(3, 3, new[] { true, false, true })]
-    [InlineData(4, 3, new[] { true, false, true })]
-    [InlineData(int.MaxValue, 3, new[] { true, false, true })]
-    public void Cross_ClampsTheCutCountToTheParentLength(int numberOfPoints, int draws, bool[] expected)
+    [InlineData(1, 1, new[] { false, true, true })]
+    [InlineData(2, 2, new[] { false, true, false })]
+    [InlineData(3, 2, new[] { false, true, false })]
+    [InlineData(int.MaxValue, 2, new[] { false, true, false })]
+    public void Cross_ClampsTheCutCountToThePositionsBetweenElements(int numberOfPoints, int draws, bool[] expected)
     {
         var random = new SequenceRandomNumberGenerator(new double[draws]);
 
@@ -69,18 +68,19 @@ public class NPointCrossoverTests
     }
 
     [Fact]
-    public void Cross_UsesExactlyTheRequestedNumberOfDistinctCutsAcrossSeeds()
+    public void Cross_UsesExactlyTheRequestedNumberOfDistinctCutsBetweenElementsAcrossSeeds()
     {
-        for (var length = 1; length <= 12; length++)
+        for (var length = 2; length <= 12; length++)
         {
             var first = new BoolVector(Enumerable.Repeat(false, length));
             var second = new BoolVector(Enumerable.Repeat(true, length));
-            for (var cuts = 1; cuts <= length; cuts++)
+            for (var cuts = 1; cuts < length; cuts++)
             {
                 for (var seed = 0; seed < 20; seed++)
                 {
                     var child = NPointCrossover.Cross(first, second, RandomNumberGenerator.Create(seed), cuts);
-                    var transitions = child[0] ? 1 : 0;
+                    child[0].ShouldBeFalse();
+                    var transitions = 0;
                     for (var i = 1; i < length; i++)
                         if (child[i] != child[i - 1])
                             transitions++;

@@ -42,6 +42,39 @@ public sealed class RandomExtensionsTests
         random.NextInt(low, high, inclusiveHigh).ShouldBe(expected);
     }
 
+    // length: rejected below 2; otherwise first = floor(draw * length), second = floor(draw * (length - 1)), shifted
+    // past first when at or above it.
+    [Theory]
+    [InlineData(2, 0.0, 0.0, 0, 1)]
+    [InlineData(2, Boundaries.JustBelowOne, 0.0, 1, 0)]
+    [InlineData(3, 0.5, 0.0, 1, 0)]
+    [InlineData(3, 0.5, 0.5, 1, 2)]
+    [InlineData(3, Boundaries.JustBelowOne, Boundaries.JustBelowOne, 2, 1)]
+    public void NextDistinctPair_SkipsTheFirstPositionWhenDrawingTheSecond(int length, double firstDraw, double secondDraw, int first, int second)
+    {
+        const double sentinel = 0.25;
+        var random = new SequenceRandomNumberGenerator(firstDraw, secondDraw, sentinel);
+
+        random.NextDistinctPair(length).ShouldBe((first, second));
+        random.NextDouble().ShouldBe(sentinel);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void NextDistinctPair_RejectsLengthsWithoutTwoPositions(int length)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => new SequenceRandomNumberGenerator().NextDistinctPair(length));
+    }
+
+    [Theory]
+    [InlineData(0.5, 0.0, 0, 1)]
+    [InlineData(0.5, 0.5, 1, 2)]
+    public void NextSegment_OrdersTheDistinctPair(double firstDraw, double secondDraw, int start, int end)
+    {
+        new SequenceRandomNumberGenerator(firstDraw, secondDraw).NextSegment(3).ShouldBe((start, end));
+    }
+
     // From code: high <= low returns low; otherwise affine scaling, with NaN propagated and infinite bounds following IEEE
     // arithmetic. Finite bounds whose width overflows are interpolated between, so the sample stays within them.
     [Theory]

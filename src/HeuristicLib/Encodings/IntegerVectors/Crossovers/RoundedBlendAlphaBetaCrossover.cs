@@ -77,7 +77,7 @@ public record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerV
 
     // Samples a feasible integer uniformly between the interval ends, taken in either order and cut at the bounds. An
     // interval without a feasible integer rounds its midpoint to the nearest one without drawing.
-    internal static int SampleInteger(IRandomNumberGenerator random, double first, double second, int minBound, int maxBound)
+    private static int SampleInteger(IRandomNumberGenerator random, double first, double second, int minBound, int maxBound)
     {
         var lower = Math.Max(Math.Min(first, second), minBound);
         var upper = Math.Min(Math.Max(first, second), maxBound);

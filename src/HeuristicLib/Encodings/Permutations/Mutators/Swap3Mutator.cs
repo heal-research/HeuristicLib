@@ -15,10 +15,7 @@ public record Swap3Mutator : SingleCandidateMutator<Permutation>
     {
         if (candidate.Count < 3)
             return candidate;
-        var first = random.NextInt(candidate.Count);
-        var second = random.NextInt(candidate.Count - 1);
-        if (second >= first)
-            second++;
+        var (first, second) = random.NextDistinctPair(candidate.Count);
         var third = random.NextInt(candidate.Count - 2);
         if (third >= Math.Min(first, second))
             third++;

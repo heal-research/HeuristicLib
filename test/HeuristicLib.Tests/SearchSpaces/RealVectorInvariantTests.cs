@@ -1,4 +1,7 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
@@ -99,6 +102,81 @@ public class RealVectorInvariantTests
 
         SearchSpaceCompatibility.IsCompatible(creator, UnitBox).ShouldBeTrue();
         Should.Throw<ArgumentException>(() => creator.CreateCandidate(RandomNumberGenerator.Create(42), UnitBox));
+    }
+
+    // An override outside the search space bounds, a NaN override or an inverted pair would create candidates outside
+    // the space or undefined ones.
+    [Theory]
+    [InlineData(5.0, null)]
+    [InlineData(null, -5.0)]
+    [InlineData(double.NaN, null)]
+    [InlineData(0.5, -0.5)]
+    public void AnOverrideThatLeavesNoInteriorOfTheSpace_IsRejectedWhenCreatingACandidate(double? minimum, double? maximum)
+    {
+        var creator = new UniformDistributedCreator
+        {
+            Minimum = minimum is double lower ? new RealVector(lower) : null,
+            Maximum = maximum is double upper ? new RealVector(upper) : null
+        };
+
+        Should.Throw<ArgumentException>(() => creator.CreateCandidate(RandomNumberGenerator.Create(42), UnitBox));
+    }
+
+    // Building rejects bounds the creator cannot sample before any candidate is created: an infinite space bound
+    // without an override, an override outside the space, a NaN override and an inverted pair. Finite overrides make
+    // an unbounded space sampleable.
+    [Theory]
+    [InlineData(-1.0, null, null, true)]
+    [InlineData(double.NegativeInfinity, null, null, false)]
+    [InlineData(double.NegativeInfinity, -1.0, 1.0, true)]
+    [InlineData(-1.0, 5.0, null, false)]
+    [InlineData(-1.0, null, -5.0, false)]
+    [InlineData(-1.0, double.NaN, null, false)]
+    [InlineData(-1.0, 0.5, -0.5, false)]
+    public void Building_AcceptsOnlyBoundsTheCreatorCanSample(double spaceMinimum, double? minimum, double? maximum, bool builds)
+    {
+        var space = new BoundedRealVectorSearchSpace(length: 3, minimum: spaceMinimum, maximum: 1.0);
+        var problem = FuncProblem.Create((RealVector candidate) => candidate[0], space, SingleObjective.Minimize);
+        var creator = new UniformDistributedCreator
+        {
+            Minimum = minimum is double lower ? new RealVector(lower) : null,
+            Maximum = maximum is double upper ? new RealVector(upper) : null
+        };
+
+        void Build()
+        {
+            ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(creator);
+        }
+
+        if (builds)
+        {
+            Should.NotThrow(Build);
+        }
+        else
+        {
+            Should.Throw<InvalidOperationException>(Build);
+        }
+    }
+
+    [Fact]
+    public void AnInfiniteBoundWithoutOverride_IsRejectedWhenCreatingACandidate()
+    {
+        var unbounded = new BoundedRealVectorSearchSpace(length: 3, minimum: double.NegativeInfinity, maximum: 1.0);
+
+        Should.Throw<ArgumentException>(() => new UniformDistributedCreator().CreateCandidate(RandomNumberGenerator.Create(42), unbounded));
+    }
+
+    // A scalar override is compared with each coordinate bound of the space, and finite overrides make sampling inside
+    // an unbounded coordinate possible.
+    [Fact]
+    public void ScalarOverridesInsideCoordinateBoundsOfAnUnboundedSpace_CreateCandidatesInsideTheOverrides()
+    {
+        var space = new BoundedRealVectorSearchSpace(3, [double.NegativeInfinity, -1.0, -2.0], [double.PositiveInfinity, 1.0, 2.0]);
+        var creator = new UniformDistributedCreator { Minimum = new RealVector(-1.0), Maximum = new RealVector(1.0) };
+
+        creator.CreateCandidate(new SequenceRandomNumberGenerator(0.0, 0.5, 0.75), space).ShouldBe(new RealVector(-1.0, 0.0, 0.5));
+        Should.Throw<ArgumentException>(() => (creator with { Minimum = new RealVector(-1.5) }).CreateCandidate(RandomNumberGenerator.Create(42), space));
+        Should.Throw<ArgumentException>(() => (creator with { Maximum = new RealVector(1.5) }).CreateCandidate(RandomNumberGenerator.Create(42), space));
     }
 
     [Theory]
