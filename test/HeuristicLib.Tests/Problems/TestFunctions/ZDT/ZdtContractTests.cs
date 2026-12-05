@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using CsCheck;
 using HEAL.HeuristicLib.Encodings.BoolVectors;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
@@ -97,6 +98,22 @@ public sealed class RealZdtContractTests : ZdtContractTests<Zdt>
 
         Should.Throw<ArgumentOutOfRangeException>(() => create(1));
         create(2).Dimension.ShouldBe(2);
+    }
+
+    // Zitzler, Deb and Thiele (2000) bound every variable of ZDT1 to ZDT3 and ZDT6 to [0, 1] and minimize both
+    // objectives. ZDT4 is left out: the publication bounds its x2..xn to [-5, 5].
+    [Theory]
+    [InlineData("ZDT1")]
+    [InlineData("ZDT2")]
+    [InlineData("ZDT3")]
+    [InlineData("ZDT6")]
+    public void AdvertisedDomainAndDirections_MatchTheLiterature(string name)
+    {
+        var function = Implementations[name];
+
+        function.Min.ShouldBe(0.0);
+        function.Max.ShouldBe(1.0);
+        function.Objective.Directions.ShouldBe([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize]);
     }
 
     // Objectives come from Definition 4 of Zitzler, Deb and Thiele (2000).
