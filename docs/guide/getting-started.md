@@ -36,11 +36,13 @@ Best objective: 0.00000005
 Candidate: 0.000002, 0.000002, -0.000016, -0.000004
 ```
 
+The output on this page uses the invariant culture. Under another culture, numbers print with that culture's decimal separator.
+
 The run found a candidate with an objective value of about `0.00000005`, close to the known minimum of `0` at the zero vector.
 
 `RunToCompletionAsync` creates and completes a run for you. The algorithm owns the search loop and the library constructs its executors automatically. Keep this entry point when changing operators or using your own problem. For progress use `RunStreaming`. For analysis, inspection or pause and resume, retain an [explicit run](/guide/execution/running-algorithms#explicit-runs-for-control-and-analysis).
 
-Seed `123` reproduces exactly these numbers. A heuristic search does not guarantee the optimum on every run: Rastrigin has local minima at every integer coordinate, so some seeds finish at `0.995` or `1.99` instead. Reducing the population or the generation count makes that much more likely.
+Seed `123` reproduces exactly these numbers. A heuristic search does not guarantee the optimum on every run: Rastrigin has local minima near every integer coordinate, so some seeds finish at `0.995` or `1.99` instead. Reducing the population or the generation count makes that much more likely.
 
 ## Optimizer components {#what-the-program-assembled}
 

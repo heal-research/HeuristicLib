@@ -49,7 +49,7 @@ The `random` parameter exists for problems whose evaluation is itself stochastic
 
 Crossover and mutation will produce plans that exceed capacity. You have three options, and the choice matters more than most operator settings.
 
-**Penalize** infeasibility in the objective, as above. Every hour over capacity costs 100, far more than any hour can earn, so infeasible plans sort below feasible ones while still being ranked among themselves. That gradient is the point: a plan four hours over capacity scores better than one forty hours over, so selection can walk back toward the feasible region instead of treating every violation as equally dead.
+**Penalize** infeasibility in the objective, as above. Every hour over capacity costs 100. No product earns more than 40, and each needs at least one hour of both cutting and assembly, so removing any unit from a plan over capacity raises its score. The penalty does not put every infeasible plan below every feasible one. A plan one hour over capacity still outscores a feasible plan that builds little. That gradient is the point: a plan four hours over capacity scores better than one forty hours over, so selection can walk back toward the feasible region instead of treating every violation as equally dead.
 
 **Repair** the candidate inside a custom operator, so infeasible plans never reach evaluation. This preserves the whole population but biases the search toward whatever the repair rule happens to produce.
 
