@@ -61,10 +61,7 @@ public static class ParetoCrowdingReplacer
 
             // The least crowded candidates of the last front fill the remaining places; equal distances keep front order.
             var dist = CrowdingDistance.CalculateCrowdingDistances(front.Select(x => x.ObjectiveVector).ToList());
-            foreach (var index in StableOrder.TakeIndices(dist, static distance => distance, Comparer<double>.Default, size, descending: true))
-            {
-                l.Add(front[index]);
-            }
+            l.AddRange(Enumerable.Range(0, front.Count).OrderByDescending(index => dist[index]).Take(size).Select(index => front[index]));
 
             break;
         }

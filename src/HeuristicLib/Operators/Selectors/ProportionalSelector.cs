@@ -35,18 +35,20 @@ public static class ProportionalSelector
     {
         var singleObjective = objective.Directions.Length == 1 ? objective.Directions[0] : throw new InvalidOperationException("Proportional selection requires a single objective.");
         // prepare qualities
+        // The list holds each fitness until it is turned into a share of the wheel below, in place.
         // The window is taken over the ordered values only. NaN is the worst possible value, and including it would
         // make every selection weight NaN rather than just its own.
+        var list = new double[population.Count];
         double minQuality = double.PositiveInfinity, maxQuality = double.NegativeInfinity;
-        foreach (var candidate in population)
+        for (var i = 0; i < list.Length; i++)
         {
-            var objectiveVector = candidate.ObjectiveVector;
+            var objectiveVector = population[i].ObjectiveVector;
             if (objectiveVector.Count != 1)
             {
                 throw new InvalidOperationException("Proportional selection requires a single objective.");
             }
 
-            var val = objectiveVector[0];
+            var val = list[i] = objectiveVector[0];
             if (double.IsNaN(val))
             {
                 continue;
@@ -56,7 +58,6 @@ public static class ProportionalSelector
             maxQuality = Math.Max(maxQuality, val);
         }
 
-        var list = new double[population.Count];
         if (minQuality > maxQuality)
         {
             // Every fitness was NaN, so nothing can be ranked and the draw falls back to a uniform one.
@@ -66,14 +67,14 @@ public static class ProportionalSelector
         {
             for (var i = 0; i < list.Length; i++)
             {
-                list[i] = double.IsNaN(population[i].ObjectiveVector[0]) ? 0.0 : 1.0;
+                list[i] = double.IsNaN(list[i]) ? 0.0 : 1.0;
             }
         }
         else if (windowing)
         {
             for (var i = 0; i < list.Length; i++)
             {
-                var fitness = population[i].ObjectiveVector[0];
+                var fitness = list[i];
                 var quality = singleObjective == ObjectiveDirection.Maximize
                     ? fitness - minQuality
                     : maxQuality - fitness;
@@ -93,7 +94,7 @@ public static class ProportionalSelector
             var limit = Math.Min(maxQuality * 2, double.MaxValue);
             for (var i = 0; i < list.Length; i++)
             {
-                var fitness = population[i].ObjectiveVector[0];
+                var fitness = list[i];
                 var quality = singleObjective == ObjectiveDirection.Minimize ? limit - fitness : fitness;
 
                 // An infinitely bad fitness drives the minimized form below zero, which is not a share of anything.

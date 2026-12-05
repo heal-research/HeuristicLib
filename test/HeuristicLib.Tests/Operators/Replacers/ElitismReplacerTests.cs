@@ -36,4 +36,27 @@ public class ElitismReplacerTests
 
         result.Select(candidate => candidate.Candidate).ShouldBe(expected);
     }
+
+    // elites: 1 takes the single-scan path, 2 the sort. Equally good previous candidates keep population order.
+    [Theory]
+    [InlineData(1, new[] { "best-1", "offspring-1", "offspring-2" })]
+    [InlineData(2, new[] { "best-1", "best-2", "offspring-1" })]
+    public void Replace_KeepsEquallyGoodElitesInPopulationOrder(int elites, string[] expected)
+    {
+        var previous = new[]
+        {
+            EvaluatedCandidate.From("worse", new ObjectiveVector(1)),
+            EvaluatedCandidate.From("best-1", new ObjectiveVector(0)),
+            EvaluatedCandidate.From("best-2", new ObjectiveVector(0)),
+        };
+        var offspring = new[]
+        {
+            EvaluatedCandidate.From("offspring-1", new ObjectiveVector(3)),
+            EvaluatedCandidate.From("offspring-2", new ObjectiveVector(4)),
+        };
+
+        var result = ElitismReplacer.Replace(previous, offspring, SingleObjective.Minimize, 3, elites);
+
+        result.Select(candidate => candidate.Candidate).ShouldBe(expected);
+    }
 }

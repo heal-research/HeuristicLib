@@ -20,8 +20,9 @@ public static class CommaSelectionReplacer
 {
     public static CommaSelectionReplacer<TCandidate> For<TCandidate>(IProblem<TCandidate, ISearchSpace<TCandidate>> problem) => new();
 
-    public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Replace<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> offspringPopulation, ObjectiveDirections objective, int count)
-    {
-        return StableOrder.Take(offspringPopulation, static candidate => candidate.ObjectiveVector, objective.TotalOrderComparer, count);
-    }
+    public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Replace<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> offspringPopulation, ObjectiveDirections objective, int count) =>
+        offspringPopulation
+            .OrderBy(p => p.ObjectiveVector, objective.TotalOrderComparer)
+            .Take(count)
+            .ToArray();
 }

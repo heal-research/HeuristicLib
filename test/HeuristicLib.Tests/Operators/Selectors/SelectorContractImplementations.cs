@@ -44,10 +44,10 @@ public sealed class SingleObjectiveSelectorContractTests
         "Best", "Worst", "Random", "Tournament", "LinearRank", "GeneralizedRank", "Elite", "DistinctParentPairs", "OrderedParentPairs", "GenderSpecific", "ParetoCrowdingTournament"
     };
 
-    // Code-derived limit: these selections are truncated at population size, not rejected.
+    // Code-derived limit: Take(count) truncates these selections at population size; it does not reject.
     protected override IReadOnlyDictionary<string, string> PopulationCountLimits => new Dictionary<string, string>
     {
-        ["Best"] = "Selects without replacement; the result is capped at population size.",
-        ["Worst"] = "Selects without replacement; the result is capped at population size."
+        ["Best"] = "Selects without replacement; Take(count) caps the result at population size.",
+        ["Worst"] = "Selects without replacement; Take(count) caps the result at population size."
     };
 }
