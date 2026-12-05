@@ -6,14 +6,21 @@ namespace HEAL.HeuristicLib.Operators;
 /// their original order.
 /// </summary>
 /// <remarks>
-/// A single item is found by a linear scan. Longer results sort an index array, which costs one array and one comparer
-/// instead of the buffers LINQ keeps for elements, keys and its own index map.
+/// A single item is found by a linear scan. Longer results use the partial quicksort that LINQ applies to
+/// <c>OrderBy(...).Take(count)</c>, without LINQ's copy of the items and its result list. Exceptions from the comparer
+/// propagate unchanged.
 /// </remarks>
 internal static class StableOrder
 {
     public static TItem[] Take<TItem, TKey>(IReadOnlyList<TItem> items, Func<TItem, TKey> key, IComparer<TKey> comparer, int count, bool descending = false)
     {
-        var taken = new TItem[Math.Clamp(count, 0, items.Count)];
+        var length = Math.Clamp(count, 0, items.Count);
+        if (length == 0)
+        {
+            return [];
+        }
+
+        var taken = new TItem[length];
         CopyFirst(items, key, comparer, descending, taken);
 
         return taken;
@@ -30,9 +37,9 @@ internal static class StableOrder
                 return [IndexOfFirst(items, key, comparer, descending)];
         }
 
-        var order = Sort(items, key, comparer, descending);
+        var positions = SortedPositions(items, key, comparer, descending, length);
 
-        return length == order.Length ? order : order[..length];
+        return positions.Length == length ? positions : positions[..length];
     }
 
     /// <summary>
@@ -50,10 +57,10 @@ internal static class StableOrder
                 return;
         }
 
-        var order = Sort(items, key, comparer, descending);
+        var positions = SortedPositions(items, key, comparer, descending, destination.Length);
         for (var i = 0; i < destination.Length; i++)
         {
-            destination[i] = items[order[i]];
+            destination[i] = items[positions[i]];
         }
     }
 
@@ -76,25 +83,82 @@ internal static class StableOrder
         return first;
     }
 
-    private static int[] Sort<TItem, TKey>(IReadOnlyList<TItem> items, Func<TItem, TKey> key, IComparer<TKey> comparer, bool descending)
+    // Returns all positions, of which the first length are in order. The positions move as plain integers, so the sort
+    // writes no references after the keys are read.
+    private static int[] SortedPositions<TItem, TKey>(IReadOnlyList<TItem> items, Func<TItem, TKey> key, IComparer<TKey> comparer, bool descending, int length)
     {
-        var order = new int[items.Count];
-        for (var i = 0; i < order.Length; i++)
+        var sort = new PositionSort<TKey>(new TKey[items.Count], new int[items.Count], comparer, descending);
+        for (var i = 0; i < items.Count; i++)
         {
-            order[i] = i;
+            sort.Keys[i] = key(items[i]);
+            sort.Positions[i] = i;
         }
 
-        Array.Sort(order, new IndexComparer<TItem, TKey>(items, key, comparer, descending));
+        sort.Sort(0, items.Count - 1, length - 1);
 
-        return order;
+        return sort.Positions;
     }
 
-    // Breaking ties by position makes the order strict, so the unstable array sort yields the stable order.
-    private sealed class IndexComparer<TItem, TKey>(IReadOnlyList<TItem> items, Func<TItem, TKey> key, IComparer<TKey> comparer, bool descending) : IComparer<int>
+    // Orders positions by key and then by position, which makes the order strict and the unstable quicksort stable.
+    private readonly struct PositionSort<TKey>(TKey[] keys, int[] positions, IComparer<TKey> comparer, bool descending)
     {
-        public int Compare(int x, int y)
+        public TKey[] Keys { get; } = keys;
+        public int[] Positions { get; } = positions;
+
+        // Sorts positions[left..right] as far as it reaches into positions[0..last].
+        public void Sort(int left, int right, int last)
         {
-            var comparison = comparer.Compare(key(items[x]), key(items[y]));
+            while (left < right)
+            {
+                // Hoare partition around the middle position; the pivot stops both scans.
+                var i = left;
+                var j = right;
+                var pivot = Positions[i + ((j - i) >> 1)];
+                do
+                {
+                    while (Compare(pivot, Positions[i]) > 0)
+                    {
+                        i++;
+                    }
+
+                    while (Compare(pivot, Positions[j]) < 0)
+                    {
+                        j--;
+                    }
+
+                    if (i > j)
+                    {
+                        break;
+                    }
+
+                    (Positions[i], Positions[j]) = (Positions[j], Positions[i]);
+                    i++;
+                    j--;
+                }
+                while (i <= j);
+
+                // Now positions[left..j] precede positions[i..right], and anything between them is in place. Recurse
+                // into the smaller part that is still needed and continue with the other.
+                if (last < i)
+                {
+                    right = j;
+                }
+                else if (j - left < right - i)
+                {
+                    Sort(left, j, last);
+                    left = i;
+                }
+                else
+                {
+                    Sort(i, right, last);
+                    right = j;
+                }
+            }
+        }
+
+        private int Compare(int x, int y)
+        {
+            var comparison = comparer.Compare(Keys[x], Keys[y]);
             if (comparison == 0)
             {
                 return x.CompareTo(y);
