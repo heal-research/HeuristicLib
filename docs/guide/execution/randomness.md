@@ -19,12 +19,7 @@ The generator offers two basic draws: `NextDouble()` for a value in `[0, 1)` and
 
 Use the provided sampling helpers instead of implementing common distributions yourself:
 
-```csharp
-double unitValue = random.NextDouble();
-double boundedValue = random.NextDouble(-5.0, 5.0);
-double normalValue = random.NextNormal(mu: 0.0, sigma: 1.0);
-RealVector candidate = random.NextRealVectorUniform(searchSpace);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RandomnessDocumentationSpecs.cs#randomness-draw-values{csharp}
 
 With `RandomNumberGenerator.Create(seed: 123)` and a four dimensional Rastrigin search space, those four calls produce:
 
@@ -52,13 +47,7 @@ var candidateRandom = trialRandom.Fork(candidateIndex);
 
 The same parent and fork key always produce the same child stream:
 
-```csharp
-var root = RandomNumberGenerator.Create(seed: 123);
-
-Console.WriteLine($"root.Fork(0) first draw: {root.Fork(0).NextDouble():F4}");
-Console.WriteLine($"root.Fork(1) first draw: {root.Fork(1).NextDouble():F4}");
-Console.WriteLine($"root.Fork(0) again:      {root.Fork(0).NextDouble():F4}");
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RandomnessDocumentationSpecs.cs#randomness-fork{csharp}
 
 ```
 root.Fork(0) first draw: 0.7379
