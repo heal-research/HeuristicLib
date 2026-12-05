@@ -55,6 +55,21 @@ public class GenealogyGraph<TCandidate> : IRunResult where TCandidate : notnull
                                     .Where(x => x is not null)
                                     .Cast<Node>()
                                     .ToArray();
+            if (current.TryGetValue(child, out var existingChild))
+            {
+                // The graph holds one node per value, so an offspring equal to an earlier one of this generation,
+                // such as the same parents crossed twice, only adds its parents to that node. Only parents from an
+                // earlier layer are linked, so every link points to a later layer and descent never forms a cycle.
+                // An offspring equal to a survivor of the generation, or to its own descendant, adds no link.
+                foreach (var parentNode in parentNodes)
+                {
+                    if (parentNode.Layer < existingChild.Layer)
+                        parentNode.Link(existingChild);
+                }
+
+                return;
+            }
+
             var layer = parentNodes.Length > 0 ? parentNodes.Max(x => x.Layer) + 1 : 1;
             var childNode = new Node(nextId++, child, nodes.Count - 1, layer, -1);
             current.Add(child, childNode);
