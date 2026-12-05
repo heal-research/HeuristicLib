@@ -10,7 +10,8 @@ namespace HEAL.HeuristicLib.Algorithms;
 
 /// <remarks>
 /// A neighbor replaces the current solution only when it is strictly better. The search stops when none of the examined
-/// neighbors is, so a neighbor of equal quality does not move it across a plateau.
+/// neighbors is, so a neighbor of equal quality does not move it across a plateau. Each batch of neighbors draws from
+/// its own fork of the step's generator, keyed by the batch index.
 /// </remarks>
 public record HillClimber<TCandidate>
     : IterativeAlgorithm<HillClimber<TCandidate>, TCandidate, SingleSolutionState<TCandidate>>
@@ -110,18 +111,22 @@ public record HillClimber<TCandidate>
         {
             improvement = null;
 
-            for (var i = 0; i < maxNeighbors; i += batchSize)
+            for (int batch = 0, examined = 0; examined < maxNeighbors; batch++, examined += batchSize)
             {
-                var candidates = mutator.Mutate(Enumerable.Repeat(current.Candidate, batchSize).ToArray(), random);
+                // Operators fork their generator per candidate position without advancing it, so each batch needs its
+                // own stream or it would repeat the neighbors of the first one.
+                var batchRandom = random.Fork(batch);
+                var candidates = mutator.Mutate(Enumerable.Repeat(current.Candidate, batchSize).ToArray(), batchRandom);
                 if (refiner is not null)
                 {
-                    candidates = refiner.Refine(candidates, random);
+                    candidates = refiner.Refine(candidates, batchRandom);
                 }
 
-                var objectiveVectors = evaluator.Evaluate(candidates, random);
+                var objectiveVectors = evaluator.Evaluate(candidates, batchRandom);
                 var bestIndex = BestSelector.Select(objectiveVectors, problem.Objective, count: 1)[0];
 
-                if (problem.Objective.TotalOrderComparer.Compare(objectiveVectors[bestIndex], current.ObjectiveVector) >= 0)
+                var incumbent = improvement ?? current;
+                if (problem.Objective.TotalOrderComparer.Compare(objectiveVectors[bestIndex], incumbent.ObjectiveVector) >= 0)
                 {
                     continue;
                 }

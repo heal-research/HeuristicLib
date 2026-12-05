@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Problems;
@@ -23,6 +24,51 @@ public class HillClimberTests
         states.Select(StateCandidate).ShouldBe(Enumerable.Repeat(0, expectedStates));
     }
 
+    // Mutators fork the generator per candidate position without advancing it, so a batch that reused the step's
+    // generator would repeat the first batch's neighbors.
+    [Fact]
+    public void RunStreaming_WithSeveralNeighborBatches_EvaluatesDifferentNeighborsInEachBatch()
+    {
+        var evaluated = new ConcurrentQueue<int>();
+        var algorithm = new HillClimber<int>
+        {
+            Creator = new ConstantCreator(0),
+            Mutator = new RandomStepMutator(Low: 1, High: 1_000_000),
+            MaxNeighbors = 4,
+            BatchSize = 2
+        };
+
+        // Every neighbor is worse, so the step examines all batches and the run ends at the initial state.
+        algorithm.RunStreaming(RecordingProblem(evaluated), RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+
+        var neighbors = evaluated.Skip(1).ToArray();
+        neighbors.Length.ShouldBe(4);
+        neighbors.Distinct().Count().ShouldBe(4);
+    }
+
+    [Fact]
+    public void RunStreaming_WithBestImprovement_MovesToTheBestNeighborOfAllBatches()
+    {
+        var evaluated = new ConcurrentQueue<int>();
+        var algorithm = new HillClimber<int>
+        {
+            Creator = new ConstantCreator(0),
+            Mutator = new RandomStepMutator(Low: -1_000, High: 0),
+            Direction = LocalSearchDirection.BestImprovement,
+            MaxNeighbors = 8,
+            BatchSize = 2
+        };
+
+        // Every neighbor improves on the initial candidate, so a later batch can improve on it without beating an
+        // earlier batch.
+        var states = algorithm.TerminatedAfterIterations(2)
+            .RunStreaming(RecordingProblem(evaluated), RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken)
+            .ToList();
+
+        states.Count.ShouldBe(2);
+        StateCandidate(states[1]).ShouldBe(evaluated.Skip(1).Take(8).Min());
+    }
+
     private static HillClimber<int> CreateHillClimber(
         int initialValue,
         int mutationOffset)
@@ -36,6 +82,16 @@ public class HillClimberTests
             BatchSize = 2
         };
     }
+
+    private static IProblem<int, DummySearchSpace<int>> RecordingProblem(ConcurrentQueue<int> evaluated) =>
+        FuncProblem.Create(
+            evaluateFunc: (int candidate) =>
+            {
+                evaluated.Enqueue(candidate);
+                return candidate;
+            },
+            encoding: DummySearchSpace<int>.Instance,
+            objective: SingleObjective.Minimize);
 
     private static int StateCandidate(SingleSolutionState<int> state) => state.EvaluatedCandidate.Candidate;
 
@@ -53,5 +109,10 @@ public class HillClimberTests
             IReadOnlyList<int> parents,
             IRandomNumberGenerator random) =>
             parents.Select(parent => parent + Offset).ToArray();
+    }
+
+    private sealed record RandomStepMutator(int Low, int High) : SingleCandidateMutator<int>
+    {
+        public override int MutateCandidate(int parent, IRandomNumberGenerator random) => parent + random.NextInt(Low, High);
     }
 }
