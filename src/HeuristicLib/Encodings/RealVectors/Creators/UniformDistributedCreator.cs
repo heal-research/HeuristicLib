@@ -63,7 +63,7 @@ public record UniformDistributedCreator : SingleCandidateCreator<RealVector, Bou
     protected override ICreationExecutor<RealVector> CreateExecutor<TRunSearchState>(
         ResolutionScope<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, TRunSearchState> scope)
     {
-        var violation = BoundedRealVectorSearchSpaceRandomExtensions.FindUniformBoundsViolation(scope.SearchSpace, Minimum, Maximum);
+        var violation = scope.SearchSpace.FindSamplingBoundsViolation(Minimum, Maximum);
         if (violation is not null)
         {
             throw new InvalidOperationException($"{nameof(UniformDistributedCreator)} cannot sample the search space uniformly: {violation.Message}", violation);

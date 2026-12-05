@@ -113,4 +113,29 @@ public record BoundedRealVectorSearchSpace : SearchSpace<RealVector>
 
         return null;
     }
+
+    // The rule for sampling within this space: the effective bounds are valid finite bounds and any override lies inside
+    // this space's bounds. A bound left null is taken from this space and needs no containment check. Returns the first
+    // violation found, unthrown, or null.
+    internal ArgumentException? FindSamplingBoundsViolation(RealVector? minimum, RealVector? maximum)
+    {
+        var violation = FindBoundsViolation(Length, minimum ?? Minimum, maximum ?? Maximum, requireFinite: true);
+        if (violation is not null)
+            return violation;
+
+        // With minimum <= maximum, these two checks place both bounds inside the search space.
+        for (var i = 0; minimum is not null && i < Length; i++)
+        {
+            if (minimum[minimum.Count == 1 ? 0 : i] < GetMinimum(i))
+                return new ArgumentException("The minimum must not be below the search space minimum.", nameof(minimum));
+        }
+
+        for (var i = 0; maximum is not null && i < Length; i++)
+        {
+            if (maximum[maximum.Count == 1 ? 0 : i] > GetMaximum(i))
+                return new ArgumentException("The maximum must not exceed the search space maximum.", nameof(maximum));
+        }
+
+        return null;
+    }
 }
