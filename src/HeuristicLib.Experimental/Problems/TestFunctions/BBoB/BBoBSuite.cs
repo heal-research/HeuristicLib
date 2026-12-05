@@ -18,9 +18,17 @@ public static class BBoBSuite
     };
 
     /// <summary>
-    ///   Returns the BBoB problem corresponding to (function, dimension, instance).
-    ///   This mirrors coco_get_bbob_problem from COCO.
+    ///   Returns the raw function f1 to f24 of the noiseless BBOB suite for (function, dimension, instance), with the
+    ///   parameters that COCO derives from the instance number for the functions that carry them.
     /// </summary>
+    /// <remarks>
+    ///   The function numbering, instance seeds and parameter setup follow coco_get_bbob_problem of the COCO platform of
+    ///   Hansen, Auger, Ros, Mersmann, Tušar and Brockhoff (2021), COCO: A Platform for Comparing Continuous Optimizers in
+    ///   a Black-Box Setting, Optimization Methods and Software 36(1). The returned functions do not apply COCO's
+    ///   transformations: the shift to xopt, rotations, oscillation, asymmetry, conditioning, boundary penalty and fopt
+    ///   offset are missing. Their values therefore differ from COCO's, f9, f10 and f15 coincide with f8, f2 and f3, and
+    ///   f17 coincides with f18.
+    /// </remarks>
     public static BBoBFunction GetProblem(int function, int dimension, int instance)
     {
         // Seeds (copied from COCO logic)
@@ -289,8 +297,6 @@ public static class BBoBSuite
 
         // Allocate and fill data (mirrors f_lunacek_bi_rastrigin_bbob_problem_allocate)
         var data = new FLunacekBiRastriginData(
-          new double[dimension],
-          new double[dimension],
           new double[dimension],
           AllocateMatrix(dimension, dimension),
           AllocateMatrix(dimension, dimension)
