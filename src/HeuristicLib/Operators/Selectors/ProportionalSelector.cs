@@ -38,9 +38,9 @@ public static class ProportionalSelector
         // The window is taken over the ordered values only. NaN is the worst possible value, and including it would
         // make every selection weight NaN rather than just its own.
         double minQuality = double.PositiveInfinity, maxQuality = double.NegativeInfinity;
-        for (var i = 0; i < population.Count; i++)
+        foreach (var candidate in population)
         {
-            var objectiveVector = population[i].ObjectiveVector;
+            var objectiveVector = candidate.ObjectiveVector;
             if (objectiveVector.Count != 1)
             {
                 throw new InvalidOperationException("Proportional selection requires a single objective.");

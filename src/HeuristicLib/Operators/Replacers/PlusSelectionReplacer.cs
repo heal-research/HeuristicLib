@@ -28,17 +28,7 @@ public static class PlusSelectionReplacer
         ObjectiveDirections objective,
         int count)
     {
-        var combinedPopulation = new EvaluatedCandidate<TCandidate>[previousPopulation.Count + offspringPopulation.Count];
-        for (var i = 0; i < previousPopulation.Count; i++)
-        {
-            combinedPopulation[i] = previousPopulation[i];
-        }
-
-        for (var i = 0; i < offspringPopulation.Count; i++)
-        {
-            combinedPopulation[previousPopulation.Count + i] = offspringPopulation[i];
-        }
-
+        var combinedPopulation = previousPopulation.Concat(offspringPopulation).ToArray();
         return StableOrder.Take(combinedPopulation, static candidate => candidate.ObjectiveVector, objective.TotalOrderComparer, count);
     }
 }

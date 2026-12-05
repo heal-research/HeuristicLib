@@ -117,32 +117,19 @@ public record EvolutionStrategy<TCandidate>
             }
 
             IReadOnlyList<TCandidate> parents;
-            ObjectiveVector[] parentQualities;
+            IReadOnlyList<ObjectiveVector> parentQualities;
 
             if (crossover is null)
             {
                 var parentSolutions = selector.Select(previousState.Population.EvaluatedCandidates, numberOfChildren, random);
-                var parentCandidates = new TCandidate[parentSolutions.Count];
-                parentQualities = new ObjectiveVector[parentSolutions.Count];
-                for (var i = 0; i < parentSolutions.Count; i++)
-                {
-                    parentCandidates[i] = parentSolutions[i].Candidate;
-                    parentQualities[i] = parentSolutions[i].ObjectiveVector;
-                }
-
-                parents = parentCandidates;
+                parents = parentSolutions.Select(x => x.Candidate).ToArray();
+                parentQualities = parentSolutions.Select(x => x.ObjectiveVector).ToArray();
             }
             else
             {
                 var parentSolutions = selector.Select(previousState.Population.EvaluatedCandidates, numberOfChildren * 2, random);
                 parents = crossover.Cross(parentSolutions.ToParents(), random);
-
-                // Each child is compared with the first parent of its pair.
-                parentQualities = new ObjectiveVector[(parentSolutions.Count + 1) / 2];
-                for (var i = 0; i < parentQualities.Length; i++)
-                {
-                    parentQualities[i] = parentSolutions[2 * i].ObjectiveVector;
-                }
+                parentQualities = parentSolutions.Where((_, i) => i % 2 == 0).Select(x => x.ObjectiveVector).ToArray();
             }
 
             var children = mutator.Mutate(parents, random);
@@ -158,16 +145,9 @@ public record EvolutionStrategy<TCandidate>
                 // The rate is over the parent/child pairs actually compared, which is the number of children rather
                 // than the population size; the two differ whenever the strategy is configured with more or fewer
                 // children than parents.
-                var comparisons = Math.Min(parentQualities.Length, evaluatedChildren.Count);
-                var successes = 0;
-                for (var i = 0; i < comparisons; i++)
-                {
-                    if (evaluatedChildren[i].ObjectiveVector.CompareTo(parentQualities[i], problem.Objective) == DominanceRelation.Dominates)
-                    {
-                        successes++;
-                    }
-                }
-
+                var comparisons = Math.Min(parentQualities.Count, evaluatedChildren.Count);
+                var successes = parentQualities.Zip(evaluatedChildren).Count(
+                    pair => pair.Second.ObjectiveVector.CompareTo(pair.First, problem.Objective) == DominanceRelation.Dominates);
                 var successRate = comparisons == 0 ? 0.0 : successes / (double)comparisons;
                 adaptation.Factor *= successRate switch
                 {

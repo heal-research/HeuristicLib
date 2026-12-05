@@ -44,17 +44,7 @@ public static class ParetoCrowdingReplacer
         int count,
         bool dominateOnEqualities)
     {
-        var all = new EvaluatedCandidate<TCandidate>[previousPopulation.Count + offspringPopulation.Count];
-        for (var i = 0; i < previousPopulation.Count; i++)
-        {
-            all[i] = previousPopulation[i];
-        }
-
-        for (var i = 0; i < offspringPopulation.Count; i++)
-        {
-            all[previousPopulation.Count + i] = offspringPopulation[i];
-        }
-
+        var all = previousPopulation.Concat(offspringPopulation).ToArray();
         var fronts = DominationCalculator.CalculateAllParetoFronts(all, objective, out _, dominateOnEqualities);
 
         var l = new List<EvaluatedCandidate<TCandidate>>(Math.Clamp(count, 0, all.Length));
@@ -69,14 +59,8 @@ public static class ParetoCrowdingReplacer
                 continue;
             }
 
-            var objectiveVectors = new ObjectiveVector[front.Count];
-            for (var i = 0; i < objectiveVectors.Length; i++)
-            {
-                objectiveVectors[i] = front[i].ObjectiveVector;
-            }
-
             // The least crowded candidates of the last front fill the remaining places; equal distances keep front order.
-            var dist = CrowdingDistance.CalculateCrowdingDistances(objectiveVectors);
+            var dist = CrowdingDistance.CalculateCrowdingDistances(front.Select(x => x.ObjectiveVector).ToList());
             foreach (var index in StableOrder.TakeIndices(dist, static distance => distance, Comparer<double>.Default, size, descending: true))
             {
                 l.Add(front[index]);
