@@ -17,6 +17,28 @@ public static class RandomExtensions
             return (int)(low + (long)(random.NextDouble() * range));
         }
 
+        /// <summary>Draws two distinct positions in <c>[0, length)</c>, uniformly over all ordered pairs.</summary>
+        public (int First, int Second) NextDistinctPair(int length)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(length, 2);
+
+            var first = random.NextInt(length);
+            var second = random.NextInt(length - 1);
+            if (second >= first)
+                second++;
+
+            return (first, second);
+        }
+
+        /// <summary>
+        /// Draws an inclusive segment of at least two positions in <c>[0, length)</c>, uniformly over all such segments.
+        /// </summary>
+        public (int Start, int End) NextSegment(int length)
+        {
+            var (first, second) = random.NextDistinctPair(length);
+            return first < second ? (first, second) : (second, first);
+        }
+
         public bool NextBool(double probability = 0.5) => random.NextDouble() < probability;
 
         public bool[] NextBools(int length, double probability = 0.5)

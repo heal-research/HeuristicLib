@@ -14,6 +14,6 @@ public record InversionMutator : SingleCandidateMutator<Permutation>
 {
     public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random)
     {
-        return parent.InvertRandomRange(random);
+        return parent.ReverseRandomRange(random);
     }
 }

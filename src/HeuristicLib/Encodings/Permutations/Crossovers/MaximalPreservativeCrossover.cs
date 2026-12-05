@@ -35,8 +35,8 @@ public record MaximalPreservativeCrossover : SingleCandidateCrossover<Permutatio
             result[index] = parent1[index];
             used[result[index]] = true;
         }
-        var inverse1 = PermutationOperatorHelpers.Inverse(parent1);
-        var inverse2 = PermutationOperatorHelpers.Inverse(parent2);
+        var inverse1 = parent1.Inverse();
+        var inverse2 = parent2.Inverse();
         for (var offset = segmentLength; offset < length; offset++)
         {
             var index = (start + offset) % length;

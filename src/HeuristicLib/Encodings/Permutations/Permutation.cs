@@ -20,6 +20,13 @@ public sealed class Permutation : Vector<int>, IEquatable<Permutation>
         ValidatePermutation();
     }
 
+    private Permutation(ImmutableArray<int> elements, bool validate)
+        : base(elements)
+    {
+        if (validate)
+            ValidatePermutation();
+    }
+
     public static Permutation Create(params ImmutableArray<int> elements) => new(elements);
 
     public static Permutation Create(IEnumerable<int> elements) => new(elements);
@@ -29,6 +36,9 @@ public sealed class Permutation : Vector<int>, IEquatable<Permutation>
     /// The caller transfers ownership of the array and must not mutate it after this method returns.
     /// </summary>
     public static Permutation FromOwnedArray(int[] elements) => new(TakeOwnership(elements));
+
+    // Wraps elements this type rearranged from a valid permutation, which form a valid permutation by construction.
+    private static Permutation FromRearrangedArray(int[] elements) => new(TakeOwnership(elements), validate: false);
 
     private void ValidatePermutation()
     {
@@ -84,10 +94,11 @@ public sealed class Permutation : Vector<int>, IEquatable<Permutation>
 
         var newElements = Elements.ToArray();
         (newElements[index1], newElements[index2]) = (newElements[index2], newElements[index1]);
-        return FromOwnedArray(newElements);
+        return FromRearrangedArray(newElements);
     }
 
-    public Permutation Invert(int start, int end)
+    /// <summary>Reverses the inclusive segment from <paramref name="start"/> to <paramref name="end"/>.</summary>
+    public Permutation Reverse(int start, int end)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(start);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(start, Count);
@@ -101,7 +112,59 @@ public sealed class Permutation : Vector<int>, IEquatable<Permutation>
 
         var newElements = Elements.ToArray();
         Array.Reverse(newElements, start, end - start + 1);
-        return FromOwnedArray(newElements);
+        return FromRearrangedArray(newElements);
+    }
+
+    /// <summary>
+    /// Moves the inclusive segment from <paramref name="start"/> to <paramref name="end"/> so that it begins at
+    /// <paramref name="destination"/>, keeping the order of the remaining elements.
+    /// </summary>
+    /// <param name="start">The segment's first position, in <c>[0, Count)</c>.</param>
+    /// <param name="end">The segment's last position, in <c>[start, Count)</c>.</param>
+    /// <param name="destination">
+    /// The segment's first position in the result, in <c>[0, Count - (end - start + 1)]</c>.
+    /// </param>
+    public Permutation Translocate(int start, int end, int destination)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(start);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(start, Count);
+        ArgumentOutOfRangeException.ThrowIfLessThan(end, start);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(end, Count);
+        var segmentLength = end - start + 1;
+        ArgumentOutOfRangeException.ThrowIfNegative(destination);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(destination, Count - segmentLength);
+
+        if (destination == start)
+        {
+            return this;
+        }
+
+        var result = new int[Count];
+        var source = 0;
+        for (var i = 0; i < result.Length; i++)
+        {
+            if (i >= destination && i < destination + segmentLength)
+            {
+                result[i] = this[start + i - destination];
+            }
+            else
+            {
+                if (source == start)
+                    source = end + 1;
+                result[i] = this[source++];
+            }
+        }
+
+        return FromRearrangedArray(result);
+    }
+
+    /// <summary>The permutation that maps each element to its position in this one.</summary>
+    public Permutation Inverse()
+    {
+        var inverse = new int[Count];
+        for (var i = 0; i < inverse.Length; i++)
+            inverse[this[i]] = i;
+        return FromRearrangedArray(inverse);
     }
 
     public bool Equals(Permutation? other) =>

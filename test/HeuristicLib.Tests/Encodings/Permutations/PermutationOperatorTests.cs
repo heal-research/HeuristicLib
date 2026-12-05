@@ -263,7 +263,7 @@ public class PermutationOperatorTests
         first.Equals(Permutation.Create(1, 2, 3, 0)).ShouldBeFalse();
         first.Equals(Permutation.Create(3, 2, 1, 0)).ShouldBeFalse();
         first.Swap(0, 3).Swap(0, 3).ShouldBe(first);
-        first.Invert(0, 3).Invert(0, 3).ShouldBe(first);
+        first.Reverse(0, 3).Reverse(0, 3).ShouldBe(first);
     }
 
     private static IEnumerable<Permutation> EnumeratePermutations(int[] prefix, int[] remaining)

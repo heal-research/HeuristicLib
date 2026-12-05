@@ -15,6 +15,14 @@ public record TranslocationInversionMutator : SingleCandidateMutator<Permutation
 {
     public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) => Mutate(parent, random);
 
-    public static Permutation Mutate(Permutation candidate, IRandomNumberGenerator random) =>
-        PermutationOperatorHelpers.Translocate(candidate, random, true);
+    public static Permutation Mutate(Permutation candidate, IRandomNumberGenerator random)
+    {
+        if (candidate.Count < 2)
+            return candidate;
+        var (start, end) = random.NextSegment(candidate.Count);
+        var segmentLength = end - start + 1;
+        var remainder = candidate.Count - segmentLength;
+        var destination = remainder == 0 ? 0 : random.NextInt(remainder + 1);
+        return candidate.Translocate(start, end, destination).Reverse(destination, destination + segmentLength - 1);
+    }
 }

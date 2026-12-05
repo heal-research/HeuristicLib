@@ -22,7 +22,7 @@ public record OrderCrossover2 : SingleCandidateCrossover<Permutation>
         if (parent1.Count < 2)
             return parent1;
 
-        var (start, end) = PermutationOperatorHelpers.Segment(parent1.Count, random);
+        var (start, end) = random.NextSegment(parent1.Count);
         var result = new int[parent1.Count];
         var used = new bool[result.Length];
         for (var i = start; i <= end; i++)

@@ -22,8 +22,8 @@ public record CyclicCrossover : SingleCandidateCrossover<Permutation>
         if (parent1.Count < 2)
             return parent1;
 
-        var inverse1 = PermutationOperatorHelpers.Inverse(parent1);
-        var inverse2 = PermutationOperatorHelpers.Inverse(parent2);
+        var inverse1 = parent1.Inverse();
+        var inverse2 = parent2.Inverse();
         var result = new int[parent1.Count];
         var visited = new bool[result.Length];
         var takeFirst = random.NextDouble() >= 0.5;

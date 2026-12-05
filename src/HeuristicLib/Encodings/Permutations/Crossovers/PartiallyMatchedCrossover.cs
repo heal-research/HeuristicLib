@@ -27,15 +27,18 @@ public record PartiallyMatchedCrossover : SingleCandidateCrossover<Permutation>
         var maximumEnd = length < 4 ? length - 1 : Math.Min(length - 1, start + length - 3);
         var end = random.NextInt(start + 1, maximumEnd + 1);
         var result = parent2.ToArray();
-        var inverse = PermutationOperatorHelpers.Inverse(parent2);
+        // The position of each value in result, kept current while values are exchanged.
+        var positions = new int[length];
+        for (var i = 0; i < length; i++)
+            positions[result[i]] = i;
         for (var i = start; i <= end; i++)
         {
             var displaced = result[i];
-            var source = inverse[parent1[i]];
+            var source = positions[parent1[i]];
             result[i] = parent1[i];
             result[source] = displaced;
-            inverse[displaced] = source;
-            inverse[parent1[i]] = i;
+            positions[displaced] = source;
+            positions[parent1[i]] = i;
         }
         return Permutation.FromOwnedArray(result);
     }
