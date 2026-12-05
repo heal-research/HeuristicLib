@@ -21,10 +21,10 @@ public sealed class ProportionalSamplingTests
         { [double.NaN, 1.0] }
     };
 
-    // weights [1, 3] without windowing: the first item for draws below 1/4, the second from 1/4
+    // weights [1, 3]: the first item for draws below 1/4, the second from 1/4
     [Theory]
     [MemberData(nameof(CumulativeDraws))]
-    public void SampleProportional_ChoosesByCumulativeWeightWithoutWindowingByDefault(double draw, string expected)
+    public void SampleProportional_ChoosesByCumulativeWeight(double draw, string expected)
     {
         Items.SampleProportional(new SequenceRandomNumberGenerator(draw), [1.0, 3.0]).ShouldBe(expected);
         Items.SampleProportional(new SequenceRandomNumberGenerator(draw), 1, [1.0, 3.0]).ShouldBe([expected]);
@@ -46,35 +46,6 @@ public sealed class ProportionalSamplingTests
 
         // The equal weights share the choice, so the upper half of the draws picks the third item.
         items.SampleProportional(new SequenceRandomNumberGenerator(0.5), [1.0, double.NaN, 1.0]).ShouldBe("third");
-    }
-
-    [Fact]
-    public void SampleProportional_Windowing_NeverSelectsTheSmallestWeight()
-    {
-        Items.SampleProportional(new SequenceRandomNumberGenerator(0.0), [1.0, 3.0], windowing: true).ShouldBe("second");
-        Items.SampleProportional(new SequenceRandomNumberGenerator(0.0), 1, [1.0, 3.0], windowing: true).ShouldBe(["second"]);
-    }
-
-    [Fact]
-    public void SampleProportional_InverseWindowing_NeverSelectsTheLargestWeight()
-    {
-        Items.SampleProportional(new SequenceRandomNumberGenerator(Boundaries.JustBelowOne), [1.0, 3.0], windowing: true, inverseProportional: true)
-            .ShouldBe("first");
-    }
-
-    [Fact]
-    public void SampleProportional_InverseWithoutWindowing_KeepsTheRatioForTheLargestFiniteWeight()
-    {
-        // Twice the largest weight minus each weight gives the ratio 2 : 1, so a draw of 0.6 picks the first item.
-        Items.SampleProportional(new SequenceRandomNumberGenerator(0.6), [0.0, double.MaxValue], inverseProportional: true)
-            .ShouldBe("first");
-    }
-
-    [Fact]
-    public void SampleProportional_InverseWithoutWindowing_RejectsNegativeWeights()
-    {
-        Should.Throw<InvalidOperationException>(() =>
-            Items.SampleProportional(new SequenceRandomNumberGenerator(0.5), [Boundaries.JustBelowZero, 1.0], inverseProportional: true));
     }
 
     [Fact]

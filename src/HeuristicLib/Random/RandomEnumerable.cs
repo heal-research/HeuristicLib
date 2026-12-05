@@ -1,5 +1,3 @@
-using HEAL.HeuristicLib.Numerics;
-
 namespace HEAL.HeuristicLib.Random;
 
 public static class RandomEnumerable
@@ -125,53 +123,39 @@ public static class RandomEnumerable
             }
         }
 
-        /// <summary>
-        ///   Chooses one element of a sequence with a chance proportional or inverse-proportional to its weight.
-        /// </summary>
+        /// <summary>Chooses one element of a sequence with a chance proportional to its weight.</summary>
         /// <remarks>Samples a single element as the overload with a count does.</remarks>
         /// <param name="random">The random number generator to use.</param>
         /// <param name="weights">The weight values for the items, one per item.</param>
-        /// <param name="windowing">
-        ///   Whether to subtract the smallest weight from every weight, or to subtract every weight from the largest when
-        ///   choosing inverse-proportionally. The extreme item is then never chosen unless all weights are equal.
-        /// </param>
-        /// <param name="inverseProportional">Determines whether to choose proportionally (false) or inverse-proportionally (true).</param>
         /// <returns>The selected item.</returns>
-        public T SampleProportional(IRandomNumberGenerator random, IEnumerable<double> weights, bool windowing = false, bool inverseProportional = false) =>
-            CreateProportionalSampler(source, weights, windowing, inverseProportional).Sample(random);
+        /// <exception cref="ArgumentException">The sequence is empty, or the weights are neither empty nor one per item.</exception>
+        public T SampleProportional(IRandomNumberGenerator random, IEnumerable<double> weights) =>
+            new WeightedItemSampler<T>(source.ToArray(), weights.ToArray()).Sample(random);
 
         /// <summary>
-        ///   Chooses elements out of a sequence with repetition. The chance that an item is selected is proportional or
-        ///   inverse-proportional to the <paramref name="weights" />.
+        ///   Chooses elements out of a sequence with repetition. The chance that an item is selected is proportional to the
+        ///   <paramref name="weights" />.
         /// </summary>
         /// <remarks>
-        ///   Without <paramref name="windowing" /> or <paramref name="inverseProportional" />, the weights are sampled as
-        ///   given by a <see cref="WeightedItemSampler{T}" />: empty weights select uniformly, positive finite weights
-        ///   participate proportionally, zero, negative and <see cref="double.NaN" /> weights are never chosen, positive
-        ///   infinity overrides finite weights, and every item is chosen uniformly when none is selectable. Choosing
-        ///   inverse-proportionally without windowing uses twice the largest weight minus each weight and rejects negative
-        ///   weights. Each selected item takes at most one draw. A count of zero or less reads neither the sequence nor the
-        ///   weights.
+        ///   The weights are sampled as given by a <see cref="WeightedItemSampler{T}" />: empty weights select uniformly,
+        ///   positive finite weights participate proportionally, zero, negative and <see cref="double.NaN" /> weights are
+        ///   never chosen, positive infinity overrides finite weights, and every item is chosen uniformly when none is
+        ///   selectable. Each selected item takes at most one draw. A count of zero or less reads neither the sequence nor
+        ///   the weights.
         /// </remarks>
         /// <param name="random">The random number generator to use.</param>
         /// <param name="count">The number of items to be selected.</param>
         /// <param name="weights">The weight values for the items, one per item.</param>
-        /// <param name="windowing">
-        ///   Whether to subtract the smallest weight from every weight, or to subtract every weight from the largest when
-        ///   choosing inverse-proportionally. The extreme item is then never chosen unless all weights are equal.
-        /// </param>
-        /// <param name="inverseProportional">Determines whether to choose proportionally (false) or inverse-proportionally (true).</param>
         /// <returns>A sequence of selected items. The sequence might contain the same item more than once.</returns>
         /// <exception cref="ArgumentException">The sequence is empty, or the weights are neither empty nor one per item.</exception>
-        /// <exception cref="InvalidOperationException">A weight is negative when choosing inverse-proportionally without windowing.</exception>
-        public IEnumerable<T> SampleProportional(IRandomNumberGenerator random, int count, IEnumerable<double> weights, bool windowing = false, bool inverseProportional = false)
+        public IEnumerable<T> SampleProportional(IRandomNumberGenerator random, int count, IEnumerable<double> weights)
         {
             if (count <= 0)
             {
                 yield break;
             }
 
-            var sampler = CreateProportionalSampler(source, weights, windowing, inverseProportional);
+            var sampler = new WeightedItemSampler<T>(source.ToArray(), weights.ToArray());
             for (var i = 0; i < count; i++)
             {
                 yield return sampler.Sample(random);
@@ -179,28 +163,21 @@ public static class RandomEnumerable
         }
 
         /// <summary>
-        ///   Chooses up to <paramref name="count" /> distinct items one after another, each with a chance proportional or
-        ///   inverse-proportional to its weight among the items not chosen yet.
+        ///   Chooses up to <paramref name="count" /> distinct items one after another, each with a chance proportional to
+        ///   its weight among the items not chosen yet.
         /// </summary>
         /// <remarks>
         ///   Each pick follows the weight rules of the <c>SampleProportional</c> overload with a count, applied to the
-        ///   remaining items, so once only never-chosen weights remain, the rest are chosen uniformly. The weights are
-        ///   prepared once, before the first pick.
+        ///   remaining items, so once only never-chosen weights remain, the rest are chosen uniformly.
         /// </remarks>
         /// <param name="random">The random number generator to use.</param>
         /// <param name="count">The number of items to be selected.</param>
         /// <param name="weights">The weight values for the items, one per item.</param>
-        /// <param name="windowing">
-        ///   Whether to subtract the smallest weight from every weight, or to subtract every weight from the largest when
-        ///   choosing inverse-proportionally.
-        /// </param>
-        /// <param name="inverseProportional">Determines whether to choose proportionally (false) or inverse-proportionally (true).</param>
         /// <returns>
         ///   A sequence of distinct selected items, shorter than <paramref name="count" /> when the sequence has fewer items.
         /// </returns>
         /// <exception cref="ArgumentException">The weights are neither empty nor one per item.</exception>
-        /// <exception cref="InvalidOperationException">A weight is negative when choosing inverse-proportionally without windowing.</exception>
-        public IEnumerable<T> SampleProportionalWithoutRepetition(IRandomNumberGenerator random, int count, IEnumerable<double> weights, bool windowing = false, bool inverseProportional = false) => source.SampleProportionalWithoutRepetition(random, weights, windowing, inverseProportional).Take(count);
+        public IEnumerable<T> SampleProportionalWithoutRepetition(IRandomNumberGenerator random, int count, IEnumerable<double> weights) => source.SampleProportionalWithoutRepetition(random, weights).Take(count);
 
         /// <summary>
         ///   Shuffles an enumerable and returns a new enumerable according to the Fisher-Yates shuffle.
@@ -238,10 +215,10 @@ public static class RandomEnumerable
     #region Proportional Helpers
     extension<T>(IEnumerable<T> source)
     {
-        private IEnumerable<T> SampleProportionalWithoutRepetition(IRandomNumberGenerator random, IEnumerable<double> weights, bool windowing, bool inverseProportional)
+        private IEnumerable<T> SampleProportionalWithoutRepetition(IRandomNumberGenerator random, IEnumerable<double> weights)
         {
             var items = source.ToList();
-            var remainingWeights = PrepareProportional(weights, windowing, inverseProportional).ToList();
+            var remainingWeights = weights.ToList();
             if (remainingWeights.Count == 0)
             {
                 // Empty weights select uniformly, as they do for the sampler.
@@ -257,63 +234,6 @@ public static class RandomEnumerable
                 remainingWeights.RemoveAt(index);
             }
         }
-    }
-
-    private static WeightedItemSampler<T> CreateProportionalSampler<T>(IEnumerable<T> source, IEnumerable<double> weights, bool windowing, bool inverseProportional) =>
-        new(source.ToArray(), PrepareProportional(weights, windowing, inverseProportional));
-
-    // Without a transformation the weights reach the sampler unchanged and follow its weight semantics.
-    private static double[] PrepareProportional(IEnumerable<double> weights, bool windowing, bool inverseProportional)
-    {
-        var values = weights.ToArray();
-        if (!windowing && !inverseProportional)
-        {
-            return values;
-        }
-
-        double maxValue = double.MinValue, minValue = double.MaxValue;
-        // Comparisons skip NaN weights, which stay NaN and are never chosen.
-        foreach (var value in values)
-        {
-            if (value > maxValue)
-            {
-                maxValue = value;
-            }
-
-            if (value < minValue)
-            {
-                minValue = value;
-            }
-        }
-
-        if (minValue.IsAlmost(maxValue))
-        {
-            Array.Fill(values, 1.0);
-            return values;
-        }
-
-        if (windowing)
-        {
-            for (var i = 0; i < values.Length; i++)
-            {
-                values[i] = inverseProportional ? maxValue - values[i] : values[i] - minValue;
-            }
-
-            return values;
-        }
-
-        if (minValue < 0.0)
-        {
-            throw new InvalidOperationException("Inverse-proportional selection without windowing does not work with values < 0.");
-        }
-
-        // Twice the largest weight minus each weight, divided by the largest weight so that doubling cannot overflow.
-        for (var i = 0; i < values.Length; i++)
-        {
-            values[i] = 2.0 - (values[i] / maxValue);
-        }
-
-        return values;
     }
     #endregion
 }
