@@ -33,7 +33,7 @@ public class PythonGenealogyAnalysis
         RunConfigurableRepeated<TCandidate>(int repetitions, Func<int, ExperimentResult<TCandidate>> experiment,
                                             int seed)
     {
-        return BatchExecution.Parallel<ExperimentResult<TCandidate>>(repetitions, r => experiment(r.NextInt()), RandomNumberGenerator.Create(seed))
+        return BatchExecution.Parallel<ExperimentResult<TCandidate>>(repetitions, r => experiment(r.NextInt(int.MaxValue, inclusiveHigh: true)), RandomNumberGenerator.Create(seed))
                              .ToArray();
     }
 

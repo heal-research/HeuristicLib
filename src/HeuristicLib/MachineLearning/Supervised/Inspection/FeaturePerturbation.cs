@@ -85,8 +85,7 @@ public sealed record ResamplingFeaturePerturbation(
             return;
         }
 
-        for (var i = 0; i < perturbedValues.Length; i++)
-            perturbedValues[i] = NormalDoubleDistribution.Sample(random, mean, standardDeviation);
+        random.NextNormals(perturbedValues, mean, standardDeviation);
     }
 }
 

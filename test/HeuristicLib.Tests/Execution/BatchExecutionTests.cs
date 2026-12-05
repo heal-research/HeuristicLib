@@ -74,12 +74,12 @@ public class BatchExecutionTests
     public void CountOverloads_UseTheForkForEachBatchPosition(int count, int? maximumConcurrency)
     {
         var random = RandomNumberGenerator.Create(42);
-        var expected = Enumerable.Range(0, count).Select(index => random.Fork((ulong)index).NextInt()).ToArray();
+        var expected = Enumerable.Range(0, count).Select(index => random.Fork((ulong)index).NextInt(int.MaxValue)).ToArray();
 
-        var sequential = BatchExecution.Sequential(count, item => item.NextInt(), RandomNumberGenerator.Create(42));
+        var sequential = BatchExecution.Sequential(count, item => item.NextInt(int.MaxValue), RandomNumberGenerator.Create(42));
         var parallel = maximumConcurrency is int limit
-            ? BatchExecution.Parallel(count, item => item.NextInt(), RandomNumberGenerator.Create(42), limit)
-            : BatchExecution.Parallel(count, item => item.NextInt(), RandomNumberGenerator.Create(42));
+            ? BatchExecution.Parallel(count, item => item.NextInt(int.MaxValue), RandomNumberGenerator.Create(42), limit)
+            : BatchExecution.Parallel(count, item => item.NextInt(int.MaxValue), RandomNumberGenerator.Create(42));
 
         sequential.ShouldBe(expected);
         parallel.ShouldBe(expected);
@@ -101,8 +101,8 @@ public class BatchExecutionTests
         const int count = 4;
         const long factor = 3;
         var random = RandomNumberGenerator.Create(42);
-        var expected = Enumerable.Range(0, count).Select(index => random.Fork((ulong)index).NextInt() * factor).ToArray();
-        Func<IRandomNumberGenerator, long, long> operation = (item, scale) => item.NextInt() * scale;
+        var expected = Enumerable.Range(0, count).Select(index => random.Fork((ulong)index).NextInt(int.MaxValue) * factor).ToArray();
+        Func<IRandomNumberGenerator, long, long> operation = (item, scale) => item.NextInt(int.MaxValue) * scale;
 
         BatchExecution.Sequential(count, factor, operation, RandomNumberGenerator.Create(42)).ShouldBe(expected);
         BatchExecution.Execute(count, factor, operation, RandomNumberGenerator.Create(42), ExecutionConcurrency.Sequential()).ShouldBe(expected);
@@ -118,11 +118,11 @@ public class BatchExecutionTests
         var inputs = new[] { 3, 1, 2 };
         const long factor = 3;
         var random = RandomNumberGenerator.Create(42);
-        var expected = inputs.Select((value, index) => value + (random.Fork((ulong)index).NextInt() * factor)).ToArray();
+        var expected = inputs.Select((value, index) => value + (random.Fork((ulong)index).NextInt(int.MaxValue) * factor)).ToArray();
 
-        var sequential = BatchExecution.Execute(inputs, factor, (value, item, scale) => value + (item.NextInt() * scale),
+        var sequential = BatchExecution.Execute(inputs, factor, (value, item, scale) => value + (item.NextInt(int.MaxValue) * scale),
             RandomNumberGenerator.Create(42), ExecutionConcurrency.Sequential());
-        var concurrent = BatchExecution.Execute(inputs, factor, (value, item, scale) => value + (item.NextInt() * scale),
+        var concurrent = BatchExecution.Execute(inputs, factor, (value, item, scale) => value + (item.NextInt(int.MaxValue) * scale),
             RandomNumberGenerator.Create(42), ExecutionConcurrency.Concurrent(maximumConcurrency));
 
         sequential.ShouldBe(expected);

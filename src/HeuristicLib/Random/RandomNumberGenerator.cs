@@ -26,7 +26,8 @@ public class RandomNumberGenerator : IRandomNumberGenerator
         return new RandomNumberGenerator(combinedKey, keyCombiner, engineFactory);
     }
 
-    public double NextDouble() => engine.NextDouble();
+    // The top 53 bits select one of the 2^53 equally spaced doubles in [0, 1), each with the same probability.
+    public double NextDouble() => (engine.NextUInt64() >> 11) * (1.0 / (1UL << 53));
 
-    public int NextInt() => engine.NextInt();
+    public ulong NextUInt64() => engine.NextUInt64();
 }

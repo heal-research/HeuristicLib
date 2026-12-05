@@ -46,10 +46,10 @@ public class ExperimentDocumentationSpecs
         qualities[0].ShouldBeLessThan(qualities[^1]);
 
         // The page quotes this output.
-        Math.Round(qualities[0], 4).ShouldBe(0.0002);
-        Math.Round(median, 4).ShouldBe(0.0020);
-        Math.Round(qualities[^1], 4).ShouldBe(1.9921);
-        qualities.Count(quality => quality < 0.01).ShouldBe(12);
+        Math.Round(qualities[0], 4).ShouldBe(0.0001);
+        Math.Round(median, 4).ShouldBe(0.0018);
+        Math.Round(qualities[^1], 4).ShouldBe(1.9918);
+        qualities.Count(quality => quality < 0.01).ShouldBe(15);
     }
 
     [Fact]
@@ -97,11 +97,11 @@ public class ExperimentDocumentationSpecs
         // The page quotes this output as (median, best) per population size and mutation rate.
         var quoted = new Dictionary<(int, double), (double Median, double Best)>
         {
-            [(50, 0.1)] = (1.0547, 0.0108),
-            [(50, 0.3)] = (1.9900, 0.0000),
-            [(100, 0.1)] = (0.9976, 0.9951),
-            [(100, 0.3)] = (0.9950, 0.0000),
-            [(200, 0.1)] = (0.0009, 0.0001),
+            [(50, 0.1)] = (2.0032, 1.0088),
+            [(50, 0.3)] = (0.9965, 0.9950),
+            [(100, 0.1)] = (0.9955, 0.0019),
+            [(100, 0.3)] = (0.0002, 0.0000),
+            [(200, 0.1)] = (0.0001, 0.0000),
             [(200, 0.3)] = (0.0000, 0.0000)
         };
         foreach (var group in bySettings)

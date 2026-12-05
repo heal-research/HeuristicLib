@@ -12,7 +12,7 @@ public sealed class SequenceRandomNumberGenerator(params double[] nextDoubles) :
         return doubles.Dequeue();
     }
 
-    public int NextInt() => 0;
+    public ulong NextUInt64() => 0;
 
     public IRandomNumberGenerator Fork(ulong forkKey) => this;
 }

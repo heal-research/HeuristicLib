@@ -644,7 +644,7 @@ public class RoutedOperatorTests
             "refinement" => scope.Resolve(ChoosePerItem.Create([new DrawingRefiner(100) { Concurrency = concurrency }, new DrawingRefiner(200) { Concurrency = concurrency }], weights)).Refine(inputs, random),
             _ => throw new ArgumentOutOfRangeException(nameof(role))
         };
-        return (result, random.NextInt());
+        return (result, random.NextInt(int.MaxValue));
     }
 
     private sealed record DrawingCreator(int Offset) : SingleCandidateCreator<int>

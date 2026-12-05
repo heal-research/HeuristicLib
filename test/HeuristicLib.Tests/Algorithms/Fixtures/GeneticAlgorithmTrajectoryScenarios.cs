@@ -72,11 +72,11 @@ internal static class GeneticAlgorithmTrajectoryScenarios
 
     private sealed record Creator : SingleCandidateCreator<int>
     {
-        public override int CreateCandidate(IRandomNumberGenerator random) => random.NextInt() % 41 - 20;
+        public override int CreateCandidate(IRandomNumberGenerator random) => random.NextInt(-20, 21);
     }
 
     private sealed record Mutator : SingleCandidateMutator<int>
     {
-        public override int MutateCandidate(int parent, IRandomNumberGenerator random) => parent + random.NextInt() % 7 - 3;
+        public override int MutateCandidate(int parent, IRandomNumberGenerator random) => parent + random.NextInt(-3, 4);
     }
 }

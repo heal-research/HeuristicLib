@@ -273,10 +273,10 @@ public sealed class MutatorSelectionTests
             return inner.NextDouble();
         }
 
-        public int NextInt()
+        public ulong NextUInt64()
         {
             Count.Draws++;
-            return inner.NextInt();
+            return inner.NextUInt64();
         }
 
         public IRandomNumberGenerator Fork(ulong forkKey) => new DrawCountingRandom(inner.Fork(forkKey), Count);

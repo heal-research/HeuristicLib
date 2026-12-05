@@ -50,18 +50,18 @@ Both operators break ties by crowding distance and prefer candidates in sparse r
 Nondominated: 100 of 100
 
  material    volume   radius   height    h/r
-     89.7      63.3     2.48     3.28   1.32
-    561.3    1020.6     5.54    10.59   1.91
-    885.6    2023.5     6.86    13.67   1.99
-   1337.4    3754.7     8.34    17.18   2.06
-   1562.9    4742.2     8.98    18.72   2.09
-   1857.9    6145.7     9.76    20.54   2.10
-   2129.9    7538.5    10.34    22.43   2.17
-   2333.7    8649.7    10.89    23.21   2.13
-   2538.0    9808.0    11.32    24.35   2.15
+    108.5      82.4     2.83     3.28   1.16
+    377.1     559.2     4.74     7.92   1.67
+    741.3    1548.3     6.41    11.98   1.87
+   1017.7    2492.4     7.42    14.41   1.94
+   1393.0    3991.5     8.58    17.25   2.01
+   1697.6    5369.6     9.42    19.27   2.05
+   1914.4    6429.6     9.97    20.59   2.07
+   2216.3    8007.9    10.68    22.36   2.09
+   2451.1    9312.7    11.21    23.58   2.10
 ```
 
-Every row is a valid answer. The table shows nine of the hundred.
+Every row is a valid answer. The table shows nine of the 100.
 
 <script setup>
 import front from "../.vitepress/figures/multi-objective-front";
@@ -86,7 +86,7 @@ The front is the input to a decision. A requirement from the domain usually pick
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/MultiObjectiveDocumentationSpecs.cs#multi-objective-choice{csharp}
 
 ```
-Cheapest design holding at least 2000: radius 6.86, height 13.67, material 885.6
+Cheapest design holding at least 2000: radius 6.96, height 13.30, material 886.3
 ```
 
 <ScatterChart v-bind="front">
@@ -118,43 +118,18 @@ These analyzers are in the Experimental package, whose API may change between pr
 
 The reference point must be worse than every relevant design on both objectives. Material stays below about 2790 within the bounds and volume is never negative, so `(3000, 0)` works here. Keep it fixed when you compare runs, because the hypervolume depends on it.
 
-```csharp
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Inspection;
+<<< ../../test/HeuristicLib.Tests.Docs/Examples/MultiObjectiveDocumentationSpecs.cs#multi-objective-hypervolume-imports{csharp}
 
-var referencePoint = new ObjectiveVector(3000.0, 0.0);
-var evaluations = new Counter();
+<<< ../../test/HeuristicLib.Tests.Docs/Examples/MultiObjectiveDocumentationSpecs.cs#multi-objective-hypervolume{csharp}
 
-var hyperVolume = algorithm.Evaluator.Invocations.TraceHyperVolume(
-    referencePoint,
-    clocks: [evaluations.Clock],
-    retention: TraceRetention.OnChange());
-var archive = new ParetoFrontAnalyzer<RealVector>(
-    problem.Objective,
-    referencePoint,
-    algorithm.Evaluator);
+For seed `5` it prints:
 
-var run = algorithm.CreateRun(
-    problem,
-    RandomNumberGenerator.Create(seed: 5),
-    [
-        hyperVolume,
-        archive,
-        algorithm.Evaluator.Invocations.CountingCandidates(evaluations)
-    ]);
-await run.CompleteAsync();
-
-var curve = run.Result(hyperVolume).By(evaluations.Clock);
-foreach (var budget in new[] { 1_000, 5_000, 20_000 })
-{
-    var point = curve.Last(entry => entry.Time <= budget);
-    Console.WriteLine($"Hypervolume within {budget,6} evaluations: {point.Value:F0}");
-}
-
-Console.WriteLine($"Archived nondominated designs: {run.Result(archive).Count}");
 ```
-
-For seed `5` the hypervolume is `14593362` within 1000 evaluations, `14644405` within 5000 and `14650664` within 20000.
+Hypervolume within   1000 evaluations: 14328022
+Hypervolume within   5000 evaluations: 14362061
+Hypervolume within  20000 evaluations: 14367036
+Archived nondominated designs: 14516
+```
 
 The counting substitution is listed last, so it counts each evaluation before the trace reads the clock. A hypervolume that stops growing early is the multiobjective counterpart of a flat best-so-far curve. Compare configurations by their hypervolume at a common evaluation budget, with the same reference point, over several seeds.
 

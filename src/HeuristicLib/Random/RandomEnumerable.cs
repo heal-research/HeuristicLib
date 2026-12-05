@@ -1,5 +1,3 @@
-using HEAL.HeuristicLib.Numerics;
-
 namespace HEAL.HeuristicLib.Random;
 
 public static class RandomEnumerable
@@ -125,49 +123,62 @@ public static class RandomEnumerable
             }
         }
 
-        public T SampleProportional(IRandomNumberGenerator random, IEnumerable<double> weights) => source.SampleProportional(random, weights, false, false).First();
-
-        public T SampleProportional(IEnumerable<double> weights, IRandomNumberGenerator random) => source.SampleProportional(random, weights);
+        /// <summary>Chooses one element of a sequence with a chance proportional to its weight.</summary>
+        /// <remarks>Samples a single element as the overload with a count does.</remarks>
+        /// <param name="random">The random number generator to use.</param>
+        /// <param name="weights">The weight values for the items, one per item.</param>
+        /// <returns>The selected item.</returns>
+        /// <exception cref="ArgumentException">The sequence is empty, or the weights are neither empty nor one per item.</exception>
+        public T SampleProportional(IRandomNumberGenerator random, IEnumerable<double> weights) =>
+            new WeightedItemSampler<T>(source.ToValueArray(), weights.ToValueArray()).Sample(random);
 
         /// <summary>
-        ///   Chooses elements out of a sequence with repetition. The chance that an item is selected is proportional or
-        ///   inverse-proportional
-        ///   to the <paramref name="weights" />.
+        ///   Chooses elements out of a sequence with repetition. The chance that an item is selected is proportional to the
+        ///   <paramref name="weights" />.
         /// </summary>
         /// <remarks>
-        ///   In case both <paramref name="inverseProportional" /> and <paramref name="windowing" /> are false values must be &gt;
-        ///   0,
-        ///   otherwise an InvalidOperationException is thrown.
-        ///   The method internally holds two arrays: One that is the sequence itself and another one for the values.
+        ///   The weights are sampled as given by a <see cref="WeightedItemSampler{T}" />: empty weights select uniformly,
+        ///   positive finite weights participate proportionally, zero, negative and <see cref="double.NaN" /> weights are
+        ///   never chosen, positive infinity overrides finite weights, and every item is chosen uniformly when none is
+        ///   selectable. Each selected item takes at most one draw. A count of zero or less reads neither the sequence nor
+        ///   the weights.
         /// </remarks>
-        /// <param name="random">The random number generator to use, its NextDouble() method must produce values in the range [0;1)</param>
+        /// <param name="random">The random number generator to use.</param>
         /// <param name="count">The number of items to be selected.</param>
-        /// <param name="weights">The weight values for the items.</param>
-        /// <param name="windowing">Whether to scale the proportional values or not.</param>
-        /// <param name="inverseProportional">Determines whether to choose proportionally (false) or inverse-proportionally (true).</param>
+        /// <param name="weights">The weight values for the items, one per item.</param>
         /// <returns>A sequence of selected items. The sequence might contain the same item more than once.</returns>
-        public IEnumerable<T> SampleProportional(IRandomNumberGenerator random, int count, IEnumerable<double> weights, bool windowing = true, bool inverseProportional = false) => source.SampleProportional(random, weights, windowing, inverseProportional).Take(count);
+        /// <exception cref="ArgumentException">The sequence is empty, or the weights are neither empty nor one per item.</exception>
+        public IEnumerable<T> SampleProportional(IRandomNumberGenerator random, int count, IEnumerable<double> weights)
+        {
+            if (count <= 0)
+            {
+                yield break;
+            }
+
+            var sampler = new WeightedItemSampler<T>(source.ToValueArray(), weights.ToValueArray());
+            for (var i = 0; i < count; i++)
+            {
+                yield return sampler.Sample(random);
+            }
+        }
 
         /// <summary>
-        ///   Same as <c>SampleProportional</c>, but chooses an item exactly once.
+        ///   Chooses up to <paramref name="count" /> items one after another, each position of the sequence at most once,
+        ///   with a chance proportional to its weight among the positions not chosen yet.
         /// </summary>
         /// <remarks>
-        ///   In case both <paramref name="inverseProportional" /> and <paramref name="windowing" /> are false values must be &gt;
-        ///   0,
-        ///   otherwise an InvalidOperationException is thrown.
-        ///   The method internally holds two arrays: One that is the sequence itself and another one for the values.
-        ///   The method does not check if the number of elements in source and weights are the same.
+        ///   Each pick follows the weight rules of the <c>SampleProportional</c> overload with a count, applied to the
+        ///   remaining items, so once only never-chosen weights remain, the rest are chosen uniformly. Equal items at
+        ///   different positions can each be chosen. Each pick takes at most one draw.
         /// </remarks>
-        /// <param name="random">The random number generator to use, its NextDouble() method must produce values in the range [0;1)</param>
+        /// <param name="random">The random number generator to use.</param>
         /// <param name="count">The number of items to be selected.</param>
-        /// <param name="weights">The weight values for the items.</param>
-        /// <param name="windowing">Whether to scale the proportional values or not.</param>
-        /// <param name="inverseProportional">Determines whether to choose proportionally (true) or inverse-proportionally (false).</param>
+        /// <param name="weights">The weight values for the items, one per item.</param>
         /// <returns>
-        ///   A sequence of selected items. Might actually be shorter than <paramref name="count" /> elements if source has
-        ///   less than <paramref name="count" /> elements.
+        ///   A sequence of selected items, shorter than <paramref name="count" /> when the sequence has fewer items.
         /// </returns>
-        public IEnumerable<T> SampleProportionalWithoutRepetition(IRandomNumberGenerator random, int count, IEnumerable<double> weights, bool windowing = true, bool inverseProportional = false) => source.SampleProportionalWithoutRepetition(random, weights, windowing, inverseProportional).Take(count);
+        /// <exception cref="ArgumentException">The weights are neither empty nor one per item.</exception>
+        public IEnumerable<T> SampleProportionalWithoutRepetition(IRandomNumberGenerator random, int count, IEnumerable<double> weights) => source.SampleProportionalWithoutRepetition(random, weights).Take(count);
 
         /// <summary>
         ///   Shuffles an enumerable and returns a new enumerable according to the Fisher-Yates shuffle.
@@ -205,120 +216,117 @@ public static class RandomEnumerable
     #region Proportional Helpers
     extension<T>(IEnumerable<T> source)
     {
-#pragma warning disable S2190
-        private IEnumerable<T> SampleProportional(IRandomNumberGenerator random, IEnumerable<double> weights, bool windowing, bool inverseProportional)
-#pragma warning restore S2190
+        private IEnumerable<T> SampleProportionalWithoutRepetition(IRandomNumberGenerator random, IEnumerable<double> weights)
         {
-            var sourceArray = source.ToArray();
-            var valueArray = PrepareProportional(weights, windowing, inverseProportional);
-            var total = valueArray.Sum();
-
-            while (true)
+            var items = source.ToList();
+            var remainingWeights = weights.ToList();
+            if (remainingWeights.Count == 0)
             {
-                var index = 0;
-                double ball = valueArray[index], sum = random.NextDouble() * total;
-                while (ball < sum)
-                {
-                    ball += valueArray[++index];
-                }
-
-                yield return sourceArray[index];
+                // Empty weights select uniformly, as they do for the sampler.
+                remainingWeights.AddRange(Enumerable.Repeat(1.0, items.Count));
             }
-        }
 
-        private IEnumerable<T> SampleProportionalWithoutRepetition(IRandomNumberGenerator random, IEnumerable<double> weights, bool windowing, bool inverseProportional)
-        {
-            var valueArray = PrepareProportional(weights, windowing, inverseProportional);
-            var list = new LinkedList<Tuple<T, double>>(source.Zip(valueArray, Tuple.Create));
-            var total = valueArray.Sum();
+            EnsureOneWeightPerItem(items.Count, remainingWeights.Count, nameof(weights));
 
-            while (list.Count > 0)
+            var cumulativeWeights = new double[items.Count];
+            while (items.Count > 0)
             {
-                var cur = list.First;
-                double ball = cur!.Value.Item2, sum = random.NextDouble() * total; // assert: sum < total. When there is only one item remaining: sum < ball
-                while (ball < sum && cur.Next != null)
-                {
-                    cur = cur.Next;
-                    ball += cur.Value.Item2;
-                }
-
-                yield return cur.Value.Item1;
-                list.Remove(cur);
-                total -= cur.Value.Item2;
+                var index = SampleRemainingIndex(remainingWeights, cumulativeWeights, random);
+                yield return items[index];
+                items.RemoveAt(index);
+                remainingWeights.RemoveAt(index);
             }
         }
     }
 
-    private static double[] PrepareProportional(IEnumerable<double> weights, bool windowing, bool inverseProportional)
+    private static void EnsureOneWeightPerItem(int itemCount, int weightCount, string parameterName)
     {
-        double maxValue = double.MinValue, minValue = double.MaxValue;
-        var valueArray = weights.ToArray();
-
-        foreach (var t in valueArray)
-        {
-            if (t > maxValue)
-            {
-                maxValue = t;
-            }
-
-            if (t < minValue)
-            {
-                minValue = t;
-            }
-        }
-
-        if (minValue.IsAlmost(maxValue))
-        {
-            // all values are equal
-            for (var i = 0; i < valueArray.Length; i++)
-            {
-                valueArray[i] = 1.0;
-            }
-        }
-        else
-        {
-            if (windowing)
-            {
-                if (inverseProportional)
-                {
-                    InverseProportionalScale(valueArray, maxValue);
-                }
-                else
-                {
-                    ProportionalScale(valueArray, minValue);
-                }
-            }
-            else
-            {
-                if (minValue < 0.0)
-                {
-                    throw new InvalidOperationException("Proportional selection without windowing does not work with values < 0.");
-                }
-
-                if (inverseProportional)
-                {
-                    InverseProportionalScale(valueArray, 2 * maxValue);
-                }
-            }
-        }
-
-        return valueArray;
+        if (weightCount != itemCount)
+            throw new ArgumentException("Weights must have one entry for each item.", parameterName);
     }
 
-    private static void ProportionalScale(double[] values, double minValue)
+    // Chooses an index as a WeightedIndexSampler over the weights would, with the same rules and draws, but reuses one
+    // buffer for every pick instead of building a sampler, so sampling every item allocates linearly.
+    private static int SampleRemainingIndex(List<double> weights, double[] cumulativeWeights, IRandomNumberGenerator random)
     {
-        for (var i = 0; i < values.Length; i++)
+        var count = weights.Count;
+        if (count == 1)
+            return 0;
+
+        var positiveInfinityCount = 0;
+        for (var i = 0; i < count; i++)
         {
-            values[i] = values[i] - minValue;
+            if (double.IsPositiveInfinity(weights[i]))
+                positiveInfinityCount++;
         }
+
+        if (positiveInfinityCount > 0)
+            return NthIndex(weights, double.IsPositiveInfinity, positiveInfinityCount == 1 ? 0 : random.NextInt(positiveInfinityCount));
+
+        var positiveWeightCount = 0;
+        var maximumWeight = 0.0;
+        var firstPositiveWeight = 0.0;
+        var allPositiveWeightsEqual = true;
+        var rawTotal = 0.0;
+        foreach (var weight in weights)
+        {
+            if (double.IsNaN(weight) || weight <= 0)
+                continue;
+
+            if (positiveWeightCount == 0)
+                firstPositiveWeight = weight;
+            else if (!weight.Equals(firstPositiveWeight))
+                allPositiveWeightsEqual = false;
+
+            positiveWeightCount++;
+            maximumWeight = Math.Max(maximumWeight, weight);
+            rawTotal += weight;
+        }
+
+        if (positiveWeightCount == 0)
+            return random.NextInt(count);
+
+        if (allPositiveWeightsEqual)
+            return NthIndex(weights, static weight => weight > 0, positiveWeightCount == 1 ? 0 : random.NextInt(positiveWeightCount));
+
+        var scale = double.IsFinite(rawTotal) && rawTotal >= SmallestUnscaledTotal ? 1.0 : maximumWeight;
+        var totalWeight = 0.0;
+        for (var i = 0; i < count; i++)
+        {
+            if (weights[i] > 0)
+                totalWeight += weights[i] / scale;
+
+            cumulativeWeights[i] = totalWeight;
+        }
+
+        var scaledSample = random.NextDouble() * totalWeight;
+        for (var i = 0; i < count; i++)
+        {
+            if (scaledSample < cumulativeWeights[i])
+                return i;
+        }
+
+        for (var i = count - 1; i > 0; i--)
+        {
+            if (cumulativeWeights[i] > cumulativeWeights[i - 1])
+                return i;
+        }
+
+        return 0;
     }
 
-    private static void InverseProportionalScale(double[] values, double maxValue)
+    private static int NthIndex(List<double> weights, Func<double, bool> isSelectable, int n)
     {
-        for (var i = 0; i < values.Length; i++)
+        for (var i = 0; i < weights.Count; i++)
         {
-            values[i] = maxValue - values[i];
+            if (isSelectable(weights[i]) && n-- == 0)
+                return i;
         }
+
+        throw new InvalidOperationException("Weighted sampling has no selectable entry.");
     }
+
+    // The same threshold as WeightedIndexSampler: a smaller total is scaled so a draw times it stays normal.
+    private static readonly double SmallestUnscaledTotal = Math.ScaleB(1.0, -969);
     #endregion
 }

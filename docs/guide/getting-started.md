@@ -32,17 +32,17 @@ dotnet run
 ```
 
 ```
-Best objective: 0.00000005
-Candidate: 0.000002, 0.000002, -0.000016, -0.000004
+Best objective: 0.00000051
+Candidate: -0.000004, -0.000038, 0.000033, 0.000000
 ```
 
 The output on this page uses the invariant culture. Under another culture, numbers print with that culture's decimal separator.
 
-The run found a candidate with an objective value of about `0.00000005`, close to the known minimum of `0` at the zero vector.
+The run found a candidate with an objective value of about `0.00000051`, close to the known minimum of `0` at the zero vector.
 
 `RunToCompletionAsync` creates and completes a run for you. The algorithm owns the search loop and the library constructs its executors automatically. Keep this entry point when changing operators or using your own problem. For progress use `RunStreaming`. For analysis, inspection or pause and resume, retain an [explicit run](/guide/execution/running-algorithms#explicit-runs-for-control-and-analysis).
 
-Seed `123` reproduces exactly these numbers. A heuristic search does not guarantee the optimum on every run: Rastrigin has local minima near every integer coordinate, so some seeds finish at `0.995` or `1.99` instead. Reducing the population or the generation count makes that much more likely.
+Seed `1` reproduces exactly these numbers. A heuristic search does not guarantee the optimum on every run: Rastrigin has local minima near every integer coordinate, so some seeds finish at `0.995` or `1.99` instead. Reducing the population or the generation count makes that much more likely.
 
 ## Optimizer components {#what-the-program-assembled}
 
@@ -80,16 +80,16 @@ One generation of a genetic algorithm. Each chip names the setting that controls
 <<< ../../test/HeuristicLib.Tests.Docs/GettingStarted/GettingStartedDocumentationSpecs.cs#getting-started-streaming{csharp}
 
 ```
-Generation 100: 0.00059568
-Generation 200: 0.00001871
-Generation 300: 0.00000864
-Generation 400: 0.00000041
-Generation 500: 0.00000005
+Generation 100: 0.00057287
+Generation 200: 0.00005299
+Generation 300: 0.00000051
+Generation 400: 0.00000051
+Generation 500: 0.00000051
 ```
 
 The stream yields one state per generation. This example reports every hundredth so the output stays readable. Remove the `if` statement to see all 500.
 
-Starting the stream creates a fresh run. Reusing seed `123` reproduces the same stochastic decisions for the same configuration, which is why the last line matches the `RunToCompletionAsync` result above.
+Starting the stream creates a fresh run. Reusing seed `1` reproduces the same stochastic decisions for the same configuration, which is why the last line matches the `RunToCompletionAsync` result above.
 
 <script setup>
 import convergence from "../.vitepress/figures/getting-started-convergence";
@@ -108,11 +108,11 @@ A stream shows each state as it passes. To keep data about a run, such as how th
 <<< ../../test/HeuristicLib.Tests.Docs/GettingStarted/GettingStartedDocumentationSpecs.cs#getting-started-best-so-far{csharp}
 
 ```
-Improvements: 101
-Best within   1000 evaluations: 3.48798687
-Best within  10000 evaluations: 0.01578921
-Best within  50000 evaluations: 0.00000864
-Best reached at 96800 evaluations: 0.00000005
+Improvements: 78
+Best within   1000 evaluations: 9.60395000
+Best within  10000 evaluations: 0.00435124
+Best within  50000 evaluations: 0.00000438
+Best reached at 58600 evaluations: 0.00000051
 ```
 
 Three things work together here:
@@ -121,7 +121,7 @@ Three things work together here:
 - The **analyzer** `bestSoFar` describes what to collect: each improvement of the best objective, with the number of candidates evaluated up to that point. It holds no data itself, so it can be reused for any number of runs.
 - The **run result** holds the data. `CreateRun` attaches the analyzer to one run, and `run.Result(bestSoFar)` returns the curve that run recorded.
 
-The loop reads the curve at three evaluation budgets, which is how you compare runs that use different population sizes or generation counts. The last line shows when the run found its best objective: here, after 96800 evaluations. The remaining generations found nothing better.
+The loop reads the curve at three evaluation budgets, which is how you compare runs that use different population sizes or generation counts. The last line shows when the run found its best objective: here, after 58600 evaluations. The remaining generations found nothing better.
 
 In this run the best value matches the earlier `Best objective` line, but that is not guaranteed. The curve covers every evaluated candidate, while the final population holds only the candidates that survived replacement. The genetic algorithm evaluates offspring before replacement, so a discarded offspring can be better than every member of the final population. The best-so-far value is therefore never worse than the final population's best, and sometimes better.
 

@@ -556,7 +556,7 @@ public sealed class DeferredAlgorithmResolutionTests
     private sealed record RecordingRandom(string Path, Action<string> RecordFork) : IRandomNumberGenerator
     {
         public double NextDouble() => throw new InvalidOperationException("No random draws are expected.");
-        public int NextInt() => throw new InvalidOperationException("No random draws are expected.");
+        public ulong NextUInt64() => throw new InvalidOperationException("No random draws are expected.");
         public IRandomNumberGenerator Fork(ulong forkKey)
         {
             var childPath = $"{Path}/{forkKey}";
