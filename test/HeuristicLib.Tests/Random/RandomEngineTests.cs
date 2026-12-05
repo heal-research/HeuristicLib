@@ -11,7 +11,8 @@ public sealed class RandomEngineTests
     {
         { 0UL, [0xA0B6259B0B187D87UL, 0xA63DB0CAF23586E4UL, 0x96152EFDFD76696AUL] },
         { 1UL, [0x9C0CDF2CBEE849EAUL, 0x89FDFCF8C26EDBD0UL, 0x3FE5E6D3C39AE385UL] },
-        { 0x243F6A8885A308D3UL, [0xC83B5FB6F07BA696UL, 0xB5C331DB88B72B23UL, 0x3251EEEB78FDD747UL] }
+        { 0x243F6A8885A308D3UL, [0xC83B5FB6F07BA696UL, 0xB5C331DB88B72B23UL, 0x3251EEEB78FDD747UL] },
+        { ulong.MaxValue, [0xE523367B88AD6EC4UL, 0x61C25B2ED3BD50C2UL, 0xCD36702EC4C5F6AAUL] }
     };
 
     // Draws from NumPy's Philox with key [seed, 0] and counter zero. The first four for seed 0 are the published
@@ -25,6 +26,32 @@ public sealed class RandomEngineTests
         {
             0x243F6A8885A308D3UL,
             [0x5B2DEA3FCAE9DBB3UL, 0xFE064AB42FCD93A6UL, 0x42385F2E32A07743UL, 0xD64E730B51BEF356UL, 0x4ADA7B8A419B39F6UL, 0x7ABCCB565A3C292DUL]
+        },
+        {
+            ulong.MaxValue,
+            [0xFBBC0FD705763D7DUL, 0x5941EC5DAC2BD286UL, 0x7E844D9ABA8C946CUL, 0xEB11E7C2ACB3D49FUL, 0x3C2521C58DDE5BFBUL, 0xB7A1AD5DAE1306D7UL]
+        }
+    };
+
+    // Draws from NumPy's Philox started at a counter just below a carry. Each case reads two counter values, so the
+    // second block follows the carry into the next counter word, or wraps the counter to zero. The first four draws of
+    // the all-ones case are the published Random123 known-answer vector for that key and counter.
+    public static TheoryData<ulong[], ulong[]> PhiloxCarryDraws => new()
+    {
+        {
+            [ulong.MaxValue, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue],
+            [0x87B092C3013FE90BUL, 0x438C3C67BE8D0224UL, 0x9CC7D7C69CD777B6UL, 0xA09CAEBF594F0BA0UL,
+                0x44B7493D1ACFC229UL, 0x6636AF8E997921DDUL, 0x3F73E132B5B3780EUL, 0x605644DDE03B01B1UL]
+        },
+        {
+            [7UL, 9UL, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue, 0UL],
+            [0xE5BBF2DC287D978DUL, 0x45007BE8ABB72DBDUL, 0xB60C99D7B8493966UL, 0x953328B6F0C2F00FUL,
+                0x86CF3416D31E9F2BUL, 0xE061DEF3F4E17E97UL, 0x9E9C4872094549D5UL, 0x42F52A9D992D22CAUL]
+        },
+        {
+            [7UL, 9UL, ulong.MaxValue, 0UL, 0UL, 0UL],
+            [0x3990530047341EFEUL, 0xAF5EFC2CB203B2C3UL, 0xF2209B189A8704D3UL, 0x5C2601C805D500ABUL,
+                0x829610FAA524CCCEUL, 0x2CB702CAD1534DECUL, 0x7E10086DAE2C5E15UL, 0x0D3388884EBF97CBUL]
         }
     };
 
@@ -42,6 +69,16 @@ public sealed class RandomEngineTests
     public void PhiloxEngine_MatchesTheReferenceDraws(ulong seed, ulong[] expected)
     {
         var engine = new PhiloxEngine(seed);
+
+        expected.Select(_ => engine.NextUInt64()).ShouldBe(expected);
+    }
+
+    // state: key words, then counter words with the first lowest
+    [Theory]
+    [MemberData(nameof(PhiloxCarryDraws))]
+    public void PhiloxEngine_CarriesTheCounterIntoEveryWord(ulong[] state, ulong[] expected)
+    {
+        var engine = new PhiloxEngine(state[0], state[1], state[2], state[3], state[4], state[5]);
 
         expected.Select(_ => engine.NextUInt64()).ShouldBe(expected);
     }

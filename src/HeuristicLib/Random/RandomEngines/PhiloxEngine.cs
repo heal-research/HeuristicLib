@@ -23,9 +23,16 @@ public sealed class PhiloxEngine : IRandomEngine
     private int position = 4;
 
     public PhiloxEngine(ulong seed)
+        : this(seed, 0, 0, 0, 0, 0)
     {
-        key0 = seed;
-        key1 = 0;
+    }
+
+    // Starts from any key and counter, with the first counter word lowest, to check values a seed cannot reach soon.
+    internal PhiloxEngine(ulong key0, ulong key1, ulong counter0, ulong counter1, ulong counter2, ulong counter3)
+    {
+        this.key0 = key0;
+        this.key1 = key1;
+        (this.counter0, this.counter1, this.counter2, this.counter3) = (counter0, counter1, counter2, counter3);
     }
 
     public ulong NextUInt64()
