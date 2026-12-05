@@ -74,6 +74,24 @@ public class TravelingSalesmanCoordinatesDataTests
         result.ShouldBe(2.0);
     }
 
+    // TSPLIB GEO gives (int)(6378.388 * acos(1) + 1) = 1 for identical coordinates (Reinelt 1995, TSPLIB 95,
+    // Universität Heidelberg, § 2.4); a matrix built from coordinates has a zero diagonal.
+    [Fact]
+    public void GetDistance_Geo_ShouldBeZero_FromACityToItself()
+    {
+        var data = new TravelingSalesmanCoordinatesData([(10.0, 20.0), (30.0, 40.0)], DistanceMeasure.Geo);
+
+        data.GetDistance(1, 1).ShouldBe(0.0);
+    }
+
+    [Fact]
+    public void GetDistance_Geo_ShouldKeepTsplibDistance_BetweenDistinctCitiesAtTheSameCoordinates()
+    {
+        var data = new TravelingSalesmanCoordinatesData([(10.0, 20.0), (10.0, 20.0)], DistanceMeasure.Geo);
+
+        data.GetDistance(0, 1).ShouldBe(1.0);
+    }
+
     [Fact]
     public void TupleConstructor_ShouldCloneCoordinates()
     {
