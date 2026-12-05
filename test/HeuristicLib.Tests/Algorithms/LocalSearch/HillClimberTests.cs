@@ -48,6 +48,52 @@ public class HillClimberTests
         neighbors.Distinct().Count().ShouldBe(4);
     }
 
+    // maxNeighbors, with a batch size of two: none for maxNeighbors <= 0; a cut first batch for 1; one full batch for
+    // 2; a full batch and a cut last batch for 3.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void RunStreaming_WithoutAnImprovingNeighbor_EvaluatesMaxNeighborsNeighbors(int maxNeighbors)
+    {
+        var evaluated = new ConcurrentQueue<int>();
+        var algorithm = new HillClimber<int>
+        {
+            Creator = new ConstantCreator(0),
+            Mutator = new RandomStepMutator(Low: 1, High: 1_000_000),
+            MaxNeighbors = maxNeighbors,
+            BatchSize = 2
+        };
+
+        // Every neighbor is worse, so the step examines all batches and the run ends at the initial state.
+        algorithm.RunStreaming(RecordingProblem(evaluated), RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+
+        evaluated.Count.ShouldBe(1 + maxNeighbors);
+    }
+
+    [Fact]
+    public void RunStreaming_WithFirstImprovement_MovesToTheBestNeighborOfTheFirstImprovingBatch()
+    {
+        var evaluated = new ConcurrentQueue<int>();
+        var algorithm = new HillClimber<int>
+        {
+            Creator = new ConstantCreator(0),
+            Mutator = new PositionStepMutator(),
+            Direction = LocalSearchDirection.FirstImprovement,
+            MaxNeighbors = 8,
+            BatchSize = 2
+        };
+
+        // The batch's neighbors are -1 and -2. Both improve, so the first neighbor improves but the second is the best.
+        var states = algorithm.TerminatedAfterIterations(2)
+            .RunStreaming(RecordingProblem(evaluated), RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken)
+            .ToList();
+
+        evaluated.Count.ShouldBe(1 + 2, "The step stops after the first improving batch.");
+        StateCandidate(states[1]).ShouldBe(-2);
+    }
+
     [Fact]
     public void RunStreaming_WithBestImprovement_MovesToTheBestNeighborOfAllBatches()
     {
@@ -133,6 +179,15 @@ public class HillClimberTests
             IReadOnlyList<int> parents,
             IRandomNumberGenerator random) =>
             parents.Select(parent => parent + Offset).ToArray();
+    }
+
+    // Steps the candidate at position i down by i + 1, so a batch's best neighbor is its last.
+    private sealed record PositionStepMutator : StatelessMutator<int>
+    {
+        public override IReadOnlyList<int> Mutate(
+            IReadOnlyList<int> parents,
+            IRandomNumberGenerator random) =>
+            parents.Select((parent, index) => parent - (index + 1)).ToArray();
     }
 
     private sealed record RandomStepMutator(int Low, int High) : SingleCandidateMutator<int>

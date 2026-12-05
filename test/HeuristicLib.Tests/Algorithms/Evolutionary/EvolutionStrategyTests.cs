@@ -76,6 +76,35 @@ public class EvolutionStrategyTests
         states[1].Population.Candidates.Order().ShouldBe(expected);
     }
 
+    // Beyer and Schwefel (2002), Section 2.3, ask for λ/μ ≥ 1/P; at the 1/5th rule's success probability, λ ≥ 5μ.
+    [Fact]
+    public void RunStreaming_WithDefaultSizes_CommaSelectsTheSurvivorsAmongAtLeastFiveChildrenPerSurvivor()
+    {
+        var evaluated = new ConcurrentQueue<int>();
+        var problem = FuncProblem.Create(
+            evaluateFunc: (int candidate) =>
+            {
+                evaluated.Enqueue(candidate);
+                return candidate;
+            },
+            encoding: DummySearchSpace<int>.Instance,
+            objective: SingleObjective.Minimize);
+        var algorithm = new EvolutionStrategy<int>
+        {
+            Creator = new RandomCreator(),
+            Mutator = new RandomStepMutator(),
+            Strategy = EvolutionStrategyType.Comma,
+            MaximumGenerations = 2
+        };
+
+        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+
+        var survivors = states[1].Population.Candidates;
+        var children = evaluated.Skip(states[0].Population.Candidates.Count).ToArray();
+        children.Length.ShouldBeGreaterThanOrEqualTo(5 * survivors.Count);
+        survivors.Order().ShouldBe(children.Order().Take(survivors.Count));
+    }
+
     private static void Build(EvolutionStrategy<RealVector> algorithm)
     {
         ExecutorConstruction.BuildAlgorithm<PopulationState<RealVector>>(algorithm, SingleObjective.Minimize);
