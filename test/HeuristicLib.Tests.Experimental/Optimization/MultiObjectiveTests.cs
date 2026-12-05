@@ -1,26 +1,7 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.PythonInterop;
-
 namespace HEAL.HeuristicLib.Tests.Optimization;
 
 public class MultiObjectiveTests
 {
-    [Fact]
-    public void Angle()
-    {
-        RealVector r = [1, 2, 3];
-        RealVector r2 = [0, 0, 1];
-        var a = r.Angle(r2);
-
-        RealVector zeroes = [-1.71235326, -3.13907273, 3.12722378, 1.74460128, 0.77062594, -3.19114179, -4.53671968, -4.0406267, -2.83460651, 4.12024721];
-        var p = ProblemGeneration.SphereRastriginProblem(zeroes.Count, -5, 5, 0.5);
-        var zeroes1 = zeroes + 0.5;
-        RealVector up = [0, 1];
-        RealVector down = [0, -1];
-        var maxangle = up.Angle(down);
-        var angles = PythonCorrelationAnalysis.GetPseudoCorrelations([zeroes, zeroes1], p);
-    }
-
     [Fact]
     public void EmptyInput_ReturnsNoFronts_AndEmptyRank()
     {
@@ -97,6 +78,12 @@ public class MultiObjectiveTests
         var ids = FrontIds(fronts);
         ids[0].Concat(ids[1]).OrderBy(x => x).ShouldBe(["A", "B"]); // Implementation may break ties arbitrarily
         ids[2].ShouldBe(["C"]);
+
+        // Each rank names the front its candidate was put in.
+        for (var i = 0; i < solutions.Length; i++)
+        {
+            fronts[rank[i]].ShouldContain(solutions[i]);
+        }
     }
 
     private static string[][] FrontIds(List<List<EvaluatedCandidate<string>>> fronts) =>

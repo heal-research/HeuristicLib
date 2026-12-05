@@ -544,7 +544,7 @@ public sealed class DynamicRacingResolutionTests
     private sealed record MetaCreator : StatelessCreator<MetaCandidate>
     {
         public override IReadOnlyList<MetaCandidate> Create(int count, IRandomNumberGenerator random) =>
-            Enumerable.Range(0, count).Select(_ => new MetaCandidate(RealVector.Create([0.0]), IntegerVector.Create([0]))).ToArray();
+            Enumerable.Range(0, count).Select(_ => new MetaCandidate([0.0], [0])).ToArray();
     }
 
     private sealed record MetaMutator : SingleCandidateMutator<MetaCandidate>

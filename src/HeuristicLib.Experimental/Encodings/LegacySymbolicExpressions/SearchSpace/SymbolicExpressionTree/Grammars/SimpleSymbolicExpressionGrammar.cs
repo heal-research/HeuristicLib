@@ -4,6 +4,7 @@ public sealed class SimpleSymbolicExpressionGrammar : SymbolicExpressionGrammar
 {
     public void AddSymbol(SimpleSymbol symbol)
     {
+        base.AddSymbol(symbol);
         SetSubtreeCount(symbol, symbol.MinimumArity, symbol.MaximumArity);
 
         foreach (var s in Symbols)

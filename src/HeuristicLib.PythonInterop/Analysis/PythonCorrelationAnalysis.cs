@@ -14,6 +14,11 @@ public static class PythonCorrelationAnalysis
 {
     public delegate void GenerationCallback(PopulationState<RealVector> current, IProblem<RealVector, BoundedRealVectorSearchSpace> problem);
 
+    /// <summary>
+    /// Maps the angle between the gradients of the first two objectives at each candidate linearly to
+    /// <c>0.5 - angle / π</c>: 0.5 for aligned, 0 for orthogonal and -0.5 for opposed gradients.
+    /// </summary>
+    /// <remarks>The result is <see cref="double.NaN"/> where either gradient is zero.</remarks>
     public static double[] GetPseudoCorrelations(IReadOnlyList<RealVector> candidates, MultiObjectiveTestFunctionProblem problem)
     {
         var gradcal = (IMultiObjectiveGradientTestFunction)problem.TestFunction;
