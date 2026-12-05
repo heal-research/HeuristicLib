@@ -14,6 +14,19 @@ namespace HEAL.HeuristicLib.Tests.Operators.RealVectors;
 
 public class RealVectorMutatorTests
 {
+    [Fact]
+    public void NonUniformSchedule_AdvancesOncePerBatchUnderConcurrentCalls()
+    {
+        // The schedule completes after exactly MaximumIterations batches, after which a batch draws no randomness.
+        const int batches = 20_000;
+        var executor = CreateScope(new BoundedRealVectorSearchSpace(1, -1, 1)).Resolve(new NonUniformMutator(batches) { Positions = 1.0 });
+        var options = new ParallelOptions { CancellationToken = TestContext.Current.CancellationToken };
+
+        Parallel.For(0, batches, options, batch => executor.Mutate([[0]], RandomNumberGenerator.Create(batch)));
+
+        executor.Mutate([[0]], new SequenceRandomNumberGenerator()).ShouldHaveSingleItem().ShouldBe(new RealVector(0));
+    }
+
     private static readonly RealVector first = [0.2, 0.2, 0.3, 0.5, 0.1];
     private static readonly RealVector second = [0.4, 0.1, 0.3, 0.2, 0.8];
     private static readonly BoundedRealVectorSearchSpace space = new(5, -1, 1);
