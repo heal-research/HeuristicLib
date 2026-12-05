@@ -160,6 +160,7 @@ public sealed class PermutationTests
         var result = permutation.InvertRandomRange(random);
 
         result.ShouldBe(Permutation.Create(0, 4, 3, 2, 1));
+        Permutation.Create(0, 1).InvertRandomRange(new StubRandomNumberGenerator(0, 0)).ShouldBe(Permutation.Create(1, 0));
     }
 
     [Theory]
