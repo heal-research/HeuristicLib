@@ -46,7 +46,12 @@ public static class ElitismReplacer
     public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Replace<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> previousPopulation, IReadOnlyList<EvaluatedCandidate<TCandidate>> offspringPopulation, ObjectiveDirections objective, int count, int elites)
     {
         var eliteCount = Math.Clamp(elites, 0, count);
-        var elitesPopulation = previousPopulation.OrderBy(p => p.ObjectiveVector, objective.TotalOrderComparer).Take(eliteCount);
+
+        // A single elite, the genetic algorithm's default, is found by one scan instead of a sort. Like the stable sort,
+        // MinBy keeps the first of equally good candidates.
+        IEnumerable<EvaluatedCandidate<TCandidate>> elitesPopulation = eliteCount == 1 && previousPopulation.Count > 0
+            ? [previousPopulation.MinBy(p => p.ObjectiveVector, objective.TotalOrderComparer)!]
+            : previousPopulation.OrderBy(p => p.ObjectiveVector, objective.TotalOrderComparer).Take(eliteCount);
         var remainingCount = count - Math.Min(previousPopulation.Count, eliteCount);
         var nonElites = offspringPopulation.Take(remainingCount);
 

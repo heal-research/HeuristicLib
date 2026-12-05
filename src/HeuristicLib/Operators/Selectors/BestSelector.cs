@@ -24,7 +24,7 @@ public static class BestSelector
     public static BestSelector<TCandidate> For<TCandidate>(IProblem<TCandidate, ISearchSpace<TCandidate>> problem) => new();
 
     public static IReadOnlyList<int> Select(IReadOnlyList<ObjectiveVector> population, ObjectiveDirections objective, int count = 1) =>
-        population.Select((solution, index) => (solution, index)).OrderBy(x => x.solution, objective.TotalOrderComparer).Take(count).Select(x => x.index).ToList();
+        Enumerable.Range(0, population.Count).OrderBy(index => population[index], objective.TotalOrderComparer).Take(count).ToList();
 
     public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Select<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count) =>
         population.OrderBy(x => x.ObjectiveVector, objective.TotalOrderComparer).Take(count).ToList();

@@ -28,8 +28,8 @@ public static class PlusSelectionReplacer
         ObjectiveDirections objective,
         int count)
     {
-        var combinedPopulation = previousPopulation.Concat(offspringPopulation).ToList();
-        return combinedPopulation
+        return previousPopulation
+               .Concat(offspringPopulation)
                .OrderBy(p => p.ObjectiveVector, objective.TotalOrderComparer)
                .Take(count)
                .ToArray();

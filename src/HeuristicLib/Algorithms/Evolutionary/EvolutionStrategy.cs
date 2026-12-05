@@ -160,10 +160,10 @@ public record EvolutionStrategy<TCandidate>
                 // The rate is over the parent/child pairs actually compared, which is the number of children rather
                 // than the population size; the two differ whenever the strategy is configured with more or fewer
                 // children than parents.
-                var comparisons = parentQualities.Zip(evaluatedChildren).ToArray();
-                var successes = comparisons.Count(
+                var comparisons = Math.Min(parentQualities.Count, evaluatedChildren.Count);
+                var successes = parentQualities.Zip(evaluatedChildren).Count(
                     pair => pair.Second.ObjectiveVector.CompareTo(pair.First, problem.Objective) == DominanceRelation.Dominates);
-                var successRate = comparisons.Length == 0 ? 0.0 : successes / (double)comparisons.Length;
+                var successRate = comparisons == 0 ? 0.0 : successes / (double)comparisons;
                 adaptation.Factor *= successRate switch
                 {
                     > 0.2 => 1.5,
