@@ -38,44 +38,58 @@ public class MovingPeaksTests
         fx.ShouldBe(50.0, 1e-10);
     }
 
-    [Fact]
-    public void Evaluate_UsesMaximumOverPeaks()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Evaluate_UsesMaximumOverPeaks(bool higherPeakLast)
     {
         var rng = RandomNumberGenerator.Create(0);
-        var p = new MovingPeaksProblem(Parameters, rng, Peaks);
+        var peaks = higherPeakLast ? Enumerable.Reverse(Peaks).ToArray() : Peaks;
+        var p = new MovingPeaksProblem(Parameters, rng, peaks);
 
-        // At (10,10) peak1 gives 50, peak2 gives 30 - 1*sqrt(80^2+80^2) which is negative
-        RealVector x = [10.0, 10.0];
+        // (55,55) is nearer the 30-peak, but the 50-peak is higher there: 50 - 45√2 > 30 - 35√2.
+        RealVector x = [55.0, 55.0];
         var fx = p.Evaluate([x], TestRandoms.NoRandom)[0][0];
 
-        fx.ShouldBe(50.0, 1e-10);
+        fx.ShouldBe(50.0 - 45.0 * Math.Sqrt(2.0), 1e-10);
     }
 
     [Fact]
-    public void Evaluate_FarAway_DecreasesWithDistance()
+    public void Evaluate_DecreasesWithDistance_ByPeakWidth()
     {
         var rng = RandomNumberGenerator.Create(0);
-        var p = new MovingPeaksProblem(Parameters, rng, Peaks);
+        (double[] center, double height, double width)[] peaks =
+        [
+            (center: [10, 10], height: 50.0, width: 2.0),
+            (center: [90, 90], height: 30.0, width: 1.0)
+        ];
+        var p = new MovingPeaksProblem(Parameters, rng, peaks);
 
-        // Near the 50-peak
-        RealVector nearPoint = [10.0, 10.0];
-        var near = p.Evaluate([nearPoint], TestRandoms.NoRandom)[0][0];
-        // Far from both peaks (roughly center-ish but far from 10,10 and 90,90)
-        RealVector farPoint = [50.0, 50.0];
-        var far = p.Evaluate([farPoint], TestRandoms.NoRandom)[0][0];
+        // (13,14) is at distance 5 from the 50-peak, so the cone gives 50 - 2 * 5.
+        RealVector x = [13.0, 14.0];
+        var fx = p.Evaluate([x], TestRandoms.NoRandom)[0][0];
 
-        (far < near).ShouldBeTrue();
+        fx.ShouldBe(40.0, 1e-10);
     }
 
     [Fact]
-    public void Evaluate_DoesNotUseRandomGenerator()
+    public void Evaluate_DoesNotDrawFromTheEnvironmentRandom()
     {
-        var rng = RandomNumberGenerator.Create(0);
-        var p = new MovingPeaksProblem(Parameters, rng, Peaks);
+        var evaluated = new MovingPeaksProblem(Parameters, RandomNumberGenerator.Create(0), Peaks);
+        var untouched = new MovingPeaksProblem(Parameters, RandomNumberGenerator.Create(0), Peaks);
 
-        // If Evaluate touches RNG, this test should throw
         RealVector x = [12.0, 12.0];
-        _ = p.Evaluate([x], TestRandoms.NoRandom)[0][0];
+        for (var i = 0; i < 3; i++)
+        {
+            _ = evaluated.Evaluate([x], TestRandoms.NoRandom);
+        }
+
+        evaluated.UpdateOnce();
+        untouched.UpdateOnce();
+
+        // Equal environments after one update show that evaluation left the environment random stream unchanged.
+        evaluated.Peaks().SelectMany(peak => peak.Center.Append(peak.Height).Append(peak.Width))
+            .ShouldBe(untouched.Peaks().SelectMany(peak => peak.Center.Append(peak.Height).Append(peak.Width)));
     }
 
     [Fact]
