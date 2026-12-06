@@ -49,7 +49,7 @@ public class ExperimentMaterializationTests
         var size = GeneticAlgorithm<RealVector>.PopulationSizeParameter;
         var grid = prototype.AsParameterGrid().VaryBy(size, [20, 40]).VaryBy(size.Name, [60]);
 
-        grid.Dimensions.ShouldBe([(size, [20, 40]), (size, [60])]);
+        grid.Dimensions.ShouldBe([("PopulationSize", size, [20, 40]), ("PopulationSize", size, [60])]);
     }
 
     [Fact]
@@ -100,8 +100,8 @@ public class ExperimentMaterializationTests
         descriptorRun.Trials.Select(trial => trial.Algorithm).ShouldBe(lambdaRun.Trials.Select(trial => trial.Algorithm));
         nameRun.Trials.Select(trial => trial.Algorithm).ShouldBe(descriptorRun.Trials.Select(trial => trial.Algorithm));
         var parameter = GeneticAlgorithm<RealVector>.PopulationSizeParameter;
-        nameRun.Trials.SelectMany(trial => trial.Settings).ShouldBe([(parameter, 20), (parameter, 40)]);
-        descriptorRun.Trials.SelectMany(trial => trial.Settings).ShouldBe([(parameter, 20), (parameter, 40)]);
+        nameRun.Trials.SelectMany(trial => trial.Settings).ShouldBe([new ParameterValue("PopulationSize", parameter, 20), new("PopulationSize", parameter, 40)]);
+        descriptorRun.Trials.SelectMany(trial => trial.Settings).ShouldBe([new ParameterValue("PopulationSize", parameter, 20), new("PopulationSize", parameter, 40)]);
         lambdaRun.Trials.ShouldAllBe(trial => trial.Settings.IsEmpty);
         byDescriptor.ShouldBe(algorithm.AsParameterGrid().VaryBy(GeneticAlgorithm<RealVector>.PopulationSizeParameter, [20, 40]));
     }
@@ -120,7 +120,7 @@ public class ExperimentMaterializationTests
         var trial = run.Trials.Single();
         trial.Algorithm.PopulationSize.ShouldBe(20);
         trial.Algorithm.Interceptor.ShouldBeSameAs(interceptor);
-        trial.Settings.Single().ShouldBe((parameter, interceptor));
+        trial.Settings.Single().ShouldBe(new ParameterValue(parameter.Name, parameter, interceptor));
     }
 
     [Fact]
@@ -138,8 +138,24 @@ public class ExperimentMaterializationTests
 
         var run = experiment.CreateRun(new TestFunctionProblem(new RastriginFunction(2)), RandomNumberGenerator.Create(42));
 
-        run.Trials[0].Settings.AsEnumerable().ShouldBe([(size, 25), (rate, 0.2)]);
+        run.Trials[0].Settings.AsEnumerable().ShouldBe([new ParameterValue("PopulationSize", size, 25), new("MutationRate", rate, 0.2)]);
         run.Trials[1].Settings.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ANestedPathVariesAChildSettingAndLabelsItByPath()
+    {
+        var algorithm = ExperimentTestSupport.CreateGeneticAlgorithm();
+        var grid = algorithm.AsParameterGrid()
+            .VaryBy("Mutator.MutationStrength", [0.1, 0.3])
+            .VaryBy("Selector.TournamentSize", [2]);
+
+        var run = Experiment.Create(grid).CreateRun(new TestFunctionProblem(new RastriginFunction(2)), RandomNumberGenerator.Create(42));
+
+        run.Trials.Select(trial => ((GaussianMutator)trial.Algorithm.Mutator).MutationStrength).ShouldBe([0.1, 0.3]);
+        run.Trials[1].Settings.Select(setting => (setting.Path, setting.Value)).ShouldBe([("Mutator.MutationStrength", (object?)0.3), ("Selector.TournamentSize", 2)]);
+        run.Trials[1].Settings[0].Parameter.ShouldBeSameAs(GaussianMutator.MutationStrengthParameter);
+        grid.Dimensions[0].Path.ShouldBe("Mutator.MutationStrength");
     }
 
     [Fact]
@@ -158,7 +174,7 @@ public class ExperimentMaterializationTests
         run.Trials.Select(trial => trial.Algorithm.Algorithms.Count).ShouldBe([2, 1, 2, 1]);
         foreach (var trial in run.Trials)
         {
-            var (descriptor, value) = trial.Settings.Single();
+            var (_, descriptor, value) = trial.Settings.Single();
             descriptor.ShouldBeSameAs(parameter);
             value.ShouldBeOfType<ValueArray<IAlgorithm<RealVector, PopulationState<RealVector>>>>().ShouldBe(trial.Algorithm.Algorithms);
         }
@@ -182,7 +198,7 @@ public class ExperimentMaterializationTests
         var ga = ExperimentTestSupport.CreateGeneticAlgorithm();
         var grid = ga.AsParameterGrid();
         var ambiguous = new DuplicateParameterAlgorithm { Creator = ga.Creator, Crossover = ga.Crossover, Mutator = ga.Mutator };
-        Should.Throw<ArgumentException>(() => grid.VaryBy("Selector.TournamentSize", [2])).Message.ShouldContain("Selector.TournamentSize");
+        Should.Throw<ArgumentException>(() => grid.VaryBy("Selector.Size", [2])).Message.ShouldContain("Selector.Size");
         Should.Throw<ArgumentException>(() => grid.VaryBy("PopulationSize", [0.1])).Message.ShouldContain("PopulationSize");
         Should.Throw<ArgumentException>(() => ambiguous.AsParameterGrid().VaryBy("PopulationSize", [2])).Message.ShouldContain("PopulationSize");
     }

@@ -25,7 +25,7 @@ public sealed record Experiment<TCandidate, TAlgorithm, TSearchState>
 
     internal int ParameterCandidateCount => Grids.Sum(grid => grid.ParameterCandidateCount);
 
-    internal (TAlgorithm Algorithm, ImmutableArray<(IParameter Parameter, object? Value)> Settings) Decode(int parameterCandidateIndex)
+    internal (TAlgorithm Algorithm, ImmutableArray<ParameterValue> Settings) Decode(int parameterCandidateIndex)
     {
         var position = parameterCandidateIndex;
         foreach (var grid in Grids)
@@ -40,9 +40,9 @@ public sealed record Experiment<TCandidate, TAlgorithm, TSearchState>
         throw new ArgumentOutOfRangeException(nameof(parameterCandidateIndex));
     }
 
-    internal (TAlgorithm Algorithm, ImmutableArray<(IParameter Parameter, object? Value)> Settings)[] DecodeAll(int parameterCandidateCount)
+    internal (TAlgorithm Algorithm, ImmutableArray<ParameterValue> Settings)[] DecodeAll(int parameterCandidateCount)
     {
-        var parameterCandidates = new (TAlgorithm Algorithm, ImmutableArray<(IParameter Parameter, object? Value)> Settings)[parameterCandidateCount];
+        var parameterCandidates = new (TAlgorithm Algorithm, ImmutableArray<ParameterValue> Settings)[parameterCandidateCount];
         var parameterCandidateIndex = 0;
         foreach (var grid in Grids)
         {
@@ -57,7 +57,7 @@ public sealed record Experiment<TCandidate, TAlgorithm, TSearchState>
         return parameterCandidates;
     }
 
-    private static (TAlgorithm Algorithm, ImmutableArray<(IParameter Parameter, object? Value)> Settings) DecodeParameterCandidate(
+    private static (TAlgorithm Algorithm, ImmutableArray<ParameterValue> Settings) DecodeParameterCandidate(
         ParameterGrid<TCandidate, TAlgorithm, TSearchState> grid, int position, int count, int parameterCandidateIndex)
     {
         try

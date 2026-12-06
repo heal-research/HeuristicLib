@@ -432,17 +432,18 @@ public sealed class ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchS
     /// <summary>The parameter candidate before run-time substitutions are applied.</summary>
     public TAlgorithm Algorithm { get; }
 
-    /// <summary>The varied descriptors in first declaration order, with values read after variation and before substitutions are applied.</summary>
+    /// <summary>The varied parameters by path in first declaration order, with values read after variation and before substitutions are applied.</summary>
     /// <remarks>
-    /// A list parameter reports the configuration's stored <see cref="IReadOnlyList{T}"/>. Read it through the parameter's
-    /// typed <see cref="IParameter{TOwner, TValue}"/> form to get a <see cref="ValueArray{T}"/>.
+    /// A descriptor dimension reports the parameter's name as its path. A list parameter reports the configuration's stored
+    /// <see cref="IReadOnlyList{T}"/>. Read it through the parameter's typed <see cref="IParameter{TOwner, TValue}"/> form to
+    /// get a <see cref="ValueArray{T}"/>.
     /// </remarks>
-    public ImmutableArray<(IParameter Parameter, object? Value)> Settings { get; }
+    public ImmutableArray<ParameterValue> Settings { get; }
 
     /// <summary>The independent algorithm run that executes this trial and owns its results.</summary>
     public AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchState> Run { get; }
 
-    internal ExperimentTrial(int problemPosition, int parameterCandidateIndex, int repetition, TAlgorithm algorithm, ImmutableArray<(IParameter Parameter, object? Value)> settings,
+    internal ExperimentTrial(int problemPosition, int parameterCandidateIndex, int repetition, TAlgorithm algorithm, ImmutableArray<ParameterValue> settings,
         AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchState> run)
     {
         ProblemPosition = problemPosition;

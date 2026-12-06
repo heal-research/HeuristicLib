@@ -20,6 +20,16 @@ Each configuration type exposes its parameters as typed values, such as `Genetic
 
 `GetParameters()` lists every declared parameter of a configuration. Each reports its `Name` and `ValueType` and returns its value for an owner with `GetValue`. Experiments use the same declared parameters when they vary a setting across runs ([Experiments](/guide/execution/experiments)).
 
+## Settings by path {#settings-by-path}
+
+C# code reads properties and changes a configuration with `with`. Experiments, Python and user interfaces receive setting names as data instead, and address a setting by its parameter path. A path names parameters from the root configuration, separated by dots, such as `Mutator.MutationStrength`; an index selects one configuration of a list, as in `Algorithms[1].PopulationSize`.
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#configuration-parameter-paths{csharp}
+
+`GetParameterValues()` lists every parameter the root reaches, with its path, descriptor and value. A configuration held in several places is listed once, under the first path that reaches it. `WithParameterValue` returns a copy with the value set and changes the configuration that declares the parameter wherever the graph holds it, as a [substitution](#rewriting-a-graph-with-substitute) would. It converts a number of another numeric type when nothing is lost, so a value from JSON or Python fits. A path that names no parameter throws `ArgumentException` and lists the parameters the configuration it reached declares.
+
+A descriptor can declare a `Range`, the values a setting is meant to take, such as `ParameterRange.Between(0.0, 1.0)` for a mutation rate. Tuning and user interfaces offer that range. It checks nothing: values outside it fall into the tiers below.
+
 ## Setting values outside the intended range
 
 Every operator and algorithm setting has an intended range, which its documentation states. A value outside that range is not rejected just for being unusual. Each value falls into one of three tiers:

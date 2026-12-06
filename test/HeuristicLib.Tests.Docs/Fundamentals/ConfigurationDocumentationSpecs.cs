@@ -56,6 +56,22 @@ public sealed class ConfigurationDocumentationSpecs
     }
 
     [Fact]
+    public void ParameterPathsAddressNestedSettingsByName()
+    {
+        var algorithm = CreateAlgorithm(new GaussianMutator(positions: 0.5, mutationStrength: 0.2));
+
+        #region configuration-parameter-paths
+        foreach (var (path, _, value) in algorithm.GetParameterValues())
+            Console.WriteLine($"{path} = {value}");
+
+        var finer = algorithm.WithParameterValue("Mutator.MutationStrength", 0.05);
+        #endregion configuration-parameter-paths
+
+        finer.ShouldBe(algorithm with { Mutator = new GaussianMutator(positions: 0.5, mutationStrength: 0.05) });
+        algorithm.GetParameterValues().Select(value => value.Path).ShouldContain("Mutator.MutationStrength");
+    }
+
+    [Fact]
     public void SubstitutingByReferenceReturnsTheConfigurationThatRuns()
     {
         var problem = new TestFunctionProblem(new RastriginFunction(2));
