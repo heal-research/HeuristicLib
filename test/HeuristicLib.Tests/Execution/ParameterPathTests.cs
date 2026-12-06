@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Numerics;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 
 namespace HEAL.HeuristicLib.Tests.Execution;
@@ -121,12 +124,25 @@ public class ParameterPathTests
     [Theory]
     [InlineData("PopulationSize", 20L, 20)]
     [InlineData("PopulationSize", 20.0, 20)]
+    [InlineData("PopulationSize", 20UL, 20)]
+    [InlineData("PopulationSize", (short)20, 20)]
     [InlineData("MutationRate", 1, 1.0)]
     [InlineData("MutationRate", 1L, 1.0)]
+    [InlineData("MutationRate", 0.5f, 0.5)]
+    [InlineData("MutationRate", 9_007_199_254_740_992L, 9_007_199_254_740_992.0)]
+    [InlineData("MutationRate", long.MinValue, -9_223_372_036_854_775_808.0)]
     [InlineData("MaximumGenerations", 7L, 7)]
     public void WithParameterValue_ConvertsANumberThatLosesNothing(string path, object value, object expected)
     {
         Ga().WithParameterValue(path, value).GetParameterValue(path).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void WithParameterValue_ConvertsADecimalThatLosesNothing()
+    {
+        Ga().WithParameterValue("PopulationSize", 20m).PopulationSize.ShouldBe(20);
+        Ga().WithParameterValue("MutationRate", 0.5m).MutationRate.ShouldBe(0.5);
+        Should.Throw<ArgumentException>(() => Ga().WithParameterValue("PopulationSize", 2.5m));
     }
 
     [Theory]
@@ -134,10 +150,25 @@ public class ParameterPathTests
     [InlineData("PopulationSize", 3_000_000_000L)]
     [InlineData("PopulationSize", true)]
     [InlineData("PopulationSize", "20")]
+    [InlineData("PopulationSize", DayOfWeek.Monday)]
     [InlineData("MutationRate", null)]
+    [InlineData("MutationRate", long.MaxValue)]
+    [InlineData("MutationRate", 9_007_199_254_740_993L)]
+    [InlineData("MutationRate", ulong.MaxValue)]
     public void WithParameterValue_RejectsAValueThatDoesNotFit(string path, object? value)
     {
         Should.Throw<ArgumentException>(() => Ga().WithParameterValue(path, value)).Message.ShouldContain($"'{path}'");
+    }
+
+    [Fact]
+    public void WithParameterValue_ReportsANumberOfAnotherRuntimeThatDoesNotFit()
+    {
+        Ga().WithParameterValue("PopulationSize", new ForeignInteger(20)).PopulationSize.ShouldBe(20);
+
+        var failure = Should.Throw<ArgumentException>(() => Ga().WithParameterValue("PopulationSize", new ForeignInteger(BigInteger.Pow(2, 80))));
+
+        failure.Message.ShouldContain("'PopulationSize'");
+        failure.InnerException.ShouldBeOfType<InvalidCastException>();
     }
 
     [Theory]
@@ -213,7 +244,16 @@ public class ParameterPathTests
         var limit = new Parameter<GaussianMutator, double>(nameof(GaussianMutator.MutationStrength), static mutator => mutator.MutationStrength,
             static (mutator, value) => mutator with { MutationStrength = value });
 
-        Should.Throw<ArgumentException>(() => Ga().GetParameterValue(GeneticAlgorithm<RealVector>.MutatorParameter.Then(limit)));
+        Should.Throw<ArgumentException>(() => Ga().GetParameterValue(GeneticAlgorithm<RealVector>.MutatorParameter.Then(limit)))
+            .Message.ShouldContain("was composed from a MutationStrength descriptor that GaussianMutator at 'Mutator' does not declare");
+    }
+
+    [Fact]
+    public void ComposedPath_ReadsAListAsTheDeclaredListType()
+    {
+        var holder = new BundleHolder(new Bundle([Mutator]));
+
+        holder.GetParameterValue(BundleHolder.BundleParameter.Then(Bundle.MutatorsParameter)).ShouldBe([Mutator]);
     }
 
     [Fact]
@@ -241,9 +281,70 @@ public class ParameterPathTests
             Range = ParameterRange.Between(0, 1)
         });
         Should.Throw<ArgumentOutOfRangeException>(() => ParameterRange.Between(2, 1));
+        Should.Throw<ArgumentException>(() => ParameterRange.Between(double.NaN, 1.0)).ParamName.ShouldBe("minimum");
+        Should.Throw<ArgumentException>(() => ParameterRange.Between(0.0, double.NaN)).ParamName.ShouldBe("maximum");
+        Should.Throw<ArgumentException>(() => ParameterRange.AtLeast(double.NaN)).ParamName.ShouldBe("minimum");
         new Parameter<GeneticAlgorithm<RealVector>, int?>("Limit", static ga => ga.MaximumGenerations, static (ga, value) => ga with { MaximumGenerations = value })
         {
             Range = ParameterRange.AtLeast(1)
         }.Range.ShouldBe(ParameterRange.AtLeast(1));
+    }
+
+    // A consumer configuration whose list parameter stores another list type than the declared ValueArray.
+    private sealed record Bundle(ImmutableList<GaussianMutator> Mutators) : IConfigurationNode
+    {
+        public static ListParameter<Bundle, GaussianMutator> MutatorsParameter { get; } =
+            new(nameof(Mutators), static bundle => bundle.Mutators, static (bundle, value) => bundle with { Mutators = [.. value] });
+
+        public IReadOnlyList<IParameter> GetParameters() => [MutatorsParameter];
+    }
+
+    private sealed record BundleHolder(Bundle Bundle) : IConfigurationNode
+    {
+        public static Parameter<BundleHolder, Bundle> BundleParameter { get; } =
+            new(nameof(Bundle), static holder => holder.Bundle, static (holder, value) => holder with { Bundle = value });
+
+        public IReadOnlyList<IParameter> GetParameters() => [BundleParameter];
+    }
+
+    // A number of another runtime that reports a type its value may not fit, as a Python integer does.
+    private sealed class ForeignInteger(BigInteger value) : IConvertible
+    {
+        public TypeCode GetTypeCode() => TypeCode.Int64;
+
+        public long ToInt64(IFormatProvider? provider) =>
+            value >= long.MinValue && value <= long.MaxValue ? (long)value : throw new InvalidCastException("The integer does not fit a long.");
+
+        public override string ToString() => value.ToString(CultureInfo.InvariantCulture);
+
+        public string ToString(IFormatProvider? provider) => value.ToString(provider);
+
+        public bool ToBoolean(IFormatProvider? provider) => throw new NotSupportedException();
+
+        public byte ToByte(IFormatProvider? provider) => throw new NotSupportedException();
+
+        public char ToChar(IFormatProvider? provider) => throw new NotSupportedException();
+
+        public DateTime ToDateTime(IFormatProvider? provider) => throw new NotSupportedException();
+
+        public decimal ToDecimal(IFormatProvider? provider) => throw new NotSupportedException();
+
+        public double ToDouble(IFormatProvider? provider) => throw new NotSupportedException();
+
+        public short ToInt16(IFormatProvider? provider) => throw new NotSupportedException();
+
+        public int ToInt32(IFormatProvider? provider) => throw new NotSupportedException();
+
+        public sbyte ToSByte(IFormatProvider? provider) => throw new NotSupportedException();
+
+        public float ToSingle(IFormatProvider? provider) => throw new NotSupportedException();
+
+        public object ToType(Type conversionType, IFormatProvider? provider) => throw new NotSupportedException();
+
+        public ushort ToUInt16(IFormatProvider? provider) => throw new NotSupportedException();
+
+        public uint ToUInt32(IFormatProvider? provider) => throw new NotSupportedException();
+
+        public ulong ToUInt64(IFormatProvider? provider) => throw new NotSupportedException();
     }
 }

@@ -73,6 +73,17 @@ public class TuningSpaceTests
     }
 
     [Fact]
+    public void ANullableSettingTunesByPathAndByText()
+    {
+        var byText = TuningSpace.For(Ga()).Tune("MaximumGenerations", 1, 10);
+        var composed = TuningSpace.For(Ga()).Tune(GeneticAlgorithm<RealVector>.MaximumGenerationsParameter, 1, 10);
+        var genotype = new CompositeGenotype<RealVector, IntegerVector>(new RealVector(Enumerable.Empty<double>()), new IntegerVector([4]));
+
+        composed.Decode(genotype).ShouldBe(Ga() with { MaximumGenerations = 4 });
+        byText.Decode(genotype).ShouldBe(composed.Decode(genotype));
+    }
+
+    [Fact]
     public void Decode_ReportsAPathAnEarlierChoiceRemoved()
     {
         var space = TuningSpace.For(Ga())
@@ -98,5 +109,13 @@ public class TuningSpaceTests
         Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("PopulationSize", 0.5, 1.5)).Message.ShouldContain("PopulationSize");
         Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("Mutator", ["gaussian"])).Message.ShouldContain("Mutator");
         Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune<int>("PopulationSize", []));
+    }
+
+    [Fact]
+    public void Tune_RejectsInvalidBoundsAndNamesThePath()
+    {
+        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("MutationRate", double.NaN, 1.0)).Message.ShouldContain("'MutationRate'");
+        Should.Throw<ArgumentOutOfRangeException>(() => TuningSpace.For(Ga()).Tune("MutationRate", 0.5, 0.1)).Message.ShouldContain("'MutationRate'");
+        Should.Throw<ArgumentOutOfRangeException>(() => TuningSpace.For(Ga()).Tune("Selector.TournamentSize", 8, 2)).Message.ShouldContain("'Selector.TournamentSize'");
     }
 }

@@ -174,6 +174,44 @@ public class ExperimentMaterializationTests
     }
 
     [Fact]
+    public void ASettingReadsItsDescriptorFromTheConfigurationTheTrialHolds()
+    {
+        var pareto = new ParetoCrowdingTournamentSelector<RealVector>(dominateOnEqualities: false);
+        var grid = ExperimentTestSupport.CreateGeneticAlgorithm().AsParameterGrid()
+            .VaryBy<IOperator<Selection, RealVector>>("Selector", [pareto])
+            .VaryBy("Selector.TournamentSize", [4]);
+
+        var (algorithm, settings) = Experiment.Create(grid).Decode(0);
+
+        algorithm.Selector.ShouldBe(pareto with { TournamentSize = 4 });
+        settings[1].ShouldBe(new ParameterValue("Selector.TournamentSize", ParetoCrowdingTournamentSelector<RealVector>.TournamentSizeParameter, 4));
+        grid.Dimensions[1].Parameter.ShouldBeSameAs(TournamentSelector<RealVector>.TournamentSizeParameter);
+    }
+
+    [Fact]
+    public void EquivalentListIndicesLabelOneSetting()
+    {
+        var ga = ExperimentTestSupport.CreateGeneticAlgorithm();
+        var grid = CycleAlgorithm.Create(ga, ga with { PopulationSize = 30 }).AsParameterGrid()
+            .VaryBy("Algorithms[00].PopulationSize", [10])
+            .VaryBy("Algorithms[0].PopulationSize", [20]);
+
+        var (_, settings) = Experiment.Create(grid).Decode(0);
+
+        settings.AsEnumerable().ShouldBe([new ParameterValue("Algorithms[0].PopulationSize", GeneticAlgorithm<RealVector>.PopulationSizeParameter, 20)]);
+        grid.Dimensions.Select(dimension => dimension.Path).ShouldBe(["Algorithms[0].PopulationSize", "Algorithms[0].PopulationSize"]);
+    }
+
+    [Fact]
+    public void APathOfOneDescriptorAddsTheSameDimensionAsTheDescriptor()
+    {
+        var algorithm = ExperimentTestSupport.CreateGeneticAlgorithm();
+        ParameterPath<GeneticAlgorithm<RealVector>, int> size = GeneticAlgorithm<RealVector>.PopulationSizeParameter;
+
+        algorithm.AsParameterGrid().VaryBy(size, [10, 20]).ShouldBe(algorithm.AsParameterGrid().VaryBy(GeneticAlgorithm<RealVector>.PopulationSizeParameter, [10, 20]));
+    }
+
+    [Fact]
     public void CycleAlgorithmListsCanBeVariedByDescriptorAndName()
     {
         var ga = ExperimentTestSupport.CreateGeneticAlgorithm();

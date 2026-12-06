@@ -20,6 +20,8 @@ public readonly record struct ParameterValue(string Path, IParameter Parameter, 
 /// <para>
 /// Each step matches the descriptor it was composed from by identity, so a path does not resolve when a slot holds a
 /// configuration that does not declare that descriptor. Two paths are equal when they consist of the same steps.
+/// <see cref="Text"/> matches by name instead, so text stored and read back also resolves where another configuration
+/// declares a parameter of the same name.
 /// </para>
 /// </remarks>
 public sealed record ParameterPath<TRoot, TValue>
@@ -118,7 +120,7 @@ public static class ParameterPathExtensions
     public static TValue GetParameterValue<TRoot, TOwner, TValue>(this TRoot root, ParameterPath<TOwner, TValue> path)
         where TRoot : class, TOwner
         where TOwner : class, IConfigurationNode =>
-        (TValue)ParameterPathResolution.Read(root, path.Text, path.Steps)!;
+        ParameterPathResolution.Read<TValue>(root, path.Text, path.Steps);
 
     /// <summary>Returns this configuration graph with the parameter the path names set to the value.</summary>
     /// <remarks>The configuration that declares the parameter changes wherever the graph holds it.</remarks>
@@ -180,7 +182,11 @@ public static class ParameterPathExtensions
 internal static class ParameterPathResolution
 {
     // What a path names: the parameter, the configuration that declares it and, for a list entry, its index.
-    internal readonly record struct Target(IConfigurationNode Owner, IParameter Parameter, int? Index);
+    internal readonly record struct Target(IConfigurationNode Owner, IParameter Parameter, int? Index)
+    {
+        // The value stored, or for a list entry the configuration at the index.
+        internal object? Value => Index is int index ? Parameter.GetChildren(Owner)[index] : Parameter.GetValue(Owner);
+    }
 
     internal static ParameterPathStep Step(IParameter descriptor, Type owner) => new(descriptor.Name, descriptor, owner, null);
 
@@ -204,17 +210,21 @@ internal static class ParameterPathResolution
         return new Target(owner, Find(owner, steps, steps.Count - 1, path), steps[^1].Index);
     }
 
-    internal static object? Read(IConfigurationNode root, string path, IReadOnlyList<ParameterPathStep> steps)
+    internal static object? Read(IConfigurationNode root, string path, IReadOnlyList<ParameterPathStep> steps) =>
+        Resolve(root, path, steps).Value;
+
+    // Reads through the descriptor's typed getter, which converts a stored list to the declared list type.
+    internal static TValue Read<TValue>(IConfigurationNode root, string path, IReadOnlyList<ParameterPathStep> steps)
     {
         var target = Resolve(root, path, steps);
-        return target.Index is int index ? target.Parameter.GetChildren(target.Owner)[index] : target.Parameter.GetValue(target.Owner);
+        return target.Index is null ? target.Parameter.GetValue<TValue>(target.Owner) : (TValue)target.Value!;
     }
 
     internal static TRoot With<TRoot>(TRoot root, string path, IReadOnlyList<ParameterPathStep> steps, object? value, bool fit)
         where TRoot : class, IConfigurationNode
     {
         var target = Resolve(root, path, steps);
-        var fitted = fit ? Fit(value, target.Parameter.ValueType) : value;
+        var fitted = fit ? Fit(value, target.Parameter.ValueType, path) : value;
         return root.Substitute(Substitution.Of<IConfigurationNode>(target.Owner, owner => target.Index is int index
             ? WithEntry(owner, target.Parameter, index, fitted, path)
             : WithValue(owner, target.Parameter, fitted, path)));
@@ -241,36 +251,82 @@ internal static class ParameterPathResolution
         }
     }
 
-    // Converts an integer or floating-point value to the declared numeric type when the conversion loses nothing, which is
-    // what values from interop and serialized data need; anything else is left for the parameter to reject. A value is read
-    // through IConvertible, so that number types of other runtimes, such as Python integers, convert as well.
-    internal static object? Fit(object? value, Type declared)
+    // Converts a number to the declared integer or real type when nothing is lost, which is what values from interop and
+    // serialized data need; anything else is left for the parameter to reject. A value is read through IConvertible, so that
+    // numbers of other runtimes, such as Python integers, convert as well. An enumeration value is not a number here.
+    internal static object? Fit(object? value, Type declared, string path)
     {
         var type = Nullable.GetUnderlyingType(declared) ?? declared;
-        if (value is null || type.IsInstanceOfType(value) || value is not IConvertible number)
+        var code = Type.GetTypeCode(type);
+        if (value is null or Enum || type.IsEnum || type.IsInstanceOfType(value) || value is not IConvertible number ||
+            code is not (TypeCode.Int32 or TypeCode.Int64 or TypeCode.Double))
             return value;
-        var source = number.GetTypeCode();
-        return (Type.GetTypeCode(type), Integral(source), source is TypeCode.Double or TypeCode.Single) switch
+        var widened = Widen(number, value, declared, path);
+        return code switch
         {
-            (TypeCode.Int32, true, _) when number.ToInt64(CultureInfo.InvariantCulture) is var integer and >= int.MinValue and <= int.MaxValue => (int)integer,
-            (TypeCode.Int32, _, true) when number.ToDouble(CultureInfo.InvariantCulture) is var real && double.IsInteger(real) && real is >= int.MinValue and <= int.MaxValue => (int)real,
-            (TypeCode.Int64, true, _) => number.ToInt64(CultureInfo.InvariantCulture),
-            (TypeCode.Int64, _, true) when number.ToDouble(CultureInfo.InvariantCulture) is var real && double.IsInteger(real) && real is >= long.MinValue and < long.MaxValue => (long)real,
-            (TypeCode.Double, true, _) when number.ToInt64(CultureInfo.InvariantCulture) is var integer && (long)(double)integer == integer => (double)integer,
-            (TypeCode.Double, _, true) => number.ToDouble(CultureInfo.InvariantCulture),
+            TypeCode.Int32 when Integer(widened) is Int128 integer && integer >= int.MinValue && integer <= int.MaxValue => (int)integer,
+            TypeCode.Int64 when Integer(widened) is Int128 integer && integer >= long.MinValue && integer <= long.MaxValue => (long)integer,
+            TypeCode.Double when Real(widened) is double real => real,
             _ => value,
         };
     }
 
-    // Integer type codes whose values fit a long.
-    private static bool Integral(TypeCode code) => code is >= TypeCode.SByte and <= TypeCode.Int64 and not TypeCode.UInt64;
+    // 2^63 and 2^64, the first doubles beyond the range of a long and of an unsigned long.
+    private const double LongLimit = 9223372036854775808d;
+    private const double UnsignedLongLimit = 18446744073709551616d;
+
+    // Reads a number as a long, unsigned long, decimal or double, which hold every value of the narrower types. A number of
+    // another runtime can report a type its value does not fit, such as a Python integer beyond the range of a long.
+    private static object? Widen(IConvertible number, object value, Type declared, string path)
+    {
+        try
+        {
+            return number.GetTypeCode() switch
+            {
+                TypeCode.SByte or TypeCode.Byte or TypeCode.Int16 or TypeCode.UInt16 or TypeCode.Int32 or TypeCode.UInt32 or TypeCode.Int64 =>
+                    number.ToInt64(CultureInfo.InvariantCulture),
+                TypeCode.UInt64 => number.ToUInt64(CultureInfo.InvariantCulture),
+                TypeCode.Decimal => number.ToDecimal(CultureInfo.InvariantCulture),
+                TypeCode.Single or TypeCode.Double => number.ToDouble(CultureInfo.InvariantCulture),
+                _ => null,
+            };
+        }
+        catch (Exception exception) when (exception is InvalidCastException or OverflowException)
+        {
+            throw new ArgumentException(Rejection(path, declared, value), nameof(value), exception);
+        }
+    }
+
+    // The widened number as an integer, or null when it has a fraction or is a double beyond the range of a long.
+    private static Int128? Integer(object? number) => number switch
+    {
+        long integer => integer,
+        ulong integer => integer,
+        decimal integer when decimal.IsInteger(integer) => (Int128)integer,
+        double real when double.IsInteger(real) && real >= -LongLimit && real < LongLimit => (long)real,
+        _ => null,
+    };
+
+    // The widened number as a double, or null when the double does not convert back to the same value. The limits keep the
+    // conversion back from saturating, which would turn the rounded 2^63 back into long.MaxValue.
+    private static double? Real(object? number) => number switch
+    {
+        double real => real,
+        long integer when (double)integer is var real && real < LongLimit && (long)real == integer => real,
+        ulong integer when (double)integer is var real && real < UnsignedLongLimit && (ulong)real == integer => real,
+        decimal value when (double)value is var real && (decimal)real == value => real,
+        _ => null,
+    };
 
     internal static IConfigurationNode WithValue(IConfigurationNode owner, IParameter parameter, object? value, string path)
     {
         if (!parameter.AcceptsValue(value))
-            throw new ArgumentException($"'{path}' is declared as {ExecutionSignature.Name(parameter.ValueType)} and cannot hold {Describe(value)}.", nameof(value));
+            throw new ArgumentException(Rejection(path, parameter.ValueType, value), nameof(value));
         return parameter.WithValue(owner, value);
     }
+
+    private static string Rejection(string path, Type declared, object? value) =>
+        $"'{path}' is declared as {ExecutionSignature.Name(declared)} and cannot hold {Describe(value)}.";
 
     internal static IConfigurationNode WithEntry(IConfigurationNode owner, IParameter parameter, int index, object? value, string path)
     {
@@ -302,7 +358,9 @@ internal static class ParameterPathResolution
         if (step.Descriptor is not null)
         {
             parameter = parameters.FirstOrDefault(declared => ReferenceEquals(declared, step.Descriptor))
-                ?? throw new ArgumentException($"'{path}' expects {ExecutionSignature.Name(step.Owner!)} at {at}, which holds {ExecutionSignature.Name(owner.GetType())}.", nameof(path));
+                ?? throw new ArgumentException(step.Owner!.IsInstanceOfType(owner)
+                    ? $"'{path}' was composed from a {step.Name} descriptor that {ExecutionSignature.Name(owner.GetType())} at {at} does not declare."
+                    : $"'{path}' expects {ExecutionSignature.Name(step.Owner)} at {at}, which holds {ExecutionSignature.Name(owner.GetType())}.", nameof(path));
         }
         else
         {

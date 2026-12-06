@@ -38,6 +38,9 @@ public interface IParameter
 
     internal bool AcceptsValue<T>(T value);
 
+    // Reads the value through the typed getter, which converts a stored list to the declared list type.
+    internal T GetValue<T>(IConfigurationNode owner);
+
     internal TNode WithValue<TNode, T>(TNode owner, T value) where TNode : class, IConfigurationNode;
 }
 
@@ -52,6 +55,8 @@ public interface IParameter<TOwner, TValue> : IParameter
     TOwner With(TOwner owner, TValue value);
 
     bool IParameter.AcceptsValue<T>(T value) => value is TValue || (value is null && default(TValue) is null);
+
+    T IParameter.GetValue<T>(IConfigurationNode owner) => (T)(object?)Get((TOwner)owner)!;
 
     TNode IParameter.WithValue<TNode, T>(TNode owner, T value)
     {
@@ -280,11 +285,13 @@ public abstract record ParameterRange
     public abstract Type ValueType { get; }
 
     /// <summary>A range between two inclusive bounds.</summary>
+    /// <exception cref="ArgumentException">A bound is NaN.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The minimum exceeds the maximum.</exception>
     public static ParameterRange<T> Between<T>(T minimum, T maximum)
         where T : struct, INumber<T> => new(minimum, maximum);
 
     /// <summary>A range with an inclusive lower bound and no upper bound.</summary>
+    /// <exception cref="ArgumentException">The minimum is NaN.</exception>
     public static ParameterRange<T> AtLeast<T>(T minimum)
         where T : struct, INumber<T> => new(minimum, null);
 }
@@ -293,9 +300,14 @@ public abstract record ParameterRange
 public sealed record ParameterRange<T> : ParameterRange
     where T : struct, INumber<T>
 {
+    /// <exception cref="ArgumentException">A bound is NaN.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The minimum exceeds the maximum.</exception>
     public ParameterRange(T? minimum, T? maximum)
     {
+        if (minimum is T low && T.IsNaN(low))
+            throw new ArgumentException("The minimum must not be NaN.", nameof(minimum));
+        if (maximum is T high && T.IsNaN(high))
+            throw new ArgumentException("The maximum must not be NaN.", nameof(maximum));
         if (minimum is T lower && maximum is T upper && lower > upper)
             throw new ArgumentOutOfRangeException(nameof(minimum), lower, $"The minimum must not exceed the maximum {upper}.");
         Minimum = minimum;
