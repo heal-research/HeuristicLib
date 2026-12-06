@@ -49,6 +49,20 @@ public static class ExperimentExtensions
         return grid.AddDimension(new ParameterDimension<TAlgorithm, TValue>(parameter, snapshot));
     }
 
+    /// <summary>Adds a labelled dimension for the parameter a composed parameter path names, such as a setting of a child configuration.</summary>
+    /// <remarks>The path is resolved against the prototype, and its trial settings carry the same label as the string path.</remarks>
+    /// <exception cref="ArgumentException">The path does not resolve against the prototype, or the value list is empty.</exception>
+    public static ParameterGrid<TCandidate, TAlgorithm, TSearchState> VaryBy<TCandidate, TAlgorithm, TSearchState, TOwner, TValue>(
+        this ParameterGrid<TCandidate, TAlgorithm, TSearchState> grid, ParameterPath<TOwner, TValue> path, IReadOnlyList<TValue> values)
+        where TAlgorithm : class, IAlgorithm<TCandidate, TSearchState>, TOwner
+        where TSearchState : class, ISearchState
+        where TOwner : class, IConfigurationNode
+    {
+        ParameterPathResolution.Resolve(grid.Prototype, path.Text, path.Steps);
+        var snapshot = ParameterGrid<TCandidate, TAlgorithm, TSearchState>.SnapshotValues(values, $"parameter '{path.Text}'");
+        return grid.AddDimension(new PathDimension<TAlgorithm, TValue>(path.Text, path.Steps, path.Parameter, snapshot));
+    }
+
     extension<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>(Experiment<TCandidate, TAlgorithm, TSearchState> experiment)
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : Problem<TProblem, TCandidate, TSearchSpace>

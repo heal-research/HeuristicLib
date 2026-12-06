@@ -30,42 +30,58 @@ public sealed record TuningSpace<TAlgorithm>
 
     /// <summary>Tunes a numeric parameter within the range its descriptor declares.</summary>
     /// <exception cref="ArgumentException">The path names no parameter, or the parameter declares no bounded integer or real range.</exception>
-    public TuningSpace<TAlgorithm> Tune(string path) =>
-        Prototype.GetParameter(path).Range switch
-        {
-            ParameterRange<int> { Minimum: int minimum, Maximum: int maximum } => Tune(path, minimum, maximum),
-            ParameterRange<double> { Minimum: double minimum, Maximum: double maximum } => Tune(path, minimum, maximum),
-            null => throw new ArgumentException($"'{path}' declares no range; state the bounds to tune it.", nameof(path)),
-            _ => throw new ArgumentException($"'{path}' declares an open or non-numeric range; state the bounds to tune it.", nameof(path)),
-        };
+    public TuningSpace<TAlgorithm> Tune(string path) => TuneDeclared(path, Prototype.GetParameter(path), new NamedSetter(path));
+
+    /// <inheritdoc cref="Tune(string)"/>
+    public TuningSpace<TAlgorithm> Tune(ParameterPath<TAlgorithm, int> path) => TuneDeclared(path.Text, Resolved(path), new ComposedSetter<int>(path));
+
+    /// <inheritdoc cref="Tune(string)"/>
+    public TuningSpace<TAlgorithm> Tune(ParameterPath<TAlgorithm, double> path) => TuneDeclared(path.Text, Resolved(path), new ComposedSetter<double>(path));
 
     /// <summary>Tunes an integer parameter between inclusive bounds.</summary>
     /// <exception cref="ArgumentException">The path names no integer parameter, or the minimum exceeds the maximum.</exception>
     public TuningSpace<TAlgorithm> Tune(string path, int minimum, int maximum)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(minimum, maximum);
         CheckType(path, typeof(int));
-        return this with { Tuned = [.. Tuned, new IntegerParameter(path, minimum, maximum)] };
+        return Add(new IntegerParameter(path, new NamedSetter(path), minimum, maximum));
+    }
+
+    /// <inheritdoc cref="Tune(string, int, int)"/>
+    public TuningSpace<TAlgorithm> Tune(ParameterPath<TAlgorithm, int> path, int minimum, int maximum)
+    {
+        Resolved(path);
+        return Add(new IntegerParameter(path.Text, new ComposedSetter<int>(path), minimum, maximum));
     }
 
     /// <summary>Tunes a real parameter between inclusive bounds.</summary>
     /// <exception cref="ArgumentException">The path names no real parameter, or the minimum exceeds the maximum.</exception>
     public TuningSpace<TAlgorithm> Tune(string path, double minimum, double maximum)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(minimum, maximum);
         CheckType(path, typeof(double));
-        return this with { Tuned = [.. Tuned, new RealParameter(path, minimum, maximum)] };
+        return Add(new RealParameter(path, new NamedSetter(path), minimum, maximum));
+    }
+
+    /// <inheritdoc cref="Tune(string, double, double)"/>
+    public TuningSpace<TAlgorithm> Tune(ParameterPath<TAlgorithm, double> path, double minimum, double maximum)
+    {
+        Resolved(path);
+        return Add(new RealParameter(path.Text, new ComposedSetter<double>(path), minimum, maximum));
     }
 
     /// <summary>Tunes a parameter by choosing one of the values, such as one of several operators.</summary>
     /// <exception cref="ArgumentException">The path names no parameter, or no choice is supplied or one does not fit the parameter.</exception>
     public TuningSpace<TAlgorithm> Tune<TValue>(string path, IReadOnlyList<TValue> choices)
     {
-        if (choices.Count == 0)
-            throw new ArgumentException($"Supply at least one choice for '{path}'.", nameof(choices));
         foreach (var choice in choices)
-            Check(path, choice);
-        return this with { Tuned = [.. Tuned, new ChoiceParameter(path, choices.Select(choice => (object?)choice).ToValueArray())] };
+            Prototype.WithParameterValue(path, choice);
+        return Add(new ChoiceParameter(path, new NamedSetter(path), choices.Select(choice => (object?)choice).ToValueArray()));
+    }
+
+    /// <inheritdoc cref="Tune{TValue}(string, IReadOnlyList{TValue})"/>
+    public TuningSpace<TAlgorithm> Tune<TValue>(ParameterPath<TAlgorithm, TValue> path, IReadOnlyList<TValue> choices)
+    {
+        Resolved(path);
+        return Add(new ChoiceParameter(path.Text, new ComposedSetter<TValue>(path), choices.Select(choice => (object?)choice).ToValueArray()));
     }
 
     /// <summary>The meta-optimization search space: one real position per real parameter and one integer position per integer parameter or choice.</summary>
@@ -99,13 +115,42 @@ public sealed record TuningSpace<TAlgorithm>
                 ChoiceParameter choice => choice.Choices[genotype.Part2[integer++]],
                 _ => throw new UnreachableException(),
             };
-            algorithm = algorithm.WithParameterValue(tuned.Path, value);
+            algorithm = tuned.Setter.Apply(algorithm, value);
         }
         return algorithm;
     }
 
-    // Applies a value to the prototype, which reports a path or type that does not fit.
-    private void Check(string path, object? value) => Prototype.WithParameterValue(path, value);
+    private TuningSpace<TAlgorithm> TuneDeclared(string path, IParameter parameter, Setter setter) =>
+        parameter.Range switch
+        {
+            ParameterRange<int> { Minimum: int minimum, Maximum: int maximum } => Add(new IntegerParameter(path, setter, minimum, maximum)),
+            ParameterRange<double> { Minimum: double minimum, Maximum: double maximum } => Add(new RealParameter(path, setter, minimum, maximum)),
+            null => throw new ArgumentException($"'{path}' declares no range; state the bounds to tune it.", nameof(path)),
+            _ => throw new ArgumentException($"'{path}' declares an open or non-numeric range; state the bounds to tune it.", nameof(path)),
+        };
+
+    private TuningSpace<TAlgorithm> Add(TunedParameter tuned)
+    {
+        switch (tuned)
+        {
+            case IntegerParameter integer:
+                ArgumentOutOfRangeException.ThrowIfGreaterThan(integer.Minimum, integer.Maximum);
+                break;
+            case RealParameter real:
+                ArgumentOutOfRangeException.ThrowIfGreaterThan(real.Minimum, real.Maximum);
+                break;
+            case ChoiceParameter { Choices.Count: 0 }:
+                throw new ArgumentException($"Supply at least one choice for '{tuned.Path}'.", "choices");
+        }
+        return this with { Tuned = [.. Tuned, tuned] };
+    }
+
+    // Reads the path on the prototype, which reports a slot that does not hold the configuration the path expects.
+    private IParameter Resolved<TValue>(ParameterPath<TAlgorithm, TValue> path)
+    {
+        Prototype.GetParameterValue(path);
+        return path.Parameter;
+    }
 
     private void CheckType(string path, Type numeric)
     {
@@ -114,19 +159,35 @@ public sealed record TuningSpace<TAlgorithm>
             throw new ArgumentException($"'{path}' is declared as {declared.Name}; state bounds of that type to tune it.", nameof(path));
     }
 
-    private abstract record TunedParameter(string Path)
+    // Sets a decoded value by string path or by composed path.
+    private abstract record Setter
+    {
+        internal abstract TAlgorithm Apply(TAlgorithm algorithm, object? value);
+    }
+
+    private sealed record NamedSetter(string Path) : Setter
+    {
+        internal override TAlgorithm Apply(TAlgorithm algorithm, object? value) => algorithm.WithParameterValue(Path, value);
+    }
+
+    private sealed record ComposedSetter<TValue>(ParameterPath<TAlgorithm, TValue> Path) : Setter
+    {
+        internal override TAlgorithm Apply(TAlgorithm algorithm, object? value) => algorithm.WithParameterValue(Path, (TValue)value!);
+    }
+
+    private abstract record TunedParameter(string Path, Setter Setter)
     {
         internal virtual (int Minimum, int Maximum) IntegerBounds => throw new UnreachableException();
     }
 
-    private sealed record RealParameter(string Path, double Minimum, double Maximum) : TunedParameter(Path);
+    private sealed record RealParameter(string Path, Setter Setter, double Minimum, double Maximum) : TunedParameter(Path, Setter);
 
-    private sealed record IntegerParameter(string Path, int Minimum, int Maximum) : TunedParameter(Path)
+    private sealed record IntegerParameter(string Path, Setter Setter, int Minimum, int Maximum) : TunedParameter(Path, Setter)
     {
         internal override (int Minimum, int Maximum) IntegerBounds => (Minimum, Maximum);
     }
 
-    private sealed record ChoiceParameter(string Path, ValueArray<object?> Choices) : TunedParameter(Path)
+    private sealed record ChoiceParameter(string Path, Setter Setter, ValueArray<object?> Choices) : TunedParameter(Path, Setter)
     {
         internal override (int Minimum, int Maximum) IntegerBounds => (0, Choices.Count - 1);
     }

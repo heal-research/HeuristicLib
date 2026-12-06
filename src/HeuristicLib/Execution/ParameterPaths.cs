@@ -8,6 +8,50 @@ namespace HEAL.HeuristicLib.Execution;
 /// <param name="Value">The value the configuration stores, which for a list is the stored list.</param>
 public readonly record struct ParameterValue(string Path, IParameter Parameter, object? Value);
 
+/// <summary>A parameter path composed from descriptors, which names a <typeparamref name="TValue"/> reached from a <typeparamref name="TRoot"/>.</summary>
+/// <remarks>
+/// <para>
+/// Compose one with <c>Then</c> and <c>At</c>, as in <c>GeneticAlgorithm&lt;RealVector&gt;.MutatorParameter.Then(GaussianMutator.MutationStrengthParameter)</c>,
+/// and apply it through the configuration with <c>GetParameterValue</c> and <c>WithParameterValue</c>. It names the same
+/// parameter as the string <see cref="Text"/> and yields the same labels. The compiler checks that each configuration fits
+/// the slot that holds it and that values have the declared type; whether a slot holds that configuration is checked when
+/// the path is applied.
+/// </para>
+/// <para>
+/// Each step matches the descriptor it was composed from by identity, so a path does not resolve when a slot holds a
+/// configuration that does not declare that descriptor. Two paths are equal when they consist of the same steps.
+/// </para>
+/// </remarks>
+public sealed record ParameterPath<TRoot, TValue>
+    where TRoot : class, IConfigurationNode
+{
+    internal ParameterPath(ValueArray<ParameterPathStep> steps)
+    {
+        Steps = steps;
+    }
+
+    internal ValueArray<ParameterPathStep> Steps { get; }
+
+    /// <summary>The path as a string, such as <c>Mutator.MutationStrength</c>.</summary>
+    public string Text => ParameterPathResolution.Format(Steps);
+
+    /// <summary>The descriptor of the last parameter on the path, which for a list entry is the list parameter.</summary>
+    public IParameter Parameter => Steps[^1].Descriptor!;
+
+    public override string ToString() => Text;
+
+    /// <summary>A descriptor is a path of length one.</summary>
+    public static implicit operator ParameterPath<TRoot, TValue>(Parameter<TRoot, TValue> parameter) =>
+        new([ParameterPathResolution.Step(parameter, typeof(TRoot))]);
+
+    /// <inheritdoc cref="op_Implicit(Parameter{TRoot, TValue})"/>
+    public static implicit operator ParameterPath<TRoot, TValue>(SettingParameter<TRoot, TValue> parameter) =>
+        new([ParameterPathResolution.Step(parameter, typeof(TRoot))]);
+}
+
+// One step of a path: a parameter, by name or as a descriptor declared by the expected owner type, and an optional list index.
+internal readonly record struct ParameterPathStep(string Name, IParameter? Descriptor, Type? Owner, int? Index);
+
 /// <summary>Reads and sets parameters by path, for callers that address settings by name rather than by typed property.</summary>
 /// <remarks>
 /// <para>
@@ -15,7 +59,8 @@ public readonly record struct ParameterValue(string Path, IParameter Parameter, 
 /// interfaces, which receive parameter names as data. It names parameters from the root, separated by dots, such as
 /// <c>Mutator.MutationStrength</c>, and a zero-based index selects one configuration of a list parameter, such as
 /// <c>Algorithms[1].PopulationSize</c>. A path reaches what the configurations declare, so a reference list entry or what
-/// a delegate creates is not part of one.
+/// a delegate creates is not part of one. A <see cref="ParameterPath{TRoot, TValue}"/> names the same parameters by
+/// descriptor.
 /// </para>
 /// <para>
 /// A path locates a configuration node, and setting a value changes that node wherever the graph holds it, as a
@@ -34,29 +79,26 @@ public static class ParameterPathExtensions
         public IReadOnlyList<ParameterValue> GetParameterValues()
         {
             var values = new List<ParameterValue>();
-            ParameterPath.Collect(root, "", values, new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance));
+            ParameterPathResolution.Collect(root, "", values, new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance));
             return values;
         }
 
         /// <summary>Returns the descriptor of the parameter the path names, which states its type and intended range.</summary>
         /// <remarks>For a list entry, such as <c>Algorithms[1]</c>, this is the list parameter.</remarks>
         /// <exception cref="ArgumentException">The path does not name a parameter of this configuration graph.</exception>
-        public IParameter GetParameter(string path) => ParameterPath.Resolve(root, path).Parameter;
+        public IParameter GetParameter(string path) => ParameterPathResolution.Resolve(root, path, ParameterPathResolution.Parse(path)).Parameter;
 
         /// <summary>Reads the value the path names.</summary>
         /// <exception cref="ArgumentException">The path does not name a parameter of this configuration graph.</exception>
-        public object? GetParameterValue(string path)
-        {
-            var target = ParameterPath.Resolve(root, path);
-            return target.Index is int index ? target.Parameter.GetChildren(target.Owner)[index] : target.Parameter.GetValue(target.Owner);
-        }
+        public object? GetParameterValue(string path) => ParameterPathResolution.Read(root, path, ParameterPathResolution.Parse(path));
 
         /// <inheritdoc cref="WithParameterValue{TRoot}(TRoot, string, object?)"/>
         /// <remarks>
         /// For callers that hold a configuration without its static type, such as a user interface or interop, which cannot
         /// infer a type argument.
         /// </remarks>
-        public IConfigurationNode WithParameterValue(string path, object? value) => ParameterPath.With(root, path, value);
+        public IConfigurationNode WithParameterValue(string path, object? value) =>
+            ParameterPathResolution.With(root, path, ParameterPathResolution.Parse(path), value, fit: true);
     }
 
     extension<TRoot>(TRoot root) where TRoot : class, IConfigurationNode
@@ -67,48 +109,115 @@ public static class ParameterPathExtensions
         /// serialized data fit. The configuration that declares the parameter changes wherever the graph holds it.
         /// </remarks>
         /// <exception cref="ArgumentException">The path does not name a parameter, or the value does not fit its declared type.</exception>
-        public TRoot WithParameterValue(string path, object? value) => ParameterPath.With(root, path, value);
+        public TRoot WithParameterValue(string path, object? value) =>
+            ParameterPathResolution.With(root, path, ParameterPathResolution.Parse(path), value, fit: true);
+    }
+
+    /// <summary>Reads the value the path names.</summary>
+    /// <exception cref="ArgumentException">A slot on the path holds a configuration that does not declare the next parameter, or is empty.</exception>
+    public static TValue GetParameterValue<TRoot, TOwner, TValue>(this TRoot root, ParameterPath<TOwner, TValue> path)
+        where TRoot : class, TOwner
+        where TOwner : class, IConfigurationNode =>
+        (TValue)ParameterPathResolution.Read(root, path.Text, path.Steps)!;
+
+    /// <summary>Returns this configuration graph with the parameter the path names set to the value.</summary>
+    /// <remarks>The configuration that declares the parameter changes wherever the graph holds it.</remarks>
+    /// <exception cref="ArgumentException">A slot on the path holds a configuration that does not declare the next parameter, or is empty.</exception>
+    public static TRoot WithParameterValue<TRoot, TOwner, TValue>(this TRoot root, ParameterPath<TOwner, TValue> path, TValue value)
+        where TRoot : class, TOwner
+        where TOwner : class, IConfigurationNode =>
+        ParameterPathResolution.With(root, path.Text, path.Steps, value, fit: false);
+
+    extension<TOwner, TSlot>(IParameter<TOwner, TSlot> slot) where TOwner : class, IConfigurationNode
+    {
+        /// <summary>Continues from the configuration this slot holds to one of its parameters.</summary>
+        /// <remarks>The configuration type must fit the slot; whether the slot holds one is checked when the path is applied.</remarks>
+        public ParameterPath<TOwner, TNext> Then<TChild, TNext>(IParameter<TChild, TNext> next)
+            where TChild : class, IConfigurationNode, TSlot =>
+            new([ParameterPathResolution.Step(slot, typeof(TOwner)), ParameterPathResolution.Step(next, typeof(TChild))]);
+    }
+
+    extension<TRoot, TSlot>(ParameterPath<TRoot, TSlot> path) where TRoot : class, IConfigurationNode
+    {
+        /// <inheritdoc cref="Then{TOwner, TSlot, TChild, TNext}(IParameter{TOwner, TSlot}, IParameter{TChild, TNext})"/>
+        public ParameterPath<TRoot, TNext> Then<TChild, TNext>(IParameter<TChild, TNext> next)
+            where TChild : class, IConfigurationNode, TSlot =>
+            new([.. path.Steps, ParameterPathResolution.Step(next, typeof(TChild))]);
+    }
+
+    extension<TOwner, TChild>(ListParameter<TOwner, TChild> list)
+        where TOwner : class, IConfigurationNode
+        where TChild : class, IConfigurationNode
+    {
+        /// <summary>Selects the configuration at a zero-based index of this list.</summary>
+        /// <exception cref="ArgumentOutOfRangeException">The index is negative.</exception>
+        public ParameterPath<TOwner, TChild> At(int index)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(index);
+            return new([ParameterPathResolution.Step(list, typeof(TOwner)) with { Index = index }]);
+        }
+    }
+
+    extension<TRoot, TChild>(ParameterPath<TRoot, ValueArray<TChild>> path)
+        where TRoot : class, IConfigurationNode
+        where TChild : class, IConfigurationNode
+    {
+        /// <summary>Selects the configuration at a zero-based index of the list this path names.</summary>
+        /// <exception cref="ArgumentException">The path names a setting rather than a list of configurations.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">The index is negative.</exception>
+        public ParameterPath<TRoot, TChild> At(int index)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(index);
+            var last = path.Steps[^1];
+            if (last.Index is not null || !last.Descriptor!.HoldsList)
+                throw new ArgumentException($"'{path.Text}' names no list of configurations to index.", nameof(path));
+            return new([.. path.Steps.Take(path.Steps.Count - 1), last with { Index = index }]);
+        }
     }
 }
 
 // Resolves paths against a configuration graph.
-internal static class ParameterPath
+internal static class ParameterPathResolution
 {
     // What a path names: the parameter, the configuration that declares it and, for a list entry, its index.
     internal readonly record struct Target(IConfigurationNode Owner, IParameter Parameter, int? Index);
 
-    internal static Target Resolve(IConfigurationNode root, string path)
+    internal static ParameterPathStep Step(IParameter descriptor, Type owner) => new(descriptor.Name, descriptor, owner, null);
+
+    internal static ValueArray<ParameterPathStep> Parse(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var segments = path.Split('.');
-        var owner = root;
-        for (var position = 0; position < segments.Length - 1; position++)
-        {
-            var (parameter, index) = Step(owner, segments, position, path);
-            owner = Child(owner, parameter, index, path, string.Join('.', segments[..(position + 1)]));
-        }
-        var (last, lastIndex) = Step(owner, segments, segments.Length - 1, path);
-        return new Target(owner, last, lastIndex);
+        return path.Split('.').Select(segment => ParseSegment(segment, path)).ToValueArray();
     }
 
-    internal static TRoot With<TRoot>(TRoot root, string path, object? value)
+    internal static string Format(IReadOnlyList<ParameterPathStep> steps) =>
+        string.Join('.', steps.Select(step => step.Index is int index ? $"{step.Name}[{index}]" : step.Name));
+
+    internal static Target Resolve(IConfigurationNode root, string path, IReadOnlyList<ParameterPathStep> steps)
+    {
+        var owner = root;
+        for (var position = 0; position < steps.Count - 1; position++)
+        {
+            var parameter = Find(owner, steps, position, path);
+            owner = Child(owner, parameter, steps[position].Index, path, Format([.. steps.Take(position + 1)]));
+        }
+        return new Target(owner, Find(owner, steps, steps.Count - 1, path), steps[^1].Index);
+    }
+
+    internal static object? Read(IConfigurationNode root, string path, IReadOnlyList<ParameterPathStep> steps)
+    {
+        var target = Resolve(root, path, steps);
+        return target.Index is int index ? target.Parameter.GetChildren(target.Owner)[index] : target.Parameter.GetValue(target.Owner);
+    }
+
+    internal static TRoot With<TRoot>(TRoot root, string path, IReadOnlyList<ParameterPathStep> steps, object? value, bool fit)
         where TRoot : class, IConfigurationNode
     {
-        var target = Resolve(root, path);
-        var fitted = Fit(value, target.Parameter.ValueType);
+        var target = Resolve(root, path, steps);
+        var fitted = fit ? Fit(value, target.Parameter.ValueType) : value;
         return root.Substitute(Substitution.Of<IConfigurationNode>(target.Owner, owner => target.Index is int index
             ? WithEntry(owner, target.Parameter, index, fitted, path)
             : WithValue(owner, target.Parameter, fitted, path)));
-    }
-
-    private static (IParameter Parameter, int? Index) Step(IConfigurationNode owner, string[] segments, int position, string path)
-    {
-        var (name, index) = Parse(segments[position], path);
-        var reached = string.Join('.', segments[..position]);
-        var parameter = Find(owner, name, path, reached);
-        if (index is int entry)
-            CheckEntry(owner, parameter, entry, path, reached);
-        return (parameter, index);
     }
 
     internal static void Collect(IConfigurationNode node, string prefix, List<ParameterValue> values, HashSet<IConfigurationNode> listed)
@@ -120,7 +229,7 @@ internal static class ParameterPath
             var path = prefix + parameter.Name;
             values.Add(new ParameterValue(path, parameter, parameter.GetValue(node)));
             var children = parameter.GetChildren(node);
-            if (IsList(parameter))
+            if (parameter.HoldsList)
             {
                 for (var index = 0; index < children.Count; index++)
                     Collect(children[index], $"{path}[{index}].", values, listed);
@@ -170,31 +279,49 @@ internal static class ParameterPath
         return parameter.Rewrite(owner, new EntryRewriter($"{parameter.Name}[{index}]", entry));
     }
 
-    private static (string Name, int? Index) Parse(string segment, string path)
+    private static ParameterPathStep ParseSegment(string segment, string path)
     {
         var open = segment.IndexOf('[');
         if (open < 0)
-            return segment.Length > 0 ? (segment, null) : throw Malformed(path);
+            return segment.Length > 0 ? new(segment, null, null, null) : throw Malformed(path);
         if (open == 0 || !segment.EndsWith(']') ||
             !int.TryParse(segment.AsSpan(open + 1, segment.Length - open - 2), NumberStyles.None, CultureInfo.InvariantCulture, out var index))
             throw Malformed(path);
-        return (segment[..open], index);
+        return new(segment[..open], null, null, index);
     }
 
-    private static IParameter Find(IConfigurationNode owner, string name, string path, string reached)
+    // Finds the step's parameter on the owner, by descriptor identity for a composed path and by name for a string, and
+    // checks its index.
+    private static IParameter Find(IConfigurationNode owner, IReadOnlyList<ParameterPathStep> steps, int position, string path)
     {
-        var parameters = owner.GetParameters();
-        var matches = parameters.Where(parameter => parameter.Name == name).ToArray();
-        if (matches.Length == 1)
-            return matches[0];
+        var step = steps[position];
+        var reached = Format([.. steps.Take(position)]);
         var at = reached.Length == 0 ? "the root" : $"'{reached}'";
-        var declared = parameters.Count == 0 ? "no parameters" : $"the parameters {string.Join(", ", parameters.Select(parameter => parameter.Name))}";
-        throw new ArgumentException($"'{path}' does not name a parameter: {ExecutionSignature.Name(owner.GetType())} at {at} declares {declared}.", nameof(path));
+        var parameters = owner.GetParameters();
+        IParameter parameter;
+        if (step.Descriptor is not null)
+        {
+            parameter = parameters.FirstOrDefault(declared => ReferenceEquals(declared, step.Descriptor))
+                ?? throw new ArgumentException($"'{path}' expects {ExecutionSignature.Name(step.Owner!)} at {at}, which holds {ExecutionSignature.Name(owner.GetType())}.", nameof(path));
+        }
+        else
+        {
+            var matches = parameters.Where(declared => declared.Name == step.Name).ToArray();
+            if (matches.Length != 1)
+            {
+                var declared = parameters.Count == 0 ? "no parameters" : $"the parameters {string.Join(", ", parameters.Select(candidate => candidate.Name))}";
+                throw new ArgumentException($"'{path}' does not name a parameter: {ExecutionSignature.Name(owner.GetType())} at {at} declares {declared}.", nameof(path));
+            }
+            parameter = matches[0];
+        }
+        if (step.Index is int index)
+            CheckEntry(owner, parameter, index, path, reached);
+        return parameter;
     }
 
     private static void CheckEntry(IConfigurationNode owner, IParameter parameter, int index, string path, string reached)
     {
-        if (!IsList(parameter))
+        if (!parameter.HoldsList)
             throw new ArgumentException($"'{path}' indexes {Describe(reached, parameter)}, which holds no list of configurations.", nameof(path));
         var count = parameter.GetChildren(owner).Count;
         if (index >= count)
@@ -205,7 +332,7 @@ internal static class ParameterPath
     {
         if (index is int entry)
             return parameter.GetChildren(owner)[entry];
-        if (IsList(parameter))
+        if (parameter.HoldsList)
             throw new ArgumentException($"'{path}' continues past the list '{reached}'; select one configuration by index, as in '{reached}[0]'.", nameof(path));
         var children = parameter.GetChildren(owner);
         if (children.Count == 1)
@@ -215,9 +342,6 @@ internal static class ParameterPath
             ? $"'{path}' continues past '{reached}', which is empty."
             : $"'{path}' continues past '{reached}', which holds the setting {Describe(value)} rather than a configuration.", nameof(path));
     }
-
-    // A list parameter holds its entries as places in the graph; a reference list names configurations placed elsewhere.
-    private static bool IsList(IParameter parameter) => parameter.HoldsList;
 
     private static string Describe(string reached, IParameter parameter) =>
         reached.Length == 0 ? $"'{parameter.Name}'" : $"'{reached}.{parameter.Name}'";

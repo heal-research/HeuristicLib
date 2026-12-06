@@ -157,6 +157,74 @@ public class ParameterPathTests
         Should.Throw<ArgumentException>(() => configuration.GetParameterValue(path)).Message.ShouldContain(reason);
     }
 
+    private static readonly ParameterPath<GeneticAlgorithm<RealVector>, double> Strength =
+        GeneticAlgorithm<RealVector>.MutatorParameter.Then(GaussianMutator.MutationStrengthParameter);
+
+    [Fact]
+    public void ComposedPath_NamesTheSameParameterAsItsText()
+    {
+        Strength.Text.ShouldBe("Mutator.MutationStrength");
+        Strength.Parameter.ShouldBeSameAs(GaussianMutator.MutationStrengthParameter);
+        Ga().GetParameterValue(Strength).ShouldBe(0.15);
+        Ga().WithParameterValue(Strength, 0.5).ShouldBe(Ga().WithParameterValue("Mutator.MutationStrength", 0.5));
+    }
+
+    [Fact]
+    public void ComposedPaths_AreEqualWhenTheyConsistOfTheSameSteps()
+    {
+        GeneticAlgorithm<RealVector>.MutatorParameter.Then(GaussianMutator.MutationStrengthParameter).ShouldBe(Strength);
+        GeneticAlgorithm<RealVector>.MutatorParameter.Then(GaussianMutator.PositionsParameter).ShouldNotBe(
+            GeneticAlgorithm<RealVector>.MutatorParameter.Then(GaussianMutator.MutationStrengthParameter) as object);
+    }
+
+    [Fact]
+    public void ComposedPath_SelectsAListEntry()
+    {
+        var cycle = CycleAlgorithm.Create(Ga(), Ga() with { PopulationSize = 20 });
+        var size = CycleAlgorithm<RealVector, PopulationState<RealVector>>.AlgorithmsParameter.At(1).Then(GeneticAlgorithm<RealVector>.PopulationSizeParameter);
+
+        size.Text.ShouldBe("Algorithms[1].PopulationSize");
+        cycle.GetParameterValue(size).ShouldBe(20);
+        cycle.WithParameterValue(size, 30).Algorithms[1].ShouldBe(Ga() with { PopulationSize = 30 });
+    }
+
+    [Fact]
+    public void ComposedPath_IndexesAListItReachesThroughAnotherSlot()
+    {
+        var sharing = CycleAlgorithm.Create(Ga(), Ga()).Sharing(Mutator);
+        var second = WrappingAlgorithm<RealVector, PopulationState<RealVector>>.ChildAlgorithmParameter
+            .Then(CycleAlgorithm<RealVector, PopulationState<RealVector>>.AlgorithmsParameter)
+            .At(1);
+
+        second.Text.ShouldBe("ChildAlgorithm.Algorithms[1]");
+        sharing.GetParameterValue(second).ShouldBe(Ga());
+    }
+
+    [Fact]
+    public void ComposedPath_ReportsASlotHoldingAConfigurationThatDoesNotDeclareTheNextParameter()
+    {
+        Should.Throw<ArgumentException>(() => Ga(new PolynomialMutator()).GetParameterValue(Strength))
+            .Message.ShouldContain("'Mutator.MutationStrength' expects GaussianMutator at 'Mutator', which holds PolynomialMutator");
+    }
+
+    [Fact]
+    public void ComposedPath_MatchesTheDescriptorItWasComposedFrom()
+    {
+        var limit = new Parameter<GaussianMutator, double>(nameof(GaussianMutator.MutationStrength), static mutator => mutator.MutationStrength,
+            static (mutator, value) => mutator with { MutationStrength = value });
+
+        Should.Throw<ArgumentException>(() => Ga().GetParameterValue(GeneticAlgorithm<RealVector>.MutatorParameter.Then(limit)));
+    }
+
+    [Fact]
+    public void Descriptor_IsAPathOfLengthOne()
+    {
+        ParameterPath<GeneticAlgorithm<RealVector>, int> size = GeneticAlgorithm<RealVector>.PopulationSizeParameter;
+
+        size.Text.ShouldBe("PopulationSize");
+        Ga().WithParameterValue(size, 20).PopulationSize.ShouldBe(20);
+    }
+
     [Fact]
     public void Range_IsDeclaredOnTheDescriptor()
     {

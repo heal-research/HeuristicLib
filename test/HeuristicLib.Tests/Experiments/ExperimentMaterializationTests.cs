@@ -159,6 +159,21 @@ public class ExperimentMaterializationTests
     }
 
     [Fact]
+    public void AComposedPathAndItsTextLabelTheSameSetting()
+    {
+        var strength = GeneticAlgorithm<RealVector>.MutatorParameter.Then(GaussianMutator.MutationStrengthParameter);
+        var grid = ExperimentTestSupport.CreateGeneticAlgorithm().AsParameterGrid()
+            .VaryBy(strength, [0.1, 0.3])
+            .VaryBy("Mutator.MutationStrength", [0.2]);
+
+        var run = Experiment.Create(grid).CreateRun(new TestFunctionProblem(new RastriginFunction(2)), RandomNumberGenerator.Create(42));
+
+        run.Trials.ShouldAllBe(trial => trial.Settings.Length == 1);
+        run.Trials.Select(trial => trial.Settings[0]).ShouldAllBe(setting => setting.Path == "Mutator.MutationStrength" && (double)setting.Value! == 0.2);
+        grid.Dimensions.Select(dimension => dimension.Path).ShouldBe(["Mutator.MutationStrength", "Mutator.MutationStrength"]);
+    }
+
+    [Fact]
     public void CycleAlgorithmListsCanBeVariedByDescriptorAndName()
     {
         var ga = ExperimentTestSupport.CreateGeneticAlgorithm();

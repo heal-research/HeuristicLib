@@ -55,6 +55,24 @@ public class TuningSpaceTests
     }
 
     [Fact]
+    public void ComposedPaths_TuneTheSameParametersAsTheirText()
+    {
+        var byText = TuningSpace.For(Ga())
+            .Tune("MutationRate")
+            .Tune("Selector.TournamentSize", 2, 8)
+            .Tune("Mutator.MutationStrength", 0.01, 0.5);
+        var composed = TuningSpace.For(Ga())
+            .Tune(GeneticAlgorithm<RealVector>.MutationRateParameter)
+            .Tune(GeneticAlgorithm<RealVector>.SelectorParameter.Then(TournamentSelector<RealVector>.TournamentSizeParameter), 2, 8)
+            .Tune(GeneticAlgorithm<RealVector>.MutatorParameter.Then(GaussianMutator.MutationStrengthParameter), 0.01, 0.5);
+        var genotype = new CompositeGenotype<RealVector, IntegerVector>(new RealVector([0.25, 0.4]), new IntegerVector([5]));
+
+        composed.Paths.ShouldBe(byText.Paths);
+        composed.SearchSpace.ShouldBe(byText.SearchSpace);
+        composed.Decode(genotype).ShouldBe(byText.Decode(genotype));
+    }
+
+    [Fact]
     public void Decode_ReportsAPathAnEarlierChoiceRemoved()
     {
         var space = TuningSpace.For(Ga())

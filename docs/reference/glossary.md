@@ -291,7 +291,7 @@ See also: Configuration, Parameter grid, Parameter path.
 
 Status: `Canonical`
 
-A parameter path names a parameter from a root configuration through the parameters that hold its configuration, such as `Mutator.MutationStrength` or `Algorithms[1].PopulationSize`. Paths address settings by name for experiments, interop and user interfaces; C# code uses properties and `with`. A path locates a configuration node, so setting a value changes that node wherever the graph holds it.
+A parameter path names a parameter from a root configuration through the parameters that hold its configuration, such as `Mutator.MutationStrength` or `Algorithms[1].PopulationSize`. It is written as a string or composed from descriptors as a `ParameterPath<TRoot, TValue>`, and both forms name the same parameter. Paths address settings for experiments, interop and user interfaces; C# code that changes a configuration uses properties and `with`. A path locates a configuration node, so setting a value changes that node wherever the graph holds it.
 
 See also: Configuration node, Parameter, Parameter grid.
 

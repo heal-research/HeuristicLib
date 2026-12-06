@@ -40,11 +40,12 @@ public sealed record ParameterGrid<TCandidate, TAlgorithm, TSearchState>
     /// <exception cref="ArgumentException">The path does not name a parameter of the prototype, or the values are empty or do not fit its type.</exception>
     public ParameterGrid<TCandidate, TAlgorithm, TSearchState> VaryBy<TValue>(string path, IReadOnlyList<TValue> values)
     {
-        var target = ParameterPath.Resolve(Prototype, path);
+        var steps = ParameterPathResolution.Parse(path);
+        var target = ParameterPathResolution.Resolve(Prototype, path, steps);
         var snapshot = SnapshotValues(values, $"parameter '{path}'");
         if (snapshot.Any(value => target.Index is null ? !target.Parameter.AcceptsValue(value) : value is not IConfigurationNode entry || !target.Parameter.ValueType.IsInstanceOfType(entry)))
             throw new ArgumentException($"Values for parameter '{path}' must match its declared value type.", nameof(values));
-        return AddDimension(new PathDimension<TAlgorithm, TValue>(path, target.Parameter, snapshot));
+        return AddDimension(new PathDimension<TAlgorithm, TValue>(path, steps, target.Parameter, snapshot));
     }
 
     internal static ValueArray<TValue> SnapshotValues<TValue>(IReadOnlyList<TValue> values, string label)
@@ -115,14 +116,14 @@ internal sealed record ParameterDimension<TAlgorithm, TValue>(IParameter Descrip
     internal override TAlgorithm Apply(TAlgorithm algorithm, int index) => Descriptor.WithValue(algorithm, Values[index]);
 }
 
-internal sealed record PathDimension<TAlgorithm, TValue>(string VariedPath, IParameter Descriptor, ValueArray<TValue> Values)
+internal sealed record PathDimension<TAlgorithm, TValue>(string Text, ValueArray<ParameterPathStep> Steps, IParameter Descriptor, ValueArray<TValue> Values)
     : ParameterGridDimension<TAlgorithm>
     where TAlgorithm : class, IConfigurationNode
 {
     internal override int Count => Values.Count;
-    internal override string Path => VariedPath;
+    internal override string Path => Text;
     internal override IParameter Parameter => Descriptor;
-    internal override object? Read(TAlgorithm algorithm) => algorithm.GetParameterValue(VariedPath);
+    internal override object? Read(TAlgorithm algorithm) => ParameterPathResolution.Read(algorithm, Text, Steps);
     internal override ValueArray<object?> BoxedValues => Values.Select(value => (object?)value).ToValueArray();
-    internal override TAlgorithm Apply(TAlgorithm algorithm, int index) => algorithm.WithParameterValue(VariedPath, Values[index]);
+    internal override TAlgorithm Apply(TAlgorithm algorithm, int index) => ParameterPathResolution.With(algorithm, Text, Steps, Values[index], fit: false);
 }

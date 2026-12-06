@@ -69,6 +69,15 @@ public sealed class ConfigurationDocumentationSpecs
 
         finer.ShouldBe(algorithm with { Mutator = new GaussianMutator(positions: 0.5, mutationStrength: 0.05) });
         algorithm.GetParameterValues().Select(value => value.Path).ShouldContain("Mutator.MutationStrength");
+
+        #region configuration-composed-parameter-paths
+        var strength = GeneticAlgorithm<RealVector>.MutatorParameter.Then(GaussianMutator.MutationStrengthParameter);
+        var composed = algorithm.WithParameterValue(strength, 0.05);
+        Console.WriteLine($"{strength.Text} = {composed.GetParameterValue(strength)}");
+        #endregion configuration-composed-parameter-paths
+
+        composed.ShouldBe(finer);
+        strength.Text.ShouldBe("Mutator.MutationStrength");
     }
 
     [Fact]

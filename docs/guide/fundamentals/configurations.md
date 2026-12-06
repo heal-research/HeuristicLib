@@ -26,6 +26,12 @@ C# code reads properties and changes a configuration with `with`. Experiments, P
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#configuration-parameter-paths{csharp}
 
+C# code that varies a nested setting in an experiment can compose the same path from descriptors instead. `Then` continues from the configuration a slot holds to one of its parameters, and `At` selects a list entry:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#configuration-composed-parameter-paths{csharp}
+
+A composed path has the same `Text` as its string and yields the same labels. The compiler checks that each configuration fits the slot that holds it and that values have the declared type. Whether a slot holds that configuration, here a `GaussianMutator`, is checked when the path is applied, and each step matches the descriptor it was composed from rather than its name. A descriptor converts to a path of length one.
+
 `GetParameterValues()` lists every parameter the root reaches, with its path, descriptor and value. A configuration held in several places is listed once, under the first path that reaches it. `WithParameterValue` returns a copy with the value set and changes the configuration that declares the parameter wherever the graph holds it, as a [substitution](#rewriting-a-graph-with-substitute) would. It converts a number of another numeric type when nothing is lost, so a value from JSON or Python fits. A path that names no parameter throws `ArgumentException` and lists the parameters the configuration it reached declares.
 
 A descriptor can declare a `Range`, the values a setting is meant to take, such as `ParameterRange.Between(0.0, 1.0)` for a mutation rate. Tuning and user interfaces offer that range. It checks nothing: values outside it fall into the tiers below.
