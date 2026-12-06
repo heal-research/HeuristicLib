@@ -42,21 +42,17 @@ clr.AddReference("HEAL.HeuristicLib.PythonInterop")
 
 from System import Array, Double, Func
 from HEAL.HeuristicLib.Encodings.SymbolicExpressions import ExpressionTree
+from HEAL.HeuristicLib.Execution import ParameterPathExtensions
 from HEAL.HeuristicLib.Objectives import ObjectiveVector
-from HEAL.HeuristicLib.PythonInterop import (
-    InteractiveSymbolicRegression,
-    InteractiveSymRegParameters,
-)
+from HEAL.HeuristicLib.PythonInterop import InteractiveSymbolicRegression
 
 x = Array[Double]([-2.0, -1.0, 0.0, 1.0, 2.0])
 y = Array[Double]([5.0, 2.0, 1.0, 2.0, 5.0])
 
-parameters = InteractiveSymRegParameters()
-parameters.PopulationSize = 100
-parameters.Generations = 30
-parameters.TreeLength = 20
-parameters.TreeDepth = 8
-parameters.Seed = 42
+algorithm = InteractiveSymbolicRegression.CreateAlgorithm()
+settings = {"PopulationSize": 100, "MaximumGenerations": 30, "Selector.TournamentSize": 3}
+for path, value in settings.items():
+    algorithm = ParameterPathExtensions.WithParameterValue(algorithm, path, value)
 
 
 def r2(objective):
@@ -83,7 +79,10 @@ population = InteractiveSymbolicRegression.Run(
     x,
     y,
     callback,
-    parameters,
+    algorithm,
+    treeLength=20,
+    treeDepth=8,
+    seed=42,
 )
 
 best = max(

@@ -12,24 +12,6 @@ using HEAL.HeuristicLib.Random;
 namespace HEAL.HeuristicLib.PythonInterop;
 
 /// <summary>
-/// Parameters for interactive symbolic regression, configurable from Python.
-/// </summary>
-public class InteractiveSymRegParameters
-{
-    public int PopulationSize { get; set; } = 200;
-    public int Generations { get; set; } = 30;
-    public int TreeLength { get; set; } = 40;
-    public int TreeDepth { get; set; } = 20;
-    public double MutationRate { get; set; } = 0.1;
-    public int TournamentSize { get; set; } = 4;
-    public int Elites { get; set; } = 1;
-    public int ParameterOptimizationIterations { get; set; } = 5;
-    public int Seed { get; set; } = -1;
-    public string[] AllowedSymbols { get; set; } = ["add", "sub", "mul", "div", "sqrt", "log", "constant", "variable"];
-    public bool UseLinearScaling { get; set; } = true;
-}
-
-/// <summary>
 /// Evaluator that calls a Python callback after each population evaluation for visualization.
 /// </summary>
 public sealed record VisualizationCallbackEvaluator(Func<ExpressionTree[], ObjectiveVector[], double[][]> PopulationCallback)
@@ -68,6 +50,8 @@ public static class InteractiveSymbolicRegression
     };
 
     private static readonly string[] TerminalSymbolNames = ["constant", "variable"];
+
+    private static readonly string[] DefaultSymbols = ["add", "sub", "mul", "div", "sqrt", "log", "constant", "variable"];
 
     public static RegressionData CreateRegressionDataFromArrays(double[] xValues, double[] yValues)
     {
@@ -114,38 +98,49 @@ public static class InteractiveSymbolicRegression
         return [.. OperationSymbols.Keys, .. TerminalSymbolNames];
     }
 
-    public static Population<ExpressionTree> Run(double[] xValues, double[] yValues, Func<ExpressionTree[], ObjectiveVector[], double[][]> populationCallback, InteractiveSymRegParameters parameters, CancellationToken ct = default)
+    /// <summary>The genetic programming algorithm interactive symbolic regression runs by default.</summary>
+    /// <remarks>
+    /// Python changes its settings by path before passing it to <see cref="Run"/>, for example
+    /// <c>ParameterPathExtensions.WithParameterValue(algorithm, "Selector.TournamentSize", 4)</c>. <see cref="Run"/> sets
+    /// the evaluator.
+    /// </remarks>
+    public static GeneticAlgorithm<ExpressionTree> CreateAlgorithm() => new()
     {
-        var data = CreateRegressionDataFromArrays(xValues, yValues);
-        var searchSpace = BuildSearchSpace(parameters.AllowedSymbols, ["x"], parameters.UseLinearScaling, parameters.TreeLength, parameters.TreeDepth);
-        var problem = new SymbolicRegressionProblem(data, Metrics.R2, searchSpace, parameters.UseLinearScaling);
-        var mutator = new ChoosePerItem<Mutation, ExpressionTree>(
+        Creator = new RampedHalfAndHalfTreeCreator(),
+        Crossover = new SubtreeCrossover(),
+        Mutator = new ChoosePerItem<Mutation, ExpressionTree>(
             [
                 new NodeReplacementMutator(),
                 new LocalPerturbationMutator(),
                 new LocalPerturbationMutator(LocalPerturbationTargets.All),
                 new ShrinkSubtreeMutator(),
                 new SubtreeMutator()
-            ]);
-        var algorithm = new GeneticAlgorithm<ExpressionTree>
-        {
-            Creator = new RampedHalfAndHalfTreeCreator(),
-            Crossover = new SubtreeCrossover(),
-            Mutator = mutator,
-            MutationRate = parameters.MutationRate,
-            Selector = new TournamentSelector<ExpressionTree>(parameters.TournamentSize),
-            PopulationSize = parameters.PopulationSize,
-            Elites = parameters.Elites,
-            Evaluator = new VisualizationCallbackEvaluator(populationCallback),
-            MaximumGenerations = parameters.Generations,
-            Refiner = new NumericParameterFittingRefiner { MaximumIterations = parameters.ParameterOptimizationIterations }
-        };
-        var seed = parameters.Seed >= 0
-            ? parameters.Seed
-            : System.Random.Shared.Next();
+            ]),
+        MutationRate = 0.1,
+        Selector = new TournamentSelector<ExpressionTree>(4),
+        PopulationSize = 200,
+        Elites = 1,
+        MaximumGenerations = 30,
+        Refiner = new NumericParameterFittingRefiner { MaximumIterations = 5 }
+    };
 
-        return algorithm
-            .RunToCompletion(problem, RandomNumberGenerator.Create(seed), ct: ct)
+    /// <summary>Runs the algorithm on the samples, passing each evaluated population to the callback.</summary>
+    /// <remarks>
+    /// The algorithm, such as <see cref="CreateAlgorithm"/> with changed settings, runs with an evaluator that calls the
+    /// callback. Allowed symbols default to all of <see cref="GetAvailableSymbols"/> but <c>exp</c>, and a negative seed
+    /// draws a random one.
+    /// </remarks>
+    public static Population<ExpressionTree> Run(double[] xValues, double[] yValues, Func<ExpressionTree[], ObjectiveVector[], double[][]> populationCallback,
+        GeneticAlgorithm<ExpressionTree> algorithm, string[]? allowedSymbols = null, int treeLength = 40, int treeDepth = 20, bool useLinearScaling = true,
+        int seed = -1, CancellationToken ct = default)
+    {
+        var data = CreateRegressionDataFromArrays(xValues, yValues);
+        var searchSpace = BuildSearchSpace(allowedSymbols ?? DefaultSymbols, ["x"], useLinearScaling, treeLength, treeDepth);
+        var problem = new SymbolicRegressionProblem(data, Metrics.R2, searchSpace, useLinearScaling);
+        var random = RandomNumberGenerator.Create(seed >= 0 ? seed : System.Random.Shared.Next());
+
+        return (algorithm with { Evaluator = new VisualizationCallbackEvaluator(populationCallback) })
+            .RunToCompletion(problem, random, ct: ct)
             .Population;
     }
 }
