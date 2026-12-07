@@ -153,7 +153,10 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                 },
                 {
                     text: "Terms",
-                    items: [{ text: "Glossary", link: "/reference/glossary" }],
+                    items: [
+                        { text: "Glossary", link: "/reference/glossary" },
+                        { text: "Candidate model", link: "/reference/candidate-model" },
+                    ],
                 },
                 {
                     text: "Catalogs",
