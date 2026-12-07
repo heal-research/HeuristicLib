@@ -34,6 +34,7 @@ public class TuningSpaceTests
         searchSpace.SearchSpace2.Minimum.ShouldBe(new IntegerVector([2, 0]));
         searchSpace.SearchSpace2.Maximum.ShouldBe(new IntegerVector([8, 1]));
         space.Paths.ShouldBe(["MutationRate", "Selector.TournamentSize", "Mutator", "Mutator.MutationStrength"]);
+        space.SearchSpace.ShouldBeSameAs(searchSpace);
     }
 
     [Fact]

@@ -23,11 +23,24 @@ namespace HEAL.HeuristicLib.Problems.MetaOptimization;
 public sealed record TuningSpace<TAlgorithm>
     where TAlgorithm : class, IConfigurationNode
 {
-    private ValueArray<TunedParameter> Tuned { get; init; }
+    private readonly ValueArray<TunedParameter> tunedParameters;
+
+    // Each tuned parameter is added once, so the search space is built when the list changes rather than on every read.
+    private ValueArray<TunedParameter> Tuned
+    {
+        get => tunedParameters;
+        init
+        {
+            tunedParameters = value;
+            SearchSpace = CreateSearchSpace(value);
+        }
+    }
 
     internal TuningSpace(TAlgorithm prototype)
     {
         Prototype = prototype;
+        tunedParameters = [];
+        SearchSpace = CreateSearchSpace(tunedParameters);
     }
 
     /// <summary>The configuration on which decoding sets the tuned parameters.</summary>
@@ -53,20 +66,7 @@ public sealed record TuningSpace<TAlgorithm>
     }
 
     /// <summary>The meta-optimization search space, with one position per tuned parameter in its real or integer part.</summary>
-    public CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace> SearchSpace
-    {
-        get
-        {
-            var positions = Tuned.Select(tuned => tuned.Values.Position).ToArray();
-            var reals = positions.OfType<RealPosition>().ToArray();
-            var integers = positions.OfType<IntegerPosition>().ToArray();
-            var real = new BoundedRealVectorSearchSpace(reals.Length,
-                new RealVector(reals.Select(position => position.Minimum)), new RealVector(reals.Select(position => position.Maximum)));
-            var integer = new IntegerVectorSearchSpace(integers.Length,
-                new IntegerVector(integers.Select(position => position.Minimum)), new IntegerVector(integers.Select(position => position.Maximum)));
-            return real.CombinedWith<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace>(integer);
-        }
-    }
+    public CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace> SearchSpace { get; private init; }
 
     /// <summary>Returns the prototype with each tuned parameter set to the value the genotype encodes.</summary>
     /// <exception cref="ArgumentException">A path does not resolve after an earlier choice replaced a configuration on it.</exception>
@@ -90,6 +90,18 @@ public sealed record TuningSpace<TAlgorithm>
 
     internal TuningSpace<TAlgorithm> Add(string path, TuningSetter<TAlgorithm> setter, ITuningValues values) =>
         this with { Tuned = [.. Tuned, new TunedParameter(path, setter, values)] };
+
+    private static CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace> CreateSearchSpace(ValueArray<TunedParameter> tuned)
+    {
+        var positions = tuned.Select(parameter => parameter.Values.Position).ToArray();
+        var reals = positions.OfType<RealPosition>().ToArray();
+        var integers = positions.OfType<IntegerPosition>().ToArray();
+        var real = new BoundedRealVectorSearchSpace(reals.Length,
+            new RealVector(reals.Select(position => position.Minimum)), new RealVector(reals.Select(position => position.Maximum)));
+        var integer = new IntegerVectorSearchSpace(integers.Length,
+            new IntegerVector(integers.Select(position => position.Minimum)), new IntegerVector(integers.Select(position => position.Maximum)));
+        return real.CombinedWith<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace>(integer);
+    }
 
     private void CheckType(string path, Type numeric)
     {
