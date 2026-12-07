@@ -35,7 +35,19 @@ public class EliteSelectorTests
         requestedCounts.ShouldBe(expectedChildCount is int remaining ? [remaining] : []);
     }
 
-    private static IReadOnlyList<EvaluatedCandidate<string>> Select(RecordingSelector childSelector, int elites, int count)
+    [Fact]
+    public void Select_WithoutElites_NeedsNoTotalOrder()
+    {
+        var requestedCounts = new List<int>();
+        var child = new RecordingSelector(requestedCounts.Add);
+
+        var selected = Select(child, 0, 2, MultiObjective.Minimize(2));
+
+        selected.Select(candidate => candidate.Candidate).ShouldBe(["worst", "worst"]);
+        requestedCounts.ShouldBe([2]);
+    }
+
+    private static IReadOnlyList<EvaluatedCandidate<string>> Select(RecordingSelector childSelector, int elites, int count, ObjectiveDirections? objective = null)
     {
         var population = new[]
         {
@@ -45,7 +57,7 @@ public class EliteSelectorTests
         };
 
         var selector = new EliteSelector<string>(childSelector) { Elites = elites };
-        var problem = FuncProblem.Create(static (string _) => 0.0, HEAL.HeuristicLib.Tests.TestSupport.Mocks.DummySearchSpace<string>.Instance, SingleObjective.Minimize);
+        var problem = FuncProblem.Create(static (string _) => 0.0, HEAL.HeuristicLib.Tests.TestSupport.Mocks.DummySearchSpace<string>.Instance, objective ?? SingleObjective.Minimize);
         var executor = ResolutionScope.Create().Resolve<string, ISearchSpace<string>, IProblem<string, ISearchSpace<string>>>(selector, problem);
 
         return executor.Select(population, count, new SequenceRandomNumberGenerator());

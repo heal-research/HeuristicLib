@@ -63,7 +63,9 @@ public record EliteSelector<TCandidate>
     {
         public override IReadOnlyList<EvaluatedCandidate<TCandidate>> Select(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, int count, IRandomNumberGenerator random)
         {
-            var selectedElites = BestSelector.Select(population, problem.Objective, Math.Min(elites, count));
+            // Without elites nothing is ranked, so an objective without a total order serves too.
+            var eliteCount = Math.Min(elites, count);
+            IReadOnlyList<EvaluatedCandidate<TCandidate>> selectedElites = eliteCount > 0 ? BestSelector.Select(population, problem.Objective, eliteCount) : [];
             var remainingCount = count - selectedElites.Count;
             if (remainingCount <= 0)
                 return selectedElites;

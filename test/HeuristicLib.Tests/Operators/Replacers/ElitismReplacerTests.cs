@@ -37,6 +37,17 @@ public class ElitismReplacerTests
         result.Select(candidate => candidate.Candidate).ShouldBe(expected);
     }
 
+    [Fact]
+    public void Replace_WithoutElites_NeedsNoTotalOrder()
+    {
+        var previous = new[] { EvaluatedCandidate.From("previous", new ObjectiveVector(0, 1)) };
+        var offspring = new[] { EvaluatedCandidate.From("offspring", new ObjectiveVector(1, 0)) };
+
+        var result = ElitismReplacer.Replace(previous, offspring, MultiObjective.Minimize(2), 1, 0);
+
+        result.Select(candidate => candidate.Candidate).ShouldBe(["offspring"]);
+    }
+
     // elites: 1 takes the single-scan path, 2 the sort. Equally good previous candidates keep population order.
     [Theory]
     [InlineData(1, new[] { "best-1", "offspring-1", "offspring-2" })]
