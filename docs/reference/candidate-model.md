@@ -46,7 +46,7 @@ A component need not be a field. A **virtual component** reads and writes values
 
 Two components are **independent** when writing one never changes the other: `get₁(set₂(t, v)) = get₁(t)`, and their writes commute. The fields of one record are independent. A virtual component and the fields it covers are not.
 
-A set of components is **complete** when its components determine the candidate. Then a function `compose : T₁ × … × Tₖ → T` exists with `getᵢ(compose(v₁, …, vₖ)) = vᵢ`. A complete set of independent components is exactly an isomorphism with the product.
+A set of components is **complete** when its components determine the candidate: candidates with equal components are equal. A complete set of independent components is an isomorphism with the product. Writing each component in turn reaches every tuple of component values, so a function `compose : T₁ × … × Tₖ → T` exists with `getᵢ(compose(v₁, …, vₖ)) = vᵢ`. Dependent components may determine a candidate while some tuples belong to no candidate.
 
 ### Operators on composite candidates
 
@@ -59,7 +59,7 @@ A set of components is **complete** when its components determine the candidate.
 The laws have these consequences:
 
 1. **Lifting composes.** `lift_ℓ(m₂ ∘ m₁) = lift_ℓ(m₂) ∘ lift_ℓ(m₁)`, and `lift_{ℓ;ℓ'}(m) = lift_ℓ(lift_ℓ'(m))`. A pipeline of lifted operators means what it says.
-2. **Independent operators commute.** Lifted operators on independent components give the same result in any order.
+2. **Independent operators commute.** Lifted deterministic operators on independent components give the same result in any order. Randomized ones do when each draws its own random numbers. When they share one stream, the order changes which numbers each draws, but not the distribution of the result.
 3. **Crossovers combine.** Crossing with the lifted crossovers of a complete set of independent components in turn, each result being the next first parent, gives `compose(x₁(a₁, b₁), …, xₖ(aₖ, bₖ))`. Every component is the crossover of the parents' components. On dependent components the result depends on the order.
 4. **Contracts lift.** An invariant `I` of `Xᵢ` lifts to the invariant `{t | I(get(t))}` of `X`. A lifted operator ensures the lifted invariants its own operator ensures. It keeps the invariants of every component independent of its own. When the operators of every component are valid, the composite operator is valid.
 
@@ -75,7 +75,7 @@ A problem reads the components of its candidates however it needs. Its evaluatio
 
 An evaluation is **separable** over a set of components when `f(t) = ⊕ᵢ gᵢ(getᵢ(t))` for some evaluations `gᵢ` and a monotone combination `⊕`. Only then does a component have a quality of its own. In general it has none. The length of a tour in a traveling thief problem matters only together with the packing.
 
-Fixing the other components, the **collaborators**, by a **context** candidate `c` turns the problem into a problem over one component: `f|c,ℓ(v) = f(set_ℓ(c, v))`, with search space `space_ℓ(X)`. Cooperative coevolution evaluates a subcomponent this way (Potter and De Jong, 2000). The restriction is exact, but it needs a context. An operator that evaluates one component needs the context of the candidate it varies.
+Fixing the other components, the **collaborators**, by a **context** candidate `c` turns the problem into a problem over one component: `f|c,ℓ(v) = f(set_ℓ(c, v))`, with search space `{v ∈ space_ℓ(X) | set_ℓ(c, v) ∈ X}`. That is `space_ℓ(X)` when `X` is a product. Constraints across components may exclude some values of the component's space. Cooperative coevolution evaluates a subcomponent this way (Potter and De Jong, 2000). The restriction is exact, but it needs a context. An operator that evaluates one component needs the context of the candidate it varies.
 
 A composite problem may also contain problems of its components, such as the traveling salesman problem inside a traveling thief problem. Such an **auxiliary problem** has its own data and objective. It is not a restriction of `f`, but operators written for it work on the component and may use its objective as a surrogate. For a separable evaluation, auxiliary problems are exact.
 
@@ -114,7 +114,7 @@ Self-adaptation differs from [adaptation](/reference/glossary#adaptation). A sel
 **Bookkeeping** is what an algorithm keeps per population member and no operator varies, such as age, birth generation, rank, crowding distance or lineage. It is neither searched, nor evaluated, nor constrained. It has no search space and no problem, and it lives in the algorithm's search state. It comes in two sorts:
 
 - **Derived** bookkeeping is a function of the current population and its objective vectors, such as rank and crowding distance.
-- **Inherited** bookkeeping follows from the parents' bookkeeping, such as age, where an offspring takes its oldest parent's age (Hornby, 2006). It needs **provenance**, the knowledge which members produced each offspring.
+- **Inherited** bookkeeping follows from the parents' bookkeeping, such as age, where an offspring's age is one more than its oldest parent's (Hornby, 2006). It needs **provenance**, the knowledge which members produced each offspring.
 
 ## Classification
 
@@ -129,7 +129,7 @@ Two questions decide where a value belongs: whether operators vary it, and wheth
 
 ## References
 
-- Bean, J. C. (1994). Genetics and random keys for sequencing and optimization. ORSA Journal on Computing 6(2).
+- Bean, J. C. (1994). Genetic algorithms and random keys for sequencing and optimization. ORSA Journal on Computing 6(2).
 - Beyer, H.-G. and Schwefel, H.-P. (2002). Evolution strategies: A comprehensive introduction. Natural Computing 1(1).
 - Eiben, A. E., Hinterding, R. and Michalewicz, Z. (1999). Parameter control in evolutionary algorithms. IEEE Transactions on Evolutionary Computation 3(2).
 - Foster, J. N., Greenwald, M. B., Moore, J. T., Pierce, B. C. and Schmitt, A. (2007). Combinators for bidirectional tree transformations: A linguistic approach to the view-update problem. ACM Transactions on Programming Languages and Systems 29(3).
