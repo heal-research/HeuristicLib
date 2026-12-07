@@ -73,7 +73,7 @@ public class BuiltInConfigurationChecksTests
         ["Fitting variables"] = Over(new NumericParameterFittingRefiner { FittingData = Data("other", [1.0]) }, "FittingData", new NumericParameterFittingRefiner { FittingData = Data("x", [1.0]) }, TreeSpace)
     };
 
-    // Whether a configuration compares objective vectors by a total order, with the setting that decides it at both sides.
+    // Whether a configuration ranks objective vectors by a total order, with the setting that decides it at both sides.
     private static readonly Dictionary<string, (IConfigurationNode Configuration, bool NeedsTotalOrder)> TotalOrder = new()
     {
         ["GA without elites"] = (Genetic with { Elites = 0 }, false),
@@ -81,10 +81,8 @@ public class BuiltInConfigurationChecksTests
         ["NSGA-II"] = (Nsga, false),
         ["Comma strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Comma }, true),
         ["Plus strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Plus }, true),
-        ["Hill climber without neighbors"] = (Climber with { MaxNeighbors = 0 }, false),
-        ["Hill climber with a neighbor"] = (Climber with { MaxNeighbors = 1 }, true),
-        ["Tournament of one"] = (new TournamentSelector<RealVector>(1), false),
-        ["Tournament of two"] = (new TournamentSelector<RealVector>(2), true),
+        ["Hill climber"] = (Climber, false),
+        ["Tournament of two"] = (new TournamentSelector<RealVector>(2), false),
         ["Elite selector without elites"] = (Selector.CombinedWithElites(0), false),
         ["Elite selector with an elite"] = (Selector.CombinedWithElites(1), true),
         ["Elitism replacer without elites"] = (new ElitismReplacer<RealVector>(0), false),

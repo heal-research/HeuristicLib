@@ -108,6 +108,15 @@ public sealed class ObjectiveVector : IReadOnlyList<double>, IEquatable<Objectiv
     public bool IsIncomparableTo(ObjectiveVector other, ObjectiveDirections objective) =>
         CompareTo(other, objective) == DominanceRelation.Incomparable;
 
+    /// <summary>
+    /// Compares by the total order of <paramref name="objective"/>, or by dominance when it defines none. Mutually
+    /// nondominated vectors are then neither better nor worse than each other.
+    /// </summary>
+    internal bool IsBetterThan(ObjectiveVector other, ObjectiveDirections objective) =>
+        objective.TotalOrderComparer is NoTotalOrderComparer
+            ? Dominates(other, objective)
+            : objective.TotalOrderComparer.Compare(this, other) < 0;
+
     public override string ToString() =>
         $"[{string.Join(", ", values.Select(v => v.ToString(CultureInfo.InvariantCulture)))}]";
 

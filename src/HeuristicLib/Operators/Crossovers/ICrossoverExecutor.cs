@@ -28,13 +28,6 @@ public static class Parents
 
 public static class ParentsExtensions
 {
-    // Decides parent order. Without a total order, as for several objectives, only Pareto dominance makes a parent
-    // better, and mutually nondominated parents count as equal, so they keep their order.
-    internal static bool IsBetter(ObjectiveVector candidate, ObjectiveVector other, ObjectiveDirections objective) =>
-        objective.TotalOrderComparer is NoTotalOrderComparer
-            ? candidate.Dominates(other, objective)
-            : objective.TotalOrderComparer.Compare(candidate, other) < 0;
-
     extension<T>((T Parent1, T Parent2) parents)
     {
         public Parents<T> ToParents() => Parents.From(parents.Parent1, parents.Parent2);
@@ -74,7 +67,7 @@ public static class ParentsExtensions
             {
                 var p1 = parents[j];
                 var p2 = parents[j + 1];
-                if (objective is not null && IsBetter(p2.ObjectiveVector, p1.ObjectiveVector, objective))
+                if (objective is not null && p2.ObjectiveVector.IsBetterThan(p1.ObjectiveVector, objective))
                     (p1, p2) = (p2, p1);
                 parentPairs[i] = Parents.From(p1.Candidate, p2.Candidate);
             }

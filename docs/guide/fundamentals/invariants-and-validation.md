@@ -92,7 +92,7 @@ Validation follows the children a composition declares, so nested operators are 
 An algorithm or operator also checks its own settings. Validation reports a value with which the configuration would fail or produce nothing, such as a population size of zero. An unusual value that still runs is accepted, as [Setting values outside the intended range](/guide/fundamentals/configurations#setting-values-outside-the-intended-range) describes. Some settings depend on the run:
 
 - **The search space.** A `FullTreeCreator` depth must fit the search space's depth and length limits, and a `NormalDistributedCreator` needs one mean per dimension or a single mean for all.
-- **The objective.** `TournamentSelector`, elitism, `EvolutionStrategy` and others compare any two objective vectors. A multi-objective problem without a total order, such as one created with `MultiObjective.Minimize(2)`, cannot use them. Choose a total order such as `MultiObjective.WeightedSum`, or operators that work with dominance, such as those of `NSGA2`.
+- **The objective.** Elitism, `EvolutionStrategy`, the rank selectors and others rank objective vectors. A multi-objective problem without a total order, such as one created with `MultiObjective.Minimize(2)`, cannot use them. Choose a total order such as `MultiObjective.WeightedSum`, or operators that work with dominance, such as those of `NSGA2`.
 
 [Check your own settings](/extend/writing-operators#check-your-own-settings) shows how a component of your own takes part.
 

@@ -31,6 +31,15 @@ Do not invent a total ordering unless your domain supplies a real preference, su
 
 `MultiObjective.Create` builds directions for several objectives. Multiobjective directions carry no total order comparer, so code that asks for `TotalOrderComparer` cannot pick a single best candidate. Choose what the result should be instead: use `ParetoFront.ExtractFrom` to reduce a population to its nondominated members, or supply an explicit comparer, such as `LexicographicComparer`, when a report needs one ranking. [Multiobjective optimization](/examples/multi-objective) works through a complete NSGA-II run and shows how to read and use the resulting front.
 
+### Without a total order
+
+Algorithms and operators differ in what they ask of the objective:
+
+- **Comparing two candidates** works with dominance. `TournamentSelector`, `HillClimber`, `OrderedParentPairsSelector` and the improvement criteria of a refiner use the total order when there is one and dominance otherwise. Two candidates that trade one objective for another then count as neither better nor worse.
+- **Ranking candidates** needs a total order. Elitism, `EvolutionStrategy`, `BestSelector`, the rank selectors and `StagnationTerminator` are [refused before the run](/guide/fundamentals/invariants-and-validation#settings) on a problem without one.
+
+Dominance decides fewer comparisons as the number of objectives grows or the search nears the Pareto front. A tournament then comes close to a random pick, and a hill climber often stops early because few neighbors dominate its solution. Prefer `NSGA2` to search for a front.
+
 When dimension priority is deliberate, `LexicographicComparer` compares objectives in the supplied `order`, or ascending index order when it is omitted. A supplied order must contain every objective index exactly once. Duplicate, missing or out-of-range indices, including an order of the wrong length, are rejected at construction. The comparer snapshots both the directions and order. Supplying this comparer to analysis changes that analysis's ordering, not the problem's optimization objective.
 
 ## Evaluated candidates

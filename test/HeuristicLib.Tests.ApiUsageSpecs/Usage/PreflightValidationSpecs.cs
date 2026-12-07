@@ -281,8 +281,8 @@ public class PreflightValidationSpecs
     }
 
     /// <summary>
-    /// A selector that compares any two objective vectors cannot rank a problem that only defines dominance. The run is
-    /// refused up front instead of failing at the first selection.
+    /// A selector that ranks the whole population needs a total order, which a problem that only defines dominance does
+    /// not have. The run is refused up front instead of failing at the first selection.
     /// </summary>
     [Fact]
     public void AnObjectiveWithoutATotalOrder_RefusesAnOperatorThatNeedsOne()
@@ -293,7 +293,7 @@ public class PreflightValidationSpecs
             Creator = new FixedCardinalityCreator(),
             Crossover = new FirstParentCrossover(),
             Mutator = new BitSwapMutator(),
-            Selector = new TournamentSelector<BoolVector>(tournamentSize: 2),
+            Selector = new LinearRankSelector<BoolVector>(),
             Elites = 0
         };
 

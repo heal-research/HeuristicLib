@@ -117,6 +117,30 @@ public class HillClimberTests
         StateCandidate(states[1]).ShouldBe(evaluated.Skip(1).Take(8).Min());
     }
 
+    // The batch's neighbors are -1 to -4. The first trades one objective for the other, the next two dominate the initial
+    // candidate but not each other, and the last dominates both. Every neighbor of -4 is a trade-off, so the search ends.
+    [Fact]
+    public void RunStreaming_WithoutATotalOrder_MovesOnlyToADominatingNeighbor()
+    {
+        var problem = new FuncProblem<int, DummySearchSpace<int>>(
+            static candidate => candidate switch
+            {
+                0 => new ObjectiveVector(3.0, 3.0),
+                -1 => new ObjectiveVector(1.0, 4.0),
+                -2 => new ObjectiveVector(2.0, 3.0),
+                -3 => new ObjectiveVector(3.0, 2.0),
+                -4 => new ObjectiveVector(2.0, 2.0),
+                _ => new ObjectiveVector(0.0, 5.0)
+            },
+            DummySearchSpace<int>.Instance,
+            MultiObjective.Minimize(2));
+        var algorithm = new HillClimber<int> { Creator = new ConstantCreator(0), Mutator = new PositionStepMutator(), MaxNeighbors = 4, BatchSize = 4 };
+
+        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+
+        states.Select(StateCandidate).ShouldBe([0, -4]);
+    }
+
     // batchSize: acts as one for size <= 0, the nearest intended size.
     [Theory]
     [InlineData(0)]
