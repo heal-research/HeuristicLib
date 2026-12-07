@@ -2,7 +2,7 @@
 
 Review aid for the prototype on `feat/composite-representations`. Nothing is committed. The prototype lives in `HeuristicLib.Experimental` and its tests; `src/HeuristicLib` is unchanged.
 
-[candidate-representation-spec.md](candidate-representation-spec.md) states the model and the requirements; [representation-design-evaluation.md](representation-design-evaluation.md) compares the first prototype, design A, with alternatives B to G. On 2026-12-06 B and C replaced A's self-adaptation and E added keyed composites; this document describes the result.
+[candidate-representation-spec.md](candidate-representation-spec.md) states the model and the requirements; [representation-design-evaluation.md](representation-design-evaluation.md) compares the first prototype, design A, with alternatives B to G. On 2026-12-06 B and C replaced A's self-adaptation and E added keyed composites. On 2026-12-07 keyed composites were removed again in favour of own records for named components and positional composites for unnamed ones; this document describes the result.
 
 ## Accepted model
 
@@ -14,7 +14,7 @@ Accepted on 2026-12-05, for now, to see whether it works out for HeuristicLib. C
 
 **Rule:** no search space exists without a problem that evaluates its candidates.
 
-**Naming:** a piece of a composite candidate is a _component_. `ICandidateComponent` identifies one: it reads the component, replaces it and locates its search space. A component evaluated with fixed collaborators is a `ComponentProblem`. An algorithm searches another representation than the problem's through an `IDecoder` and the `DecodingAlgorithm` wrapper, which binds it to a `DecodedProblem`. Self-adaptation is the decoder that projects a `SelfAdaptive<TObject, TStrategy>` onto its `ObjectParameters`; for mutation step sizes it is `StepSizeSelfAdaptation`. These replaced `ISelfAdaptation`, `SelfAdaptiveAlgorithm`, `SelfAdaptiveProblem` and `StepSizes` on 2026-12-06.
+**Naming:** a piece of a composite candidate is a _component_. `ICandidateComponent` identifies one: it reads the component, replaces it and locates its search space. A component evaluated with fixed collaborators is a `ComponentProblem`. An algorithm searches another representation than the problem's through an `IDecoder` and the `DecodingAlgorithm` wrapper, which binds it to a `DecodedProblem`. Self-adaptation is the decoder that projects a `SelfAdaptiveCandidate<TObject, TStrategy>` onto its `ObjectParameters`; for mutation step sizes it is `StepSizeSelfAdaptation`. These replaced `ISelfAdaptation`, `SelfAdaptiveAlgorithm`, `SelfAdaptiveProblem` and `StepSizes` on 2026-12-06.
 
 ## Goal
 
@@ -49,14 +49,15 @@ Components are value strategies. `ICandidateComponent<TCompositeCandidate, TComp
 
 Rejected:
 
-- **Generic positional products as the mechanism.** Two type arguments per component, positional names, unwieldy nesting, and no domain records. The pair stays as a convenience.
+- **Generic positional products as the mechanism.** Two type arguments per component, positional names, unwieldy nesting, and no domain records. Positional composites of two and three components stay as the convenience for unnamed components.
+- **Keyed composites** (E, removed 2026-12-07). Keys of a name and two types are stringly typed: a misspelt or missing key only fails when the run is built, and the candidate type does not say which keys it has. Named components are properties of own records instead.
 - **Deriving component search-space types from the runtime execution signature.** Needs `MakeGenericType`/`GetGenericArguments`, which developer guidelines § 3.7 rules out. This is why the space types appear statically in component types.
 
 ### Self-adaptive strategy parameters
 
-Self-adaptation is one case of a decoder δ: G → X from the genotypes an algorithm searches to the problem's candidates (spec § 4). `IDecoder` derives the genotype search space from the problem's and decodes a genotype. `DecodingAlgorithm` wraps any `IAlgorithm<TGenotype, TState>` with a decoder and binds it to `DecodedProblem`, the derived problem that decodes and evaluates through an evaluator slot over the problem's candidates, so caching, evaluation limits and analyzers see the problem's candidates. Decoders compose (`Then`), and random keys are a second decoder.
+Self-adaptation is one case of a decoder δ: G → X from the genotypes an algorithm searches to the problem's candidates (spec § 4). `IDecoder` derives the genotype search space from the problem's and decodes a genotype. `DecodingAlgorithm` wraps any `IAlgorithm<TGenotype, TState>` with a decoder and binds it to `DecodedProblem`, the derived problem that decodes a genotype and evaluates the decoded candidate on the problem. `DecodedProblem` holds only the problem and the decoder. The wrapped algorithm's evaluator evaluates genotypes; a `DecodingEvaluator` in that slot, which is opt-in, evaluates the decoded candidates with an evaluator of the problem's candidates instead, so caching, evaluation limits and analyzers see the problem's candidates. Decoders compose (`Then`), and random keys are a second decoder.
 
-`SelfAdaptive<TObject, TStrategy>` holds the object parameters and the strategy parameters as two independent components of `SelfAdaptiveSpace`. `StepSizeSelfAdaptation` is the decoder for mutation step sizes: it derives the step-size space, one step size per position or one for all, from the adapted real-vector component, and hands out the components `ObjectParameters`, `StepSizes` and `Adapted`. `Adapted` is a virtual component that views the adapted component with the step sizes as a real-vector self-adaptive candidate, so `LogNormalSelfAdaptiveMutator` lifts onto one component of a composite. The existing `EvolutionStrategy` runs unchanged. The names follow the literature's "self-adaptive" (Eiben, Hinterding and Michalewicz) and "object parameters" (Beyer and Schwefel), and "decoder" (Bean); a self-adaptation differs from the glossary's adaptation, which applies one runtime value for the whole run.
+`SelfAdaptiveCandidate<TObject, TStrategy>` holds the object parameters and the strategy parameters as two independent components of `SelfAdaptiveSearchSpace`. `StepSizeSelfAdaptation` is the decoder for mutation step sizes: it derives the step-size space, one step size per position or one for all, from the adapted real-vector component, and hands out the components `ObjectParameters`, `StepSizes` and `Adapted`. `Adapted` is a virtual component, a `SelfAdaptivePart`, that views the adapted component with the step sizes as a real-vector self-adaptive candidate, so `LogNormalSelfAdaptiveMutator` lifts onto one component of a composite. The existing `EvolutionStrategy` runs unchanged. The names follow the literature's "self-adaptive" (Eiben, Hinterding and Michalewicz) and "object parameters" (Beyer and Schwefel), and "decoder" (Bean); a self-adaptation differs from the glossary's adaptation, which applies one runtime value for the whole run.
 
 ### Bookkeeping
 
@@ -69,10 +70,10 @@ Nothing in the candidate. The prototype's `Aged<T>`, `AgedSearchSpace` and age-t
 ```csharp
 var algorithm = GeneticAlgorithm.Create(
     creator: searchSpace.CombineCreators(new RandomPermutationCreator(), new RandomBoolVectorCreator()),
-    crossover: ComponentwiseCrossover.Create(
+    crossover: CompositeCrossover.Create(
         new OrderCrossover().On(ThiefSpace.Part1),
         new BitUniformCrossover().On(ThiefSpace.Part2)),
-    mutator: ChoosePerItem.Create(            // or PipelineMutator.Create to mutate every component
+    mutator: ChoosePerItem.Create(            // or CompositeMutator.Create to mutate every component
         new SwapMutator().On(ThiefSpace.Part1),
         new BitFlipMutator().On(ThiefSpace.Part2)));
 ```
@@ -102,26 +103,27 @@ sealed record PlanSpace(PermutationSearchSpace Orders, MachineSpace Machines) : 
     // MachineComponent likewise
 }
 
-creator: ComponentwiseCreator.Create(
+creator: CompositeCreator.Create(
     new RandomPermutationCreator().On(PlanSpace.Order),
-    ComponentwiseCreator.Create(
+    CompositeCreator.Create(
         new RandomBoolVectorCreator().On(MachineSpace.Enabled),
         new UniformDistributedCreator().On(MachineSpace.Speeds)).On(PlanSpace.Machine)),
 mutator: new GaussianMutator(1.0, 0.2).On(PlanSpace.Machine.Then(MachineSpace.Speeds)),
 ```
 
-### Keyed composites without own types
+### Unnamed components by position
 
 ```csharp
-static readonly ComponentKey<Permutation, PermutationSearchSpace> Tour = new("Tour");
-static readonly ComponentKey<BoolVector, BoolVectorSearchSpace> Packing = new("Packing");
-
-var searchSpace = KeyedCompositeSpace.Empty.With(Tour, new PermutationSearchSpace(6)).With(Packing, new BoolVectorSearchSpace(4));
-creator: ComponentwiseCreator.Create(new RandomPermutationCreator().On(Tour), new RandomBoolVectorCreator().On(Packing)),
-// in the problem: var tour = candidate.Get(Tour);
+var searchSpace = new CompositeSearchSpace<Permutation, PermutationSearchSpace, BoolVector, BoolVectorSearchSpace, RealVector, BoundedRealVectorSearchSpace>(
+    new PermutationSearchSpace(6), new BoolVectorSearchSpace(4), new BoundedRealVectorSearchSpace(4, 0, 1));
+creator: searchSpace.CombineCreators(new RandomPermutationCreator(), new RandomBoolVectorCreator(), new UniformDistributedCreator()),
+mutator: searchSpace.CombineMutator(new SwapMutator(), new BitFlipMutator(), new GaussianMutator(0.1, 0.1)),
+// in the problem: var (tour, packing, speeds) = candidate;
 ```
 
-Keys are components, so lifting, nesting (`Machine.Then(Speeds)`) and componentwise creation apply unchanged. One space type serves every keyed composite, so an operator on a key the space lacks fails when the run is built, naming the key; own records stay the statically safe choice.
+`CompositeCandidate` of two or three components identifies them by position (`Part1` to `Part3`), and its search space holds `SearchSpace1` to `SearchSpace3`. More components nest or, better, get an own record.
+
+Two families of composition: `ComponentMutator`, `ComponentCrossover` and `ComponentCreator` put one operator on one component (`op.On(component)`); `CompositeMutator`, `CompositeCrossover` and `CompositeCreator` put one such operator on each component of the candidate. A composite operator needs exactly one operator for every component of its search space and none for another component, which is checked when its executor is built. `NoChangeMutator` or `SelectFirstParentCrossover` on a component leaves it as it is. `CompositeMutator` mutates the components in turn, as a `PipelineMutator` of them does. The lifted mutator and crossover are operators on the whole candidate, so one component alone is `op.On(component)`, and one random component per candidate is `ChoosePerItem` over lifted operators. A lifted creator is only an entry of `CompositeCreator`. Nested composites get nested composite operators, one per level.
 
 ### Problems: decomposition and evaluation in context
 
@@ -138,14 +140,14 @@ packings.RunToCompletion(packingProblem, random);
 // An unchanged ES over self-adaptive candidates; the sphere problem only sees RealVector.
 var stepSizes = StepSizeSelfAdaptation.ForVectors();   // or ForVectors(stepSizePerPosition: false)
 var es = EvolutionStrategy.Create(
-        creator: ComponentwiseCreator.Create(
+        creator: CompositeCreator.Create(
             new UniformDistributedCreator().On(stepSizes.ObjectParameters),
             new ConstantVectorCreator(1.0).On(stepSizes.StepSizes)),
         mutator: new LogNormalSelfAdaptiveMutator(),
-        crossover: ComponentwiseCrossover.Create(
+        crossover: CompositeCrossover.Create(
             new SinglePointCrossover().On(stepSizes.ObjectParameters),
             new UniformArithmeticCrossover().On(stepSizes.StepSizes)))
-    .Decoded(stepSizes);   // IAlgorithm<RealVector, PopulationState<SelfAdaptive<RealVector, RealVector>>>
+    .Decoded(stepSizes);   // IAlgorithm<RealVector, PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>>>
 es.RunToCompletion(new TestFunctionProblem(new SphereFunction(5)), random);
 
 // Step sizes for the real-vector component of a mixed problem, with no own types.
@@ -156,42 +158,42 @@ mutator: PipelineMutator.Create(
 
 // A real-vector GA on a permutation problem, and a self-adaptive ES through two composed decoders.
 GeneticAlgorithm.Create(...).Decoded(RandomKeys.Instance);
+GeneticAlgorithm.Create(..., evaluator: DecodingEvaluator.Create(RandomKeys.Instance, new CachingEvaluator<Permutation>(new ProblemEvaluator<Permutation>()))).Decoded(RandomKeys.Instance);
 EvolutionStrategy.Create(...).Decoded(stepSizes.Then(RandomKeys.Instance));
 ```
 
-The executable versions are in `test/HeuristicLib.Tests.ApiUsageSpecs/Genotypes`: `CompositeRepresentationSpecs.cs`, `KeyedCompositeSpecs.cs`, `SelfAdaptationSpecs.cs` and `DecoderSpecs.cs`. The self-adaptive ES reaches below `1e-4` on Sphere-5 within 150 generations, and its step sizes shrink below `0.1`. With a caching evaluator, a random-key run of 20 × 10 generations makes at most 24 problem evaluations.
+The executable versions are in `test/HeuristicLib.Tests.ApiUsageSpecs/Genotypes`: `CompositeRepresentationSpecs.cs`, `SelfAdaptationSpecs.cs` and `DecoderSpecs.cs`. The self-adaptive ES reaches below `1e-4` on Sphere-5 within 150 generations, and its step sizes shrink below `0.1`. With a caching evaluator inside a decoding evaluator, a random-key run of 20 × 10 generations makes at most 24 problem evaluations.
 
 ## What the prototype adds and changes
 
 New, all in `HeuristicLib.Experimental`:
 
-- **Components** (`Encodings/Composite/ICandidateComponent.cs`): `ICandidateComponent`, `NestedComponent` (`Then`) and `ComponentInvariant`, plus the helpers `Invariants(space)` and `Contains(space, composite)`.
+- **Components** (`Encodings/Composite/ICandidateComponent.cs`): `ICandidateComponent` with its non-generic base, `NestedComponent` (`Then`) and `ComponentInvariant`, plus the helpers `Invariants(space)` and `Contains(space, composite)`.
 - **Problem views:** `ComponentProblem` (composite → component, with `InContext`) and `DecodedProblem` (problem's candidates → genotypes).
 - **Lifted operators:** `ComponentMutator`, `ComponentCrossover`, the `On(component)` extensions and the shared `ComponentOperation` helpers (child execution, binding, contract lifting).
-- **Composition:** `ComponentwiseCrossover`, `ComponentwiseCreator` with `ICompositeSearchSpace<TCompositeCandidate>.Compose(ComponentValues)` and `ComponentCreator`.
-- **Keyed composites:** `ComponentKey<TComponent, TComponentSearchSpace>`, `KeyedComposite` and `KeyedCompositeSpace`.
-- **Decoders** (`Algorithms/Decoding`): `IDecoder`, `ComposedDecoder` (`Then`), `DecodedProblem` and the `DecodingAlgorithm` wrapper with its `Decoded(...)` extension and `Evaluator` slot. `RandomKeys` (`Encodings/Permutations`).
-- **Self-adaptation** (`Algorithms/SelfAdaptation`): `SelfAdaptive<TObject, TStrategy>`, `SelfAdaptiveSpace` and `FocusedComponent`. For real vectors (`Encodings/RealVectors`): `StepSizeSelfAdaptation`, `LogNormalSelfAdaptiveMutator` and `ConstantVectorCreator`. `WholeCandidate` (`Encodings/Composite`) lets a real-vector problem be its own adapted component.
+- **Composition:** `CompositeMutator`, `CompositeCrossover`, `CompositeCreator` with `ICompositeSearchSpace<TCompositeCandidate>.Compose(ComponentValues)` and `ComponentCreator`.
+- **Positional composites:** `CompositeCandidate<T1, T2, T3>` and its `CompositeSearchSpace`, next to the pair.
+- **Decoders** (`Algorithms/Decoding`): `IDecoder`, `ComposedDecoder` (`Then`), `DecodedProblem`, the `DecodingAlgorithm` wrapper with its `Decoded(...)` extension, and the opt-in `DecodingEvaluator`. `RandomKeys` (`Encodings/Permutations`).
+- **Self-adaptation** (`Algorithms/SelfAdaptation`): `SelfAdaptiveCandidate<TObject, TStrategy>`, `SelfAdaptiveSearchSpace` and `SelfAdaptivePart`. For real vectors (`Encodings/RealVectors`): `StepSizeSelfAdaptation`, `LogNormalSelfAdaptiveMutator` and `ConstantVectorCreator`. `WholeCandidate` (`Encodings/Composite`) lets a real-vector problem be its own adapted component.
 
 Changed in the core library: **`Parameter.ChildSearchSpace`** and the default member `IParameter.ChildSearchSpace` state the search space a slot's children run over, as a `TypedSearchSpace` that carries the candidate type. `SearchConfigurationValidation` checks each child's subtree against it.
 
-Changed: **`CompositeSearchSpace`** is reimplemented on components. It gains the static accessors `Part1`/`Part2`, `Compose` and lifted invariants. The nested creator, mutator and crossover records and the `NoProblem` fields are gone; `CombineCreators`/`CombineMutator`/`CombineCrossover` return the general compositions. `CompositeGenotype` and the constructor shape are unchanged, so `DynamicRacingAlgorithm` and the meta-optimization code compile as they are.
+Changed: **`CompositeSearchSpace`** is reimplemented on components. It gains the static accessors `Part1`/`Part2`, `Compose` and lifted invariants. The nested creator, mutator and crossover records and the `NoProblem` fields are gone; `CombineCreators`/`CombineMutator`/`CombineCrossover` return the general compositions. `CompositeGenotype` became `CompositeCandidate`, because it is a structure rather than a decoder's genotype, and the search space's properties became `SearchSpace1` and `SearchSpace2`. `DynamicRacingAlgorithm`, the meta-optimization code and their tests follow.
 
 ## Sharp edges and limitations
 
-- **A component has no quality of its own.** `ComponentProblem.Evaluate` throws unless it is `InContext`, so a component operator that evaluates, such as a component-level refiner, does not work inside a composite. `NoProblem` had the same limit, but now there is a clear message and an explicit way out.
-- **Validation follows only declared search spaces.** `DecodingAlgorithm` declares the genotype space on its `Algorithm` slot with `ChildSearchSpace`, and every lifted operator declares its component's space, so validation checks a component operator against the space it runs over, nested and virtual components included. Lifted operators and the component-wise creator and crossover state no contract of their own. A meta-algorithm that resolves children over another space without declaring it, such as `DynamicRacingAlgorithm`, still skips their operators, as before.
-- **A keyed composite lacking a key fails during validation.** Deriving the child space of an operator lifted onto a key the space lacks throws `KeyNotFoundException`, naming the key, so `Validate` throws rather than reporting it. Run creation fails with the same message, as before.
-- **Best-so-far analysis over a decoder of one type.** When genotypes and the problem's candidates are of one type, automatic best-so-far selection also picks the wrapped algorithm's evaluator, which reports genotypes. The decoding algorithm's remarks tell users to name its `Evaluator`. A fix belongs in the core's evaluator selection.
+- **A component has no quality of its own.** `ComponentProblem.Evaluate` throws unless it is `InContext`, so a component operator that evaluates, such as a component-level refiner, does not work inside a composite. It is the accepted exception to the rule that a problem evaluates: operators on a component need a problem to bind to before any context exists (decided 2026-12-07).
+- **Validation follows only declared search spaces.** `DecodingAlgorithm` declares the genotype space on its `Algorithm` slot with `ChildSearchSpace`, and every lifted operator declares its component's space, so validation checks a component operator against the space it runs over, nested and virtual components included. Lifted operators and the composite operators state no contract of their own. A meta-algorithm that resolves children over another space without declaring it, such as `DynamicRacingAlgorithm`, still skips their operators, as before.
+- **Decoded runs evaluate genotypes unless configured otherwise.** Caching and analyzers see the problem's candidates only with a `DecodingEvaluator` in the wrapped algorithm's evaluator slot. Validation does not check the evaluator inside it against the problem's search space, which the genotype space does not determine. Its decoder must equal the decoding algorithm's, which is checked when the executor is built.
 - **An invalid `MinimumStepSize` throws during validation.** NaN or positive infinity leave no step-size space to derive, so the derivation throws `InvalidOperationException`. Reporting invalid settings in preflight is #18.
 - **Operators written for a concrete problem do not work on a component.** A component operator binds to `ComponentProblem`, so an operator written for `TravelingSalesmanProblem` cannot be lifted onto the tour of a problem that contains a TSP; resolution rejects it with a clear message. A problem-aware component operator binds to `ComponentProblem<…>` and has to cast `CompositeProblem` to reach the data.
 - **Each lifted operator builds its own `ComponentProblem` object.** The scope keys executors by problem reference, so an explicitly shared component operator gets one executor per lifting site.
-- **`ComponentwiseCrossover` assumes independent components.** It chains its component crossovers with the running child as first parent, which equals crossing every component independently when the components are independent. It rejects two crossovers of one component but cannot detect overlapping virtual components.
+- **`CompositeCrossover` assumes independent components.** It chains its component crossovers with the running child as first parent, which equals crossing every component independently when the components are independent. It requires each component of the search space once but cannot detect overlapping virtual components, which a search space must not list together.
 - **`IComponentCreator` is public but not implementable outside the assembly,** because its executor has an internal member. `ComponentCreator<…>` covers every component, so consumers never need to implement it, but the interface shape is a smell (developer guidelines § 3.3).
-- **Search states of decoding algorithms are over the genotypes,** for example `PopulationState<SelfAdaptive<RealVector, RealVector>>`. That keeps `initialState`, pause and resume working, but pipelining such an algorithm with one over the problem's candidate needs a state mapping.
-- **Self-adaptive creation is spelled out.** A's `SelfAdaptiveCreator(creator, initialStepSize)` became `ComponentwiseCreator.Create(creator.On(ObjectParameters), new ConstantVectorCreator(σ₀).On(StepSizes))`. It composes. `EvolutionStrategy.SelfAdaptive(initialStepSize)` spells it out once for the published self-adaptive evolution strategy.
+- **Search states of decoding algorithms are over the genotypes,** for example `PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>>`. That keeps `initialState`, pause and resume working, but pipelining such an algorithm with one over the problem's candidate needs a state mapping.
+- **Self-adaptive creation is spelled out.** A's `SelfAdaptiveCreator(creator, initialStepSize)` became `CompositeCreator.Create(creator.On(ObjectParameters), new ConstantVectorCreator(σ₀).On(StepSizes))`. It composes. `EvolutionStrategy.SelfAdaptive(initialStepSize)` spells it out once for the published self-adaptive evolution strategy.
 - **A decoder sees the search space but no problem data.** Decoders that need problem data, such as schedule builders, would need operator-like binding.
-- **`On(component)` means two things.** On a mutator or crossover it returns an operator; on a creator it returns a `ComponentCreator` binding that only `ComponentwiseCreator` accepts.
+- **`On(component)` means two things.** On a mutator or crossover it returns an operator; on a creator it returns a `ComponentCreator` binding that only `CompositeCreator` accepts.
 
 ## Evaluation against the goal
 
@@ -204,10 +206,10 @@ Probes beyond the specs, run on 2026-12-05:
 
 ## Open questions
 
-1. **Where should the mechanism live?** Recommendation: move the component primitives (`ICandidateComponent`, `ComponentInvariant`, `ComponentProblem`, lifted operators, `ComponentwiseCreator`/`ComponentwiseCrossover`) to the core library. The requirements list mixed and composite representations as core, and the primitives touch no existing core contract.
-2. **Keep the generic pair?** Keyed composites now mix any number of encodings with named components. Recommendation: keep the pair until the racing migration, then replace its uses with keyed composites rather than renaming `Part1`/`Part2`.
+1. **Where should the mechanism live?** Recommendation: move the component primitives (`ICandidateComponent`, `ComponentInvariant`, `ComponentProblem`, lifted operators, `CompositeCreator`/`CompositeCrossover`) to the core library. The requirements list mixed and composite representations as core, and the primitives touch no existing core contract.
+2. ~~Keep the generic pair?~~ Decided 2026-12-07: keep positional composites of two and three components for unnamed components. Named components are properties of own records.
 3. **Glossary entries.** Add _component_, _decoder_ and _self-adaptation_, the last contrasted with _adaptation_, once the design is stable (decided 2026-12-07). The reference page "Candidate model" already states the model.
-4. ~~Close the evaluator gap for self-adaptation?~~ Decided 2026-12-06: `DecodingAlgorithm.Evaluator` evaluates the decoded candidates by default.
+4. ~~Close the evaluator gap for self-adaptation?~~ Decided 2026-12-06 with an evaluator slot on `DecodingAlgorithm`. Replaced 2026-12-07 by the opt-in `DecodingEvaluator`, because the slot put an executor inside a problem.
 5. ~~Should validation follow inner executions?~~ Decided 2026-12-06: yes, through `Parameter.ChildSearchSpace`, which returns a `TypedSearchSpace` as `ChildExecution` returns an execution; built in this work. See the evaluation's decision 5.
 6. **How does an algorithm find the bookkeeping of selected parents?** Selectors return evaluated candidates without positions, but ALPS derives an offspring's age from its parents. Options: document that selectors return elements of their input and map by reference, let selectors return positions, or choose an age rule that needs no parent ages. All 11 library selectors return elements of their input by reference (`BookkeepingProvenanceProbe`), which favors the first option. To decide in #17.
 7. **Problem-aware operators on components.** Either keep the view (component operators bind to `ComponentProblem` and read `CompositeProblem`), or let a composite problem hand out a real problem per component, such as the TSP inside a traveling thief problem, so that operators written for that problem apply unchanged. Recommendation: keep the view until a problem-aware operator needs reuse; the second option adds a problem type to every component.
