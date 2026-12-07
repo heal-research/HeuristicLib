@@ -16,32 +16,37 @@ internal static partial class ParameterPathResolution
         return fits ? converted : throw new ArgumentException(Rejection(path, target, value), nameof(value));
     }
 
-    // Converts a number to a declared numeric type, or to a CountOrFraction, when nothing is lost, which is what values
-    // from interop and serialized data need; anything else is left for the parameter to reject. Every integer, binary
-    // floating-point and decimal type converts to every other one whose range and precision hold the value exactly. A
-    // NaN or an infinity converts to a float or a double only, and enumeration values do not convert. A value is read
-    // through IConvertible, so that numbers of other runtimes, such as Python integers, convert as well.
+    // Converts a number to a declared numeric type, or to a CountOrFraction, when converting the result back gives the
+    // same number, which is what values from interop and serialized data need; anything else is left for the parameter to
+    // reject. A CountOrFraction takes an integer as a count and any other number as a fraction. Enumeration values do not
+    // convert.
     private static object? Convert(object? value, Target target, string path)
     {
         var type = Nullable.GetUnderlyingType(target.Parameter.ValueType) ?? target.Parameter.ValueType;
-        var code = Type.GetTypeCode(type);
-        if (value is Enum || type.IsEnum || type.IsInstanceOfType(value) || value is not IConvertible number ||
-            (!IsNumber(code) && type != typeof(CountOrFraction)))
+        if (value is Enum || type.IsEnum || type.IsInstanceOfType(value) || value is not IConvertible number || !IsNumber(number.GetTypeCode()) ||
+            (!IsNumber(Type.GetTypeCode(type)) && type != typeof(CountOrFraction)))
             return value;
-        ExactNumber? read;
         try
         {
-            read = ExactNumber.Read(number);
+            // Reading the number as the type it reports lets numbers of other runtimes, such as Python integers, convert.
+            var source = System.Convert.ChangeType(number, number.GetTypeCode(), CultureInfo.InvariantCulture);
+            if (type != typeof(CountOrFraction))
+                return RoundTrip(source, type) ?? value;
+            if (number.GetTypeCode() <= TypeCode.UInt64)
+                return RoundTrip(source, typeof(int)) is int count ? CountOrFraction.FromCount(count) : value;
+            return RoundTrip(source, typeof(double)) is double fraction ? CountOrFraction.FromFraction(fraction) : value;
         }
         catch (Exception exception) when (exception is InvalidCastException or OverflowException)
         {
             throw new ArgumentException(Rejection(path, target, value), nameof(value), exception);
         }
+    }
 
-        if (read is not ExactNumber exact)
-            return value;
-        var converted = type == typeof(CountOrFraction) ? exact.ToCountOrFraction() : exact.To(code);
-        return converted ?? value;
+    // Converts the number to the type, or returns null when converting the result back does not give the same number.
+    private static object? RoundTrip(object number, Type type)
+    {
+        var converted = System.Convert.ChangeType(number, type, CultureInfo.InvariantCulture);
+        return Equals(System.Convert.ChangeType(converted, number.GetType(), CultureInfo.InvariantCulture), number) ? converted : null;
     }
 
     private static bool IsNumber(TypeCode code) => code is >= TypeCode.SByte and <= TypeCode.Decimal;

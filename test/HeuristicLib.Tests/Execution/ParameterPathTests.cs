@@ -168,16 +168,13 @@ public class ParameterPathTests
         Ga().WithParameterValue("Mutator.Positions", 1m).GetParameterValue("Mutator.Positions").ShouldBe(CountOrFraction.FromFraction(1.0));
     }
 
-    // 0.1 has no finite binary expansion, and 20.5 no integer part alone.
-    [Theory]
-    [InlineData("MutationRate", "0.1")]
-    [InlineData("PopulationSize", "20.5")]
-    public void WithParameterValue_RejectsADecimalThatWouldLoseDigits(string path, string value)
+    [Fact]
+    public void WithParameterValue_RejectsADecimalThatWouldLoseItsFraction()
     {
-        Should.Throw<ArgumentException>(() => Ga().WithParameterValue(path, decimal.Parse(value, CultureInfo.InvariantCulture))).Message.ShouldContain($"'{path}'");
+        Should.Throw<ArgumentException>(() => Ga().WithParameterValue("PopulationSize", 20.5m)).Message.ShouldContain("'PopulationSize'");
     }
 
-    // Each type holds the value exactly or rejects it: 2^24 + 1 needs 25 significant bits, which a float lacks.
+    // A number converts when converting the result back gives it again: 2^24 + 1 needs 25 significant bits, which a float lacks.
     [Theory]
     [InlineData("Float", 16_777_216, 16_777_216f)]
     [InlineData("Float", 0.5, 0.5f)]
@@ -204,12 +201,12 @@ public class ParameterPathTests
         Should.Throw<ArgumentException>(() => new Numbers().WithParameterValue(path, value)).Message.ShouldContain($"'{path}'");
     }
 
-    // A double converts to a decimal by its exact value, which may have more digits than the double prints with.
     [Fact]
-    public void WithParameterValue_ConvertsADoubleToADecimalByItsExactValue()
+    public void WithParameterValue_ConvertsABinaryNumberToADecimal()
     {
-        new Numbers().WithParameterValue("Decimal", 0.1f).Decimal.ShouldBe(0.100000001490116119384765625m);
-        new Numbers().WithParameterValue("Decimal", 123_456_789_012_345_680.0).Decimal.ShouldBe(123_456_789_012_345_680m);
+        new Numbers().WithParameterValue("Decimal", 0.5).Decimal.ShouldBe(0.5m);
+        new Numbers().WithParameterValue("Decimal", 0.25f).Decimal.ShouldBe(0.25m);
+        new Numbers().WithParameterValue("Decimal", 3).Decimal.ShouldBe(3m);
     }
 
     [Fact]

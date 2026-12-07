@@ -109,9 +109,10 @@ public static class ParameterPathExtensions
         /// <summary>Returns this configuration graph with the parameter the path names set to the value.</summary>
         /// <remarks>
         /// A numeric parameter also takes a number of any other integer, floating-point or <see langword="decimal"/> type
-        /// when its type holds the value exactly, so that values from interop or serialized data fit; a NaN or an infinity
-        /// fits only a <see langword="float"/> or a <see langword="double"/>. A <see cref="CountOrFraction"/> parameter
-        /// takes an integer as a count and any other number as a fraction, so <c>1</c> and <c>1.0</c> stay distinct. The configuration that declares the parameter changes wherever the graph holds it.
+        /// when converting the result back gives the same number, so that values from interop or serialized data fit. A
+        /// <see cref="CountOrFraction"/> parameter takes an integer as a count and any other number as a fraction, so
+        /// <c>1</c> and <c>1.0</c> stay distinct. The configuration that declares the parameter changes wherever the graph
+        /// holds it.
         /// </remarks>
         /// <exception cref="ArgumentException">The path does not name a parameter, or the value does not fit its declared type.</exception>
         public TRoot WithParameterValue(string path, object? value) =>
