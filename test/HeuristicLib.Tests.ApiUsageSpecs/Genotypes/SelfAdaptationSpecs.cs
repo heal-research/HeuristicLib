@@ -123,7 +123,7 @@ public sealed class SelfAdaptationSpecs
                     new SwapMutator().On(stepSizes.ObjectParameters.Then(MixedSpace.Part1)),
                     new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted)),
                 crossover: CompositeCrossover.Create(
-                    problem.SearchSpace.CombineCrossover(new OrderCrossover(), new SinglePointCrossover()).On(stepSizes.ObjectParameters),
+                    problem.SearchSpace.CombineCrossovers(new OrderCrossover(), new SinglePointCrossover()).On(stepSizes.ObjectParameters),
                     new UniformArithmeticCrossover().On(stepSizes.StepSizes)),
                 populationSize: 10,
                 numberOfChildren: 40,

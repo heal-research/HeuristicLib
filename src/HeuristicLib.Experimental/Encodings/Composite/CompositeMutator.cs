@@ -55,7 +55,7 @@ public sealed record CompositeMutator<TCompositeCandidate, TCompositeSearchSpace
     /// </exception>
     protected override IMutationExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
-        ComponentOperation.ThrowIfComponentsAreNotCoveredOnce([.. ComponentMutators.Select(componentMutator => componentMutator.Component)], scope.SearchSpace.Components, "mutator");
+        ComponentExecution.ThrowIfComponentsAreNotCoveredOnce([.. ComponentMutators.Select(componentMutator => componentMutator.Component)], scope.SearchSpace.Components, "mutator");
         ImmutableArray<IMutationExecutor<TCompositeCandidate>> componentMutators = [.. ComponentMutators.Select(componentMutator => scope.Resolve(componentMutator))];
         return new Executor(componentMutators);
     }

@@ -117,7 +117,7 @@ mutator: new GaussianMutator(1.0, 0.2).On(PlanSpace.Machine.Then(MachineSpace.Sp
 var searchSpace = new CompositeSearchSpace<Permutation, PermutationSearchSpace, BoolVector, BoolVectorSearchSpace, RealVector, BoundedRealVectorSearchSpace>(
     new PermutationSearchSpace(6), new BoolVectorSearchSpace(4), new BoundedRealVectorSearchSpace(4, 0, 1));
 creator: searchSpace.CombineCreators(new RandomPermutationCreator(), new RandomBoolVectorCreator(), new UniformDistributedCreator()),
-mutator: searchSpace.CombineMutator(new SwapMutator(), new BitFlipMutator(), new GaussianMutator(0.1, 0.1)),
+mutator: searchSpace.CombineMutators(new SwapMutator(), new BitFlipMutator(), new GaussianMutator(0.1, 0.1)),
 // in the problem: var (tour, packing, speeds) = candidate;
 ```
 
@@ -170,7 +170,7 @@ New, all in `HeuristicLib.Experimental`:
 
 - **Components** (`Encodings/Composite/ICandidateComponent.cs`): `ICandidateComponent` with its non-generic base, `NestedComponent` (`Then`) and `ComponentInvariant`, plus the helpers `Invariants(space)` and `Contains(space, composite)`.
 - **Problem views:** `ComponentProblem` (composite → component, with `InContext`) and `DecodedProblem` (problem's candidates → genotypes).
-- **Lifted operators:** `ComponentMutator`, `ComponentCrossover`, the `On(component)` extensions and the shared `ComponentOperation` helpers (child execution, binding, contract lifting).
+- **Lifted operators:** `ComponentMutator`, `ComponentCrossover`, the `On(component)` extensions and the shared `ComponentExecution` helpers (child execution, binding, contract lifting).
 - **Composition:** `CompositeMutator`, `CompositeCrossover`, `CompositeCreator` with `ICompositeSearchSpace<TCompositeCandidate>.Compose(ComponentValues)` and the closed `ComponentCreatorEntry` from `component.CreatedBy(creator)`. Each component's operator gets its own random stream, and a component operator that returns another number of results than it received throws, naming the component.
 - **Positional composites:** `CompositeCandidate<T1, T2, T3>` and its `CompositeSearchSpace`, next to the pair.
 - **Decoders** (`Algorithms/Decoding`): `IDecoder`, `ComposedDecoder` (`Then`), `DecodedProblem`, the `DecodingAlgorithm` wrapper with its `Decoded(...)` extension, and the opt-in `DecodingEvaluator`. `RandomKeys` (`Encodings/Permutations`).
@@ -178,7 +178,7 @@ New, all in `HeuristicLib.Experimental`:
 
 Changed in the core library: **`Parameter.ChildSearchSpace`** and the default member `IParameter.ChildSearchSpace` state the search space a slot's children run over, as a `TypedSearchSpace` that carries the candidate type. `SearchConfigurationValidation` checks each child's subtree against it.
 
-Changed: **`CompositeSearchSpace`** is reimplemented on components. It gains the static accessors `Part1`/`Part2`, `Compose` and lifted invariants. The nested creator, mutator and crossover records and the `NoProblem` fields are gone; `CombineCreators`/`CombineMutator`/`CombineCrossover` return the general compositions. `CompositeGenotype` became `CompositeCandidate`, because it is a structure rather than a decoder's genotype, and the search space's properties became `SearchSpace1` and `SearchSpace2`. `DynamicRacingAlgorithm`, the meta-optimization code and their tests follow.
+Changed: **`CompositeSearchSpace`** is reimplemented on components. It gains the static accessors `Part1`/`Part2`, `Compose` and lifted invariants. The nested creator, mutator and crossover records and the `NoProblem` fields are gone; `CombineCreators`/`CombineMutators`/`CombineCrossovers` return the general compositions. `CompositeGenotype` became `CompositeCandidate`, because it is a structure rather than a decoder's genotype, and the search space's properties became `SearchSpace1` and `SearchSpace2`. `DynamicRacingAlgorithm`, the meta-optimization code and their tests follow.
 
 ## Sharp edges and limitations
 

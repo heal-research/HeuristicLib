@@ -41,7 +41,7 @@ internal sealed record AuxiliaryProblemMutator<TCompositeCandidate, TCompositeSe
         new(nameof(Mutator), static mutator => mutator.Mutator, static (mutator, value) => mutator with { Mutator = value })
         {
             ChildExecution = static execution => new ExecutionSignature(typeof(TComponentSearchSpace), typeof(TComponentProblem), execution.SearchState),
-            ChildSearchSpace = static (mutator, searchSpace) => ComponentOperation.ChildSearchSpace(mutator.Component, searchSpace)
+            ChildSearchSpace = static (mutator, searchSpace) => ComponentExecution.ChildSearchSpace(mutator.Component, searchSpace)
         };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [MutatorParameter];
@@ -129,7 +129,7 @@ public sealed class AuxiliaryProblemDesignSpecs(ITestOutputHelper output)
 
         var algorithm = GeneticAlgorithm.Create(
             creator: problem.SearchSpace.CombineCreators(new RandomPermutationCreator(), new UniformDistributedCreator()),
-            crossover: problem.SearchSpace.CombineCrossover(new OrderCrossover(), new UniformArithmeticCrossover()),
+            crossover: problem.SearchSpace.CombineCrossovers(new OrderCrossover(), new UniformArithmeticCrossover()),
             mutator: PipelineMutator.Create(
                 new TwoOptMoveMutator().On(MixedSpace.Part1, PacedTourTours.Instance),
                 new GaussianMutator(1.0, 0.1).On(MixedSpace.Part2)),

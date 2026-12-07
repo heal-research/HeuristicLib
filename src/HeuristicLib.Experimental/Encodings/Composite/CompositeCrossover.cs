@@ -55,7 +55,7 @@ public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpa
     /// </exception>
     protected override ICrossoverExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
-        ComponentOperation.ThrowIfComponentsAreNotCoveredOnce([.. ComponentCrossovers.Select(componentCrossover => componentCrossover.Component)], scope.SearchSpace.Components, "crossover");
+        ComponentExecution.ThrowIfComponentsAreNotCoveredOnce([.. ComponentCrossovers.Select(componentCrossover => componentCrossover.Component)], scope.SearchSpace.Components, "crossover");
         ImmutableArray<ICrossoverExecutor<TCompositeCandidate>> componentCrossovers = [.. ComponentCrossovers.Select(componentCrossover => scope.Resolve(componentCrossover))];
         return new Executor(componentCrossovers);
     }

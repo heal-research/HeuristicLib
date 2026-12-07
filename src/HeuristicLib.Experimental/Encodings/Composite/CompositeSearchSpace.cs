@@ -51,12 +51,12 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2>(TS1 SearchSpace1, TS2 Searc
 
     /// <summary>Mutates both components of every candidate.</summary>
     /// <remarks>Mutate one component per candidate with <see cref="ChoosePerItem.Create{TOperation, TCandidate}(IReadOnlyList{IOperator{TOperation, TCandidate}})"/> over the component mutators instead.</remarks>
-    public CompositeMutator<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>> CombineMutator(IOperator<Mutation, T1> operator1, IOperator<Mutation, T2> operator2)
+    public CompositeMutator<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>> CombineMutators(IOperator<Mutation, T1> operator1, IOperator<Mutation, T2> operator2)
     {
         return CompositeMutator.Create(operator1.On(Part1), operator2.On(Part2));
     }
 
-    public CompositeCrossover<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>> CombineCrossover(IOperator<Crossover, T1> operator1, IOperator<Crossover, T2> operator2)
+    public CompositeCrossover<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>> CombineCrossovers(IOperator<Crossover, T1> operator1, IOperator<Crossover, T2> operator2)
     {
         return CompositeCrossover.Create(operator1.On(Part1), operator2.On(Part2));
     }
@@ -112,12 +112,12 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>(TS1 SearchSpace1, 
 
     /// <summary>Mutates every component of every candidate.</summary>
     /// <remarks>Mutate one component per candidate with <see cref="ChoosePerItem.Create{TOperation, TCandidate}(IReadOnlyList{IOperator{TOperation, TCandidate}})"/> over the component mutators instead.</remarks>
-    public CompositeMutator<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>> CombineMutator(IOperator<Mutation, T1> operator1, IOperator<Mutation, T2> operator2, IOperator<Mutation, T3> operator3)
+    public CompositeMutator<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>> CombineMutators(IOperator<Mutation, T1> operator1, IOperator<Mutation, T2> operator2, IOperator<Mutation, T3> operator3)
     {
         return CompositeMutator.Create(operator1.On(Part1), operator2.On(Part2), operator3.On(Part3));
     }
 
-    public CompositeCrossover<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>> CombineCrossover(IOperator<Crossover, T1> operator1, IOperator<Crossover, T2> operator2, IOperator<Crossover, T3> operator3)
+    public CompositeCrossover<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>> CombineCrossovers(IOperator<Crossover, T1> operator1, IOperator<Crossover, T2> operator2, IOperator<Crossover, T3> operator3)
     {
         return CompositeCrossover.Create(operator1.On(Part1), operator2.On(Part2), operator3.On(Part3));
     }

@@ -89,8 +89,8 @@ public sealed record ComponentCreatorEntry<TCompositeCandidate, TCompositeSearch
     public static Parameter<ComponentCreatorEntry<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, IOperator<Creation, TComponent>> CreatorParameter { get; } =
         new(nameof(Creator), static entry => entry.Creator, static (entry, value) => entry with { Creator = value })
         {
-            ChildExecution = ComponentOperation.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>,
-            ChildSearchSpace = static (entry, searchSpace) => ComponentOperation.ChildSearchSpace(entry.Component, searchSpace)
+            ChildExecution = ComponentExecution.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>,
+            ChildSearchSpace = static (entry, searchSpace) => ComponentExecution.ChildSearchSpace(entry.Component, searchSpace)
         };
 
     public override IReadOnlyList<IParameter> GetParameters() => [CreatorParameter];
@@ -99,7 +99,7 @@ public sealed record ComponentCreatorEntry<TCompositeCandidate, TCompositeSearch
 
     internal override IComponentCreationExecutor Resolve<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
-        return new Executor(Component, ComponentOperation.Scope(scope, Component).Resolve(Creator));
+        return new Executor(Component, ComponentExecution.Scope(scope, Component).Resolve(Creator));
     }
 
     private sealed class Executor(ICandidateComponent component, ICreationExecutor<TComponent> creator) : IComponentCreationExecutor
@@ -107,7 +107,7 @@ public sealed record ComponentCreatorEntry<TCompositeCandidate, TCompositeSearch
         public IReadOnlyList<object?> Create(int count, IRandomNumberGenerator random)
         {
             var created = creator.Create(count, random);
-            ComponentOperation.ThrowIfCountDiffers(created.Count, count, component, "creator");
+            ComponentExecution.ThrowIfCountDiffers(created.Count, count, component, "creator");
             return [.. created.Select(value => (object?)value)];
         }
     }
@@ -148,7 +148,7 @@ public sealed record CompositeCreator<TCompositeCandidate, TCompositeSearchSpace
     /// </exception>
     protected override ICreationExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
-        ComponentOperation.ThrowIfComponentsAreNotCoveredOnce([.. ComponentCreators.Select(entry => entry.CreatedComponent)], scope.SearchSpace.Components, "creator");
+        ComponentExecution.ThrowIfComponentsAreNotCoveredOnce([.. ComponentCreators.Select(entry => entry.CreatedComponent)], scope.SearchSpace.Components, "creator");
         ImmutableArray<(ICandidateComponent Component, IComponentCreationExecutor Creator)> componentCreators =
             [.. ComponentCreators.Select(entry => (entry.CreatedComponent, entry.Resolve(scope)))];
         return new Executor(scope.SearchSpace, componentCreators);

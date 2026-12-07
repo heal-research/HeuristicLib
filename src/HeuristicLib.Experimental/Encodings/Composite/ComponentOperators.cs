@@ -33,8 +33,8 @@ public sealed record ComponentMutator<TCompositeCandidate, TCompositeSearchSpace
     public static Parameter<ComponentMutator<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, IOperator<Mutation, TComponent>> MutatorParameter { get; } =
         new(nameof(Mutator), static mutator => mutator.Mutator, static (mutator, value) => mutator with { Mutator = value })
         {
-            ChildExecution = ComponentOperation.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>,
-            ChildSearchSpace = static (mutator, searchSpace) => ComponentOperation.ChildSearchSpace(mutator.Component, searchSpace)
+            ChildExecution = ComponentExecution.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>,
+            ChildSearchSpace = static (mutator, searchSpace) => ComponentExecution.ChildSearchSpace(mutator.Component, searchSpace)
         };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [MutatorParameter];
@@ -43,7 +43,7 @@ public sealed record ComponentMutator<TCompositeCandidate, TCompositeSearchSpace
 
     protected override IMutationExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
-        var mutator = ComponentOperation.Scope<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace, TSearchState>(scope, Component).Resolve(Mutator);
+        var mutator = ComponentExecution.Scope<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace, TSearchState>(scope, Component).Resolve(Mutator);
         return new Executor(Component, mutator);
     }
 
@@ -53,7 +53,7 @@ public sealed record ComponentMutator<TCompositeCandidate, TCompositeSearchSpace
         public override IReadOnlyList<TCompositeCandidate> Mutate(IReadOnlyList<TCompositeCandidate> parents, IRandomNumberGenerator random)
         {
             var mutated = mutator.Mutate([.. parents.Select(component.Get)], random);
-            ComponentOperation.ThrowIfCountDiffers(mutated.Count, parents.Count, component, "mutator");
+            ComponentExecution.ThrowIfCountDiffers(mutated.Count, parents.Count, component, "mutator");
             return [.. parents.Zip(mutated, component.With)];
         }
     }
@@ -80,8 +80,8 @@ public sealed record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpa
     public static Parameter<ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, IOperator<Crossover, TComponent>> CrossoverParameter { get; } =
         new(nameof(Crossover), static crossover => crossover.Crossover, static (crossover, value) => crossover with { Crossover = value })
         {
-            ChildExecution = ComponentOperation.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>,
-            ChildSearchSpace = static (crossover, searchSpace) => ComponentOperation.ChildSearchSpace(crossover.Component, searchSpace)
+            ChildExecution = ComponentExecution.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>,
+            ChildSearchSpace = static (crossover, searchSpace) => ComponentExecution.ChildSearchSpace(crossover.Component, searchSpace)
         };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [CrossoverParameter];
@@ -90,7 +90,7 @@ public sealed record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpa
 
     protected override ICrossoverExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
-        var crossover = ComponentOperation.Scope<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace, TSearchState>(scope, Component).Resolve(Crossover);
+        var crossover = ComponentExecution.Scope<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace, TSearchState>(scope, Component).Resolve(Crossover);
         return new Executor(Component, crossover);
     }
 
@@ -100,7 +100,7 @@ public sealed record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpa
         public override IReadOnlyList<TCompositeCandidate> Cross(IReadOnlyList<Parents<TCompositeCandidate>> parents, IRandomNumberGenerator random)
         {
             var crossed = crossover.Cross([.. parents.Select(pair => Parents.From(component.Get(pair.Parent1), component.Get(pair.Parent2)))], random);
-            ComponentOperation.ThrowIfCountDiffers(crossed.Count, parents.Count, component, "crossover");
+            ComponentExecution.ThrowIfCountDiffers(crossed.Count, parents.Count, component, "crossover");
             return [.. parents.Zip(crossed, (pair, child) => component.With(pair.Parent1, child))];
         }
     }
@@ -137,7 +137,7 @@ public static class ComponentOperatorExtensions
 /// An operator on a component declares no invariant contract of its own. Validation checks the operator it lifts
 /// against the component's search space instead, which is exact for nested and virtual components alike.
 /// </remarks>
-public static class ComponentOperation
+public static class ComponentExecution
 {
     /// <summary>
     /// The execution an operator on the component runs under: the component's search space and component problem, with

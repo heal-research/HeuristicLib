@@ -45,7 +45,7 @@ public class MetaOptimizationTests
           creator: metaSpace.CombineCreators(
             new UniformDistributedCreator(),
             new Encodings.IntegerVectors.UniformDistributedCreator()), //operator name clash ...
-          mutator: metaSpace.CombineMutator(
+          mutator: metaSpace.CombineMutators(
             new PolynomialMutator(),
             new IntegerUniformMutator()),
           batchSize: 4);

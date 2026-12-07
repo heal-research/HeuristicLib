@@ -32,8 +32,8 @@ internal sealed record ContextualComponentRefiner<TCompositeCandidate, TComposit
     public static Parameter<ContextualComponentRefiner<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, IOperator<Refinement, TComponent>> RefinerParameter { get; } =
         new(nameof(Refiner), static refiner => refiner.Refiner, static (refiner, value) => refiner with { Refiner = value })
         {
-            ChildExecution = ComponentOperation.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>,
-            ChildSearchSpace = static (refiner, searchSpace) => ComponentOperation.ChildSearchSpace(refiner.Component, searchSpace)
+            ChildExecution = ComponentExecution.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>,
+            ChildSearchSpace = static (refiner, searchSpace) => ComponentExecution.ChildSearchSpace(refiner.Component, searchSpace)
         };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [RefinerParameter];
@@ -119,7 +119,7 @@ public sealed class ContextualRefinementDesignSpecs
 
         var algorithm = GeneticAlgorithm.Create(
                 creator: problem.SearchSpace.CombineCreators(new RandomPermutationCreator(), new RandomBoolVectorCreator()),
-                crossover: problem.SearchSpace.CombineCrossover(new OrderCrossover(), new BitUniformCrossover()),
+                crossover: problem.SearchSpace.CombineCrossovers(new OrderCrossover(), new BitUniformCrossover()),
                 mutator: ChoosePerItem.Create(new SwapMutator().On(ThiefSpace.Part1), new BitFlipMutator().On(ThiefSpace.Part2)),
                 populationSize: 10,
                 maximumGenerations: 5)

@@ -107,7 +107,7 @@ public class CompositeOperatorTests
     [Fact]
     public void CombineMutator_IsACompositeMutatorOfBothComponents()
     {
-        var mutator = Space.CombineMutator(new Replacing<Permutation>([2, 1, 0]), new Replacing<BoolVector>([false, false]));
+        var mutator = Space.CombineMutators(new Replacing<Permutation>([2, 1, 0]), new Replacing<BoolVector>([false, false]));
 
         mutator.ShouldBe(CompositeMutator.Create(new Replacing<Permutation>([2, 1, 0]).On(Tour), new Replacing<BoolVector>([false, false]).On(Packing)));
         MutateFirst(mutator).ShouldBe(Second);
@@ -166,7 +166,7 @@ public class CompositeOperatorTests
     [Fact]
     public void CompositeCrossover_GivesEachComponentItsOwnRandomStream()
     {
-        var crossover = TwinsSearchSpace.CombineCrossover(new RandomBitsCrossover(), new RandomBitsCrossover());
+        var crossover = TwinsSearchSpace.CombineCrossovers(new RandomBitsCrossover(), new RandomBitsCrossover());
         var executor = ResolutionScope.Create().Resolve<Twins, TwinsSpace, IProblem<Twins, TwinsSpace>>(crossover, TwinsProblem);
         var parent = new Twins(NoBits, NoBits);
 
@@ -178,7 +178,7 @@ public class CompositeOperatorTests
     [Fact]
     public void CompositeMutator_GivesEachComponentItsOwnRandomStream()
     {
-        var mutator = TwinsSearchSpace.CombineMutator(new RandomBitsMutator(), new RandomBitsMutator());
+        var mutator = TwinsSearchSpace.CombineMutators(new RandomBitsMutator(), new RandomBitsMutator());
 
         var executor = ResolutionScope.Create().Resolve<Twins, TwinsSpace, IProblem<Twins, TwinsSpace>>(mutator, TwinsProblem);
 
