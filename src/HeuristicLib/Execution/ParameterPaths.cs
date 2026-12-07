@@ -1,4 +1,5 @@
 using System.Globalization;
+using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.Execution;
 
@@ -100,7 +101,7 @@ public static class ParameterPathExtensions
         /// infer a type argument.
         /// </remarks>
         public IConfigurationNode WithParameterValue(string path, object? value) =>
-            ParameterPathResolution.With(root, path, ParameterPathResolution.Parse(path), value, fit: true);
+            ParameterPathResolution.With(root, path, ParameterPathResolution.Parse(path), value);
     }
 
     extension<TRoot>(TRoot root) where TRoot : class, IConfigurationNode
@@ -108,12 +109,13 @@ public static class ParameterPathExtensions
         /// <summary>Returns this configuration graph with the parameter the path names set to the value.</summary>
         /// <remarks>
         /// An <see langword="int"/>, <see langword="long"/> or <see langword="double"/> parameter also takes a number of
-        /// another type when the conversion loses nothing, so that values from interop or serialized data fit. The
-        /// configuration that declares the parameter changes wherever the graph holds it.
+        /// another type when the conversion loses nothing, so that values from interop or serialized data fit. A
+        /// <see cref="CountOrFraction"/> parameter takes an integer as a count and a real number as a fraction, so <c>1</c>
+        /// and <c>1.0</c> stay distinct. The configuration that declares the parameter changes wherever the graph holds it.
         /// </remarks>
         /// <exception cref="ArgumentException">The path does not name a parameter, or the value does not fit its declared type.</exception>
         public TRoot WithParameterValue(string path, object? value) =>
-            ParameterPathResolution.With(root, path, ParameterPathResolution.Parse(path), value, fit: true);
+            ParameterPathResolution.With(root, path, ParameterPathResolution.Parse(path), value);
     }
 
     /// <summary>Reads the value the path names.</summary>
@@ -129,7 +131,7 @@ public static class ParameterPathExtensions
     public static TRoot WithParameterValue<TRoot, TOwner, TValue>(this TRoot root, ParameterPath<TOwner, TValue> path, TValue value)
         where TRoot : class, TOwner
         where TOwner : class, IConfigurationNode =>
-        ParameterPathResolution.With(root, path.Text, path.Steps, value, fit: false);
+        ParameterPathResolution.With(root, path.Text, path.Steps, value);
 
     extension<TOwner, TSlot>(IParameter<TOwner, TSlot> slot) where TOwner : class, IConfigurationNode
     {
@@ -221,25 +223,24 @@ internal static class ParameterPathResolution
         return target.Index is null ? target.Parameter.GetValue<TValue>(target.Owner) : (TValue)target.Value!;
     }
 
-    internal static TRoot With<TRoot>(TRoot root, string path, IReadOnlyList<ParameterPathStep> steps, object? value, bool fit)
+    internal static TRoot With<TRoot>(TRoot root, string path, IReadOnlyList<ParameterPathStep> steps, object? value)
         where TRoot : class, IConfigurationNode
     {
         var target = Resolve(root, path, steps);
-        var fitted = fit ? Fit(value, target, path) : value;
-        RequireFit(target, fitted, path);
+        var fitted = Fit(target, value, path);
         return root.Substitute(Substitution.Of<IConfigurationNode>(target.Owner, owner => target.Index is int index
             ? target.Parameter.Rewrite(owner, new EntryRewriter($"{target.Parameter.Name}[{index}]", (IConfigurationNode)fitted!))
             : target.Parameter.WithValue(owner, fitted)));
     }
 
-    // Throws when the parameter or list entry a path names cannot hold the value.
-    internal static void RequireFit<TValue>(Target target, TValue value, string path)
+    // Returns the value as the parameter or list entry a path names holds it, or throws when that cannot hold it.
+    internal static object? Fit(Target target, object? value, string path)
     {
+        var converted = Convert(value, target, path);
         var fits = target.Index is null
-            ? target.Parameter.AcceptsValue(value)
-            : value is IConfigurationNode && target.Parameter.ValueType.IsInstanceOfType(value);
-        if (!fits)
-            throw new ArgumentException(Rejection(path, target, value), nameof(value));
+            ? target.Parameter.AcceptsValue(converted)
+            : converted is IConfigurationNode && target.Parameter.ValueType.IsInstanceOfType(converted);
+        return fits ? converted : throw new ArgumentException(Rejection(path, target, value), nameof(value));
     }
 
     internal static void Collect(IConfigurationNode node, string path, List<ParameterValue> values, HashSet<IConfigurationNode> listed)
@@ -261,22 +262,25 @@ internal static class ParameterPathResolution
     // Appends a parameter name to the path of the configuration declaring it.
     internal static string Combine(string path, string name) => path.Length == 0 ? name : $"{path}.{name}";
 
-    // Converts a number to the declared integer or real type when nothing is lost, which is what values from interop and
-    // serialized data need; anything else is left for the parameter to reject. A value is read through IConvertible, so that
-    // numbers of other runtimes, such as Python integers, convert as well. An enumeration value is not a number here.
-    private static object? Fit(object? value, Target target, string path)
+    // Converts a number to the declared numeric type when nothing is lost, which is what values from interop and serialized
+    // data need; anything else is left for the parameter to reject. A value is read through IConvertible, so that numbers
+    // of other runtimes, such as Python integers, convert as well. An enumeration value is not a number here.
+    private static object? Convert(object? value, Target target, string path)
     {
         var type = Nullable.GetUnderlyingType(target.Parameter.ValueType) ?? target.Parameter.ValueType;
         var code = Type.GetTypeCode(type);
         if (value is null or Enum || type.IsEnum || type.IsInstanceOfType(value) || value is not IConvertible number ||
-            code is not (TypeCode.Int32 or TypeCode.Int64 or TypeCode.Double))
+            (code is not (TypeCode.Int32 or TypeCode.Int64 or TypeCode.Double) && type != typeof(CountOrFraction)))
             return value;
         var widened = Widen(number, value, target, path);
         return code switch
         {
-            TypeCode.Int32 when Integer(widened) is Int128 integer && integer >= int.MinValue && integer <= int.MaxValue => (int)integer,
+            TypeCode.Int32 when Count(widened) is int integer => integer,
             TypeCode.Int64 when Integer(widened) is Int128 integer && integer >= long.MinValue && integer <= long.MaxValue => (long)integer,
             TypeCode.Double when Real(widened) is double real => real,
+            // The type left is CountOrFraction, where the type of the number decides as in C#: 1 is a count and 1.0 a fraction.
+            TypeCode.Object when widened is long or ulong => Count(widened) is int count ? CountOrFraction.FromCount(count) : value,
+            TypeCode.Object when Real(widened) is double fraction => CountOrFraction.FromFraction(fraction),
             _ => value,
         };
     }
@@ -316,6 +320,10 @@ internal static class ParameterPathResolution
         double real when double.IsInteger(real) && real >= -LongLimit && real < LongLimit => (long)real,
         _ => null,
     };
+
+    // The widened number as an int, or null when it has a fraction or is out of range.
+    private static int? Count(object? number) =>
+        Integer(number) is Int128 integer && integer >= int.MinValue && integer <= int.MaxValue ? (int)integer : null;
 
     // The widened number as a double, or null when the double does not convert back to the same value. The limits keep the
     // conversion back from saturating, which would turn the rounded 2^63 back into long.MaxValue.

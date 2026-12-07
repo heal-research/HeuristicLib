@@ -84,6 +84,40 @@ public class TuningSpaceTests
     }
 
     [Fact]
+    public void DescriptorsAndPathsOfAnAncestorTypeTuneADerivedAlgorithm()
+    {
+        var prototype = new DerivedAlgorithm
+        {
+            Creator = Ga().Creator,
+            Crossover = Ga().Crossover,
+            Mutator = Gaussian,
+            Selector = Ga().Selector
+        };
+        var space = TuningSpace.For(prototype)
+            .Tune(GeneticAlgorithm<RealVector>.PopulationSizeParameter, TuningValues.Between(1, 100))
+            .Tune(GeneticAlgorithm<RealVector>.MaximumGenerationsParameter, TuningValues.Between(1, 10))
+            .Tune(GeneticAlgorithm<RealVector>.SelectorParameter.Then(TournamentSelector<RealVector>.TournamentSizeParameter), TuningValues.Between(2, 8));
+
+        DerivedAlgorithm algorithm = space.Decode(new CompositeGenotype<RealVector, IntegerVector>(new RealVector(Enumerable.Empty<double>()), new IntegerVector([50, 4, 5])));
+
+        algorithm.ShouldBe(prototype with { PopulationSize = 50, MaximumGenerations = 4, Selector = new TournamentSelector<RealVector>(5) });
+    }
+
+    private sealed record DerivedAlgorithm : GeneticAlgorithm<RealVector>;
+
+    [Fact]
+    public void ACountOrFractionTunesOverCountsOrFractions()
+    {
+        var counts = TuningSpace.For(Ga()).Tune("Mutator.Positions", TuningValues.Between(1, 3));
+        var fractions = TuningSpace.For(Ga()).Tune("Mutator.Positions", TuningValues.Between(0.1, 1.0));
+
+        counts.Decode(new CompositeGenotype<RealVector, IntegerVector>(new RealVector(Enumerable.Empty<double>()), new IntegerVector([1])))
+            .Mutator.ShouldBe(Gaussian with { Positions = 1 });
+        fractions.Decode(new CompositeGenotype<RealVector, IntegerVector>(new RealVector([1.0]), new IntegerVector(Enumerable.Empty<int>())))
+            .Mutator.ShouldBe(Gaussian with { Positions = 1.0 });
+    }
+
+    [Fact]
     public void Decode_ReportsAPathAnEarlierChoiceRemoved()
     {
         var space = TuningSpace.For(Ga())

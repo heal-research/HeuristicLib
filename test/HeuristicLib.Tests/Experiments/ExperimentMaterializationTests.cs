@@ -1,6 +1,7 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Experiments;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Tests.Experiments.TestSupport;
@@ -243,6 +244,31 @@ public class ExperimentMaterializationTests
         var run = ExperimentTestSupport.CreateRun(Experiment.Create([integers, includesNull]));
 
         run.Trials.Select(trial => trial.Algorithm.MaximumCycles).ShouldBe([2, null, 3]);
+    }
+
+    [Fact]
+    public void NameVariationConvertsNumbersToTheDeclaredType()
+    {
+        var ga = ExperimentTestSupport.CreateGeneticAlgorithm();
+        var rates = ga.AsParameterGrid().VaryBy("MutationRate", [0, 1]);
+        var counts = ga.AsParameterGrid().VaryBy("Mutator.Positions", [1, 2]);
+        var fractions = ga.AsParameterGrid().VaryBy("Mutator.Positions", [0.5, 1.0]);
+
+        var run = Experiment.Create([rates, counts, fractions]).CreateRun(new TestFunctionProblem(new SphereFunction(2)), RandomNumberGenerator.Create(42));
+
+        run.Trials.Select(trial => trial.Settings.Single().Value).ShouldBe(
+            [0.0, 1.0, CountOrFraction.FromCount(1), CountOrFraction.FromCount(2), CountOrFraction.FromFraction(0.5), CountOrFraction.FromFraction(1.0)]);
+    }
+
+    // The descriptor fixes the list's element type, so each number keeps its own meaning.
+    [Fact]
+    public void DescriptorVariationMixesCountsAndFractions()
+    {
+        var ga = ExperimentTestSupport.CreateGeneticAlgorithm();
+
+        var grid = ga.AsParameterGrid().VaryBy(GeneticAlgorithm<RealVector>.MutatorParameter.Then(GaussianMutator.PositionsParameter), [1, 0.5]);
+
+        grid.Dimensions.Single().Values.ShouldBe([CountOrFraction.FromCount(1), CountOrFraction.FromFraction(0.5)]);
     }
 
     [Fact]

@@ -37,7 +37,8 @@ public sealed record ParameterGrid<TCandidate, TAlgorithm, TSearchState>
     /// The path is resolved against the prototype, and each value changes the configuration that declares the parameter
     /// wherever the graph holds it. Vary a configuration before the parameters inside it: an earlier dimension that replaces
     /// a configuration on the path decides whether the path still resolves, and a later one discards the value set here. A
-    /// path that does not resolve fails the parameter candidate. Trial settings label the dimension with the path as
+    /// path that does not resolve fails the parameter candidate. Numbers convert as they do for <c>WithParameterValue</c>, so
+    /// integers fit a real parameter. Trial settings hold the converted value and label the dimension with the path as
     /// <see cref="ParameterPath{TRoot, TValue}.Text"/> writes it, so <c>Algorithms[00]</c> becomes <c>Algorithms[0]</c>.
     /// </remarks>
     /// <exception cref="ArgumentException">The path does not name a parameter of the prototype, or the values are empty or do not fit its type.</exception>
@@ -47,7 +48,7 @@ public sealed record ParameterGrid<TCandidate, TAlgorithm, TSearchState>
         var target = ParameterPathResolution.Resolve(Prototype, path, steps);
         var snapshot = SnapshotValues(values, $"parameter '{path}'");
         foreach (var value in snapshot)
-            ParameterPathResolution.RequireFit(target, value, path);
+            ParameterPathResolution.Fit(target, value, path);
         return AddDimension(new PathDimension<TAlgorithm, TValue>(ParameterPathResolution.Format(steps), steps, target.Parameter, snapshot));
     }
 
@@ -131,5 +132,5 @@ internal sealed record PathDimension<TAlgorithm, TValue>(string Text, ValueArray
         return new(Text, target.Parameter, target.Value);
     }
     internal override ValueArray<object?> BoxedValues => Values.Select(value => (object?)value).ToValueArray();
-    internal override TAlgorithm Apply(TAlgorithm algorithm, int index) => ParameterPathResolution.With(algorithm, Text, Steps, Values[index], fit: false);
+    internal override TAlgorithm Apply(TAlgorithm algorithm, int index) => ParameterPathResolution.With(algorithm, Text, Steps, Values[index]);
 }

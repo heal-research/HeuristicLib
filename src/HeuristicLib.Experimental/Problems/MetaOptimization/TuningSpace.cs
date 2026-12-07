@@ -3,6 +3,7 @@ using HEAL.HeuristicLib.Encodings.Composite;
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.Problems.MetaOptimization;
 
@@ -37,8 +38,9 @@ public sealed record TuningSpace<TAlgorithm>
 
     /// <summary>Tunes the parameter the path names over the values.</summary>
     /// <remarks>
-    /// Bounds must be of the declared type, or of its underlying type for a nullable parameter. A string path also takes
-    /// listed values that <c>WithParameterValue</c> accepts for it, such as integers for a real parameter.
+    /// Bounds must be of the declared type, or of its underlying type for a nullable parameter. A <see cref="CountOrFraction"/>
+    /// parameter takes integer bounds as counts and real bounds as fractions. Listed values may be any that
+    /// <c>WithParameterValue</c> accepts for the path, such as integers for a real parameter.
     /// </remarks>
     /// <exception cref="ArgumentException">The path names no parameter of the prototype, or the values do not fit it.</exception>
     public TuningSpace<TAlgorithm> Tune<TValue>(string path, TuningValues<TValue> values)
@@ -47,23 +49,7 @@ public sealed record TuningSpace<TAlgorithm>
             CheckType(path, typeof(TValue));
         foreach (var choice in values.Choices)
             Prototype.WithParameterValue(path, choice);
-        return Add(path, new NamedSetter(path), values);
-    }
-
-    /// <inheritdoc cref="Tune{TValue}(string, TuningValues{TValue})"/>
-    public TuningSpace<TAlgorithm> Tune<TValue>(ParameterPath<TAlgorithm, TValue> path, TuningValues<TValue> values)
-    {
-        // Reading the path reports a slot that does not hold the configuration the path expects.
-        Prototype.GetParameterValue(path);
-        return Add(path.Text, new ComposedSetter<TValue>(path), values);
-    }
-
-    /// <inheritdoc cref="Tune{TValue}(string, TuningValues{TValue})"/>
-    public TuningSpace<TAlgorithm> Tune<TValue>(ParameterPath<TAlgorithm, TValue?> path, TuningValues<TValue> values)
-        where TValue : struct
-    {
-        Prototype.GetParameterValue(path);
-        return Add(path.Text, new ComposedSetter<TValue?>(path), values);
+        return Add(path, new NamedSetter<TAlgorithm>(path), values);
     }
 
     /// <summary>The meta-optimization search space, with one position per tuned parameter in its real or integer part.</summary>
@@ -102,37 +88,21 @@ public sealed record TuningSpace<TAlgorithm>
         return algorithm;
     }
 
-    private TuningSpace<TAlgorithm> Add(string path, Setter setter, ITuningValues values) =>
+    internal TuningSpace<TAlgorithm> Add(string path, TuningSetter<TAlgorithm> setter, ITuningValues values) =>
         this with { Tuned = [.. Tuned, new TunedParameter(path, setter, values)] };
 
     private void CheckType(string path, Type numeric)
     {
         var declared = Prototype.GetParameter(path).ValueType;
         var type = Nullable.GetUnderlyingType(declared) ?? declared;
-        if (type == numeric)
+        if (type == numeric || type == typeof(CountOrFraction))
             return;
         throw new ArgumentException(type == typeof(int) || type == typeof(double)
             ? $"'{path}' is declared as {type.Name}; state bounds of that type to tune it."
             : $"'{path}' is declared as neither an integer nor a real number; list its values with TuningValues.OneOf to tune it.", nameof(path));
     }
 
-    // Sets a decoded value by string path or by composed path.
-    private abstract record Setter
-    {
-        internal abstract TAlgorithm Apply(TAlgorithm algorithm, object? value);
-    }
-
-    private sealed record NamedSetter(string Path) : Setter
-    {
-        internal override TAlgorithm Apply(TAlgorithm algorithm, object? value) => algorithm.WithParameterValue(Path, value);
-    }
-
-    private sealed record ComposedSetter<TValue>(ParameterPath<TAlgorithm, TValue> Path) : Setter
-    {
-        internal override TAlgorithm Apply(TAlgorithm algorithm, object? value) => algorithm.WithParameterValue(Path, (TValue)value!);
-    }
-
-    private sealed record TunedParameter(string Path, Setter Setter, ITuningValues Values);
+    private sealed record TunedParameter(string Path, TuningSetter<TAlgorithm> Setter, ITuningValues Values);
 }
 
 /// <summary>Starts tuning spaces.</summary>
@@ -141,4 +111,69 @@ public static class TuningSpace
     /// <summary>Starts a tuning space that tunes nothing yet on the prototype.</summary>
     public static TuningSpace<TAlgorithm> For<TAlgorithm>(TAlgorithm prototype)
         where TAlgorithm : class, IConfigurationNode => new(prototype);
+
+    /// <summary>Tunes the parameter over the values. The descriptor may be declared on an ancestor type of the prototype.</summary>
+    public static TuningSpace<TAlgorithm> Tune<TAlgorithm, TOwner, TValue>(
+        this TuningSpace<TAlgorithm> space, IParameter<TOwner, TValue> parameter, TuningValues<TValue> values)
+        where TAlgorithm : class, TOwner
+        where TOwner : class, IConfigurationNode =>
+        space.Add(parameter.Name, new DescriptorSetter<TAlgorithm, TOwner, TValue>(parameter), values);
+
+    /// <inheritdoc cref="Tune{TAlgorithm, TOwner, TValue}(TuningSpace{TAlgorithm}, IParameter{TOwner, TValue}, TuningValues{TValue})"/>
+    public static TuningSpace<TAlgorithm> Tune<TAlgorithm, TOwner, TValue>(
+        this TuningSpace<TAlgorithm> space, IParameter<TOwner, TValue?> parameter, TuningValues<TValue> values)
+        where TAlgorithm : class, TOwner
+        where TOwner : class, IConfigurationNode
+        where TValue : struct =>
+        space.Add(parameter.Name, new DescriptorSetter<TAlgorithm, TOwner, TValue?>(parameter), values);
+
+    /// <summary>Tunes the parameter a composed path names over the values, such as a setting of a child configuration.</summary>
+    /// <exception cref="ArgumentException">The path does not resolve against the prototype.</exception>
+    public static TuningSpace<TAlgorithm> Tune<TAlgorithm, TOwner, TValue>(
+        this TuningSpace<TAlgorithm> space, ParameterPath<TOwner, TValue> path, TuningValues<TValue> values)
+        where TAlgorithm : class, TOwner
+        where TOwner : class, IConfigurationNode
+    {
+        // Reading the path reports a slot that does not hold the configuration the path expects.
+        space.Prototype.GetParameterValue(path);
+        return space.Add(path.Text, new PathSetter<TAlgorithm, TOwner, TValue>(path), values);
+    }
+
+    /// <inheritdoc cref="Tune{TAlgorithm, TOwner, TValue}(TuningSpace{TAlgorithm}, ParameterPath{TOwner, TValue}, TuningValues{TValue})"/>
+    public static TuningSpace<TAlgorithm> Tune<TAlgorithm, TOwner, TValue>(
+        this TuningSpace<TAlgorithm> space, ParameterPath<TOwner, TValue?> path, TuningValues<TValue> values)
+        where TAlgorithm : class, TOwner
+        where TOwner : class, IConfigurationNode
+        where TValue : struct
+    {
+        space.Prototype.GetParameterValue(path);
+        return space.Add(path.Text, new PathSetter<TAlgorithm, TOwner, TValue?>(path), values);
+    }
+}
+
+// Sets a decoded value by string path, by descriptor or by composed path.
+internal abstract record TuningSetter<TAlgorithm>
+    where TAlgorithm : class, IConfigurationNode
+{
+    internal abstract TAlgorithm Apply(TAlgorithm algorithm, object? value);
+}
+
+internal sealed record NamedSetter<TAlgorithm>(string Path) : TuningSetter<TAlgorithm>
+    where TAlgorithm : class, IConfigurationNode
+{
+    internal override TAlgorithm Apply(TAlgorithm algorithm, object? value) => algorithm.WithParameterValue(Path, value);
+}
+
+internal sealed record DescriptorSetter<TAlgorithm, TOwner, TValue>(IParameter<TOwner, TValue> Parameter) : TuningSetter<TAlgorithm>
+    where TAlgorithm : class, TOwner
+    where TOwner : class, IConfigurationNode
+{
+    internal override TAlgorithm Apply(TAlgorithm algorithm, object? value) => (TAlgorithm)Parameter.With(algorithm, (TValue)value!);
+}
+
+internal sealed record PathSetter<TAlgorithm, TOwner, TValue>(ParameterPath<TOwner, TValue> Path) : TuningSetter<TAlgorithm>
+    where TAlgorithm : class, TOwner
+    where TOwner : class, IConfigurationNode
+{
+    internal override TAlgorithm Apply(TAlgorithm algorithm, object? value) => algorithm.WithParameterValue(Path, (TValue)value!);
 }

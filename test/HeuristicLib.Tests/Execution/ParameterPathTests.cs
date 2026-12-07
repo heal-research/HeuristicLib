@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Numerics;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.Tests.Execution;
 
@@ -145,7 +146,23 @@ public class ParameterPathTests
         Should.Throw<ArgumentException>(() => Ga().WithParameterValue("PopulationSize", 2.5m));
     }
 
+    [Fact]
+    public void WithParameterValue_TakesAnIntegerAsACountAndARealNumberAsAFraction()
+    {
+        Positions(1).ShouldBe(CountOrFraction.FromCount(1));
+        Positions(1L).ShouldBe(CountOrFraction.FromCount(1));
+        Positions(1.0).ShouldBe(CountOrFraction.FromFraction(1.0));
+        Positions(0.5f).ShouldBe(CountOrFraction.FromFraction(0.5));
+        Positions(1m).ShouldBe(CountOrFraction.FromFraction(1.0));
+        Ga(new PolynomialMutator()).WithParameterValue("Mutator.Positions", 2).GetParameterValue("Mutator.Positions").ShouldBe(CountOrFraction.FromCount(2));
+
+        static object? Positions(object value) => Ga().WithParameterValue("Mutator.Positions", value).GetParameterValue("Mutator.Positions");
+    }
+
     [Theory]
+    [InlineData("Mutator.Positions", 3_000_000_000L)]
+    [InlineData("Mutator.Positions", true)]
+    [InlineData("Mutator.Positions", "1")]
     [InlineData("PopulationSize", 2.5)]
     [InlineData("PopulationSize", 3_000_000_000L)]
     [InlineData("PopulationSize", true)]
