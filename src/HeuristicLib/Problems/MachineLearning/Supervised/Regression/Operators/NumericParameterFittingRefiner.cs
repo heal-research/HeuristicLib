@@ -63,7 +63,7 @@ public sealed record NumericParameterFittingRefiner
     /// </para>
     /// <para>
     /// Validation rejects data without rows, and data that does not supply every variable of a search space whose
-    /// expressions hold constants to fit.
+    /// expressions hold constants to fit. Left unset, it rejects a problem whose training data has no rows.
     /// </para>
     /// </remarks>
     public RegressionData? FittingData { get; init; }
@@ -83,7 +83,12 @@ public sealed record NumericParameterFittingRefiner
         base.Validate(context);
         context.Require(MaximumIterations >= 0, MaximumIterationsParameter, "must not be negative");
         if (FittingData is null)
+        {
+            // The problem has checked its training data against the search space's variables, but not its rows.
+            if (context.Problem is SymbolicRegressionProblem problem)
+                context.Require(problem.TrainingData.RowCount > 0, FittingDataParameter, "must be set, because the problem's training data has no rows");
             return;
+        }
 
         context.Require(FittingData.RowCount > 0, FittingDataParameter, "must contain at least one row");
         // Only an expression with a constant to fit reads the data.

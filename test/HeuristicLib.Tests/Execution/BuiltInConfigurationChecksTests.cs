@@ -155,6 +155,21 @@ public class BuiltInConfigurationChecksTests
         SearchConfigurationValidation.Validate(refiner with { MaximumIterations = 0 }, TreeSpace).Diagnostics.ShouldBeEmpty();
     }
 
+    // Unset fitting data falls back to the problem's training data, so that data needs rows instead.
+    [Fact]
+    public void FittingData_MustBeSetWhereTheProblemHasNoTrainingRows()
+    {
+        var refiner = new NumericParameterFittingRefiner();
+        var execution = ExecutionSignature.For<ExpressionTreeSearchSpace, SymbolicRegressionProblem, PopulationState<ExpressionTree>>();
+        ValidationReport ValidateOn(RegressionData trainingData) =>
+            SearchConfigurationValidation.Validate(refiner, new SymbolicRegressionProblem(trainingData, TreeSpace), execution);
+
+        ValidateOn(Data("x", [])).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("FittingData");
+        ValidateOn(Data("x", [1.0])).Diagnostics.ShouldBeEmpty();
+        SearchConfigurationValidation.Validate(refiner with { FittingData = Data("x", [1.0]) }, new SymbolicRegressionProblem(Data("x", []), TreeSpace), execution)
+            .Diagnostics.ShouldBeEmpty();
+    }
+
     private static (Func<ValidationReport>, string, Func<ValidationReport>) Over(IConfigurationNode rejected, string path, IConfigurationNode accepted) =>
         Over(rejected, path, accepted, RealSpace);
 
