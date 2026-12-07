@@ -1,0 +1,14 @@
+namespace HEAL.HeuristicLib.Algorithms;
+
+/// <summary>
+/// A problem's candidate, the object parameters, together with the strategy parameters a self-adaptive algorithm varies
+/// with it, such as mutation step sizes.
+/// </summary>
+/// <remarks>
+/// Operators vary the strategy parameters together with the object parameters, but no problem evaluates them (Schwefel,
+/// 1981; Beyer and Schwefel, 2002). A self-adaptive candidate decodes to its object parameters, so an algorithm searches
+/// it through a <see cref="DecodingAlgorithm{TCandidate, TSearchSpace, TGenotype, TGenotypeSearchSpace, TSearchState}"/>.
+/// Self-adaptation differs from an adaptation, which applies one runtime value to an operator's configured value for the
+/// whole run.
+/// </remarks>
+public sealed record SelfAdaptive<TObject, TStrategy>(TObject ObjectParameters, TStrategy StrategyParameters);

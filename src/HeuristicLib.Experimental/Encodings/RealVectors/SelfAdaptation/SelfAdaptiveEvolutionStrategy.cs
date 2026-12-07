@@ -1,0 +1,58 @@
+using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Encodings.Composite;
+
+namespace HEAL.HeuristicLib.Encodings.RealVectors;
+
+/// <summary>The self-adaptive evolution strategy for real-vector problems.</summary>
+public static class SelfAdaptiveEvolutionStrategy
+{
+    extension(EvolutionStrategy)
+    {
+        /// <summary>
+        /// Creates the self-adaptive evolution strategy: every candidate carries its own mutation step sizes, which are
+        /// mutated before the candidate and are inherited when it is selected.
+        /// </summary>
+        /// <remarks>
+        /// The settings are those recommended by Bäck and Schwefel (1993), An Overview of Evolutionary Algorithms for
+        /// Parameter Optimization, Evolutionary Computation 1(1), and by Beyer and Schwefel (2002), Evolution Strategies: A
+        /// Comprehensive Introduction, Natural Computing 1(1): a (15, 100) comma strategy, log-normal mutation of the step
+        /// sizes with <see cref="LogNormalSelfAdaptiveMutator"/>, discrete recombination of the object parameters and
+        /// intermediate recombination of the step sizes. Parents are chosen at random.
+        /// <para>
+        /// It is an <see cref="EvolutionStrategy{TCandidate}"/> over self-adaptive candidates, decoded with
+        /// <see cref="StepSizeSelfAdaptation"/>, so the problem sees only the object parameters. Search states and
+        /// results hold the self-adaptive candidates with their step sizes. Validation reports an initial step size the
+        /// step sizes' search space does not contain.
+        /// </para>
+        /// </remarks>
+        /// <param name="initialStepSize">The step size of every position when a candidate is created, on the scale of the problem's search space.</param>
+        /// <param name="stepSizePerPosition">Whether every position has its own step size, rather than one for all.</param>
+        /// <param name="populationSize">The number of parents, μ.</param>
+        /// <param name="numberOfChildren">The number of children per generation, λ.</param>
+        /// <param name="strategy">Whether parents compete with their children, which the comma strategy avoids so that outdated step sizes die out.</param>
+        /// <param name="maximumGenerations">The generation limit, or <see langword="null"/> for no limit.</param>
+        public static DecodingAlgorithm<RealVector, BoundedRealVectorSearchSpace, SelfAdaptive<RealVector, RealVector>, SelfAdaptiveSpace<RealVector, BoundedRealVectorSearchSpace, RealVector, BoundedRealVectorSearchSpace>, PopulationState<SelfAdaptive<RealVector, RealVector>>> SelfAdaptive(
+            double initialStepSize,
+            bool stepSizePerPosition = true,
+            int populationSize = 15,
+            int numberOfChildren = 100,
+            EvolutionStrategyType strategy = EvolutionStrategyType.Comma,
+            int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations)
+        {
+            var stepSizes = StepSizeSelfAdaptation.ForVectors(stepSizePerPosition);
+            return EvolutionStrategy.Create(
+                    creator: ComponentwiseCreator.Create(
+                        new UniformDistributedCreator().On(stepSizes.ObjectParameters),
+                        new ConstantVectorCreator(initialStepSize).On(stepSizes.StepSizes)),
+                    mutator: new LogNormalSelfAdaptiveMutator(),
+                    crossover: ComponentwiseCrossover.Create(
+                        new DiscreteCrossover().On(stepSizes.ObjectParameters),
+                        new UniformArithmeticCrossover().On(stepSizes.StepSizes)),
+                    populationSize: populationSize,
+                    numberOfChildren: numberOfChildren,
+                    strategy: strategy,
+                    maximumGenerations: maximumGenerations)
+                .Decoded(stepSizes);
+        }
+    }
+}

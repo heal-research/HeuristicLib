@@ -43,7 +43,7 @@ public class CompositeResolutionTests
         Should.Throw<InvalidOperationException>(() => ResolutionScope.Create().Resolve<CompositeCandidate, UnrestrictedSearchSpace<CompositeCandidate>, IProblem<CompositeCandidate, UnrestrictedSearchSpace<CompositeCandidate>>>(source, new NoProblem<CompositeCandidate, UnrestrictedSearchSpace<CompositeCandidate>>(UnrestrictedSearchSpace<CompositeCandidate>.Instance)));
     }
 
-    // A part is written for the search space of its side, which is not the composite's, so the outer execution would reject it.
+    // A component is written for the search space of its side, which is not the composite's, so the outer execution would reject it.
     [Fact]
     public void CompositeCreator_AsksEachPartAboutTheSearchSpaceOfItsSide()
     {
@@ -56,7 +56,7 @@ public class CompositeResolutionTests
         SearchConfigurationValidation.Validate(valid, searchSpace, execution).IsValid.ShouldBeTrue();
         execution.Supports(invalid).ShouldBeFalse();
         var diagnostic = SearchConfigurationValidation.Validate(invalid, searchSpace, execution).Diagnostics.ShouldHaveSingleItem();
-        diagnostic.Path.ShouldEndWith(".Operator2");
+        diagnostic.Path.ShouldEndWith(".ComponentCreators[1].Creator");
         diagnostic.Message.ShouldContain(nameof(CreatorForAnotherSpace));
         diagnostic.Message.ShouldContain(nameof(UnrestrictedSearchSpace<>));
     }

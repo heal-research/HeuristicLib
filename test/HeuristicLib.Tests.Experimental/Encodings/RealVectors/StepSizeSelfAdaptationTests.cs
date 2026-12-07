@@ -1,0 +1,99 @@
+using HEAL.HeuristicLib.Encodings.Composite;
+using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.Problems.MetaOptimization;
+using MixedCandidate = HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
+using MixedSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace>;
+using SelfAdaptiveMixed = HEAL.HeuristicLib.Algorithms.SelfAdaptive<HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
+using SelfAdaptiveMixedSpace = HEAL.HeuristicLib.Algorithms.SelfAdaptiveSpace<HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>, HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace>, HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace>;
+using SelfAdaptiveVector = HEAL.HeuristicLib.Algorithms.SelfAdaptive<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
+using SelfAdaptiveVectorSpace = HEAL.HeuristicLib.Algorithms.SelfAdaptiveSpace<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace, HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace>;
+
+namespace HEAL.HeuristicLib.Tests.Experimental.Encodings.RealVectors;
+
+public class StepSizeSelfAdaptationTests
+{
+    [Theory]
+    [InlineData(true, 3)]
+    [InlineData(false, 1)]
+    public void SearchSpace_HoldsOneStepSizePerPositionOrOneForAll(bool stepSizePerPosition, int stepSizeCount)
+    {
+        var searchSpace = StepSizeSelfAdaptation.ForVectors(stepSizePerPosition).SearchSpace(new BoundedRealVectorSearchSpace(3, -5, 5));
+
+        searchSpace.StrategyParameterSpace.Length.ShouldBe(stepSizeCount);
+        searchSpace.Contains(new SelfAdaptiveVector([0, 0, 0], RealVector.FromOwnedArray([.. Enumerable.Repeat(1.0, stepSizeCount)]))).ShouldBeTrue();
+        searchSpace.Contains(new SelfAdaptiveVector([0, 0, 0], RealVector.FromOwnedArray([.. Enumerable.Repeat(0.0, stepSizeCount)]))).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void SearchSpace_RejectsANonPositiveMinimumStepSize()
+    {
+        var adaptation = StepSizeSelfAdaptation.ForVectors() with { MinimumStepSize = 0 };
+
+        Should.Throw<InvalidOperationException>(() => adaptation.SearchSpace(new BoundedRealVectorSearchSpace(3, -5, 5)));
+    }
+
+    [Fact]
+    public void LogNormalMutator_KeepsObjectParametersAndStepSizesInTheirSearchSpaces()
+    {
+        var searchSpace = StepSizeSelfAdaptation.ForVectors().SearchSpace(new BoundedRealVectorSearchSpace(3, -1, 1));
+        var mutator = ResolutionScope.Create().Resolve<SelfAdaptiveVector, SelfAdaptiveVectorSpace, IProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>>(
+            new LogNormalSelfAdaptiveMutator(), new NoProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>(searchSpace));
+        var parents = Enumerable.Repeat(new SelfAdaptiveVector([0.9, -0.9, 0], [1e-12, 10, 1]), 50).ToList();
+
+        var children = mutator.Mutate(parents, RandomNumberGenerator.Create(0));
+
+        children.ShouldAllBe(child => searchSpace.Contains(child));
+    }
+
+    [Fact]
+    public void LogNormalMutator_RejectsAStepSizeCountMatchingNeitherOneNorTheLength()
+    {
+        var searchSpace = StepSizeSelfAdaptation.ForVectors().SearchSpace(new BoundedRealVectorSearchSpace(3, -1, 1));
+
+        Should.Throw<ArgumentException>(() => LogNormalSelfAdaptiveMutator.Mutate(new SelfAdaptiveVector([0, 0, 0], [1, 1]), RandomNumberGenerator.Create(0), searchSpace));
+    }
+
+    [Fact]
+    public void LogNormalMutator_OnTheAdaptedComponent_LeavesTheOtherComponentsUnchanged()
+    {
+        var stepSizes = StepSizeSelfAdaptation.For(MixedSpace.Part2);
+        var searchSpace = stepSizes.SearchSpace(new MixedSpace(new PermutationSearchSpace(3), new BoundedRealVectorSearchSpace(2, -5, 5)));
+        var mutator = ResolutionScope.Create().Resolve<SelfAdaptiveMixed, SelfAdaptiveMixedSpace, IProblem<SelfAdaptiveMixed, SelfAdaptiveMixedSpace>>(
+            new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted), new NoProblem<SelfAdaptiveMixed, SelfAdaptiveMixedSpace>(searchSpace));
+        var parent = new SelfAdaptiveMixed(new MixedCandidate([2, 0, 1], [1.0, 1.0]), [1.0, 1.0]);
+
+        var child = mutator.Mutate([parent], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
+
+        child.ObjectParameters.Part1.ShouldBe(parent.ObjectParameters.Part1);
+        child.ObjectParameters.Part2.ShouldNotBe(parent.ObjectParameters.Part2);
+        child.StrategyParameters.ShouldNotBe(parent.StrategyParameters);
+    }
+
+    [Fact]
+    public void StepSizeRecombination_AveragesTheParentsStepSizes()
+    {
+        var stepSizes = StepSizeSelfAdaptation.ForVectors();
+        var searchSpace = stepSizes.SearchSpace(new BoundedRealVectorSearchSpace(3, -5, 5));
+        var crossover = ComponentwiseCrossover.Create(
+            new SinglePointCrossover().On(stepSizes.ObjectParameters),
+            new UniformArithmeticCrossover().On(stepSizes.StepSizes));
+        var executor = ResolutionScope.Create().Resolve<SelfAdaptiveVector, SelfAdaptiveVectorSpace, IProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>>(
+            crossover, new NoProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>(searchSpace));
+
+        var child = executor.Cross([Parents.From(new SelfAdaptiveVector([1, 1, 1], [1, 1, 1]), new SelfAdaptiveVector([2, 2, 2], [3, 3, 3]))], RandomNumberGenerator.Create(0))
+            .ShouldHaveSingleItem();
+
+        child.StrategyParameters.ShouldBe(RealVector.FromOwnedArray([2.0, 2.0, 2.0]));
+        searchSpace.Contains(child).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(0.5, true)]
+    [InlineData(2.0, false)]
+    public void ConstantVectorCreator_EnsuresExactlyTheBoundsThatHoldItsValue(double value, bool ensured)
+    {
+        new ConstantVectorCreator(value).Ensures(new RealVectorBounds([0.0], [1.0])).ShouldBe(ensured);
+    }
+}
