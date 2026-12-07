@@ -105,9 +105,6 @@ public static class SearchConfigurationValidation
             throw ValidationReport.Failure($"{ExecutionSignature.Name(configuration.GetType())} cannot run", diagnostics);
     }
 
-    /// <summary>Appends a parameter name to the path of the configuration declaring it.</summary>
-    internal static string Combine(string path, string name) => path.Length == 0 ? name : $"{path}.{name}";
-
     /// <summary>
     /// The failure resolution reports when <paramref name="configuration"/> does not support <paramref name="execution"/>,
     /// listing the configurations responsible rather than only the one being resolved.
@@ -246,28 +243,9 @@ public static class SearchConfigurationValidation
     /// <summary>
     /// The configurations a node's parameters hold, each with its path and the parameter that declares it.
     /// </summary>
-    private static List<(IConfigurationNode Child, string Path, IParameter Parameter)> Children(IConfigurationNode node, string path)
-    {
-        var found = new List<(IConfigurationNode, string, IParameter)>();
-        foreach (var parameter in node.GetParameters())
-            parameter.Rewrite(node, new ChildCollector(found, path, parameter));
-        return found;
-    }
-
-    // Visits each slot of one parameter and leaves it as it is, so the walk reuses what a substitution sees.
-    private sealed class ChildCollector(List<(IConfigurationNode, string, IParameter)> found, string path, IParameter parameter) : ISlotRewriter
-    {
-        public IConfigurationNode Slot(IConfigurationNode owner, string name, Type slotType, IConfigurationNode child)
-        {
-            found.Add((child, Combine(path, name), parameter));
-            return child;
-        }
-
-        // A reference runs nothing. The slot that holds the configuration says which problem it runs on.
-        public IConfigurationNode Reference(string name, IConfigurationNode entry) => entry;
-
-        public void Boundary(IConfigurationNode owner, string name)
-        {
-        }
-    }
+    /// <remarks>A reference entry runs nothing. The slot that holds the configuration says which problem it runs on.</remarks>
+    private static IEnumerable<(IConfigurationNode Child, string Path, IParameter Parameter)> Children(IConfigurationNode node, string path) =>
+        from parameter in node.GetParameters()
+        from slot in ParameterPathResolution.Children(node, parameter, path)
+        select (slot.Child, slot.Path, parameter);
 }

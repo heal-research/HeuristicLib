@@ -161,6 +161,17 @@ public class ParameterPathTests
     }
 
     [Fact]
+    public void WithParameterValue_ReportsTheListTypeAListParameterHolds()
+    {
+        var cycle = CycleAlgorithm.Create(Ga(), Ga());
+
+        var message = Should.Throw<ArgumentException>(() => cycle.WithParameterValue("Algorithms", new IAlgorithm<RealVector, PopulationState<RealVector>>[] { Ga() })).Message;
+
+        message.ShouldContain("declared as a ValueArray<IAlgorithm<RealVector, PopulationState<RealVector>>>");
+        message.ShouldContain("cannot hold a IAlgorithm<RealVector, PopulationState<RealVector>>[]");
+    }
+
+    [Fact]
     public void WithParameterValue_ReportsANumberOfAnotherRuntimeThatDoesNotFit()
     {
         Ga().WithParameterValue("PopulationSize", new ForeignInteger(20)).PopulationSize.ShouldBe(20);

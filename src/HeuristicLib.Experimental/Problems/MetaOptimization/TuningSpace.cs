@@ -14,8 +14,9 @@ namespace HEAL.HeuristicLib.Problems.MetaOptimization;
 /// </para>
 /// <para>
 /// Each path must name a parameter of the prototype when it is added. Decoding sets the parameters on the prototype in the
-/// order they were added, so a later path sets the parameter on the configuration an earlier choice placed. To tune a
-/// parameter of the chosen configurations, let the prototype hold one of them and let every choice declare the parameter.
+/// order they were added, so a later path sets the parameter on the configuration an earlier choice placed. Add the
+/// choice of a configuration before the parameters inside it, because a later choice discards what was set there. To tune
+/// a parameter of the chosen configurations, let the prototype hold one of them and let every choice declare the parameter.
 /// </para>
 /// </remarks>
 public sealed record TuningSpace<TAlgorithm>
@@ -107,8 +108,12 @@ public sealed record TuningSpace<TAlgorithm>
     private void CheckType(string path, Type numeric)
     {
         var declared = Prototype.GetParameter(path).ValueType;
-        if ((Nullable.GetUnderlyingType(declared) ?? declared) != numeric)
-            throw new ArgumentException($"'{path}' is declared as {declared.Name}; state bounds of that type to tune it.", nameof(path));
+        var type = Nullable.GetUnderlyingType(declared) ?? declared;
+        if (type == numeric)
+            return;
+        throw new ArgumentException(type == typeof(int) || type == typeof(double)
+            ? $"'{path}' is declared as {type.Name}; state bounds of that type to tune it."
+            : $"'{path}' is declared as neither an integer nor a real number; list its values with TuningValues.OneOf to tune it.", nameof(path));
     }
 
     // Sets a decoded value by string path or by composed path.

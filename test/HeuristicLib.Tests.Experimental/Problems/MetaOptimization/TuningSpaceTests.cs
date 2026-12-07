@@ -155,7 +155,9 @@ public class TuningSpaceTests
     public void Tune_RejectsAnUnknownPathAndValuesOfAnotherType()
     {
         Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("Selector.Size", TuningValues.Between(1, 2))).Message.ShouldContain("does not name a parameter");
-        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("PopulationSize", TuningValues.Between(0.5, 1.5))).Message.ShouldContain("PopulationSize");
+        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("PopulationSize", TuningValues.Between(0.5, 1.5))).Message.ShouldContain("'PopulationSize' is declared as Int32; state bounds of that type");
+        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("MaximumGenerations", TuningValues.Between(0.5, 1.5))).Message.ShouldContain("'MaximumGenerations' is declared as Int32; state bounds of that type");
+        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("Mutator", TuningValues.Between(1, 2))).Message.ShouldContain("list its values with TuningValues.OneOf");
         Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("Mutator", TuningValues.OneOf("gaussian"))).Message.ShouldContain("Mutator");
     }
 

@@ -44,7 +44,7 @@ public sealed class ValidationContext
         var value = parameter.GetValue(configuration) is IFormattable formattable
             ? $", but is {formattable.ToString(null, CultureInfo.InvariantCulture)}"
             : "";
-        diagnostics.Add(new(SearchConfigurationValidation.Combine(path, parameter.Name), $"{requirement}{value}"));
+        diagnostics.Add(new(ParameterPathResolution.Combine(path, parameter.Name), $"{requirement}{value}"));
     }
 
     /// <summary>Reports the configuration itself when the condition does not hold, for a requirement no single parameter breaks.</summary>

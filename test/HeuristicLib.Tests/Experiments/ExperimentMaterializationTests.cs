@@ -252,8 +252,8 @@ public class ExperimentMaterializationTests
         var grid = ga.AsParameterGrid();
         var ambiguous = new DuplicateParameterAlgorithm { Creator = ga.Creator, Crossover = ga.Crossover, Mutator = ga.Mutator };
         Should.Throw<ArgumentException>(() => grid.VaryBy("Selector.Size", [2])).Message.ShouldContain("Selector.Size");
-        Should.Throw<ArgumentException>(() => grid.VaryBy("PopulationSize", [0.1])).Message.ShouldContain("PopulationSize");
-        Should.Throw<ArgumentException>(() => ambiguous.AsParameterGrid().VaryBy("PopulationSize", [2])).Message.ShouldContain("PopulationSize");
+        Should.Throw<ArgumentException>(() => grid.VaryBy("PopulationSize", [0.1])).Message.ShouldContain("'PopulationSize' is declared as Int32 and cannot hold the Double 0.1");
+        Should.Throw<ArgumentException>(() => ambiguous.AsParameterGrid().VaryBy("PopulationSize", [2])).Message.ShouldContain("declares 2 parameters named PopulationSize");
     }
 
     private sealed record DuplicateParameterAlgorithm : GeneticAlgorithm<RealVector>

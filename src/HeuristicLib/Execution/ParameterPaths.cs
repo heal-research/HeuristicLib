@@ -107,8 +107,9 @@ public static class ParameterPathExtensions
     {
         /// <summary>Returns this configuration graph with the parameter the path names set to the value.</summary>
         /// <remarks>
-        /// A value of another numeric type is converted when the conversion loses nothing, so that values from interop or
-        /// serialized data fit. The configuration that declares the parameter changes wherever the graph holds it.
+        /// An <see langword="int"/>, <see langword="long"/> or <see langword="double"/> parameter also takes a number of
+        /// another type when the conversion loses nothing, so that values from interop or serialized data fit. The
+        /// configuration that declares the parameter changes wherever the graph holds it.
         /// </remarks>
         /// <exception cref="ArgumentException">The path does not name a parameter, or the value does not fit its declared type.</exception>
         public TRoot WithParameterValue(string path, object? value) =>
@@ -224,44 +225,53 @@ internal static class ParameterPathResolution
         where TRoot : class, IConfigurationNode
     {
         var target = Resolve(root, path, steps);
-        var fitted = fit ? Fit(value, target.Parameter.ValueType, path) : value;
+        var fitted = fit ? Fit(value, target, path) : value;
+        RequireFit(target, fitted, path);
         return root.Substitute(Substitution.Of<IConfigurationNode>(target.Owner, owner => target.Index is int index
-            ? WithEntry(owner, target.Parameter, index, fitted, path)
-            : WithValue(owner, target.Parameter, fitted, path)));
+            ? target.Parameter.Rewrite(owner, new EntryRewriter($"{target.Parameter.Name}[{index}]", (IConfigurationNode)fitted!))
+            : target.Parameter.WithValue(owner, fitted)));
     }
 
-    internal static void Collect(IConfigurationNode node, string prefix, List<ParameterValue> values, HashSet<IConfigurationNode> listed)
+    // Throws when the parameter or list entry a path names cannot hold the value.
+    internal static void RequireFit<TValue>(Target target, TValue value, string path)
+    {
+        var fits = target.Index is null
+            ? target.Parameter.AcceptsValue(value)
+            : value is IConfigurationNode && target.Parameter.ValueType.IsInstanceOfType(value);
+        if (!fits)
+            throw new ArgumentException(Rejection(path, target, value), nameof(value));
+    }
+
+    internal static void Collect(IConfigurationNode node, string path, List<ParameterValue> values, HashSet<IConfigurationNode> listed)
     {
         if (!listed.Add(node))
             return;
         foreach (var parameter in node.GetParameters())
         {
-            var path = prefix + parameter.Name;
-            values.Add(new ParameterValue(path, parameter, parameter.GetValue(node)));
-            var children = parameter.GetChildren(node);
-            if (parameter.HoldsList)
-            {
-                for (var index = 0; index < children.Count; index++)
-                    Collect(children[index], $"{path}[{index}].", values, listed);
-            }
-            else if (children.Count == 1)
-            {
-                Collect(children[0], path + ".", values, listed);
-            }
+            values.Add(new ParameterValue(Combine(path, parameter.Name), parameter, parameter.GetValue(node)));
+            foreach (var (child, childPath) in Children(node, parameter, path))
+                Collect(child, childPath, values, listed);
         }
     }
+
+    // The configurations one parameter of a node holds, each with its path. The path given is that of the node.
+    internal static IEnumerable<(IConfigurationNode Child, string Path)> Children(IConfigurationNode node, IParameter parameter, string path) =>
+        parameter.GetChildren(node).Select((child, index) => (child, Combine(path, parameter.HoldsList ? $"{parameter.Name}[{index}]" : parameter.Name)));
+
+    // Appends a parameter name to the path of the configuration declaring it.
+    internal static string Combine(string path, string name) => path.Length == 0 ? name : $"{path}.{name}";
 
     // Converts a number to the declared integer or real type when nothing is lost, which is what values from interop and
     // serialized data need; anything else is left for the parameter to reject. A value is read through IConvertible, so that
     // numbers of other runtimes, such as Python integers, convert as well. An enumeration value is not a number here.
-    internal static object? Fit(object? value, Type declared, string path)
+    private static object? Fit(object? value, Target target, string path)
     {
-        var type = Nullable.GetUnderlyingType(declared) ?? declared;
+        var type = Nullable.GetUnderlyingType(target.Parameter.ValueType) ?? target.Parameter.ValueType;
         var code = Type.GetTypeCode(type);
         if (value is null or Enum || type.IsEnum || type.IsInstanceOfType(value) || value is not IConvertible number ||
             code is not (TypeCode.Int32 or TypeCode.Int64 or TypeCode.Double))
             return value;
-        var widened = Widen(number, value, declared, path);
+        var widened = Widen(number, value, target, path);
         return code switch
         {
             TypeCode.Int32 when Integer(widened) is Int128 integer && integer >= int.MinValue && integer <= int.MaxValue => (int)integer,
@@ -277,7 +287,7 @@ internal static class ParameterPathResolution
 
     // Reads a number as a long, unsigned long, decimal or double, which hold every value of the narrower types. A number of
     // another runtime can report a type its value does not fit, such as a Python integer beyond the range of a long.
-    private static object? Widen(IConvertible number, object value, Type declared, string path)
+    private static object? Widen(IConvertible number, object value, Target target, string path)
     {
         try
         {
@@ -293,7 +303,7 @@ internal static class ParameterPathResolution
         }
         catch (Exception exception) when (exception is InvalidCastException or OverflowException)
         {
-            throw new ArgumentException(Rejection(path, declared, value), nameof(value), exception);
+            throw new ArgumentException(Rejection(path, target, value), nameof(value), exception);
         }
     }
 
@@ -318,21 +328,10 @@ internal static class ParameterPathResolution
         _ => null,
     };
 
-    internal static IConfigurationNode WithValue(IConfigurationNode owner, IParameter parameter, object? value, string path)
+    private static string Rejection(string path, Target target, object? value)
     {
-        if (!parameter.AcceptsValue(value))
-            throw new ArgumentException(Rejection(path, parameter.ValueType, value), nameof(value));
-        return parameter.WithValue(owner, value);
-    }
-
-    private static string Rejection(string path, Type declared, object? value) =>
-        $"'{path}' is declared as {ExecutionSignature.Name(declared)} and cannot hold {Describe(value)}.";
-
-    internal static IConfigurationNode WithEntry(IConfigurationNode owner, IParameter parameter, int index, object? value, string path)
-    {
-        if (value is not IConfigurationNode entry || !parameter.ValueType.IsInstanceOfType(entry))
-            throw new ArgumentException($"'{path}' holds {ExecutionSignature.Name(parameter.ValueType)} and cannot hold {Describe(value)}.", nameof(value));
-        return parameter.Rewrite(owner, new EntryRewriter($"{parameter.Name}[{index}]", entry));
+        var declared = ExecutionSignature.Name(target.Parameter.ValueType);
+        return $"'{path}' is declared as {(target.Parameter.HoldsList && target.Index is null ? $"a ValueArray<{declared}>" : declared)} and cannot hold {Describe(value)}.";
     }
 
     private static ParameterPathStep ParseSegment(string segment, string path)
@@ -365,7 +364,9 @@ internal static class ParameterPathResolution
         else
         {
             var matches = parameters.Where(declared => declared.Name == step.Name).ToArray();
-            if (matches.Length != 1)
+            if (matches.Length > 1)
+                throw new ArgumentException($"'{path}' is ambiguous: {ExecutionSignature.Name(owner.GetType())} at {at} declares {matches.Length} parameters named {step.Name}.", nameof(path));
+            if (matches.Length == 0)
             {
                 var declared = parameters.Count == 0 ? "no parameters" : $"the parameters {string.Join(", ", parameters.Select(candidate => candidate.Name))}";
                 throw new ArgumentException($"'{path}' does not name a parameter: {ExecutionSignature.Name(owner.GetType())} at {at} declares {declared}.", nameof(path));

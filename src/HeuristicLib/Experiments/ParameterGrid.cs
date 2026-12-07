@@ -35,9 +35,10 @@ public sealed record ParameterGrid<TCandidate, TAlgorithm, TSearchState>
     /// <summary>Adds a labelled dimension for the parameter a path names, such as <c>MutationRate</c> or <c>Selector.TournamentSize</c>.</summary>
     /// <remarks>
     /// The path is resolved against the prototype, and each value changes the configuration that declares the parameter
-    /// wherever the graph holds it. An earlier dimension that replaces a configuration on the path decides whether the path
-    /// still resolves; a value it cannot apply fails the parameter candidate. Trial settings label the dimension with the
-    /// path as <see cref="ParameterPath{TRoot, TValue}.Text"/> writes it, so <c>Algorithms[00]</c> becomes <c>Algorithms[0]</c>.
+    /// wherever the graph holds it. Vary a configuration before the parameters inside it: an earlier dimension that replaces
+    /// a configuration on the path decides whether the path still resolves, and a later one discards the value set here. A
+    /// path that does not resolve fails the parameter candidate. Trial settings label the dimension with the path as
+    /// <see cref="ParameterPath{TRoot, TValue}.Text"/> writes it, so <c>Algorithms[00]</c> becomes <c>Algorithms[0]</c>.
     /// </remarks>
     /// <exception cref="ArgumentException">The path does not name a parameter of the prototype, or the values are empty or do not fit its type.</exception>
     public ParameterGrid<TCandidate, TAlgorithm, TSearchState> VaryBy<TValue>(string path, IReadOnlyList<TValue> values)
@@ -45,8 +46,8 @@ public sealed record ParameterGrid<TCandidate, TAlgorithm, TSearchState>
         var steps = ParameterPathResolution.Parse(path);
         var target = ParameterPathResolution.Resolve(Prototype, path, steps);
         var snapshot = SnapshotValues(values, $"parameter '{path}'");
-        if (snapshot.Any(value => target.Index is null ? !target.Parameter.AcceptsValue(value) : value is not IConfigurationNode entry || !target.Parameter.ValueType.IsInstanceOfType(entry)))
-            throw new ArgumentException($"Values for parameter '{path}' must match its declared value type.", nameof(values));
+        foreach (var value in snapshot)
+            ParameterPathResolution.RequireFit(target, value, path);
         return AddDimension(new PathDimension<TAlgorithm, TValue>(ParameterPathResolution.Format(steps), steps, target.Parameter, snapshot));
     }
 
