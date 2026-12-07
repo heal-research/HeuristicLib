@@ -94,6 +94,17 @@ public class TuningSpaceTests
             .Message.ShouldContain("Mutator.MutationStrength");
     }
 
+    // The exponential of the logarithm is above 10 and below the largest double.
+    [Fact]
+    public void LogBetween_ReachesBothBoundsExactly()
+    {
+        var space = TuningSpace.For(Ga()).Tune("MutationRate", TuningValues.LogBetween(10.0, double.MaxValue));
+        var reals = space.SearchSpace.SearchSpace;
+
+        space.Decode(new CompositeGenotype<RealVector, IntegerVector>(reals.Minimum, new IntegerVector(Enumerable.Empty<int>()))).MutationRate.ShouldBe(10.0);
+        space.Decode(new CompositeGenotype<RealVector, IntegerVector>(reals.Maximum, new IntegerVector(Enumerable.Empty<int>()))).MutationRate.ShouldBe(double.MaxValue);
+    }
+
     [Fact]
     public void LogBetween_SearchesOrdersOfMagnitudeEvenly()
     {

@@ -35,7 +35,10 @@ public sealed record TuningSpace<TAlgorithm>
     public ValueArray<string> Paths => Tuned.Select(tuned => tuned.Path).ToValueArray();
 
     /// <summary>Tunes the parameter the path names over the values.</summary>
-    /// <remarks>The values must be of the declared type, or of its underlying type for a nullable parameter.</remarks>
+    /// <remarks>
+    /// Bounds must be of the declared type, or of its underlying type for a nullable parameter. A string path also takes
+    /// listed values that <c>WithParameterValue</c> accepts for it, such as integers for a real parameter.
+    /// </remarks>
     /// <exception cref="ArgumentException">The path names no parameter of the prototype, or the values do not fit it.</exception>
     public TuningSpace<TAlgorithm> Tune<TValue>(string path, TuningValues<TValue> values)
     {

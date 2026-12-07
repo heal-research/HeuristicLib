@@ -86,11 +86,17 @@ public static class TuningValues
             position => (int)Math.Clamp(Math.Round(Math.Exp(position)), Minimum, Maximum));
     }
 
-    // The exponential of a logarithm can miss a bound by a rounding error.
+    // The exponential of a logarithm can miss a bound by a rounding error in either direction.
     private sealed record LogRealInterval(double Minimum, double Maximum) : TuningValues<double>
     {
-        internal override ITuningPosition Position => new RealPosition(Math.Log(Minimum), Math.Log(Maximum),
-            position => Math.Clamp(Math.Exp(position), Minimum, Maximum));
+        internal override ITuningPosition Position => new RealPosition(Math.Log(Minimum), Math.Log(Maximum), position => Decode(position));
+
+        private double Decode(double position)
+        {
+            if (position <= Math.Log(Minimum))
+                return Minimum;
+            return position >= Math.Log(Maximum) ? Maximum : Math.Clamp(Math.Exp(position), Minimum, Maximum);
+        }
     }
 
     private sealed record Choice<T>(ValueArray<T> Values) : TuningValues<T>
