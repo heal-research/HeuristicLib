@@ -119,7 +119,7 @@ For a composite problem, strategy parameters may serve one component only, such 
 **Bookkeeping** is what an algorithm keeps per population member and no operator varies: age, birth generation, layer, rank, crowding distance, lineage. It is not searched, not evaluated and not constrained, so it has no search space and no problem, and it lives in the algorithm's search state. Two sorts:
 
 - **Derived** bookkeeping is a function of the current population and its objective vectors, such as rank and crowding distance. It needs no per-member storage beyond caching and no provenance.
-- **Inherited** bookkeeping follows from the parents' bookkeeping, such as age (Hornby 2006: an offspring takes its oldest parent's age) or lineage. It needs **provenance**: which members produced each offspring. The algorithm has provenance when it pairs parents and maps offspring positionally; it loses it when a selector returns candidates without their positions. #17 decides how.
+- **Inherited** bookkeeping follows from the parents' bookkeeping, such as age (Hornby 2006: an offspring's age is one more than its oldest parent's) or lineage. It needs **provenance**: which members produced each offspring. The algorithm has provenance when it pairs parents and maps offspring positionally; it loses it when a selector returns candidates without their positions. #17 decides how.
 
 ## 6. Classification
 
