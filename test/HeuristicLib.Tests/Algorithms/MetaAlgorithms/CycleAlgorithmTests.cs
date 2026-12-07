@@ -13,15 +13,6 @@ namespace HEAL.HeuristicLib.Tests.Algorithms.MetaAlgorithms;
 
 public class CycleAlgorithmTests
 {
-    [Fact]
-    public void CycleAlgorithm_RequiresAtLeastOneAlgorithm()
-    {
-        var exception = Should.Throw<ArgumentException>(() =>
-            new CycleAlgorithm<int, PopulationState<int>>([]));
-
-        exception.ParamName.ShouldBe("algorithms");
-    }
-
     /// <summary>
     /// A nonpositive cycle limit is a stable value rather than a rejected one: it runs no cycles.
     /// </summary>

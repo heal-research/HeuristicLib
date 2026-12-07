@@ -40,9 +40,6 @@ public record CycleAlgorithm<TCandidate, TSearchState>
 
     public CycleAlgorithm(IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> algorithms)
     {
-        if (algorithms.Count == 0)
-            throw new ArgumentException("At least one algorithm must be provided.", nameof(algorithms));
-
         Algorithms = algorithms.ToValueArray();
     }
 

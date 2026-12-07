@@ -31,9 +31,6 @@ public record PipelineAlgorithm<TCandidate, TSearchState>
 
     public PipelineAlgorithm(IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> algorithms)
     {
-        if (algorithms.Count == 0)
-            throw new ArgumentException("At least one algorithm must be provided.", nameof(algorithms));
-
         Algorithms = algorithms.ToValueArray();
     }
 
