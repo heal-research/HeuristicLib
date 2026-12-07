@@ -104,10 +104,10 @@ sealed record PlanSpace(PermutationSearchSpace Orders, MachineSpace Machines) : 
 }
 
 creator: CompositeCreator.Create(
-    new RandomPermutationCreator().On(PlanSpace.Order),
-    CompositeCreator.Create(
-        new RandomBoolVectorCreator().On(MachineSpace.Enabled),
-        new UniformDistributedCreator().On(MachineSpace.Speeds)).On(PlanSpace.Machine)),
+    PlanSpace.Order.CreatedBy(new RandomPermutationCreator()),
+    PlanSpace.Machine.CreatedBy(CompositeCreator.Create(
+        MachineSpace.Enabled.CreatedBy(new RandomBoolVectorCreator()),
+        MachineSpace.Speeds.CreatedBy(new UniformDistributedCreator())))),
 mutator: new GaussianMutator(1.0, 0.2).On(PlanSpace.Machine.Then(MachineSpace.Speeds)),
 ```
 
@@ -123,7 +123,7 @@ mutator: searchSpace.CombineMutator(new SwapMutator(), new BitFlipMutator(), new
 
 `CompositeCandidate` of two or three components identifies them by position (`Part1` to `Part3`), and its search space holds `SearchSpace1` to `SearchSpace3`. More components nest or, better, get an own record.
 
-Two families of composition: `ComponentMutator`, `ComponentCrossover` and `ComponentCreator` put one operator on one component (`op.On(component)`); `CompositeMutator`, `CompositeCrossover` and `CompositeCreator` put one such operator on each component of the candidate. A composite operator needs exactly one operator for every component of its search space and none for another component, which is checked when its executor is built. `NoChangeMutator` or `SelectFirstParentCrossover` on a component leaves it as it is. `CompositeMutator` mutates the components in turn, as a `PipelineMutator` of them does. The lifted mutator and crossover are operators on the whole candidate, so one component alone is `op.On(component)`, and one random component per candidate is `ChoosePerItem` over lifted operators. A lifted creator is only an entry of `CompositeCreator`. Nested composites get nested composite operators, one per level.
+Two families of composition: `ComponentMutator` and `ComponentCrossover` put one operator on one component (`op.On(component)`); `CompositeMutator`, `CompositeCrossover` and `CompositeCreator` put one such operator on each component of the candidate. A composite creator takes entries, `component.CreatedBy(creator)`, because creating one component alone creates no candidate. A composite operator needs exactly one operator for every component of its search space and none for another component, which is checked when its executor is built. `NoChangeMutator` or `SelectFirstParentCrossover` on a component leaves it as it is. `CompositeMutator` mutates the components in turn, as a `PipelineMutator` of them does. The lifted mutator and crossover are operators on the whole candidate, so one component alone is `op.On(component)`, and one random component per candidate is `ChoosePerItem` over lifted operators. A lifted creator is only an entry of `CompositeCreator`. Nested composites get nested composite operators, one per level.
 
 ### Problems: decomposition and evaluation in context
 
@@ -141,8 +141,8 @@ packings.RunToCompletion(packingProblem, random);
 var stepSizes = StepSizeSelfAdaptation.ForVectors();   // or ForVectors(stepSizePerPosition: false)
 var es = EvolutionStrategy.Create(
         creator: CompositeCreator.Create(
-            new UniformDistributedCreator().On(stepSizes.ObjectParameters),
-            new ConstantVectorCreator(1.0).On(stepSizes.StepSizes)),
+            stepSizes.ObjectParameters.CreatedBy(new UniformDistributedCreator()),
+            stepSizes.StepSizes.CreatedBy(new ConstantVectorCreator(1.0))),
         mutator: new LogNormalSelfAdaptiveMutator(),
         crossover: CompositeCrossover.Create(
             new SinglePointCrossover().On(stepSizes.ObjectParameters),
@@ -171,7 +171,7 @@ New, all in `HeuristicLib.Experimental`:
 - **Components** (`Encodings/Composite/ICandidateComponent.cs`): `ICandidateComponent` with its non-generic base, `NestedComponent` (`Then`) and `ComponentInvariant`, plus the helpers `Invariants(space)` and `Contains(space, composite)`.
 - **Problem views:** `ComponentProblem` (composite → component, with `InContext`) and `DecodedProblem` (problem's candidates → genotypes).
 - **Lifted operators:** `ComponentMutator`, `ComponentCrossover`, the `On(component)` extensions and the shared `ComponentOperation` helpers (child execution, binding, contract lifting).
-- **Composition:** `CompositeMutator`, `CompositeCrossover`, `CompositeCreator` with `ICompositeSearchSpace<TCompositeCandidate>.Compose(ComponentValues)` and `ComponentCreator`.
+- **Composition:** `CompositeMutator`, `CompositeCrossover`, `CompositeCreator` with `ICompositeSearchSpace<TCompositeCandidate>.Compose(ComponentValues)` and the closed `ComponentCreatorEntry` from `component.CreatedBy(creator)`. Each component's operator gets its own random stream, and a component operator that returns another number of results than it received throws, naming the component.
 - **Positional composites:** `CompositeCandidate<T1, T2, T3>` and its `CompositeSearchSpace`, next to the pair.
 - **Decoders** (`Algorithms/Decoding`): `IDecoder`, `ComposedDecoder` (`Then`), `DecodedProblem`, the `DecodingAlgorithm` wrapper with its `Decoded(...)` extension, and the opt-in `DecodingEvaluator`. `RandomKeys` (`Encodings/Permutations`).
 - **Self-adaptation** (`Algorithms/SelfAdaptation`): `SelfAdaptiveCandidate<TObject, TStrategy>`, `SelfAdaptiveSearchSpace` and `SelfAdaptivePart`. For real vectors (`Encodings/RealVectors`): `StepSizeSelfAdaptation`, `LogNormalSelfAdaptiveMutator` and `ConstantVectorCreator`. `WholeCandidate` (`Encodings/Composite`) lets a real-vector problem be its own adapted component.
@@ -189,11 +189,9 @@ Changed: **`CompositeSearchSpace`** is reimplemented on components. It gains the
 - **Operators written for a concrete problem do not work on a component.** A component operator binds to `ComponentProblem`, so an operator written for `TravelingSalesmanProblem` cannot be lifted onto the tour of a problem that contains a TSP; resolution rejects it with a clear message. A problem-aware component operator binds to `ComponentProblem<…>` and has to cast `CompositeProblem` to reach the data.
 - **Each lifted operator builds its own `ComponentProblem` object.** The scope keys executors by problem reference, so an explicitly shared component operator gets one executor per lifting site.
 - **`CompositeCrossover` assumes independent components.** It chains its component crossovers with the running child as first parent, which equals crossing every component independently when the components are independent. It requires each component of the search space once but cannot detect overlapping virtual components, which a search space must not list together.
-- **`IComponentCreator` is public but not implementable outside the assembly,** because its executor has an internal member. `ComponentCreator<…>` covers every component, so consumers never need to implement it, but the interface shape is a smell (developer guidelines § 3.3).
 - **Search states of decoding algorithms are over the genotypes,** for example `PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>>`. That keeps `initialState`, pause and resume working, but pipelining such an algorithm with one over the problem's candidate needs a state mapping.
-- **Self-adaptive creation is spelled out.** A's `SelfAdaptiveCreator(creator, initialStepSize)` became `CompositeCreator.Create(creator.On(ObjectParameters), new ConstantVectorCreator(σ₀).On(StepSizes))`. It composes. `EvolutionStrategy.SelfAdaptive(initialStepSize)` spells it out once for the published self-adaptive evolution strategy.
+- **Self-adaptive creation is spelled out.** A's `SelfAdaptiveCreator(creator, initialStepSize)` became `CompositeCreator.Create(ObjectParameters.CreatedBy(creator), StepSizes.CreatedBy(new ConstantVectorCreator(σ₀)))`. It composes. `EvolutionStrategy.SelfAdaptive(initialStepSize)` spells it out once for the published self-adaptive evolution strategy.
 - **A decoder sees the search space but no problem data.** Decoders that need problem data, such as schedule builders, would need operator-like binding.
-- **`On(component)` means two things.** On a mutator or crossover it returns an operator; on a creator it returns a `ComponentCreator` binding that only `CompositeCreator` accepts.
 
 ## Evaluation against the goal
 
