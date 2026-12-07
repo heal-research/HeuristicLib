@@ -23,7 +23,7 @@ Derive from `IterativeAlgorithm` when one previous state produces one next state
 
 ### Why the configuration declares its properties
 
-Validation and substitution reach a child only through its declared parameter. An undeclared child is not checked and cannot be replaced. The declarations sit in a second part of the partial record, so the first part shows only what the algorithm does. Each parameter names a property, reads it and copies the record with a new value. `GetParameters` adds the inherited parameters, here the interceptor of the iterative base:
+Validation and substitution reach a child only through its declared parameter. An undeclared child is not checked and cannot be replaced. The declarations sit in a second part of the partial record, so the first part shows only what the algorithm does. Each parameter names a property, reads it and copies the record with a new value. Its name must be one a C# identifier can have, usually `nameof` the property, because paths address it by that name. `GetParameters` adds the inherited parameters, here the interceptor of the iterative base:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/AlgorithmAuthoringDocumentationSpecs.cs#iterative-algorithm-parameters{csharp}
 

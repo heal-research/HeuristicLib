@@ -212,6 +212,16 @@ public class ExperimentMaterializationTests
         algorithm.AsParameterGrid().VaryBy(size, [10, 20]).ShouldBe(algorithm.AsParameterGrid().VaryBy(GeneticAlgorithm<RealVector>.PopulationSizeParameter, [10, 20]));
     }
 
+    // A descriptor of the same name is still another parameter.
+    [Fact]
+    public void DescriptorVariationRejectsADescriptorThePrototypeDoesNotDeclare()
+    {
+        var undeclared = new Parameter<GeneticAlgorithm<RealVector>, int>("PopulationSize", static algorithm => algorithm.PopulationSize, static (algorithm, value) => algorithm with { PopulationSize = value });
+
+        Should.Throw<ArgumentException>(() => ExperimentTestSupport.CreateGeneticAlgorithm().AsParameterGrid().VaryBy(undeclared, [10]))
+            .Message.ShouldContain("does not declare");
+    }
+
     [Fact]
     public void CycleAlgorithmListsCanBeVariedByDescriptorAndName()
     {

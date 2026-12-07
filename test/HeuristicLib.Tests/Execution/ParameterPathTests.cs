@@ -325,7 +325,7 @@ public class ParameterPathTests
     public void ComposedPath_ReportsASlotHoldingAConfigurationThatDoesNotDeclareTheNextParameter()
     {
         Should.Throw<ArgumentException>(() => Ga(new PolynomialMutator()).GetParameterValue(Strength))
-            .Message.ShouldContain("'Mutator.MutationStrength' expects GaussianMutator at 'Mutator', which holds PolynomialMutator");
+            .Message.ShouldContain("'Mutator.MutationStrength' names a MutationStrength descriptor that PolynomialMutator at 'Mutator' does not declare");
     }
 
     [Fact]
@@ -335,7 +335,7 @@ public class ParameterPathTests
             static (mutator, value) => mutator with { MutationStrength = value });
 
         Should.Throw<ArgumentException>(() => Ga().GetParameterValue(GeneticAlgorithm<RealVector>.MutatorParameter.Then(limit)))
-            .Message.ShouldContain("was composed from a MutationStrength descriptor that GaussianMutator at 'Mutator' does not declare");
+            .Message.ShouldContain("names a MutationStrength descriptor that GaussianMutator at 'Mutator' does not declare");
     }
 
     [Fact]
@@ -353,6 +353,68 @@ public class ParameterPathTests
 
         size.Text.ShouldBe("PopulationSize");
         Ga().WithParameterValue(size, 20).PopulationSize.ShouldBe(20);
+    }
+
+    // A combining accent, a letter number and a connector are part of C# identifiers; a formatting character is dropped from them.
+    [Theory]
+    [InlineData("_size")]
+    [InlineData("Größe")]
+    [InlineData("Größe")]
+    [InlineData("event")]
+    [InlineData("Ⅻfold")]
+    [InlineData("left‿right")]
+    public void Descriptor_TakesANameACSharpIdentifierCanHave(string name)
+    {
+        new SettingParameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }).Name.ShouldBe(name);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("1st")]
+    [InlineData("Mutator.Positions")]
+    [InlineData("Algorithms[0]")]
+    [InlineData("population size")]
+    [InlineData("Si‍ze")]
+    public void Descriptors_RejectANameNoCSharpIdentifierCanHave(string name)
+    {
+        Should.Throw<ArgumentException>(() => new Parameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }));
+        Should.Throw<ArgumentException>(() => new SettingParameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }));
+        Should.Throw<ArgumentException>(() => new ListParameter<Bundle, GaussianMutator>(name, static bundle => bundle.Mutators, static (bundle, value) => bundle with { Mutators = [.. value] }));
+        Should.Throw<ArgumentException>(() => new ReferenceListParameter<Bundle>(name, static _ => [], static (bundle, _) => bundle))
+            .Message.ShouldContain("is not a parameter name");
+    }
+
+    [Fact]
+    public void Constructor_MakesAPathOfAListDescriptor()
+    {
+        var cycle = CycleAlgorithm.Create(Ga(), Ga());
+        var algorithms = new ParameterPath<CycleAlgorithm<RealVector, PopulationState<RealVector>>, ValueArray<IAlgorithm<RealVector, PopulationState<RealVector>>>>(
+            CycleAlgorithm<RealVector, PopulationState<RealVector>>.AlgorithmsParameter);
+
+        algorithms.Text.ShouldBe("Algorithms");
+        cycle.GetParameterValue(algorithms).ShouldBe(cycle.Algorithms.ToValueArray());
+    }
+
+    [Fact]
+    public void GetParameterPath_MatchesEachNameToADescriptorOfTheGraph()
+    {
+        var path = Ga().GetParameterPath("Mutator.MutationStrength");
+
+        path.Text.ShouldBe(Strength.Text);
+        path.Parameter.ShouldBeSameAs(GaussianMutator.MutationStrengthParameter);
+        Ga(new PolynomialMutator()).GetParameterPath("Mutator.Positions").Parameter.ShouldBeSameAs(PolynomialMutator.PositionsParameter);
+        CycleAlgorithm.Create(Ga(), Ga()).GetParameterPath("Algorithms[00].PopulationSize").Text.ShouldBe("Algorithms[0].PopulationSize");
+    }
+
+    [Fact]
+    public void PathOfAString_ReadsAndSetsValuesWithoutAStaticType()
+    {
+        var path = Ga().GetParameterPath("Mutator.MutationStrength");
+
+        path.GetValue(Ga()).ShouldBe(0.15);
+        path.WithValue(Ga(), 1).ShouldBe(Ga().WithParameterValue(Strength, 1.0));
+        Should.Throw<ArgumentException>(() => path.GetValue(Ga(new PolynomialMutator()))).Message.ShouldContain("does not declare");
     }
 
     // A consumer configuration whose list parameter stores another list type than the declared ValueArray.

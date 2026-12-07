@@ -202,7 +202,7 @@ public class TuningSpaceTests
     {
         var undeclared = new Parameter<GeneticAlgorithm<RealVector>, int>("PopulationSize", static algorithm => algorithm.PopulationSize, static (algorithm, value) => algorithm with { PopulationSize = value });
 
-        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune(undeclared, TuningValues.Between(1, 100))).Message.ShouldContain("does not declare the PopulationSize descriptor");
+        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune(undeclared, TuningValues.Between(1, 100))).Message.ShouldContain("names a PopulationSize descriptor that GeneticAlgorithm<RealVector> at the root does not declare");
         TuningSpace.For(Ga()).Tune(GeneticAlgorithm<RealVector>.PopulationSizeParameter, TuningValues.Between(1, 100)).Paths.ShouldBe(["PopulationSize"]);
     }
 

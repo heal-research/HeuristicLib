@@ -38,21 +38,19 @@ public static class ExperimentExtensions
     }
 
     /// <summary>Adds a labelled dimension using a typed parameter descriptor, which may be declared on an ancestor type.</summary>
-    /// <exception cref="ArgumentException">The value list is empty.</exception>
+    /// <remarks>The descriptor is a path of one step, so this adds the same dimension as that path.</remarks>
+    /// <exception cref="ArgumentException">The prototype does not declare the descriptor, or the value list is empty.</exception>
     public static ParameterGrid<TCandidate, TAlgorithm, TSearchState> VaryBy<TCandidate, TAlgorithm, TSearchState, TOwner, TValue>(
         this ParameterGrid<TCandidate, TAlgorithm, TSearchState> grid, IParameter<TOwner, TValue> parameter, IReadOnlyList<TValue> values)
         where TAlgorithm : class, IAlgorithm<TCandidate, TSearchState>, TOwner
         where TSearchState : class, ISearchState
-        where TOwner : class, IConfigurationNode
-    {
-        var snapshot = ParameterGrid<TCandidate, TAlgorithm, TSearchState>.SnapshotValues(values, $"parameter '{parameter.Name}'");
-        return grid.AddDimension(new ParameterDimension<TAlgorithm, TValue>(parameter, snapshot));
-    }
+        where TOwner : class, IConfigurationNode =>
+        grid.VaryBy(new ParameterPath<TOwner, TValue>(parameter), values);
 
     /// <summary>Adds a labelled dimension for the parameter a composed parameter path names, such as a setting of a child configuration.</summary>
     /// <remarks>
-    /// The path is resolved against the prototype, and its trial settings carry the same label as the string path. A path of
-    /// one descriptor adds the same dimension as the descriptor itself.
+    /// The path is resolved against the prototype, and each parameter candidate applies its descriptors. Its trial settings
+    /// carry the same label as the string path.
     /// </remarks>
     /// <exception cref="ArgumentException">The path does not resolve against the prototype, or the value list is empty.</exception>
     public static ParameterGrid<TCandidate, TAlgorithm, TSearchState> VaryBy<TCandidate, TAlgorithm, TSearchState, TOwner, TValue>(
@@ -61,11 +59,9 @@ public static class ExperimentExtensions
         where TSearchState : class, ISearchState
         where TOwner : class, IConfigurationNode
     {
-        ParameterPathResolution.Resolve(grid.Prototype, path.Text, path.Steps);
+        ParameterPathResolution.Resolve(grid.Prototype, path);
         var snapshot = ParameterGrid<TCandidate, TAlgorithm, TSearchState>.SnapshotValues(values, $"parameter '{path.Text}'");
-        return grid.AddDimension(path.Steps is [{ Index: null } step]
-            ? new ParameterDimension<TAlgorithm, TValue>(step.Descriptor!, snapshot)
-            : new PathDimension<TAlgorithm, TValue>(path.Text, path.Steps, path.Parameter, snapshot));
+        return grid.AddDimension(new PathDimension<TAlgorithm, TValue>(path, ByName: false, snapshot));
     }
 
     extension<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>(Experiment<TCandidate, TAlgorithm, TSearchState> experiment)

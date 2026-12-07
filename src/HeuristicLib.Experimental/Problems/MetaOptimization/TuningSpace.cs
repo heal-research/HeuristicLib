@@ -17,7 +17,9 @@ namespace HEAL.HeuristicLib.Problems.MetaOptimization;
 /// Each path must name a parameter of the prototype when it is added. Decoding sets the parameters on the prototype in the
 /// order they were added, so a later path sets the parameter on the configuration an earlier choice placed. Add the
 /// choice of a configuration before the parameters inside it, because a later choice discards what was set there. To tune
-/// a parameter of the chosen configurations, let the prototype hold one of them and let every choice declare the parameter.
+/// a parameter of the chosen configurations, let the prototype hold one of them, let every choice declare the parameter and
+/// name it by a string path, which is matched by name on each decoded configuration. A descriptor or composed path
+/// requires the configurations that declare its descriptors.
 /// </para>
 /// </remarks>
 public sealed record TuningSpace<TAlgorithm>
@@ -47,7 +49,7 @@ public sealed record TuningSpace<TAlgorithm>
     public TAlgorithm Prototype { get; }
 
     /// <summary>The tuned paths in the order decoding sets them.</summary>
-    public ValueArray<string> Paths => Tuned.Select(tuned => tuned.Path).ToValueArray();
+    public ValueArray<string> Paths => Tuned.Select(parameter => parameter.Path.Text).ToValueArray();
 
     /// <summary>Tunes the parameter the path names over the values.</summary>
     /// <remarks>
@@ -58,11 +60,12 @@ public sealed record TuningSpace<TAlgorithm>
     /// <exception cref="ArgumentException">The path names no parameter of the prototype, or the values do not fit it.</exception>
     public TuningSpace<TAlgorithm> Tune<TValue>(string path, TuningValues<TValue> values)
     {
+        var parameterPath = Prototype.GetParameterPath(path);
         if (values.Choices.Count == 0)
-            CheckType(path, typeof(TValue));
+            CheckType(parameterPath, typeof(TValue));
         foreach (var choice in values.Choices)
-            Prototype.WithParameterValue(path, choice);
-        return Add(path, new NamedSetter<TAlgorithm>(path), values);
+            parameterPath.WithValue(Prototype, choice);
+        return Add(parameterPath, byName: true, values);
     }
 
     /// <summary>The meta-optimization search space, with one position per tuned parameter in its real or integer part.</summary>
@@ -75,21 +78,27 @@ public sealed record TuningSpace<TAlgorithm>
         var algorithm = Prototype;
         var real = 0;
         var integer = 0;
-        foreach (var tuned in Tuned)
+        foreach (var parameter in Tuned)
         {
-            var value = tuned.Values.Position switch
+            var value = parameter.Values.Position switch
             {
                 RealPosition position => position.Decode(genotype.Part1[real++]),
                 IntegerPosition position => position.Decode(genotype.Part2[integer++]),
                 _ => throw new UnreachableException(),
             };
-            algorithm = tuned.Setter.Apply(algorithm, value);
+            var path = parameter.ByName ? algorithm.GetParameterPath(parameter.Path.Text) : parameter.Path;
+            algorithm = path.WithValue(algorithm, value);
         }
         return algorithm;
     }
 
-    internal TuningSpace<TAlgorithm> Add(string path, TuningSetter<TAlgorithm> setter, ITuningValues values) =>
-        this with { Tuned = [.. Tuned, new TunedParameter(path, setter, values)] };
+    // A string path is matched by name again on each decoded configuration; a descriptor path applies its descriptors.
+    internal TuningSpace<TAlgorithm> Add(ParameterPath path, bool byName, ITuningValues values)
+    {
+        // Reading the path reports a configuration on it that does not declare the next descriptor.
+        path.GetValue(Prototype);
+        return this with { Tuned = [.. Tuned, new TunedParameter(path, byName, values)] };
+    }
 
     private static CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace> CreateSearchSpace(ValueArray<TunedParameter> tuned)
     {
@@ -103,18 +112,18 @@ public sealed record TuningSpace<TAlgorithm>
         return real.CombinedWith<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace>(integer);
     }
 
-    private void CheckType(string path, Type numeric)
+    private static void CheckType(ParameterPath path, Type numeric)
     {
-        var declared = Prototype.GetParameter(path).ValueType;
+        var declared = path.Parameter.ValueType;
         var type = Nullable.GetUnderlyingType(declared) ?? declared;
         if (type == numeric || type == typeof(CountOrFraction))
             return;
         throw new ArgumentException(type == typeof(int) || type == typeof(double)
-            ? $"'{path}' is declared as {type.Name}; state bounds of that type to tune it."
-            : $"'{path}' is declared as neither an integer nor a real number; list its values with TuningValues.OneOf to tune it.", nameof(path));
+            ? $"'{path.Text}' is declared as {type.Name}; state bounds of that type to tune it."
+            : $"'{path.Text}' is declared as neither an integer nor a real number; list its values with TuningValues.OneOf to tune it.", nameof(path));
     }
 
-    private sealed record TunedParameter(string Path, TuningSetter<TAlgorithm> Setter, ITuningValues Values);
+    private sealed record TunedParameter(ParameterPath Path, bool ByName, ITuningValues Values);
 }
 
 /// <summary>Starts tuning spaces.</summary>
@@ -129,77 +138,30 @@ public static class TuningSpace
     public static TuningSpace<TAlgorithm> Tune<TAlgorithm, TOwner, TValue>(
         this TuningSpace<TAlgorithm> space, IParameter<TOwner, TValue> parameter, TuningValues<TValue> values)
         where TAlgorithm : class, TOwner
-        where TOwner : class, IConfigurationNode
-    {
-        RequireDeclared(space.Prototype, parameter);
-        return space.Add(parameter.Name, new DescriptorSetter<TAlgorithm, TOwner, TValue>(parameter), values);
-    }
+        where TOwner : class, IConfigurationNode =>
+        space.Tune(new ParameterPath<TOwner, TValue>(parameter), values);
 
     /// <inheritdoc cref="Tune{TAlgorithm, TOwner, TValue}(TuningSpace{TAlgorithm}, IParameter{TOwner, TValue}, TuningValues{TValue})"/>
     public static TuningSpace<TAlgorithm> Tune<TAlgorithm, TOwner, TValue>(
         this TuningSpace<TAlgorithm> space, IParameter<TOwner, TValue?> parameter, TuningValues<TValue> values)
         where TAlgorithm : class, TOwner
         where TOwner : class, IConfigurationNode
-        where TValue : struct
-    {
-        RequireDeclared(space.Prototype, parameter);
-        return space.Add(parameter.Name, new DescriptorSetter<TAlgorithm, TOwner, TValue?>(parameter), values);
-    }
+        where TValue : struct =>
+        space.Tune(new ParameterPath<TOwner, TValue?>(parameter), values);
 
     /// <summary>Tunes the parameter a composed path names over the values, such as a setting of a child configuration.</summary>
     /// <exception cref="ArgumentException">The path does not resolve against the prototype.</exception>
     public static TuningSpace<TAlgorithm> Tune<TAlgorithm, TOwner, TValue>(
         this TuningSpace<TAlgorithm> space, ParameterPath<TOwner, TValue> path, TuningValues<TValue> values)
         where TAlgorithm : class, TOwner
-        where TOwner : class, IConfigurationNode
-    {
-        // Reading the path reports a slot that does not hold the configuration the path expects.
-        space.Prototype.GetParameterValue(path);
-        return space.Add(path.Text, new PathSetter<TAlgorithm, TOwner, TValue>(path), values);
-    }
+        where TOwner : class, IConfigurationNode =>
+        space.Add(path, byName: false, values);
 
     /// <inheritdoc cref="Tune{TAlgorithm, TOwner, TValue}(TuningSpace{TAlgorithm}, ParameterPath{TOwner, TValue}, TuningValues{TValue})"/>
     public static TuningSpace<TAlgorithm> Tune<TAlgorithm, TOwner, TValue>(
         this TuningSpace<TAlgorithm> space, ParameterPath<TOwner, TValue?> path, TuningValues<TValue> values)
         where TAlgorithm : class, TOwner
         where TOwner : class, IConfigurationNode
-        where TValue : struct
-    {
-        space.Prototype.GetParameterValue(path);
-        return space.Add(path.Text, new PathSetter<TAlgorithm, TOwner, TValue?>(path), values);
-    }
-
-    // A descriptor matches by identity, as a composed path does, so that Paths names a parameter the prototype resolves.
-    private static void RequireDeclared(IConfigurationNode prototype, IParameter parameter)
-    {
-        if (!prototype.GetParameters().Any(declared => ReferenceEquals(declared, parameter)))
-            throw new ArgumentException($"{prototype.GetType().Name} does not declare the {parameter.Name} descriptor, so it cannot be tuned on this prototype.", nameof(parameter));
-    }
-}
-
-// Sets a decoded value by string path, by descriptor or by composed path.
-internal abstract record TuningSetter<TAlgorithm>
-    where TAlgorithm : class, IConfigurationNode
-{
-    internal abstract TAlgorithm Apply(TAlgorithm algorithm, object? value);
-}
-
-internal sealed record NamedSetter<TAlgorithm>(string Path) : TuningSetter<TAlgorithm>
-    where TAlgorithm : class, IConfigurationNode
-{
-    internal override TAlgorithm Apply(TAlgorithm algorithm, object? value) => algorithm.WithParameterValue(Path, value);
-}
-
-internal sealed record DescriptorSetter<TAlgorithm, TOwner, TValue>(IParameter<TOwner, TValue> Parameter) : TuningSetter<TAlgorithm>
-    where TAlgorithm : class, TOwner
-    where TOwner : class, IConfigurationNode
-{
-    internal override TAlgorithm Apply(TAlgorithm algorithm, object? value) => (TAlgorithm)Parameter.With(algorithm, (TValue)value!);
-}
-
-internal sealed record PathSetter<TAlgorithm, TOwner, TValue>(ParameterPath<TOwner, TValue> Path) : TuningSetter<TAlgorithm>
-    where TAlgorithm : class, TOwner
-    where TOwner : class, IConfigurationNode
-{
-    internal override TAlgorithm Apply(TAlgorithm algorithm, object? value) => algorithm.WithParameterValue(Path, (TValue)value!);
+        where TValue : struct =>
+        space.Add(path, byName: false, values);
 }

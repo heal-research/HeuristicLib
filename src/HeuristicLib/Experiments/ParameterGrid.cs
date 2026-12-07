@@ -34,22 +34,23 @@ public sealed record ParameterGrid<TCandidate, TAlgorithm, TSearchState>
 
     /// <summary>Adds a labelled dimension for the parameter a path names, such as <c>MutationRate</c> or <c>Selector.TournamentSize</c>.</summary>
     /// <remarks>
-    /// The path is resolved against the prototype, and each value changes the configuration that declares the parameter
-    /// wherever the graph holds it. Vary a configuration before the parameters inside it: an earlier dimension that replaces
-    /// a configuration on the path decides whether the path still resolves, and a later one discards the value set here. A
-    /// path that does not resolve fails the parameter candidate. Numbers convert as they do for <c>WithParameterValue</c>, so
-    /// integers fit a real parameter. Trial settings hold the converted value and label the dimension with the path as
-    /// <see cref="ParameterPath{TRoot, TValue}.Text"/> writes it, so <c>Algorithms[00]</c> becomes <c>Algorithms[0]</c>.
+    /// The path is matched by name against the prototype, and again against each parameter candidate, so it follows a
+    /// configuration an earlier dimension placed. Each value changes the configuration that declares the parameter wherever
+    /// the graph holds it. Vary a configuration before the parameters inside it: a later dimension that replaces it
+    /// discards the value set here, and a path that does not resolve fails the parameter candidate. Numbers convert as they
+    /// do for <c>WithParameterValue</c>, so integers fit a real parameter. Trial settings hold the converted value and label
+    /// the dimension with the path as <see cref="ParameterPath.Text"/> writes it, so <c>Algorithms[00]</c> becomes
+    /// <c>Algorithms[0]</c>.
     /// </remarks>
     /// <exception cref="ArgumentException">The path does not name a parameter of the prototype, or the values are empty or do not fit its type.</exception>
     public ParameterGrid<TCandidate, TAlgorithm, TSearchState> VaryBy<TValue>(string path, IReadOnlyList<TValue> values)
     {
-        var steps = ParameterPathResolution.Parse(path);
-        var target = ParameterPathResolution.Resolve(Prototype, path, steps);
+        var parameterPath = Prototype.GetParameterPath(path);
         var snapshot = SnapshotValues(values, $"parameter '{path}'");
+        var target = ParameterPathResolution.Resolve(Prototype, parameterPath);
         foreach (var value in snapshot)
-            ParameterPathResolution.Fit(target, value, path);
-        return AddDimension(new PathDimension<TAlgorithm, TValue>(ParameterPathResolution.Format(steps), steps, target.Parameter, snapshot));
+            ParameterPathResolution.Fit(target, value, parameterPath.Text);
+        return AddDimension(new PathDimension<TAlgorithm, TValue>(parameterPath, ByName: true, snapshot));
     }
 
     internal static ValueArray<TValue> SnapshotValues<TValue>(IReadOnlyList<TValue> values, string label)
@@ -107,30 +108,22 @@ internal sealed record ConfiguratorDimension<TAlgorithm, TValue>(ValueArray<TVal
     internal override TAlgorithm Apply(TAlgorithm algorithm, int index) => Configure(algorithm, Values[index]);
 }
 
-internal sealed record ParameterDimension<TAlgorithm, TValue>(IParameter Descriptor, ValueArray<TValue> Values)
+// Sets the parameter a path names. A string path is matched by name again on each configuration graph it is applied to,
+// so it follows a configuration an earlier dimension placed; a descriptor or composed path applies its descriptors.
+internal sealed record PathDimension<TAlgorithm, TValue>(ParameterPath ParameterPath, bool ByName, ValueArray<TValue> Values)
     : ParameterGridDimension<TAlgorithm>
     where TAlgorithm : class, IConfigurationNode
 {
     internal override int Count => Values.Count;
-    internal override string Path => Descriptor.Name;
-    internal override IParameter Parameter => Descriptor;
-    internal override ParameterValue Setting(TAlgorithm algorithm) => new(Path, Descriptor, Descriptor.GetValue(algorithm));
-    internal override ValueArray<object?> BoxedValues => Values.Select(value => (object?)value).ToValueArray();
-    internal override TAlgorithm Apply(TAlgorithm algorithm, int index) => Descriptor.WithValue(algorithm, Values[index]);
-}
-
-internal sealed record PathDimension<TAlgorithm, TValue>(string Text, ValueArray<ParameterPathStep> Steps, IParameter Descriptor, ValueArray<TValue> Values)
-    : ParameterGridDimension<TAlgorithm>
-    where TAlgorithm : class, IConfigurationNode
-{
-    internal override int Count => Values.Count;
-    internal override string Path => Text;
-    internal override IParameter Parameter => Descriptor;
+    internal override string Path => ParameterPath.Text;
+    internal override IParameter Parameter => ParameterPath.Parameter;
     internal override ParameterValue Setting(TAlgorithm algorithm)
     {
-        var target = ParameterPathResolution.Resolve(algorithm, Text, Steps);
-        return new(Text, target.Parameter, target.Value);
+        var target = ParameterPathResolution.Resolve(algorithm, On(algorithm));
+        return new(Path, target.Parameter, target.Value);
     }
     internal override ValueArray<object?> BoxedValues => Values.Select(value => (object?)value).ToValueArray();
-    internal override TAlgorithm Apply(TAlgorithm algorithm, int index) => ParameterPathResolution.With(algorithm, Text, Steps, Values[index]);
+    internal override TAlgorithm Apply(TAlgorithm algorithm, int index) => On(algorithm).WithValue(algorithm, Values[index]);
+
+    private ParameterPath On(TAlgorithm algorithm) => ByName ? algorithm.GetParameterPath(Path) : ParameterPath;
 }
