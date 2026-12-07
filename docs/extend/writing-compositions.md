@@ -50,7 +50,7 @@ public record EliteSelector<TCandidate> : Operator<Selection, TCandidate>
     {
         base.Validate(context);
         if (Elites > 0)
-            context.RequireTotalOrder();
+            context.RequireTotalOrder(ElitesParameter);
     }
 
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(

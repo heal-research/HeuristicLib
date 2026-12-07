@@ -32,7 +32,7 @@ public sealed record StagnationTerminator<TCandidate>
     {
         base.Validate(context);
         if (StagnationThreshold > 0)
-            context.RequireTotalOrder();
+            context.RequireTotalOrder(StagnationThresholdParameter);
     }
 
     protected override TerminationExecutor<PopulationState<TCandidate>> CreateExecutor(ResolutionScope<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, PopulationState<TCandidate>> scope) => new Executor(StagnationThreshold, scope.Problem);

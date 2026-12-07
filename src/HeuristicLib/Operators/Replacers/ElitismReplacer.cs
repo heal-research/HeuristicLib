@@ -34,7 +34,7 @@ public sealed record ElitismReplacer<TCandidate>
     {
         base.Validate(context);
         if (Elites > 0)
-            context.RequireTotalOrder();
+            context.RequireTotalOrder(ElitesParameter);
     }
 
     public ElitismReplacer(int elites)

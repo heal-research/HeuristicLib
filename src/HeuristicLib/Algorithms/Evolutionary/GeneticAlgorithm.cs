@@ -81,7 +81,7 @@ public record GeneticAlgorithm<TCandidate>
         base.Validate(context);
         context.Require(PopulationSize > 0, PopulationSizeParameter, "must be positive");
         if (Elites > 0)
-            context.RequireTotalOrder();
+            context.RequireTotalOrder(ElitesParameter);
     }
 
     protected override IterativeAlgorithmExecutor<PopulationState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(

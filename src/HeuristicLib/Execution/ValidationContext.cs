@@ -55,7 +55,15 @@ public sealed class ValidationContext
     }
 
     /// <summary>Reports the configuration when the problem's objective defines no total order, for one that compares any two objective vectors.</summary>
-    public void RequireTotalOrder() =>
-        Require(Problem?.Objective.TotalOrderComparer is not NoTotalOrderComparer,
-            "compares objective vectors by a total order, and the problem's objective defines none");
+    /// <param name="parameter">The declared parameter whose value makes the configuration compare them, such as a number of elites, or null when it always does.</param>
+    public void RequireTotalOrder(IParameter? parameter = null)
+    {
+        if (Problem?.Objective.TotalOrderComparer is not NoTotalOrderComparer)
+            return;
+        var name = ExecutionSignature.Name(configuration.GetType());
+        diagnostics.Add(parameter is null
+            ? new(path, $"{name} compares objective vectors by a total order, and the problem's objective defines none")
+            : new(ParameterPathResolution.Combine(path, parameter.Name), string.Create(CultureInfo.InvariantCulture,
+                $"the value {parameter.GetValue(configuration)} makes {name} compare objective vectors by a total order, and the problem's objective defines none")));
+    }
 }

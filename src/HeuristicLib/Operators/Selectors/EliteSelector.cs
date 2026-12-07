@@ -48,7 +48,7 @@ public record EliteSelector<TCandidate>
     {
         base.Validate(context);
         if (Elites > 0)
-            context.RequireTotalOrder();
+            context.RequireTotalOrder(ElitesParameter);
     }
 
     protected override IExecutor CreateExecutor<TRunSearchSpace, TRunProblem, TRunSearchState>(

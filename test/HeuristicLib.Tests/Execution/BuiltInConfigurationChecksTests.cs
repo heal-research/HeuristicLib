@@ -73,29 +73,30 @@ public class BuiltInConfigurationChecksTests
         ["Fitting variables"] = Over(new NumericParameterFittingRefiner { FittingData = Data("other", [1.0]) }, "FittingData", new NumericParameterFittingRefiner { FittingData = Data("x", [1.0]) }, TreeSpace)
     };
 
-    // Whether a configuration ranks objective vectors by a total order, with the setting that decides it at both sides.
-    private static readonly Dictionary<string, (IConfigurationNode Configuration, bool NeedsTotalOrder)> TotalOrder = new()
+    // The path reported for a configuration that ranks objective vectors by a total order, or null for one that does not.
+    // Where a setting decides it, the path names the setting, and both sides are listed.
+    private static readonly Dictionary<string, (IConfigurationNode Configuration, string? Path)> TotalOrder = new()
     {
-        ["GA without elites"] = (Genetic with { Elites = 0 }, false),
-        ["GA with an elite"] = (Genetic with { Elites = 1 }, true),
-        ["NSGA-II"] = (Nsga, false),
-        ["Comma strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Comma }, true),
-        ["Plus strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Plus }, true),
-        ["Hill climber"] = (Climber, false),
-        ["Tournament of two"] = (new TournamentSelector<RealVector>(2), false),
-        ["Elite selector without elites"] = (Selector.CombinedWithElites(0), false),
-        ["Elite selector with an elite"] = (Selector.CombinedWithElites(1), true),
-        ["Elitism replacer without elites"] = (new ElitismReplacer<RealVector>(0), false),
-        ["Elitism replacer with an elite"] = (new ElitismReplacer<RealVector>(1), true),
-        ["Random selector"] = (Selector, false),
-        ["Best selector"] = (new BestSelector<RealVector>(), true),
-        ["Worst selector"] = (new WorstSelector<RealVector>(), true),
-        ["Linear rank selector"] = (new LinearRankSelector<RealVector>(), true),
-        ["Generalized rank selector"] = (new GeneralizedRankSelector<RealVector>(1), true),
-        ["Comma replacer"] = (new CommaSelectionReplacer<RealVector>(), true),
-        ["Plus replacer"] = (new PlusSelectionReplacer<RealVector>(), true),
-        ["Stagnation after nothing"] = (new StagnationTerminator<RealVector> { StagnationThreshold = 0 }, false),
-        ["Stagnation after one state"] = (new StagnationTerminator<RealVector> { StagnationThreshold = 1 }, true)
+        ["GA without elites"] = (Genetic with { Elites = 0 }, null),
+        ["GA with an elite"] = (Genetic with { Elites = 1 }, "Elites"),
+        ["NSGA-II"] = (Nsga, null),
+        ["Comma strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Comma }, ""),
+        ["Plus strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Plus }, ""),
+        ["Hill climber"] = (Climber, null),
+        ["Tournament of two"] = (new TournamentSelector<RealVector>(2), null),
+        ["Elite selector without elites"] = (Selector.CombinedWithElites(0), null),
+        ["Elite selector with an elite"] = (Selector.CombinedWithElites(1), "Elites"),
+        ["Elitism replacer without elites"] = (new ElitismReplacer<RealVector>(0), null),
+        ["Elitism replacer with an elite"] = (new ElitismReplacer<RealVector>(1), "Elites"),
+        ["Random selector"] = (Selector, null),
+        ["Best selector"] = (new BestSelector<RealVector>(), ""),
+        ["Worst selector"] = (new WorstSelector<RealVector>(), ""),
+        ["Linear rank selector"] = (new LinearRankSelector<RealVector>(), ""),
+        ["Generalized rank selector"] = (new GeneralizedRankSelector<RealVector>(1), ""),
+        ["Comma replacer"] = (new CommaSelectionReplacer<RealVector>(), ""),
+        ["Plus replacer"] = (new PlusSelectionReplacer<RealVector>(), ""),
+        ["Stagnation after nothing"] = (new StagnationTerminator<RealVector> { StagnationThreshold = 0 }, null),
+        ["Stagnation after one state"] = (new StagnationTerminator<RealVector> { StagnationThreshold = 1 }, "StagnationThreshold")
     };
 
     public static TheoryData<string> SettingNames => [.. Settings.Keys];
@@ -115,10 +116,17 @@ public class BuiltInConfigurationChecksTests
     [MemberData(nameof(TotalOrderNames))]
     public void AConfigurationThatComparesByATotalOrder_IsReportedForAnObjectiveWithoutOne(string name)
     {
-        var (configuration, needsTotalOrder) = TotalOrder[name];
+        var (configuration, path) = TotalOrder[name];
 
-        Validate(configuration, MultiObjective.Minimize(2)).IsValid.ShouldBe(!needsTotalOrder);
+        Validate(configuration, MultiObjective.Minimize(2)).Diagnostics.Select(diagnostic => diagnostic.Path).ShouldBe(path is null ? [] : [path]);
         Validate(configuration, MultiObjective.WeightedSum([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize], null)).Diagnostics.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ASettingThatNeedsATotalOrder_IsReportedWithItsValue()
+    {
+        Validate(Genetic with { Elites = 2 }, MultiObjective.Minimize(2)).Diagnostics.ShouldHaveSingleItem().Message
+            .ShouldBe("the value 2 makes GeneticAlgorithm<RealVector> compare objective vectors by a total order, and the problem's objective defines none");
     }
 
     [Fact]

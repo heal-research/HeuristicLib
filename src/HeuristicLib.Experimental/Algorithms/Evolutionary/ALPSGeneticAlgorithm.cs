@@ -79,7 +79,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
         base.Validate(context);
         context.Require(PopulationSize > 0, PopulationSizeParameter, "must be positive");
         if (Elites > 0)
-            context.RequireTotalOrder();
+            context.RequireTotalOrder(ElitesParameter);
     }
 
     protected override IterativeAlgorithmExecutor<AlpsState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(

@@ -67,7 +67,7 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
         context.Require(PopulationSize > 0, PopulationSizeParameter, "must be positive");
         context.Require(MaxEffort >= 0, MaxEffortParameter, "must not be negative");
         if (Elites > 0)
-            context.RequireTotalOrder();
+            context.RequireTotalOrder(ElitesParameter);
     }
 
     protected override IterativeAlgorithmExecutor<PopulationState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(

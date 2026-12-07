@@ -47,7 +47,7 @@ public class EvolutionaryConfigurationChecksTests
         (Alps with { Elites = 0 }).Validate(MultiObjectiveProblem).IsValid.ShouldBeTrue();
         (OpenEnded with { Elites = 0 }).Validate(MultiObjectiveProblem).IsValid.ShouldBeTrue();
 
-        (Alps with { Elites = 1 }).Validate(MultiObjectiveProblem).IsValid.ShouldBeFalse();
-        (OpenEnded with { Elites = 1 }).Validate(MultiObjectiveProblem).IsValid.ShouldBeFalse();
+        (Alps with { Elites = 1 }).Validate(MultiObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Elites");
+        (OpenEnded with { Elites = 1 }).Validate(MultiObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Elites");
     }
 }
