@@ -7,7 +7,7 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Algorithms;
 
-public class EmptyMetaOptProblem : IProblem<CompositeGenotype<RealVector, IntegerVector>, CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace>>
+public class EmptyMetaOptProblem : IProblem<CompositeCandidate<RealVector, IntegerVector>, CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace>>
 {
     public EmptyMetaOptProblem(CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace> searchSpace)
     {
@@ -18,6 +18,6 @@ public class EmptyMetaOptProblem : IProblem<CompositeGenotype<RealVector, Intege
 
     public ObjectiveDirections Objective => throw new NotSupportedException("The empty meta optimization problem has no objective.");
 
-    public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<CompositeGenotype<RealVector, IntegerVector>> candidates, IRandomNumberGenerator random) =>
+    public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<CompositeCandidate<RealVector, IntegerVector>> candidates, IRandomNumberGenerator random) =>
         throw new NotSupportedException("The empty meta optimization problem does not support evaluation.");
 }

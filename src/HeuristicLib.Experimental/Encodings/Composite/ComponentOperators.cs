@@ -16,17 +16,20 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 /// <remarks>
 /// The component mutator binds to the
 /// <see cref="ComponentProblem{TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace}"/> of the run's problem, so
-/// it sees the component's search space, and validation checks it against that search space. Mutate several components
-/// with <see cref="PipelineMutator{TCandidate}"/> over component mutators, or one component per candidate with
-/// <see cref="ChoosePerItem{TOperation, TCandidate}"/>.
+/// it sees the component's search space, and validation checks it against that search space. Mutate every component
+/// with a <see cref="CompositeMutator{TCompositeCandidate, TCompositeSearchSpace}"/> of one component mutator per
+/// component, or one component per candidate with <see cref="ChoosePerItem{TOperation, TCandidate}"/> over component
+/// mutators.
 /// </remarks>
 public sealed record ComponentMutator<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
     ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component,
     IOperator<Mutation, TComponent> Mutator)
-    : Mutator<TCompositeCandidate, TCompositeSearchSpace>
+    : Mutator<TCompositeCandidate, TCompositeSearchSpace>, IComponentMutator<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     where TComponentSearchSpace : class, ISearchSpace<TComponent>
 {
+    ICandidateComponent IComponentMutator<TCompositeCandidate, TCompositeSearchSpace>.Component => Component;
+
     public static Parameter<ComponentMutator<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, IOperator<Mutation, TComponent>> MutatorParameter { get; } =
         new(nameof(Mutator), static mutator => mutator.Mutator, static (mutator, value) => mutator with { Mutator = value })
         {
@@ -60,8 +63,9 @@ public sealed record ComponentMutator<TCompositeCandidate, TCompositeSearchSpace
 /// from the first parent.
 /// </summary>
 /// <remarks>
-/// Validation checks the component crossover against the component's search space. Cross several components with
-/// <see cref="ComponentwiseCrossover{TCompositeCandidate, TCompositeSearchSpace}"/> over component crossovers.
+/// Validation checks the component crossover against the component's search space. Cross every component with a
+/// <see cref="CompositeCrossover{TCompositeCandidate, TCompositeSearchSpace}"/> of one component crossover per
+/// component.
 /// </remarks>
 public sealed record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
     ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component,
@@ -70,7 +74,7 @@ public sealed record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpa
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     where TComponentSearchSpace : class, ISearchSpace<TComponent>
 {
-    object IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>.Component => Component;
+    ICandidateComponent IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>.Component => Component;
 
     public static Parameter<ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, IOperator<Crossover, TComponent>> CrossoverParameter { get; } =
         new(nameof(Crossover), static crossover => crossover.Crossover, static (crossover, value) => crossover with { Crossover = value })
@@ -166,13 +170,36 @@ public static class ComponentOperation
         return searchSpace is TCompositeSearchSpace compositeSearchSpace ? TypedSearchSpace.Of(component.SearchSpace(compositeSearchSpace)) : null;
     }
 
-    /// <summary>Throws when two of <paramref name="components"/> are the same component, as a configuration check when an executor is built.</summary>
-    internal static void ThrowIfAComponentRepeats(IEnumerable<object> components, string operatorRole)
+    /// <summary>
+    /// Throws unless the operators of a composite operator cover each of <paramref name="searchSpaceComponents"/> exactly
+    /// once and no other component, as a configuration check when the composite operator's executor is built.
+    /// </summary>
+    /// <param name="components">The component of each operator of the composite operator.</param>
+    /// <param name="searchSpaceComponents">The components of the composite search space.</param>
+    /// <param name="operatorRole">The role of the operators, such as <c>mutator</c>, for the message.</param>
+    internal static void ThrowIfComponentsAreNotCoveredOnce(IReadOnlyList<ICandidateComponent> components, IReadOnlyList<ICandidateComponent> searchSpaceComponents, string operatorRole)
     {
         var repeated = components.GroupBy(component => component).FirstOrDefault(group => group.Count() > 1);
         if (repeated is not null)
         {
-            throw new InvalidOperationException($"The component {repeated.Key} has more than one {operatorRole}.");
+            throw new InvalidOperationException($"The component {repeated.Key.Name} has more than one {operatorRole}.");
         }
+
+        var missing = searchSpaceComponents.Except(components).ToList();
+        if (missing.Count > 0)
+        {
+            throw new InvalidOperationException($"These components of the search space have no {operatorRole}: {Names(missing)}.");
+        }
+
+        var unknown = components.Except(searchSpaceComponents).ToList();
+        if (unknown.Count > 0)
+        {
+            throw new InvalidOperationException($"The search space does not compose these components, which have a {operatorRole}: {Names(unknown)}.");
+        }
+    }
+
+    private static string Names(IEnumerable<ICandidateComponent> components)
+    {
+        return string.Join(", ", components.Select(component => component.Name));
     }
 }

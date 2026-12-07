@@ -8,9 +8,8 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// representation than the problem's.
 /// </summary>
 /// <remarks>
-/// Random keys represent permutations by real vectors (Bean, 1994), and a self-adaptive candidate decodes to its object
-/// parameters (Beyer and Schwefel, 2002). The genotype search space derives from the problem's, so one decoder serves
-/// every problem over <typeparamref name="TSearchSpace"/>.
+/// The genotype search space derives from the problem's, so one decoder serves every problem over
+/// <typeparamref name="TSearchSpace"/>.
 /// <para>
 /// Implement it as a stateless record, a value strategy like
 /// <see cref="ICandidateComponent{TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace}"/>.

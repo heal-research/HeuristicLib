@@ -2,6 +2,19 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Encodings.Composite;
 
+/// <summary>A component of a composite candidate, whatever its types.</summary>
+/// <remarks>
+/// Implement <see cref="ICandidateComponent{TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace}"/>.
+/// This interface lets components of different types share a list, such as
+/// <see cref="ICompositeSearchSpace{TCompositeCandidate}.Components"/>, and compare by value.
+/// </remarks>
+public interface ICandidateComponent
+{
+    /// <summary>Gets a short label for diagnostics, such as <c>Tour</c>.</summary>
+    /// <remarks>It only labels the component in messages. Components compare by value, and the label identifies nothing.</remarks>
+    string Name => GetType().Name;
+}
+
 /// <summary>
 /// Identifies one component of a composite candidate: how to read it, how to replace it, and where its search space is
 /// inside the composite search space.
@@ -16,13 +29,10 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 /// reaches a component of a component.
 /// </para>
 /// </remarks>
-public interface ICandidateComponent<TCompositeCandidate, in TCompositeSearchSpace, TComponent, out TComponentSearchSpace>
+public interface ICandidateComponent<TCompositeCandidate, in TCompositeSearchSpace, TComponent, out TComponentSearchSpace> : ICandidateComponent
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     where TComponentSearchSpace : class, ISearchSpace<TComponent>
 {
-    /// <summary>Gets a short name used in diagnostics, such as <c>Tour</c>.</summary>
-    string Name => GetType().Name;
-
     TComponent Get(TCompositeCandidate composite);
 
     TCompositeCandidate With(TCompositeCandidate composite, TComponent component);

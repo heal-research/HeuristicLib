@@ -11,4 +11,4 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// Self-adaptation differs from an adaptation, which applies one runtime value to an operator's configured value for the
 /// whole run.
 /// </remarks>
-public sealed record SelfAdaptive<TObject, TStrategy>(TObject ObjectParameters, TStrategy StrategyParameters);
+public sealed record SelfAdaptiveCandidate<TObject, TStrategy>(TObject ObjectParameters, TStrategy StrategyParameters);

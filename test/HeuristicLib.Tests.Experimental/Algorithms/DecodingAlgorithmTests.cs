@@ -32,7 +32,7 @@ public class DecodingAlgorithmTests
         var problem = TravelingSalesmanProblem.CreateDefault();
         var stepSizes = StepSizeSelfAdaptation.ForVectors();
         var strategy = EvolutionStrategy.Create(
-            creator: ComponentwiseCreator.Create(
+            creator: CompositeCreator.Create(
                 new UniformDistributedCreator().On(stepSizes.ObjectParameters),
                 new ConstantVectorCreator(0.3).On(stepSizes.StepSizes)),
             mutator: new LogNormalSelfAdaptiveMutator(),

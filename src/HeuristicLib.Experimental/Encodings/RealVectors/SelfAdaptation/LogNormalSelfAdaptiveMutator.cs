@@ -6,8 +6,8 @@ using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.SearchSpaces;
-using SelfAdaptiveVector = HEAL.HeuristicLib.Algorithms.SelfAdaptive<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
-using SelfAdaptiveVectorSpace = HEAL.HeuristicLib.Algorithms.SelfAdaptiveSpace<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace, HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace>;
+using SelfAdaptiveVector = HEAL.HeuristicLib.Algorithms.SelfAdaptiveCandidate<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
+using SelfAdaptiveVectorSpace = HEAL.HeuristicLib.Algorithms.SelfAdaptiveSearchSpace<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace, HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace>;
 
 namespace HEAL.HeuristicLib.Encodings.RealVectors;
 

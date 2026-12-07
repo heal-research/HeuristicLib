@@ -2,25 +2,30 @@ using HEAL.HeuristicLib.Encodings.Composite;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.SearchSpaces;
+using InnerSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace, HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace>;
+using OuterSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<
+    HEAL.HeuristicLib.Encodings.RealVectors.RealVector,
+    HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace,
+    HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>,
+    HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace, HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace>>;
 
 namespace HEAL.HeuristicLib.Tests.Experimental.Encodings.Composite;
 
 // Validation checks an operator on a component against that component's search space, however the component is reached.
 public class ComponentValidationTests
 {
-    private static readonly ComponentKey<RealVector, BoundedRealVectorSearchSpace> Speed = new("Speed");
-    private static readonly ComponentKey<KeyedComposite, KeyedCompositeSpace> Inner = new("Inner");
-
-    // The outer and the inner composite both have a component named Speed, with different bounds.
-    private static readonly KeyedCompositeSpace InnerSpace = KeyedCompositeSpace.Empty.With(Speed, new BoundedRealVectorSearchSpace(1, 0, 10));
-    private static readonly KeyedCompositeSpace SearchSpace = KeyedCompositeSpace.Empty.With(Speed, new BoundedRealVectorSearchSpace(1, 0, 1)).With(Inner, InnerSpace);
+    // The outer and the inner composite both have a first component, with different bounds. The inner composite is the
+    // outer composite's second component.
+    private static readonly OuterSpace SearchSpace = new(
+        new BoundedRealVectorSearchSpace(1, 0, 1),
+        new InnerSpace(new BoundedRealVectorSearchSpace(1, 0, 10), new BoundedRealVectorSearchSpace(1, 0, 10)));
 
     [Fact]
     public void Validation_ChecksTheCreatorOfANestedCompositeAgainstTheNestedSearchSpace()
     {
-        var creator = ComponentwiseCreator.Create(
-            new ConstantVectorCreator(0.5).On(Speed),
-            ComponentwiseCreator.Create(new ConstantVectorCreator(5).On(Speed)).On(Inner));
+        var creator = CompositeCreator.Create(
+            new ConstantVectorCreator(0.5).On(OuterSpace.Part1),
+            CompositeCreator.Create(new ConstantVectorCreator(5).On(InnerSpace.Part1), new ConstantVectorCreator(5).On(InnerSpace.Part2)).On(OuterSpace.Part2));
 
         SearchConfigurationValidation.Validate(creator, SearchSpace).IsValid.ShouldBeTrue();
     }
@@ -28,9 +33,9 @@ public class ComponentValidationTests
     [Fact]
     public void Validation_ReportsACreatorOutsideItsOwnComponentsBounds()
     {
-        var creator = ComponentwiseCreator.Create(
-            new ConstantVectorCreator(5).On(Speed),
-            ComponentwiseCreator.Create(new ConstantVectorCreator(5).On(Speed)).On(Inner));
+        var creator = CompositeCreator.Create(
+            new ConstantVectorCreator(5).On(OuterSpace.Part1),
+            CompositeCreator.Create(new ConstantVectorCreator(5).On(InnerSpace.Part1), new ConstantVectorCreator(5).On(InnerSpace.Part2)).On(OuterSpace.Part2));
 
         var diagnostic = SearchConfigurationValidation.Validate(creator, SearchSpace).Diagnostics.ShouldHaveSingleItem();
 
@@ -41,7 +46,7 @@ public class ComponentValidationTests
     [Fact]
     public void Validation_ChecksAnOperatorOnAComponentOfAComponentAgainstThatComponentsSearchSpace()
     {
-        var mutator = new Shifting().On(Inner.Then(Speed));
+        var mutator = new Shifting().On(OuterSpace.Part2.Then(InnerSpace.Part1));
 
         var diagnostic = SearchConfigurationValidation.Validate(mutator, SearchSpace).Diagnostics.ShouldHaveSingleItem();
 

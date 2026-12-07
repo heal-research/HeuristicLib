@@ -3,8 +3,8 @@ using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
-using CompositeCandidate = HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<string, string>;
 using CompositeSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<string, HEAL.HeuristicLib.Tests.TestSupport.Mocks.UnrestrictedSearchSpace<string>, string, HEAL.HeuristicLib.Tests.TestSupport.Mocks.UnrestrictedSearchSpace<string>>;
+using Pair = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<string, string>;
 
 namespace HEAL.HeuristicLib.Tests.Experimental.Operators;
 
@@ -14,24 +14,24 @@ public class CompositeResolutionTests
     public void CompositeCreator_ConstructsIndependentAdaptedChildCursors()
     {
         var searchSpace = new CompositeSpace(UnrestrictedSearchSpace<string>.Instance, UnrestrictedSearchSpace<string>.Instance);
-        var problem = new UnevaluatedProblem<CompositeCandidate, CompositeSpace>(searchSpace);
+        var problem = new UnevaluatedProblem<Pair, CompositeSpace>(searchSpace);
         var fallback = new FallbackCreator();
         var left = new PredefinedCandidatesCreator<string>(["a", "b", "c"], fallback);
         var right = new PredefinedCandidatesCreator<string>(["x", "y", "z"], fallback);
         var source = searchSpace.CombineCreators(left, right);
         var root = ResolutionScope.Create();
-        var outer = root.Resolve<CompositeCandidate, CompositeSpace, IProblem<CompositeCandidate, CompositeSpace>>(source, problem);
+        var outer = root.Resolve<Pair, CompositeSpace, IProblem<Pair, CompositeSpace>>(source, problem);
         var calls = new CountAccumulator();
         var observed = source.Substitute(left.Invocations.Observing(_ => calls.IncrementBy(1)));
         var child = root.CreateChildScope();
-        var inner = child.Resolve<CompositeCandidate, CompositeSpace, IProblem<CompositeCandidate, CompositeSpace>>(observed, problem);
+        var inner = child.Resolve<Pair, CompositeSpace, IProblem<Pair, CompositeSpace>>(observed, problem);
 
-        outer.Create(1, RandomNumberGenerator.Create(1)).Single().ShouldBe(new CompositeCandidate("a", "x"));
-        inner.Create(1, RandomNumberGenerator.Create(1)).Single().ShouldBe(new CompositeCandidate("a", "x"));
-        outer.Create(1, RandomNumberGenerator.Create(1)).Single().ShouldBe(new CompositeCandidate("b", "y"));
+        outer.Create(1, RandomNumberGenerator.Create(1)).Single().ShouldBe(new Pair("a", "x"));
+        inner.Create(1, RandomNumberGenerator.Create(1)).Single().ShouldBe(new Pair("a", "x"));
+        outer.Create(1, RandomNumberGenerator.Create(1)).Single().ShouldBe(new Pair("b", "y"));
         calls.CurrentCount.ShouldBe(1);
-        var independent = ResolutionScope.Create().Resolve<CompositeCandidate, CompositeSpace, IProblem<CompositeCandidate, CompositeSpace>>(source, problem);
-        independent.Create(1, RandomNumberGenerator.Create(1)).Single().ShouldBe(new CompositeCandidate("a", "x"));
+        var independent = ResolutionScope.Create().Resolve<Pair, CompositeSpace, IProblem<Pair, CompositeSpace>>(source, problem);
+        independent.Create(1, RandomNumberGenerator.Create(1)).Single().ShouldBe(new Pair("a", "x"));
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public class CompositeResolutionTests
     {
         var searchSpace = new CompositeSpace(UnrestrictedSearchSpace<string>.Instance, UnrestrictedSearchSpace<string>.Instance);
         var source = searchSpace.CombineCreators(new FallbackCreator(), new FallbackCreator());
-        Should.Throw<InvalidOperationException>(() => ResolutionScope.Create().Resolve<CompositeCandidate, UnrestrictedSearchSpace<CompositeCandidate>, IProblem<CompositeCandidate, UnrestrictedSearchSpace<CompositeCandidate>>>(source, new UnevaluatedProblem<CompositeCandidate, UnrestrictedSearchSpace<CompositeCandidate>>(UnrestrictedSearchSpace<CompositeCandidate>.Instance)));
+        Should.Throw<InvalidOperationException>(() => ResolutionScope.Create().Resolve<Pair, UnrestrictedSearchSpace<Pair>, IProblem<Pair, UnrestrictedSearchSpace<Pair>>>(source, new UnevaluatedProblem<Pair, UnrestrictedSearchSpace<Pair>>(UnrestrictedSearchSpace<Pair>.Instance)));
     }
 
     // A component is written for the search space of its side, which is not the composite's, so the outer execution would reject it.
@@ -47,7 +47,7 @@ public class CompositeResolutionTests
     public void CompositeCreator_AsksEachPartAboutTheSearchSpaceOfItsSide()
     {
         var searchSpace = new CompositeSpace(UnrestrictedSearchSpace<string>.Instance, UnrestrictedSearchSpace<string>.Instance);
-        var execution = ExecutionSignature.For<CompositeSpace, IProblem<CompositeCandidate, CompositeSpace>, ISearchState>();
+        var execution = ExecutionSignature.For<CompositeSpace, IProblem<Pair, CompositeSpace>, ISearchState>();
         var valid = searchSpace.CombineCreators(new FallbackCreator(), new FallbackCreator());
         var invalid = searchSpace.CombineCreators(new FallbackCreator(), new CreatorForAnotherSpace());
 

@@ -10,7 +10,7 @@ public class SelfAdaptiveEvolutionStrategyTests
     {
         var algorithm = EvolutionStrategy.SelfAdaptive(initialStepSize: 1.0);
 
-        var strategy = algorithm.Algorithm.ShouldBeOfType<EvolutionStrategy<SelfAdaptive<RealVector, RealVector>>>();
+        var strategy = algorithm.Algorithm.ShouldBeOfType<EvolutionStrategy<SelfAdaptiveCandidate<RealVector, RealVector>>>();
         strategy.Strategy.ShouldBe(EvolutionStrategyType.Comma);
         strategy.PopulationSize.ShouldBe(15);
         strategy.NumberOfChildren.ShouldBe(100);

@@ -37,21 +37,30 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
         problem.Evaluate(tour, RandomNumberGenerator.Create(0))[0].ShouldBe(best.ObjectiveVector[0]);
     }
 
-    // Analyzers of the problem's candidates need no configuration: the run evaluates the decoded candidates through an
-    // evaluator over them.
+    // The wrapped algorithm evaluates genotypes, so its analyzers see genotypes: a self-adaptive candidate with its step
+    // sizes.
     [Fact]
-    public void BestSoFar_ObservesTheProblemsCandidatesOfADecodedRun()
+    public void BestSoFar_ObservesTheGenotypesOfADecodedRun()
     {
         var problem = new TestFunctionProblem(new SphereFunction(3));
         var stepSizes = StepSizeSelfAdaptation.ForVectors();
-        var algorithm = EvolutionStrategy.Create(
-                creator: ComponentwiseCreator.Create(
-                    new UniformDistributedCreator().On(stepSizes.ObjectParameters),
-                    new ConstantVectorCreator(1.0).On(stepSizes.StepSizes)),
-                mutator: new LogNormalSelfAdaptiveMutator(),
-                populationSize: 5,
-                numberOfChildren: 10,
-                maximumGenerations: 10)
+        var algorithm = SelfAdaptiveSphereStrategy(stepSizes).Decoded(stepSizes);
+        var bestSoFar = Analyzer.BestSoFar<SelfAdaptiveCandidate<RealVector, RealVector>>();
+
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [bestSoFar]);
+        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+
+        run.Result(bestSoFar).Count.ShouldBeGreaterThan(0);
+    }
+
+    // A decoding evaluator in the wrapped algorithm evaluates the decoded candidates with an evaluator of the problem's
+    // candidates, which analyzers of the problem's candidates observe.
+    [Fact]
+    public void BestSoFar_ObservesTheProblemsCandidatesThroughADecodingEvaluator()
+    {
+        var problem = new TestFunctionProblem(new SphereFunction(3));
+        var stepSizes = StepSizeSelfAdaptation.ForVectors();
+        var algorithm = (SelfAdaptiveSphereStrategy(stepSizes) with { Evaluator = DecodingEvaluator.Create(stepSizes, new ProblemEvaluator<RealVector>()) })
             .Decoded(stepSizes);
         var bestSoFar = Analyzer.BestSoFar<RealVector>();
 
@@ -62,7 +71,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
     }
 
     // Caching belongs to the problem's candidates. Many key vectors sort into one permutation, so with a caching evaluator
-    // the problem evaluates each permutation once.
+    // inside a decoding evaluator the problem evaluates each permutation once.
     [Fact]
     public void CachingEvaluator_EvaluatesEachDecodedCandidateOnce()
     {
@@ -71,17 +80,32 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
                 creator: new UniformDistributedCreator(),
                 crossover: new SinglePointCrossover(),
                 mutator: new GaussianMutator(1.0, 0.1),
+                evaluator: DecodingEvaluator.Create(RandomKeys.Instance, new CachingEvaluator<Permutation>(new ProblemEvaluator<Permutation>())),
                 populationSize: 20,
                 maximumGenerations: 10)
-            .Decoded(RandomKeys.Instance) with
-        {
-            Evaluator = new CachingEvaluator<Permutation>(new ProblemEvaluator<Permutation>())
-        };
+            .Decoded(RandomKeys.Instance);
 
         algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(2), ct: TestContext.Current.CancellationToken);
 
         output.WriteLine($"problem evaluations: {problem.Evaluations}");
         problem.Evaluations.ShouldBeLessThanOrEqualTo(24);
+    }
+
+    // A decoding evaluator decodes with the decoder of the decoding algorithm it runs in; another decoder is rejected
+    // when the run builds its executors.
+    [Fact]
+    public void DecodingEvaluator_RejectsAnotherDecoderThanTheDecodingAlgorithms()
+    {
+        var problem = new TestFunctionProblem(new SphereFunction(3));
+        var stepSizes = StepSizeSelfAdaptation.ForVectors();
+        var otherStepSizes = StepSizeSelfAdaptation.ForVectors(stepSizePerPosition: false);
+        var algorithm = (SelfAdaptiveSphereStrategy(stepSizes) with { Evaluator = DecodingEvaluator.Create(otherStepSizes, new ProblemEvaluator<RealVector>()) })
+            .Decoded(stepSizes);
+
+        Should.Throw<InvalidOperationException>(() =>
+        {
+            algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(1), ct: TestContext.Current.CancellationToken);
+        }).Message.ShouldContain("decoder");
     }
 
     // Decoders compose: a self-adaptive evolution strategy searches random keys for a traveling salesman problem.
@@ -92,7 +116,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
         var stepSizes = StepSizeSelfAdaptation.ForVectors();
         var selfAdaptiveKeys = stepSizes.Then(RandomKeys.Instance);
         var algorithm = EvolutionStrategy.Create(
-                creator: ComponentwiseCreator.Create(
+                creator: CompositeCreator.Create(
                     new UniformDistributedCreator().On(stepSizes.ObjectParameters),
                     new ConstantVectorCreator(0.3).On(stepSizes.StepSizes)),
                 mutator: new LogNormalSelfAdaptiveMutator(),
@@ -133,6 +157,18 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
         {
             algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1));
         });
+    }
+
+    private static EvolutionStrategy<SelfAdaptiveCandidate<RealVector, RealVector>> SelfAdaptiveSphereStrategy(StepSizeSelfAdaptation<RealVector, BoundedRealVectorSearchSpace> stepSizes)
+    {
+        return EvolutionStrategy.Create(
+            creator: CompositeCreator.Create(
+                new UniformDistributedCreator().On(stepSizes.ObjectParameters),
+                new ConstantVectorCreator(1.0).On(stepSizes.StepSizes)),
+            mutator: new LogNormalSelfAdaptiveMutator(),
+            populationSize: 5,
+            numberOfChildren: 10,
+            maximumGenerations: 10);
     }
 
     private static EvaluatedCandidate<TCandidate> Best<TCandidate>(Population<TCandidate> population, ObjectiveDirections objective)

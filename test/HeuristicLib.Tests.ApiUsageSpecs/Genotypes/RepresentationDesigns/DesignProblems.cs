@@ -7,7 +7,7 @@ using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.TravelingSalesman;
 using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.SearchSpaces;
-using Mixed = HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
+using Mixed = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
 using MixedSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace>;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Genotypes.RepresentationDesigns;
@@ -16,15 +16,15 @@ namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Genotypes.RepresentationDesigns;
 
 // Cities lie on a line. Carrying items earns their profit, and each carried unit of weight makes every step dearer.
 internal sealed class ThiefProblem(int cities, int items)
-    : Problem<ThiefProblem, CompositeGenotype<Permutation, BoolVector>, CompositeSearchSpace<Permutation, PermutationSearchSpace, BoolVector, BoolVectorSearchSpace>>(
+    : Problem<ThiefProblem, CompositeCandidate<Permutation, BoolVector>, CompositeSearchSpace<Permutation, PermutationSearchSpace, BoolVector, BoolVectorSearchSpace>>(
         SingleObjective.Maximize, new CompositeSearchSpace<Permutation, PermutationSearchSpace, BoolVector, BoolVectorSearchSpace>(new PermutationSearchSpace(cities), new BoolVectorSearchSpace(items)))
 {
-    public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<CompositeGenotype<Permutation, BoolVector>> candidates, IRandomNumberGenerator random)
+    public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<CompositeCandidate<Permutation, BoolVector>> candidates, IRandomNumberGenerator random)
     {
         return [.. candidates.Select(candidate => new ObjectiveVector(Score(candidate)))];
     }
 
-    public static double Score(CompositeGenotype<Permutation, BoolVector> candidate)
+    public static double Score(CompositeCandidate<Permutation, BoolVector> candidate)
     {
         var (tour, packing) = candidate;
         var weight = packing.Count(isPacked => isPacked);

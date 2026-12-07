@@ -231,7 +231,7 @@ public class AutoEcPaperScenarioTests
         CreatePermutationGa(
             ActivatedTravelingSalesmanProblem problem,
             IOperator<Evaluation, Permutation> evaluator,
-            CompositeGenotype<RealVector, IntegerVector> hyperParameters)
+            CompositeCandidate<RealVector, IntegerVector> hyperParameters)
     {
         return new GeneticAlgorithm<Permutation>
         {
@@ -249,7 +249,7 @@ public class AutoEcPaperScenarioTests
     private static GeneticAlgorithm<RealVector> CreateGa(
         MovingPeaksProblem problem,
         IOperator<Evaluation, RealVector> evaluator,
-        CompositeGenotype<RealVector, IntegerVector> hyperParameters)
+        CompositeCandidate<RealVector, IntegerVector> hyperParameters)
     {
         return new GeneticAlgorithm<RealVector>
         {

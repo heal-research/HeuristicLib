@@ -33,7 +33,7 @@ public static class SelfAdaptiveEvolutionStrategy
         /// <param name="numberOfChildren">The number of children per generation, λ.</param>
         /// <param name="strategy">Whether parents compete with their children, which the comma strategy avoids so that outdated step sizes die out.</param>
         /// <param name="maximumGenerations">The generation limit, or <see langword="null"/> for no limit.</param>
-        public static DecodingAlgorithm<RealVector, BoundedRealVectorSearchSpace, SelfAdaptive<RealVector, RealVector>, SelfAdaptiveSpace<RealVector, BoundedRealVectorSearchSpace, RealVector, BoundedRealVectorSearchSpace>, PopulationState<SelfAdaptive<RealVector, RealVector>>> SelfAdaptive(
+        public static DecodingAlgorithm<RealVector, BoundedRealVectorSearchSpace, SelfAdaptiveCandidate<RealVector, RealVector>, SelfAdaptiveSearchSpace<RealVector, BoundedRealVectorSearchSpace, RealVector, BoundedRealVectorSearchSpace>, PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>>> SelfAdaptive(
             double initialStepSize,
             bool stepSizePerPosition = true,
             int populationSize = 15,
@@ -43,11 +43,11 @@ public static class SelfAdaptiveEvolutionStrategy
         {
             var stepSizes = StepSizeSelfAdaptation.ForVectors(stepSizePerPosition);
             return EvolutionStrategy.Create(
-                    creator: ComponentwiseCreator.Create(
+                    creator: CompositeCreator.Create(
                         new UniformDistributedCreator().On(stepSizes.ObjectParameters),
                         new ConstantVectorCreator(initialStepSize).On(stepSizes.StepSizes)),
                     mutator: new LogNormalSelfAdaptiveMutator(),
-                    crossover: ComponentwiseCrossover.Create(
+                    crossover: CompositeCrossover.Create(
                         new DiscreteCrossover().On(stepSizes.ObjectParameters),
                         new UniformArithmeticCrossover().On(stepSizes.StepSizes)),
                     populationSize: populationSize,

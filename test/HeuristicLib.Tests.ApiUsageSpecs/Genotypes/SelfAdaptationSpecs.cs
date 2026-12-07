@@ -7,7 +7,7 @@ using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Random;
-using MixedCandidate = HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
+using MixedCandidate = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
 using MixedSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace>;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Genotypes;
@@ -39,11 +39,11 @@ public sealed class SelfAdaptationSpecs
         var stepSizes = StepSizeSelfAdaptation.ForVectors();
 
         var algorithm = EvolutionStrategy.Create(
-                creator: ComponentwiseCreator.Create(
+                creator: CompositeCreator.Create(
                     new UniformDistributedCreator().On(stepSizes.ObjectParameters),
                     new ConstantVectorCreator(1.0).On(stepSizes.StepSizes)),
                 mutator: new LogNormalSelfAdaptiveMutator(),
-                crossover: ComponentwiseCrossover.Create(
+                crossover: CompositeCrossover.Create(
                     new SinglePointCrossover().On(stepSizes.ObjectParameters),
                     new UniformArithmeticCrossover().On(stepSizes.StepSizes)),
                 populationSize: 10,
@@ -66,7 +66,7 @@ public sealed class SelfAdaptationSpecs
         var stepSize = StepSizeSelfAdaptation.ForVectors(stepSizePerPosition: false);
 
         var algorithm = EvolutionStrategy.Create(
-                creator: ComponentwiseCreator.Create(
+                creator: CompositeCreator.Create(
                     new UniformDistributedCreator().On(stepSize.ObjectParameters),
                     new ConstantVectorCreator(1.0).On(stepSize.StepSizes)),
                 mutator: new LogNormalSelfAdaptiveMutator(),
@@ -91,7 +91,7 @@ public sealed class SelfAdaptationSpecs
         var stepSizes = StepSizeSelfAdaptation.ForVectors();
 
         var algorithm = EvolutionStrategy.Create(
-                creator: ComponentwiseCreator.Create(
+                creator: CompositeCreator.Create(
                     new UniformDistributedCreator().On(stepSizes.ObjectParameters),
                     new ConstantVectorCreator(0.0).On(stepSizes.StepSizes)),
                 mutator: new LogNormalSelfAdaptiveMutator(),
@@ -116,13 +116,13 @@ public sealed class SelfAdaptationSpecs
         var stepSizes = StepSizeSelfAdaptation.For(MixedSpace.Part2);
 
         var algorithm = EvolutionStrategy.Create(
-                creator: ComponentwiseCreator.Create(
+                creator: CompositeCreator.Create(
                     problem.SearchSpace.CombineCreators(new RandomPermutationCreator(), new UniformDistributedCreator()).On(stepSizes.ObjectParameters),
                     new ConstantVectorCreator(1.0).On(stepSizes.StepSizes)),
                 mutator: PipelineMutator.Create(
                     new SwapMutator().On(stepSizes.ObjectParameters.Then(MixedSpace.Part1)),
                     new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted)),
-                crossover: ComponentwiseCrossover.Create(
+                crossover: CompositeCrossover.Create(
                     problem.SearchSpace.CombineCrossover(new OrderCrossover(), new SinglePointCrossover()).On(stepSizes.ObjectParameters),
                     new UniformArithmeticCrossover().On(stepSizes.StepSizes)),
                 populationSize: 10,

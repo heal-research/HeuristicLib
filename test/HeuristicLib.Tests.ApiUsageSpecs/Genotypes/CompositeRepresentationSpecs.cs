@@ -10,7 +10,7 @@ using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.SearchSpaces;
-using ThiefCandidate = HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector>;
+using ThiefCandidate = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector>;
 using ThiefSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVectorSearchSpace>;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Genotypes;
@@ -27,7 +27,7 @@ public sealed class CompositeRepresentationSpecs
 
         var algorithm = GeneticAlgorithm.Create(
             creator: searchSpace.CombineCreators(new RandomPermutationCreator(), new RandomBoolVectorCreator()),
-            crossover: ComponentwiseCrossover.Create(
+            crossover: CompositeCrossover.Create(
                 new OrderCrossover().On(ThiefSpace.Part1),
                 new BitUniformCrossover().On(ThiefSpace.Part2)),
             mutator: ChoosePerItem.Create(
@@ -55,22 +55,25 @@ public sealed class CompositeRepresentationSpecs
         diagnostic.Message.ShouldContain($"{nameof(AppendBitMutator)} does not ensure Length(4), which {nameof(BoolVectorSearchSpace)} requires");
     }
 
-    // A composite of the user's own records reads naturally in the problem. Composites nest, and so does lifting.
+    // A composite of the user's own records reads naturally in the problem. Composites nest, and so do the composite
+    // operators, with one operator for every component at each level. An operator lifted onto a nested component reaches
+    // into it directly.
     [Fact]
     public void UserDefinedComposite_NamesItsComponentsAndNestsAnotherComposite()
     {
         var problem = new PlanProblem(jobs: 5, machines: 3);
 
         var algorithm = GeneticAlgorithm.Create(
-            creator: ComponentwiseCreator.Create(
+            creator: CompositeCreator.Create(
                 new RandomPermutationCreator().On(PlanSpace.Order),
-                ComponentwiseCreator.Create(
+                CompositeCreator.Create(
                     new RandomBoolVectorCreator().On(MachineSpace.Enabled),
                     new UniformDistributedCreator().On(MachineSpace.Speeds)).On(PlanSpace.Machine)),
-            crossover: ComponentwiseCrossover.Create(
+            crossover: CompositeCrossover.Create(
                 new OrderCrossover().On(PlanSpace.Order),
-                new BitUniformCrossover().On(MachineSpace.Enabled).On(PlanSpace.Machine),
-                new SinglePointCrossover().On(PlanSpace.Machine.Then(MachineSpace.Speeds))),
+                CompositeCrossover.Create(
+                    new BitUniformCrossover().On(MachineSpace.Enabled),
+                    new SinglePointCrossover().On(MachineSpace.Speeds)).On(PlanSpace.Machine)),
             mutator: ChoosePerItem.Create(
                 new SwapMutator().On(PlanSpace.Order),
                 new BitFlipMutator().On(PlanSpace.Machine.Then(MachineSpace.Enabled)),
@@ -145,7 +148,7 @@ public sealed class CompositeRepresentationSpecs
 
         public bool Contains(Plan candidate) => Order.Contains(this, candidate) && Machine.Contains(this, candidate);
         public ValueArray<ICandidateInvariant<Plan>> Invariants => [.. Order.Invariants(this), .. Machine.Invariants(this)];
-        public IReadOnlyList<object> Components => [Order, Machine];
+        public IReadOnlyList<ICandidateComponent> Components => [Order, Machine];
         public Plan Compose(ComponentValues<Plan> components) => new(components.Get(Order), components.Get(Machine));
 
         public sealed record OrderComponent : ICandidateComponent<Plan, PlanSpace, Permutation, PermutationSearchSpace>
@@ -170,7 +173,7 @@ public sealed class CompositeRepresentationSpecs
 
         public bool Contains(Machine candidate) => Enabled.Contains(this, candidate) && Speeds.Contains(this, candidate);
         public ValueArray<ICandidateInvariant<Machine>> Invariants => [.. Enabled.Invariants(this), .. Speeds.Invariants(this)];
-        public IReadOnlyList<object> Components => [Enabled, Speeds];
+        public IReadOnlyList<ICandidateComponent> Components => [Enabled, Speeds];
         public Machine Compose(ComponentValues<Machine> components) => new(components.Get(Enabled), components.Get(Speeds));
 
         public sealed record EnabledComponent : ICandidateComponent<Machine, MachineSpace, BoolVector, BoolVectorSearchSpace>

@@ -1,5 +1,4 @@
 using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.SearchSpaces;
@@ -7,8 +6,8 @@ using HEAL.HeuristicLib.SearchSpaces;
 namespace HEAL.HeuristicLib.Algorithms;
 
 /// <summary>
-/// A problem over genotypes: it decodes them and evaluates the candidates with an evaluator of <see cref="Problem"/>, so
-/// the problem sees nothing of the genotypes.
+/// A problem over genotypes: it decodes them and evaluates the candidates they represent on <see cref="Problem"/>, so the
+/// problem sees nothing of the genotypes.
 /// </summary>
 /// <remarks>
 /// <see cref="DecodingAlgorithm{TCandidate, TSearchSpace, TGenotype, TGenotypeSearchSpace, TSearchState}"/> creates it and
@@ -18,14 +17,11 @@ public sealed class DecodedProblem<TGenotype, TGenotypeSearchSpace, TCandidate, 
     where TGenotypeSearchSpace : class, ISearchSpace<TGenotype>
     where TSearchSpace : class, ISearchSpace<TCandidate>
 {
-    private readonly IEvaluationExecutor<TCandidate> evaluator;
-
-    internal DecodedProblem(IProblem<TCandidate, TSearchSpace> problem, IDecoder<TGenotype, TGenotypeSearchSpace, TCandidate, TSearchSpace> decoder, IEvaluationExecutor<TCandidate> evaluator)
+    public DecodedProblem(IProblem<TCandidate, TSearchSpace> problem, IDecoder<TGenotype, TGenotypeSearchSpace, TCandidate, TSearchSpace> decoder)
     {
         Problem = problem;
         Decoder = decoder;
         SearchSpace = decoder.SearchSpace(problem.SearchSpace);
-        this.evaluator = evaluator;
     }
 
     public IProblem<TCandidate, TSearchSpace> Problem { get; }
@@ -44,6 +40,6 @@ public sealed class DecodedProblem<TGenotype, TGenotypeSearchSpace, TCandidate, 
 
     public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TGenotype> candidates, IRandomNumberGenerator random)
     {
-        return evaluator.Evaluate([.. candidates.Select(Decode)], random);
+        return Problem.Evaluate([.. candidates.Select(Decode)], random);
     }
 }

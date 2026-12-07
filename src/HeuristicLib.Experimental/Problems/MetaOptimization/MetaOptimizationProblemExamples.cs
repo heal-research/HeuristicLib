@@ -9,8 +9,8 @@ namespace HEAL.HeuristicLib.Problems.MetaOptimization;
 
 public static class MetaOptimizationProblemExamples
 {
-    public record HyperParameterSearchSpace(BoundedRealVectorSearchSpace SearchSpace, IntegerVectorSearchSpace SearchSpace2) :
-        CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace>(SearchSpace, SearchSpace2);
+    public record HyperParameterSearchSpace(BoundedRealVectorSearchSpace SearchSpace1, IntegerVectorSearchSpace SearchSpace2) :
+        CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace>(SearchSpace1, SearchSpace2);
 
     public class MetaOptimizationSearchSpaceBuilder
     {
@@ -23,7 +23,7 @@ public static class MetaOptimizationProblemExamples
             new BoundedRealVectorSearchSpace(RealMinimum.Count, new RealVector(RealMinimum), new RealVector(RealMaximum)),
             new IntegerVectorSearchSpace(IntegerMinimum.Count, new IntegerVector(IntegerMinimum), new IntegerVector(IntegerMaximum)));
 
-        public Func<CompositeGenotype<RealVector, IntegerVector>, TCandidate> AddChoiceParameter<TCandidate>(IReadOnlyList<TCandidate> values)
+        public Func<CompositeCandidate<RealVector, IntegerVector>, TCandidate> AddChoiceParameter<TCandidate>(IReadOnlyList<TCandidate> values)
         {
             var n = IntegerMinimum.Count;
             IntegerMinimum.Add(0);
@@ -31,9 +31,9 @@ public static class MetaOptimizationProblemExamples
             return x => values[x.Part2[n]];
         }
 
-        public Func<CompositeGenotype<RealVector, IntegerVector>, TCandidate> AddChoiceParameter<TCandidate>(params IEnumerable<TCandidate> values) => AddChoiceParameter(values.ToArray());
+        public Func<CompositeCandidate<RealVector, IntegerVector>, TCandidate> AddChoiceParameter<TCandidate>(params IEnumerable<TCandidate> values) => AddChoiceParameter(values.ToArray());
 
-        public Func<CompositeGenotype<RealVector, IntegerVector>, int> AddIntegerParameter(int min, int max)
+        public Func<CompositeCandidate<RealVector, IntegerVector>, int> AddIntegerParameter(int min, int max)
         {
             var n = IntegerMinimum.Count;
             IntegerMinimum.Add(min);
@@ -41,9 +41,9 @@ public static class MetaOptimizationProblemExamples
             return x => x.Part2[n];
         }
 
-        public Func<CompositeGenotype<RealVector, IntegerVector>, int> AddIntegerParameter((int min, int max) bounds) => AddIntegerParameter(bounds.min, bounds.max);
+        public Func<CompositeCandidate<RealVector, IntegerVector>, int> AddIntegerParameter((int min, int max) bounds) => AddIntegerParameter(bounds.min, bounds.max);
 
-        public Func<CompositeGenotype<RealVector, IntegerVector>, double> AddRealParameter(double min, double max)
+        public Func<CompositeCandidate<RealVector, IntegerVector>, double> AddRealParameter(double min, double max)
         {
             int n = RealMinimum.Count;
             RealMinimum.Add(min);
@@ -51,7 +51,7 @@ public static class MetaOptimizationProblemExamples
             return x => x.Part1[n];
         }
 
-        public Func<CompositeGenotype<RealVector, IntegerVector>, double> AddRealParameter((double min, double max) bounds) => AddRealParameter(bounds.min, bounds.max);
+        public Func<CompositeCandidate<RealVector, IntegerVector>, double> AddRealParameter((double min, double max) bounds) => AddRealParameter(bounds.min, bounds.max);
     }
 
     public static MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>> GeneticAlgorithmMetaOptimizationProblem<TCandidate, TSearchSpace, TProblem>(
@@ -127,7 +127,7 @@ public static class MetaOptimizationProblemExamples
 
         return new MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>(problem, combinedSearchSpace, AlgBuilder);
 
-        IAlgorithm<TCandidate> AlgBuilder(CompositeGenotype<RealVector, IntegerVector> x)
+        IAlgorithm<TCandidate> AlgBuilder(CompositeCandidate<RealVector, IntegerVector> x)
         {
             var ints = x.Part2;
             return new EvolutionStrategy<TCandidate>

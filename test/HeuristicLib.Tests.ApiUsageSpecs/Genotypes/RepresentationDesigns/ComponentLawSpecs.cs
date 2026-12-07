@@ -3,7 +3,7 @@ using HEAL.HeuristicLib.Encodings.Composite;
 using HEAL.HeuristicLib.Encodings.Permutations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.SearchSpaces;
-using Mixed = HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
+using Mixed = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
 using MixedSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace>;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Genotypes.RepresentationDesigns;
@@ -29,7 +29,7 @@ public sealed class ComponentLawSpecs
     public void NestedComponents_AreLawful()
     {
         var stepSizes = StepSizeSelfAdaptation.For(MixedSpace.Part2);
-        var selfAdaptive = new SelfAdaptive<Mixed, RealVector>(Candidate, [1.0, 1.0]);
+        var selfAdaptive = new SelfAdaptiveCandidate<Mixed, RealVector>(Candidate, [1.0, 1.0]);
 
         ShouldBeLawful(stepSizes.ObjectParameters.Then(MixedSpace.Part1), selfAdaptive, OtherOrder, ThirdOrder);
         ShouldBeIndependent(stepSizes.ObjectParameters.Then(MixedSpace.Part1), stepSizes.StepSizes, selfAdaptive, OtherOrder, [3.0, 3.0]);
@@ -37,13 +37,13 @@ public sealed class ComponentLawSpecs
 
     // A virtual component is lawful and independent of the rest, but it overlaps the components it spans.
     [Fact]
-    public void FocusedComponent_IsLawfulAndOverlapsOnlyWhatItSpans()
+    public void SelfAdaptivePart_IsLawfulAndOverlapsOnlyWhatItSpans()
     {
         var stepSizes = StepSizeSelfAdaptation.For(MixedSpace.Part2);
-        var selfAdaptive = new SelfAdaptive<Mixed, RealVector>(Candidate, [1.0, 1.0]);
-        var value = new SelfAdaptive<RealVector, RealVector>(OtherPoint, [0.1, 0.1]);
+        var selfAdaptive = new SelfAdaptiveCandidate<Mixed, RealVector>(Candidate, [1.0, 1.0]);
+        var value = new SelfAdaptiveCandidate<RealVector, RealVector>(OtherPoint, [0.1, 0.1]);
 
-        ShouldBeLawful(stepSizes.Adapted, selfAdaptive, value, new SelfAdaptive<RealVector, RealVector>([2.0, 2.0], [0.2, 0.2]));
+        ShouldBeLawful(stepSizes.Adapted, selfAdaptive, value, new SelfAdaptiveCandidate<RealVector, RealVector>([2.0, 2.0], [0.2, 0.2]));
         ShouldBeIndependent(stepSizes.Adapted, stepSizes.ObjectParameters.Then(MixedSpace.Part1), selfAdaptive, value, OtherOrder);
         stepSizes.StepSizes.Get(stepSizes.Adapted.With(selfAdaptive, value)).ShouldNotBe(stepSizes.StepSizes.Get(selfAdaptive));
     }
@@ -52,7 +52,7 @@ public sealed class ComponentLawSpecs
     public void SelfAdaptiveComponents_AreLawfulAndIndependent()
     {
         var stepSizes = StepSizeSelfAdaptation.ForVectors(stepSizePerPosition: false);
-        var candidate = new SelfAdaptive<RealVector, RealVector>([0.5, -0.5], [1.0]);
+        var candidate = new SelfAdaptiveCandidate<RealVector, RealVector>([0.5, -0.5], [1.0]);
 
         ShouldBeLawful(stepSizes.ObjectParameters, candidate, OtherPoint, [2.0, 2.0]);
         ShouldBeLawful(stepSizes.StepSizes, candidate, [0.1], [0.2]);

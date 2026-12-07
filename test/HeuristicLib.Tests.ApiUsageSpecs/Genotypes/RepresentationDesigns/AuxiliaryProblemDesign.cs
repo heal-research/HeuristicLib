@@ -159,9 +159,9 @@ public sealed class AuxiliaryProblemDesignSpecs(ITestOutputHelper output)
         view.Builds.Count.ShouldBe(2);
     }
 
-    private static void Resolve(IOperator<Mutation, CompositeGenotype<Permutation, RealVector>> mutator, PacedTourProblem problem)
+    private static void Resolve(IOperator<Mutation, CompositeCandidate<Permutation, RealVector>> mutator, PacedTourProblem problem)
     {
-        ResolutionScope.Create().Resolve<CompositeGenotype<Permutation, RealVector>, MixedSpace, PacedTourProblem>(mutator, problem);
+        ResolutionScope.Create().Resolve<CompositeCandidate<Permutation, RealVector>, MixedSpace, PacedTourProblem>(mutator, problem);
     }
 
     private sealed class BuildCounter

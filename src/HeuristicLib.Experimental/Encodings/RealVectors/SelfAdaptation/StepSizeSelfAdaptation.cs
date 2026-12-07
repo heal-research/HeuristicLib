@@ -22,7 +22,7 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 public sealed record StepSizeSelfAdaptation<TCandidate, TSearchSpace>(
     ICandidateComponent<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace> AdaptedComponent,
     bool StepSizePerPosition)
-    : IDecoder<SelfAdaptive<TCandidate, RealVector>, SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>, TCandidate, TSearchSpace>
+    : IDecoder<SelfAdaptiveCandidate<TCandidate, RealVector>, SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>, TCandidate, TSearchSpace>
     where TSearchSpace : class, ISearchSpace<TCandidate>
 {
     /// <summary>The lower bound of every step size, a small positive number.</summary>
@@ -34,30 +34,30 @@ public sealed record StepSizeSelfAdaptation<TCandidate, TSearchSpace>(
     public double MinimumStepSize { get; init; } = 1e-12;
 
     /// <summary>The problem's candidate within a self-adaptive candidate.</summary>
-    public SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.ObjectParametersComponent ObjectParameters
+    public SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.ObjectParametersComponent ObjectParameters
     {
         get
         {
-            return SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.ObjectParameters;
+            return SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.ObjectParameters;
         }
     }
 
     /// <summary>The step sizes within a self-adaptive candidate.</summary>
-    public SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.StrategyParametersComponent StepSizes
+    public SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.StrategyParametersComponent StepSizes
     {
         get
         {
-            return SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.StrategyParameters;
+            return SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.StrategyParameters;
         }
     }
 
     /// <summary>The adapted component together with its step sizes, as a real-vector self-adaptive candidate.</summary>
-    public FocusedComponent<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace, RealVector, BoundedRealVectorSearchSpace> Adapted => new(AdaptedComponent);
+    public SelfAdaptivePart<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace, RealVector, BoundedRealVectorSearchSpace> Adapted => new(AdaptedComponent);
 
     /// <exception cref="InvalidOperationException">
     /// <see cref="MinimumStepSize"/> is not valid by <see cref="StepSizeSelfAdaptation.IsValidMinimumStepSize"/>.
     /// </exception>
-    public SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace> SearchSpace(TSearchSpace searchSpace)
+    public SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace> SearchSpace(TSearchSpace searchSpace)
     {
         if (!StepSizeSelfAdaptation.IsValidMinimumStepSize(MinimumStepSize))
         {
@@ -65,11 +65,11 @@ public sealed record StepSizeSelfAdaptation<TCandidate, TSearchSpace>(
         }
 
         var length = StepSizePerPosition ? AdaptedComponent.SearchSpace(searchSpace).Length : 1;
-        return new SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>(
+        return new SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>(
             searchSpace, new BoundedRealVectorSearchSpace(length, MinimumStepSize, double.MaxValue));
     }
 
-    public TCandidate Decode(SelfAdaptive<TCandidate, RealVector> genotype, TSearchSpace searchSpace)
+    public TCandidate Decode(SelfAdaptiveCandidate<TCandidate, RealVector> genotype, TSearchSpace searchSpace)
     {
         return genotype.ObjectParameters;
     }
