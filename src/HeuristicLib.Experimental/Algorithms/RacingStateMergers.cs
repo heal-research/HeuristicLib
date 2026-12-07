@@ -27,11 +27,8 @@ public sealed record BestPopulationStateMerger<TCandidate>(int? PopulationSize =
         var targetSize = PopulationSize ?? states[0].Population.EvaluatedCandidates.Count;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(targetSize);
 
-        var comparer = objective.HasTotalOrder
-            ? objective.TotalOrderComparer
-            : new LexicographicComparer(objective.Directions);
         var selected = states.SelectMany(state => state.Population.EvaluatedCandidates)
-                             .OrderBy(candidate => candidate.ObjectiveVector, comparer)
+                             .OrderBy(candidate => candidate.ObjectiveVector, objective.GetRequiredTotalOrder())
                              .Take(targetSize);
 
         return Population.From(selected).ToPopulationState();
