@@ -16,54 +16,35 @@ internal static partial class ParameterPathResolution
         return fits ? converted : throw new ArgumentException(Rejection(path, target, value), nameof(value));
     }
 
-    // Converts a number to the declared int, long or double, or to a CountOrFraction, when nothing is lost, which is what
-    // values from interop and serialized data need; anything else is left for the parameter to reject. Integers up to a
-    // long, floats and doubles convert; decimals, unsigned longs and enumeration values do not. A value is read through
-    // IConvertible, so that numbers of other runtimes, such as Python integers, convert as well.
+    // Converts a number to a declared numeric type, or to a CountOrFraction, when nothing is lost, which is what values
+    // from interop and serialized data need; anything else is left for the parameter to reject. Every integer, binary
+    // floating-point and decimal type converts to every other one whose range and precision hold the value exactly. A
+    // NaN or an infinity converts to a float or a double only, and enumeration values do not convert. A value is read
+    // through IConvertible, so that numbers of other runtimes, such as Python integers, convert as well.
     private static object? Convert(object? value, Target target, string path)
     {
         var type = Nullable.GetUnderlyingType(target.Parameter.ValueType) ?? target.Parameter.ValueType;
         var code = Type.GetTypeCode(type);
         if (value is Enum || type.IsEnum || type.IsInstanceOfType(value) || value is not IConvertible number ||
-            (code is not (TypeCode.Int32 or TypeCode.Int64 or TypeCode.Double) && type != typeof(CountOrFraction)))
+            (!IsNumber(code) && type != typeof(CountOrFraction)))
             return value;
-        // The casts are checked, because an unchecked cast from a double out of range saturates: the double 2^63 that
-        // long.MaxValue rounds to would turn back into long.MaxValue and pass as exact.
+        ExactNumber? read;
         try
         {
-            return (code, Widen(number)) switch
-            {
-                (TypeCode.Int32, long integer) => checked((int)integer),
-                (TypeCode.Int32, double real) when double.IsInteger(real) => checked((int)real),
-                (TypeCode.Int64, long integer) => integer,
-                (TypeCode.Int64, double real) when double.IsInteger(real) => checked((long)real),
-                (TypeCode.Double, double real) => real,
-                (TypeCode.Double, long integer) when checked((long)(double)integer) == integer => (double)integer,
-                // The type left is CountOrFraction, where the type of the number decides as in C#: 1 is a count and 1.0 a fraction.
-                (TypeCode.Object, long integer) => CountOrFraction.FromCount(checked((int)integer)),
-                (TypeCode.Object, double fraction) => CountOrFraction.FromFraction(fraction),
-                _ => value,
-            };
+            read = ExactNumber.Read(number);
         }
         catch (Exception exception) when (exception is InvalidCastException or OverflowException)
         {
             throw new ArgumentException(Rejection(path, target, value), nameof(value), exception);
         }
+
+        if (read is not ExactNumber exact)
+            return value;
+        var converted = type == typeof(CountOrFraction) ? exact.ToCountOrFraction() : exact.To(code);
+        return converted ?? value;
     }
 
-    // Reads an integer up to a long as a long and a float or double as a double, or returns null for any other value. A
-    // number of another runtime can report a type its value does not fit, such as a Python integer beyond the range of a
-    // long, and then throws.
-    private static object? Widen(IConvertible number)
-    {
-        return number.GetTypeCode() switch
-        {
-            TypeCode.SByte or TypeCode.Byte or TypeCode.Int16 or TypeCode.UInt16 or TypeCode.Int32 or TypeCode.UInt32 or TypeCode.Int64 =>
-                (object)number.ToInt64(CultureInfo.InvariantCulture),
-            TypeCode.Single or TypeCode.Double => number.ToDouble(CultureInfo.InvariantCulture),
-            _ => null,
-        };
-    }
+    private static bool IsNumber(TypeCode code) => code is >= TypeCode.SByte and <= TypeCode.Decimal;
 
     private static string Rejection(string path, Target target, object? value)
     {

@@ -159,11 +159,57 @@ public class ParameterPathTests
     }
 
     [Fact]
-    public void WithParameterValue_RejectsADecimal()
+    public void WithParameterValue_ConvertsADecimalThatLosesNothing()
     {
-        Should.Throw<ArgumentException>(() => Ga().WithParameterValue("PopulationSize", 20m));
-        Should.Throw<ArgumentException>(() => Ga().WithParameterValue("MutationRate", 0.5m));
-        Should.Throw<ArgumentException>(() => Ga().WithParameterValue("Mutator.Positions", 1m));
+        Ga().WithParameterValue("PopulationSize", 20m).PopulationSize.ShouldBe(20);
+        Ga().WithParameterValue("PopulationSize", 20.000m).PopulationSize.ShouldBe(20);
+        Ga().WithParameterValue("PopulationSize", 20UL).PopulationSize.ShouldBe(20);
+        Ga().WithParameterValue("MutationRate", 0.5m).MutationRate.ShouldBe(0.5);
+        Ga().WithParameterValue("Mutator.Positions", 1m).GetParameterValue("Mutator.Positions").ShouldBe(CountOrFraction.FromFraction(1.0));
+    }
+
+    // 0.1 has no finite binary expansion, and 20.5 no integer part alone.
+    [Theory]
+    [InlineData("MutationRate", "0.1")]
+    [InlineData("PopulationSize", "20.5")]
+    public void WithParameterValue_RejectsADecimalThatWouldLoseDigits(string path, string value)
+    {
+        Should.Throw<ArgumentException>(() => Ga().WithParameterValue(path, decimal.Parse(value, CultureInfo.InvariantCulture))).Message.ShouldContain($"'{path}'");
+    }
+
+    // Each type holds the value exactly or rejects it: 2^24 + 1 needs 25 significant bits, which a float lacks.
+    [Theory]
+    [InlineData("Float", 16_777_216, 16_777_216f)]
+    [InlineData("Float", 0.5, 0.5f)]
+    [InlineData("Float", double.NegativeInfinity, float.NegativeInfinity)]
+    [InlineData("Byte", 255L, (byte)255)]
+    [InlineData("Byte", 3.0, (byte)3)]
+    [InlineData("UnsignedLong", 18_446_744_073_709_551_615UL, 18_446_744_073_709_551_615UL)]
+    [InlineData("UnsignedLong", 9_223_372_036_854_775_808.0, 9_223_372_036_854_775_808UL)]
+    public void WithParameterValue_ConvertsToEveryNumericType(string path, object value, object expected)
+    {
+        new Numbers().WithParameterValue(path, value).GetParameterValue(path).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("Float", 16_777_217)]
+    [InlineData("Float", 0.1)]
+    [InlineData("Byte", 256)]
+    [InlineData("Byte", -1)]
+    [InlineData("UnsignedLong", -1L)]
+    [InlineData("Decimal", double.NaN)]
+    [InlineData("Decimal", 1e-30)]
+    public void WithParameterValue_RejectsANumberANumericTypeCannotHold(string path, object value)
+    {
+        Should.Throw<ArgumentException>(() => new Numbers().WithParameterValue(path, value)).Message.ShouldContain($"'{path}'");
+    }
+
+    // A double converts to a decimal by its exact value, which may have more digits than the double prints with.
+    [Fact]
+    public void WithParameterValue_ConvertsADoubleToADecimalByItsExactValue()
+    {
+        new Numbers().WithParameterValue("Decimal", 0.1f).Decimal.ShouldBe(0.100000001490116119384765625m);
+        new Numbers().WithParameterValue("Decimal", 123_456_789_012_345_680.0).Decimal.ShouldBe(123_456_789_012_345_680m);
     }
 
     [Fact]
@@ -184,7 +230,6 @@ public class ParameterPathTests
     [InlineData("Mutator.Positions", "1")]
     [InlineData("PopulationSize", 2.5)]
     [InlineData("PopulationSize", 3_000_000_000L)]
-    [InlineData("PopulationSize", 20UL)]
     [InlineData("PopulationSize", true)]
     [InlineData("PopulationSize", "20")]
     [InlineData("PopulationSize", DayOfWeek.Monday)]
@@ -328,6 +373,21 @@ public class ParameterPathTests
             new(nameof(Bundle), static holder => holder.Bundle, static (holder, value) => holder with { Bundle = value });
 
         public IReadOnlyList<IParameter> GetParameters() => [BundleParameter];
+    }
+
+    private sealed record Numbers : IConfigurationNode
+    {
+        public float Float { get; init; }
+        public byte Byte { get; init; }
+        public ulong UnsignedLong { get; init; }
+        public decimal Decimal { get; init; }
+
+        public static Parameter<Numbers, float> FloatParameter { get; } = new(nameof(Float), static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value });
+        public static Parameter<Numbers, byte> ByteParameter { get; } = new(nameof(Byte), static numbers => numbers.Byte, static (numbers, value) => numbers with { Byte = value });
+        public static Parameter<Numbers, ulong> UnsignedLongParameter { get; } = new(nameof(UnsignedLong), static numbers => numbers.UnsignedLong, static (numbers, value) => numbers with { UnsignedLong = value });
+        public static Parameter<Numbers, decimal> DecimalParameter { get; } = new(nameof(Decimal), static numbers => numbers.Decimal, static (numbers, value) => numbers with { Decimal = value });
+
+        public IReadOnlyList<IParameter> GetParameters() => [FloatParameter, ByteParameter, UnsignedLongParameter, DecimalParameter];
     }
 
     // A number of another runtime that reports a type its value may not fit, as a Python integer does.
