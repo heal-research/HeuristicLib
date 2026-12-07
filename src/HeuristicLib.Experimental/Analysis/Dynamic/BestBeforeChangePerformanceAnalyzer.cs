@@ -51,7 +51,7 @@ public sealed class BestBeforeChangePerformanceAnalyzer<TCandidate, TSearchSpace
     {
         if (observation.Problem is not TProblem problem)
             throw new InvalidOperationException($"The performance analysis requires {typeof(TProblem).Name}, but the evaluation used {observation.Problem.GetType().Name}.");
-        result.ReadBatch(observation, problem.CurrentEpoch, problem.Objective.TotalOrderComparer);
+        result.ReadBatch(observation, problem.CurrentEpoch, problem.Objective.RequireTotalOrder());
     };
 }
 

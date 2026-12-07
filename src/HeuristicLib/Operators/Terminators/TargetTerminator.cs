@@ -23,9 +23,7 @@ public sealed record TargetTerminator<TCandidate>
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);
-        if (context.Problem is { } problem)
-            context.Require(Target.Count == problem.Objective.Directions.Length, TargetParameter,
-                $"must hold one value for each of the {problem.Objective.Directions.Length} objectives, but holds {Target.Count}");
+        context.RequireOneValuePerObjective(Target, TargetParameter);
     }
 
     public TargetTerminator(ObjectiveVector target)

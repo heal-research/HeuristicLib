@@ -126,7 +126,7 @@ public class BuiltInConfigurationChecksTests
     public void ASettingThatNeedsATotalOrder_IsReportedWithItsValue()
     {
         Validate(Genetic with { Elites = 2 }, MultiObjective.Minimize(2)).Diagnostics.ShouldHaveSingleItem().Message
-            .ShouldBe("the value 2 makes GeneticAlgorithm<RealVector> compare objective vectors by a total order, and the problem's objective defines none");
+            .ShouldBe("must not require a total order of objective vectors, which the problem's objective does not define, but is 2");
     }
 
     [Fact]

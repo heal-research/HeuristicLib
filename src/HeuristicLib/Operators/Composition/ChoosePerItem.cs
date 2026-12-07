@@ -40,7 +40,7 @@ public sealed record ChoosePerItem<TOperation, TCandidate> : MultiOperator<TOper
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);
-        WeightedChoice.Validate(context, ChildOperators, ChildOperatorsParameter, Weights, WeightsParameter);
+        context.RequireWeightedChoice(ChildOperators, ChildOperatorsParameter, Weights, WeightsParameter);
     }
 
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope) =>

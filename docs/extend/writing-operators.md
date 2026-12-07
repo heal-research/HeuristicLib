@@ -132,7 +132,7 @@ protected override void Validate(ValidationContext context)
 }
 ```
 
-The first argument states what must hold. The parameter tells the user which setting to change, so the report reads `Creator.Attempts: must be positive, but is 0`. Use the overload without a parameter when no single setting is at fault, and `RequireTotalOrder()` when the operator compares any two objective vectors. If it does so only for some values of a setting, such as a positive number of elites, pass that parameter as in `RequireTotalOrder(ElitesParameter)`.
+The first argument states what must hold. The parameter tells the user which setting to change, so the report reads `Creator.Attempts: must be positive, but is 0`. Use the overload without a parameter when no single setting is at fault. `ObjectiveValidationExtensions` builds checks against the problem's objective on these two overloads: `RequireTotalOrder()` when the operator compares any two objective vectors, `RequireSingleObjective()` when it serves one objective only, and `RequireOneValuePerObjective(Target, TargetParameter)` for a setting that holds one value per objective. If the operator compares by a total order only for some values of a setting, such as a positive number of elites, pass that parameter as in `RequireTotalOrder(ElitesParameter)`. A check of your own can be an extension over `Require` in the same way.
 
 Creating a run calls `Validate` for every configuration in the graph before it builds anything. Resolution calls it again right before it builds the configuration, so `CreateExecutor` needs no checks of its own. Four rules apply:
 

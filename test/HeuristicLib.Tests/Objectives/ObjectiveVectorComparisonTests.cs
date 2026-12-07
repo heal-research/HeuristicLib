@@ -123,7 +123,7 @@ public class ObjectiveVectorComparisonTests
     [InlineData(ObjectiveDirection.Maximize)]
     public void TheSingleObjectiveComparer_RanksNaNLast(ObjectiveDirection direction)
     {
-        var comparer = SingleObjective.Create(direction).TotalOrderComparer;
+        var comparer = SingleObjective.Create(direction).RequireTotalOrder();
 
         comparer.Compare(Vector(double.NaN), Vector(1.0)).ShouldBeGreaterThan(0);
         comparer.Compare(Vector(1.0), Vector(double.NaN)).ShouldBeLessThan(0);
@@ -133,7 +133,7 @@ public class ObjectiveVectorComparisonTests
     public void TheLexicographicComparer_RanksNaNLastInEveryDimension()
     {
         var directions = new[] { ObjectiveDirection.Minimize, ObjectiveDirection.Maximize };
-        var comparer = MultiObjective.Lexicographic(directions, order: null).TotalOrderComparer;
+        var comparer = MultiObjective.Lexicographic(directions, order: null).RequireTotalOrder();
 
         comparer.Compare(Vector(double.NaN, 1.0), Vector(1.0, 1.0)).ShouldBeGreaterThan(0);
         comparer.Compare(Vector(1.0, double.NaN), Vector(1.0, 1.0)).ShouldBeGreaterThan(0);
@@ -144,7 +144,7 @@ public class ObjectiveVectorComparisonTests
     public void TheWeightedSumComparer_RanksANaNSumLast()
     {
         var directions = new[] { ObjectiveDirection.Minimize, ObjectiveDirection.Minimize };
-        var comparer = MultiObjective.WeightedSum(directions, weights: null).TotalOrderComparer;
+        var comparer = MultiObjective.WeightedSum(directions, weights: null).RequireTotalOrder();
 
         comparer.Compare(Vector(double.NaN, 1.0), Vector(1.0, 1.0)).ShouldBeGreaterThan(0);
         comparer.Compare(Vector(1.0, 1.0), Vector(double.NaN, 1.0)).ShouldBeLessThan(0);
@@ -154,7 +154,7 @@ public class ObjectiveVectorComparisonTests
     public void TheWeightedSumComparer_IgnoresAnExcludedObjectiveEvenWhenItIsInfinite()
     {
         var directions = new[] { ObjectiveDirection.Minimize, ObjectiveDirection.Minimize };
-        var comparer = MultiObjective.WeightedSum(directions, [1.0, 0.0]).TotalOrderComparer;
+        var comparer = MultiObjective.WeightedSum(directions, [1.0, 0.0]).RequireTotalOrder();
 
         comparer.Compare(Vector(1.0, double.PositiveInfinity), Vector(2.0, 0.0)).ShouldBeLessThan(0);
         comparer.Compare(Vector(1.0, double.NaN), Vector(2.0, 0.0)).ShouldBeLessThan(0);
@@ -165,7 +165,7 @@ public class ObjectiveVectorComparisonTests
     public void TheWeightedSumComparer_StillRanksAWeightedNaNLast()
     {
         var directions = new[] { ObjectiveDirection.Minimize, ObjectiveDirection.Minimize };
-        var comparer = MultiObjective.WeightedSum(directions, [1.0, 1.0]).TotalOrderComparer;
+        var comparer = MultiObjective.WeightedSum(directions, [1.0, 1.0]).RequireTotalOrder();
 
         comparer.Compare(Vector(1.0, double.NaN), Vector(2.0, 0.0)).ShouldBeGreaterThan(0);
     }

@@ -11,7 +11,7 @@ namespace HEAL.HeuristicLib.Tests.Analysis;
 public class AccumulatingAnalyzerTests
 {
     private static readonly ObjectiveDirections TwoMinimized =
-        new([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize], NoTotalOrderComparer.Instance);
+        new([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize], totalOrderComparer: null);
 
     [Fact]
     public void ParetoAnalyzerKeepsEvaluatorReferencesOnce()

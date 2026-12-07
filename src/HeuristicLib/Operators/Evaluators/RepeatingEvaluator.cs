@@ -119,30 +119,36 @@ public sealed record MeanObjectiveVectorAggregator : IObjectiveVectorAggregator
 /// </remarks>
 public sealed record MedianObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
-    public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
-        objectiveDirections.TotalOrderComparer is NoTotalOrderComparer
-            ? SeparateObjectives.Ranked(objectiveVectors, objectiveDirections, objectiveVectors.Count / 2)
-            : objectiveVectors.Median(objectiveDirections);
+    public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections)
+    {
+        return objectiveDirections.HasTotalOrder
+            ? objectiveVectors.Median(objectiveDirections)
+            : SeparateObjectives.Ranked(objectiveVectors, objectiveDirections, objectiveVectors.Count / 2);
+    }
 }
 
 /// <summary>Takes the best vector by the total objective order, or the best value of each objective when there is no total order.</summary>
 /// <remarks>The best values of separate objectives can form a vector that no repetition produced, as a mean does.</remarks>
 public sealed record BestObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
-    public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
-        objectiveDirections.TotalOrderComparer is NoTotalOrderComparer
-            ? SeparateObjectives.Ranked(objectiveVectors, objectiveDirections, 0)
-            : objectiveVectors.Best(objectiveDirections);
+    public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections)
+    {
+        return objectiveDirections.HasTotalOrder
+            ? objectiveVectors.Best(objectiveDirections)
+            : SeparateObjectives.Ranked(objectiveVectors, objectiveDirections, 0);
+    }
 }
 
 /// <summary>Takes the worst vector by the total objective order, or the worst value of each objective when there is no total order.</summary>
 /// <remarks>The worst values of separate objectives can form a vector that no repetition produced, as a mean does.</remarks>
 public sealed record WorstObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
-    public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
-        objectiveDirections.TotalOrderComparer is NoTotalOrderComparer
-            ? SeparateObjectives.Ranked(objectiveVectors, objectiveDirections, objectiveVectors.Count - 1)
-            : objectiveVectors.Worst(objectiveDirections);
+    public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections)
+    {
+        return objectiveDirections.HasTotalOrder
+            ? objectiveVectors.Worst(objectiveDirections)
+            : SeparateObjectives.Ranked(objectiveVectors, objectiveDirections, objectiveVectors.Count - 1);
+    }
 }
 
 internal static class SeparateObjectives

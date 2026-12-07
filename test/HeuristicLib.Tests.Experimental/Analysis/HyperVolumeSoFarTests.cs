@@ -10,7 +10,7 @@ public class HyperVolumeSoFarTests
     {
         var first = new HyperVolumeSoFar<int>(new ObjectiveVector(5, 5));
         var second = new HyperVolumeSoFar<int>(new ObjectiveVector(5, 5));
-        var objective = new ObjectiveDirections([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize], NoTotalOrderComparer.Instance);
+        var objective = new ObjectiveDirections([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize], totalOrderComparer: null);
 
         var earlier = first.Update([new EvaluatedCandidate<int>(1, new ObjectiveVector(1, 4))], objective);
         first.Update([new EvaluatedCandidate<int>(2, new ObjectiveVector(4, 1))], objective).ShouldBe(7);

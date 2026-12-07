@@ -40,9 +40,7 @@ public sealed record RelativeQualityEvaluator<TCandidate>
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);
-        if (context.Problem is { } problem)
-            context.Require(BestKnown.Count == problem.Objective.Directions.Length, BestKnownParameter,
-                $"must hold one value for each of the {problem.Objective.Directions.Length} objectives, but holds {BestKnown.Count}");
+        context.RequireOneValuePerObjective(BestKnown, BestKnownParameter);
     }
 
     public RelativeQualityEvaluator(IOperator<Evaluation, TCandidate> childEvaluator, ObjectiveVector bestKnown)

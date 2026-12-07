@@ -61,7 +61,7 @@ public record UniformDistributedCreator : SingleCandidateCreator<RealVector, Bou
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);
-        if (context.SearchSpace is BoundedRealVectorSearchSpace searchSpace && searchSpace.FindSamplingBoundsViolation(Minimum, Maximum) is { } violation)
+        if (context.SearchSpace is BoundedRealVectorSearchSpace searchSpace && searchSpace.FindSamplingBoundsViolation(Minimum, Maximum) is ArgumentException violation)
             context.Require(false, $"cannot sample the search space uniformly: {violation.Message}");
     }
 

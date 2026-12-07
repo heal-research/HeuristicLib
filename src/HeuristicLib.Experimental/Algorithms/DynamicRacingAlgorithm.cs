@@ -495,8 +495,10 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         }
     }
 
-    private static IComparer<ObjectiveVector> GetComparer(ObjectiveDirections objective) =>
-        objective.TotalOrderComparer is NoTotalOrderComparer
-            ? new LexicographicComparer(objective.Directions)
-            : objective.TotalOrderComparer;
+    private static IComparer<ObjectiveVector> GetComparer(ObjectiveDirections objective)
+    {
+        return objective.HasTotalOrder
+            ? objective.TotalOrderComparer
+            : new LexicographicComparer(objective.Directions);
+    }
 }

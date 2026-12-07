@@ -57,8 +57,8 @@ public static class ElitismReplacer
         // A single elite, the genetic algorithm's default, is found by one scan instead of a sort. Like the stable sort,
         // MinBy keeps the first of equally good candidates.
         IEnumerable<EvaluatedCandidate<TCandidate>> elitesPopulation = eliteCount == 1 && previousPopulation.Count > 0
-            ? [previousPopulation.MinBy(p => p.ObjectiveVector, objective.TotalOrderComparer)!]
-            : previousPopulation.OrderBy(p => p.ObjectiveVector, objective.TotalOrderComparer).Take(eliteCount);
+            ? [previousPopulation.MinBy(p => p.ObjectiveVector, objective.RequireTotalOrder())!]
+            : previousPopulation.OrderBy(p => p.ObjectiveVector, objective.RequireTotalOrder()).Take(eliteCount);
         var remainingCount = count - Math.Min(previousPopulation.Count, eliteCount);
         var nonElites = offspringPopulation.Take(remainingCount);
 

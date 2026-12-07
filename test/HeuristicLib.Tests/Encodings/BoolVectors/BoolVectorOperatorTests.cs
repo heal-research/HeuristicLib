@@ -35,7 +35,7 @@ public class BoolVectorOperatorTests
             ct: TestContext.Current.CancellationToken);
 
         var best = finalState.Population.EvaluatedCandidates
-            .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.TotalOrderComparer)!;
+            .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.RequireTotalOrder())!;
 
         best.Candidate.Count.ShouldBe(24);
         searchSpace.Contains(best.Candidate).ShouldBeTrue();

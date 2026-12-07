@@ -50,7 +50,7 @@ public sealed record StagnationTerminator<TCandidate>
 
             bestObjectiveVectorSoFar ??= problem.Objective.Worst;
 
-            var comparer = problem.Objective.TotalOrderComparer;
+            var comparer = problem.Objective.RequireTotalOrder();
 
             var currentBestObjectiveVector = searchState.Population.EvaluatedCandidates.Select(s => s.ObjectiveVector).OrderBy(i => i, comparer).First();
             if (comparer.Compare(currentBestObjectiveVector, bestObjectiveVectorSoFar) < 0)

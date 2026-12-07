@@ -1,6 +1,7 @@
 #region getting-started-imports
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Random;
@@ -36,7 +37,7 @@ public sealed class GettingStartedDocumentationSpecs
             RandomNumberGenerator.Create(seed: 1));
 
         var best = finalState.Population.EvaluatedCandidates
-            .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.TotalOrderComparer)!;
+            .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.RequireTotalOrder())!;
 
         Console.WriteLine($"Best objective: {best.ObjectiveVector[0]:F8}");
         Console.WriteLine($"Candidate: {string.Join(", ", best.Candidate.Select(x => x.ToString("F6")))}");
@@ -78,7 +79,7 @@ public sealed class GettingStartedDocumentationSpecs
             }
 
             var currentBest = state.Population.EvaluatedCandidates
-                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.TotalOrderComparer)!;
+                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.RequireTotalOrder())!;
 
             Console.WriteLine($"Generation {generation,3}: {currentBest.ObjectiveVector[0]:F8}");
         }

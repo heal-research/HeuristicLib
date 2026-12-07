@@ -26,7 +26,7 @@ public record ProportionalSelector<TCandidate>
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);
-        context.Require(context.Problem is null || context.Problem.Objective.Directions.Length == 1, "needs a single-objective problem");
+        context.RequireSingleObjective();
     }
 
     public override IReadOnlyList<EvaluatedCandidate<TCandidate>> Select(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random) =>

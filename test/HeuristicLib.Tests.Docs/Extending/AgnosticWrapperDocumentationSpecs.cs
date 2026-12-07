@@ -35,7 +35,7 @@ internal sealed record OptimumGapEvaluator<TCandidate> : WrappingOperator<Evalua
     {
         base.Validate(context);
         // The known optimum is one number.
-        context.Require(context.Problem is null || context.Problem.Objective.Directions.Length == 1, "needs a single-objective problem");
+        context.RequireSingleObjective();
     }
 
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(

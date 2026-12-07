@@ -203,10 +203,12 @@ public sealed record StrictlyBetterCriterion : IImprovementCriterion
 /// </remarks>
 public sealed record NotWorseCriterion : IImprovementCriterion
 {
-    public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections) =>
-        objectiveDirections.TotalOrderComparer is NoTotalOrderComparer
-            ? refined.CompareTo(original, objectiveDirections) is DominanceRelation.Dominates or DominanceRelation.Equal
-            : objectiveDirections.TotalOrderComparer.Compare(refined, original) <= 0;
+    public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections)
+    {
+        return objectiveDirections.HasTotalOrder
+            ? objectiveDirections.TotalOrderComparer.Compare(refined, original) <= 0
+            : refined.CompareTo(original, objectiveDirections) is DominanceRelation.Dominates or DominanceRelation.Equal;
+    }
 }
 
 /// <summary>

@@ -3,6 +3,7 @@ using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Experiments;
+using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Random;
@@ -27,7 +28,7 @@ public class ExperimentDocumentationSpecs
         double BestOf(PopulationState<RealVector> state)
         {
             var best = state.Population.EvaluatedCandidates
-                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.TotalOrderComparer)!;
+                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.RequireTotalOrder())!;
             return best.ObjectiveVector[0];
         }
 
@@ -61,7 +62,7 @@ public class ExperimentDocumentationSpecs
         double BestOf(PopulationState<RealVector> state)
         {
             var best = state.Population.EvaluatedCandidates
-                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.TotalOrderComparer)!;
+                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.RequireTotalOrder())!;
             return best.ObjectiveVector[0];
         }
 

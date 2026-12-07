@@ -30,7 +30,7 @@ public static class LinearRankSelector
 
     public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Select<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random)
     {
-        var list = population.OrderByDescending(x => x.ObjectiveVector, objective.TotalOrderComparer).ToList();
+        var list = population.OrderByDescending(x => x.ObjectiveVector, objective.RequireTotalOrder()).ToList();
 
         int lotSum = list.Count * (list.Count + 1) / 2;
         var selected = new EvaluatedCandidate<TCandidate>[count];

@@ -6,11 +6,30 @@ public class ObjectiveDirectionsTests
     public void Constructor_SnapshotsDirections()
     {
         var directions = new List<ObjectiveDirection> { ObjectiveDirection.Minimize };
-        var objectives = new ObjectiveDirections(directions, NoTotalOrderComparer.Instance);
+        var objectives = new ObjectiveDirections(directions, totalOrderComparer: null);
 
         directions[0] = ObjectiveDirection.Maximize;
 
         objectives.Directions.ShouldBe([ObjectiveDirection.Minimize]);
+    }
+
+    [Fact]
+    public void HasTotalOrder_IsFalseOnlyWithoutATotalOrderComparer()
+    {
+        SingleObjective.Minimize.HasTotalOrder.ShouldBeTrue();
+        MultiObjective.WeightedSum([ObjectiveDirection.Minimize, ObjectiveDirection.Maximize], null).HasTotalOrder.ShouldBeTrue();
+        MultiObjective.Minimize(2).HasTotalOrder.ShouldBeFalse();
+        MultiObjective.Minimize(2).TotalOrderComparer.ShouldBeNull();
+    }
+
+    [Fact]
+    public void RequireTotalOrder_ThrowsOnlyWithoutATotalOrderOrASuppliedComparer()
+    {
+        var lexicographic = new LexicographicComparer([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize]);
+
+        SingleObjective.Minimize.RequireTotalOrder().ShouldBeSameAs(SingleObjective.Minimize.TotalOrderComparer);
+        MultiObjective.Minimize(2).RequireTotalOrder(lexicographic).ShouldBeSameAs(lexicographic);
+        Should.Throw<InvalidOperationException>(() => MultiObjective.Minimize(2).RequireTotalOrder());
     }
 
     [Fact]
@@ -28,7 +47,7 @@ public class ObjectiveDirectionsTests
     public void ObjectiveVector_UnknownDirection_ThrowsInvalidOperationException()
     {
         var direction = (ObjectiveDirection)int.MaxValue;
-        var objective = new ObjectiveDirections([direction], NoTotalOrderComparer.Instance);
+        var objective = new ObjectiveDirections([direction], totalOrderComparer: null);
 
         Should.Throw<InvalidOperationException>(() =>
             new ObjectiveVector(1.0).CompareTo(new ObjectiveVector(2.0), objective));

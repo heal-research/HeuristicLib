@@ -37,7 +37,7 @@ public static class PlusSelectionReplacer
     {
         return previousPopulation
                .Concat(offspringPopulation)
-               .OrderBy(p => p.ObjectiveVector, objective.TotalOrderComparer)
+               .OrderBy(p => p.ObjectiveVector, objective.RequireTotalOrder())
                .Take(count)
                .ToArray();
     }
