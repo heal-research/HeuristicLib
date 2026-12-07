@@ -74,6 +74,14 @@ public record AlpsGeneticAlgorithm<TCandidate>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(PopulationSize > 0, PopulationSizeParameter, "must be positive");
+        if (Elites > 0)
+            context.RequireTotalOrder();
+    }
+
     protected override IterativeAlgorithmExecutor<AlpsState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, AlpsState<TCandidate>> scope)
     {
