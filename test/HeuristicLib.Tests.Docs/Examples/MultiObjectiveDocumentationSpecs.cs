@@ -6,6 +6,10 @@ using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Random;
 #endregion multi-objective-imports
+#region multi-objective-hypervolume-imports
+using HEAL.HeuristicLib.Analysis;
+using HEAL.HeuristicLib.Inspection;
+#endregion multi-objective-hypervolume-imports
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -19,37 +23,8 @@ public sealed class MultiObjectiveDocumentationSpecs
         // The page shows the output of an invariant-culture console.
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
-        #region multi-objective-problem
-        var searchSpace = new BoundedRealVectorSearchSpace(
-            length: 2,
-            minimum: [2.0, 2.0],
-            maximum: [12.0, 25.0]);
-
-        var problem = new FuncProblem<RealVector, BoundedRealVectorSearchSpace>(
-            (RealVector candidate) =>
-            {
-                var radius = candidate[0];
-                var height = candidate[1];
-
-                var material = 2 * Math.PI * radius * radius + 2 * Math.PI * radius * height;
-                var volume = Math.PI * radius * radius * height;
-
-                return new[] { material, volume };
-            },
-            searchSpace,
-            MultiObjective.Create(ObjectiveDirection.Minimize, ObjectiveDirection.Maximize));
-        #endregion multi-objective-problem
-
-        #region multi-objective-algorithm
-        var algorithm = NSGA2.Create(
-            new UniformDistributedCreator(),
-            new UniformArithmeticCrossover { Alpha = 0.7 },
-            new GaussianMutator(positions: 0.2, mutationStrength: 0.1),
-            selector: ParetoCrowdingTournamentSelector.For(problem, dominateOnEqualities: false, tournamentSize: 2),
-            replacer: ParetoCrowdingReplacer.For(problem, dominateOnEqualities: false),
-            populationSize: 100,
-            maximumGenerations: 200);
-        #endregion multi-objective-algorithm
+        var problem = CreateProblem();
+        var algorithm = CreateAlgorithm(problem);
 
 #pragma warning disable xUnit1051 // The displayed program has no cancellation token.
         #region multi-objective-front
@@ -89,16 +64,16 @@ public sealed class MultiObjectiveDocumentationSpecs
             "Nondominated: 100 of 100",
             "",
             " material    volume   radius   height    h/r",
-            "     89.7      63.3     2.48     3.28   1.32",
-            "    561.3    1020.6     5.54    10.59   1.91",
-            "    885.6    2023.5     6.86    13.67   1.99",
-            "   1337.4    3754.7     8.34    17.18   2.06",
-            "   1562.9    4742.2     8.98    18.72   2.09",
-            "   1857.9    6145.7     9.76    20.54   2.10",
-            "   2129.9    7538.5    10.34    22.43   2.17",
-            "   2333.7    8649.7    10.89    23.21   2.13",
-            "   2538.0    9808.0    11.32    24.35   2.15",
-            "Cheapest design holding at least 2000: radius 6.86, height 13.67, material 885.6"
+            "    108.5      82.4     2.83     3.28   1.16",
+            "    377.1     559.2     4.74     7.92   1.67",
+            "    741.3    1548.3     6.41    11.98   1.87",
+            "   1017.7    2492.4     7.42    14.41   1.94",
+            "   1393.0    3991.5     8.58    17.25   2.01",
+            "   1697.6    5369.6     9.42    19.27   2.05",
+            "   1914.4    6429.6     9.97    20.59   2.07",
+            "   2216.3    8007.9    10.68    22.36   2.09",
+            "   2451.1    9312.7    11.21    23.58   2.10",
+            "Cheapest design holding at least 2000: radius 6.96, height 13.30, material 886.3"
         ]);
 
         // The same seed again, generation by generation, for the initial population and the hypervolume curve. The
@@ -125,6 +100,100 @@ public sealed class MultiObjectiveDocumentationSpecs
             ["generations"] = FigureData.Numbers(Enumerable.Range(1, hyperVolume.Count)),
             ["hyperVolume"] = FigureData.Numbers(hyperVolume.Select(value => value / 1e6))
         });
+    }
+
+    [Fact]
+    public async Task TheHypervolumeAnalyzersPrintTheQuotedProgress()
+    {
+        // The page shows the output of an invariant-culture console.
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        var problem = CreateProblem();
+        var algorithm = CreateAlgorithm(problem);
+
+#pragma warning disable xUnit1051 // The displayed program has no cancellation token.
+        #region multi-objective-hypervolume
+        var referencePoint = new ObjectiveVector(3000.0, 0.0);
+        var evaluations = new Counter();
+
+        var hyperVolume = algorithm.Evaluator.Invocations.TraceHyperVolume(
+            referencePoint,
+            clocks: [evaluations.Clock],
+            retention: TraceRetention.OnChange());
+        var archive = new ParetoFrontAnalyzer<RealVector>(
+            problem.Objective,
+            referencePoint,
+            algorithm.Evaluator);
+
+        var run = algorithm.CreateRun(
+            problem,
+            RandomNumberGenerator.Create(seed: 5),
+            [
+                hyperVolume,
+                archive,
+                algorithm.Evaluator.Invocations.CountingCandidates(evaluations)
+            ]);
+        await run.CompleteAsync();
+
+        var curve = run.Result(hyperVolume).By(evaluations.Clock);
+        foreach (var budget in new[] { 1_000, 5_000, 20_000 })
+        {
+            var point = curve.Last(entry => entry.Time <= budget);
+            Console.WriteLine($"Hypervolume within {budget,6} evaluations: {point.Value:F0}");
+        }
+
+        Console.WriteLine($"Archived nondominated designs: {run.Result(archive).Count}");
+        #endregion multi-objective-hypervolume
+#pragma warning restore xUnit1051
+
+        // The page quotes this output.
+        PrintedOutput.Lines().ShouldBe([
+            "Hypervolume within   1000 evaluations: 14328022",
+            "Hypervolume within   5000 evaluations: 14362061",
+            "Hypervolume within  20000 evaluations: 14367036",
+            "Archived nondominated designs: 14516"
+        ]);
+    }
+
+    private static FuncProblem<RealVector, BoundedRealVectorSearchSpace> CreateProblem()
+    {
+        #region multi-objective-problem
+        var searchSpace = new BoundedRealVectorSearchSpace(
+            length: 2,
+            minimum: [2.0, 2.0],
+            maximum: [12.0, 25.0]);
+
+        var problem = new FuncProblem<RealVector, BoundedRealVectorSearchSpace>(
+            (RealVector candidate) =>
+            {
+                var radius = candidate[0];
+                var height = candidate[1];
+
+                var material = 2 * Math.PI * radius * radius + 2 * Math.PI * radius * height;
+                var volume = Math.PI * radius * radius * height;
+
+                return new[] { material, volume };
+            },
+            searchSpace,
+            MultiObjective.Create(ObjectiveDirection.Minimize, ObjectiveDirection.Maximize));
+        #endregion multi-objective-problem
+
+        return problem;
+    }
+
+    private static NSGA2<RealVector> CreateAlgorithm(FuncProblem<RealVector, BoundedRealVectorSearchSpace> problem)
+    {
+        #region multi-objective-algorithm
+        var algorithm = NSGA2.Create(
+            new UniformDistributedCreator(),
+            new UniformArithmeticCrossover { Alpha = 0.7 },
+            new GaussianMutator(positions: 0.2, mutationStrength: 0.1),
+            selector: ParetoCrowdingTournamentSelector.For(problem, dominateOnEqualities: false, tournamentSize: 2),
+            replacer: ParetoCrowdingReplacer.For(problem, dominateOnEqualities: false),
+            populationSize: 100,
+            maximumGenerations: 200);
+        #endregion multi-objective-algorithm
+
+        return algorithm;
     }
 
     // The designs that no other design beats on both less material and more volume. Sorted by material, each kept

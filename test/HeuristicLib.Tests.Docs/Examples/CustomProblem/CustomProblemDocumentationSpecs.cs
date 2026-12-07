@@ -40,7 +40,7 @@ public sealed class CustomProblemDocumentationSpecs
 
         var finalState = await algorithm.RunToCompletionAsync(
             problem,
-            RandomNumberGenerator.Create(seed: 1));
+            RandomNumberGenerator.Create(seed: 0));
 
         var best = finalState.Population.EvaluatedCandidates
             .Where(candidate => workshop.IsFeasible(candidate.Candidate))
@@ -127,7 +127,7 @@ public sealed class CustomProblemDocumentationSpecs
                 .Max(candidate => workshop.Profit(candidate.Candidate)));
         }
 
-        profits.Order().ShouldBe([1246, 1258, 1258, 1258, 1270, 1270, 1270, 1270, 1270, 1270]);
+        profits.Order().ShouldBe([1240, 1244, 1246, 1258, 1258, 1258, 1258, 1258, 1270, 1270]);
     }
 
     private static ProductionPlan Workshop()

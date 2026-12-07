@@ -24,7 +24,7 @@ Choose `HeuristicLib.Tests.ApiUsageSpecs` when the test's main value is showing 
 
 `HeuristicLib.Tests.Docs` owns walkthroughs whose named C# regions VitePress includes with `<<< path/to/Example.cs#region-name{csharp}`. Organize sources by guide topic, such as `Extending`, and keep test attributes and assertions outside the displayed regions. Use named regions, not line numbers. Keep one executable source per published example; add an API usage spec only for an additional contract.
 
-The suite references only the core library and the test framework's global imports. Examples declare their own imports, use public consumer APIs and add other library dependencies only when needed. Only imported source is validated: the suite compiles and runs it, and the documentation build checks the imported paths and region names. A separate fenced code block is not validated.
+The suite references the core library, the Experimental library for examples that use it, and the test framework's global imports. Examples declare their own imports, use public consumer APIs and add other library dependencies only when needed. Only imported source is validated: the suite compiles and runs it, and the documentation build checks the imported paths and region names. A separate fenced code block is not validated.
 
 ## Writing tests
 

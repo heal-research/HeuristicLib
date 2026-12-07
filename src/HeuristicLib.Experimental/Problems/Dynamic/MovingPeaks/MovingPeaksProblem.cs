@@ -13,12 +13,15 @@ namespace HEAL.HeuristicLib.Problems.Dynamic;
 /// <remarks>
 /// The change model is the moving peaks benchmark of Branke (1999), Memory Enhanced Evolutionary Algorithms for
 /// Changing Optimization Problems, Proceedings of the 1999 Congress on Evolutionary Computation: each change moves
-/// every peak by a random vector of length <see cref="MovingPeaksParameters.ShiftSeverity"/> and adds the respective
-/// severity times a standard normal value to its height and width. Shift vectors are uncorrelated between changes,
-/// which is the benchmark with correlation zero. The cone-shaped peaks follow scenario 2 of Branke (2002), Evolutionary
-/// Optimization in Dynamic Environments, Kluwer Academic Publishers. A position, height or width that leaves its range
-/// is reflected at the bounds until it lies within them, so an overshoot of at most the range width is reflected once
-/// at the violated bound.
+/// every peak by a shift of length <see cref="MovingPeaksParameters.ShiftSeverity"/> and adds the respective severity
+/// times a standard normal value to its height and width. The shift is (1 - λ) r + λ v rescaled to the shift severity,
+/// where r is a random vector of that length, v the previous shift of the peak and λ the
+/// <see cref="MovingPeaksParameters.Correlation"/>. The cone-shaped peaks follow scenario 2 of Branke (2002),
+/// Evolutionary Optimization in Dynamic Environments, Kluwer Academic Publishers. A position, height or width that
+/// leaves its range is reflected at the bounds until it lies within them, so an overshoot of at most the range width is
+/// reflected once at the violated bound. A shift component whose position is reflected an odd number of times is
+/// negated in the previous shift, as in Branke's implementation. With a correlation above zero, every peak starts with
+/// a random previous shift.
 /// </remarks>
 public sealed class MovingPeaksProblem
     : DynamicProblem<MovingPeaksProblem, RealVector, BoundedRealVectorSearchSpace>
@@ -27,6 +30,7 @@ public sealed class MovingPeaksProblem
 
     private double[][] peakPositions = null!;
     private double[] peakWidths = null!;
+    private double[][] previousShifts = null!;
 
     public MovingPeaksProblem(MovingPeaksParameters parameters,
                               IRandomNumberGenerator environmentRandom,
@@ -68,6 +72,8 @@ public sealed class MovingPeaksProblem
             peakHeights[i] = peaks[i].height;
             peakWidths[i] = peaks[i].width;
         }
+
+        InitializePreviousShifts();
     }
 
     public MovingPeaksParameters Parameters { get; }
@@ -82,6 +88,13 @@ public sealed class MovingPeaksProblem
         ArgumentOutOfRangeException.ThrowIfNegative(p.ShiftSeverity);
         ArgumentOutOfRangeException.ThrowIfNegative(p.HeightSeverity);
         ArgumentOutOfRangeException.ThrowIfNegative(p.WidthSeverity);
+        ArgumentOutOfRangeException.ThrowIfLessThan(p.Correlation, 0.0);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(p.Correlation, 1.0);
+        if (p.InitialHeight is double initialHeight)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(initialHeight, p.MinHeight);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(initialHeight, p.MaxHeight);
+        }
     }
 
     public IEnumerable<(double[] Center, double Height, double Width)> Peaks()
@@ -114,14 +127,16 @@ public sealed class MovingPeaksProblem
         // Move peaks
         for (var i = 0; i < Parameters.NumberOfPeaks; i++)
         {
-            var dir = RandomUnitVector(Parameters.Dimension);
+            var shift = CorrelatedShift(previousShifts[i]);
             for (var d = 0; d < Parameters.Dimension; d++)
             {
-                peakPositions[i][d] = ReflectIntoBounds(
-                    peakPositions[i][d] + Parameters.ShiftSeverity * dir[d],
+                var (position, mirrored) = ReflectIntoBounds(
+                    peakPositions[i][d] + shift[d],
                     Parameters.LowerBound,
                     Parameters.UpperBound
                 );
+                peakPositions[i][d] = position;
+                previousShifts[i][d] = mirrored ? -shift[d] : shift[d];
             }
         }
 
@@ -129,14 +144,14 @@ public sealed class MovingPeaksProblem
         for (var i = 0; i < Parameters.NumberOfPeaks; i++)
         {
             var delta = EnvironmentRandom.NextNormal(sigma: Parameters.HeightSeverity);
-            peakHeights[i] = ReflectIntoBounds(peakHeights[i] + delta, Parameters.MinHeight, Parameters.MaxHeight);
+            peakHeights[i] = ReflectIntoBounds(peakHeights[i] + delta, Parameters.MinHeight, Parameters.MaxHeight).Value;
         }
 
         // Change widths
         for (var i = 0; i < Parameters.NumberOfPeaks; i++)
         {
             var delta = EnvironmentRandom.NextNormal(sigma: Parameters.WidthSeverity);
-            peakWidths[i] = ReflectIntoBounds(peakWidths[i] + delta, Parameters.MinWidth, Parameters.MaxWidth);
+            peakWidths[i] = ReflectIntoBounds(peakWidths[i] + delta, Parameters.MinWidth, Parameters.MaxWidth).Value;
         }
     }
 
@@ -154,9 +169,51 @@ public sealed class MovingPeaksProblem
                 peakPositions[i][d] = EnvironmentRandom.NextDouble(Parameters.LowerBound, Parameters.UpperBound);
             }
 
-            peakHeights[i] = EnvironmentRandom.NextDouble(Parameters.MinHeight, Parameters.MaxHeight);
+            peakHeights[i] = Parameters.InitialHeight ?? EnvironmentRandom.NextDouble(Parameters.MinHeight, Parameters.MaxHeight);
             peakWidths[i] = EnvironmentRandom.NextDouble(Parameters.MinWidth, Parameters.MaxWidth);
         }
+
+        InitializePreviousShifts();
+    }
+
+    // Without correlation the previous shift has no effect, so it stays zero and draws nothing.
+    private void InitializePreviousShifts()
+    {
+        previousShifts = new double[Parameters.NumberOfPeaks][];
+        for (var i = 0; i < Parameters.NumberOfPeaks; i++)
+        {
+            previousShifts[i] = Parameters.Correlation > 0.0
+                ? RandomUnitVector(Parameters.Dimension).Select(x => x * Parameters.ShiftSeverity).ToArray()
+                : new double[Parameters.Dimension];
+        }
+    }
+
+    // (1 - λ) r + λ v rescaled to the shift severity, with r a random vector of that length and v the previous shift; a
+    // combination of length zero gives no shift.
+    private double[] CorrelatedShift(double[] previousShift)
+    {
+        var lambda = Parameters.Correlation;
+        var direction = RandomUnitVector(Parameters.Dimension);
+        var shift = new double[Parameters.Dimension];
+        var lengthSq = 0.0;
+        for (var d = 0; d < shift.Length; d++)
+        {
+            shift[d] = (1.0 - lambda) * Parameters.ShiftSeverity * direction[d] + lambda * previousShift[d];
+            lengthSq += shift[d] * shift[d];
+        }
+
+        if (!(lengthSq > 0.0))
+        {
+            return new double[Parameters.Dimension];
+        }
+
+        var scale = Parameters.ShiftSeverity / Math.Sqrt(lengthSq);
+        for (var d = 0; d < shift.Length; d++)
+        {
+            shift[d] *= scale;
+        }
+
+        return shift;
     }
 
     private static double EuclideanDistance(RealVector x, double[] p)
@@ -199,36 +256,37 @@ public sealed class MovingPeaksProblem
     }
 
     // Reflects x at the bounds until it lies within them; for an overshoot of at most the range width this is one
-    // reflection at the violated bound. A range of zero width yields its bound, and an infinite overshoot the bound it
-    // passes.
-    private static double ReflectIntoBounds(double x, double lo, double hi)
+    // reflection at the violated bound. Mirrored tells whether x was reflected an odd number of times, which reverses
+    // its direction of motion. A range of zero width yields its bound, and an infinite overshoot the bound it passes.
+    private static (double Value, bool Mirrored) ReflectIntoBounds(double x, double lo, double hi)
     {
         if (x >= lo && x <= hi)
         {
-            return x;
+            return (x, false);
         }
 
         var width = hi - lo;
         if (!(width > 0))
         {
-            return lo;
+            return (lo, false);
         }
 
         var offset = x - lo;
         if (double.IsInfinity(offset))
         {
-            return offset > 0 ? hi : lo;
+            return (offset > 0 ? hi : lo, true);
         }
 
         var folds = Math.Floor(offset / width);
         if (!double.IsFinite(folds))
         {
-            return Math.Clamp(x, lo, hi);
+            return (Math.Clamp(x, lo, hi), true);
         }
 
         var remainder = offset - folds * width;
-        var reflected = folds % 2 == 0 ? lo + remainder : hi - remainder;
+        var mirrored = folds % 2 != 0;
+        var reflected = mirrored ? hi - remainder : lo + remainder;
 
-        return Math.Clamp(reflected, lo, hi);
+        return (Math.Clamp(reflected, lo, hi), mirrored);
     }
 }

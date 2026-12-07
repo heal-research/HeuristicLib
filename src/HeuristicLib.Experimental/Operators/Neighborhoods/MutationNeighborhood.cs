@@ -26,7 +26,7 @@ public record MutationNeighborhood<TG, TS, TP>(StatelessMutator<TG, TS, TP> muta
     {
         while (true)
         {
-            yield return random.NextInt();
+            yield return random.NextInt(int.MaxValue, inclusiveHigh: true);
         }
     }
 }

@@ -33,7 +33,7 @@ public sealed class GettingStartedDocumentationSpecs
 
         var finalState = await algorithm.RunToCompletionAsync(
             problem,
-            RandomNumberGenerator.Create(seed: 123));
+            RandomNumberGenerator.Create(seed: 1));
 
         var best = finalState.Population.EvaluatedCandidates
             .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.TotalOrderComparer)!;
@@ -45,8 +45,8 @@ public sealed class GettingStartedDocumentationSpecs
 
         // The page quotes this output.
         PrintedOutput.Lines().ShouldBe([
-            "Best objective: 0.00000005",
-            "Candidate: 0.000002, 0.000002, -0.000016, -0.000004"
+            "Best objective: 0.00000051",
+            "Candidate: -0.000004, -0.000038, 0.000033, 0.000000"
         ]);
     }
 
@@ -69,7 +69,7 @@ public sealed class GettingStartedDocumentationSpecs
 
         await foreach (var state in algorithm.RunStreaming(
             problem,
-            RandomNumberGenerator.Create(seed: 123)))
+            RandomNumberGenerator.Create(seed: 1)))
         {
             generation++;
             if (generation % 100 != 0)
@@ -87,11 +87,11 @@ public sealed class GettingStartedDocumentationSpecs
 
         // The page quotes this output.
         PrintedOutput.Lines().ShouldBe([
-            "Generation 100: 0.00059568",
-            "Generation 200: 0.00001871",
-            "Generation 300: 0.00000864",
-            "Generation 400: 0.00000041",
-            "Generation 500: 0.00000005"
+            "Generation 100: 0.00057287",
+            "Generation 200: 0.00005299",
+            "Generation 300: 0.00000051",
+            "Generation 400: 0.00000051",
+            "Generation 500: 0.00000051"
         ]);
     }
 
@@ -108,7 +108,7 @@ public sealed class GettingStartedDocumentationSpecs
             maximumGenerations: 500,
             mutationRate: 0.2);
         var finalState = await algorithm.RunToCompletionAsync(
-            problem, RandomNumberGenerator.Create(seed: 123), ct: TestContext.Current.CancellationToken);
+            problem, RandomNumberGenerator.Create(seed: 1), ct: TestContext.Current.CancellationToken);
         var finalBest = finalState.Population.EvaluatedCandidates
             .Min(candidate => candidate.ObjectiveVector[0]);
         var printed = new List<double>();
@@ -118,7 +118,7 @@ public sealed class GettingStartedDocumentationSpecs
         var bestSoFar = Analyzer.BestSoFar<RealVector>();
         var run = algorithm.CreateRun(
             problem,
-            RandomNumberGenerator.Create(seed: 123),
+            RandomNumberGenerator.Create(seed: 1),
             [bestSoFar]);
 
         await run.CompleteAsync();
@@ -139,11 +139,11 @@ public sealed class GettingStartedDocumentationSpecs
 
         // The page quotes this output.
         PrintedOutput.Lines().ShouldBe([
-            "Improvements: 101",
-            "Best within   1000 evaluations: 3.48798687",
-            "Best within  10000 evaluations: 0.01578921",
-            "Best within  50000 evaluations: 0.00000864",
-            "Best reached at 96800 evaluations: 0.00000005"
+            "Improvements: 78",
+            "Best within   1000 evaluations: 9.60395000",
+            "Best within  10000 evaluations: 0.00435124",
+            "Best within  50000 evaluations: 0.00000438",
+            "Best reached at 58600 evaluations: 0.00000051"
         ]);
 
         foreach (var budget in new[] { 1_000, 10_000, 50_000 })
@@ -174,7 +174,7 @@ public sealed class GettingStartedDocumentationSpecs
         var median = new List<double>();
         var worst = new List<double>();
         await foreach (var state in algorithm.RunStreaming(
-                           problem, RandomNumberGenerator.Create(seed: 123), ct: TestContext.Current.CancellationToken))
+                           problem, RandomNumberGenerator.Create(seed: 1), ct: TestContext.Current.CancellationToken))
         {
             var values = state.Population.EvaluatedCandidates
                 .Select(candidate => candidate.ObjectiveVector[0])
@@ -187,7 +187,7 @@ public sealed class GettingStartedDocumentationSpecs
         }
 
         // The page prints the best objective of every hundredth generation.
-        double[] printed = [0.00059568, 0.00001871, 0.00000864, 0.00000041, 0.00000005];
+        double[] printed = [0.00057287, 0.00005299, 0.00000051, 0.00000051, 0.00000051];
         for (var i = 0; i < printed.Length; i++)
             Math.Round(best[(i + 1) * 100 - 1], 8).ShouldBe(printed[i]);
 

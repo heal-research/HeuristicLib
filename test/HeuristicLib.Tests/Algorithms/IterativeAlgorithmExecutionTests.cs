@@ -190,7 +190,7 @@ public class IterativeAlgorithmExecutionTests
 
         public double NextDouble() => 0;
 
-        public int NextInt() => 0;
+        public ulong NextUInt64() => 0;
 
         public IRandomNumberGenerator Fork(ulong forkKey)
         {

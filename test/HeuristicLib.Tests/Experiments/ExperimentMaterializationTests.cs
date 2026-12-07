@@ -361,12 +361,12 @@ public class ExperimentMaterializationTests
         shared.Trials[4].Problem.ShouldBeSameAs(second);
         shared.Trials.Select(trial => trial.Run.Random).Distinct(ReferenceEqualityComparer.Instance).Count().ShouldBe(8);
 
-        var draws = shared.Trials.Select(trial => trial.Run.Random.Fork(0).NextInt()).ToArray();
+        var draws = shared.Trials.Select(trial => trial.Run.Random.Fork(0).NextInt(int.MaxValue)).ToArray();
         draws[..2].ShouldBe(draws[2..4]);
         draws[4..6].ShouldBe(draws[6..8]);
         new[] { draws[0], draws[1], draws[4], draws[5] }.Distinct().Count().ShouldBe(4);
         independentRun.Trials.Select(trial => trial.Run.Random).Distinct(ReferenceEqualityComparer.Instance).Count().ShouldBe(8);
-        independentRun.Trials.Select(trial => trial.Run.Random.Fork(0).NextInt()).Distinct().Count().ShouldBe(8);
+        independentRun.Trials.Select(trial => trial.Run.Random.Fork(0).NextInt(int.MaxValue)).Distinct().Count().ShouldBe(8);
     }
 
     [Fact]

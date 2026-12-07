@@ -55,6 +55,14 @@ public class GenealogyGraph<TCandidate> : IRunResult where TCandidate : notnull
                                     .Where(x => x is not null)
                                     .Cast<Node>()
                                     .ToArray();
+            if (current.TryGetValue(child, out var existingChild))
+            {
+                foreach (var parentNode in parentNodes)
+                    existingChild.MergeParent(parentNode);
+
+                return;
+            }
+
             var layer = parentNodes.Length > 0 ? parentNodes.Max(x => x.Layer) + 1 : 1;
             var childNode = new Node(nextId++, child, nodes.Count - 1, layer, -1);
             current.Add(child, childNode);
@@ -201,7 +209,8 @@ public class GenealogyGraph<TCandidate> : IRunResult where TCandidate : notnull
         public int Id { get; } = id;
         public TCandidate Value { get; } = value;
         public int Generation { get; } = generation;
-        public int Layer { get; } = layer;
+        /// <summary>Survivors start at layer zero. Observing another parent can move an offspring and its descendants deeper.</summary>
+        public int Layer { get; private set; } = layer;
         public int Rank { get; } = rank;
 
         public IReadOnlyCollection<Node> Children => children;
@@ -217,6 +226,27 @@ public class GenealogyGraph<TCandidate> : IRunResult where TCandidate : notnull
         {
             children.Add(child);
             child.parents.Add(this);
+        }
+
+        internal void MergeParent(Node parent)
+        {
+            if (Layer == 0)
+                return;
+
+            if (parent.Layer >= Layer)
+            {
+                var descendants = Descendants().ToArray();
+                if (descendants.Contains(parent))
+                    return;
+
+                // A deeper parent raises this node and can raise its descendants. Their old layer order
+                // visits every parent before its children, including where two paths meet again.
+                Layer = parent.Layer + 1;
+                foreach (var descendant in descendants.OrderBy(node => node.Layer))
+                    descendant.Layer = descendant.parents.Max(node => node.Layer) + 1;
+            }
+
+            parent.Link(this);
         }
 
         internal void ForgetParents() => parents.Clear();

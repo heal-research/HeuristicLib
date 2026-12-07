@@ -45,6 +45,63 @@ public class AccumulatorTests
     }
 
     [Fact]
+    public void AGenealogyGraph_MergesAnOffspringEqualToAnEarlierOneOfTheSameGeneration()
+    {
+        var graph = new GenealogyGraph<int>(EqualityComparer<int>.Default);
+        graph.SetAsNewGeneration([1, 2, 4]);
+        graph.AddConnection([1, 2], 3);
+        graph.AddConnection([1, 2], 3);
+        graph.AddConnection([2, 4], 3);
+
+        var offspring = graph.CurrentGeneration.Single(node => node.Value == 3);
+        offspring.Parents.Select(node => node.Value).ShouldBe([1, 2, 4], ignoreOrder: true);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AGenealogyGraph_PreservesAncestryAndRanksInEitherObservationOrder(bool shallowParentFirst)
+    {
+        var graph = new GenealogyGraph<int>(EqualityComparer<int>.Default);
+        graph.SetAsNewGeneration([1, 2]);
+        graph.AddConnection([2], 4);
+        graph.AddConnection([shallowParentFirst ? 1 : 4], 3);
+        // The direct path reaches 6 first, but the longer path through 5 determines its layer.
+        graph.AddConnection([3], 6);
+        graph.AddConnection([3], 5);
+        graph.AddConnection([5], 6);
+        graph.AddConnection([shallowParentFirst ? 4 : 1], 3);
+
+        var nodes = graph.CurrentGeneration.ToDictionary(node => node.Value);
+        nodes[3].Parents.Select(node => node.Value).ShouldBe([1, 4], ignoreOrder: true);
+        nodes[5].Ancestors().Select(node => node.Value).ShouldBe([1, 2, 3, 4], ignoreOrder: true);
+        nodes[3].Layer.ShouldBe(2);
+        nodes[5].Layer.ShouldBe(3);
+        nodes[6].Layer.ShouldBe(4);
+
+        graph.SetAsNewGeneration([5, 3]);
+        graph.AverageDescendantRanksOfPreviousGeneration().ShouldBe([0.5, 0.5]);
+    }
+
+    [Fact]
+    public void AGenealogyGraph_SkipsCyclesAndLinksIntoStartingSurvivors()
+    {
+        var graph = new GenealogyGraph<int>(EqualityComparer<int>.Default);
+        graph.SetAsNewGeneration([1, 4]);
+        graph.AddConnection([1], 2);
+        graph.AddConnection([2], 3);
+
+        // 2 is already an ancestor of 3, and 1 is a survivor the generation started with.
+        graph.AddConnection([3], 2);
+        graph.AddConnection([4], 1);
+
+        var generation = graph.CurrentGeneration.ToDictionary(node => node.Value);
+        generation[2].Parents.Select(node => node.Value).ShouldBe([1]);
+        generation[1].Parents.ShouldBeEmpty();
+        generation[3].Descendants().ShouldBeEmpty();
+    }
+
+    [Fact]
     public void AGenealogyGraph_ClosesOneGenerationPerSurvivingPopulation()
     {
         var graph = new GenealogyGraph<int>(EqualityComparer<int>.Default);

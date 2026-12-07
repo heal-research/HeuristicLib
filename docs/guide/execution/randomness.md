@@ -13,27 +13,32 @@ Floating-point results can still differ in their last digits between processors,
 
 ## Draw values
 
-Methods such as `NextInt()` and `NextDouble()` advance the generator. Changing the order or number of calls changes every value that follows.
+Methods such as `NextDouble()` and `NextInt(10)` advance the generator. Changing the order or number of calls changes every value that follows.
+
+The generator offers two basic draws: `NextDouble()` for a value in `[0, 1)` and `NextUInt64()` for 64 random bits. Ranged values, other value types, arrays and span fills are extension methods built on `NextDouble()`. Their array and span forms draw exactly like repeated single calls.
 
 Use the provided sampling helpers instead of implementing common distributions yourself:
 
-```csharp
-double unitValue = random.NextDouble();
-double boundedValue = random.NextDouble(-5.0, 5.0);
-double normalValue = random.NextNormal(mu: 0.0, sigma: 1.0);
-RealVector candidate = random.NextRealVectorUniform(searchSpace);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RandomnessDocumentationSpecs.cs#randomness-draw-values{csharp}
 
 With `RandomNumberGenerator.Create(seed: 123)` and a four dimensional Rastrigin search space, those four calls produce:
 
 ```
-unitValue     0.9054
-boundedValue  -4.4638
-normalValue   -0.5766
-candidate     [0.812, -3.516, -0.212, -3.938]
+unitValue     0.2107
+boundedValue  1.7587
+normalValue   -0.3852
+candidate     [-2.896, -3.298, 1.059, -4.884]
 ```
 
 Creators such as `UniformDistributedCreator` and `RandomPermutationCreator` use the same random source when an algorithm creates candidates.
+
+## Choose an engine
+
+An engine produces the raw 64-bit draws, and the generator derives every value from them the same way. `RandomNumberGenerator.Create(seed)` uses the PCG64-DXSM engine. Pass `RandomProfile.Philox` or `RandomProfile.System` as a second argument to select a different engine.
+
+`RandomProfile.System` fills eight bytes with `System.Random.NextBytes` for each raw draw. HeuristicLib uses the top 53 bits for `NextDouble()`, so its seeded doubles differ from those returned by `System.Random.NextDouble()`. The engine passes the low 32 bits of the seed to `System.Random`, which treats a seed and its negation alike. Different seeds or fork keys can therefore produce the same stream.
+
+Record the profile alongside the seed and HeuristicLib version. To replay a System-profile run from a version that called `System.Random.NextDouble()` directly, use the original package version.
 
 ## Fork independent streams
 
@@ -46,21 +51,15 @@ var candidateRandom = trialRandom.Fork(candidateIndex);
 
 The same parent and fork key always produce the same child stream:
 
-```csharp
-var root = RandomNumberGenerator.Create(seed: 123);
-
-Console.WriteLine($"root.Fork(0) first draw: {root.Fork(0).NextDouble():F4}");
-Console.WriteLine($"root.Fork(1) first draw: {root.Fork(1).NextDouble():F4}");
-Console.WriteLine($"root.Fork(0) again:      {root.Fork(0).NextDouble():F4}");
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RandomnessDocumentationSpecs.cs#randomness-fork{csharp}
 
 ```
-root.Fork(0) first draw: 0.8665
-root.Fork(1) first draw: 0.6622
-root.Fork(0) again:      0.8665
+root.Fork(0) first draw: 0.7379
+root.Fork(1) first draw: 0.3664
+root.Fork(0) again:      0.7379
 ```
 
-Different keys give unrelated streams, and the same key gives the same stream every time. Note that the third line repeats the first even though a fork happened in between: forking does not advance the parent, so the order in which you fork does not matter.
+With the default and Philox profiles, different keys give unrelated streams, and with every profile the same key gives the same stream every time. Note that the third line repeats the first even though a fork happened in between: forking does not advance the parent, so the order in which you fork does not matter.
 
 Use stable keys such as a trial index, iteration number, operator index or candidate index.
 

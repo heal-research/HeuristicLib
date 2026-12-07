@@ -2,6 +2,15 @@ using HEAL.HeuristicLib.Problems.TravelingSalesman;
 
 namespace HEAL.HeuristicLib.Problems.Dynamic;
 
+/// <summary>
+/// Solves a traveling salesman problem on up to <see cref="MaximumCities"/> cities exactly by dynamic programming over
+/// subsets of cities, in O(2^n n^2) time and O(2^n n) memory.
+/// </summary>
+/// <remarks>
+/// The dynamic program of Held and Karp (1962), A Dynamic Programming Approach to Sequencing Problems, Journal of the
+/// Society for Industrial and Applied Mathematics 10(1), and Bellman (1962), Dynamic Programming Treatment of the
+/// Travelling Salesman Problem, Journal of the ACM 9(1).
+/// </remarks>
 public sealed class HeldKarpTravelingSalesmanExactSolver(int maximumCities = 18) : ITravelingSalesmanExactSolver
 {
     public int MaximumCities { get; } = maximumCities;

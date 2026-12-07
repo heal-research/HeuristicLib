@@ -336,7 +336,7 @@ public sealed class IntegerVectorTests
             doubles = new Queue<double>(nextDoubles);
         }
 
-        public int NextInt() => throw new NotSupportedException();
+        public ulong NextUInt64() => throw new NotSupportedException();
 
         public IRandomNumberGenerator Fork(ulong forkKey) => throw new NotSupportedException();
 

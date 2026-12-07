@@ -32,7 +32,7 @@ Each algorithm reads its defaults from a public class, such as `GeneticAlgorithm
 
 | Setting              | Default            |
 | -------------------- | ------------------ |
-| `PopulationSize`     | 100                |
+| `PopulationSize`     | 15                 |
 | `NumberOfChildren`   | 100                |
 | `Strategy`           | `Plus`             |
 | `MaximumGenerations` | 1000               |

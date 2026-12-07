@@ -53,7 +53,7 @@ internal sealed record ProbeAlgorithm(
 
                 if (yieldState)
                 {
-                    var candidate = useRandomValue ? random.NextInt() : value;
+                    var candidate = useRandomValue ? random.NextInt(int.MaxValue) : value;
                     probe?.RecordCandidate(candidate);
                     yield return ExperimentTestSupport.CreateState(candidate);
                     if (holdAfterYieldMilliseconds > 0)

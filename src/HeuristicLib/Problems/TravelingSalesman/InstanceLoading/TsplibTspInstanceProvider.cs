@@ -1,5 +1,12 @@
 namespace HEAL.HeuristicLib.Problems.TravelingSalesman;
 
+/// <summary>
+/// Loads traveling salesman instances, and optionally their tours, from TSPLIB files.
+/// </summary>
+/// <remarks>
+/// The library and its file format are described by Reinelt (1991), TSPLIB: A Traveling Salesman Problem Library, ORSA
+/// Journal on Computing 3(4), and specified in Reinelt (1995), TSPLIB 95, Universität Heidelberg.
+/// </remarks>
 public static class TsplibTspInstanceProvider
 {
     public const string FileExtension = "tsp";

@@ -24,7 +24,7 @@ public sealed class HomeDocumentationSpecs
         var generations = new JsonArray();
         var best = new List<double>();
         await foreach (var state in algorithm.RunStreaming(
-                           problem, RandomNumberGenerator.Create(seed: 1), ct: TestContext.Current.CancellationToken))
+                           problem, RandomNumberGenerator.Create(seed: 3), ct: TestContext.Current.CancellationToken))
         {
             var candidates = state.Population.EvaluatedCandidates;
             generations.Add(FigureData.Numbers(candidates.SelectMany(candidate => new[]

@@ -47,7 +47,7 @@ public sealed class ZeroLengthMutatorTests
 
     private sealed class ThrowingRandomNumberGenerator : IRandomNumberGenerator
     {
-        public int NextInt() => throw new InvalidOperationException();
+        public ulong NextUInt64() => throw new InvalidOperationException();
 
         public IRandomNumberGenerator Fork(ulong forkKey) => this;
 

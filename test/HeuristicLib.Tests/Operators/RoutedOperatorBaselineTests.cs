@@ -15,20 +15,21 @@ namespace HEAL.HeuristicLib.Tests.Operators;
 
 public sealed class RoutedOperatorBaselineTests
 {
-    // Captured against 7a8ab072 before the routing migration: results, next RNG draw and child-batch order.
+    // Results, next RNG draw and child-batch order, recaptured with the PCG64-DXSM default engine after the routing
+    // migration preserved them.
     [Theory]
-    [InlineData("creation7", "487,1161,744,564,344,1046,523,248,460,280,606,1173;next=704064227;calls=100:0,1,2/200:0,1,2,3,4,5,6,7,8")]
-    [InlineData("crossover7", "487,1162,745,566,346,1049,526,251,463,283,609,1176;next=704064227;calls=100:0,2,4/200:1,3,5,6,7,8,9,10,11")]
-    [InlineData("mutation7", "487,1162,745,566,346,1049,526,251,463,283,609,1176;next=704064227;calls=100:0,2,4/200:1,3,5,6,7,8,9,10,11")]
-    [InlineData("refinement7", "487,1162,745,566,346,1049,526,251,463,283,609,1176;next=704064227;calls=100:0,2,4/200:1,3,5,6,7,8,9,10,11")]
-    [InlineData("selection7", "838,346,922,752,783,939,987,382,501,802,375,223;next=1238026765;calls=100:0,1,2,3,4,5,6,7,8,9,10,11")]
-    [InlineData("replacement7", "838,346,922,752,783,939,987,382,501,802,375,223;next=1238026765;calls=100:0,1,2,3,4,5,6,7,8,9,10,11")]
-    [InlineData("creation42", "880,820,1046,527,248,455,221,486,600,644,278,244;next=1785605914;calls=100:0,1,2/200:0,1,2,3,4,5,6,7,8")]
-    [InlineData("crossover42", "880,821,1047,528,251,457,225,489,603,647,281,247;next=1785605914;calls=100:0,4,6/200:1,2,3,5,7,8,9,10,11")]
-    [InlineData("mutation42", "880,821,1047,528,251,457,225,489,603,647,281,247;next=1785605914;calls=100:0,4,6/200:1,2,3,5,7,8,9,10,11")]
-    [InlineData("refinement42", "880,821,1047,528,251,457,225,489,603,647,281,247;next=1785605914;calls=100:0,4,6/200:1,2,3,5,7,8,9,10,11")]
-    [InlineData("selection42", "987,503,202,478,683,760,760,875,916,535,749,610;next=1982420427;calls=100:0,1,2,3,4,5,6,7,8,9,10,11")]
-    [InlineData("replacement42", "987,503,202,478,683,760,760,875,916,535,749,610;next=1982420427;calls=100:0,1,2,3,4,5,6,7,8,9,10,11")]
+    [InlineData("creation7", "1097,302,644,1003,843,668,779,247,999,944,411,845;next=1041415731;calls=100:0,1,2,3/200:0,1,2,3,4,5,6,7")]
+    [InlineData("crossover7", "1097,303,645,1004,844,669,780,248,1000,952,419,853;next=1041415731;calls=100:1,9,10,11/200:0,2,3,4,5,6,7,8")]
+    [InlineData("mutation7", "1097,303,645,1004,844,669,780,248,1000,952,419,853;next=1041415731;calls=100:1,9,10,11/200:0,2,3,4,5,6,7,8")]
+    [InlineData("refinement7", "1097,303,645,1004,844,669,780,248,1000,952,419,853;next=1041415731;calls=100:1,9,10,11/200:0,2,3,4,5,6,7,8")]
+    [InlineData("selection7", "260,1179,1009,1076,753,562,573,585,241,401,428,413;next=1811066558;calls=200:0,1,2,3,4,5,6,7,8,9,10,11")]
+    [InlineData("replacement7", "260,1179,1009,1076,753,562,573,585,241,401,428,413;next=1811066558;calls=200:0,1,2,3,4,5,6,7,8,9,10,11")]
+    [InlineData("creation42", "912,973,982,834,781,1098,1093,901,441,302,631,454;next=663132714;calls=100:0,1,2,3/200:0,1,2,3,4,5,6,7")]
+    [InlineData("crossover42", "912,973,982,837,782,1099,1094,907,443,309,638,458;next=663132714;calls=100:3,7,9,10/200:0,1,2,4,5,6,8,11")]
+    [InlineData("mutation42", "912,973,982,837,782,1099,1094,907,443,309,638,458;next=663132714;calls=100:3,7,9,10/200:0,1,2,4,5,6,8,11")]
+    [InlineData("refinement42", "912,973,982,837,782,1099,1094,907,443,309,638,458;next=663132714;calls=100:3,7,9,10/200:0,1,2,4,5,6,8,11")]
+    [InlineData("selection42", "1024,454,372,996,675,593,396,457,363,378,578,945;next=1719258407;calls=200:0,1,2,3,4,5,6,7,8,9,10,11")]
+    [InlineData("replacement42", "1024,454,372,996,675,593,396,457,363,378,578,945;next=1719258407;calls=200:0,1,2,3,4,5,6,7,8,9,10,11")]
     public void RoutedOperations_PreserveSeededBehavior(string scenario, string baseline) =>
         Snapshots[scenario].ShouldBe(baseline);
 
@@ -47,7 +48,7 @@ public sealed class RoutedOperatorBaselineTests
             var log = new List<string>();
             var random = RandomNumberGenerator.Create(seed);
             void Save(string role, IEnumerable<int> values) => snapshots.Add(role + seed,
-                string.Join(",", values) + ";next=" + random.NextInt() + ";calls=" + string.Join("/", log));
+                string.Join(",", values) + ";next=" + random.NextInt(int.MaxValue) + ";calls=" + string.Join("/", log));
             Save("creation", scope.Resolve(ChoosePerItem.Create([new Creator(100, log.Add), new Creator(200, log.Add)], [1.0, 3.0]))
                 .Create(12, random));
             random = RandomNumberGenerator.Create(seed);
@@ -78,7 +79,7 @@ public sealed class RoutedOperatorBaselineTests
     {
         var batch = values.ToArray();
         log(offset + ":" + string.Join(",", batch));
-        return batch.Select(x => x + offset + (random.NextInt() % 1000)).ToArray();
+        return batch.Select(x => x + offset + random.NextInt(1000)).ToArray();
     }
 
     private sealed class Space : ISearchSpace<int> { public bool Contains(int candidate) => true; }

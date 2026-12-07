@@ -240,7 +240,7 @@ public class AdaptableMutationStrengthTests
 
         public double NextDouble() => values.Count > 0 ? values.Dequeue() : fallbackDraws++ % 2 == 0 ? HalfDown : 0.5;
 
-        public int NextInt() => 0;
+        public ulong NextUInt64() => 0;
 
         public IRandomNumberGenerator Fork(ulong forkKey) => this;
     }

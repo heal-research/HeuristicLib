@@ -39,6 +39,26 @@ public record EvolutionStrategy<TCandidate>
     public EvolutionStrategyType Strategy { get; init; } = EvolutionStrategyDefaults.Strategy;
     public required IOperator<Creation, TCandidate> Creator { get; init; }
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
+
+    /// <summary>
+    /// Gets the scale the strategy adapts after each generation by the 1/5th success rule, or <see langword="null"/>
+    /// to adapt none. Link it to the mutator's mutation strength to control the step size.
+    /// </summary>
+    /// <remarks>
+    /// The rule was proposed by Rechenberg (1973), Evolutionsstrategie: Optimierung technischer Systeme nach Prinzipien
+    /// der biologischen Evolution, Frommann-Holzboog, and is described by Beyer and Schwefel (2002), Evolution
+    /// Strategies – A Comprehensive Introduction, Natural Computing 1(1), Section 4.1.2: the scale grows when
+    /// more than one fifth of the mutations succeed, shrinks when fewer do and stays when exactly one fifth do. A child
+    /// succeeds when it dominates the parent it was produced from, or the first parent of its pair when
+    /// <see cref="Crossover"/> is set. The success rate is taken over the children of one generation, and the scale is
+    /// multiplied or divided by 1.5.
+    /// <para>
+    /// This differs from the source in three ways. The source describes the rule for the (1 + 1)-ES and notes that other
+    /// strategies have different optimal success rates. It estimates the success rate over a number of generations G,
+    /// such as the search space dimension, rather than over one. For G equal to the dimension, it cites Schwefel's
+    /// recommended update factor 0.85 ≤ a &lt; 1, a gentler change than the factor 1/1.5 ≈ 0.67 used here.
+    /// </para>
+    /// </remarks>
     public ScaleAdaptation? MutationStrengthAdaptation { get; init; }
     public IOperator<Crossover, TCandidate>? Crossover { get; init; }
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = EvolutionStrategyDefaults.Evaluator<TCandidate>();

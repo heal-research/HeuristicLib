@@ -10,7 +10,7 @@ public sealed class DoubleDistributionTests
         var distribution = new UniformDoubleDistribution(-2.0, 2.0);
 
         distribution.Sample(new SequenceRandomNumberGenerator(0.75)).ShouldBe(1.0);
-        UniformDoubleDistribution.Sample(new SequenceRandomNumberGenerator(0.25), 10.0, 14.0).ShouldBe(11.0);
+        new UniformDoubleDistribution(10.0, 14.0).Sample(new SequenceRandomNumberGenerator(0.25)).ShouldBe(11.0);
     }
 
     [Fact]
@@ -24,16 +24,16 @@ public sealed class DoubleDistributionTests
     [Fact]
     public void UniformDoubleDistribution_PropagatesNaNBounds()
     {
-        UniformDoubleDistribution.Sample(new SequenceRandomNumberGenerator(0.5), minimum: double.NaN, maximum: 1.0).ShouldBe(double.NaN);
-        UniformDoubleDistribution.Sample(new SequenceRandomNumberGenerator(0.5), minimum: 0.0, maximum: double.NaN).ShouldBe(double.NaN);
+        new UniformDoubleDistribution(double.NaN, 1.0).Sample(new SequenceRandomNumberGenerator(0.5)).ShouldBe(double.NaN);
+        new UniformDoubleDistribution(0.0, double.NaN).Sample(new SequenceRandomNumberGenerator(0.5)).ShouldBe(double.NaN);
     }
 
     [Fact]
     public void NormalDoubleDistribution_NegativeStandardDeviationMirrorsAroundTheMean()
     {
         const double mean = 3.0;
-        var positive = NormalDoubleDistribution.Sample(new SequenceRandomNumberGenerator(0.75, 0.5), mean, standardDeviation: 1.0);
-        var negative = NormalDoubleDistribution.Sample(new SequenceRandomNumberGenerator(0.75, 0.5), mean, standardDeviation: -1.0);
+        var positive = new NormalDoubleDistribution(mean, 1.0).Sample(new SequenceRandomNumberGenerator(0.75, 0.5));
+        var negative = new NormalDoubleDistribution(mean, -1.0).Sample(new SequenceRandomNumberGenerator(0.75, 0.5));
 
         positive.ShouldBeGreaterThan(mean);
         negative.ShouldBeLessThan(mean);

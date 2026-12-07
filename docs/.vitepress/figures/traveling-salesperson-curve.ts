@@ -26,7 +26,9 @@ export default {
         series: "best",
         dx: 70,
         dy: 16,
-        lines: [`best = median from generation ${data.x[mergeIndex]}, 3.0 % above the optimum`],
+        lines: [
+            `best = median from generation ${data.x[mergeIndex]}, ${data.series.best[mergeIndex].toFixed(1)} % above the optimum`,
+        ],
     },
     tableEvery: 50,
 };
