@@ -65,6 +65,20 @@ public class ChildSearchSpaceTests
             ignoreOrder: true);
     }
 
+    // One mutator instance under two owners that derive different search spaces is checked against each of them,
+    // whichever is reached first.
+    [Theory]
+    [InlineData(4, nameof(Splitting.Second))]
+    [InlineData(5, nameof(Splitting.First))]
+    public void Validation_ChecksASharedChildAgainstEverySearchSpaceItIsReachedUnder(int keptLength, string failingSlot)
+    {
+        var shared = new KeepsLength(keptLength);
+
+        var report = SearchConfigurationValidation.Validate(new Splitting(shared, shared), new RunSpace());
+
+        report.Diagnostics.ShouldHaveSingleItem().Path.ShouldBe($"{nameof(Splitting)}.{failingSlot}");
+    }
+
     private sealed class RunSpace : ISearchSpace<int>
     {
         public bool Contains(int candidate) => true;
@@ -79,6 +93,35 @@ public class ChildSearchSpaceTests
         }
 
         public override BoolVector MutateCandidate(BoolVector parent, IRandomNumberGenerator random) => BoolVector.Create([.. parent, true]);
+    }
+
+    // Keeps the length of vectors of one length only.
+    private sealed record KeepsLength(int Length) : SingleCandidateMutator<BoolVector>, IOperatorContract<BoolVector>
+    {
+        public bool? Ensures(ICandidateInvariant<BoolVector> invariant)
+        {
+            return invariant is BoolVectorLength length ? length.Length == Length : null;
+        }
+
+        public override BoolVector MutateCandidate(BoolVector parent, IRandomNumberGenerator random) => parent;
+    }
+
+    // Runs its first child over vectors of length 4 and its second over vectors of length 5.
+    private sealed record Splitting(IConfigurationNode First, IConfigurationNode Second) : IConfigurationNode
+    {
+        public static Parameter<Splitting, IConfigurationNode> FirstParameter { get; } =
+            new(nameof(First), static splitting => splitting.First, static (splitting, value) => splitting with { First = value })
+            {
+                ChildSearchSpace = static (_, _) => TypedSearchSpace.Of(new BoolVectorSearchSpace(Length: 4))
+            };
+
+        public static Parameter<Splitting, IConfigurationNode> SecondParameter { get; } =
+            new(nameof(Second), static splitting => splitting.Second, static (splitting, value) => splitting with { Second = value })
+            {
+                ChildSearchSpace = static (_, _) => TypedSearchSpace.Of(new BoolVectorSearchSpace(Length: 5))
+            };
+
+        public IReadOnlyList<IParameter> GetParameters() => [FirstParameter, SecondParameter];
     }
 
     private sealed record DerivingMutator(IOperator<Mutation, BoolVector> Child) : SingleCandidateMutator<BoolVector>, IOperatorContract<BoolVector>

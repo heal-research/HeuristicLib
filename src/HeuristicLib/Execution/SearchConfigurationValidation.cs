@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.SearchSpaces;
@@ -76,7 +77,7 @@ public static class SearchConfigurationValidation
     public static ValidationReport Validate<TCandidate>(IConfigurationNode configuration, ISearchSpace<TCandidate> searchSpace)
     {
         var diagnostics = ImmutableArray.CreateBuilder<ValidationDiagnostic>();
-        Walk(configuration, configuration.GetType().Name, TypedSearchSpace.Of(searchSpace), new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance), diagnostics);
+        Walk(configuration, configuration.GetType().Name, TypedSearchSpace.Of(searchSpace), new HashSet<(IConfigurationNode, ISearchSpace)>(VisitComparer.Instance), diagnostics);
         return new ValidationReport(diagnostics.ToImmutable());
     }
 
@@ -91,7 +92,7 @@ public static class SearchConfigurationValidation
         var rootPath = configuration.GetType().Name;
 
         ReportMismatch(configuration, rootPath, execution, diagnostics);
-        Walk(configuration, rootPath, TypedSearchSpace.Of(searchSpace), new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance), diagnostics);
+        Walk(configuration, rootPath, TypedSearchSpace.Of(searchSpace), new HashSet<(IConfigurationNode, ISearchSpace)>(VisitComparer.Instance), diagnostics);
         return new ValidationReport(diagnostics.ToImmutable());
     }
 
@@ -153,18 +154,23 @@ public static class SearchConfigurationValidation
     /// diagnostic that names the operator a user has to change. Invariants reported against a derived search space
     /// belong to that space and suppress nothing above it. A <see langword="null"/> search space is one a parameter
     /// could not derive; nothing below it is checked.
+    /// <para>
+    /// A node shared by several owners is checked once per search space it is reached under, because derived search
+    /// spaces can differ between its owners. Marking a visit on entry also ends cycles, which revisit a node under the
+    /// same search space.
+    /// </para>
     /// </remarks>
-    private static HashSet<string> Walk(IConfigurationNode node, string path, TypedSearchSpace? searchSpace, HashSet<IConfigurationNode> visited, ImmutableArray<ValidationDiagnostic>.Builder diagnostics)
+    private static HashSet<string> Walk(IConfigurationNode node, string path, TypedSearchSpace? searchSpace, HashSet<(IConfigurationNode, ISearchSpace)> visited, ImmutableArray<ValidationDiagnostic>.Builder diagnostics)
     {
         var reported = new HashSet<string>(StringComparer.Ordinal);
-        if (!visited.Add(node))
+        if (searchSpace is null || !visited.Add((node, searchSpace.SearchSpace)))
         {
             return reported;
         }
 
         foreach (var (child, childPath, parameter) in Children(node, path))
         {
-            var childSearchSpace = searchSpace is null ? null : parameter.ChildSearchSpace(node, searchSpace);
+            var childSearchSpace = parameter.ChildSearchSpace(node, searchSpace);
             var childReported = Walk(child, childPath, childSearchSpace, visited, diagnostics);
             if (ReferenceEquals(childSearchSpace, searchSpace))
             {
@@ -172,7 +178,7 @@ public static class SearchConfigurationValidation
             }
         }
 
-        if (node is not IOperator candidateOperator || searchSpace is null)
+        if (node is not IOperator candidateOperator)
         {
             return reported;
         }
@@ -232,6 +238,23 @@ public static class SearchConfigurationValidation
         foreach (var parameter in node.GetParameters())
             parameter.Rewrite(node, new ChildCollector(found, path, parameter));
         return found;
+    }
+
+    // A node by reference, because equal configurations may sit at different places, and a search space by value,
+    // because a derivation creates a new but equal search space for every owner it is asked for.
+    private sealed class VisitComparer : IEqualityComparer<(IConfigurationNode Node, ISearchSpace SearchSpace)>
+    {
+        public static VisitComparer Instance { get; } = new();
+
+        public bool Equals((IConfigurationNode Node, ISearchSpace SearchSpace) x, (IConfigurationNode Node, ISearchSpace SearchSpace) y)
+        {
+            return ReferenceEquals(x.Node, y.Node) && Equals(x.SearchSpace, y.SearchSpace);
+        }
+
+        public int GetHashCode((IConfigurationNode Node, ISearchSpace SearchSpace) visit)
+        {
+            return HashCode.Combine(RuntimeHelpers.GetHashCode(visit.Node), visit.SearchSpace);
+        }
     }
 
     // Visits each slot of one parameter and leaves it as it is, so the walk reuses what a substitution sees.
