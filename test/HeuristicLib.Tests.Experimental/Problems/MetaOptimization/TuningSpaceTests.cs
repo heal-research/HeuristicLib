@@ -195,6 +195,16 @@ public class TuningSpaceTests
         Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("Mutator", TuningValues.OneOf("gaussian"))).Message.ShouldContain("Mutator");
     }
 
+    // A descriptor of the same name is still another parameter, as it is for a composed path.
+    [Fact]
+    public void Tune_RejectsADescriptorThePrototypeDoesNotDeclare()
+    {
+        var undeclared = new Parameter<GeneticAlgorithm<RealVector>, int>("PopulationSize", static algorithm => algorithm.PopulationSize, static (algorithm, value) => algorithm with { PopulationSize = value });
+
+        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune(undeclared, TuningValues.Between(1, 100))).Message.ShouldContain("does not declare the PopulationSize descriptor");
+        TuningSpace.For(Ga()).Tune(GeneticAlgorithm<RealVector>.PopulationSizeParameter, TuningValues.Between(1, 100)).Paths.ShouldBe(["PopulationSize"]);
+    }
+
     [Fact]
     public void TuningValues_RejectBoundsThatHoldNoValue()
     {

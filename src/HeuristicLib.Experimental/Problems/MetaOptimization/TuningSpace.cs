@@ -113,19 +113,26 @@ public static class TuningSpace
         where TAlgorithm : class, IConfigurationNode => new(prototype);
 
     /// <summary>Tunes the parameter over the values. The descriptor may be declared on an ancestor type of the prototype.</summary>
+    /// <exception cref="ArgumentException">The prototype does not declare the descriptor.</exception>
     public static TuningSpace<TAlgorithm> Tune<TAlgorithm, TOwner, TValue>(
         this TuningSpace<TAlgorithm> space, IParameter<TOwner, TValue> parameter, TuningValues<TValue> values)
         where TAlgorithm : class, TOwner
-        where TOwner : class, IConfigurationNode =>
-        space.Add(parameter.Name, new DescriptorSetter<TAlgorithm, TOwner, TValue>(parameter), values);
+        where TOwner : class, IConfigurationNode
+    {
+        RequireDeclared(space.Prototype, parameter);
+        return space.Add(parameter.Name, new DescriptorSetter<TAlgorithm, TOwner, TValue>(parameter), values);
+    }
 
     /// <inheritdoc cref="Tune{TAlgorithm, TOwner, TValue}(TuningSpace{TAlgorithm}, IParameter{TOwner, TValue}, TuningValues{TValue})"/>
     public static TuningSpace<TAlgorithm> Tune<TAlgorithm, TOwner, TValue>(
         this TuningSpace<TAlgorithm> space, IParameter<TOwner, TValue?> parameter, TuningValues<TValue> values)
         where TAlgorithm : class, TOwner
         where TOwner : class, IConfigurationNode
-        where TValue : struct =>
-        space.Add(parameter.Name, new DescriptorSetter<TAlgorithm, TOwner, TValue?>(parameter), values);
+        where TValue : struct
+    {
+        RequireDeclared(space.Prototype, parameter);
+        return space.Add(parameter.Name, new DescriptorSetter<TAlgorithm, TOwner, TValue?>(parameter), values);
+    }
 
     /// <summary>Tunes the parameter a composed path names over the values, such as a setting of a child configuration.</summary>
     /// <exception cref="ArgumentException">The path does not resolve against the prototype.</exception>
@@ -148,6 +155,13 @@ public static class TuningSpace
     {
         space.Prototype.GetParameterValue(path);
         return space.Add(path.Text, new PathSetter<TAlgorithm, TOwner, TValue?>(path), values);
+    }
+
+    // A descriptor matches by identity, as a composed path does, so that Paths names a parameter the prototype resolves.
+    private static void RequireDeclared(IConfigurationNode prototype, IParameter parameter)
+    {
+        if (!prototype.GetParameters().Any(declared => ReferenceEquals(declared, parameter)))
+            throw new ArgumentException($"{prototype.GetType().Name} does not declare the {parameter.Name} descriptor, so it cannot be tuned on this prototype.", nameof(parameter));
     }
 }
 
