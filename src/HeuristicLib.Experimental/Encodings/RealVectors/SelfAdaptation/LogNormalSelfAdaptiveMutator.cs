@@ -36,47 +36,52 @@ public sealed record LogNormalSelfAdaptiveMutator : Mutator<SelfAdaptiveVector, 
         return new Executor(scope.SearchSpace);
     }
 
+    /// <summary>
+    /// Determines whether <paramref name="candidate"/> has one step size, or one per position of its object parameters,
+    /// as <see cref="Mutate"/> requires.
+    /// </summary>
+    public static bool HasValidStepSizeCount(SelfAdaptiveVector candidate)
+    {
+        var (objectParameters, stepSizes) = candidate;
+        return stepSizes.Count == 1 || stepSizes.Count == objectParameters.Count;
+    }
+
     /// <exception cref="ArgumentException">
-    /// <paramref name="candidate"/> has neither one step size nor one per position of its object parameters.
+    /// <paramref name="candidate"/> has neither one step size nor one per position of its object parameters; see
+    /// <see cref="HasValidStepSizeCount"/>.
     /// </exception>
     public static SelfAdaptiveVector Mutate(SelfAdaptiveVector candidate, IRandomNumberGenerator random, SelfAdaptiveVectorSpace searchSpace)
     {
-        var (objectParameters, stepSizes) = candidate;
-        if (stepSizes.Count != 1 && stepSizes.Count != objectParameters.Count)
+        if (!HasValidStepSizeCount(candidate))
         {
             throw new ArgumentException("A self-adaptive candidate needs one step size, or one per position of its object parameters.", nameof(candidate));
         }
 
+        var (objectParameters, stepSizes) = candidate;
         var length = objectParameters.Count;
         if (length == 0)
         {
             return candidate;
         }
 
-        var mutatedStepSizes = stepSizes.ToArray();
+        // The draws are taken in order: the global one, one per step size, then one per position.
         var global = random.NextNormal();
-        if (mutatedStepSizes.Length == 1)
+        double[] mutatedStepSizes;
+        if (stepSizes.Count == 1)
         {
-            mutatedStepSizes[0] *= Math.Exp(global / Math.Sqrt(length));
+            mutatedStepSizes = [stepSizes[0] * Math.Exp(global / Math.Sqrt(length))];
         }
         else
         {
             var globalRate = 1 / Math.Sqrt(2.0 * length);
             var localRate = 1 / Math.Sqrt(2 * Math.Sqrt(length));
-            for (var i = 0; i < mutatedStepSizes.Length; i++)
-            {
-                mutatedStepSizes[i] *= Math.Exp(globalRate * global + localRate * random.NextNormal());
-            }
+            mutatedStepSizes = [.. stepSizes.Select(stepSize => stepSize * Math.Exp((globalRate * global) + (localRate * random.NextNormal())))];
         }
 
         var stepSizeSpace = searchSpace.StrategyParameterSpace;
         var clampedStepSizes = RealVector.Clamp(RealVector.FromOwnedArray(mutatedStepSizes), stepSizeSpace.Minimum, stepSizeSpace.Maximum);
 
-        var mutatedObjectParameters = objectParameters.ToArray();
-        for (var i = 0; i < mutatedObjectParameters.Length; i++)
-        {
-            mutatedObjectParameters[i] += random.NextNormal(sigma: clampedStepSizes[clampedStepSizes.Count == 1 ? 0 : i]);
-        }
+        double[] mutatedObjectParameters = [.. objectParameters.Select((value, position) => value + random.NextNormal(sigma: clampedStepSizes[clampedStepSizes.Count == 1 ? 0 : position]))];
 
         var objectParameterSpace = searchSpace.ObjectParameterSpace;
         return new SelfAdaptiveVector(RealVector.Clamp(RealVector.FromOwnedArray(mutatedObjectParameters), objectParameterSpace.Minimum, objectParameterSpace.Maximum), clampedStepSizes);

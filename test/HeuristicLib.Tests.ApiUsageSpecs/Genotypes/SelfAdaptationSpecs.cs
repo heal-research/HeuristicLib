@@ -103,7 +103,7 @@ public sealed class SelfAdaptationSpecs
         var diagnostic = algorithm.Validate(problem).Diagnostics.ShouldHaveSingleItem();
 
         diagnostic.Path.ShouldContain($".{nameof(algorithm.Algorithm)}.");
-        diagnostic.Message.ShouldContain($"{nameof(SelfAdaptive<,>.StrategyParameters)}.Bounds");
+        diagnostic.Message.ShouldContain($"{nameof(ConstantVectorCreator)} does not ensure Bounds([1E-12]");
     }
 
     // Step sizes for the real-valued component of a mixed problem, with no candidate, search space or component types

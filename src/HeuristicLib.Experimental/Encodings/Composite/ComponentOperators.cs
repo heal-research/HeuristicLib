@@ -16,29 +16,27 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 /// <remarks>
 /// The component mutator binds to the
 /// <see cref="ComponentProblem{TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace}"/> of the run's problem, so
-/// it sees the component's search space. Mutate several components with <see cref="PipelineMutator{TCandidate}"/>
-/// over component mutators, or one component per candidate with <see cref="ChoosePerItem{TOperation, TCandidate}"/>.
+/// it sees the component's search space, and validation checks it against that search space. Mutate several components
+/// with <see cref="PipelineMutator{TCandidate}"/> over component mutators, or one component per candidate with
+/// <see cref="ChoosePerItem{TOperation, TCandidate}"/>.
 /// </remarks>
 public sealed record ComponentMutator<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
     ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component,
     IOperator<Mutation, TComponent> Mutator)
-    : Mutator<TCompositeCandidate, TCompositeSearchSpace>, IOperatorContract<TCompositeCandidate>
+    : Mutator<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     where TComponentSearchSpace : class, ISearchSpace<TComponent>
 {
     public static Parameter<ComponentMutator<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, IOperator<Mutation, TComponent>> MutatorParameter { get; } =
         new(nameof(Mutator), static mutator => mutator.Mutator, static (mutator, value) => mutator with { Mutator = value })
         {
-            ChildExecution = ComponentOperation.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>
+            ChildExecution = ComponentOperation.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>,
+            ChildSearchSpace = static (mutator, searchSpace) => ComponentOperation.ChildSearchSpace(mutator.Component, searchSpace)
         };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [MutatorParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
-    public bool? Ensures(ICandidateInvariant<TCompositeCandidate> invariant) => ComponentOperation.Ensures(Component, Mutator, invariant);
-
-    public ValueArray<ICandidateInvariant<TCompositeCandidate>> Requires => ComponentOperation.Requires(Component, Mutator);
 
     protected override IMutationExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
@@ -61,11 +59,14 @@ public sealed record ComponentMutator<TCompositeCandidate, TCompositeSearchSpace
 /// Crosses one component of composite parents with a crossover of that component and takes every other component
 /// from the first parent.
 /// </summary>
-/// <remarks>Cross several components with <see cref="ComponentwiseCrossover{TCompositeCandidate, TCompositeSearchSpace}"/> over component crossovers.</remarks>
+/// <remarks>
+/// Validation checks the component crossover against the component's search space. Cross several components with
+/// <see cref="ComponentwiseCrossover{TCompositeCandidate, TCompositeSearchSpace}"/> over component crossovers.
+/// </remarks>
 public sealed record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
     ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component,
     IOperator<Crossover, TComponent> Crossover)
-    : Crossover<TCompositeCandidate, TCompositeSearchSpace>, IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>, IOperatorContract<TCompositeCandidate>
+    : Crossover<TCompositeCandidate, TCompositeSearchSpace>, IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     where TComponentSearchSpace : class, ISearchSpace<TComponent>
 {
@@ -74,16 +75,13 @@ public sealed record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpa
     public static Parameter<ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, IOperator<Crossover, TComponent>> CrossoverParameter { get; } =
         new(nameof(Crossover), static crossover => crossover.Crossover, static (crossover, value) => crossover with { Crossover = value })
         {
-            ChildExecution = ComponentOperation.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>
+            ChildExecution = ComponentOperation.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>,
+            ChildSearchSpace = static (crossover, searchSpace) => ComponentOperation.ChildSearchSpace(crossover.Component, searchSpace)
         };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [CrossoverParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
-    public bool? Ensures(ICandidateInvariant<TCompositeCandidate> invariant) => ComponentOperation.Ensures(Component, Crossover, invariant);
-
-    public ValueArray<ICandidateInvariant<TCompositeCandidate>> Requires => ComponentOperation.Requires(Component, Crossover);
 
     protected override ICrossoverExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
@@ -128,7 +126,11 @@ public static class ComponentOperatorExtensions
     }
 }
 
-/// <summary>What every operator on a component shares: its child's execution, binding and invariant contract.</summary>
+/// <summary>What every operator on a component shares: its child's execution, search space and binding.</summary>
+/// <remarks>
+/// An operator on a component declares no invariant contract of its own. Validation checks the operator it lifts
+/// against the component's search space instead, which is exact for nested and virtual components alike.
+/// </remarks>
 public static class ComponentOperation
 {
     /// <summary>
@@ -154,39 +156,23 @@ public static class ComponentOperation
     }
 
     /// <summary>
-    /// Answers for an invariant of the component with the component operator's own answer, and states nothing about
-    /// any other invariant.
+    /// The search space an operator on the component runs over: the component's search space within
+    /// <paramref name="searchSpace"/>, or <see langword="null"/> when that is no search space of the composite.
     /// </summary>
-    public static bool? Ensures<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component, IOperator componentOperator, ICandidateInvariant<TCompositeCandidate> invariant)
+    public static TypedSearchSpace? ChildSearchSpace<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component, ISearchSpace searchSpace)
         where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
         where TComponentSearchSpace : class, ISearchSpace<TComponent>
     {
-        if (invariant is ComponentInvariant<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> componentInvariant && Equals(componentInvariant.Component, component))
-        {
-            return (componentOperator as IOperatorContract<TComponent>)?.Ensures(componentInvariant.Invariant);
-        }
-
-        return null;
+        return searchSpace is TCompositeSearchSpace compositeSearchSpace ? TypedSearchSpace.Of(component.SearchSpace(compositeSearchSpace)) : null;
     }
 
-    /// <summary>Throws when two of <paramref name="components"/> are the same component.</summary>
-    internal static void ThrowIfAComponentRepeats(IEnumerable<object> components, string operatorRole, string parameterName)
+    /// <summary>Throws when two of <paramref name="components"/> are the same component, as a configuration check when an executor is built.</summary>
+    internal static void ThrowIfAComponentRepeats(IEnumerable<object> components, string operatorRole)
     {
         var repeated = components.GroupBy(component => component).FirstOrDefault(group => group.Count() > 1);
         if (repeated is not null)
         {
-            throw new ArgumentException($"The component {repeated.Key} has more than one {operatorRole}.", parameterName);
+            throw new InvalidOperationException($"The component {repeated.Key} has more than one {operatorRole}.");
         }
-    }
-
-    /// <summary>States what the component operator requires of its input as requirements on the component.</summary>
-    public static ValueArray<ICandidateInvariant<TCompositeCandidate>> Requires<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component, IOperator componentOperator)
-        where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
-        where TComponentSearchSpace : class, ISearchSpace<TComponent>
-    {
-        var requirements = (componentOperator as IOperatorContract<TComponent>)?.Requires ?? [];
-        return requirements
-            .Select(requirement => (ICandidateInvariant<TCompositeCandidate>)new ComponentInvariant<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(component, requirement))
-            .ToValueArray();
     }
 }

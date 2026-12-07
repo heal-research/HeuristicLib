@@ -31,7 +31,7 @@ internal sealed record AuxiliaryProblemMutator<TCompositeCandidate, TCompositeSe
     ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component,
     IAuxiliaryProblem<TCompositeProblem, TComponentProblem> ComponentProblem,
     IOperator<Mutation, TComponent> Mutator)
-    : Mutator<TCompositeCandidate, TCompositeSearchSpace, TCompositeProblem>, IOperatorContract<TCompositeCandidate>
+    : Mutator<TCompositeCandidate, TCompositeSearchSpace, TCompositeProblem>
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     where TCompositeProblem : class, IProblem<TCompositeCandidate, TCompositeSearchSpace>
     where TComponentSearchSpace : class, ISearchSpace<TComponent>
@@ -40,16 +40,13 @@ internal sealed record AuxiliaryProblemMutator<TCompositeCandidate, TCompositeSe
     public static Parameter<AuxiliaryProblemMutator<TCompositeCandidate, TCompositeSearchSpace, TCompositeProblem, TComponent, TComponentSearchSpace, TComponentProblem>, IOperator<Mutation, TComponent>> MutatorParameter { get; } =
         new(nameof(Mutator), static mutator => mutator.Mutator, static (mutator, value) => mutator with { Mutator = value })
         {
-            ChildExecution = static execution => new ExecutionSignature(typeof(TComponentSearchSpace), typeof(TComponentProblem), execution.SearchState)
+            ChildExecution = static execution => new ExecutionSignature(typeof(TComponentSearchSpace), typeof(TComponentProblem), execution.SearchState),
+            ChildSearchSpace = static (mutator, searchSpace) => ComponentOperation.ChildSearchSpace(mutator.Component, searchSpace)
         };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [MutatorParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
-    public bool? Ensures(ICandidateInvariant<TCompositeCandidate> invariant) => ComponentOperation.Ensures(Component, Mutator, invariant);
-
-    public ValueArray<ICandidateInvariant<TCompositeCandidate>> Requires => ComponentOperation.Requires(Component, Mutator);
 
     protected override IMutationExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, TCompositeProblem, TSearchState> scope)
     {
@@ -146,16 +143,44 @@ public sealed class AuxiliaryProblemDesignSpecs(ITestOutputHelper output)
         state.Population.Candidates.ShouldAllBe(candidate => problem.SearchSpace.Contains(candidate));
     }
 
-    // The auxiliary problem is one object, so a mutator lifted at two sites shares one executor, unlike the component view.
+    // The auxiliary problem is one object, so a mutator lifted at two sites is built once. The component view builds a
+    // component problem per site, and with it the mutator.
     [Fact]
     public void AuxiliaryProblem_IsOneBindingForEveryLiftingSite()
     {
         var problem = new PacedTourProblem(TravelingSalesmanProblem.CreateDefault());
-        var shared = new TwoOptMoveMutator();
-        var first = shared.On(MixedSpace.Part1, PacedTourTours.Instance);
-        var second = shared.On(MixedSpace.Part1, PacedTourTours.Instance);
+        var auxiliary = new CountingMutator(new BuildCounter());
+        var view = new CountingMutator(new BuildCounter());
 
-        first.ShouldBe(second);
-        Should.NotThrow(() => ResolutionScope.Create().Resolve<CompositeGenotype<Permutation, RealVector>, MixedSpace, PacedTourProblem>(PipelineMutator.Create(first, second), problem));
+        Resolve(PipelineMutator.Create(auxiliary.On(MixedSpace.Part1, PacedTourTours.Instance), auxiliary.On(MixedSpace.Part1, PacedTourTours.Instance)), problem);
+        Resolve(PipelineMutator.Create(view.On(MixedSpace.Part1), view.On(MixedSpace.Part1)), problem);
+
+        auxiliary.Builds.Count.ShouldBe(1);
+        view.Builds.Count.ShouldBe(2);
+    }
+
+    private static void Resolve(IOperator<Mutation, CompositeGenotype<Permutation, RealVector>> mutator, PacedTourProblem problem)
+    {
+        ResolutionScope.Create().Resolve<CompositeGenotype<Permutation, RealVector>, MixedSpace, PacedTourProblem>(mutator, problem);
+    }
+
+    private sealed class BuildCounter
+    {
+        public int Count { get; set; }
+    }
+
+    // Counts how often its executor is built, and leaves candidates unchanged.
+    private sealed record CountingMutator(BuildCounter Builds) : Mutator<Permutation, PermutationSearchSpace>
+    {
+        protected override IMutationExecutor<Permutation> CreateExecutor<TSearchState>(ResolutionScope<Permutation, PermutationSearchSpace, IProblem<Permutation, PermutationSearchSpace>, TSearchState> scope)
+        {
+            Builds.Count++;
+            return new Unchanged();
+        }
+
+        private sealed class Unchanged : MutationExecutor<Permutation>
+        {
+            public override IReadOnlyList<Permutation> Mutate(IReadOnlyList<Permutation> parents, IRandomNumberGenerator random) => parents;
+        }
     }
 }

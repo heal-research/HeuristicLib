@@ -83,9 +83,9 @@ public sealed record NestedComponent<TCompositeCandidate, TCompositeSearchSpace,
 
 /// <summary>An invariant of one component, stated of the composite candidate.</summary>
 /// <remarks>
-/// A composite search space states the invariants of its components this way, so operators on the composite are checked
-/// against them like any other invariant. An operator on one component leaves the other components unchanged and so ensures
-/// their invariants.
+/// A composite search space states the invariants of its components this way, so operators on whole composite candidates
+/// are checked against them like any other invariant. An operator lifted onto a component states none of them; validation
+/// checks the operator it lifts against the component's search space instead.
 /// </remarks>
 public sealed record ComponentInvariant<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
     ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component,

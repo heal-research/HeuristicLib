@@ -14,6 +14,12 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 /// A component has no quality of its own: the composite problem evaluates composite candidates. A component problem
 /// therefore evaluates only <see cref="InContext"/>, where a composite candidate fixes the collaborators, the other
 /// components, and each evaluated component replaces its own component in that candidate.
+/// <para>
+/// Its search space is the component's search space. That is exact when the composite search space is the product of its
+/// component spaces. When constraints relate the components, a value of the component's search space can make the
+/// candidate in context leave the composite search space, and the composite problem then evaluates that candidate.
+/// </para>
+/// <para>Create one with <c>problem.Component(component)</c>, which infers the type arguments.</para>
 /// </remarks>
 public sealed class ComponentProblem<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> : IProblem<TComponent, TComponentSearchSpace>
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
@@ -58,5 +64,20 @@ public sealed class ComponentProblem<TCompositeCandidate, TCompositeSearchSpace,
         }
 
         return CompositeProblem.Evaluate([.. candidates.Select(candidate => Component.With(Context, candidate))], random);
+    }
+}
+
+public static class ComponentProblemExtensions
+{
+    extension<TCompositeCandidate, TCompositeSearchSpace>(IProblem<TCompositeCandidate, TCompositeSearchSpace> problem)
+        where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
+    {
+        /// <summary>Returns the problem over <paramref name="component"/> of this problem's candidates.</summary>
+        public ComponentProblem<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component<TComponent, TComponentSearchSpace>(
+            ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component)
+            where TComponentSearchSpace : class, ISearchSpace<TComponent>
+        {
+            return new(problem, component);
+        }
     }
 }

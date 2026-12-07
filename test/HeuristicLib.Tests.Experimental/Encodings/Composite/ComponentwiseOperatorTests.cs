@@ -1,10 +1,11 @@
 using HEAL.HeuristicLib.Encodings.BoolVectors;
 using HEAL.HeuristicLib.Encodings.Composite;
 using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.MetaOptimization;
 using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Experimental.Encodings.Composite;
 
@@ -12,8 +13,10 @@ public class ComponentwiseOperatorTests
 {
     private static readonly ComponentKey<Permutation, PermutationSearchSpace> Tour = new("Tour");
     private static readonly ComponentKey<BoolVector, BoolVectorSearchSpace> Packing = new("Packing");
+    private static readonly ComponentKey<Permutation, PermutationSearchSpace> Order = new("Order");
 
     private static readonly KeyedCompositeSpace SearchSpace = KeyedCompositeSpace.Empty.With(Tour, new PermutationSearchSpace(3)).With(Packing, new BoolVectorSearchSpace(2));
+    private static readonly UnevaluatedProblem<KeyedComposite, KeyedCompositeSpace> Problem = new(SearchSpace);
     private static readonly KeyedComposite First = KeyedComposite.Empty.With(Tour, [0, 1, 2]).With(Packing, [true, true]);
     private static readonly KeyedComposite Second = KeyedComposite.Empty.With(Tour, [2, 1, 0]).With(Packing, [false, false]);
 
@@ -37,35 +40,58 @@ public class ComponentwiseOperatorTests
     }
 
     [Fact]
-    public void ComponentwiseCrossover_RejectsTwoCrossoversOfOneComponent()
+    public void ComponentwiseCrossover_RejectsTwoCrossoversOfOneComponentWhenBuilt()
     {
-        var once = ComponentwiseCrossover.Create(new TakeSecondParent<Permutation>().On(Tour));
+        var crossover = ComponentwiseCrossover.Create(new TakeSecondParent<Permutation>().On(Tour), new TakeSecondParent<Permutation>().On(Tour));
 
-        Should.Throw<ArgumentException>(() => ComponentwiseCrossover.Create(new TakeSecondParent<Permutation>().On(Tour), new TakeSecondParent<Permutation>().On(Tour)))
-            .Message.ShouldContain("Tour");
-        Should.Throw<ArgumentException>(() => once with { ComponentCrossovers = [.. once.ComponentCrossovers, .. once.ComponentCrossovers] });
+        Should.Throw<InvalidOperationException>(() => Cross(crossover)).Message.ShouldContain("Tour");
     }
 
     [Fact]
-    public void ComponentwiseCrossover_AnswersForAComponentInvariantWithThatComponentsCrossover()
+    public void Validation_ChecksEachComponentCrossoverAgainstTheSearchSpaceOfItsComponent()
     {
         var crossover = ComponentwiseCrossover.Create(new TakeSecondParent<Permutation>().On(Tour), new LengthChanging().On(Packing));
 
-        SearchSpace.Invariants.Where(invariant => crossover.Ensures(invariant) == false).Select(invariant => invariant.Name).ShouldBe(["Packing.Length(2)"]);
+        var diagnostic = SearchConfigurationValidation.Validate(crossover, SearchSpace).Diagnostics.ShouldHaveSingleItem();
+
+        diagnostic.Path.ShouldEndWith(nameof(ComponentCrossover<,,,>.Crossover));
+        diagnostic.Message.ShouldContain(nameof(LengthChanging));
+        diagnostic.Message.ShouldContain(nameof(BoolVectorSearchSpace));
     }
 
     [Fact]
-    public void ComponentwiseCreator_RejectsTwoCreatorsOfOneComponent()
+    public void ComponentwiseCreator_RejectsTwoCreatorsOfOneComponentWhenBuilt()
     {
-        Should.Throw<ArgumentException>(() => ComponentwiseCreator.Create(new RandomPermutationCreator().On(Tour), new RandomPermutationCreator().On(Tour)))
-            .Message.ShouldContain("Tour");
+        var creator = ComponentwiseCreator.Create(new RandomPermutationCreator().On(Tour), new RandomPermutationCreator().On(Tour), new RandomBoolVectorCreator().On(Packing));
+
+        Should.Throw<InvalidOperationException>(() => Build(creator)).Message.ShouldContain("Tour");
+    }
+
+    [Fact]
+    public void ComponentwiseCreator_RejectsAComponentWithoutACreatorBeforeCreating()
+    {
+        var creator = ComponentwiseCreator.Create(new RandomPermutationCreator().On(Tour));
+
+        Should.Throw<InvalidOperationException>(() => Build(creator)).Message.ShouldContain("Packing");
+    }
+
+    [Fact]
+    public void ComponentwiseCreator_RejectsACreatorOfAComponentTheSearchSpaceDoesNotCompose()
+    {
+        var creator = ComponentwiseCreator.Create(new RandomPermutationCreator().On(Tour), new RandomBoolVectorCreator().On(Packing), new RandomPermutationCreator().On(Order));
+
+        Should.Throw<InvalidOperationException>(() => Build(creator)).Message.ShouldContain("Order");
     }
 
     private static KeyedComposite Cross(IOperator<Crossover, KeyedComposite> crossover)
     {
-        var executor = ResolutionScope.Create().Resolve<KeyedComposite, KeyedCompositeSpace, IProblem<KeyedComposite, KeyedCompositeSpace>>(
-            crossover, new NoProblem<KeyedComposite, KeyedCompositeSpace>(SearchSpace));
+        var executor = ResolutionScope.Create().Resolve<KeyedComposite, KeyedCompositeSpace, IProblem<KeyedComposite, KeyedCompositeSpace>>(crossover, Problem);
         return executor.Cross([Parents.From(First, Second)], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
+    }
+
+    private static ICreationExecutor<KeyedComposite> Build(IOperator<Creation, KeyedComposite> creator)
+    {
+        return ResolutionScope.Create().Resolve<KeyedComposite, KeyedCompositeSpace, IProblem<KeyedComposite, KeyedCompositeSpace>>(creator, Problem);
     }
 
     private sealed record TakeSecondParent<TCandidate> : SingleCandidateCrossover<TCandidate>

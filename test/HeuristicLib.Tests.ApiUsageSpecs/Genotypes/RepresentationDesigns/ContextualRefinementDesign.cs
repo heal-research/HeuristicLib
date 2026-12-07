@@ -25,23 +25,20 @@ namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Genotypes.RepresentationDesigns;
 internal sealed record ContextualComponentRefiner<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
     ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component,
     IOperator<Refinement, TComponent> Refiner)
-    : Refiner<TCompositeCandidate, TCompositeSearchSpace>, IOperatorContract<TCompositeCandidate>
+    : Refiner<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     where TComponentSearchSpace : class, ISearchSpace<TComponent>
 {
     public static Parameter<ContextualComponentRefiner<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, IOperator<Refinement, TComponent>> RefinerParameter { get; } =
         new(nameof(Refiner), static refiner => refiner.Refiner, static (refiner, value) => refiner with { Refiner = value })
         {
-            ChildExecution = ComponentOperation.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>
+            ChildExecution = ComponentOperation.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>,
+            ChildSearchSpace = static (refiner, searchSpace) => ComponentOperation.ChildSearchSpace(refiner.Component, searchSpace)
         };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [RefinerParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
-    public bool? Ensures(ICandidateInvariant<TCompositeCandidate> invariant) => ComponentOperation.Ensures(Component, Refiner, invariant);
-
-    public ValueArray<ICandidateInvariant<TCompositeCandidate>> Requires => ComponentOperation.Requires(Component, Refiner);
 
     protected override IRefinementExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {

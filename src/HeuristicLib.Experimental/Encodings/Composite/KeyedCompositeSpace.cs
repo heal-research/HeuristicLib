@@ -61,6 +61,8 @@ public sealed record KeyedCompositeSpace : ICompositeSearchSpace<KeyedComposite>
 
     public ValueArray<ICandidateInvariant<KeyedComposite>> Invariants => [.. entries.SelectMany(entry => entry.Invariants(this))];
 
+    public IReadOnlyList<object> Components => [.. entries.Select(entry => entry.Key)];
+
     public KeyedComposite Compose(ComponentValues<KeyedComposite> components)
     {
         return entries.Aggregate(KeyedComposite.Empty, (composite, entry) => entry.Compose(components, composite));

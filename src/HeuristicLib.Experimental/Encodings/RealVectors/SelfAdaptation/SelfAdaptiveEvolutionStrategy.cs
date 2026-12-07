@@ -13,11 +13,13 @@ public static class SelfAdaptiveEvolutionStrategy
         /// mutated before the candidate and are inherited when it is selected.
         /// </summary>
         /// <remarks>
-        /// The settings are those recommended by Bäck and Schwefel (1993), An Overview of Evolutionary Algorithms for
-        /// Parameter Optimization, Evolutionary Computation 1(1), and by Beyer and Schwefel (2002), Evolution Strategies: A
-        /// Comprehensive Introduction, Natural Computing 1(1): a (15, 100) comma strategy, log-normal mutation of the step
-        /// sizes with <see cref="LogNormalSelfAdaptiveMutator"/>, discrete recombination of the object parameters and
-        /// intermediate recombination of the step sizes. Parents are chosen at random.
+        /// It follows the self-adaptive evolution strategy of Bäck and Schwefel (1993), An Overview of Evolutionary
+        /// Algorithms for Parameter Optimization, Evolutionary Computation 1(1), and of Beyer and Schwefel (2002),
+        /// Evolution Strategies: A Comprehensive Introduction, Natural Computing 1(1): a comma strategy with log-normal
+        /// mutation of the step sizes by <see cref="LogNormalSelfAdaptiveMutator"/>, discrete recombination of the object
+        /// parameters and intermediate recombination of the step sizes. Recombination takes two parents chosen at random,
+        /// where both sources recombine the step sizes of all μ parents. The population sizes default to those of
+        /// <see cref="EvolutionStrategy{TCandidate}"/>, a (15, 100) strategy.
         /// <para>
         /// It is an <see cref="EvolutionStrategy{TCandidate}"/> over self-adaptive candidates, decoded with
         /// <see cref="StepSizeSelfAdaptation"/>, so the problem sees only the object parameters. Search states and

@@ -1,7 +1,6 @@
 using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.MetaOptimization;
 using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 using CompositeCandidate = HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<string, string>;
@@ -15,7 +14,7 @@ public class CompositeResolutionTests
     public void CompositeCreator_ConstructsIndependentAdaptedChildCursors()
     {
         var searchSpace = new CompositeSpace(UnrestrictedSearchSpace<string>.Instance, UnrestrictedSearchSpace<string>.Instance);
-        var problem = new NoProblem<CompositeCandidate, CompositeSpace>(searchSpace);
+        var problem = new UnevaluatedProblem<CompositeCandidate, CompositeSpace>(searchSpace);
         var fallback = new FallbackCreator();
         var left = new PredefinedCandidatesCreator<string>(["a", "b", "c"], fallback);
         var right = new PredefinedCandidatesCreator<string>(["x", "y", "z"], fallback);
@@ -40,7 +39,7 @@ public class CompositeResolutionTests
     {
         var searchSpace = new CompositeSpace(UnrestrictedSearchSpace<string>.Instance, UnrestrictedSearchSpace<string>.Instance);
         var source = searchSpace.CombineCreators(new FallbackCreator(), new FallbackCreator());
-        Should.Throw<InvalidOperationException>(() => ResolutionScope.Create().Resolve<CompositeCandidate, UnrestrictedSearchSpace<CompositeCandidate>, IProblem<CompositeCandidate, UnrestrictedSearchSpace<CompositeCandidate>>>(source, new NoProblem<CompositeCandidate, UnrestrictedSearchSpace<CompositeCandidate>>(UnrestrictedSearchSpace<CompositeCandidate>.Instance)));
+        Should.Throw<InvalidOperationException>(() => ResolutionScope.Create().Resolve<CompositeCandidate, UnrestrictedSearchSpace<CompositeCandidate>, IProblem<CompositeCandidate, UnrestrictedSearchSpace<CompositeCandidate>>>(source, new UnevaluatedProblem<CompositeCandidate, UnrestrictedSearchSpace<CompositeCandidate>>(UnrestrictedSearchSpace<CompositeCandidate>.Instance)));
     }
 
     // A component is written for the search space of its side, which is not the composite's, so the outer execution would reject it.

@@ -2,7 +2,6 @@ using HEAL.HeuristicLib.Operators.MoveAppliers;
 using HEAL.HeuristicLib.Operators.MoveCreators;
 using HEAL.HeuristicLib.Operators.MoveEvaluators;
 using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.MetaOptimization;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Experimental.Operators;
@@ -10,7 +9,7 @@ namespace HEAL.HeuristicLib.Tests.Experimental.Operators;
 public class MoveResolutionTests
 {
     private static readonly UnrestrictedSearchSpace<int> SearchSpace = UnrestrictedSearchSpace<int>.Instance;
-    private static readonly IProblem<int, UnrestrictedSearchSpace<int>> Problem = new NoProblem<int, UnrestrictedSearchSpace<int>>(SearchSpace);
+    private static readonly IProblem<int, UnrestrictedSearchSpace<int>> Problem = new UnevaluatedProblem<int, UnrestrictedSearchSpace<int>>(SearchSpace);
     private static readonly IRandomNumberGenerator Random = RandomNumberGenerator.Create(1);
 
     [Theory]

@@ -41,9 +41,10 @@ public sealed class KeyedComposite : IEquatable<KeyedComposite>
     public bool TryGet<TComponent, TComponentSearchSpace>(ComponentKey<TComponent, TComponentSearchSpace> key, out TComponent component)
         where TComponentSearchSpace : class, ISearchSpace<TComponent>
     {
-        if (components.TryGetValue(key, out var value) && value is TComponent typed)
+        // A key stores only values of its component type, null included.
+        if (components.TryGetValue(key, out var value))
         {
-            component = typed;
+            component = (TComponent)value!;
             return true;
         }
 

@@ -30,30 +30,13 @@ public interface IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>
 /// <remarks>
 /// Each component crossover takes every other component from its first parent, so crossing with them in turn, each
 /// result being the next first parent, crosses every component of the parents. This holds when the components are
-/// independent, as the fields of a record are. A component may have one crossover only.
+/// independent, as the fields of a record are. A component may have one crossover only, which is checked when the
+/// executor is built. Validation checks each component's crossover against the component's search space.
 /// </remarks>
-public sealed record ComponentwiseCrossover<TCompositeCandidate, TCompositeSearchSpace>
-    : Crossover<TCompositeCandidate, TCompositeSearchSpace>, IOperatorContract<TCompositeCandidate>
+public sealed record ComponentwiseCrossover<TCompositeCandidate, TCompositeSearchSpace>(ValueArray<IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> ComponentCrossovers)
+    : Crossover<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
 {
-    /// <exception cref="ArgumentException">Two crossovers cross the same component.</exception>
-    public ComponentwiseCrossover(ValueArray<IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> componentCrossovers)
-    {
-        ComponentCrossovers = componentCrossovers;
-    }
-
-    /// <summary>Gets the crossover of each component, at most one per component.</summary>
-    /// <exception cref="ArgumentException">Two crossovers cross the same component.</exception>
-    public ValueArray<IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> ComponentCrossovers
-    {
-        get;
-        init
-        {
-            ComponentOperation.ThrowIfAComponentRepeats(value.Select(componentCrossover => componentCrossover.Component), "crossover", nameof(ComponentCrossovers));
-            field = value;
-        }
-    }
-
     public static ListParameter<ComponentwiseCrossover<TCompositeCandidate, TCompositeSearchSpace>, IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> ComponentCrossoversParameter { get; } =
         new(nameof(ComponentCrossovers), static crossover => crossover.ComponentCrossovers, static (crossover, value) => crossover with { ComponentCrossovers = value.ToValueArray() });
 
@@ -61,25 +44,10 @@ public sealed record ComponentwiseCrossover<TCompositeCandidate, TCompositeSearc
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    /// <summary>Answers for an invariant of a component with the answer of that component's crossover.</summary>
-    public bool? Ensures(ICandidateInvariant<TCompositeCandidate> invariant)
-    {
-        return ComponentCrossovers
-            .Select(componentCrossover => (componentCrossover as IOperatorContract<TCompositeCandidate>)?.Ensures(invariant))
-            .FirstOrDefault(answer => answer.HasValue);
-    }
-
-    /// <summary>Requires what the crossover of each component requires.</summary>
-    public ValueArray<ICandidateInvariant<TCompositeCandidate>> Requires
-    {
-        get
-        {
-            return ComponentCrossovers.OfType<IOperatorContract<TCompositeCandidate>>().SelectMany(contract => contract.Requires).ToValueArray();
-        }
-    }
-
+    /// <exception cref="InvalidOperationException">Two crossovers cross the same component.</exception>
     protected override ICrossoverExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
+        ComponentOperation.ThrowIfAComponentRepeats(ComponentCrossovers.Select(componentCrossover => componentCrossover.Component), "crossover");
         ImmutableArray<ICrossoverExecutor<TCompositeCandidate>> componentCrossovers = [.. ComponentCrossovers.Select(componentCrossover => scope.Resolve(componentCrossover))];
         return new Executor(componentCrossovers);
     }
@@ -102,7 +70,6 @@ public sealed record ComponentwiseCrossover<TCompositeCandidate, TCompositeSearc
 
 public static class ComponentwiseCrossover
 {
-    /// <exception cref="ArgumentException">Two crossovers cross the same component.</exception>
     public static ComponentwiseCrossover<TCompositeCandidate, TCompositeSearchSpace> Create<TCompositeCandidate, TCompositeSearchSpace>(
         params IReadOnlyList<IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> componentCrossovers)
         where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>

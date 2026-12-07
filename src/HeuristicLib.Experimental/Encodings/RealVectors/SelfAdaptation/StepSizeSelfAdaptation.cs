@@ -12,7 +12,8 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 /// <remarks>
 /// The step sizes are an ordinary real-vector component, one per position of <see cref="AdaptedComponent"/> or one for
 /// all of them, fixed when the search space is derived (Beyer and Schwefel, 2002, Evolution Strategies: A Comprehensive
-/// Introduction, Natural Computing 1(1)). They are positive and do not fall below <see cref="MinimumStepSize"/>.
+/// Introduction, Natural Computing 1(1)). They lie between <see cref="MinimumStepSize"/> and <see cref="double.MaxValue"/>;
+/// the upper bound keeps them finite, so a mutation never multiplies an infinite step size by a zero draw.
 /// <para>
 /// Lift operators onto <see cref="ObjectParameters"/> and <see cref="StepSizes"/>, and real-vector self-adaptive
 /// operators, such as <see cref="LogNormalSelfAdaptiveMutator"/>, onto <see cref="Adapted"/>.
@@ -24,31 +25,48 @@ public sealed record StepSizeSelfAdaptation<TCandidate, TSearchSpace>(
     : IDecoder<SelfAdaptive<TCandidate, RealVector>, SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>, TCandidate, TSearchSpace>
     where TSearchSpace : class, ISearchSpace<TCandidate>
 {
-    /// <summary>The lower bound of every step size.</summary>
+    /// <summary>The lower bound of every step size, a small positive number.</summary>
+    /// <remarks>
+    /// A minimum of zero or below lets step sizes reach zero, which stops mutating their positions, and a negative step
+    /// size mutates like its absolute value. NaN and positive infinity bound nothing; see
+    /// <see cref="StepSizeSelfAdaptation.IsValidMinimumStepSize"/>.
+    /// </remarks>
     public double MinimumStepSize { get; init; } = 1e-12;
 
     /// <summary>The problem's candidate within a self-adaptive candidate.</summary>
-    public SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.ObjectParametersComponent ObjectParameters =>
-        SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.ObjectParameters;
+    public SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.ObjectParametersComponent ObjectParameters
+    {
+        get
+        {
+            return SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.ObjectParameters;
+        }
+    }
 
     /// <summary>The step sizes within a self-adaptive candidate.</summary>
-    public SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.StrategyParametersComponent StepSizes =>
-        SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.StrategyParameters;
+    public SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.StrategyParametersComponent StepSizes
+    {
+        get
+        {
+            return SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.StrategyParameters;
+        }
+    }
 
     /// <summary>The adapted component together with its step sizes, as a real-vector self-adaptive candidate.</summary>
     public FocusedComponent<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace, RealVector, BoundedRealVectorSearchSpace> Adapted => new(AdaptedComponent);
 
-    /// <exception cref="InvalidOperationException"><see cref="MinimumStepSize"/> is not positive and finite.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// <see cref="MinimumStepSize"/> is not valid by <see cref="StepSizeSelfAdaptation.IsValidMinimumStepSize"/>.
+    /// </exception>
     public SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace> SearchSpace(TSearchSpace searchSpace)
     {
-        if (!(MinimumStepSize > 0) || !double.IsFinite(MinimumStepSize))
+        if (!StepSizeSelfAdaptation.IsValidMinimumStepSize(MinimumStepSize))
         {
-            throw new InvalidOperationException($"{nameof(MinimumStepSize)} must be positive and finite.");
+            throw new InvalidOperationException($"{nameof(MinimumStepSize)} is {MinimumStepSize}, which bounds no step size; it must be a number up to {double.MaxValue}.");
         }
 
         var length = StepSizePerPosition ? AdaptedComponent.SearchSpace(searchSpace).Length : 1;
         return new SelfAdaptiveSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>(
-            searchSpace, new BoundedRealVectorSearchSpace(length, MinimumStepSize, double.PositiveInfinity));
+            searchSpace, new BoundedRealVectorSearchSpace(length, MinimumStepSize, double.MaxValue));
     }
 
     public TCandidate Decode(SelfAdaptive<TCandidate, RealVector> genotype, TSearchSpace searchSpace)
@@ -59,6 +77,15 @@ public sealed record StepSizeSelfAdaptation<TCandidate, TSearchSpace>(
 
 public static class StepSizeSelfAdaptation
 {
+    /// <summary>
+    /// Determines whether <paramref name="minimumStepSize"/> bounds step sizes from below: any number up to
+    /// <see cref="double.MaxValue"/>, the largest step size, but neither NaN nor positive infinity.
+    /// </summary>
+    public static bool IsValidMinimumStepSize(double minimumStepSize)
+    {
+        return minimumStepSize <= double.MaxValue;
+    }
+
     /// <summary>Adapts mutation step sizes for a real-vector problem.</summary>
     /// <param name="stepSizePerPosition">Whether every position has its own step size, rather than one for all.</param>
     public static StepSizeSelfAdaptation<RealVector, BoundedRealVectorSearchSpace> ForVectors(bool stepSizePerPosition = true)

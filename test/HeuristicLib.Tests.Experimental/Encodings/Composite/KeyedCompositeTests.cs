@@ -2,7 +2,7 @@ using HEAL.HeuristicLib.Encodings.BoolVectors;
 using HEAL.HeuristicLib.Encodings.Composite;
 using HEAL.HeuristicLib.Encodings.Permutations;
 using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.MetaOptimization;
+using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Experimental.Encodings.Composite;
 
@@ -50,6 +50,18 @@ public class KeyedCompositeTests
     }
 
     [Fact]
+    public void Get_ReadsBackANullComponent()
+    {
+        var note = new ComponentKey<string?, UnrestrictedSearchSpace<string?>>("Note");
+        var composite = Candidate.With(note, null);
+
+        composite.TryGet(note, out var value).ShouldBeTrue();
+        value.ShouldBeNull();
+        note.Get(composite).ShouldBeNull();
+        SearchSpace.With(note, UnrestrictedSearchSpace<string?>.Instance).Contains(composite).ShouldBeTrue();
+    }
+
+    [Fact]
     public void With_RejectsAKeyOfOtherTypesUnderAnExistingName()
     {
         var otherTour = new ComponentKey<BoolVector, BoolVectorSearchSpace>("Tour");
@@ -60,7 +72,7 @@ public class KeyedCompositeTests
     [Fact]
     public void AnOperatorOnAKeyTheSpaceLacks_FailsWhenResolvedAndNamesTheKey()
     {
-        var problem = new NoProblem<KeyedComposite, KeyedCompositeSpace>(SearchSpace);
+        var problem = new UnevaluatedProblem<KeyedComposite, KeyedCompositeSpace>(SearchSpace);
 
         var exception = Should.Throw<Exception>(() => ResolutionScope.Create().Resolve<KeyedComposite, KeyedCompositeSpace, IProblem<KeyedComposite, KeyedCompositeSpace>>(
             new SwapMutator().On(Order), problem));

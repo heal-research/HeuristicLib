@@ -41,18 +41,18 @@ public sealed class CompositeRepresentationSpecs
         state.Population.Candidates.ShouldAllBe(candidate => searchSpace.Contains(candidate));
     }
 
-    // The composite search space states the invariants of its components, so an operator that leaves its component's
-    // space is reported for the composite just as it would be for the component alone.
+    // An operator lifted onto a component runs over the component's search space, so validation checks it against that
+    // space and reports it just as it would report the operator on the component alone.
     [Fact]
     public void MixedRepresentation_ValidationChecksEachComponentOperatorAgainstTheSpaceOfItsComponent()
     {
         var searchSpace = new ThiefSpace(new PermutationSearchSpace(6), new BoolVectorSearchSpace(4));
         var lengthChangingMutator = new AppendBitMutator().On(ThiefSpace.Part2);
 
-        var report = SearchConfigurationValidation.Validate(lengthChangingMutator, searchSpace);
+        var diagnostic = SearchConfigurationValidation.Validate(lengthChangingMutator, searchSpace).Diagnostics.ShouldHaveSingleItem();
 
-        report.IsValid.ShouldBeFalse();
-        report.Diagnostics.ShouldContain(diagnostic => diagnostic.Message.Contains("Part2.Length(4)"));
+        diagnostic.Path.ShouldEndWith($".{nameof(lengthChangingMutator.Mutator)}");
+        diagnostic.Message.ShouldContain($"{nameof(AppendBitMutator)} does not ensure Length(4), which {nameof(BoolVectorSearchSpace)} requires");
     }
 
     // A composite of the user's own records reads naturally in the problem. Composites nest, and so does lifting.
@@ -91,7 +91,7 @@ public sealed class CompositeRepresentationSpecs
         var problem = new ThiefProblem(cities: 6, items: 4);
         var start = new ThiefCandidate([0, 1, 2, 3, 4, 5], [true, true, true, true]);
 
-        var packingProblem = new ComponentProblem<ThiefCandidate, ThiefSpace, BoolVector, BoolVectorSearchSpace>(problem, ThiefSpace.Part2).InContext(start);
+        var packingProblem = problem.Component(ThiefSpace.Part2).InContext(start);
         var packings = GeneticAlgorithm.Create(
             creator: new RandomBoolVectorCreator(),
             crossover: new BitUniformCrossover(),
@@ -145,6 +145,7 @@ public sealed class CompositeRepresentationSpecs
 
         public bool Contains(Plan candidate) => Order.Contains(this, candidate) && Machine.Contains(this, candidate);
         public ValueArray<ICandidateInvariant<Plan>> Invariants => [.. Order.Invariants(this), .. Machine.Invariants(this)];
+        public IReadOnlyList<object> Components => [Order, Machine];
         public Plan Compose(ComponentValues<Plan> components) => new(components.Get(Order), components.Get(Machine));
 
         public sealed record OrderComponent : ICandidateComponent<Plan, PlanSpace, Permutation, PermutationSearchSpace>
@@ -169,6 +170,7 @@ public sealed class CompositeRepresentationSpecs
 
         public bool Contains(Machine candidate) => Enabled.Contains(this, candidate) && Speeds.Contains(this, candidate);
         public ValueArray<ICandidateInvariant<Machine>> Invariants => [.. Enabled.Invariants(this), .. Speeds.Invariants(this)];
+        public IReadOnlyList<object> Components => [Enabled, Speeds];
         public Machine Compose(ComponentValues<Machine> components) => new(components.Get(Enabled), components.Get(Speeds));
 
         public sealed record EnabledComponent : ICandidateComponent<Machine, MachineSpace, BoolVector, BoolVectorSearchSpace>

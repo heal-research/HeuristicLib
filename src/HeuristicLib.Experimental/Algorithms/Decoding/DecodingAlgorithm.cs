@@ -21,6 +21,11 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// limits and analyzers over the problem's candidates attach to it as they would to an algorithm that searches the
 /// problem's candidates directly.
 /// </para>
+/// <para>
+/// Best-so-far analysis without a named evaluator selects the evaluators of one candidate type. When the genotypes and
+/// the problem's candidates are of one type, such as real vectors scaled by the decoder, it also selects the wrapped
+/// algorithm's evaluator, which reports genotypes. Name <see cref="Evaluator"/> as the evaluator to observe then.
+/// </para>
 /// </remarks>
 public sealed record DecodingAlgorithm<TCandidate, TSearchSpace, TGenotype, TGenotypeSearchSpace, TSearchState>(
     IDecoder<TGenotype, TGenotypeSearchSpace, TCandidate, TSearchSpace> Decoder,

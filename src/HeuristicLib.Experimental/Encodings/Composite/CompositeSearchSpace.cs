@@ -16,8 +16,9 @@ public static class CompositeSearchSpace
 /// <summary>The search space of <see cref="CompositeGenotype{T1, T2}"/>: each component belongs to the search space of its side.</summary>
 /// <remarks>
 /// The invariants of both component search spaces are stated as
-/// <see cref="ComponentInvariant{TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace}"/>, so operators lifted to a
-/// component with <see cref="ComponentOperatorExtensions"/> are checked against them.
+/// <see cref="ComponentInvariant{TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace}"/>, so operators on
+/// whole candidates are checked against them. Operators lifted to a component with
+/// <see cref="ComponentOperatorExtensions"/> are checked against the component's search space.
 /// </remarks>
 public record CompositeSearchSpace<T1, TS1, T2, TS2>(TS1 SearchSpace, TS2 SearchSpace2) : ICompositeSearchSpace<CompositeGenotype<T1, T2>>
     where TS1 : class, ISearchSpace<T1>
@@ -30,6 +31,8 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2>(TS1 SearchSpace, TS2 Search
     public bool Contains(CompositeGenotype<T1, T2> candidate) => SearchSpace.Contains(candidate.Part1) && SearchSpace2.Contains(candidate.Part2);
 
     public ValueArray<ICandidateInvariant<CompositeGenotype<T1, T2>>> Invariants => [.. Part1.Invariants(this), .. Part2.Invariants(this)];
+
+    public IReadOnlyList<object> Components => [Part1, Part2];
 
     public CompositeGenotype<T1, T2> Compose(ComponentValues<CompositeGenotype<T1, T2>> components) => new(components.Get(Part1), components.Get(Part2));
 

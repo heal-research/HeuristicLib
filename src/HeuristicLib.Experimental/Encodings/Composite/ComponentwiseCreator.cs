@@ -15,6 +15,10 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 /// </remarks>
 public interface ICompositeSearchSpace<TCompositeCandidate> : ISearchSpace<TCompositeCandidate>
 {
+    /// <summary>Gets the components <see cref="Compose"/> reads, each comparing by value.</summary>
+    /// <remarks>A component-wise creator needs one creator for each of them and for no other component.</remarks>
+    IReadOnlyList<object> Components { get; }
+
     /// <summary>Assembles a candidate whose components are read from <paramref name="components"/>.</summary>
     TCompositeCandidate Compose(ComponentValues<TCompositeCandidate> components);
 }
@@ -77,7 +81,7 @@ public interface IComponentCreationExecutor
 public sealed record ComponentCreator<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
     ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component,
     IOperator<Creation, TComponent> Creator)
-    : IComponentCreator<TCompositeCandidate, TCompositeSearchSpace>, IOperatorContract<TCompositeCandidate>
+    : IComponentCreator<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
     where TComponentSearchSpace : class, ISearchSpace<TComponent>
 {
@@ -86,12 +90,11 @@ public sealed record ComponentCreator<TCompositeCandidate, TCompositeSearchSpace
     public static Parameter<ComponentCreator<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, IOperator<Creation, TComponent>> CreatorParameter { get; } =
         new(nameof(Creator), static creator => creator.Creator, static (creator, value) => creator with { Creator = value })
         {
-            ChildExecution = ComponentOperation.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>
+            ChildExecution = ComponentOperation.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>,
+            ChildSearchSpace = static (creator, searchSpace) => ComponentOperation.ChildSearchSpace(creator.Component, searchSpace)
         };
 
     public IReadOnlyList<IParameter> GetParameters() => [CreatorParameter];
-
-    public bool? Ensures(ICandidateInvariant<TCompositeCandidate> invariant) => ComponentOperation.Ensures(Component, Creator, invariant);
 
     public IComponentCreationExecutor Resolve<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
         where TSearchState : class, ISearchState
@@ -109,29 +112,15 @@ public sealed record ComponentCreator<TCompositeCandidate, TCompositeSearchSpace
 }
 
 /// <summary>Creates every component with the creator of that component and assembles candidates with the search space's <see cref="ICompositeSearchSpace{TCompositeCandidate}.Compose"/>.</summary>
-/// <remarks>A component may have one creator only.</remarks>
-public sealed record ComponentwiseCreator<TCompositeCandidate, TCompositeSearchSpace>
-    : Creator<TCompositeCandidate, TCompositeSearchSpace>, IOperatorContract<TCompositeCandidate>
+/// <remarks>
+/// Each of the search space's <see cref="ICompositeSearchSpace{TCompositeCandidate}.Components"/> needs exactly one
+/// creator, which is checked when the executor is built. Validation checks each component's creator against the
+/// component's search space.
+/// </remarks>
+public sealed record ComponentwiseCreator<TCompositeCandidate, TCompositeSearchSpace>(ValueArray<IComponentCreator<TCompositeCandidate, TCompositeSearchSpace>> ComponentCreators)
+    : Creator<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
 {
-    /// <exception cref="ArgumentException">Two creators create the same component.</exception>
-    public ComponentwiseCreator(ValueArray<IComponentCreator<TCompositeCandidate, TCompositeSearchSpace>> componentCreators)
-    {
-        ComponentCreators = componentCreators;
-    }
-
-    /// <summary>Gets the creator of each component, one per component.</summary>
-    /// <exception cref="ArgumentException">Two creators create the same component.</exception>
-    public ValueArray<IComponentCreator<TCompositeCandidate, TCompositeSearchSpace>> ComponentCreators
-    {
-        get;
-        init
-        {
-            ComponentOperation.ThrowIfAComponentRepeats(value.Select(componentCreator => componentCreator.Component), "creator", nameof(ComponentCreators));
-            field = value;
-        }
-    }
-
     public static ListParameter<ComponentwiseCreator<TCompositeCandidate, TCompositeSearchSpace>, IComponentCreator<TCompositeCandidate, TCompositeSearchSpace>> ComponentCreatorsParameter { get; } =
         new(nameof(ComponentCreators), static creator => creator.ComponentCreators, static (creator, value) => creator with { ComponentCreators = value.ToValueArray() });
 
@@ -139,18 +128,33 @@ public sealed record ComponentwiseCreator<TCompositeCandidate, TCompositeSearchS
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    /// <summary>Answers for an invariant of a component with the answer of that component's creator.</summary>
-    public bool? Ensures(ICandidateInvariant<TCompositeCandidate> invariant)
-    {
-        return ComponentCreators
-            .Select(componentCreator => (componentCreator as IOperatorContract<TCompositeCandidate>)?.Ensures(invariant))
-            .FirstOrDefault(answer => answer.HasValue);
-    }
-
+    /// <exception cref="InvalidOperationException">
+    /// A component of the search space has no creator or more than one, or a creator creates a component the search space
+    /// does not compose.
+    /// </exception>
     protected override ICreationExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
+        ThrowIfComponentsAreNotCoveredOnce(scope.SearchSpace);
         ImmutableArray<IComponentCreationExecutor> componentCreators = [.. ComponentCreators.Select(componentCreator => componentCreator.Resolve(scope))];
         return new Executor(scope.SearchSpace, componentCreators);
+    }
+
+    private void ThrowIfComponentsAreNotCoveredOnce(TCompositeSearchSpace searchSpace)
+    {
+        var created = ComponentCreators.Select(componentCreator => componentCreator.Component).ToList();
+        ComponentOperation.ThrowIfAComponentRepeats(created, "creator");
+
+        var missing = searchSpace.Components.Except(created).ToList();
+        if (missing.Count > 0)
+        {
+            throw new InvalidOperationException($"No component creator creates {string.Join(", ", missing)}, which the search space composes.");
+        }
+
+        var unknown = created.Except(searchSpace.Components).ToList();
+        if (unknown.Count > 0)
+        {
+            throw new InvalidOperationException($"The search space does not compose {string.Join(", ", unknown)}, which a component creator creates.");
+        }
     }
 
     private sealed class Executor(TCompositeSearchSpace searchSpace, ImmutableArray<IComponentCreationExecutor> componentCreators) : CreationExecutor<TCompositeCandidate>
