@@ -108,10 +108,12 @@ public static class ParameterPathExtensions
     {
         /// <summary>Returns this configuration graph with the parameter the path names set to the value.</summary>
         /// <remarks>
-        /// An <see langword="int"/>, <see langword="long"/> or <see langword="double"/> parameter also takes a number of
-        /// another type when the conversion loses nothing, so that values from interop or serialized data fit. A
-        /// <see cref="CountOrFraction"/> parameter takes an integer as a count and a real number as a fraction, so <c>1</c>
-        /// and <c>1.0</c> stay distinct. The configuration that declares the parameter changes wherever the graph holds it.
+        /// An <see langword="int"/>, <see langword="long"/> or <see langword="double"/> parameter also takes an integer up
+        /// to a <see langword="long"/>, a <see langword="float"/> or a <see langword="double"/> when the conversion loses
+        /// nothing, so that values from interop or serialized data fit; a <see langword="decimal"/> or an
+        /// <see langword="ulong"/> is not converted. A <see cref="CountOrFraction"/> parameter takes an integer as a count
+        /// and a <see langword="float"/> or <see langword="double"/> as a fraction, so <c>1</c> and <c>1.0</c> stay
+        /// distinct. The configuration that declares the parameter changes wherever the graph holds it.
         /// </remarks>
         /// <exception cref="ArgumentException">The path does not name a parameter, or the value does not fit its declared type.</exception>
         public TRoot WithParameterValue(string path, object? value) =>
@@ -181,8 +183,8 @@ public static class ParameterPathExtensions
     }
 }
 
-// Resolves paths against a configuration graph.
-internal static class ParameterPathResolution
+// Resolves paths against a configuration graph. ParameterPaths.Conversion.cs fits the values a path sets.
+internal static partial class ParameterPathResolution
 {
     // What a path names: the parameter, the configuration that declares it and, for a list entry, its index.
     internal readonly record struct Target(IConfigurationNode Owner, IParameter Parameter, int? Index)
@@ -233,16 +235,6 @@ internal static class ParameterPathResolution
             : target.Parameter.WithValue(owner, fitted)));
     }
 
-    // Returns the value as the parameter or list entry a path names holds it, or throws when that cannot hold it.
-    internal static object? Fit(Target target, object? value, string path)
-    {
-        var converted = Convert(value, target, path);
-        var fits = target.Index is null
-            ? target.Parameter.AcceptsValue(converted)
-            : converted is IConfigurationNode && target.Parameter.ValueType.IsInstanceOfType(converted);
-        return fits ? converted : throw new ArgumentException(Rejection(path, target, value), nameof(value));
-    }
-
     internal static void Collect(IConfigurationNode node, string path, List<ParameterValue> values, HashSet<IConfigurationNode> listed)
     {
         if (!listed.Add(node))
@@ -261,86 +253,6 @@ internal static class ParameterPathResolution
 
     // Appends a parameter name to the path of the configuration declaring it.
     internal static string Combine(string path, string name) => path.Length == 0 ? name : $"{path}.{name}";
-
-    // Converts a number to the declared numeric type when nothing is lost, which is what values from interop and serialized
-    // data need; anything else is left for the parameter to reject. A value is read through IConvertible, so that numbers
-    // of other runtimes, such as Python integers, convert as well. An enumeration value is not a number here.
-    private static object? Convert(object? value, Target target, string path)
-    {
-        var type = Nullable.GetUnderlyingType(target.Parameter.ValueType) ?? target.Parameter.ValueType;
-        var code = Type.GetTypeCode(type);
-        if (value is null or Enum || type.IsEnum || type.IsInstanceOfType(value) || value is not IConvertible number ||
-            (code is not (TypeCode.Int32 or TypeCode.Int64 or TypeCode.Double) && type != typeof(CountOrFraction)))
-            return value;
-        var widened = Widen(number, value, target, path);
-        return code switch
-        {
-            TypeCode.Int32 when Count(widened) is int integer => integer,
-            TypeCode.Int64 when Integer(widened) is Int128 integer && integer >= long.MinValue && integer <= long.MaxValue => (long)integer,
-            TypeCode.Double when Real(widened) is double real => real,
-            // The type left is CountOrFraction, where the type of the number decides as in C#: 1 is a count and 1.0 a fraction.
-            TypeCode.Object when widened is long or ulong => Count(widened) is int count ? CountOrFraction.FromCount(count) : value,
-            TypeCode.Object when Real(widened) is double fraction => CountOrFraction.FromFraction(fraction),
-            _ => value,
-        };
-    }
-
-    // 2^63 and 2^64, the first doubles beyond the range of a long and of an unsigned long.
-    private const double LongLimit = 9223372036854775808d;
-    private const double UnsignedLongLimit = 18446744073709551616d;
-
-    // Reads a number as a long, unsigned long, decimal or double, which hold every value of the narrower types. A number of
-    // another runtime can report a type its value does not fit, such as a Python integer beyond the range of a long.
-    private static object? Widen(IConvertible number, object value, Target target, string path)
-    {
-        try
-        {
-            return number.GetTypeCode() switch
-            {
-                TypeCode.SByte or TypeCode.Byte or TypeCode.Int16 or TypeCode.UInt16 or TypeCode.Int32 or TypeCode.UInt32 or TypeCode.Int64 =>
-                    number.ToInt64(CultureInfo.InvariantCulture),
-                TypeCode.UInt64 => number.ToUInt64(CultureInfo.InvariantCulture),
-                TypeCode.Decimal => number.ToDecimal(CultureInfo.InvariantCulture),
-                TypeCode.Single or TypeCode.Double => number.ToDouble(CultureInfo.InvariantCulture),
-                _ => null,
-            };
-        }
-        catch (Exception exception) when (exception is InvalidCastException or OverflowException)
-        {
-            throw new ArgumentException(Rejection(path, target, value), nameof(value), exception);
-        }
-    }
-
-    // The widened number as an integer, or null when it has a fraction or is a double beyond the range of a long.
-    private static Int128? Integer(object? number) => number switch
-    {
-        long integer => integer,
-        ulong integer => integer,
-        decimal integer when decimal.IsInteger(integer) => (Int128)integer,
-        double real when double.IsInteger(real) && real >= -LongLimit && real < LongLimit => (long)real,
-        _ => null,
-    };
-
-    // The widened number as an int, or null when it has a fraction or is out of range.
-    private static int? Count(object? number) =>
-        Integer(number) is Int128 integer && integer >= int.MinValue && integer <= int.MaxValue ? (int)integer : null;
-
-    // The widened number as a double, or null when the double does not convert back to the same value. The limits keep the
-    // conversion back from saturating, which would turn the rounded 2^63 back into long.MaxValue.
-    private static double? Real(object? number) => number switch
-    {
-        double real => real,
-        long integer when (double)integer is var real && real < LongLimit && (long)real == integer => real,
-        ulong integer when (double)integer is var real && real < UnsignedLongLimit && (ulong)real == integer => real,
-        decimal value when (double)value is var real && (decimal)real == value => real,
-        _ => null,
-    };
-
-    private static string Rejection(string path, Target target, object? value)
-    {
-        var declared = ExecutionSignature.Name(target.Parameter.ValueType);
-        return $"'{path}' is declared as {(target.Parameter.HoldsList && target.Index is null ? $"a ValueArray<{declared}>" : declared)} and cannot hold {Describe(value)}.";
-    }
 
     private static ParameterPathStep ParseSegment(string segment, string path)
     {

@@ -19,6 +19,9 @@ public class ParameterPathTests
         Selector = new TournamentSelector<RealVector>(3),
     };
 
+    // An evaluator cache, whose size limit is a long.
+    private static GeneticAlgorithm<RealVector> CachedGa() => Ga() with { Evaluator = Ga().Evaluator.Cached() };
+
     [Fact]
     public void GetParameterValues_ListsAConfigurationsParametersAfterTheSlotThatHoldsIt()
     {
@@ -125,7 +128,6 @@ public class ParameterPathTests
     [Theory]
     [InlineData("PopulationSize", 20L, 20)]
     [InlineData("PopulationSize", 20.0, 20)]
-    [InlineData("PopulationSize", 20UL, 20)]
     [InlineData("PopulationSize", (short)20, 20)]
     [InlineData("MutationRate", 1, 1.0)]
     [InlineData("MutationRate", 1L, 1.0)]
@@ -138,12 +140,30 @@ public class ParameterPathTests
         Ga().WithParameterValue(path, value).GetParameterValue(path).ShouldBe(expected);
     }
 
-    [Fact]
-    public void WithParameterValue_ConvertsADecimalThatLosesNothing()
+    [Theory]
+    [InlineData(20, 20L)]
+    [InlineData(20.0, 20L)]
+    [InlineData(-9_223_372_036_854_775_808.0, long.MinValue)]
+    public void WithParameterValue_ConvertsANumberThatLosesNothingToALong(object value, long expected)
     {
-        Ga().WithParameterValue("PopulationSize", 20m).PopulationSize.ShouldBe(20);
-        Ga().WithParameterValue("MutationRate", 0.5m).MutationRate.ShouldBe(0.5);
-        Should.Throw<ArgumentException>(() => Ga().WithParameterValue("PopulationSize", 2.5m));
+        CachedGa().WithParameterValue("Evaluator.SizeLimit", value).GetParameterValue("Evaluator.SizeLimit").ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(2.5)]
+    [InlineData(9_223_372_036_854_775_808.0)]
+    [InlineData(ulong.MaxValue)]
+    public void WithParameterValue_RejectsANumberThatDoesNotFitALong(object value)
+    {
+        Should.Throw<ArgumentException>(() => CachedGa().WithParameterValue("Evaluator.SizeLimit", value)).Message.ShouldContain("'Evaluator.SizeLimit'");
+    }
+
+    [Fact]
+    public void WithParameterValue_RejectsADecimal()
+    {
+        Should.Throw<ArgumentException>(() => Ga().WithParameterValue("PopulationSize", 20m));
+        Should.Throw<ArgumentException>(() => Ga().WithParameterValue("MutationRate", 0.5m));
+        Should.Throw<ArgumentException>(() => Ga().WithParameterValue("Mutator.Positions", 1m));
     }
 
     [Fact]
@@ -153,7 +173,6 @@ public class ParameterPathTests
         Positions(1L).ShouldBe(CountOrFraction.FromCount(1));
         Positions(1.0).ShouldBe(CountOrFraction.FromFraction(1.0));
         Positions(0.5f).ShouldBe(CountOrFraction.FromFraction(0.5));
-        Positions(1m).ShouldBe(CountOrFraction.FromFraction(1.0));
         Ga(new PolynomialMutator()).WithParameterValue("Mutator.Positions", 2).GetParameterValue("Mutator.Positions").ShouldBe(CountOrFraction.FromCount(2));
 
         static object? Positions(object value) => Ga().WithParameterValue("Mutator.Positions", value).GetParameterValue("Mutator.Positions");
@@ -165,6 +184,7 @@ public class ParameterPathTests
     [InlineData("Mutator.Positions", "1")]
     [InlineData("PopulationSize", 2.5)]
     [InlineData("PopulationSize", 3_000_000_000L)]
+    [InlineData("PopulationSize", 20UL)]
     [InlineData("PopulationSize", true)]
     [InlineData("PopulationSize", "20")]
     [InlineData("PopulationSize", DayOfWeek.Monday)]
