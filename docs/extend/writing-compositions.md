@@ -12,7 +12,7 @@ Write a composition when an operator coordinates child operators in a way no [bu
 
 `WrappingOperator` and `MultiOperator` serve every operation. They hold one child in `ChildOperator` or an ordered list in `ChildOperators`. They declare their children and forward candidate contracts, so validation reaches them. Their protected `CreateExecutor<TSearchSpace, TProblem, TSearchState>(scope)` constructs an executor for the run's search-space, problem and state types on every build. Existing executors keep their original children when a new context is resolved.
 
-`MultiOperator` accepts an empty `ChildOperators`, and your hook reads it from that property like any other. Decide what no children mean. `ChoosePerItem` and `ChoosePerInvocation` reject an empty collection in `Validate`. `AnyTerminator` and `AllTerminator` return a fixed result.
+`MultiOperator` accepts an empty `ChildOperators`, and your hook reads it from that property like any other. Decide what no children mean. `ChoosePerItem` and `ChoosePerInvocation` reject an empty collection in `Validate`, together with weights that are neither empty nor one per child, through `context.RequireWeightedChoice(ChildOperators, ChildOperatorsParameter, Weights, WeightsParameter)`. A weighted choice of your own can make the same check. `AnyTerminator` and `AllTerminator` return a fixed result.
 
 The executor is a private nested `Executor` that derives from the role's executor base, such as `MutationExecutor<TCandidate>`. It holds the resolved children and mutable fields.
 

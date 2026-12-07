@@ -56,19 +56,6 @@ file readonly struct ChoiceWrapper(WeightedItemSampler<IExecutor> sampler) : IIn
 /// <summary>What <see cref="ChoosePerInvocation{TOperation, TCandidate}"/> and <see cref="ChoosePerItem{TOperation, TCandidate}"/> share.</summary>
 internal static class WeightedChoice
 {
-    extension(ValidationContext context)
-    {
-        /// <summary>Reports an empty list of children, and weights that are neither empty nor one for each child.</summary>
-        internal void RequireWeightedChoice<TOperation, TCandidate>(ValueArray<IOperator<TOperation, TCandidate>> childOperators, IParameter childOperatorsParameter,
-            ValueArray<double> weights, IParameter weightsParameter)
-            where TOperation : IOperation<TOperation>
-        {
-            context.Require(childOperators.Count > 0, childOperatorsParameter, "must not be empty");
-            context.Require(weights.Count == 0 || weights.Count == childOperators.Count, weightsParameter,
-                $"must be empty or hold one weight for each of the {childOperators.Count} child operators, but holds {weights.Count}");
-        }
-    }
-
     /// <summary>Resolves every child in child order.</summary>
     internal static IExecutor[] ResolveChildren<TOperation, TCandidate, TSearchSpace, TProblem, TSearchState>(
         ValueArray<IOperator<TOperation, TCandidate>> childOperators,
