@@ -45,6 +45,20 @@ public class ObjectiveVectorComparisonTests
         Vector(1.0, 2.0).CompareTo(Vector(1.0, 1.0), directions).ShouldBe(DominanceRelation.IsDominatedBy);
     }
 
+    // The vectors trade one objective for the other, so only a total order makes one of them better.
+    [Fact]
+    public void IsBetterThan_FollowsTheTotalOrderAndOtherwiseDominance()
+    {
+        var withoutOrder = MultiObjective.Minimize(2);
+        var firstObjectiveFirst = MultiObjective.Lexicographic([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize], order: null);
+
+        Vector(1.0, 3.0).IsBetterThan(Vector(2.0, 1.0), firstObjectiveFirst).ShouldBeTrue();
+        Vector(1.0, 3.0).IsBetterThan(Vector(2.0, 1.0), withoutOrder).ShouldBeFalse();
+        Vector(2.0, 1.0).IsBetterThan(Vector(1.0, 3.0), withoutOrder).ShouldBeFalse();
+        Vector(1.0, 1.0).IsBetterThan(Vector(2.0, 1.0), withoutOrder).ShouldBeTrue();
+        Vector(1.0, 1.0).IsBetterThan(Vector(1.0, 1.0), withoutOrder).ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData(ObjectiveDirection.Minimize)]
     [InlineData(ObjectiveDirection.Maximize)]
