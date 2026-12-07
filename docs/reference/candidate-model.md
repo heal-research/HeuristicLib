@@ -50,15 +50,17 @@ A permutation mutator changes the tour of a thief candidate this way and leaves 
 
 A composite operator combines one operator for every component into an operator for the whole candidate:
 
-- A creator creates every component with its own creator and assembles the candidate. One component cannot be created alone, because nothing would create the rest.
+- A creator creates every component with its own creator and assembles the candidate. A component's creator is only a part of it. One component cannot be created alone, because nothing would create the rest.
 - A crossover crosses the components one after another, each result being the next first parent. Every component of the child is a cross of the parents' components.
 - A mutator mutates the components one after another.
 
-Every component needs exactly one operator, so a component added later cannot be forgotten. To leave a component as it is, give it a mutator that changes nothing or a crossover that keeps the first parent's value. Mutating one randomly chosen component per candidate is the other common choice. It picks among the operators on single components.
+Every component the search space lists needs exactly one operator. When you add a component to that list, each composite operator fails until you give it an operator for the new component. Adding a property to a record alone is not enough. To leave a component as it is, give it a mutator that changes nothing or a crossover that keeps the first parent's value. Mutating one randomly chosen component per candidate is the other common choice. It picks among the operators on single components.
+
+The operator of each component draws its own random numbers. Two components with the same operator therefore still get independent values.
 
 Combining works when the components are **independent**: writing one never changes another. The properties of one record are independent. A virtual component and the properties it covers are not.
 
-Validation checks an operator on a component against the search space of that component. When the operators of every component keep their values inside their search spaces, the composite operator keeps the candidate inside the composite search space.
+Validation checks an operator on a component against the search space of that component. When the operators of every component keep their values inside their search spaces, the composite operator keeps every component valid. The whole candidate is valid too, unless the composite search space has a rule across components.
 
 ### Rules across components
 

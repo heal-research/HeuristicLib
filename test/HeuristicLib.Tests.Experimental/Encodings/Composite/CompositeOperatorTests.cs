@@ -9,6 +9,8 @@ using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 using Thief = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector>;
 using ThiefSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVectorSearchSpace>;
+using Twins = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector>;
+using TwinsSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVectorSearchSpace, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVectorSearchSpace>;
 
 namespace HEAL.HeuristicLib.Tests.Experimental.Encodings.Composite;
 
@@ -20,6 +22,11 @@ public class CompositeOperatorTests
     private static readonly ThiefSpace Space = new(new PermutationSearchSpace(3), new BoolVectorSearchSpace(2));
     private static readonly UnevaluatedProblem<Thief, ThiefSpace> Problem = new(Space);
     private static readonly Thief First = new([0, 1, 2], [true, true]);
+
+    // Two components of one type, long enough that independent random bits coincide with negligible probability.
+    private static readonly TwinsSpace TwinsSearchSpace = new(new BoolVectorSearchSpace(64), new BoolVectorSearchSpace(64));
+    private static readonly UnevaluatedProblem<Twins, TwinsSpace> TwinsProblem = new(TwinsSearchSpace);
+    private static readonly BoolVector NoBits = new(Enumerable.Repeat(false, 64));
     private static readonly Thief Second = new([2, 1, 0], [false, false]);
 
     [Fact]
@@ -27,7 +34,7 @@ public class CompositeOperatorTests
     {
         var crossover = CompositeCrossover.Create(new TakeSecondParent<Permutation>().On(Tour), new TakeSecondParent<BoolVector>().On(Packing));
 
-        Cross(crossover).ShouldBe(Second);
+        CrossFirstWithSecond(crossover).ShouldBe(Second);
     }
 
     [Fact]
@@ -35,7 +42,7 @@ public class CompositeOperatorTests
     {
         var crossover = CompositeCrossover.Create(SelectFirstParentCrossover<Permutation>.Instance.On(Tour), new TakeSecondParent<BoolVector>().On(Packing));
 
-        var child = Cross(crossover);
+        var child = CrossFirstWithSecond(crossover);
 
         Tour.Get(child).ShouldBe(Tour.Get(First));
         Packing.Get(child).ShouldBe(Packing.Get(Second));
@@ -46,7 +53,7 @@ public class CompositeOperatorTests
     {
         var crossover = CompositeCrossover.Create(new TakeSecondParent<BoolVector>().On(Packing));
 
-        Should.Throw<InvalidOperationException>(() => Cross(crossover)).Message.ShouldContain(Tour.Name);
+        Should.Throw<InvalidOperationException>(() => CrossFirstWithSecond(crossover)).Message.ShouldContain(Tour.Name);
     }
 
     [Fact]
@@ -54,7 +61,7 @@ public class CompositeOperatorTests
     {
         var crossover = CompositeCrossover.Create(new TakeSecondParent<Permutation>().On(Tour), new TakeSecondParent<Permutation>().On(Tour));
 
-        Should.Throw<InvalidOperationException>(() => Cross(crossover)).Message.ShouldContain(Tour.Name);
+        Should.Throw<InvalidOperationException>(() => CrossFirstWithSecond(crossover)).Message.ShouldContain(Tour.Name);
     }
 
     [Fact]
@@ -62,7 +69,7 @@ public class CompositeOperatorTests
     {
         var mutator = CompositeMutator.Create(new Replacing<Permutation>([2, 1, 0]).On(Tour), new Replacing<BoolVector>([false, false]).On(Packing));
 
-        Mutate(mutator).ShouldBe(Second);
+        MutateFirst(mutator).ShouldBe(Second);
     }
 
     [Fact]
@@ -70,7 +77,7 @@ public class CompositeOperatorTests
     {
         var mutator = CompositeMutator.Create(NoChangeMutator<Permutation>.Instance.On(Tour), new Replacing<BoolVector>([false, false]).On(Packing));
 
-        Mutate(mutator).ShouldBe(First with { Part2 = Second.Part2 });
+        MutateFirst(mutator).ShouldBe(First with { Part2 = Second.Part2 });
     }
 
     [Fact]
@@ -78,7 +85,7 @@ public class CompositeOperatorTests
     {
         var mutator = CompositeMutator.Create(new Replacing<BoolVector>([false, false]).On(Packing));
 
-        Should.Throw<InvalidOperationException>(() => Mutate(mutator)).Message.ShouldContain(Tour.Name);
+        Should.Throw<InvalidOperationException>(() => MutateFirst(mutator)).Message.ShouldContain(Tour.Name);
     }
 
     [Fact]
@@ -86,7 +93,7 @@ public class CompositeOperatorTests
     {
         var mutator = CompositeMutator.Create(new Replacing<Permutation>([2, 1, 0]).On(Tour), new Replacing<BoolVector>([false, false]).On(Packing), new Replacing<Permutation>([1, 0, 2]).On(new Order()));
 
-        Should.Throw<InvalidOperationException>(() => Mutate(mutator)).Message.ShouldContain(nameof(Order));
+        Should.Throw<InvalidOperationException>(() => MutateFirst(mutator)).Message.ShouldContain(nameof(Order));
     }
 
     [Fact]
@@ -94,7 +101,7 @@ public class CompositeOperatorTests
     {
         var mutator = CompositeMutator.Create(new Replacing<Permutation>([2, 1, 0]).On(Tour), new Replacing<Permutation>([1, 0, 2]).On(Tour));
 
-        Should.Throw<InvalidOperationException>(() => Mutate(mutator)).Message.ShouldContain(Tour.Name);
+        Should.Throw<InvalidOperationException>(() => MutateFirst(mutator)).Message.ShouldContain(Tour.Name);
     }
 
     [Fact]
@@ -103,7 +110,7 @@ public class CompositeOperatorTests
         var mutator = Space.CombineMutator(new Replacing<Permutation>([2, 1, 0]), new Replacing<BoolVector>([false, false]));
 
         mutator.ShouldBe(CompositeMutator.Create(new Replacing<Permutation>([2, 1, 0]).On(Tour), new Replacing<BoolVector>([false, false]).On(Packing)));
-        Mutate(mutator).ShouldBe(Second);
+        MutateFirst(mutator).ShouldBe(Second);
     }
 
     [Fact]
@@ -121,7 +128,7 @@ public class CompositeOperatorTests
     [Fact]
     public void CompositeCreator_RejectsTwoCreatorsOfOneComponentWhenBuilt()
     {
-        var creator = CompositeCreator.Create(new RandomPermutationCreator().On(Tour), new RandomPermutationCreator().On(Tour), new RandomBoolVectorCreator().On(Packing));
+        var creator = CompositeCreator.Create(Tour.CreatedBy(new RandomPermutationCreator()), Tour.CreatedBy(new RandomPermutationCreator()), Packing.CreatedBy(new RandomBoolVectorCreator()));
 
         Should.Throw<InvalidOperationException>(() => Build(creator)).Message.ShouldContain(Tour.Name);
     }
@@ -129,7 +136,7 @@ public class CompositeOperatorTests
     [Fact]
     public void CompositeCreator_RejectsAComponentWithoutACreatorBeforeCreating()
     {
-        var creator = CompositeCreator.Create(new RandomPermutationCreator().On(Tour));
+        var creator = CompositeCreator.Create(Tour.CreatedBy(new RandomPermutationCreator()));
 
         Should.Throw<InvalidOperationException>(() => Build(creator)).Message.ShouldContain(Packing.Name);
     }
@@ -137,18 +144,80 @@ public class CompositeOperatorTests
     [Fact]
     public void CompositeCreator_RejectsACreatorOfAComponentTheSearchSpaceDoesNotCompose()
     {
-        var creator = CompositeCreator.Create(new RandomPermutationCreator().On(Tour), new RandomBoolVectorCreator().On(Packing), new RandomPermutationCreator().On(new Order()));
+        var creator = CompositeCreator.Create(Tour.CreatedBy(new RandomPermutationCreator()), Packing.CreatedBy(new RandomBoolVectorCreator()), new Order().CreatedBy(new RandomPermutationCreator()));
 
         Should.Throw<InvalidOperationException>(() => Build(creator)).Message.ShouldContain(nameof(Order));
     }
 
-    private static Thief Cross(IOperator<Crossover, Thief> crossover)
+    // Two components of one type with equal operators draw from separate streams. With one shared stream, every operator
+    // that forks its items by position would give both components the same values.
+    [Fact]
+    public void CompositeCreator_GivesEachComponentItsOwnRandomStream()
+    {
+        var creator = TwinsSearchSpace.CombineCreators(new RandomBoolVectorCreator(), new RandomBoolVectorCreator());
+
+        var executor = ResolutionScope.Create().Resolve<Twins, TwinsSpace, IProblem<Twins, TwinsSpace>>(creator, TwinsProblem);
+
+        var twins = executor.Create(1, RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
+
+        twins.Part1.ShouldNotBe(twins.Part2);
+    }
+
+    [Fact]
+    public void CompositeCrossover_GivesEachComponentItsOwnRandomStream()
+    {
+        var crossover = TwinsSearchSpace.CombineCrossover(new RandomBitsCrossover(), new RandomBitsCrossover());
+        var executor = ResolutionScope.Create().Resolve<Twins, TwinsSpace, IProblem<Twins, TwinsSpace>>(crossover, TwinsProblem);
+        var parent = new Twins(NoBits, NoBits);
+
+        var twins = executor.Cross([Parents.From(parent, parent)], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
+
+        twins.Part1.ShouldNotBe(twins.Part2);
+    }
+
+    [Fact]
+    public void CompositeMutator_GivesEachComponentItsOwnRandomStream()
+    {
+        var mutator = TwinsSearchSpace.CombineMutator(new RandomBitsMutator(), new RandomBitsMutator());
+
+        var executor = ResolutionScope.Create().Resolve<Twins, TwinsSpace, IProblem<Twins, TwinsSpace>>(mutator, TwinsProblem);
+
+        var twins = executor.Mutate([new Twins(NoBits, NoBits)], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
+
+        twins.Part1.ShouldNotBe(twins.Part2);
+    }
+
+    [Fact]
+    public void ComponentMutator_RejectsAMutatorThatReturnsAnotherNumberOfCandidates()
+    {
+        var mutator = new DroppingMutator<BoolVector>().On(Packing);
+
+        Should.Throw<InvalidOperationException>(() => MutateFirst(mutator)).Message.ShouldContain(Packing.Name);
+    }
+
+    [Fact]
+    public void ComponentCrossover_RejectsACrossoverThatReturnsAnotherNumberOfChildren()
+    {
+        var crossover = new DroppingCrossover<BoolVector>().On(Packing);
+
+        Should.Throw<InvalidOperationException>(() => CrossFirstWithSecond(crossover)).Message.ShouldContain(Packing.Name);
+    }
+
+    [Fact]
+    public void CompositeCreator_RejectsACreatorThatReturnsAnotherNumberOfValues()
+    {
+        var creator = CompositeCreator.Create(Tour.CreatedBy(new RandomPermutationCreator()), Packing.CreatedBy(new DroppingCreator<BoolVector>()));
+
+        Should.Throw<InvalidOperationException>(() => Build(creator).Create(1, RandomNumberGenerator.Create(0))).Message.ShouldContain(Packing.Name);
+    }
+
+    private static Thief CrossFirstWithSecond(IOperator<Crossover, Thief> crossover)
     {
         var executor = ResolutionScope.Create().Resolve<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>>(crossover, Problem);
         return executor.Cross([Parents.From(First, Second)], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
     }
 
-    private static Thief Mutate(IOperator<Mutation, Thief> mutator)
+    private static Thief MutateFirst(IOperator<Mutation, Thief> mutator)
     {
         var executor = ResolutionScope.Create().Resolve<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>>(mutator, Problem);
         return executor.Mutate([First], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
@@ -172,6 +241,35 @@ public class CompositeOperatorTests
     private sealed record Replacing<TCandidate>(TCandidate Replacement) : SingleCandidateMutator<TCandidate>
     {
         public override TCandidate MutateCandidate(TCandidate parent, IRandomNumberGenerator random) => Replacement;
+    }
+
+    // Replaces a vector with random bits from the stream its item receives.
+    private sealed record RandomBitsMutator : SingleCandidateMutator<BoolVector>
+    {
+        public override BoolVector MutateCandidate(BoolVector parent, IRandomNumberGenerator random) => RandomBits(parent.Count, random);
+    }
+
+    private sealed record RandomBitsCrossover : SingleCandidateCrossover<BoolVector>
+    {
+        public override BoolVector CrossParents(Parents<BoolVector> parents, IRandomNumberGenerator random) => RandomBits(parents.Parent1.Count, random);
+    }
+
+    private static BoolVector RandomBits(int length, IRandomNumberGenerator random) => new(Enumerable.Range(0, length).Select(_ => random.NextDouble() < 0.5));
+
+    // Returns no results, whatever it receives.
+    private sealed record DroppingMutator<TCandidate> : StatelessMutator<TCandidate>
+    {
+        public override IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random) => [];
+    }
+
+    private sealed record DroppingCrossover<TCandidate> : StatelessCrossover<TCandidate>
+    {
+        public override IReadOnlyList<TCandidate> Cross(IReadOnlyList<Parents<TCandidate>> parents, IRandomNumberGenerator random) => [];
+    }
+
+    private sealed record DroppingCreator<TCandidate> : StatelessCreator<TCandidate>
+    {
+        public override IReadOnlyList<TCandidate> Create(int count, IRandomNumberGenerator random) => [];
     }
 
     private sealed record TakeSecondParent<TCandidate> : SingleCandidateCrossover<TCandidate>

@@ -65,10 +65,10 @@ public sealed class CompositeRepresentationSpecs
 
         var algorithm = GeneticAlgorithm.Create(
             creator: CompositeCreator.Create(
-                new RandomPermutationCreator().On(PlanSpace.Order),
-                CompositeCreator.Create(
-                    new RandomBoolVectorCreator().On(MachineSpace.Enabled),
-                    new UniformDistributedCreator().On(MachineSpace.Speeds)).On(PlanSpace.Machine)),
+                PlanSpace.Order.CreatedBy(new RandomPermutationCreator()),
+                PlanSpace.Machine.CreatedBy(CompositeCreator.Create(
+                    MachineSpace.Enabled.CreatedBy(new RandomBoolVectorCreator()),
+                    MachineSpace.Speeds.CreatedBy(new UniformDistributedCreator())))),
             crossover: CompositeCrossover.Create(
                 new OrderCrossover().On(PlanSpace.Order),
                 CompositeCrossover.Create(

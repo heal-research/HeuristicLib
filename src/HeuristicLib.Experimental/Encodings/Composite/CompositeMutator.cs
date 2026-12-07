@@ -31,7 +31,8 @@ public interface IComponentMutator<TCompositeCandidate, TCompositeSearchSpace> :
 /// <see cref="NoChangeMutator{TCandidate}"/> on it, and mutate one component alone with its component mutator.
 /// </para>
 /// <para>
-/// It mutates with the component mutators in turn, as a <see cref="PipelineMutator{TCandidate}"/> of them does. Mutate
+/// It mutates with the component mutators in turn, each drawing from its own random stream, as a
+/// <see cref="PipelineMutator{TCandidate}"/> of them does. Mutate
 /// one randomly chosen component per candidate with
 /// <see cref="ChoosePerItem.Create{TOperation, TCandidate}(IReadOnlyList{IOperator{TOperation, TCandidate}})"/> over the
 /// component mutators instead. Validation checks each component's mutator against the component's search space.
@@ -64,7 +65,13 @@ public sealed record CompositeMutator<TCompositeCandidate, TCompositeSearchSpace
     {
         public override IReadOnlyList<TCompositeCandidate> Mutate(IReadOnlyList<TCompositeCandidate> parents, IRandomNumberGenerator random)
         {
-            return componentMutators.Aggregate(parents, (mutated, componentMutator) => componentMutator.Mutate(mutated, random));
+            var mutated = parents;
+            foreach (var (componentMutator, index) in componentMutators.Select((componentMutator, index) => (componentMutator, index)))
+            {
+                mutated = componentMutator.Mutate(mutated, random.Fork(index));
+            }
+
+            return mutated;
         }
     }
 }

@@ -6,6 +6,8 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <summary>Mutates with each child mutator in turn, each on the result of the one before.</summary>
+/// <remarks>Each child mutator draws from its own random stream, forked by its position.</remarks>
 public sealed record PipelineMutator<TCandidate> : MultiOperator<Mutation, TCandidate>
 {
     public PipelineMutator(IReadOnlyList<IOperator<Mutation, TCandidate>> childMutators)
@@ -26,9 +28,9 @@ public sealed record PipelineMutator<TCandidate> : MultiOperator<Mutation, TCand
         public override IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random)
         {
             var current = parents;
-            foreach (var mutator in childMutators)
+            foreach (var (mutator, index) in childMutators.Select((mutator, index) => (mutator, index)))
             {
-                current = mutator.Mutate(current, random);
+                current = mutator.Mutate(current, random.Fork(index));
             }
 
             return current;

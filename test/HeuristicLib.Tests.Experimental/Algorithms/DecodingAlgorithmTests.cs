@@ -33,8 +33,8 @@ public class DecodingAlgorithmTests
         var stepSizes = StepSizeSelfAdaptation.ForVectors();
         var strategy = EvolutionStrategy.Create(
             creator: CompositeCreator.Create(
-                new UniformDistributedCreator().On(stepSizes.ObjectParameters),
-                new ConstantVectorCreator(0.3).On(stepSizes.StepSizes)),
+                stepSizes.ObjectParameters.CreatedBy(new UniformDistributedCreator()),
+                stepSizes.StepSizes.CreatedBy(new ConstantVectorCreator(0.3))),
             mutator: new LogNormalSelfAdaptiveMutator(),
             populationSize: 5,
             numberOfChildren: 20,

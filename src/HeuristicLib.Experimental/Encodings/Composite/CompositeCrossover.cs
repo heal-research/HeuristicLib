@@ -34,8 +34,8 @@ public interface IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>
 /// <para>
 /// Each component crossover takes every other component from its first parent, so crossing with them in turn, each
 /// result being the next first parent, crosses every component of the parents. This holds when the components are
-/// independent, as the fields of a record are. Validation checks each component's crossover against the component's
-/// search space.
+/// independent, as the fields of a record are. Each component crossover draws from its own random stream, forked by its
+/// position. Validation checks each component's crossover against the component's search space.
 /// </para>
 /// </remarks>
 public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>(ValueArray<IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> ComponentCrossovers)
@@ -66,9 +66,9 @@ public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpa
         public override IReadOnlyList<TCompositeCandidate> Cross(IReadOnlyList<Parents<TCompositeCandidate>> parents, IRandomNumberGenerator random)
         {
             IReadOnlyList<TCompositeCandidate> children = [.. parents.Select(pair => pair.Parent1)];
-            foreach (var componentCrossover in componentCrossovers)
+            foreach (var (componentCrossover, index) in componentCrossovers.Select((componentCrossover, index) => (componentCrossover, index)))
             {
-                children = componentCrossover.Cross([.. children.Zip(parents, (child, pair) => Parents.From(child, pair.Parent2))], random);
+                children = componentCrossover.Cross([.. children.Zip(parents, (child, pair) => Parents.From(child, pair.Parent2))], random.Fork(index));
             }
 
             return children;

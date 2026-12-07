@@ -40,8 +40,8 @@ public sealed class SelfAdaptationSpecs
 
         var algorithm = EvolutionStrategy.Create(
                 creator: CompositeCreator.Create(
-                    new UniformDistributedCreator().On(stepSizes.ObjectParameters),
-                    new ConstantVectorCreator(1.0).On(stepSizes.StepSizes)),
+                    stepSizes.ObjectParameters.CreatedBy(new UniformDistributedCreator()),
+                    stepSizes.StepSizes.CreatedBy(new ConstantVectorCreator(1.0))),
                 mutator: new LogNormalSelfAdaptiveMutator(),
                 crossover: CompositeCrossover.Create(
                     new SinglePointCrossover().On(stepSizes.ObjectParameters),
@@ -67,8 +67,8 @@ public sealed class SelfAdaptationSpecs
 
         var algorithm = EvolutionStrategy.Create(
                 creator: CompositeCreator.Create(
-                    new UniformDistributedCreator().On(stepSize.ObjectParameters),
-                    new ConstantVectorCreator(1.0).On(stepSize.StepSizes)),
+                    stepSize.ObjectParameters.CreatedBy(new UniformDistributedCreator()),
+                    stepSize.StepSizes.CreatedBy(new ConstantVectorCreator(1.0))),
                 mutator: new LogNormalSelfAdaptiveMutator(),
                 populationSize: 10,
                 numberOfChildren: 40,
@@ -92,8 +92,8 @@ public sealed class SelfAdaptationSpecs
 
         var algorithm = EvolutionStrategy.Create(
                 creator: CompositeCreator.Create(
-                    new UniformDistributedCreator().On(stepSizes.ObjectParameters),
-                    new ConstantVectorCreator(0.0).On(stepSizes.StepSizes)),
+                    stepSizes.ObjectParameters.CreatedBy(new UniformDistributedCreator()),
+                    stepSizes.StepSizes.CreatedBy(new ConstantVectorCreator(0.0))),
                 mutator: new LogNormalSelfAdaptiveMutator(),
                 populationSize: 10,
                 numberOfChildren: 40,
@@ -117,8 +117,8 @@ public sealed class SelfAdaptationSpecs
 
         var algorithm = EvolutionStrategy.Create(
                 creator: CompositeCreator.Create(
-                    problem.SearchSpace.CombineCreators(new RandomPermutationCreator(), new UniformDistributedCreator()).On(stepSizes.ObjectParameters),
-                    new ConstantVectorCreator(1.0).On(stepSizes.StepSizes)),
+                    stepSizes.ObjectParameters.CreatedBy(problem.SearchSpace.CombineCreators(new RandomPermutationCreator(), new UniformDistributedCreator())),
+                    stepSizes.StepSizes.CreatedBy(new ConstantVectorCreator(1.0))),
                 mutator: PipelineMutator.Create(
                     new SwapMutator().On(stepSizes.ObjectParameters.Then(MixedSpace.Part1)),
                     new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted)),

@@ -374,27 +374,28 @@ public class RoutedOperatorTests
     }
 
     [Fact]
-    public void PipelineMutator_ShouldForwardSameInvocationDataToContractOnlyStages()
+    public void PipelineMutator_ShouldForwardSameInvocationDataAndAStreamPerStageToContractOnlyStages()
     {
         IReadOnlyList<int> parents = [1, 2, 3];
         var random = RandomNumberGenerator.Create(0);
         var problem = FuncProblem.Create((int x) => x, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
         var stageOrder = new List<int>();
+        var firstDraws = new List<ulong>();
         var first = new CallbackExecutionMutator((actualParents, actualRandom, actualSearchSpace, actualProblem) =>
         {
             actualParents.ShouldBeSameAs(parents);
-            actualRandom.ShouldBeSameAs(random);
             actualSearchSpace.ShouldBeSameAs(problem.SearchSpace);
             actualProblem.ShouldBeSameAs(problem);
+            firstDraws.Add(actualRandom.NextUInt64());
             stageOrder.Add(1);
             return actualParents;
         });
         var second = new CallbackExecutionMutator((actualParents, actualRandom, actualSearchSpace, actualProblem) =>
         {
             actualParents.ShouldBeSameAs(parents);
-            actualRandom.ShouldBeSameAs(random);
             actualSearchSpace.ShouldBeSameAs(problem.SearchSpace);
             actualProblem.ShouldBeSameAs(problem);
+            firstDraws.Add(actualRandom.NextUInt64());
             stageOrder.Add(2);
             return actualParents;
         });
@@ -404,6 +405,8 @@ public class RoutedOperatorTests
 
         result.ShouldBeSameAs(parents);
         stageOrder.ShouldBe([1, 2]);
+        firstDraws.ShouldBe([random.Fork(0).NextUInt64(), random.Fork(1).NextUInt64()]);
+        firstDraws.Distinct().Count().ShouldBe(2);
     }
 
     [Fact]
@@ -520,7 +523,7 @@ public class RoutedOperatorTests
     }
 
     [Fact]
-    public void PipelineInterceptor_PassesSameRandomAndOriginalPreviousStateToEveryStage()
+    public void PipelineInterceptor_PassesTheOriginalPreviousStateAndAStreamPerStageToEveryStage()
     {
         var observations = new List<(TestAlgorithmState? PreviousState, IRandomNumberGenerator Random)>();
         var interceptor = new RecordingStateInterceptor(observations.Add).Then(new RecordingStateInterceptor(observations.Add));
@@ -533,7 +536,7 @@ public class RoutedOperatorTests
 
         observations.Count.ShouldBe(2);
         observations.ShouldAllBe(observation => ReferenceEquals(observation.PreviousState, previousState));
-        observations.ShouldAllBe(observation => ReferenceEquals(observation.Random, random));
+        observations.Select(observation => observation.Random.NextUInt64()).ShouldBe([random.Fork(0).NextUInt64(), random.Fork(1).NextUInt64()]);
     }
 
     [Fact]

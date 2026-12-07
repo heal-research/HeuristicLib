@@ -46,7 +46,7 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2>(TS1 SearchSpace1, TS2 Searc
 
     public CompositeCreator<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>> CombineCreators(IOperator<Creation, T1> operator1, IOperator<Creation, T2> operator2)
     {
-        return CompositeCreator.Create(operator1.On(Part1), operator2.On(Part2));
+        return CompositeCreator.Create(Part1.CreatedBy(operator1), Part2.CreatedBy(operator2));
     }
 
     /// <summary>Mutates both components of every candidate.</summary>
@@ -107,7 +107,7 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>(TS1 SearchSpace1, 
 
     public CompositeCreator<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>> CombineCreators(IOperator<Creation, T1> operator1, IOperator<Creation, T2> operator2, IOperator<Creation, T3> operator3)
     {
-        return CompositeCreator.Create(operator1.On(Part1), operator2.On(Part2), operator3.On(Part3));
+        return CompositeCreator.Create(Part1.CreatedBy(operator1), Part2.CreatedBy(operator2), Part3.CreatedBy(operator3));
     }
 
     /// <summary>Mutates every component of every candidate.</summary>

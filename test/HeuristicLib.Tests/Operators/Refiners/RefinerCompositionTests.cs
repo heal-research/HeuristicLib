@@ -26,6 +26,19 @@ public class RefinerCompositionTests
         Refine(executor, 3).ShouldBe([9]);
     }
 
+    // Each stage forks its items from its own stream. With one shared stream, the two stages would draw the same number.
+    [Fact]
+    public void PipelineRefiner_GivesEachStageItsOwnRandomStream()
+    {
+        var draws = new List<ulong>();
+        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(PipelineRefiner.Create(new DrawRecordingRefiner(draws), new DrawRecordingRefiner(draws)), CreateProblem());
+
+        Refine(executor, 3);
+
+        draws.Count.ShouldBe(2);
+        draws.Distinct().Count().ShouldBe(2);
+    }
+
     [Fact]
     public void PipelineRefiner_WithoutChildRefiners_ReturnsCandidatesUnchanged()
     {
@@ -229,6 +242,15 @@ public class RefinerCompositionTests
     private sealed record MultiplyRefiner(int Factor) : SingleCandidateRefiner<int, DummySearchSpace<int>>
     {
         public override int RefineCandidate(int candidate, IRandomNumberGenerator random, DummySearchSpace<int> searchSpace) => candidate * Factor;
+    }
+
+    private sealed record DrawRecordingRefiner(List<ulong> Draws) : SingleCandidateRefiner<int, DummySearchSpace<int>>
+    {
+        public override int RefineCandidate(int candidate, IRandomNumberGenerator random, DummySearchSpace<int> searchSpace)
+        {
+            Draws.Add(random.NextUInt64());
+            return candidate;
+        }
     }
 
     private sealed record ThrowingRefiner : StatelessRefiner<int, DummySearchSpace<int>>

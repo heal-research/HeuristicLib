@@ -92,7 +92,7 @@ Rate controlled composition is intended for operations that should be applied co
 
 ## Sequential composition
 
-`PipelineMutator` passes the complete result batch from each mutator to the next mutator in order.
+`PipelineMutator` passes the complete result batch from each mutator to the next mutator in order. Each mutator draws from its own random stream, forked by its position.
 
 ```csharp
 var mutator = PipelineMutator.Create(firstMutator, secondMutator);
@@ -363,7 +363,7 @@ A scope resolves one runtime adaptation per configuration reference, and indepen
 
 ## Randomness and executors
 
-Every operation call receives an explicit random number generator, and compositions invoke children in the order defined by their policy. Random draw order is therefore part of reproducible behavior. Adding, removing or reordering child operators may change later random draws even when the same root seed is used. The built in terminators and interceptors draw nothing, so `AnyTerminator`, `AllTerminator` and `PipelineInterceptor` are deterministic with respect to child ordering unless a child draws or depends on some other explicit input or external resource.
+Every operation call receives an explicit random number generator, and compositions invoke children in the order defined by their policy. Random draw order is therefore part of reproducible behavior. The pipelines fork one stream per stage, keyed by the stage's position, so two equal stages draw different numbers. Adding, removing or reordering child operators may change later random draws even when the same root seed is used. The built in terminators and interceptors draw nothing, so `AnyTerminator`, `AllTerminator` and `PipelineInterceptor` are deterministic with respect to child ordering unless a child draws or depends on some other explicit input or external resource.
 
 Child configurations resolve when each composition executor is built, and each construction has independent private fields. [Sharing](/guide/fundamentals/configurations#sharing-executors) keeps one executor across child scopes.
 

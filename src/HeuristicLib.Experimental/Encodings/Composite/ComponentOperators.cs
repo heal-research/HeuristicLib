@@ -53,6 +53,7 @@ public sealed record ComponentMutator<TCompositeCandidate, TCompositeSearchSpace
         public override IReadOnlyList<TCompositeCandidate> Mutate(IReadOnlyList<TCompositeCandidate> parents, IRandomNumberGenerator random)
         {
             var mutated = mutator.Mutate([.. parents.Select(component.Get)], random);
+            ComponentOperation.ThrowIfCountDiffers(mutated.Count, parents.Count, component, "mutator");
             return [.. parents.Zip(mutated, component.With)];
         }
     }
@@ -99,6 +100,7 @@ public sealed record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpa
         public override IReadOnlyList<TCompositeCandidate> Cross(IReadOnlyList<Parents<TCompositeCandidate>> parents, IRandomNumberGenerator random)
         {
             var crossed = crossover.Cross([.. parents.Select(pair => Parents.From(component.Get(pair.Parent1), component.Get(pair.Parent2)))], random);
+            ComponentOperation.ThrowIfCountDiffers(crossed.Count, parents.Count, component, "crossover");
             return [.. parents.Zip(crossed, (pair, child) => component.With(pair.Parent1, child))];
         }
     }
@@ -195,6 +197,18 @@ public static class ComponentOperation
         if (unknown.Count > 0)
         {
             throw new InvalidOperationException($"The search space does not compose these components, which have a {operatorRole}: {Names(unknown)}.");
+        }
+    }
+
+    /// <summary>
+    /// Throws when the operator of <paramref name="component"/> returned another number of results than it received
+    /// inputs, which would otherwise drop or misplace candidates.
+    /// </summary>
+    internal static void ThrowIfCountDiffers(int resultCount, int inputCount, ICandidateComponent component, string operatorRole)
+    {
+        if (resultCount != inputCount)
+        {
+            throw new InvalidOperationException($"The {operatorRole} of the component {component.Name} returned {resultCount} results for {inputCount} candidates.");
         }
     }
 
