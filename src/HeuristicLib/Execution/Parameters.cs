@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.SearchSpaces;
+
 namespace HEAL.HeuristicLib.Execution;
 
 /// <summary>One declared parameter of a configuration type: its name and how to read and vary it.</summary>
@@ -24,6 +26,12 @@ public interface IParameter
 
     /// <summary>The execution this parameter's children run under, given the execution of the owner.</summary>
     ExecutionSignature ChildExecution(ExecutionSignature execution) => execution;
+
+    /// <summary>
+    /// The search space this parameter's children run over, given the owner and the owner's search space, or
+    /// <see langword="null"/> when it cannot be derived, so validation does not check the children's operators.
+    /// </summary>
+    TypedSearchSpace? ChildSearchSpace(IConfigurationNode owner, TypedSearchSpace searchSpace) => searchSpace;
 
     // Returns the owner with this parameter's slots passed through the rewriter, or the same instance when none changed.
     internal IConfigurationNode Rewrite(IConfigurationNode owner, ISlotRewriter rewriter);
@@ -109,6 +117,19 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
     /// <remarks>State the same types the owner passes when it resolves the child.</remarks>
     public Func<ExecutionSignature, ExecutionSignature>? ChildExecution { get; init; }
 
+    /// <summary>
+    /// Maps the owner and its search space to the search space a child in this slot runs over, for a composite that
+    /// resolves the child over a search space it derives, such as an algorithm that searches another representation than
+    /// the problem's. Leave it out for a child that runs over the owner's search space, which is the usual case.
+    /// </summary>
+    /// <remarks>
+    /// Return the search space the owner derives when it resolves the child, created with
+    /// <see cref="TypedSearchSpace.Of{TCandidate}"/>, and state the child's types in <see cref="ChildExecution"/>. Return
+    /// <see langword="null"/> for a search space the owner cannot derive from; validation then does not check the child's
+    /// operators.
+    /// </remarks>
+    public Func<TOwner, ISearchSpace, TypedSearchSpace?>? ChildSearchSpace { get; init; }
+
     public TValue Get(TOwner owner) => get(owner);
 
     public TOwner With(TOwner owner, TValue value) => with(owner, value);
@@ -119,6 +140,11 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
         holdsConfiguration && get((TOwner)owner) is IConfigurationNode child ? [child] : [];
 
     ExecutionSignature IParameter.ChildExecution(ExecutionSignature execution) => ChildExecution is { } forward ? forward(execution) : execution;
+
+    TypedSearchSpace? IParameter.ChildSearchSpace(IConfigurationNode owner, TypedSearchSpace searchSpace)
+    {
+        return ChildSearchSpace is null ? searchSpace : ChildSearchSpace((TOwner)owner, searchSpace.SearchSpace);
+    }
 
     IConfigurationNode IParameter.Rewrite(IConfigurationNode owner, ISlotRewriter rewriter)
     {

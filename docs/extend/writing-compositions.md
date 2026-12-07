@@ -61,7 +61,7 @@ public record EliteSelector<TCandidate> : Operator<Selection, TCandidate>
 
 Like every composite, these name only the candidate. A child slot is `IOperator<Selection, TCandidate>`, and the run's search space and problem arrive as method type arguments on `CreateExecutor`. See [Choose an arity](/extend/writing-operators#choose-an-arity) for what that costs the author and why it costs the consumer nothing.
 
-A declared child is checked against the run of its owner. A child resolved under other types states them on its parameter with `ChildExecution`. See [Resolve an operator under another objective](/extend/writing-operators#resolve-an-operator-under-another-objective) and [A composition answers for what it resolves](/extend/declaring-invariants#a-composition-answers-for-what-it-resolves).
+A declared child is checked against the run and search space of its owner. A child resolved under other types states them on its parameter with `ChildExecution`, and a child resolved over a search space its owner derives returns that space from `ChildSearchSpace`. See [Resolve an operator under another objective](/extend/writing-operators#resolve-an-operator-under-another-objective) and [A composition answers for what it resolves](/extend/declaring-invariants#a-composition-answers-for-what-it-resolves).
 
 ## A complete stateful composition
 

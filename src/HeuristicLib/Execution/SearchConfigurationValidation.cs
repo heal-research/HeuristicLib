@@ -56,6 +56,11 @@ public sealed record ValidationReport(ValueArray<ValidationDiagnostic> Diagnosti
 /// node directly rather than building anything, it also reaches children a run would only resolve later, such as the
 /// stages inside a cycling algorithm.
 /// </para>
+/// <para>
+/// A child is checked against its owner's search space, unless its parameter derives another one with
+/// <see cref="IParameter.ChildSearchSpace"/>; the child and everything below it are then checked against that space. An
+/// operator over another candidate type than the search space it is checked against is not checked.
+/// </para>
 /// </remarks>
 public static class SearchConfigurationValidation
 {
@@ -71,7 +76,7 @@ public static class SearchConfigurationValidation
     public static ValidationReport Validate<TCandidate>(IConfigurationNode configuration, ISearchSpace<TCandidate> searchSpace)
     {
         var diagnostics = ImmutableArray.CreateBuilder<ValidationDiagnostic>();
-        Walk(configuration, configuration.GetType().Name, searchSpace, new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance), diagnostics);
+        Walk(configuration, configuration.GetType().Name, TypedSearchSpace.Of(searchSpace), new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance), diagnostics);
         return new ValidationReport(diagnostics.ToImmutable());
     }
 
@@ -86,7 +91,7 @@ public static class SearchConfigurationValidation
         var rootPath = configuration.GetType().Name;
 
         ReportMismatch(configuration, rootPath, execution, diagnostics);
-        Walk(configuration, rootPath, searchSpace, new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance), diagnostics);
+        Walk(configuration, rootPath, TypedSearchSpace.Of(searchSpace), new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance), diagnostics);
         return new ValidationReport(diagnostics.ToImmutable());
     }
 
@@ -145,9 +150,11 @@ public static class SearchConfigurationValidation
     /// <remarks>
     /// Children are visited first, and a composition's own failure is suppressed when a descendant already reported
     /// the same invariant. A composed operator inherits its children's limits, so repeating them would bury the one
-    /// diagnostic that names the operator a user has to change.
+    /// diagnostic that names the operator a user has to change. Invariants reported against a derived search space
+    /// belong to that space and suppress nothing above it. A <see langword="null"/> search space is one a parameter
+    /// could not derive; nothing below it is checked.
     /// </remarks>
-    private static HashSet<string> Walk<TCandidate>(IConfigurationNode node, string path, ISearchSpace<TCandidate> searchSpace, HashSet<IConfigurationNode> visited, ImmutableArray<ValidationDiagnostic>.Builder diagnostics)
+    private static HashSet<string> Walk(IConfigurationNode node, string path, TypedSearchSpace? searchSpace, HashSet<IConfigurationNode> visited, ImmutableArray<ValidationDiagnostic>.Builder diagnostics)
     {
         var reported = new HashSet<string>(StringComparer.Ordinal);
         if (!visited.Add(node))
@@ -155,17 +162,22 @@ public static class SearchConfigurationValidation
             return reported;
         }
 
-        foreach (var (child, childPath, _) in Children(node, path))
+        foreach (var (child, childPath, parameter) in Children(node, path))
         {
-            reported.UnionWith(Walk(child, childPath, searchSpace, visited, diagnostics));
+            var childSearchSpace = searchSpace is null ? null : parameter.ChildSearchSpace(node, searchSpace);
+            var childReported = Walk(child, childPath, childSearchSpace, visited, diagnostics);
+            if (ReferenceEquals(childSearchSpace, searchSpace))
+            {
+                reported.UnionWith(childReported);
+            }
         }
 
-        if (node is not IOperator candidateOperator)
+        if (node is not IOperator candidateOperator || searchSpace is null)
         {
             return reported;
         }
 
-        var incompatibilities = SearchSpaceCompatibility.Check(candidateOperator, searchSpace);
+        var incompatibilities = searchSpace.Check(candidateOperator);
         foreach (var incompatibility in incompatibilities)
         {
             if (!reported.Contains(incompatibility.InvariantName))
