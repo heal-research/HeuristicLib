@@ -112,22 +112,47 @@ public sealed record MeanObjectiveVectorAggregator : IObjectiveVectorAggregator
         objectiveVectors.Mean();
 }
 
+/// <summary>Takes the median vector by the total objective order, or the median of each objective when there is no total order.</summary>
+/// <remarks>
+/// An even number of vectors has two middle ones, of which the worse one is taken. The medians of separate objectives can
+/// form a vector that no repetition produced, as a mean does.
+/// </remarks>
 public sealed record MedianObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
     public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
-        objectiveVectors.Median(objectiveDirections);
+        objectiveDirections.TotalOrderComparer is NoTotalOrderComparer
+            ? SeparateObjectives.Ranked(objectiveVectors, objectiveDirections, objectiveVectors.Count / 2)
+            : objectiveVectors.Median(objectiveDirections);
 }
 
+/// <summary>Takes the best vector by the total objective order, or the best value of each objective when there is no total order.</summary>
+/// <remarks>The best values of separate objectives can form a vector that no repetition produced, as a mean does.</remarks>
 public sealed record BestObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
     public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
-        objectiveVectors.Best(objectiveDirections);
+        objectiveDirections.TotalOrderComparer is NoTotalOrderComparer
+            ? SeparateObjectives.Ranked(objectiveVectors, objectiveDirections, 0)
+            : objectiveVectors.Best(objectiveDirections);
 }
 
+/// <summary>Takes the worst vector by the total objective order, or the worst value of each objective when there is no total order.</summary>
+/// <remarks>The worst values of separate objectives can form a vector that no repetition produced, as a mean does.</remarks>
 public sealed record WorstObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
     public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
-        objectiveVectors.Worst(objectiveDirections);
+        objectiveDirections.TotalOrderComparer is NoTotalOrderComparer
+            ? SeparateObjectives.Ranked(objectiveVectors, objectiveDirections, objectiveVectors.Count - 1)
+            : objectiveVectors.Worst(objectiveDirections);
+}
+
+internal static class SeparateObjectives
+{
+    /// <summary>Takes from each objective the value at <paramref name="rank"/>, counted from its best value.</summary>
+    internal static ObjectiveVector Ranked(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections, int rank) =>
+        new(objectiveDirections.Directions.Select((direction, index) => objectiveVectors
+            .Select(vector => vector[index])
+            .Order(Comparer<double>.Create((left, right) => ObjectiveValue.Compare(left, right, direction)))
+            .ElementAt(rank)));
 }
 
 public static class RepeatingEvaluatorExtensions

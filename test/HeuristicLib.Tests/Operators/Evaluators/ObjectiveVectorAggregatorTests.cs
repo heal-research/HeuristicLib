@@ -42,6 +42,18 @@ public class ObjectiveVectorAggregatorTests
         ObjectiveVectorAggregation.Worst.Aggregate(objectiveVectors, Objective).ShouldBe(new ObjectiveVector(3.0));
     }
 
+    // Four values per objective, so the median shows which of the two middle ones is taken. NaN is the worst value.
+    [Fact]
+    public void WithoutATotalOrder_DirectionAwareAggregatorsCombineEachObjectiveSeparately()
+    {
+        var directions = MultiObjective.Create(ObjectiveDirection.Minimize, ObjectiveDirection.Maximize);
+        ObjectiveVector[] objectiveVectors = [new(3.0, 20.0), new(1.0, 10.0), new(4.0, double.NaN), new(2.0, 30.0)];
+
+        ObjectiveVectorAggregation.Median.Aggregate(objectiveVectors, directions).ShouldBe(new ObjectiveVector(3.0, 10.0));
+        ObjectiveVectorAggregation.Best.Aggregate(objectiveVectors, directions).ShouldBe(new ObjectiveVector(1.0, 30.0));
+        ObjectiveVectorAggregation.Worst.Aggregate(objectiveVectors, directions).ShouldBe(new ObjectiveVector(4.0, double.NaN));
+    }
+
     [Fact]
     public void BuiltInAggregators_HaveStructuralValueEquality()
     {

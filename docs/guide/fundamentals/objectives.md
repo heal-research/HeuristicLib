@@ -35,8 +35,9 @@ Do not invent a total ordering unless your domain supplies a real preference, su
 
 Algorithms and operators differ in what they ask of the objective:
 
-- **Comparing two candidates** works with dominance. `TournamentSelector`, `HillClimber`, `OrderedParentPairsSelector` and the improvement criteria of a refiner use the total order when there is one and dominance otherwise. Two candidates that trade one objective for another then count as neither better nor worse.
+- **Comparing two candidates** works with dominance. `TournamentSelector`, `HillClimber`, `OrderedParentPairsSelector` and the improvement criteria of a refiner use the total order when there is one and dominance otherwise. Two candidates that trade one objective for another then count as neither better nor worse. `ObjectiveVector.IsBetterThan(other, objective)` applies the same rule in your own operators.
 - **Ranking candidates** needs a total order. Elitism, `EvolutionStrategy`, `BestSelector`, the rank selectors and `StagnationTerminator` are [refused before the run](/guide/fundamentals/invariants-and-validation#settings) on a problem without one.
+- **Combining repeated evaluations** works without one. `RepeatingEvaluator` then takes the best, worst or median value of each objective separately, as it does for the mean. The result can be a vector that no single evaluation produced.
 
 Dominance decides fewer comparisons as the number of objectives grows or the search nears the Pareto front. A tournament then comes close to a random pick, and a hill climber often stops early because few neighbors dominate its solution. Prefer `NSGA2` to search for a front.
 
