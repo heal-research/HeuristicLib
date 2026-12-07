@@ -1,20 +1,24 @@
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Execution;
 
 /// <summary>
-/// One problem found while validating a configuration, naming where in the configuration it was found.
+/// One finding from validating a configuration, naming where in the configuration it was found.
 /// </summary>
+/// <remarks>
+/// <paramref name="Path"/> is relative to the validated configuration, in the notation of parameter paths, such as
+/// <c>Mutator.ChildOperators[1].Rate</c>. It is empty for the validated configuration itself.
+/// </remarks>
 public sealed record ValidationDiagnostic(string Path, string Message)
 {
-    public override string ToString() => $"{Path}: {Message}";
+    public override string ToString() => Path.Length == 0 ? Message : $"{Path}: {Message}";
 }
 
 /// <summary>
-/// Everything a validation pass found. An empty report means the configuration is usable over the search space it was
-/// checked against.
+/// Everything a validation found. An empty report means that nothing it checked stops the configuration from running.
 /// </summary>
 public sealed record ValidationReport(ValueArray<ValidationDiagnostic> Diagnostics)
 {
@@ -32,63 +36,77 @@ public sealed record ValidationReport(ValueArray<ValidationDiagnostic> Diagnosti
             return;
         }
 
-        throw new InvalidOperationException(
-            $"The configuration cannot be used over this search space:{Environment.NewLine}" +
-            string.Join(Environment.NewLine, Diagnostics.Select(diagnostic => $"  - {diagnostic}")));
+        throw Failure("The configuration cannot run", Diagnostics);
     }
+
+    internal static InvalidOperationException Failure(string summary, IReadOnlyList<ValidationDiagnostic> diagnostics) =>
+        new($"{summary}:{Environment.NewLine}{string.Join(Environment.NewLine, diagnostics.Select(diagnostic => $"  - {diagnostic}"))}");
 
     public override string ToString() =>
         IsValid ? "valid" : string.Join(Environment.NewLine, Diagnostics.Select(diagnostic => diagnostic.ToString()));
 }
 
 /// <summary>
-/// Checks a configuration graph against a search space before a run starts, so an incompatible operator is reported
-/// up front rather than when the algorithm first reaches it.
+/// Checks a configuration graph before a run starts, so a configuration that cannot run is reported up front rather than
+/// when the algorithm first reaches it.
 /// </summary>
 /// <remarks>
 /// The walk goes over declared parameters, so it reaches what a configuration declares, including configurations written
-/// outside the library, and it runs once per validation, never during a run.
+/// outside the library, and it runs once per validation, never during a run. It builds nothing, so it also reaches
+/// children a run would only resolve later, such as the stages inside a cycling algorithm.
 /// <para>
-/// Two independent questions are asked of each node. Whether it declares an invariant contract the search space
-/// contradicts, which is skipped when it declares none; and, when the run's types are supplied, whether it was
-/// written for them at all. The second is the same <see cref="ExecutionSignature.Supports(IConfigurationNode)"/> resolution
-/// asks before it builds, so validation and execution decide by one rule. Because the walk asks each
-/// node directly rather than building anything, it also reaches children a run would only resolve later, such as the
-/// stages inside a cycling algorithm.
+/// Three independent questions are asked of each configuration. Whether its own settings let it run, which is its
+/// <see cref="IConfigurationNode.Validate"/>. Whether it declares an invariant contract the search space contradicts,
+/// which is skipped when it declares none. And, when the run's types are supplied, whether it was written for them at
+/// all, which is the <see cref="ExecutionSignature.Supports(IConfigurationNode)"/> resolution asks before it builds.
+/// </para>
+/// <para>
+/// A child whose parameter states a <see cref="Parameter{TOwner, TValue}.ChildExecution"/> runs on another problem, which
+/// its owner only creates during the run. Its settings are checked without a problem and search space, and invariant
+/// contracts are not checked there. The checks that need the problem run when the child is built.
 /// </para>
 /// </remarks>
 public static class SearchConfigurationValidation
 {
     /// <summary>
-    /// Validates every operator reachable from <paramref name="configuration"/> against
-    /// <paramref name="searchSpace"/>, checking declared invariants only.
+    /// Validates every configuration reachable from <paramref name="configuration"/> against
+    /// <paramref name="searchSpace"/>: its settings and, for an operator, its declared invariants.
     /// </summary>
     /// <remarks>
     /// The form to use for one operator or composition on its own, where there is no problem and no search state to
-    /// name. Use the overload taking an <see cref="ExecutionSignature"/> where all three are known; it adds the check
-    /// that each configuration was written for that execution.
+    /// name. The overload taking a problem and an <see cref="ExecutionSignature"/> also checks what depends on the
+    /// objective, and that each configuration was written for that execution.
     /// </remarks>
     public static ValidationReport Validate<TCandidate>(IConfigurationNode configuration, ISearchSpace<TCandidate> searchSpace)
     {
-        var diagnostics = ImmutableArray.CreateBuilder<ValidationDiagnostic>();
-        Walk(configuration, configuration.GetType().Name, searchSpace, new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance), diagnostics);
-        return new ValidationReport(diagnostics.ToImmutable());
+        var diagnostics = new List<ValidationDiagnostic>();
+        WalkAll(configuration, searchSpace, problem: null, diagnostics);
+        return new ValidationReport(diagnostics.ToValueArray());
     }
 
     /// <summary>
-    /// Validates every operator reachable from <paramref name="configuration"/> against
-    /// <paramref name="searchSpace"/>, and every configuration in the graph against
-    /// <paramref name="execution"/>.
+    /// Validates every configuration reachable from <paramref name="configuration"/> against
+    /// <paramref name="problem"/> and its search space, and against the types of <paramref name="execution"/>.
     /// </summary>
-    public static ValidationReport Validate<TCandidate>(IConfigurationNode configuration, ISearchSpace<TCandidate> searchSpace, ExecutionSignature execution)
+    public static ValidationReport Validate<TCandidate>(IConfigurationNode configuration, IProblem<TCandidate, ISearchSpace<TCandidate>> problem, ExecutionSignature execution)
     {
-        var diagnostics = ImmutableArray.CreateBuilder<ValidationDiagnostic>();
-        var rootPath = configuration.GetType().Name;
-
-        ReportMismatch(configuration, rootPath, execution, diagnostics);
-        Walk(configuration, rootPath, searchSpace, new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance), diagnostics);
-        return new ValidationReport(diagnostics.ToImmutable());
+        var diagnostics = new List<ValidationDiagnostic>();
+        ReportMismatch(configuration, "", execution, diagnostics);
+        WalkAll(configuration, problem.SearchSpace, problem, diagnostics);
+        return new ValidationReport(diagnostics.ToValueArray());
     }
+
+    /// <summary>Throws when <paramref name="configuration"/> cannot run with its own settings, leaving its children to their own construction.</summary>
+    internal static void RequireValid(IConfigurationNode configuration, IProblem? problem, ISearchSpace? searchSpace)
+    {
+        var diagnostics = new List<ValidationDiagnostic>();
+        configuration.Validate(new ValidationContext(configuration, "", problem, searchSpace, diagnostics));
+        if (diagnostics.Count > 0)
+            throw ValidationReport.Failure($"{ExecutionSignature.Name(configuration.GetType())} cannot run", diagnostics);
+    }
+
+    /// <summary>Appends a parameter name to the path of the configuration declaring it.</summary>
+    internal static string Combine(string path, string name) => path.Length == 0 ? name : $"{path}.{name}";
 
     /// <summary>
     /// The failure resolution reports when <paramref name="configuration"/> does not support <paramref name="execution"/>,
@@ -96,11 +114,9 @@ public static class SearchConfigurationValidation
     /// </summary>
     internal static InvalidOperationException Mismatch(IConfigurationNode configuration, ExecutionSignature execution)
     {
-        var diagnostics = ImmutableArray.CreateBuilder<ValidationDiagnostic>();
-        ReportMismatch(configuration, ExecutionSignature.Name(configuration.GetType()), execution, diagnostics);
-        return new InvalidOperationException(
-            $"{ExecutionSignature.Name(configuration.GetType())} cannot run over {execution}:{Environment.NewLine}" +
-            string.Join(Environment.NewLine, diagnostics.Select(diagnostic => $"  - {diagnostic}")));
+        var diagnostics = new List<ValidationDiagnostic>();
+        ReportMismatch(configuration, "", execution, diagnostics);
+        return ValidationReport.Failure($"{ExecutionSignature.Name(configuration.GetType())} cannot run over {execution}", diagnostics);
     }
 
     /// <summary>
@@ -139,15 +155,27 @@ public static class SearchConfigurationValidation
             .Select(contract => ExecutionSignature.Name(contract.GetGenericArguments()[1]))
             .DefaultIfEmpty("no search state"));
 
+    // Children on another problem are walked last, without a problem and search space. A configuration placed on both
+    // sides is thereby checked once, where more is known about it.
+    private static void WalkAll<TCandidate>(IConfigurationNode configuration, ISearchSpace<TCandidate> searchSpace, IProblem? problem, List<ValidationDiagnostic> diagnostics)
+    {
+        var visited = new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance);
+        var onOtherProblems = new Queue<(IConfigurationNode Node, string Path)>();
+        Walk(configuration, "", searchSpace, problem, visited, onOtherProblems, diagnostics);
+        while (onOtherProblems.TryDequeue(out var next))
+            Walk<TCandidate>(next.Node, next.Path, searchSpace: null, problem: null, visited, onOtherProblems, diagnostics);
+    }
+
     /// <summary>
     /// Reports the node and everything below it, returning the invariants already reported in this subtree.
     /// </summary>
     /// <remarks>
-    /// Children are visited first, and a composition's own failure is suppressed when a descendant already reported
-    /// the same invariant. A composed operator inherits its children's limits, so repeating them would bury the one
-    /// diagnostic that names the operator a user has to change.
+    /// For invariants, children come first, and a composition's own failure is suppressed when a descendant already
+    /// reported the same invariant. A composed operator inherits its children's limits, so repeating them would bury the
+    /// one diagnostic that names the operator a user has to change.
     /// </remarks>
-    private static HashSet<string> Walk<TCandidate>(IConfigurationNode node, string path, ISearchSpace<TCandidate> searchSpace, HashSet<IConfigurationNode> visited, ImmutableArray<ValidationDiagnostic>.Builder diagnostics)
+    private static HashSet<string> Walk<TCandidate>(IConfigurationNode node, string path, ISearchSpace<TCandidate>? searchSpace, IProblem? problem,
+        HashSet<IConfigurationNode> visited, Queue<(IConfigurationNode Node, string Path)> onOtherProblems, List<ValidationDiagnostic> diagnostics)
     {
         var reported = new HashSet<string>(StringComparer.Ordinal);
         if (!visited.Add(node))
@@ -155,12 +183,16 @@ public static class SearchConfigurationValidation
             return reported;
         }
 
-        foreach (var (child, childPath, _) in Children(node, path))
+        node.Validate(new ValidationContext(node, path, problem, searchSpace, diagnostics));
+        foreach (var (child, childPath, parameter) in Children(node, path))
         {
-            reported.UnionWith(Walk(child, childPath, searchSpace, visited, diagnostics));
+            if (parameter.HasOtherProblem)
+                onOtherProblems.Enqueue((child, childPath));
+            else
+                reported.UnionWith(Walk(child, childPath, searchSpace, problem, visited, onOtherProblems, diagnostics));
         }
 
-        if (node is not IOperator candidateOperator)
+        if (searchSpace is null || node is not IOperator candidateOperator)
         {
             return reported;
         }
@@ -190,7 +222,7 @@ public static class SearchConfigurationValidation
     /// A subtree that answers yes is not descended into at all. Each child is asked about the execution its configuration
     /// and then its parameter hand it, so a child is reported against the same types it receives during construction.
     /// </remarks>
-    private static bool ReportMismatch(IConfigurationNode node, string path, ExecutionSignature execution, ImmutableArray<ValidationDiagnostic>.Builder diagnostics)
+    private static bool ReportMismatch(IConfigurationNode node, string path, ExecutionSignature execution, List<ValidationDiagnostic> diagnostics)
     {
         if (execution.Supports(node))
         {
@@ -227,13 +259,13 @@ public static class SearchConfigurationValidation
     {
         public IConfigurationNode Slot(IConfigurationNode owner, string name, Type slotType, IConfigurationNode child)
         {
-            found.Add((child, $"{path}.{name}", parameter));
+            found.Add((child, Combine(path, name), parameter));
             return child;
         }
 
         public IConfigurationNode Reference(string name, IConfigurationNode entry)
         {
-            found.Add((entry, $"{path}.{name}", parameter));
+            found.Add((entry, Combine(path, name), parameter));
             return entry;
         }
 

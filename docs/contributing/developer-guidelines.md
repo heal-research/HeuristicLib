@@ -210,11 +210,21 @@ A setting has one input path.
 - Every configuration property is `{ get; init; }` so `with` can vary it.
 - Executor children and run data are `{ get; }` because executors are not reconfigured.
 
-### § 4.7 Validate complete configurations when building
+### § 4.7 Let each configuration check its own settings
 
-Retain configuration values unchanged during construction and `with`. Validate them at the start of `CreateExecutor` and throw `InvalidOperationException` before execution begins. Bound bases validate run-type compatibility before calling the hook. Do not add a separate validation API.
+Retain configuration values unchanged during construction and `with`. Check them in `IConfigurationNode.Validate`, which the authoring bases expose as a protected hook:
 
-For operation parameterized operators, validate immutable configuration at the start of `CreateExecutor` before resolving children. `Supports` supplies preflight metadata and resolution checks each executor against its requested interface. A wrapper rejects a child it cannot serve in its constructor, or in `CreateExecutor` before it resolves the child. A construction failure ends the scope tree while retaining published results.
+- Check the configuration's own settings: single values, relations between them, and their fit to the search space and problem. Children have their own hook. Do not repeat the check in `CreateExecutor`.
+- Report only the failure tier of § 6.2.
+- Report through the `ValidationContext` and do not throw, so that one validation lists everything to change. Pass the parameter whose value has to change.
+- Skip a check that needs the problem or search space when the context does not know it.
+- Call `base.Validate(context)` first in an override.
+
+Validation calls the hook for every declared configuration before a run starts. Resolution calls it again right before it builds a configuration, so `CreateExecutor` only runs with valid settings, also for a direct resolution, a child created during the run and a run created with `validate: false`. A rejection at that point leaves the scope usable unless another configuration was being built.
+
+A composition that runs a child on another problem states `ChildExecution` on the child's parameter, also when the other problem has the types of its own. Validation otherwise checks the child against the run's problem and search space.
+
+`Supports` decides from types alone whether a configuration fits a run, and bound bases check it before calling the construction hook. A wrapper rejects an operation it cannot serve in its constructor, or in `CreateExecutor` before it resolves the child. A construction failure ends the scope tree while retaining published results.
 
 Analyzer result creation must not depend on a requesting executor or its children. Its `CreateExecutionNode` receives a root `ResolutionScope`. Recorders receive only `RunResults`. Clock readings are run results created by clocks in the root scope and obtained through `results.Result(clock)`. Failed creation publishes no result. A later lookup can retry. A failure during executor construction ends the scope tree, while published results remain readable.
 
@@ -241,7 +251,7 @@ Use a record only when structural equality is the contract. Use a class for a ca
 
 Do not add null checks for non-nullable reference parameters or properties. Trust their declared nullability contract.
 
-Validate problem, search space and operation inputs in the role method before random draws, state changes or substantial work. Configuration checks belong in execution creation.
+Validate problem, search space and operation inputs in the role method before random draws, state changes or substantial work. Configuration checks belong in `Validate` (§ 4.7).
 
 ### § 4.11 Expose configuration and hide execution machinery
 
@@ -366,7 +376,7 @@ A setting is a value an operator or algorithm configuration holds, such as a rat
 
 1. **Intended range.** The values the operator or algorithm was designed for. Run the documented behavior.
 2. **Arguable range.** Values outside the intended range for which one behavior follows from the formula, from IEEE arithmetic or from the nearest intended value. Run that behavior instead of throwing. A negative rate never applies, `IteratedRefiner` with zero iterations returns its candidates unchanged, a negative `CachingEvaluator` size limit caches nothing, and `NonUniformMutator` past its last iteration keeps the zero step of the schedule's end.
-3. **Failure range.** Values for which no behavior can be determined, because the operation would have no result or the definition it implements does not exist there. Throw before any random draw or side effect (§ 6.5). `Retry.MaximumAttempts` and `RepeatingEvaluator.Repetitions` below one, a nonpositive concurrency limit and a tree depth the search space cannot hold are in this tier.
+3. **Failure range.** Values for which no behavior can be determined, because the operation would have no result or the definition it implements does not exist there. Reject them in `Validate` (§ 4.7), so that a run never starts with them. `Retry.MaximumAttempts` and `RepeatingEvaluator.Repetitions` below one, a nonpositive concurrency limit and a tree depth the search space cannot hold are in this tier.
 
 Prefer the arguable range to the failure range, so that an experiment or a schedule can push a setting past its usual range without crashing the run. Preserve unusual floating point values when IEEE behavior gives them stable meaning, and do not reject or clamp them by convention. § 6.3 lists the shared semantics for rates, weights and bounds.
 

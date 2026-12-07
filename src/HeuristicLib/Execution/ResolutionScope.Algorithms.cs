@@ -24,6 +24,8 @@ public partial class ResolutionScope
         using var building = node.Tree.Enter(algorithm);
         var owner = Owner(algorithm);
         var existing = Existing(owner, algorithm, static executor => executor is IAlgorithmExecutor<TSearchState>, problem);
+        if (existing is null)
+            SearchConfigurationValidation.RequireValid(algorithm, problem, problem.SearchSpace);
         node.MarkResolved(algorithm);
         try
         {

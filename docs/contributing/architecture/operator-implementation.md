@@ -24,7 +24,7 @@ The topology bases `WrappingOperator` and `MultiOperator` have no reduced aritie
 
 ## Inputs and executors
 
-Stateless creator, crossover and mutator bases, including their single-candidate bases, allow authors to override the protected `CreateExecutor` hook. Validate configuration settings in the override, throw `InvalidOperationException` for invalid settings and call the base hook to construct the executor. Direct static operations validate their own arguments.
+The stateless bases and their single-candidate bases seal the protected `CreateExecutor` hook. An operator checks its settings in `Validate` (§ 4.7). Direct static operations validate their own arguments.
 
 A stateless operation receives everything it reads as arguments: the search space and problem at the arities that name them and, for selection and replacement, the objective at every arity. The base's executor reads them from its bound problem on each call and passes them on, so the bound problem stays their only source. An explicit executor instead holds what it reads, in its constructor.
 

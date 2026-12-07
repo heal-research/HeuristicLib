@@ -40,7 +40,7 @@ public class CycleAlgorithmTests
     }
 
     [Fact]
-    public void CycleAlgorithm_WithoutAlgorithms_IsReportedWhenBuilt()
+    public void CycleAlgorithm_WithoutAlgorithms_IsRejected()
     {
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
         var cycle = CycleAlgorithm.Create(new AdditiveStepAlgorithm(1)) with
@@ -50,7 +50,7 @@ public class CycleAlgorithmTests
 
         Should.Throw<InvalidOperationException>(() =>
                 cycle.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList())
-            .Message.ShouldContain("at least one algorithm");
+            .Message.ShouldContain("Algorithms: must not be empty");
     }
 
     [Fact]

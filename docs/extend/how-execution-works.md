@@ -63,9 +63,11 @@ An analyzer's result spans the whole run, including every turn of a cycle.
 
 Counting, timing, observation and your own wrappers are ordinary configurations that hold the configuration they wrap. `Substitute` and the substitutions passed to `CreateRun` place them in a new configuration before the run resolves anything. Resolution then builds the wrapper's executor around the child's executor like any other.
 
-## Types are checked before anything is built
+## Types and settings are checked before anything is built
 
 A slot names only the operation and the candidate, such as `IOperator<Mutation, RealVector>`. The run supplies the search space, the problem and the search state. Validation checks that every configuration accepts these types before the run starts. Resolution checks them again before it builds, so a mismatch fails without constructing any child.
+
+Validation and resolution also call each configuration's `Validate`, which reports settings it cannot run with. `CreateExecutor` therefore needs no checks of its own. [Check your own settings](/extend/writing-operators#check-your-own-settings) shows the hook.
 
 ## Next steps
 

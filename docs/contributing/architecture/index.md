@@ -16,7 +16,7 @@ HeuristicLib separates what to run from running it. Configurations are immutable
 
 1. A user builds a configuration graph from algorithm and operator records. Each record declares its settings and children as parameters.
 2. `Substitute` and the substitutions passed to `CreateRun` rewrite the graph, for example to place an analyzer's observation wrapper.
-3. Validation walks the declared parameters and checks the run types and the invariants of every configuration.
+3. Validation walks the declared parameters and checks the run types, the settings and the invariants of every configuration.
 4. `AlgorithmRun` creates a root resolution scope. On the first advance the scope calls the algorithm's construction hook, which resolves its children through the scope.
 5. Executors run the search. Observation wrappers report to analyzers, which write into run results owned by the root scope.
 6. The caller reads the results through `run.Result`.

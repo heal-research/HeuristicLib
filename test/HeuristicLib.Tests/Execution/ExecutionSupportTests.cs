@@ -12,6 +12,8 @@ public class ExecutionSupportTests
     private static readonly ExecutionSignature Run = For<RunSpace>();
     private static readonly ExecutionSignature Inner = For<InnerSpace>();
 
+    private static readonly IProblem<int, RunSpace> RunProblem = new BaseProblem();
+
     private static readonly IOperator<Creation, int> ForRun = new CreatorFor<RunSpace>();
     private static readonly IOperator<Creation, int> ForInner = new CreatorFor<InnerSpace>();
 
@@ -68,10 +70,10 @@ public class ExecutionSupportTests
     [Fact]
     public void Validation_ReportsAForwardedChildAgainstTheExecutionItsParameterStates()
     {
-        var report = SearchConfigurationValidation.Validate(new Adapting(ForRun), new InnerSpace(), Run);
+        var report = SearchConfigurationValidation.Validate(new Adapting(ForRun), RunProblem, Run);
 
         var diagnostic = report.Diagnostics.ShouldHaveSingleItem();
-        diagnostic.Path.ShouldEndWith($"{nameof(Adapting)}.{nameof(Adapting.Child)}");
+        diagnostic.Path.ShouldBe(nameof(Adapting.Child));
         diagnostic.Message.ShouldContain(nameof(InnerSpace));
         diagnostic.Message.ShouldNotContain(nameof(RunSpace));
     }
@@ -79,7 +81,7 @@ public class ExecutionSupportTests
     [Fact]
     public void Validation_DoesNotReportAForwardedChildThatSupportsItsExecution()
     {
-        SearchConfigurationValidation.Validate(new Adapting(ForInner), new RunSpace(), Run).IsValid.ShouldBeTrue();
+        SearchConfigurationValidation.Validate(new Adapting(ForInner), RunProblem, Run).IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -158,10 +160,10 @@ public class ExecutionSupportTests
         reason.ShouldContain(nameof(BaseProblem));
         probe.Constructions.ShouldBe(0);
 
-        var report = SearchConfigurationValidation.Validate(parent, problem.SearchSpace,
+        var report = SearchConfigurationValidation.Validate(parent, problem,
             ExecutionSignature.For<RunSpace, SubProblem, ISearchState>());
         var diagnostic = report.Diagnostics.ShouldHaveSingleItem();
-        diagnostic.Path.ShouldEndWith($".{nameof(FixedParent<BaseProblem>.Child)}");
+        diagnostic.Path.ShouldBe(nameof(FixedParent<BaseProblem>.Child));
         diagnostic.Message.ShouldContain(nameof(BaseProblem));
         diagnostic.Message.ShouldNotContain(nameof(SubProblem));
 

@@ -29,10 +29,14 @@ public sealed record Retry<TOperation, TCandidate> : WrappingOperator<TOperation
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(MaximumAttempts > 0, MaximumAttemptsParameter, "must be positive");
+    }
+
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {
-        if (MaximumAttempts < 1)
-            throw new InvalidOperationException("MaximumAttempts must be positive.");
         var childOperator = scope.ResolveOperator(ChildOperator);
         return TOperation.Wrap<TCandidate, TSearchState, RetryWrapper>(childOperator, new RetryWrapper(MaximumAttempts));
     }

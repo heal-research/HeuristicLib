@@ -30,6 +30,13 @@ public sealed record ElitismReplacer<TCandidate>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        if (Elites > 0)
+            context.RequireTotalOrder();
+    }
+
     public ElitismReplacer(int elites)
     {
         Elites = elites;

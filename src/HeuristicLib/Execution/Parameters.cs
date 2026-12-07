@@ -25,6 +25,9 @@ public interface IParameter
     /// <summary>The execution this parameter's children run under, given the execution of the owner.</summary>
     ExecutionSignature ChildExecution(ExecutionSignature execution) => execution;
 
+    // Whether the owner runs this parameter's children on another problem, which a walk over the configuration cannot know.
+    internal bool HasOtherProblem => false;
+
     // Whether the value is a list whose entries are places in the graph, which a path indexes.
     internal bool HoldsList => false;
 
@@ -114,7 +117,11 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
     /// Maps the owner's execution to the one a child in this slot runs under, for a composite that resolves the child over
     /// other types. Leave it out for a child that runs under the owner's execution, which is the usual case.
     /// </summary>
-    /// <remarks>State the same types the owner passes when it resolves the child.</remarks>
+    /// <remarks>
+    /// State the same types the owner passes when it resolves the child. State them also when the owner resolves the child
+    /// with another problem of its own types: validation then knows that the run's problem and search space say nothing
+    /// about the child, and leaves the checks that need them to the child's construction.
+    /// </remarks>
     public Func<ExecutionSignature, ExecutionSignature>? ChildExecution { get; init; }
 
     public TValue Get(TOwner owner) => get(owner);
@@ -125,6 +132,8 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
 
     public IReadOnlyList<IConfigurationNode> GetChildren(IConfigurationNode owner) =>
         holdsConfiguration && get((TOwner)owner) is IConfigurationNode child ? [child] : [];
+
+    bool IParameter.HasOtherProblem => ChildExecution is not null;
 
     ExecutionSignature IParameter.ChildExecution(ExecutionSignature execution) => ChildExecution is { } forward ? forward(execution) : execution;
 

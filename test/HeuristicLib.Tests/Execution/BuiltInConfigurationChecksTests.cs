@@ -1,0 +1,169 @@
+using HEAL.HeuristicLib.Encodings.IntegerVectors;
+using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Operators.Evaluators;
+using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.Problems.MachineLearning;
+using HEAL.HeuristicLib.SearchSpaces;
+using NormalIntegerCreator = HEAL.HeuristicLib.Encodings.IntegerVectors.NormalDistributedCreator;
+using NormalRealCreator = HEAL.HeuristicLib.Encodings.RealVectors.NormalDistributedCreator;
+using UniformRealCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+
+namespace HEAL.HeuristicLib.Tests.Execution;
+
+// The settings each built-in configuration rejects. Every rejected value stands next to its accepted neighbor.
+public class BuiltInConfigurationChecksTests
+{
+    private static readonly BoundedRealVectorSearchSpace RealSpace = new(2, -1, 1);
+    private static readonly IntegerVectorSearchSpace IntegerSpace = new(2, -1, 1);
+
+    // Addition is the only operation, so a full tree of depth 3 has 7 nodes.
+    private static readonly ExpressionTreeSearchSpace TreeSpace = new(maximumLength: 6, maximumDepth: 4, operations: [Symbols.Addition], variables: ["x"], constants: [new EvolvableConstantSymbol()]);
+    private static readonly ExpressionTreeSearchSpace FixedConstantSpace = new(maximumLength: 6, maximumDepth: 4, operations: [Symbols.Addition], variables: ["x"], constants: []);
+    private static readonly ExpressionTreeSearchSpace SingleNodeSpace = new(maximumLength: 1, maximumDepth: 1, operations: [Symbols.Addition], variables: ["x"], constants: []);
+
+    private static readonly IOperator<Evaluation, RealVector> Evaluator = new ProblemEvaluator<RealVector>();
+    private static readonly IOperator<Mutation, RealVector> Mutator = new NoChangeMutator<RealVector>();
+    private static readonly IOperator<Selection, RealVector> Selector = new RandomSelector<RealVector>();
+
+    private static readonly GeneticAlgorithm<RealVector> Genetic = new()
+    {
+        Creator = new UniformRealCreator(),
+        Crossover = SelectFirstParentCrossover<RealVector>.Instance,
+        Mutator = Mutator,
+        Selector = Selector,
+        Elites = 0
+    };
+
+    private static readonly NSGA2<RealVector> Nsga = new() { Creator = new UniformRealCreator(), Crossover = SelectFirstParentCrossover<RealVector>.Instance, Mutator = Mutator };
+    private static readonly EvolutionStrategy<RealVector> Strategy = new() { Creator = new UniformRealCreator(), Mutator = Mutator, Selector = Selector };
+    private static readonly HillClimber<RealVector> Climber = new() { Creator = new UniformRealCreator(), Mutator = Mutator };
+
+    // Name, rejected configuration, parameter it is reported for and accepted neighbor.
+    private static readonly Dictionary<string, (Func<ValidationReport> Rejected, string Path, Func<ValidationReport> Accepted)> Settings = new()
+    {
+        ["GA population"] = Over(Genetic with { PopulationSize = 0 }, "PopulationSize", Genetic with { PopulationSize = 1 }),
+        ["NSGA-II population"] = Over(Nsga with { PopulationSize = 0 }, "PopulationSize", Nsga with { PopulationSize = 1 }),
+        ["ES population"] = Over(Strategy with { PopulationSize = 0 }, "PopulationSize", Strategy with { PopulationSize = 1 }),
+        ["ES children"] = Over(Strategy with { NumberOfChildren = 0 }, "NumberOfChildren", Strategy with { NumberOfChildren = 1 }),
+        ["Cycle stages"] = Over(CycleAlgorithm.Create(Genetic) with { Algorithms = [] }, "Algorithms", CycleAlgorithm.Create(Genetic)),
+        ["Pipeline stages"] = Over(PipelineAlgorithm.Create(Genetic) with { Algorithms = [] }, "Algorithms", PipelineAlgorithm.Create(Genetic)),
+        ["Repetitions"] = Over(Evaluator.AsRepeated(0), "Repetitions", Evaluator.AsRepeated(1)),
+        ["Choice per call without children"] = Over(new ChoosePerInvocation<Mutation, RealVector>([]), "ChildOperators", new ChoosePerInvocation<Mutation, RealVector>([Mutator])),
+        ["Choice per item without children"] = Over(new ChoosePerItem<Mutation, RealVector>([]), "ChildOperators", new ChoosePerItem<Mutation, RealVector>([Mutator])),
+        ["Choice per call weights"] = Over(ChoosePerInvocation.Create([Mutator, Mutator], [1.0]), "Weights", ChoosePerInvocation.Create([Mutator, Mutator], [1.0, 1.0])),
+        ["Choice per item weights"] = Over(ChoosePerItem.Create([Mutator, Mutator], [1.0]), "Weights", ChoosePerItem.Create([Mutator, Mutator], [1.0, 1.0])),
+        ["Uniform creator bounds"] = Over(new UniformRealCreator { Maximum = Math.BitIncrement(1.0) }, "", new UniformRealCreator { Maximum = 1.0 }),
+        ["Normal creator means"] = Over(new NormalRealCreator(new RealVector(0, 0, 0), 1.0), "Means", new NormalRealCreator(new RealVector(0, 0), 1.0)),
+        ["Normal creator sigmas"] = Over(new NormalRealCreator(0.0, new RealVector(1, 1, 1)), "Sigmas", new NormalRealCreator(0.0, new RealVector(1, 1))),
+        ["Integer normal creator means"] = Over(new NormalIntegerCreator(new RealVector(0, 0, 0), 1.0), "Means", new NormalIntegerCreator(new RealVector(0, 0), 1.0), IntegerSpace),
+        ["Integer normal creator sigmas"] = Over(new NormalIntegerCreator(0.0, new RealVector(1, 1, 1)), "Sigmas", new NormalIntegerCreator(0.0, new RealVector(1, 1)), IntegerSpace),
+        ["Rounded normal sigma"] = Over(new RoundedNormalMutator { Sigma = new RealVector(1, 1, 1) }, "Sigma", new RoundedNormalMutator { Sigma = new RealVector(1, 1) }, IntegerSpace),
+        ["Full depth"] = Over(new FullTreeCreator { Depth = 0 }, "Depth", new FullTreeCreator { Depth = 1 }, TreeSpace),
+        ["Full depth over the length limit"] = Over(new FullTreeCreator { Depth = 3 }, "Depth", new FullTreeCreator { Depth = 2 }, TreeSpace),
+        ["Grow depth"] = Over(new GrowTreeCreator { MaximumDepth = 0 }, "MaximumDepth", new GrowTreeCreator { MaximumDepth = 1 }, TreeSpace),
+        ["Grow depth over the depth limit"] = Over(new GrowTreeCreator { MaximumDepth = 5 }, "MaximumDepth", new GrowTreeCreator { MaximumDepth = 4 }, TreeSpace),
+        ["Ramped minimum"] = Over(new RampedHalfAndHalfTreeCreator { MinimumDepth = 0 }, "MinimumDepth", new RampedHalfAndHalfTreeCreator { MinimumDepth = 1 }, TreeSpace),
+        ["Ramped maximum"] = Over(new RampedHalfAndHalfTreeCreator { MinimumDepth = 1, MaximumDepth = 0 }, "MaximumDepth", new RampedHalfAndHalfTreeCreator { MinimumDepth = 1, MaximumDepth = 1 }, TreeSpace),
+        ["Ramped maximum below the minimum"] = Over(new RampedHalfAndHalfTreeCreator { MinimumDepth = 2, MaximumDepth = 1 }, "MaximumDepth", new RampedHalfAndHalfTreeCreator { MinimumDepth = 2, MaximumDepth = 2 }, TreeSpace),
+        ["Ramped maximum over the length limit"] = Over(new RampedHalfAndHalfTreeCreator { MaximumDepth = 3 }, "MaximumDepth", new RampedHalfAndHalfTreeCreator { MaximumDepth = 2 }, TreeSpace),
+        ["Ramped minimum over the length limit"] = Over(new RampedHalfAndHalfTreeCreator { MinimumDepth = 3 }, "MinimumDepth", new RampedHalfAndHalfTreeCreator(), TreeSpace),
+        ["Ramped minimum over single nodes"] = Over(new RampedHalfAndHalfTreeCreator { MinimumDepth = 3 }, "MinimumDepth", new RampedHalfAndHalfTreeCreator(), SingleNodeSpace),
+        ["Fitting iterations"] = Over(new NumericParameterFittingRefiner { MaximumIterations = -1 }, "MaximumIterations", new NumericParameterFittingRefiner { MaximumIterations = 0 }, TreeSpace),
+        ["Fitting rows"] = Over(new NumericParameterFittingRefiner { FittingData = Data("x", []) }, "FittingData", new NumericParameterFittingRefiner { FittingData = Data("x", [1.0]) }, TreeSpace),
+        ["Fitting variables"] = Over(new NumericParameterFittingRefiner { FittingData = Data("other", [1.0]) }, "FittingData", new NumericParameterFittingRefiner { FittingData = Data("x", [1.0]) }, TreeSpace)
+    };
+
+    // Whether a configuration compares objective vectors by a total order, with the setting that decides it at both sides.
+    private static readonly Dictionary<string, (IConfigurationNode Configuration, bool NeedsTotalOrder)> TotalOrder = new()
+    {
+        ["GA without elites"] = (Genetic with { Elites = 0 }, false),
+        ["GA with an elite"] = (Genetic with { Elites = 1 }, true),
+        ["NSGA-II"] = (Nsga, false),
+        ["Comma strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Comma }, true),
+        ["Plus strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Plus }, true),
+        ["Hill climber without neighbors"] = (Climber with { MaxNeighbors = 0 }, false),
+        ["Hill climber with a neighbor"] = (Climber with { MaxNeighbors = 1 }, true),
+        ["Tournament of one"] = (new TournamentSelector<RealVector>(1), false),
+        ["Tournament of two"] = (new TournamentSelector<RealVector>(2), true),
+        ["Elite selector without elites"] = (Selector.CombinedWithElites(0), false),
+        ["Elite selector with an elite"] = (Selector.CombinedWithElites(1), true),
+        ["Elitism replacer without elites"] = (new ElitismReplacer<RealVector>(0), false),
+        ["Elitism replacer with an elite"] = (new ElitismReplacer<RealVector>(1), true),
+        ["Random selector"] = (Selector, false),
+        ["Best selector"] = (new BestSelector<RealVector>(), true),
+        ["Worst selector"] = (new WorstSelector<RealVector>(), true),
+        ["Linear rank selector"] = (new LinearRankSelector<RealVector>(), true),
+        ["Generalized rank selector"] = (new GeneralizedRankSelector<RealVector>(1), true),
+        ["Comma replacer"] = (new CommaSelectionReplacer<RealVector>(), true),
+        ["Plus replacer"] = (new PlusSelectionReplacer<RealVector>(), true),
+        ["Stagnation after nothing"] = (new StagnationTerminator<RealVector> { StagnationThreshold = 0 }, false),
+        ["Stagnation after one state"] = (new StagnationTerminator<RealVector> { StagnationThreshold = 1 }, true)
+    };
+
+    public static TheoryData<string> SettingNames => [.. Settings.Keys];
+    public static TheoryData<string> TotalOrderNames => [.. TotalOrder.Keys];
+
+    [Theory]
+    [MemberData(nameof(SettingNames))]
+    public void ASettingTheConfigurationCannotRunWith_IsReportedForItsParameter(string name)
+    {
+        var (rejected, path, accepted) = Settings[name];
+
+        rejected().Diagnostics.Select(diagnostic => diagnostic.Path).ShouldBe([path]);
+        accepted().Diagnostics.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(TotalOrderNames))]
+    public void AConfigurationThatComparesByATotalOrder_IsReportedForAnObjectiveWithoutOne(string name)
+    {
+        var (configuration, needsTotalOrder) = TotalOrder[name];
+
+        Validate(configuration, MultiObjective.Minimize(2)).IsValid.ShouldBe(!needsTotalOrder);
+        Validate(configuration, MultiObjective.WeightedSum([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize], null)).Diagnostics.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ASettingPerObjective_MustMatchTheNumberOfObjectives()
+    {
+        Validate(new TargetTerminator<RealVector>(1.0), MultiObjective.Minimize(2)).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Target");
+        Validate(new TargetTerminator<RealVector>(1.0), SingleObjective.Minimize).Diagnostics.ShouldBeEmpty();
+        Validate(Evaluator.ScaledToBestKnown(1.0), MultiObjective.Minimize(2)).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("BestKnown");
+        Validate(Evaluator.ScaledToBestKnown(1.0), SingleObjective.Minimize).Diagnostics.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ProportionalSelection_NeedsASingleObjective()
+    {
+        Validate(new ProportionalSelector<RealVector>(), MultiObjective.Minimize(2)).Diagnostics.ShouldHaveSingleItem().Message.ShouldContain("single-objective");
+        Validate(new ProportionalSelector<RealVector>(), SingleObjective.Minimize).Diagnostics.ShouldBeEmpty();
+    }
+
+    // Without a constant to fit, the refiner returns every expression before it reads the data.
+    [Fact]
+    public void FittingData_MayLackAVariableWhereNothingIsFitted()
+    {
+        var refiner = new NumericParameterFittingRefiner { FittingData = Data("other", [1.0]) };
+
+        SearchConfigurationValidation.Validate(refiner, FixedConstantSpace).Diagnostics.ShouldBeEmpty();
+        SearchConfigurationValidation.Validate(refiner with { MaximumIterations = 0 }, TreeSpace).Diagnostics.ShouldBeEmpty();
+    }
+
+    private static (Func<ValidationReport>, string, Func<ValidationReport>) Over(IConfigurationNode rejected, string path, IConfigurationNode accepted) =>
+        Over(rejected, path, accepted, RealSpace);
+
+    private static (Func<ValidationReport>, string, Func<ValidationReport>) Over<TCandidate>(IConfigurationNode rejected, string path, IConfigurationNode accepted, ISearchSpace<TCandidate> searchSpace) =>
+        (() => SearchConfigurationValidation.Validate(rejected, searchSpace), path, () => SearchConfigurationValidation.Validate(accepted, searchSpace));
+
+    private static ValidationReport Validate(IConfigurationNode configuration, ObjectiveDirections objective)
+    {
+        var problem = FuncProblem.Create(static (RealVector vector) => vector[0], RealSpace, objective);
+        var execution = configuration is HillClimber<RealVector>
+            ? ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, SingleSolutionState<RealVector>>()
+            : ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>();
+        return SearchConfigurationValidation.Validate(configuration, problem, execution);
+    }
+
+    private static RegressionData Data(string variable, double[] values) =>
+        new(new DataFrame([Series<double>.FromOwnedArray(variable, [.. values])]), Series<double>.FromOwnedArray("y", [.. values]));
+}

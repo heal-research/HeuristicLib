@@ -36,6 +36,22 @@ public interface IConfigurationNode
     /// nothing is a leaf to it, which is the default. See <see cref="IParameter"/> for the form of a declaration.
     /// </remarks>
     IReadOnlyList<IParameter> GetParameters() => [];
+
+    /// <summary>Reports the settings this configuration cannot run with. The default reports nothing.</summary>
+    /// <remarks>
+    /// Check this configuration's own settings, also against each other and against the search space and problem where
+    /// the context knows them. Children are checked by their own hook. Report through the context instead of throwing, so
+    /// that one validation lists everything to change. Report only what makes a run fail or meaningless: an unusual value
+    /// that still runs is accepted. An override calls the base implementation, which checks the inherited settings.
+    /// <para>
+    /// Creating a run checks every declared configuration before anything is built. Resolution checks each configuration
+    /// again right before it builds it, so <see cref="IConfigurationNode{TExecutionNode}.CreateExecutionNode"/> and the
+    /// <c>CreateExecutor</c> hooks only run for a configuration that passed, also when validation was skipped.
+    /// </para>
+    /// </remarks>
+    void Validate(ValidationContext context)
+    {
+    }
 }
 
 /// <summary>
@@ -52,7 +68,7 @@ public interface IConfigurationNode<out TExecutionNode> : IConfigurationNode
     /// <summary>Builds this configuration's execution node, resolving children through the scope.</summary>
     /// <remarks>
     /// Resolution calls this once per resolution scope, on the first request; later requests in the scope receive the same
-    /// execution node. Validate configuration first. Obtain shared resources through explicit handles when sharing is intended.
+    /// execution node. <see cref="IConfigurationNode.Validate"/> has passed by then. Obtain shared resources through explicit handles when sharing is intended.
     /// Keep private mutable data in execution node fields.
     /// </remarks>
     TExecutionNode CreateExecutionNode(ResolutionScope scope);

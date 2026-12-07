@@ -62,8 +62,8 @@ public sealed record NumericParameterFittingRefiner
     /// Being a dataset, this setting takes part in configuration equality by reference rather than by value.
     /// </para>
     /// <para>
-    /// Data that does not supply a variable the expressions use is reported when the first affected candidate is
-    /// refined, which never happens where a search space fixes every constant.
+    /// Validation rejects data without rows, and data that does not supply every variable of a search space whose
+    /// expressions hold constants to fit.
     /// </para>
     /// </remarks>
     public RegressionData? FittingData { get; init; }
@@ -77,6 +77,22 @@ public sealed record NumericParameterFittingRefiner
     public new static IReadOnlyList<IParameter> Parameters { get; } = [MaximumIterationsParameter, FittingDataParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(MaximumIterations >= 0, MaximumIterationsParameter, "must not be negative");
+        if (FittingData is null)
+            return;
+
+        context.Require(FittingData.RowCount > 0, FittingDataParameter, "must contain at least one row");
+        // Only an expression with a constant to fit reads the data.
+        if (MaximumIterations > 0 && context.SearchSpace is ExpressionTreeSearchSpace searchSpace && searchSpace.Symbols.OfType<EvolvableConstantSymbol>().Any())
+        {
+            foreach (var variable in searchSpace.Symbols.OfType<VariableSymbol>().SelectMany(symbol => symbol.Variables).Distinct(StringComparer.Ordinal))
+                context.Require(FittingData.Inputs.TryGet<double>(variable, out _), FittingDataParameter, $"must supply the search space's variable '{variable}' as a double series");
+        }
+    }
 
     public override ExpressionTree RefineCandidate(ExpressionTree candidate, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, SymbolicRegressionProblem problem)
     {

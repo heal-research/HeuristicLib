@@ -28,6 +28,13 @@ public sealed record StagnationTerminator<TCandidate>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        if (StagnationThreshold > 0)
+            context.RequireTotalOrder();
+    }
+
     protected override TerminationExecutor<PopulationState<TCandidate>> CreateExecutor(ResolutionScope<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, PopulationState<TCandidate>> scope) => new Executor(StagnationThreshold, scope.Problem);
 
     private sealed class Executor(int threshold, IProblem problem)

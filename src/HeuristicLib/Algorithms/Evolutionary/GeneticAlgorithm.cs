@@ -76,12 +76,17 @@ public record GeneticAlgorithm<TCandidate>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(PopulationSize > 0, PopulationSizeParameter, "must be positive");
+        if (Elites > 0)
+            context.RequireTotalOrder();
+    }
+
     protected override IterativeAlgorithmExecutor<PopulationState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>> scope)
     {
-        if (PopulationSize <= 0)
-            throw new InvalidOperationException("PopulationSize must be positive.");
-
         var interceptor = scope.ResolveOptional(Interceptor);
         var evaluator = scope.Resolve(Evaluator);
         var creator = scope.Resolve(Creator);

@@ -24,6 +24,14 @@ public sealed record GrowTreeCreator
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(MaximumDepth is null or > 0, MaximumDepthParameter, "must be positive");
+        if (MaximumDepth is not null && context.SearchSpace is ExpressionTreeSearchSpace searchSpace)
+            context.Require(MaximumDepth <= searchSpace.MaximumDepth, MaximumDepthParameter, $"must not exceed {searchSpace.MaximumDepth}, the maximum depth of the search space");
+    }
+
     public override ExpressionTree CreateCandidate(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace) =>
         GrowTreeCreation.Create(random, searchSpace, MaximumDepth);
 }

@@ -114,9 +114,34 @@ Four rules apply:
 - **One problem object is the single source of the objective** for everything resolved under it: the operator, its child operators, refiners and observation records all read the objective of that problem.
 - **Create the problem once per `CreateExecutor`**, not per call. A scope keeps one executor for each configuration and problem object, so every new problem object gets new executors that the scope retains. See [Sharing executors](/guide/fundamentals/configurations#sharing-executors).
 - **The view is the same scope, not a child scope.** Executors resolved through it sit beside the executors of the run's problem, and sharing and run results behave as before.
-- **Declare the signature of the child on its parameter.** The resolution is typed by the delegating problem, so the parameter's `ChildExecution` names the same types.
+- **Declare the signature of the child on its parameter.** The resolution is typed by the delegating problem, so the parameter's `ChildExecution` names the same types. It also tells validation that the child runs on another problem, so a selector that needs a total order is not rejected because the run's own objective has none. Declare it for that reason even when the other problem has the types of the run's problem.
 
 This binds an operator to one fixed objective. An objective that changes during a run is not an argument of an operator: see [an objective that changes during a run](/extend/writing-algorithms#an-objective-that-changes-during-a-run).
+
+## Check your own settings
+
+Override `Validate` when some values of a setting leave the operator nothing meaningful to do. This excerpt of a creator checks one setting by itself and one against the search space:
+
+```csharp
+protected override void Validate(ValidationContext context)
+{
+    base.Validate(context);
+    context.Require(Attempts > 0, AttemptsParameter, "must be positive");
+    if (context.SearchSpace is BoundedRealVectorSearchSpace searchSpace)
+        context.Require(Center.Count == searchSpace.Length, CenterParameter, $"must have the search space's length {searchSpace.Length}");
+}
+```
+
+The first argument states what must hold. The parameter tells the user which setting to change, so the report reads `Creator.Attempts: must be positive, but is 0`. Use the overload without a parameter when no single setting is at fault, and `RequireTotalOrder()` when the operator compares any two objective vectors.
+
+Creating a run calls `Validate` for every configuration in the graph before it builds anything. Resolution calls it again right before it builds the configuration, so `CreateExecutor` needs no checks of its own. Four rules apply:
+
+- **Reject only what cannot run.** An unusual value with an obvious behavior, such as a negative rate that never applies, stays accepted.
+- **Report instead of throwing**, so that one validation lists everything to change.
+- **Skip what the context does not know.** `context.Problem` and `context.SearchSpace` are null when validation does not know them yet, for example below a child that runs on another problem.
+- **Check only the operator itself.** Its children have their own `Validate`.
+
+Algorithms have the same protected hook. A consumer-defined role implements `IConfigurationNode.Validate`.
 
 ## Test the contract
 

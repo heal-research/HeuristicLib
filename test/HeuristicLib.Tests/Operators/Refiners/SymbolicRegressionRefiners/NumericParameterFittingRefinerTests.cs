@@ -202,9 +202,8 @@ public sealed class NumericParameterFittingRefinerTests
     }
 
     [Fact]
-    public void InARun_AVariableTheFittingDataDoesNotSupply_PropagatesOutOfTheAlgorithm()
+    public void AVariableTheFittingDataDoesNotSupply_IsRejectedBeforeTheRunStarts()
     {
-        // Evolvable constants, so every candidate actually reaches the solver instead of taking the identity shortcut.
         var problem = new SymbolicRegressionProblem(
             new RegressionData(
                 new DataFrame([Series<double>.FromOwnedArray("x", [.. Inputs])]),
@@ -216,7 +215,7 @@ public sealed class NumericParameterFittingRefinerTests
                 operations: Symbols.MinimalOperations,
                 variables: ["x"],
                 constants: [new EvolvableConstantSymbol()]));
-        // The refiner fits against data that has no "x" column, so every candidate using the variable fails alike.
+        // The refiner fits against data that has no "x" column, so every candidate using the variable would fail alike.
         var fittingData = new RegressionData(
             new DataFrame([Series<double>.FromOwnedArray("other", [.. Inputs])]),
             Series<double>.FromOwnedArray("y", [.. Targets]));
@@ -231,7 +230,8 @@ public sealed class NumericParameterFittingRefinerTests
             Refiner = new NumericParameterFittingRefiner { MaximumIterations = 5, FittingData = fittingData }
         };
 
-        Should.Throw<ArgumentException>(() => algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken));
+        Should.Throw<InvalidOperationException>(() => algorithm.CreateRun(problem, RandomNumberGenerator.Create(42)))
+            .Message.ShouldContain("Refiner.FittingData: must supply the search space's variable 'x'");
     }
 
     private static readonly double[] Inputs = [-2.0, -1.0, 0.0, 1.0, 2.0];

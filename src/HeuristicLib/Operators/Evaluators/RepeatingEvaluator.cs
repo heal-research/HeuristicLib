@@ -34,6 +34,12 @@ public sealed record RepeatingEvaluator<TCandidate>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(Repetitions > 0, RepetitionsParameter, "must be positive");
+    }
+
     public RepeatingEvaluator(IOperator<Evaluation, TCandidate> childEvaluator, int repetitions)
         : base(childEvaluator)
     {
@@ -43,8 +49,6 @@ public sealed record RepeatingEvaluator<TCandidate>
     protected override IExecutor CreateExecutor<TRunSearchSpace, TRunProblem, TRunSearchState>(
         ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)
     {
-        if (Repetitions <= 0)
-            throw new InvalidOperationException("Repetitions must be positive.");
         var childEvaluator = scope.Resolve(ChildOperator);
         return new Executor(childEvaluator, Repetitions, Aggregator, Concurrency, scope.Problem);
     }

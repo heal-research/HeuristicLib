@@ -107,12 +107,17 @@ public record EvolutionStrategy<TCandidate>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(PopulationSize > 0, PopulationSizeParameter, "must be positive");
+        context.Require(NumberOfChildren > 0, NumberOfChildrenParameter, "must be positive");
+        context.RequireTotalOrder();
+    }
+
     protected override IterativeAlgorithmExecutor<PopulationState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>> scope)
     {
-        if (PopulationSize <= 0 || NumberOfChildren <= 0)
-            throw new InvalidOperationException("PopulationSize and NumberOfChildren must be positive.");
-
         var interceptor = scope.ResolveOptional(Interceptor);
         var evaluator = scope.Resolve(Evaluator);
         var creator = scope.Resolve(Creator);

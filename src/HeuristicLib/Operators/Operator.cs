@@ -22,6 +22,13 @@ public abstract record Operator<TOperation, TCandidate> : IOperator<TOperation, 
     /// <inheritdoc cref="IConfigurationNode.GetParameters"/>
     public virtual IReadOnlyList<IParameter> GetParameters() => [];
 
+    void IConfigurationNode.Validate(ValidationContext context) => Validate(context);
+
+    /// <inheritdoc cref="IConfigurationNode.Validate"/>
+    protected virtual void Validate(ValidationContext context)
+    {
+    }
+
     /// <inheritdoc cref="IOperator{TCandidate}.CreateExecutor{TSearchSpace, TProblem, TSearchState}"/>
     protected abstract IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
@@ -56,7 +63,8 @@ public abstract record Operator<TOperation, TCandidate, TSearchSpace, TProblem, 
     /// <summary>Builds this operator's executor for the scope's problem, resolving children through the scope.</summary>
     /// <remarks>
     /// Resolution calls this once per configuration and problem in a scope, on the first request; later requests for that
-    /// pair receive the same executor. Validate the configuration first and look up run results through the scope.
+    /// pair receive the same executor. <see cref="IConfigurationNode.Validate"/> has passed by then. Look up run results
+    /// through the scope.
     /// Keep private mutable data in executor fields; explicit sharing retains the executor across child scopes.
     /// </remarks>
     protected abstract TExecutor CreateExecutor<TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)

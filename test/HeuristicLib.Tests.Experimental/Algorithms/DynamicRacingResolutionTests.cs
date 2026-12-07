@@ -415,14 +415,15 @@ public sealed class DynamicRacingResolutionTests
     [Fact]
     public void MetaOperators_AreAskedAboutTheMetaSearchSpaceRatherThanTheRun()
     {
+        using var problem = new EpochProblem(epochLength: 10_000);
         var execution = ExecutionSignature.For<UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>>();
         var valid = Racing(new CreatorForMetaSpace());
         var invalid = Racing(new CreatorForAnotherMetaSpace());
 
         execution.Supports(valid).ShouldBeTrue();
         execution.Supports(invalid).ShouldBeFalse();
-        var diagnostic = SearchConfigurationValidation.Validate(invalid, UnrestrictedSearchSpace<int>.Instance, execution).Diagnostics.ShouldHaveSingleItem();
-        diagnostic.Path.ShouldEndWith(".Creator");
+        var diagnostic = SearchConfigurationValidation.Validate(invalid, problem, execution).Diagnostics.ShouldHaveSingleItem();
+        diagnostic.Path.ShouldBe("Creator");
         diagnostic.Message.ShouldContain(nameof(CreatorForAnotherMetaSpace));
 
         static DynamicRacingAlgorithm<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>, LifetimeProbeAlgorithm> Racing(IOperator<Creation, MetaCandidate> creator) =>
@@ -445,12 +446,12 @@ public sealed class DynamicRacingResolutionTests
         var scope = ResolutionScope.Create().For<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>>(problem);
 
         execution.Supports(valid).ShouldBeTrue();
-        SearchConfigurationValidation.Validate(valid, UnrestrictedSearchSpace<int>.Instance, execution).IsValid.ShouldBeTrue();
+        SearchConfigurationValidation.Validate(valid, problem, execution).IsValid.ShouldBeTrue();
         scope.Resolve(valid).ShouldNotBeNull();
 
         execution.Supports(invalid).ShouldBeFalse();
-        var diagnostic = SearchConfigurationValidation.Validate(invalid, UnrestrictedSearchSpace<int>.Instance, execution).Diagnostics.ShouldHaveSingleItem();
-        diagnostic.Path.ShouldEndWith(".Evaluator");
+        var diagnostic = SearchConfigurationValidation.Validate(invalid, problem, execution).Diagnostics.ShouldHaveSingleItem();
+        diagnostic.Path.ShouldBe("Evaluator");
         Should.Throw<InvalidOperationException>(() => scope.Resolve(invalid)).Message.ShouldContain("EvaluatorUnder");
 
         static ReevaluationInterceptor<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>> Interceptor(IOperator<Evaluation, int> evaluator) =>

@@ -25,6 +25,13 @@ public record TournamentSelector<TCandidate>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        if (TournamentSize > 1)
+            context.RequireTotalOrder();
+    }
+
     public TournamentSelector(int tournamentSize)
     {
         TournamentSize = tournamentSize;
