@@ -52,7 +52,9 @@ public class BuiltInConfigurationChecksTests
         ["Choice per item without children"] = Over(new ChoosePerItem<Mutation, RealVector>([]), "ChildOperators", new ChoosePerItem<Mutation, RealVector>([Mutator])),
         ["Choice per call weights"] = Over(ChoosePerInvocation.Create([Mutator, Mutator], [1.0]), "Weights", ChoosePerInvocation.Create([Mutator, Mutator], [1.0, 1.0])),
         ["Choice per item weights"] = Over(ChoosePerItem.Create([Mutator, Mutator], [1.0]), "Weights", ChoosePerItem.Create([Mutator, Mutator], [1.0, 1.0])),
-        ["Uniform creator bounds"] = Over(new UniformRealCreator { Maximum = Math.BitIncrement(1.0) }, "", new UniformRealCreator { Maximum = 1.0 }),
+        ["Uniform creator minimum"] = Over(new UniformRealCreator { Minimum = Math.BitDecrement(-1.0) }, "Minimum", new UniformRealCreator { Minimum = -1.0 }),
+        ["Uniform creator maximum"] = Over(new UniformRealCreator { Maximum = Math.BitIncrement(1.0) }, "Maximum", new UniformRealCreator { Maximum = 1.0 }),
+        ["Uniform creator order"] = Over(new UniformRealCreator { Minimum = 0.5, Maximum = 0.25 }, "", new UniformRealCreator { Minimum = 0.25, Maximum = 0.5 }),
         ["Normal creator means"] = Over(new NormalRealCreator(new RealVector(0, 0, 0), 1.0), "Means", new NormalRealCreator(new RealVector(0, 0), 1.0)),
         ["Normal creator sigmas"] = Over(new NormalRealCreator(0.0, new RealVector(1, 1, 1)), "Sigmas", new NormalRealCreator(0.0, new RealVector(1, 1))),
         ["Integer normal creator means"] = Over(new NormalIntegerCreator(new RealVector(0, 0, 0), 1.0), "Means", new NormalIntegerCreator(new RealVector(0, 0), 1.0), IntegerSpace),
@@ -153,6 +155,20 @@ public class BuiltInConfigurationChecksTests
 
         SearchConfigurationValidation.Validate(refiner, FixedConstantSpace).Diagnostics.ShouldBeEmpty();
         SearchConfigurationValidation.Validate(refiner with { MaximumIterations = 0 }, TreeSpace).Diagnostics.ShouldBeEmpty();
+    }
+
+    // Each override is checked against the search space on its own, so both are reported together. The contract check
+    // adds that bounds outside the search space do not keep the creator's output inside it.
+    [Fact]
+    public void UniformCreatorBounds_AreReportedOnEachOverride()
+    {
+        var creator = new UniformRealCreator { Minimum = -2.0, Maximum = double.PositiveInfinity };
+
+        SearchConfigurationValidation.Validate(creator, RealSpace).Diagnostics.Select(diagnostic => $"{diagnostic.Path}: {diagnostic.Message}").ShouldBe([
+            "Minimum: The minimum must not be below the search space minimum.",
+            "Maximum: The maximum must be finite.",
+            ": UniformDistributedCreator does not ensure Bounds([-1], [1]), which BoundedRealVectorSearchSpace requires of its members, so its output may leave the search space."
+        ]);
     }
 
     // Unset fitting data falls back to the problem's training data, so that data needs rows instead.
