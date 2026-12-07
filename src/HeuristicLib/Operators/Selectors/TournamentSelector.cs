@@ -19,7 +19,7 @@ public record TournamentSelector<TCandidate>
     public int TournamentSize { get; init; }
 
     public static Parameter<TournamentSelector<TCandidate>, int> TournamentSizeParameter { get; } =
-        new(nameof(TournamentSize), static selector => selector.TournamentSize, static (selector, value) => selector with { TournamentSize = value }) { Range = ParameterRange.AtLeast(1) };
+        new(nameof(TournamentSize), static selector => selector.TournamentSize, static (selector, value) => selector with { TournamentSize = value });
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [TournamentSizeParameter];
 

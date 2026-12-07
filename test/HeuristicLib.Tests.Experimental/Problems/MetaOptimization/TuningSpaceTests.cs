@@ -22,10 +22,10 @@ public class TuningSpaceTests
     public void SearchSpace_HoldsOneRealPositionPerRealParameterAndOneIntegerPositionPerIntegerOrChoice()
     {
         var space = TuningSpace.For(Ga())
-            .Tune("MutationRate")
-            .Tune("Selector.TournamentSize", 2, 8)
-            .Tune<IOperator<Mutation, RealVector>>("Mutator", [Gaussian, Polynomial])
-            .Tune("Mutator.MutationStrength", 0.01, 0.5);
+            .Tune("MutationRate", TuningValues.Between(0.0, 1.0))
+            .Tune("Selector.TournamentSize", TuningValues.Between(2, 8))
+            .Tune("Mutator", TuningValues.OneOf<IOperator<Mutation, RealVector>>(Gaussian, Polynomial))
+            .Tune("Mutator.MutationStrength", TuningValues.Between(0.01, 0.5));
 
         var searchSpace = space.SearchSpace;
 
@@ -40,9 +40,9 @@ public class TuningSpaceTests
     public void Decode_SetsEachPathFromItsPositionInOrder()
     {
         var space = TuningSpace.For(Ga())
-            .Tune("MutationRate")
-            .Tune("Selector.TournamentSize", 2, 8)
-            .Tune("Mutator.MutationStrength", 0.01, 0.5);
+            .Tune("MutationRate", TuningValues.Between(0.0, 1.0))
+            .Tune("Selector.TournamentSize", TuningValues.Between(2, 8))
+            .Tune("Mutator.MutationStrength", TuningValues.Between(0.01, 0.5));
 
         var algorithm = space.Decode(new CompositeGenotype<RealVector, IntegerVector>(new RealVector([0.25, 0.4]), new IntegerVector([5])));
 
@@ -58,13 +58,13 @@ public class TuningSpaceTests
     public void ComposedPaths_TuneTheSameParametersAsTheirText()
     {
         var byText = TuningSpace.For(Ga())
-            .Tune("MutationRate")
-            .Tune("Selector.TournamentSize", 2, 8)
-            .Tune("Mutator.MutationStrength", 0.01, 0.5);
+            .Tune("MutationRate", TuningValues.Between(0.0, 1.0))
+            .Tune("Selector.TournamentSize", TuningValues.Between(2, 8))
+            .Tune("Mutator.MutationStrength", TuningValues.Between(0.01, 0.5));
         var composed = TuningSpace.For(Ga())
-            .Tune(GeneticAlgorithm<RealVector>.MutationRateParameter)
-            .Tune(GeneticAlgorithm<RealVector>.SelectorParameter.Then(TournamentSelector<RealVector>.TournamentSizeParameter), 2, 8)
-            .Tune(GeneticAlgorithm<RealVector>.MutatorParameter.Then(GaussianMutator.MutationStrengthParameter), 0.01, 0.5);
+            .Tune(GeneticAlgorithm<RealVector>.MutationRateParameter, TuningValues.Between(0.0, 1.0))
+            .Tune(GeneticAlgorithm<RealVector>.SelectorParameter.Then(TournamentSelector<RealVector>.TournamentSizeParameter), TuningValues.Between(2, 8))
+            .Tune(GeneticAlgorithm<RealVector>.MutatorParameter.Then(GaussianMutator.MutationStrengthParameter), TuningValues.Between(0.01, 0.5));
         var genotype = new CompositeGenotype<RealVector, IntegerVector>(new RealVector([0.25, 0.4]), new IntegerVector([5]));
 
         composed.Paths.ShouldBe(byText.Paths);
@@ -75,8 +75,8 @@ public class TuningSpaceTests
     [Fact]
     public void ANullableSettingTunesByPathAndByText()
     {
-        var byText = TuningSpace.For(Ga()).Tune("MaximumGenerations", 1, 10);
-        var composed = TuningSpace.For(Ga()).Tune(GeneticAlgorithm<RealVector>.MaximumGenerationsParameter, 1, 10);
+        var byText = TuningSpace.For(Ga()).Tune("MaximumGenerations", TuningValues.Between(1, 10));
+        var composed = TuningSpace.For(Ga()).Tune(GeneticAlgorithm<RealVector>.MaximumGenerationsParameter, TuningValues.Between(1, 10));
         var genotype = new CompositeGenotype<RealVector, IntegerVector>(new RealVector(Enumerable.Empty<double>()), new IntegerVector([4]));
 
         composed.Decode(genotype).ShouldBe(Ga() with { MaximumGenerations = 4 });
@@ -87,35 +87,85 @@ public class TuningSpaceTests
     public void Decode_ReportsAPathAnEarlierChoiceRemoved()
     {
         var space = TuningSpace.For(Ga())
-            .Tune<IOperator<Mutation, RealVector>>("Mutator", [Gaussian, Polynomial])
-            .Tune("Mutator.MutationStrength", 0.01, 0.5);
+            .Tune("Mutator", TuningValues.OneOf<IOperator<Mutation, RealVector>>(Gaussian, Polynomial))
+            .Tune("Mutator.MutationStrength", TuningValues.Between(0.01, 0.5));
 
         Should.Throw<ArgumentException>(() => space.Decode(new CompositeGenotype<RealVector, IntegerVector>(new RealVector([0.1]), new IntegerVector([1]))))
             .Message.ShouldContain("Mutator.MutationStrength");
     }
 
-    [Theory]
-    [InlineData("Elites", "declares no range")]
-    [InlineData("PopulationSize", "declares an open or non-numeric range")]
-    [InlineData("Selector.Size", "does not name a parameter")]
-    public void Tune_WithoutBounds_NeedsABoundedDeclaredRange(string path, string reason)
+    [Fact]
+    public void LogBetween_SearchesOrdersOfMagnitudeEvenly()
     {
-        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune(path)).Message.ShouldContain(reason);
+        var space = TuningSpace.For(Ga())
+            .Tune("PopulationSize", TuningValues.LogBetween(1, 100))
+            .Tune("Mutator.MutationStrength", TuningValues.LogBetween(0.01, 1.0));
+        var minimum = space.SearchSpace.SearchSpace.Minimum;
+        var maximum = space.SearchSpace.SearchSpace.Maximum;
+
+        var lowest = Decode(minimum);
+        var middle = Decode((minimum + maximum) / 2.0);
+        var highest = Decode(maximum);
+
+        lowest.PopulationSize.ShouldBe(1);
+        middle.PopulationSize.ShouldBe(7);
+        highest.PopulationSize.ShouldBe(100);
+        Strength(lowest).ShouldBe(0.01, 1e-12);
+        Strength(middle).ShouldBe(0.1, 1e-12);
+        Strength(highest).ShouldBe(1.0, 1e-12);
+
+        GeneticAlgorithm<RealVector> Decode(RealVector reals) =>
+            space.Decode(new CompositeGenotype<RealVector, IntegerVector>(reals, new IntegerVector(Enumerable.Empty<int>())));
+
+        static double Strength(GeneticAlgorithm<RealVector> algorithm) => ((GaussianMutator)algorithm.Mutator).MutationStrength;
     }
 
     [Fact]
-    public void Tune_RejectsBoundsOrChoicesOfAnotherType()
+    public void OneOf_SearchesTheListedNumbers()
     {
-        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("PopulationSize", 0.5, 1.5)).Message.ShouldContain("PopulationSize");
-        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("Mutator", ["gaussian"])).Message.ShouldContain("Mutator");
-        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune<int>("PopulationSize", []));
+        var space = TuningSpace.For(Ga()).Tune("Selector.TournamentSize", TuningValues.OneOf(2, 3, 5, 8));
+
+        var algorithm = space.Decode(new CompositeGenotype<RealVector, IntegerVector>(new RealVector(Enumerable.Empty<double>()), new IntegerVector([2])));
+
+        space.SearchSpace.SearchSpace2.Maximum.ShouldBe(new IntegerVector([3]));
+        algorithm.Selector.ShouldBe(new TournamentSelector<RealVector>(5));
     }
 
     [Fact]
-    public void Tune_RejectsInvalidBoundsAndNamesThePath()
+    public void SpacesOverTheSameValuesAreEqual()
     {
-        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("MutationRate", double.NaN, 1.0)).Message.ShouldContain("'MutationRate'");
-        Should.Throw<ArgumentOutOfRangeException>(() => TuningSpace.For(Ga()).Tune("MutationRate", 0.5, 0.1)).Message.ShouldContain("'MutationRate'");
-        Should.Throw<ArgumentOutOfRangeException>(() => TuningSpace.For(Ga()).Tune("Selector.TournamentSize", 8, 2)).Message.ShouldContain("'Selector.TournamentSize'");
+        var space = TuningSpace.For(Ga());
+
+        space.Tune("Elites", TuningValues.OneOf(1, 2)).ShouldBe(space.Tune("Elites", TuningValues.OneOf(1, 2)));
+        space.Tune("Elites", TuningValues.Between(1, 2)).ShouldNotBe(space.Tune("Elites", TuningValues.OneOf(1, 2)));
+    }
+
+    [Fact]
+    public void Tune_RejectsAnUnknownPathAndValuesOfAnotherType()
+    {
+        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("Selector.Size", TuningValues.Between(1, 2))).Message.ShouldContain("does not name a parameter");
+        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("PopulationSize", TuningValues.Between(0.5, 1.5))).Message.ShouldContain("PopulationSize");
+        Should.Throw<ArgumentException>(() => TuningSpace.For(Ga()).Tune("Mutator", TuningValues.OneOf("gaussian"))).Message.ShouldContain("Mutator");
+    }
+
+    [Fact]
+    public void TuningValues_RejectBoundsThatHoldNoValue()
+    {
+        Should.Throw<ArgumentException>(() => TuningValues.Between(double.NaN, 1.0)).ParamName.ShouldBe("minimum");
+        Should.Throw<ArgumentException>(() => TuningValues.Between(0.0, double.NaN)).ParamName.ShouldBe("maximum");
+        Should.Throw<ArgumentOutOfRangeException>(() => TuningValues.Between(0.5, 0.1));
+        Should.Throw<ArgumentOutOfRangeException>(() => TuningValues.Between(8, 2));
+        Should.Throw<ArgumentException>(() => TuningValues.OneOf<int>());
+    }
+
+    [Fact]
+    public void LogBetween_RejectsBoundsWithoutALogarithm()
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => TuningValues.LogBetween(0, 10));
+        Should.Throw<ArgumentOutOfRangeException>(() => TuningValues.LogBetween(0.0, 1.0));
+        Should.Throw<ArgumentOutOfRangeException>(() => TuningValues.LogBetween(double.NaN, 1.0));
+        Should.Throw<ArgumentOutOfRangeException>(() => TuningValues.LogBetween(0.1, double.PositiveInfinity));
+        Should.Throw<ArgumentOutOfRangeException>(() => TuningValues.LogBetween(0.1, double.NaN));
+        Should.Throw<ArgumentOutOfRangeException>(() => TuningValues.LogBetween(0.5, 0.1));
     }
 }

@@ -1,5 +1,3 @@
-using System.Numerics;
-
 namespace HEAL.HeuristicLib.Execution;
 
 /// <summary>One declared parameter of a configuration type: its name and how to read and vary it.</summary>
@@ -26,9 +24,6 @@ public interface IParameter
 
     /// <summary>The execution this parameter's children run under, given the execution of the owner.</summary>
     ExecutionSignature ChildExecution(ExecutionSignature execution) => execution;
-
-    /// <summary>The values the parameter is meant to take, which tuning and user interfaces offer, or <see langword="null"/> when none is declared.</summary>
-    ParameterRange? Range => null;
 
     // Whether the value is a list whose entries are places in the graph, which a path indexes.
     internal bool HoldsList => false;
@@ -121,23 +116,6 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
     /// </summary>
     /// <remarks>State the same types the owner passes when it resolves the child.</remarks>
     public Func<ExecutionSignature, ExecutionSignature>? ChildExecution { get; init; }
-
-    /// <summary>The values this parameter is meant to take, which tuning and user interfaces offer.</summary>
-    /// <remarks>
-    /// A range states intent and checks nothing: the configuration validates its own values, and the range must be of the
-    /// declared type, or of its underlying type for a nullable value.
-    /// </remarks>
-    /// <exception cref="ArgumentException">The range is of another type.</exception>
-    public ParameterRange? Range
-    {
-        get;
-        init
-        {
-            if (value is not null && value.ValueType != (Nullable.GetUnderlyingType(typeof(TValue)) ?? typeof(TValue)))
-                throw new ArgumentException($"The range of {Name} must be of {ExecutionSignature.Name(typeof(TValue))}.", nameof(value));
-            field = value;
-        }
-    }
 
     public TValue Get(TOwner owner) => get(owner);
 
@@ -268,57 +246,4 @@ public sealed class ReferenceListParameter<TOwner>(string name, Func<TOwner, IRe
         }
         return rewritten is null ? owner : with(typed, rewritten);
     }
-}
-
-/// <summary>The values a parameter is meant to take, between inclusive bounds, which tuning and user interfaces offer.</summary>
-/// <remarks>
-/// A range states intent and checks nothing. The configuration validates its own values, so a value outside the range can
-/// still be valid, and a caller that tunes a parameter may narrow or widen it.
-/// </remarks>
-public abstract record ParameterRange
-{
-    private protected ParameterRange()
-    {
-    }
-
-    /// <summary>The numeric type of the bounds.</summary>
-    public abstract Type ValueType { get; }
-
-    /// <summary>A range between two inclusive bounds.</summary>
-    /// <exception cref="ArgumentException">A bound is NaN.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The minimum exceeds the maximum.</exception>
-    public static ParameterRange<T> Between<T>(T minimum, T maximum)
-        where T : struct, INumber<T> => new(minimum, maximum);
-
-    /// <summary>A range with an inclusive lower bound and no upper bound.</summary>
-    /// <exception cref="ArgumentException">The minimum is NaN.</exception>
-    public static ParameterRange<T> AtLeast<T>(T minimum)
-        where T : struct, INumber<T> => new(minimum, null);
-}
-
-/// <summary>The values a numeric parameter is meant to take; a missing bound leaves that side open.</summary>
-public sealed record ParameterRange<T> : ParameterRange
-    where T : struct, INumber<T>
-{
-    /// <exception cref="ArgumentException">A bound is NaN.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The minimum exceeds the maximum.</exception>
-    public ParameterRange(T? minimum, T? maximum)
-    {
-        if (minimum is T low && T.IsNaN(low))
-            throw new ArgumentException("The minimum must not be NaN.", nameof(minimum));
-        if (maximum is T high && T.IsNaN(high))
-            throw new ArgumentException("The maximum must not be NaN.", nameof(maximum));
-        if (minimum is T lower && maximum is T upper && lower > upper)
-            throw new ArgumentOutOfRangeException(nameof(minimum), lower, $"The minimum must not exceed the maximum {upper}.");
-        Minimum = minimum;
-        Maximum = maximum;
-    }
-
-    /// <summary>The smallest intended value, or <see langword="null"/> for no lower bound.</summary>
-    public T? Minimum { get; }
-
-    /// <summary>The largest intended value, or <see langword="null"/> for no upper bound.</summary>
-    public T? Maximum { get; }
-
-    public override Type ValueType => typeof(T);
 }

@@ -265,31 +265,6 @@ public class ParameterPathTests
         Ga().WithParameterValue(size, 20).PopulationSize.ShouldBe(20);
     }
 
-    [Fact]
-    public void Range_IsDeclaredOnTheDescriptor()
-    {
-        GeneticAlgorithm<RealVector>.MutationRateParameter.Range.ShouldBe(ParameterRange.Between(0.0, 1.0));
-        Ga().GetParameter("Selector.TournamentSize").Range.ShouldBe(ParameterRange.AtLeast(1));
-        GeneticAlgorithm<RealVector>.ElitesParameter.Range.ShouldBeNull();
-    }
-
-    [Fact]
-    public void Range_MustBeOfTheDeclaredType()
-    {
-        Should.Throw<ArgumentException>(() => new Parameter<GeneticAlgorithm<RealVector>, double>("Rate", static ga => ga.MutationRate, static (ga, value) => ga with { MutationRate = value })
-        {
-            Range = ParameterRange.Between(0, 1)
-        });
-        Should.Throw<ArgumentOutOfRangeException>(() => ParameterRange.Between(2, 1));
-        Should.Throw<ArgumentException>(() => ParameterRange.Between(double.NaN, 1.0)).ParamName.ShouldBe("minimum");
-        Should.Throw<ArgumentException>(() => ParameterRange.Between(0.0, double.NaN)).ParamName.ShouldBe("maximum");
-        Should.Throw<ArgumentException>(() => ParameterRange.AtLeast(double.NaN)).ParamName.ShouldBe("minimum");
-        new Parameter<GeneticAlgorithm<RealVector>, int?>("Limit", static ga => ga.MaximumGenerations, static (ga, value) => ga with { MaximumGenerations = value })
-        {
-            Range = ParameterRange.AtLeast(1)
-        }.Range.ShouldBe(ParameterRange.AtLeast(1));
-    }
-
     // A consumer configuration whose list parameter stores another list type than the declared ValueArray.
     private sealed record Bundle(ImmutableList<GaussianMutator> Mutators) : IConfigurationNode
     {

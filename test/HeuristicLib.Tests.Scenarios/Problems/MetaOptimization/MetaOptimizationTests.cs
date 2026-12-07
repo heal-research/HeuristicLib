@@ -26,14 +26,13 @@ public class MetaOptimizationTests
 
         //build meta problem (test some mutators and tournament sizes)
         var space = TuningSpace.For(ga)
-            .Tune<IOperator<Mutation, RealVector>>("Mutator", [
+            .Tune("Mutator", TuningValues.OneOf<IOperator<Mutation, RealVector>>(
                 new GaussianMutator(0.5, 0.5),
                 new GaussianMutator(0.5, 1),
                 new PolynomialMutator(),
-                new PolynomialMutator { Positions = 1 }
-            ])
-            .Tune("Selector.TournamentSize", 2, 8)
-            .Tune("MutationRate");
+                new PolynomialMutator { Positions = 1 }))
+            .Tune("Selector.TournamentSize", TuningValues.Between(2, 8))
+            .Tune("MutationRate", TuningValues.Between(0.0, 1.0));
         var metaSpace = space.SearchSpace;
         var metaProblem = problem.AsMetaProblem<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>(metaSpace, x =>
         {

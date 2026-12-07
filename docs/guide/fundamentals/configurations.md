@@ -34,8 +34,6 @@ A composed path has the same `Text` as its string and yields the same labels. Th
 
 `GetParameterValues()` lists every parameter the root reaches, with its path, descriptor and value. A configuration held in several places is listed once, under the first path that reaches it. `WithParameterValue` returns a copy with the value set and changes the configuration that declares the parameter wherever the graph holds it, as a [substitution](#rewriting-a-graph-with-substitute) would. It converts a number of another numeric type when nothing is lost, so a value from JSON or Python fits. A path that names no parameter throws `ArgumentException` and lists the parameters the configuration it reached declares.
 
-A descriptor can declare a `Range`, the values a setting is meant to take, such as `ParameterRange.Between(0.0, 1.0)` for a mutation rate. Tuning and user interfaces offer that range. It checks nothing: values outside it fall into the tiers below.
-
 ## Setting values outside the intended range
 
 Every operator and algorithm setting has an intended range, which its documentation states. A value outside that range is not rejected just for being unusual. Each value falls into one of three tiers:

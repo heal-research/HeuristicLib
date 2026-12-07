@@ -85,7 +85,7 @@ public static class ParameterPathExtensions
             return values;
         }
 
-        /// <summary>Returns the descriptor of the parameter the path names, which states its type and intended range.</summary>
+        /// <summary>Returns the descriptor of the parameter the path names, which states its declared type.</summary>
         /// <remarks>For a list entry, such as <c>Algorithms[1]</c>, this is the list parameter.</remarks>
         /// <exception cref="ArgumentException">The path does not name a parameter of this configuration graph.</exception>
         public IParameter GetParameter(string path) => ParameterPathResolution.Resolve(root, path, ParameterPathResolution.Parse(path)).Parameter;
