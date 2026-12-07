@@ -42,16 +42,37 @@ public class ObjectiveVectorAggregatorTests
         ObjectiveVectorAggregation.Worst.Aggregate(objectiveVectors, Objective).ShouldBe(new ObjectiveVector(3.0));
     }
 
-    // Four values per objective, so the median shows which of the two middle ones is taken. NaN is the worst value.
+    // Sums 3, 2, 4 and 5 under equal weights. Each objective's best value alone would form (0, 0), which no repetition
+    // produced. Of the two middle vectors of four, the median takes the worse one.
     [Fact]
-    public void WithoutATotalOrder_DirectionAwareAggregatorsCombineEachObjectiveSeparately()
+    public void RankedAggregators_TakeAVectorARepetitionProduced()
     {
-        var directions = MultiObjective.Create(ObjectiveDirection.Minimize, ObjectiveDirection.Maximize);
-        ObjectiveVector[] objectiveVectors = [new(3.0, 20.0), new(1.0, 10.0), new(4.0, double.NaN), new(2.0, 30.0)];
+        var directions = MultiObjective.WeightedSum([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize], weights: null);
+        ObjectiveVector[] objectiveVectors = [new(0.0, 3.0), new(2.0, 0.0), new(1.0, 3.0), new(4.0, 1.0)];
 
-        ObjectiveVectorAggregation.Median.Aggregate(objectiveVectors, directions).ShouldBe(new ObjectiveVector(3.0, 10.0));
-        ObjectiveVectorAggregation.Best.Aggregate(objectiveVectors, directions).ShouldBe(new ObjectiveVector(1.0, 30.0));
-        ObjectiveVectorAggregation.Worst.Aggregate(objectiveVectors, directions).ShouldBe(new ObjectiveVector(4.0, double.NaN));
+        ObjectiveVectorAggregation.Best.Aggregate(objectiveVectors, directions).ShouldBe(new ObjectiveVector(2.0, 0.0));
+        ObjectiveVectorAggregation.Median.Aggregate(objectiveVectors, directions).ShouldBe(new ObjectiveVector(1.0, 3.0));
+        ObjectiveVectorAggregation.Worst.Aggregate(objectiveVectors, directions).ShouldBe(new ObjectiveVector(4.0, 1.0));
+    }
+
+    [Fact]
+    public void RankedAggregators_RequireATotalOrder()
+    {
+        var directions = MultiObjective.Minimize(2);
+        ObjectiveVector[] objectiveVectors = [new(0.0, 1.0), new(1.0, 0.0)];
+
+        IObjectiveVectorAggregator[] ranked = [ObjectiveVectorAggregation.Median, ObjectiveVectorAggregation.Best, ObjectiveVectorAggregation.Worst];
+        ranked.ShouldAllBe(aggregator => aggregator.RequiresTotalOrder);
+        foreach (var aggregator in ranked)
+            Should.Throw<InvalidOperationException>(() => aggregator.Aggregate(objectiveVectors, directions));
+    }
+
+    // The mean estimates the expected outcome, which no single repetition has to produce.
+    [Fact]
+    public void Mean_ServesAnObjectiveWithoutATotalOrder()
+    {
+        ObjectiveVectorAggregation.Mean.RequiresTotalOrder.ShouldBeFalse();
+        ObjectiveVectorAggregation.Mean.Aggregate([new(0.0, 1.0), new(1.0, 0.0)], MultiObjective.Minimize(2)).ShouldBe(new ObjectiveVector(0.5, 0.5));
     }
 
     [Fact]

@@ -98,7 +98,12 @@ public class BuiltInConfigurationChecksTests
         ["Comma replacer"] = (new CommaSelectionReplacer<RealVector>(), ""),
         ["Plus replacer"] = (new PlusSelectionReplacer<RealVector>(), ""),
         ["Stagnation after nothing"] = (new StagnationTerminator<RealVector> { StagnationThreshold = 0 }, null),
-        ["Stagnation after one state"] = (new StagnationTerminator<RealVector> { StagnationThreshold = 1 }, "StagnationThreshold")
+        ["Stagnation after one state"] = (new StagnationTerminator<RealVector> { StagnationThreshold = 1 }, "StagnationThreshold"),
+        ["Repeated mean"] = (Evaluator.AsRepeated(2), null),
+        ["Repeated median"] = (Evaluator.AsRepeated(2, ObjectiveVectorAggregation.Median), "Aggregator"),
+        ["Repeated best"] = (Evaluator.AsRepeated(2, ObjectiveVectorAggregation.Best), "Aggregator"),
+        ["Repeated worst"] = (Evaluator.AsRepeated(2, ObjectiveVectorAggregation.Worst), "Aggregator"),
+        ["Repeated with a custom ranking"] = (Evaluator.AsRepeated(2, new FirstRankedAggregator()), "Aggregator")
     };
 
     public static TheoryData<string> SettingNames => [.. Settings.Keys];
@@ -199,6 +204,15 @@ public class BuiltInConfigurationChecksTests
             ? ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, SingleSolutionState<RealVector>>()
             : ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>();
         return SearchConfigurationValidation.Validate(configuration, problem, execution);
+    }
+
+    // A consumer's aggregator that ranks by the problem's order states so, and is checked like the built-in ones.
+    private sealed record FirstRankedAggregator : IObjectiveVectorAggregator
+    {
+        public bool RequiresTotalOrder => true;
+
+        public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
+            objectiveVectors.Best(objectiveDirections);
     }
 
     private static RegressionData Data(string variable, double[] values) =>

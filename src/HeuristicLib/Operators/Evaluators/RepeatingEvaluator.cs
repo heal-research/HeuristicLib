@@ -38,6 +38,8 @@ public sealed record RepeatingEvaluator<TCandidate>
     {
         base.Validate(context);
         context.Require(Repetitions > 0, RepetitionsParameter, "must be positive");
+        if (Aggregator.RequiresTotalOrder)
+            context.RequireTotalOrder(AggregatorParameter);
     }
 
     public RepeatingEvaluator(IOperator<Evaluation, TCandidate> childEvaluator, int repetitions)
@@ -91,6 +93,15 @@ public static class RepeatingEvaluator
 public interface IObjectiveVectorAggregator
 {
     /// <summary>
+    /// Whether the aggregator ranks the objective vectors by the problem's total order, so that the problem must define one.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="RepeatingEvaluator{TCandidate}"/> reports its <c>Aggregator</c> before the run when the problem's
+    /// objective defines no total order. An aggregator that brings its own comparer does not need the problem's.
+    /// </remarks>
+    bool RequiresTotalOrder { get; }
+
+    /// <summary>
     /// Aggregates repeated objective vectors into one objective vector.
     /// </summary>
     /// <param name="objectiveVectors">The objective vectors produced for one candidate. The collection is never empty.</param>
@@ -106,59 +117,51 @@ public static class ObjectiveVectorAggregation
     public static WorstObjectiveVectorAggregator Worst { get; } = new();
 }
 
+/// <summary>Takes the mean of each objective, which estimates the expected objective vector of the candidate.</summary>
+/// <remarks>
+/// The mean needs no total order, so it serves every objective. Like the mean of a single objective, it can be a vector
+/// that no repetition produced: it estimates the expected outcome and does not claim to be one.
+/// </remarks>
 public sealed record MeanObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
+    public bool RequiresTotalOrder => false;
+
     public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
         objectiveVectors.Mean();
 }
 
-/// <summary>Takes the median vector by the total objective order, or the median of each objective when there is no total order.</summary>
+/// <summary>Takes the median of the vectors the repetitions produced, ranked by the problem's total order.</summary>
 /// <remarks>
-/// An even number of vectors has two middle ones, of which the worse one is taken. The medians of separate objectives can
-/// form a vector that no repetition produced, as a mean does.
+/// An even number of vectors has two middle ones, of which the worse one is taken. Vectors that the order ranks equal
+/// are not told apart further, so any of them can be taken. Aggregating throws <see cref="InvalidOperationException"/>
+/// for an objective without a total order.
 /// </remarks>
 public sealed record MedianObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
-    public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections)
-    {
-        return objectiveDirections.HasTotalOrder
-            ? objectiveVectors.Median(objectiveDirections)
-            : SeparateObjectives.Ranked(objectiveVectors, objectiveDirections, objectiveVectors.Count / 2);
-    }
+    public bool RequiresTotalOrder => true;
+
+    public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
+        objectiveVectors.Median(objectiveDirections);
 }
 
-/// <summary>Takes the best vector by the total objective order, or the best value of each objective when there is no total order.</summary>
-/// <remarks>The best values of separate objectives can form a vector that no repetition produced, as a mean does.</remarks>
+/// <summary>Takes the best of the vectors the repetitions produced, by the problem's total order.</summary>
+/// <remarks>Aggregating throws <see cref="InvalidOperationException"/> for an objective without a total order.</remarks>
 public sealed record BestObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
-    public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections)
-    {
-        return objectiveDirections.HasTotalOrder
-            ? objectiveVectors.Best(objectiveDirections)
-            : SeparateObjectives.Ranked(objectiveVectors, objectiveDirections, 0);
-    }
+    public bool RequiresTotalOrder => true;
+
+    public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
+        objectiveVectors.Best(objectiveDirections);
 }
 
-/// <summary>Takes the worst vector by the total objective order, or the worst value of each objective when there is no total order.</summary>
-/// <remarks>The worst values of separate objectives can form a vector that no repetition produced, as a mean does.</remarks>
+/// <summary>Takes the worst of the vectors the repetitions produced, by the problem's total order.</summary>
+/// <remarks>Aggregating throws <see cref="InvalidOperationException"/> for an objective without a total order.</remarks>
 public sealed record WorstObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
-    public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections)
-    {
-        return objectiveDirections.HasTotalOrder
-            ? objectiveVectors.Worst(objectiveDirections)
-            : SeparateObjectives.Ranked(objectiveVectors, objectiveDirections, objectiveVectors.Count - 1);
-    }
-}
+    public bool RequiresTotalOrder => true;
 
-internal static class SeparateObjectives
-{
-    /// <summary>Takes from each objective the value at <paramref name="rank"/>, counted from its best value.</summary>
-    internal static ObjectiveVector Ranked(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections, int rank) =>
-        new(objectiveDirections.Directions.Select((direction, index) => objectiveVectors
-            .Select(vector => vector[index])
-            .Order(Comparer<double>.Create((left, right) => ObjectiveValue.Compare(left, right, direction)))
-            .ElementAt(rank)));
+    public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
+        objectiveVectors.Worst(objectiveDirections);
 }
 
 public static class RepeatingEvaluatorExtensions
