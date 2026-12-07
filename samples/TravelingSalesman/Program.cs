@@ -21,7 +21,7 @@ var finalState = await run.CompleteAsync();
 
 var generations = run.Result(quality).Snapshot().Values;
 var bestTour = finalState.Population.EvaluatedCandidates
-    .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.RequireTotalOrder())!;
+    .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
 
 Console.WriteLine($"Cities: {cityCount}   Generations: {generations.Length}");
 Console.WriteLine();

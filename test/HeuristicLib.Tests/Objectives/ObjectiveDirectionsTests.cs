@@ -23,13 +23,10 @@ public class ObjectiveDirectionsTests
     }
 
     [Fact]
-    public void RequireTotalOrder_ThrowsOnlyWithoutATotalOrderOrASuppliedComparer()
+    public void GetRequiredTotalOrder_ReturnsTheTotalOrderComparerAndThrowsWithoutOne()
     {
-        var lexicographic = new LexicographicComparer([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize]);
-
-        SingleObjective.Minimize.RequireTotalOrder().ShouldBeSameAs(SingleObjective.Minimize.TotalOrderComparer);
-        MultiObjective.Minimize(2).RequireTotalOrder(lexicographic).ShouldBeSameAs(lexicographic);
-        Should.Throw<InvalidOperationException>(() => MultiObjective.Minimize(2).RequireTotalOrder());
+        SingleObjective.Minimize.GetRequiredTotalOrder().ShouldBeSameAs(SingleObjective.Minimize.TotalOrderComparer);
+        Should.Throw<InvalidOperationException>(() => MultiObjective.Minimize(2).GetRequiredTotalOrder());
     }
 
     [Fact]

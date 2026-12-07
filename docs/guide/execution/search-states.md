@@ -15,7 +15,7 @@ await foreach (var state in algorithm.RunStreaming(problem, random))
     if (generation % 10 != 0) continue;
 
     var best = state.Population.EvaluatedCandidates
-        .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.RequireTotalOrder())!;
+        .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
 
     Console.WriteLine($"Generation {generation,2}: {best.ObjectiveVector[0]:F4}");
 }

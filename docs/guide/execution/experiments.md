@@ -4,7 +4,7 @@ A parameter grid (`ParameterGrid`) defines variations of an algorithm prototype.
 
 ## Repeat a configuration
 
-Import `HEAL.HeuristicLib.Experiments` for the experiment extensions and `HEAL.HeuristicLib.Objectives` for `RequireTotalOrder`.
+Import `HEAL.HeuristicLib.Experiments` for the experiment extensions.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-repeat{csharp}
 

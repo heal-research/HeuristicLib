@@ -7,7 +7,7 @@ public readonly struct ObjectiveVectorQuality(ObjectiveVector vector, ObjectiveD
 {
     private readonly ObjectiveVector vector = vector;
 
-    public int CompareTo(ObjectiveVectorQuality other) => objective.RequireTotalOrder().Compare(vector, other.vector);
+    public int CompareTo(ObjectiveVectorQuality other) => objective.GetRequiredTotalOrder().Compare(vector, other.vector);
 
     public bool IsBetter(ObjectiveVectorQuality other) => CompareTo(other) < 0;
 }

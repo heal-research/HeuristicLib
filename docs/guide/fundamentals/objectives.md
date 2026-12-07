@@ -10,13 +10,13 @@ A single objective problem still returns an objective vector with one value. Its
 objective: SingleObjective.Minimize
 ```
 
-Rank by the problem's total order when selecting the best result. `RequireTotalOrder()` returns its comparer, which already understands the objective direction, and throws for an objective without one:
+Rank by the problem's total order when selecting the best result. `GetRequiredTotalOrder()` returns its comparer, which already understands the objective direction, and throws for an objective without one:
 
 ```csharp
 var best = state.Population.EvaluatedCandidates
     .MinBy(
         candidate => candidate.ObjectiveVector,
-        problem.Objective.RequireTotalOrder())!;
+        problem.Objective.GetRequiredTotalOrder())!;
 ```
 
 Avoid comparing raw values with `<` or `>` in generic code because that silently assumes minimization.
@@ -29,7 +29,7 @@ A candidate **dominates** another when it is no worse on every objective and bet
 
 Do not invent a total ordering unless your domain supplies a real preference, such as a weighted utility function. A display order is not automatically an optimization objective.
 
-`MultiObjective.Create` builds directions for several objectives. Multiobjective directions define no total order: `TotalOrderComparer` is null, `HasTotalOrder` is false and `RequireTotalOrder()` throws, so they cannot pick a single best candidate. Choose what the result should be instead: use `ParetoFront.ExtractFrom` to reduce a population to its nondominated members, or supply an explicit comparer, such as `LexicographicComparer`, when a report needs one ranking. [Multiobjective optimization](/examples/multi-objective) works through a complete NSGA-II run and shows how to read and use the resulting front.
+`MultiObjective.Create` builds directions for several objectives. Multiobjective directions define no total order: `TotalOrderComparer` is null, `HasTotalOrder` is false and `GetRequiredTotalOrder()` throws, so they cannot pick a single best candidate. Choose what the result should be instead: use `ParetoFront.ExtractFrom` to reduce a population to its nondominated members, or supply an explicit comparer, such as `LexicographicComparer`, when a report needs one ranking. [Multiobjective optimization](/examples/multi-objective) works through a complete NSGA-II run and shows how to read and use the resulting front.
 
 ### Without a total order
 

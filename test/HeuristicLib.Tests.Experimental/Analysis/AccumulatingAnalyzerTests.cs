@@ -117,7 +117,7 @@ public class AccumulatingAnalyzerTests
         var generations = algorithm.Iterations.Observing(observation =>
         {
             graph.SetAsNewGeneration(observation.State.Population.EvaluatedCandidates.OrderBy(candidate => candidate.ObjectiveVector,
-                observation.Problem.Objective.RequireTotalOrder()).Select(candidate => candidate.Candidate));
+                observation.Problem.Objective.GetRequiredTotalOrder()).Select(candidate => candidate.Candidate));
             var row = graph.AverageDescendantRanksOfPreviousGeneration();
             if (!row.IsEmpty)
                 expectedRanks.Add([.. row]);

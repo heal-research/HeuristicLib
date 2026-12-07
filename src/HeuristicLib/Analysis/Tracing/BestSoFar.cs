@@ -59,7 +59,7 @@ public class BestSoFar<T>(Func<T, ObjectiveVector> objectiveVector, IComparer<Ob
     {
         if (directions is null)
         {
-            order = objective.RequireTotalOrder(objectiveComparer);
+            order = objectiveComparer ?? objective.GetRequiredTotalOrder();
             directions = objective;
         }
         else if (!ReferenceEquals(directions, objective) && !directions.Directions.SequenceEqual(objective.Directions))

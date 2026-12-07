@@ -37,7 +37,7 @@ public sealed class GettingStartedDocumentationSpecs
             RandomNumberGenerator.Create(seed: 1));
 
         var best = finalState.Population.EvaluatedCandidates
-            .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.RequireTotalOrder())!;
+            .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
 
         Console.WriteLine($"Best objective: {best.ObjectiveVector[0]:F8}");
         Console.WriteLine($"Candidate: {string.Join(", ", best.Candidate.Select(x => x.ToString("F6")))}");
@@ -79,7 +79,7 @@ public sealed class GettingStartedDocumentationSpecs
             }
 
             var currentBest = state.Population.EvaluatedCandidates
-                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.RequireTotalOrder())!;
+                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
 
             Console.WriteLine($"Generation {generation,3}: {currentBest.ObjectiveVector[0]:F8}");
         }

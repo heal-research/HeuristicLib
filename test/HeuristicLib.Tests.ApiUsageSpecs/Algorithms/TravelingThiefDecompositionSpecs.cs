@@ -86,7 +86,7 @@ public sealed class TravelingThiefDecompositionSpecs
             {
                 ct.ThrowIfCancellationRequested();
                 var evaluated = candidates.Zip(problem.Evaluate(candidates, random), EvaluatedCandidate.From).ToArray();
-                var best = evaluated.MinBy(candidate => candidate.ObjectiveVector, problem.Objective.RequireTotalOrder())!;
+                var best = evaluated.MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
                 yield return SingleSolutionState.From(best.Candidate, best.ObjectiveVector);
                 await Task.CompletedTask;
             }

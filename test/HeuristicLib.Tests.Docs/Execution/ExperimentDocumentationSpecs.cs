@@ -28,7 +28,7 @@ public class ExperimentDocumentationSpecs
         double BestOf(PopulationState<RealVector> state)
         {
             var best = state.Population.EvaluatedCandidates
-                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.RequireTotalOrder())!;
+                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
             return best.ObjectiveVector[0];
         }
 
@@ -62,7 +62,7 @@ public class ExperimentDocumentationSpecs
         double BestOf(PopulationState<RealVector> state)
         {
             var best = state.Population.EvaluatedCandidates
-                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.RequireTotalOrder())!;
+                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
             return best.ObjectiveVector[0];
         }
 

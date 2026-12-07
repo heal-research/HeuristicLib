@@ -15,7 +15,7 @@ public static class Ranking
         /// <summary>Orders the objective vectors and keeps the best, median and worst of them.</summary>
         public BestMedianWorst BestMedianWorst(ObjectiveDirections objective, IComparer<ObjectiveVector>? objectiveComparer = null)
         {
-            var ordered = values.Order(objective.RequireTotalOrder(objectiveComparer)).ToArray();
+            var ordered = values.Order(objectiveComparer ?? objective.GetRequiredTotalOrder()).ToArray();
             if (ordered.Length == 0)
                 throw new InvalidOperationException("There are no objective vectors, cannot determine best, median and worst.");
 
@@ -27,13 +27,13 @@ public static class Ranking
     {
         /// <summary>Keeps the best evaluated candidate.</summary>
         public EvaluatedCandidate<TCandidate> Best(ObjectiveDirections objective, IComparer<ObjectiveVector>? objectiveComparer = null) =>
-            values.MinBy(evaluated => evaluated.ObjectiveVector, objective.RequireTotalOrder(objectiveComparer))
+            values.MinBy(evaluated => evaluated.ObjectiveVector, objectiveComparer ?? objective.GetRequiredTotalOrder())
             ?? throw new InvalidOperationException("There are no evaluated candidates, cannot determine the best.");
 
         /// <summary>Orders the evaluated candidates and keeps the best, median and worst of them.</summary>
         public BestMedianWorstEntry<TCandidate> BestMedianWorst(ObjectiveDirections objective, IComparer<ObjectiveVector>? objectiveComparer = null)
         {
-            var ordered = values.OrderBy(evaluated => evaluated.ObjectiveVector, objective.RequireTotalOrder(objectiveComparer)).ToArray();
+            var ordered = values.OrderBy(evaluated => evaluated.ObjectiveVector, objectiveComparer ?? objective.GetRequiredTotalOrder()).ToArray();
             if (ordered.Length == 0)
                 throw new InvalidOperationException("There are no evaluated candidates, cannot determine best, median and worst.");
 

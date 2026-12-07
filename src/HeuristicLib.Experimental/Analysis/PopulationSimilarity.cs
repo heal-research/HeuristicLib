@@ -31,7 +31,7 @@ public static class PopulationSimilarityExtensions
             if (population.Count == 0)
                 throw new InvalidOperationException("There are no candidates, cannot determine population similarity.");
 
-            var candidates = population.OrderBy(candidate => candidate.ObjectiveVector, objective.RequireTotalOrder(objectiveComparer)).ToArray();
+            var candidates = population.OrderBy(candidate => candidate.ObjectiveVector, objectiveComparer ?? objective.GetRequiredTotalOrder()).ToArray();
             var similarities = candidateSimilarity.CalculateSimilarity(candidates);
             var count = candidates.Length;
             var minSimilarities = new double[count];

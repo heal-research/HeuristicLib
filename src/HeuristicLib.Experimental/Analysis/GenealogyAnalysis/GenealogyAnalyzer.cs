@@ -85,7 +85,7 @@ public sealed class GenealogyAnalyzer<TCandidate, TSearchState> : Analyzer<Genea
     private Action<AlgorithmObservation<TCandidate, TSearchState>> RecordGenerations(GenealogyGraph<TCandidate> graph) => observation =>
     {
         var ordered = observation.State.Population.EvaluatedCandidates.OrderBy(x => x.ObjectiveVector,
-            observation.Problem.Objective.RequireTotalOrder(ObjectiveComparer));
+            ObjectiveComparer ?? observation.Problem.Objective.GetRequiredTotalOrder());
         graph.SetAsNewGeneration(ordered.Select(x => x.Candidate), saveSpace);
     };
 

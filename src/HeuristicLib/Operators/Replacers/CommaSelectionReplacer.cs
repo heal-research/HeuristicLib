@@ -29,7 +29,7 @@ public static class CommaSelectionReplacer
 
     public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Replace<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> offspringPopulation, ObjectiveDirections objective, int count) =>
         offspringPopulation
-            .OrderBy(p => p.ObjectiveVector, objective.RequireTotalOrder())
+            .OrderBy(p => p.ObjectiveVector, objective.GetRequiredTotalOrder())
             .Take(count)
             .ToArray();
 }
