@@ -101,6 +101,21 @@ public class ConfigurationValidationTests
         seen.Contexts.ShouldBe([(Problem, Problem.SearchSpace)]);
     }
 
+    // Sharing names a configuration that runs elsewhere, so only the place that holds it says which problem it runs on.
+    [Fact]
+    public void ASharedEntry_IsCheckedWhereTheGraphHoldsIt()
+    {
+        var seen = new Seen();
+        var shared = new FirstOf(new Recording(seen), new Limited(-1));
+        var algorithm = new AdditiveStepAlgorithm(1) { Evaluator = new OnAnotherProblem(shared) }.Sharing(shared);
+
+        var diagnostic = algorithm.Validate(Problem).Diagnostics.ShouldHaveSingleItem();
+
+        diagnostic.Path.ShouldBe("ChildAlgorithm.Evaluator.Child.ChildOperators[1].Limit");
+        seen.Contexts.ShouldBe([(null, null)]);
+        algorithm.GetParameterValue(diagnostic.Path).ShouldBe(-1);
+    }
+
     [Fact]
     public void Resolution_RejectsBeforeBuildingAndLeavesTheScopeUsable()
     {

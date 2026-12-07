@@ -244,7 +244,7 @@ public static class SearchConfigurationValidation
     }
 
     /// <summary>
-    /// The configurations a node's parameters hold or name, each with its path and the parameter that declares it.
+    /// The configurations a node's parameters hold, each with its path and the parameter that declares it.
     /// </summary>
     private static List<(IConfigurationNode Child, string Path, IParameter Parameter)> Children(IConfigurationNode node, string path)
     {
@@ -263,11 +263,8 @@ public static class SearchConfigurationValidation
             return child;
         }
 
-        public IConfigurationNode Reference(string name, IConfigurationNode entry)
-        {
-            found.Add((entry, Combine(path, name), parameter));
-            return entry;
-        }
+        // A reference runs nothing. The slot that holds the configuration says which problem it runs on.
+        public IConfigurationNode Reference(string name, IConfigurationNode entry) => entry;
 
         public void Boundary(IConfigurationNode owner, string name)
         {
