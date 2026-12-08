@@ -23,12 +23,25 @@ public abstract record SingleCandidateEvaluator<TCandidate, TSearchSpace, TProbl
     public abstract ObjectiveVector EvaluateCandidate(TCandidate candidate, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem);
 
     public sealed override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem) =>
-        BatchExecution.Execute(
+        Evaluate(candidates, random, searchSpace, problem, CancellationToken.None);
+
+    private protected sealed override IEvaluationExecutor<TCandidate> CreateExecutor(TProblem problem, CancellationToken cancellationToken) => new Executor(this, problem, cancellationToken);
+
+    private IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem, CancellationToken cancellationToken)
+    {
+        return BatchExecution.Execute(
             candidates,
             (evaluator: this, searchSpace, problem),
             static (candidate, itemRandom, state) => state.evaluator.EvaluateCandidate(candidate, itemRandom, state.searchSpace, state.problem),
             random,
-            Concurrency);
+            Concurrency,
+            cancellationToken);
+    }
+
+    private sealed class Executor(SingleCandidateEvaluator<TCandidate, TSearchSpace, TProblem> configuration, TProblem problem, CancellationToken cancellationToken) : EvaluationExecutor<TCandidate>
+    {
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) => configuration.Evaluate(candidates, random, problem.SearchSpace, problem, cancellationToken);
+    }
 }
 
 public abstract record SingleCandidateEvaluator<TCandidate, TSearchSpace>
@@ -47,12 +60,25 @@ public abstract record SingleCandidateEvaluator<TCandidate, TSearchSpace>
     public abstract ObjectiveVector EvaluateCandidate(TCandidate candidate, IRandomNumberGenerator random, TSearchSpace searchSpace);
 
     public sealed override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, TSearchSpace searchSpace) =>
-        BatchExecution.Execute(
+        Evaluate(candidates, random, searchSpace, CancellationToken.None);
+
+    private protected sealed override IEvaluationExecutor<TCandidate> CreateExecutor(TSearchSpace searchSpace, CancellationToken cancellationToken) => new Executor(this, searchSpace, cancellationToken);
+
+    private IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, TSearchSpace searchSpace, CancellationToken cancellationToken)
+    {
+        return BatchExecution.Execute(
             candidates,
             (evaluator: this, searchSpace),
             static (candidate, itemRandom, state) => state.evaluator.EvaluateCandidate(candidate, itemRandom, state.searchSpace),
             random,
-            Concurrency);
+            Concurrency,
+            cancellationToken);
+    }
+
+    private sealed class Executor(SingleCandidateEvaluator<TCandidate, TSearchSpace> configuration, TSearchSpace searchSpace, CancellationToken cancellationToken) : EvaluationExecutor<TCandidate>
+    {
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) => configuration.Evaluate(candidates, random, searchSpace, cancellationToken);
+    }
 }
 
 public abstract record SingleCandidateEvaluator<TCandidate>
@@ -70,10 +96,23 @@ public abstract record SingleCandidateEvaluator<TCandidate>
     public abstract ObjectiveVector EvaluateCandidate(TCandidate candidate, IRandomNumberGenerator random);
 
     public sealed override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
-        BatchExecution.Execute(
+        Evaluate(candidates, random, CancellationToken.None);
+
+    private protected sealed override IEvaluationExecutor<TCandidate> CreateExecutor(CancellationToken cancellationToken) => new Executor(this, cancellationToken);
+
+    private IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken)
+    {
+        return BatchExecution.Execute(
             candidates,
             this,
             static (candidate, itemRandom, evaluator) => evaluator.EvaluateCandidate(candidate, itemRandom),
             random,
-            Concurrency);
+            Concurrency,
+            cancellationToken);
+    }
+
+    private sealed class Executor(SingleCandidateEvaluator<TCandidate> configuration, CancellationToken cancellationToken) : EvaluationExecutor<TCandidate>
+    {
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) => configuration.Evaluate(candidates, random, cancellationToken);
+    }
 }

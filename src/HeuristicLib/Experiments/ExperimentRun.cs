@@ -377,7 +377,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
                 try
                 {
                     preparedTrials.Add(new PreparedTrialStream(trialIndex,
-                        trial.Run.StreamForTerminalCancellation(initialState, cancellationToken)));
+                        trial.Run.Stream(initialState, cancellationToken)));
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {

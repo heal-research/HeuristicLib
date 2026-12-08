@@ -397,7 +397,7 @@ public sealed class LayerDependencyTests
 
     private static bool IsRunInternal(ISymbol symbol, INamedTypeSymbol? type) =>
         type?.Name.StartsWith("AlgorithmRun", StringComparison.Ordinal) == true &&
-        symbol.Name is "StreamForTerminalCancellation" or "CancelAsync" &&
+        symbol.Name is "CancelAsync" &&
         symbol.DeclaredAccessibility == Accessibility.Internal;
 
     private static string SourceKind(string path, SyntaxNode root)

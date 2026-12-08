@@ -13,8 +13,25 @@ public abstract class SingleSolutionProblem<TSelf, TCandidate, TSearchSpace> : P
 
     protected SingleSolutionProblem(ObjectiveDirections objective, TSearchSpace searchSpace) : base(objective, searchSpace) { }
 
-    public sealed override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
-        BatchExecution.Execute(candidates, Evaluate, random, Concurrency);
+    /// <summary>Evaluates the candidates one by one, checking the token before each.</summary>
+    /// <exception cref="OperationCanceledException">The token was canceled.</exception>
+    public sealed override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
+    {
+        return BatchExecution.Execute(
+            candidates,
+            (problem: this, cancellationToken),
+            static (candidate, itemRandom, state) => state.problem.Evaluate(candidate, itemRandom, state.cancellationToken),
+            random,
+            Concurrency,
+            cancellationToken);
+    }
 
     public abstract ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random);
+
+    /// <summary>Evaluates one candidate and can be canceled.</summary>
+    /// <remarks>
+    /// Override this when evaluating one candidate takes long, such as a simulation, and pass the token on or check it
+    /// regularly with <see cref="CancellationToken.ThrowIfCancellationRequested"/>. By default it evaluates without the token.
+    /// </remarks>
+    public virtual ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random, CancellationToken cancellationToken) => Evaluate(candidate, random);
 }

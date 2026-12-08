@@ -14,7 +14,7 @@ namespace HEAL.HeuristicLib.PythonInterop;
 
 public sealed record EquationScoringEvaluator(
     Func<ExpressionTree[], ObjectiveVector[], double[][]> PythonCallback)
-    : StatelessEvaluator<ExpressionTree, ExpressionTreeSearchSpace, ExtendedSymbolicRegressionProblem>
+    : Evaluator<ExpressionTree, ExpressionTreeSearchSpace, ExtendedSymbolicRegressionProblem>
 {
     public static Parameter<EquationScoringEvaluator, Func<ExpressionTree[], ObjectiveVector[], double[][]>> PythonCallbackParameter { get; } =
         new(nameof(PythonCallback), static evaluator => evaluator.PythonCallback, static (evaluator, value) => evaluator with { PythonCallback = value });
@@ -23,12 +23,18 @@ public sealed record EquationScoringEvaluator(
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<ExpressionTree> candidates, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, ExtendedSymbolicRegressionProblem problem)
-    {
-        var normalObjectives = problem.Evaluate(candidates, random);
-        var callbackObjectives = PythonCallback(candidates.ToArray(), normalObjectives.ToArray());
+    protected override IEvaluationExecutor<ExpressionTree> CreateExecutor<TRunSearchState>(ResolutionScope<ExpressionTree, ExpressionTreeSearchSpace, ExtendedSymbolicRegressionProblem, TRunSearchState> scope) =>
+        new Executor(PythonCallback, scope.Problem, scope.CancellationToken);
 
-        return callbackObjectives.Select(objectives => (ObjectiveVector)objectives).ToArray();
+    private sealed class Executor(Func<ExpressionTree[], ObjectiveVector[], double[][]> callback, ExtendedSymbolicRegressionProblem problem, CancellationToken cancellationToken) : EvaluationExecutor<ExpressionTree>
+    {
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<ExpressionTree> candidates, IRandomNumberGenerator random)
+        {
+            var normalObjectives = problem.Evaluate(candidates, random, cancellationToken);
+            var callbackObjectives = callback(candidates.ToArray(), normalObjectives.ToArray());
+
+            return callbackObjectives.Select(objectives => (ObjectiveVector)objectives).ToArray();
+        }
     }
 }
 

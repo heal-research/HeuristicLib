@@ -232,7 +232,7 @@ public class ExecutionSupportTests
     {
         public RunSpace SearchSpace { get; } = new();
         public ObjectiveDirections Objective => SingleObjective.Minimize;
-        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random) =>
+        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
             candidates.Select(candidate => new ObjectiveVector(candidate)).ToArray();
     }
 

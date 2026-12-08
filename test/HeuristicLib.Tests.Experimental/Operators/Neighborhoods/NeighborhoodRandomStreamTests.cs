@@ -18,7 +18,7 @@ public sealed class NeighborhoodRandomStreamTests
         var recorder = new StreamRecorder();
         var problem = new RecordingProblem(recorder);
 
-        new RecordingNeighborhood(recorder).Evaluate(1, 0, RandomNumberGenerator.Create(42), problem.SearchSpace, problem);
+        new RecordingNeighborhood(recorder).Evaluate(1, 0, RandomNumberGenerator.Create(42), problem.SearchSpace, problem, TestContext.Current.CancellationToken);
 
         recorder.ShouldHaveSeparateStreams(expectedCalls: 2);
     }
@@ -67,7 +67,7 @@ public sealed class NeighborhoodRandomStreamTests
     private sealed class RecordingProblem(StreamRecorder recorder)
         : Problem<RecordingProblem, int, UnrestrictedSearchSpace<int>>(SingleObjective.Minimize, UnrestrictedSearchSpace<int>.Instance)
     {
-        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random)
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
         {
             recorder.Record(random);
             return [.. candidates.Select(candidate => new ObjectiveVector(candidate))];

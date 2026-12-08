@@ -86,7 +86,7 @@ public class TraceCompositionTests
     }
 
     [Fact]
-    public async Task Cancellation_PausesTheRunAndPreservesCollectedSamples()
+    public async Task Cancellation_EndsTheRunAndPreservesCollectedSamples()
     {
         var problem = CreateProblem();
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 3);
@@ -97,13 +97,9 @@ public class TraceCompositionTests
         (await stream.MoveNextAsync()).ShouldBeTrue();
         await cancellation.CancelAsync();
         await Should.ThrowAsync<OperationCanceledException>(async () => await stream.MoveNextAsync());
-        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
         run.Result(trace).SampleCount.ShouldBe(1);
-
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
-
-        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
-        run.Result(trace).SampleCount.ShouldBe(3);
     }
 
     private sealed record FailingCreator : Creator<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>

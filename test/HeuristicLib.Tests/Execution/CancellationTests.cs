@@ -1,0 +1,205 @@
+using HEAL.HeuristicLib.Operators.Creators;
+using HEAL.HeuristicLib.Operators.Crossovers;
+using HEAL.HeuristicLib.Operators.Evaluators;
+using HEAL.HeuristicLib.Operators.Mutators;
+using HEAL.HeuristicLib.Operators.Refiners;
+using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
+
+namespace HEAL.HeuristicLib.Tests.ExecutionInfrastructure;
+
+public class CancellationTests
+{
+    [Fact]
+    public async Task CancelingTheToken_EndsARunningEvaluation()
+    {
+        var problem = new WaitingProblem { WaitFromEvaluation = 1 };
+        var run = CreateAlgorithm().CreateRun(problem, RandomNumberGenerator.Create(42));
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+        var completion = Task.Run(() => run.CompleteAsync(cancellationToken: cancellation.Token), TestContext.Current.CancellationToken);
+        await problem.Waiting.WaitAsync(TestContext.Current.CancellationToken);
+        await cancellation.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => completion);
+        problem.Evaluations.ShouldBe(1);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+    }
+
+    // Executors keep the run's token, so it has to follow the token of whichever stream is active.
+    [Fact]
+    public async Task AResumedRun_FollowsTheTokenOfItsNewStream()
+    {
+        var problem = new WaitingProblem { WaitFromEvaluation = 3 };
+        var run = CreateAlgorithm().CreateRun(problem, RandomNumberGenerator.Create(42));
+        using var first = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var second = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        await using (var states = run.Stream(cancellationToken: first.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken))
+            (await states.MoveNextAsync()).ShouldBeTrue();
+        await first.CancelAsync();
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+
+        var completion = Task.Run(() => run.CompleteAsync(cancellationToken: second.Token), TestContext.Current.CancellationToken);
+        await problem.Waiting.WaitAsync(TestContext.Current.CancellationToken);
+        await second.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => completion);
+        problem.Evaluations.ShouldBe(3);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+    }
+
+    [Fact]
+    public async Task LeavingTheStreamAfterCancelingItsToken_CancelsTheRunInsteadOfPausingIt()
+    {
+        var run = CreateAlgorithm().CreateRun(new WaitingProblem { WaitFromEvaluation = 3 }, RandomNumberGenerator.Create(42));
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+        await foreach (var _ in run.Stream(cancellationToken: cancellation.Token))
+        {
+            await cancellation.CancelAsync();
+            break;
+        }
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+        Should.Throw<InvalidOperationException>(() => run.Stream(cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void EveryScopeOfATree_HasTheTokenOfItsRoot()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var root = ResolutionScope.Create(cancellation.Token);
+
+        root.CancellationToken.ShouldBe(cancellation.Token);
+        root.CreateChildScope().CancellationToken.ShouldBe(cancellation.Token);
+        ResolutionScope.Create().CancellationToken.ShouldBe(CancellationToken.None);
+    }
+
+    public static TheoryData<string, Func<Action, ResolutionScope<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>, object>> SingleCandidateOperators => new()
+    {
+        { "creator", (act, scope) => scope.Resolve(new ActingCreator(act)).Create(3, RandomNumberGenerator.Create(42)) },
+        { "crossover", (act, scope) => scope.Resolve(new ActingCrossover(act)).Cross([Parents.From(1, 2), Parents.From(3, 4)], RandomNumberGenerator.Create(42)) },
+        { "mutator", (act, scope) => scope.Resolve(new ActingMutator(act)).Mutate([1, 2, 3], RandomNumberGenerator.Create(42)) },
+        { "mutator with search space", (act, scope) => scope.Resolve(new ActingSpaceMutator(act)).Mutate([1, 2, 3], RandomNumberGenerator.Create(42)) },
+        { "mutator with problem", (act, scope) => scope.Resolve(new ActingProblemMutator(act)).Mutate([1, 2, 3], RandomNumberGenerator.Create(42)) },
+        { "refiner", (act, scope) => scope.Resolve(new ActingRefiner(act)).Refine([1, 2, 3], RandomNumberGenerator.Create(42)) },
+        { "evaluator", (act, scope) => scope.Resolve(new ActingEvaluator(act)).Evaluate([1, 2, 3], RandomNumberGenerator.Create(42)) }
+    };
+
+    [Theory]
+    [MemberData(nameof(SingleCandidateOperators), DisableDiscoveryEnumeration = true)]
+    public void SingleCandidateOperator_StopsBetweenCandidates(string role, Func<Action, ResolutionScope<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>, object> execute)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var scope = ResolutionScope.Create(cancellation.Token).For<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(MetaAlgorithmTestHelpers.CreateIntegerProblem());
+        var processed = 0;
+
+        Should.Throw<OperationCanceledException>(() => execute(() =>
+        {
+            processed++;
+            cancellation.Cancel();
+        }, scope));
+
+        processed.ShouldBe(1, role);
+    }
+
+    private static HillClimber<int> CreateAlgorithm() => new()
+    {
+        Creator = new ActingCreator(static () => { }),
+        Mutator = new ActingMutator(static () => { }),
+        Direction = LocalSearchDirection.FirstImprovement,
+        BatchSize = 1,
+        MaxNeighbors = 1
+    };
+
+    // Evaluates at once until the given evaluation, which waits until it is canceled.
+    private sealed class WaitingProblem() : SingleSolutionProblem<WaitingProblem, int, DummySearchSpace<int>>(SingleObjective.Minimize, DummySearchSpace<int>.Instance)
+    {
+        private readonly TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public required int WaitFromEvaluation { get; init; }
+
+        public int Evaluations { get; private set; }
+
+        public Task Waiting => waiting.Task;
+
+        public override ObjectiveVector Evaluate(int candidate, IRandomNumberGenerator random) => throw new InvalidOperationException("The run did not pass its token.");
+
+        public override ObjectiveVector Evaluate(int candidate, IRandomNumberGenerator random, CancellationToken cancellationToken)
+        {
+            if (++Evaluations >= WaitFromEvaluation)
+            {
+                waiting.TrySetResult();
+                cancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(30));
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
+            // Every candidate improves on the one before, so the hill climber continues.
+            return -Evaluations;
+        }
+    }
+
+    private sealed record ActingCreator(Action Act) : SingleCandidateCreator<int>
+    {
+        public override int CreateCandidate(IRandomNumberGenerator random)
+        {
+            Act();
+            return 0;
+        }
+    }
+
+    private sealed record ActingCrossover(Action Act) : SingleCandidateCrossover<int>
+    {
+        public override int CrossParents(Parents<int> parents, IRandomNumberGenerator random)
+        {
+            Act();
+            return parents.Parent1;
+        }
+    }
+
+    private sealed record ActingMutator(Action Act) : SingleCandidateMutator<int>
+    {
+        public override int MutateCandidate(int parent, IRandomNumberGenerator random)
+        {
+            Act();
+            return parent;
+        }
+    }
+
+    private sealed record ActingSpaceMutator(Action Act) : SingleCandidateMutator<int, DummySearchSpace<int>>
+    {
+        public override int MutateCandidate(int parent, IRandomNumberGenerator random, DummySearchSpace<int> searchSpace)
+        {
+            Act();
+            return parent;
+        }
+    }
+
+    private sealed record ActingProblemMutator(Action Act) : SingleCandidateMutator<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>
+    {
+        public override int MutateCandidate(int parent, IRandomNumberGenerator random, DummySearchSpace<int> searchSpace, IProblem<int, DummySearchSpace<int>> problem)
+        {
+            Act();
+            return parent;
+        }
+    }
+
+    private sealed record ActingRefiner(Action Act) : SingleCandidateRefiner<int>
+    {
+        public override int RefineCandidate(int candidate, IRandomNumberGenerator random)
+        {
+            Act();
+            return candidate;
+        }
+    }
+
+    private sealed record ActingEvaluator(Action Act) : SingleCandidateEvaluator<int>
+    {
+        public override ObjectiveVector EvaluateCandidate(int candidate, IRandomNumberGenerator random)
+        {
+            Act();
+            return candidate;
+        }
+    }
+}

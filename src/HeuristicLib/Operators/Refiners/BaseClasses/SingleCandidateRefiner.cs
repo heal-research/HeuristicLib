@@ -22,12 +22,25 @@ public abstract record SingleCandidateRefiner<TCandidate, TSearchSpace, TProblem
     public abstract TCandidate RefineCandidate(TCandidate candidate, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem);
 
     public sealed override IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem) =>
-        BatchExecution.Execute(
+        Refine(candidates, random, searchSpace, problem, CancellationToken.None);
+
+    private protected sealed override IRefinementExecutor<TCandidate> CreateExecutor(TProblem problem, CancellationToken cancellationToken) => new Executor(this, problem, cancellationToken);
+
+    private IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem, CancellationToken cancellationToken)
+    {
+        return BatchExecution.Execute(
             candidates,
             (refiner: this, searchSpace, problem),
             static (candidate, itemRandom, state) => state.refiner.RefineCandidate(candidate, itemRandom, state.searchSpace, state.problem),
             random,
-            Concurrency);
+            Concurrency,
+            cancellationToken);
+    }
+
+    private sealed class Executor(SingleCandidateRefiner<TCandidate, TSearchSpace, TProblem> configuration, TProblem problem, CancellationToken cancellationToken) : RefinementExecutor<TCandidate>
+    {
+        public override IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) => configuration.Refine(candidates, random, problem.SearchSpace, problem, cancellationToken);
+    }
 }
 
 public abstract record SingleCandidateRefiner<TCandidate, TSearchSpace>
@@ -46,12 +59,25 @@ public abstract record SingleCandidateRefiner<TCandidate, TSearchSpace>
     public abstract TCandidate RefineCandidate(TCandidate candidate, IRandomNumberGenerator random, TSearchSpace searchSpace);
 
     public sealed override IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, TSearchSpace searchSpace) =>
-        BatchExecution.Execute(
+        Refine(candidates, random, searchSpace, CancellationToken.None);
+
+    private protected sealed override IRefinementExecutor<TCandidate> CreateExecutor(TSearchSpace searchSpace, CancellationToken cancellationToken) => new Executor(this, searchSpace, cancellationToken);
+
+    private IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, TSearchSpace searchSpace, CancellationToken cancellationToken)
+    {
+        return BatchExecution.Execute(
             candidates,
             (refiner: this, searchSpace),
             static (candidate, itemRandom, state) => state.refiner.RefineCandidate(candidate, itemRandom, state.searchSpace),
             random,
-            Concurrency);
+            Concurrency,
+            cancellationToken);
+    }
+
+    private sealed class Executor(SingleCandidateRefiner<TCandidate, TSearchSpace> configuration, TSearchSpace searchSpace, CancellationToken cancellationToken) : RefinementExecutor<TCandidate>
+    {
+        public override IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) => configuration.Refine(candidates, random, searchSpace, cancellationToken);
+    }
 }
 
 public abstract record SingleCandidateRefiner<TCandidate>
@@ -69,10 +95,23 @@ public abstract record SingleCandidateRefiner<TCandidate>
     public abstract TCandidate RefineCandidate(TCandidate candidate, IRandomNumberGenerator random);
 
     public sealed override IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
-        BatchExecution.Execute(
+        Refine(candidates, random, CancellationToken.None);
+
+    private protected sealed override IRefinementExecutor<TCandidate> CreateExecutor(CancellationToken cancellationToken) => new Executor(this, cancellationToken);
+
+    private IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken)
+    {
+        return BatchExecution.Execute(
             candidates,
             this,
             static (candidate, itemRandom, refiner) => refiner.RefineCandidate(candidate, itemRandom),
             random,
-            Concurrency);
+            Concurrency,
+            cancellationToken);
+    }
+
+    private sealed class Executor(SingleCandidateRefiner<TCandidate> configuration, CancellationToken cancellationToken) : RefinementExecutor<TCandidate>
+    {
+        public override IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) => configuration.Refine(candidates, random, cancellationToken);
+    }
 }

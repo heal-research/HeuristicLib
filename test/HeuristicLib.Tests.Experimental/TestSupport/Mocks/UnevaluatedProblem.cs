@@ -9,7 +9,7 @@ internal sealed record UnevaluatedProblem<TCandidate, TSearchSpace>(TSearchSpace
 {
     public ObjectiveDirections Objective => SingleObjective.Minimize;
 
-    public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+    public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         throw new NotSupportedException("The test only creates or varies candidates.");
     }

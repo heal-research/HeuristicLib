@@ -18,6 +18,6 @@ public class EmptyMetaOptProblem : IProblem<CompositeCandidate<RealVector, Integ
 
     public ObjectiveDirections Objective => throw new NotSupportedException("The empty meta optimization problem has no objective.");
 
-    public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<CompositeCandidate<RealVector, IntegerVector>> candidates, IRandomNumberGenerator random) =>
+    public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<CompositeCandidate<RealVector, IntegerVector>> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("The empty meta optimization problem does not support evaluation.");
 }

@@ -179,7 +179,7 @@ public sealed class CompositeRepresentationSpecs
     private sealed class ThiefProblem(int cities, int items)
         : Problem<ThiefProblem, ThiefCandidate, ThiefSpace>(SingleObjective.Maximize, new ThiefSpace(new PermutationSearchSpace(cities), new BoolVectorSearchSpace(items)))
     {
-        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<ThiefCandidate> candidates, IRandomNumberGenerator random)
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<ThiefCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
         {
             return [.. candidates.Select(candidate => new ObjectiveVector(Score(candidate)))];
         }
@@ -267,7 +267,7 @@ public sealed class CompositeRepresentationSpecs
         : Problem<PlanProblem, Plan, PlanSpace>(SingleObjective.Minimize,
             new PlanSpace(new PermutationSearchSpace(jobs), new MachineSpace(new BoolVectorSearchSpace(machines), new BoundedRealVectorSearchSpace(machines, 0.1, 2.0))))
     {
-        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<Plan> candidates, IRandomNumberGenerator random)
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<Plan> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
         {
             return [.. candidates.Select(plan => new ObjectiveVector(Cost(plan)))];
         }

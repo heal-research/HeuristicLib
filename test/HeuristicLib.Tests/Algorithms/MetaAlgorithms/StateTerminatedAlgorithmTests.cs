@@ -72,7 +72,7 @@ public class StateTerminatedAlgorithmTests
     }
 
     [Fact]
-    public void RunStreaming_WithCanceledRunToken_InterruptsBeforeProducingState()
+    public void RunStreaming_WithCanceledRunToken_ThrowsBeforeProducingState()
     {
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
         using var cts = new CancellationTokenSource();

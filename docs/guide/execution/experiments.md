@@ -86,7 +86,7 @@ Start with `AsTunable()` and name each setting with `VaryBy`, by path or descrip
 - `LogBetween` searches an interval by order of magnitude, which suits settings such as a mutation strength.
 - `OneOf` chooses from listed values, such as several mutators.
 
-`AsProblem` turns the tunable into an optimization problem. You supply the score of one configuration. Here it is the best quality that one run of the algorithm reaches.
+`AsProblem` turns the tunable into an optimization problem. You supply the score of one configuration. Here it is the best quality that one run of the algorithm reaches. Pass the cancellation token on to that run, so that [canceling](/guide/execution/running-algorithms#cancel) the search also cancels the run it is scoring.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-tunable{csharp}
 
@@ -136,7 +136,7 @@ An experiment run is returned in `Ready` with one independent algorithm run per 
 
 `CreateRun` decodes the parameter candidates and applies the supplied substitutions once per parameter candidate. It validates the resulting configurations on each problem and checks that each trial's run can hold the supplied analyzers. A decoding failure throws `InvalidOperationException` with the parameter candidate index. A substitution, validation or analysis check failure identifies the problem, parameter candidate and repetition in `ExperimentTrialException`. When several trials share the failed operation, the exception identifies the first affected trial. Pass `validate: false` to `CreateRun`, `RunStreaming`, `RunTrials`, `RunToCompletionAsync` or `RunToCompletion` to skip configuration validation. Executors are constructed when execution starts. During execution, a failed trial leaves the other trials available to finish.
 
-An experiment moves from `Running` to `Completed`, `Failed` or `Canceled`. The experiment reserves its trials and resolves their executors before streaming starts. Each trial receives its cancellation token when its worker starts the iterator. Disposing the stream before completion stops scheduling, signals that token, waits for active trials to clean up and leaves the experiment `Stopped`. With `StartTrials`, cancellation settles active and queued trial tasks even if a trial throws during cleanup. These states are terminal. Create a new experiment run to execute again. Pause and resume apply to individual algorithm runs.
+An experiment moves from `Running` to `Completed`, `Failed` or `Canceled`. The experiment reserves its trials and resolves their executors before streaming starts. Canceling the token cancels all active trials. Disposing the stream before completion stops scheduling, cancels active trials, waits for them to clean up and leaves the experiment `Stopped`. With `StartTrials`, cancellation settles active and queued trial tasks even if a trial throws during cleanup. These states are terminal. Create a new experiment run to execute again. Pause and resume apply to individual algorithm runs.
 
 ## Design a useful comparison
 

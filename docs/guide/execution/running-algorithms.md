@@ -51,14 +51,52 @@ Prefer an algorithm's own budget for normal configuration. A genetic algorithm e
 
 External wrappers are useful when an experiment must impose the same budget across algorithms that expose different controls. When comparing methods, evaluation count is often fairer than generation count because one generation can perform very different amounts of work.
 
-## Cancellation
+## Stop, pause or cancel a run
 
-Pass a cancellation token from the host application. Cancellation is for external interruption such as a user request or service shutdown. It should not replace a deterministic algorithm budget.
+There are three ways to end a run early. Only a paused run can continue.
 
-```csharp
-using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-var finalState = await algorithm.RunToCompletionAsync(problem, random, ct: timeout.Token);
-```
+|            | How                                      | Current iteration | Run state   | Continue                           |
+| ---------- | ---------------------------------------- | ----------------- | ----------- | ---------------------------------- |
+| **Stop**   | A terminator or a budget ends the search | Finishes          | `Completed` | No, the search is finished         |
+| **Pause**  | You stop asking for the next state       | Finishes          | `Paused`    | Yes, call `Stream` on the same run |
+| **Cancel** | You cancel the token passed to the run   | Is abandoned      | `Canceled`  | No, the run throws                 |
+
+### Stop
+
+A terminator decides after each state whether the search is finished. `CancellationTokenTerminator` lets a signal from outside decide, such as a stop button. The algorithm finishes its current iteration and the run returns its last state:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#stop-run{csharp}
+
+Streaming a stopped run again returns an empty stream. You can pass its last state to another run, but that is essentially a new run of the algorithm:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#start-from-last-state{csharp}
+
+The new run starts from the candidates of that state. It has its own random numbers and builds new executors, so generation limits, caches and adapted step sizes start again. If you may want to continue a search, pause it instead.
+
+A cancellation token exists only in the running process and cannot be saved. Add the terminator right before the run, as above, to keep it out of a configuration you want to save.
+
+### Pause
+
+A run computes a state only when you ask for it. Leaving the loop over its stream pauses the run. Keep the run, and the next stream continues exactly where the last one ended:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#pause-run{csharp}
+
+### Cancel
+
+Cancel the token passed to the run, for example when the application shuts down or one evaluation hangs. Operators and problems receive this token and can end in the middle of their work. The run then throws an `OperationCanceledException`:
+
+- When you **stream**, the states you already received stay valid. Asking for the next one throws.
+- When you **run to completion**, the call throws and returns no state, so an unfinished result is never mistaken for a finished one.
+
+Stream the states if you want to keep the last one:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#cancel-run{csharp}
+
+Cancellation can leave executors in any state, so the run refuses to continue. Its analysis results stay readable.
+
+Cancellation is cooperative, as everywhere in .NET. Batches check the token between candidates. A single evaluation that ignores the token runs to its end, see [Slow evaluations](/guide/fundamentals/problems#slow-evaluations).
+
+A token with a timeout cancels too. Use a [budget](#stopping-budgets) to limit a run and still get its result.
 
 ## Reproducibility
 
@@ -95,7 +133,7 @@ Private execution data, such as a cache, belongs to an executor, not to the run.
 
 An explicit `AlgorithmRun` is returned in `Ready` without constructing the executor graph. Its `LifecycleState` is `Ready`, `Running`, `Paused`, `Completed`, `Canceled` or `Failed`. The run accepts no further analyzers after `CreateRun` returns. Consume each returned stream only once and finish or dispose it before requesting another stream from the run. Requesting another stream while one is active throws without changing the active execution.
 
-Ending enumeration early, including disposing the stream, leaves the run `Paused`. Cancellation through the ordinary stream or enumeration token also pauses it. Call `Stream` again on the same run to resume its retained iterator, executors and run-bound results. The root algorithm is resolved only on the first start. Resuming continues the retained iterator. Supply an initial state only on that first start.
+Ending enumeration early, including disposing the stream, leaves the run `Paused`. Call `Stream` again on the same run to resume its retained iterator, executors and run-bound results. The root algorithm is resolved only on the first start. Resuming continues the retained iterator. Supply an initial state only on that first start. Each stream can bring its own cancellation token. Canceling it after its stream has ended has no effect. If it is canceled before you leave the loop, the run is `Canceled` and not `Paused`.
 
 <RunLifecycle>
 
@@ -103,9 +141,9 @@ Ending enumeration early, including disposing the stream, leaves the run `Paused
 
 </RunLifecycle>
 
-Natural completion sets `Completed` after iterator cleanup succeeds. A cleanup failure sets `Failed` and propagates the exception. If the executor throws during iteration, including an `OperationCanceledException`, the explicit run sets `Failed`, disposes the iterator and propagates the execution exception. Cancellation thrown during execution-graph setup sets `Canceled`. A failed or canceled run cannot resume. A construction failure also ends its resolution scope tree.
+Natural completion sets `Completed` after iterator cleanup succeeds. A cleanup failure sets `Failed` and propagates the exception. If the executor throws while it is built or during iteration, the run disposes the iterator and propagates the exception. It sets `Canceled` for an `OperationCanceledException` after the token was canceled and `Failed` otherwise. A timeout inside an evaluation is therefore a failure. A failed or canceled run cannot resume. A construction failure also ends its resolution scope tree.
 
-[Experiment runs](/guide/execution/experiments#run-lifecycle) use terminal cancellation and do not support pause and resume. Terminal cancellation of a trial records `Canceled` before iterator cleanup, so that trial remains canceled even if cleanup throws.
+A canceled run stays `Canceled` even if cleaning up its iterator throws. [Experiment runs](/guide/execution/experiments#run-lifecycle) do not support pause and resume.
 
 ## Next steps
 

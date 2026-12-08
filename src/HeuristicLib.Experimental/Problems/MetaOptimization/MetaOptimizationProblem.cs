@@ -44,13 +44,15 @@ public class MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, TSearch
         this.algBuilder = algBuilder;
     }
 
+    public override ObjectiveVector Evaluate(CompositeCandidate<RealVector, IntegerVector> solution, IRandomNumberGenerator random) => Evaluate(solution, random, CancellationToken.None);
+
     /// <remarks>
     /// The builder hands back an <see cref="IAlgorithm{TCandidate}"/>, which says nothing about the state a run
     /// yields, so the algorithm is resolved explicitly and its executor run.
     /// </remarks>
-    public override ObjectiveVector Evaluate(CompositeCandidate<RealVector, IntegerVector> solution, IRandomNumberGenerator random)
+    public override ObjectiveVector Evaluate(CompositeCandidate<RealVector, IntegerVector> solution, IRandomNumberGenerator random, CancellationToken cancellationToken)
     {
-        var algorithm = ResolutionScope.Create().Resolve<TCandidate, TSearchSpace, TProblem, TSearchState>(algBuilder(solution), problem);
-        return algorithm.RunToCompletion(random).Population.EvaluatedCandidates.MinBy(x => x.ObjectiveVector, Objective.GetRequiredTotalOrder())?.ObjectiveVector ?? Objective.Worst;
+        var algorithm = ResolutionScope.Create(cancellationToken).Resolve<TCandidate, TSearchSpace, TProblem, TSearchState>(algBuilder(solution), problem);
+        return algorithm.RunToCompletion(random, ct: cancellationToken).Population.EvaluatedCandidates.MinBy(x => x.ObjectiveVector, Objective.GetRequiredTotalOrder())?.ObjectiveVector ?? Objective.Worst;
     }
 }

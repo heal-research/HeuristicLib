@@ -178,7 +178,8 @@ public class ExperimentDocumentationSpecs
             .VaryBy("Mutator.MutationStrength", ParameterRange.LogBetween(0.01, 1.0))
             .VaryBy("Elites", ParameterRange.Between(0, 5));
 
-        var tuningProblem = tunable.AsProblem(problem.Objective, (ga, random) => BestOf(ga.RunToCompletion(problem, random)));
+        var tuningProblem = tunable.AsProblem(problem.Objective, (ga, random, ct) =>
+            BestOf(ga.RunToCompletion(problem, random, ct: ct)));
         #endregion experiment-tunable
 
         #region experiment-tunable-run
@@ -222,8 +223,8 @@ public class ExperimentDocumentationSpecs
             .VaryBy("MutationStrength", ParameterRange.LogBetween(0.01, 1.0))
             .VaryBy("Positions", ParameterRange.Between(1, 4));
 
-        var mutatorProblem = tunableMutator.AsProblem(problem.Objective, (mutator, random) =>
-            BestOf((algorithm with { Mutator = mutator }).RunToCompletion(problem, random)));
+        var mutatorProblem = tunableMutator.AsProblem(problem.Objective, (mutator, random, ct) =>
+            BestOf((algorithm with { Mutator = mutator }).RunToCompletion(problem, random, ct: ct)));
 
         var mutatorResult = await tuner.TerminatedAfterIterations(10)
             .RunToCompletionAsync(mutatorProblem, RandomNumberGenerator.Create(seed: 42), ct: cancellationToken);

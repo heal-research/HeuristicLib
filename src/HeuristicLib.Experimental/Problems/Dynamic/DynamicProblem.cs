@@ -51,9 +51,9 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
     protected IRandomNumberGenerator EnvironmentRandom { get; }
 
     /// <summary>
-    /// Evaluates one batch of candidates.
+    /// Evaluates one batch of candidates, checking the token before each.
     /// </summary>
-    public sealed override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+    public sealed override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
 
@@ -62,7 +62,7 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
         // rather than when the previous batch ended leaves that batch readable against the environment that scored it.
         ApplyUpdatesDueAt(UpdatePolicy.AfterEachBatchEvaluation);
 
-        return BatchExecution.Execute(candidates, Evaluate, random, Concurrency);
+        return BatchExecution.Execute(candidates, Evaluate, random, Concurrency, cancellationToken);
     }
 
     /// <summary>

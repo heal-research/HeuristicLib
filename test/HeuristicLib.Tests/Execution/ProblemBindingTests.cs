@@ -181,7 +181,7 @@ public sealed class ProblemBindingTests
     private sealed record BoundProblem(Space SearchSpace, int Offset) : IProblem<int, Space>
     {
         public ObjectiveDirections Objective => SingleObjective.Minimize;
-        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random) =>
+        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
             candidates.Select(candidate => new ObjectiveVector(candidate + Offset)).ToArray();
     }
 

@@ -80,6 +80,14 @@ That is the [curiously recurring pattern](https://en.wikipedia.org/wiki/Curiousl
 
 Evaluation should be safe to call more than once. Parallel algorithms and experiments may evaluate different candidates concurrently. If evaluation uses randomness, derive it from the run's explicit random source rather than hidden global state.
 
+## Slow evaluations
+
+[Canceling a run](/guide/execution/running-algorithms#cancel) takes effect between two candidates. If evaluating one candidate takes long, such as a simulation, also override the overload that receives the run's cancellation token:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#slow-problem{csharp}
+
+Pass the token on or call `ThrowIfCancellationRequested()` regularly. A problem that evaluates on another problem should pass the token on as well.
+
 ## Checklist
 
 Before choosing an algorithm, verify that:

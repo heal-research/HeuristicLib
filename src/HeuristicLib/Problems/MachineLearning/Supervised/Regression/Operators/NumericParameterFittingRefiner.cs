@@ -1,6 +1,7 @@
 using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.MachineLearning;
+using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Refiners;
 using HEAL.HeuristicLib.Random;
 
@@ -36,7 +37,7 @@ namespace HEAL.HeuristicLib.Problems.MachineLearning;
 /// </para>
 /// </remarks>
 public sealed record NumericParameterFittingRefiner
-    : SingleCandidateRefiner<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>
+    : Refiner<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>
 {
     /// <summary>
     /// The maximum number of Levenberg-Marquardt iterations spent on one candidate. Zero returns every candidate
@@ -68,13 +69,18 @@ public sealed record NumericParameterFittingRefiner
     /// </remarks>
     public RegressionData? FittingData { get; init; }
 
+    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+
     public static Parameter<NumericParameterFittingRefiner, int> MaximumIterationsParameter { get; } =
         new(nameof(MaximumIterations), static refiner => refiner.MaximumIterations, static (refiner, value) => refiner with { MaximumIterations = value });
 
     public static Parameter<NumericParameterFittingRefiner, RegressionData?> FittingDataParameter { get; } =
         new(nameof(FittingData), static refiner => refiner.FittingData, static (refiner, value) => refiner with { FittingData = value });
 
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [MaximumIterationsParameter, FittingDataParameter];
+    public static Parameter<NumericParameterFittingRefiner, ExecutionConcurrency> ConcurrencyParameter { get; } =
+        new(nameof(Concurrency), static refiner => refiner.Concurrency, static (refiner, value) => refiner with { Concurrency = value });
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [MaximumIterationsParameter, FittingDataParameter, ConcurrencyParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
@@ -106,9 +112,13 @@ public sealed record NumericParameterFittingRefiner
             searchSpace.Symbols.Any(symbol => symbol.Arity >= 2 && symbol.Arity < searchSpace.MaximumLength);
     }
 
-    public override ExpressionTree RefineCandidate(ExpressionTree candidate, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, SymbolicRegressionProblem problem)
+    protected override IRefinementExecutor<ExpressionTree> CreateExecutor<TRunSearchState>(ResolutionScope<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem, TRunSearchState> scope) =>
+        new Executor(this, scope.Problem, scope.CancellationToken);
+
+    /// <summary>Fits one expression. Canceling the token ends the fit with an <see cref="OperationCanceledException"/>.</summary>
+    public ExpressionTree RefineCandidate(ExpressionTree candidate, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, SymbolicRegressionProblem problem, CancellationToken cancellationToken = default)
     {
-        if (NumericParameterFitter.TryFit(candidate, FittingData ?? problem.TrainingData, MaximumIterations, out var fittedExpression, out var failure))
+        if (NumericParameterFitter.TryFit(candidate, FittingData ?? problem.TrainingData, MaximumIterations, out var fittedExpression, out var failure, cancellationToken))
         {
             return fittedExpression;
         }
@@ -119,5 +129,23 @@ public sealed record NumericParameterFittingRefiner
         return failure is NumericParameterFittingFailure.NumericalOptimization
             ? candidate
             : throw NumericParameterFitter.CreateException(failure, nameof(problem));
+    }
+
+    /// <summary>Fits every expression as <see cref="RefineCandidate"/> does.</summary>
+    public IReadOnlyList<ExpressionTree> Refine(IReadOnlyList<ExpressionTree> candidates, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, SymbolicRegressionProblem problem, CancellationToken cancellationToken = default)
+    {
+        return BatchExecution.Execute(
+            candidates,
+            (refiner: this, searchSpace, problem, cancellationToken),
+            static (candidate, itemRandom, state) => state.refiner.RefineCandidate(candidate, itemRandom, state.searchSpace, state.problem, state.cancellationToken),
+            random,
+            Concurrency,
+            cancellationToken);
+    }
+
+    // The single-candidate base checks the token only between candidates. This executor can cancel one fit.
+    private sealed class Executor(NumericParameterFittingRefiner configuration, SymbolicRegressionProblem problem, CancellationToken cancellationToken) : RefinementExecutor<ExpressionTree>
+    {
+        public override IReadOnlyList<ExpressionTree> Refine(IReadOnlyList<ExpressionTree> candidates, IRandomNumberGenerator random) => configuration.Refine(candidates, random, problem.SearchSpace, problem, cancellationToken);
     }
 }

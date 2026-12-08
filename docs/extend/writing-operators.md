@@ -85,6 +85,16 @@ The child is declared as a parameter, so validation and substitution reach it. E
 
 Your operator is observed through `Invocations`, such as `mutator.Invocations`, like a built-in one. See [Analysis of algorithm runs](/guide/execution/observability-and-analysis).
 
+## Support cancellation
+
+Canceling a run's token [cancels the run](/guide/execution/running-algorithms#cancel), also in the middle of an iteration. Single-candidate operators need no code for this, because their base checks the token between candidates.
+
+If the work on one candidate takes long, write an executor and pass it `scope.CancellationToken`:
+
+<<< ../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#cancelable-refiner{csharp}
+
+Call `ThrowIfCancellationRequested()` regularly and do not return early instead. The caller could not tell an unfinished result from a finished one. The executor is not used again after a cancellation, so it does not have to restore its fields.
+
 ## Read crossover parents in order
 
 A crossover receives each pair as `Parent1` and `Parent2`. Algorithms pair the selected candidates in order, the first with the second, the third with the fourth and so on, and do not sort them. If the operation treats one parent as the better one, take it from `Parent1`, state that in the operator's documentation and point users to `OrderedParentPairsSelector`, which puts the better candidate of each pair first.

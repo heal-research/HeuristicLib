@@ -71,7 +71,7 @@ public sealed class ShiftedSphereProblem()
 {
     public double Optimum => 1.0;
 
-    public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random)
+    public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         return [.. candidates.Select(candidate => new ObjectiveVector((candidate[0] * candidate[0]) + Optimum))];
     }
@@ -85,7 +85,7 @@ public sealed class TwoObjectiveShiftedProblem()
 {
     public double Optimum => 1.0;
 
-    public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random) =>
+    public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
         [.. candidates.Select(candidate => new ObjectiveVector((candidate[0] * candidate[0]) + Optimum, candidate[0]))];
 }
 

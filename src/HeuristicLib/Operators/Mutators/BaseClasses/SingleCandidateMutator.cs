@@ -22,12 +22,25 @@ public abstract record SingleCandidateMutator<TCandidate, TSearchSpace, TProblem
     public abstract TCandidate MutateCandidate(TCandidate parent, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem);
 
     public sealed override IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem) =>
-        BatchExecution.Execute(
+        Mutate(parents, random, searchSpace, problem, CancellationToken.None);
+
+    private protected sealed override IMutationExecutor<TCandidate> CreateExecutor(TProblem problem, CancellationToken cancellationToken) => new Executor(this, problem, cancellationToken);
+
+    private IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem, CancellationToken cancellationToken)
+    {
+        return BatchExecution.Execute(
             parents,
             (mutator: this, searchSpace, problem),
             static (parent, itemRandom, state) => state.mutator.MutateCandidate(parent, itemRandom, state.searchSpace, state.problem),
             random,
-            Concurrency);
+            Concurrency,
+            cancellationToken);
+    }
+
+    private sealed class Executor(SingleCandidateMutator<TCandidate, TSearchSpace, TProblem> configuration, TProblem problem, CancellationToken cancellationToken) : MutationExecutor<TCandidate>
+    {
+        public override IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random) => configuration.Mutate(parents, random, problem.SearchSpace, problem, cancellationToken);
+    }
 }
 
 public abstract record SingleCandidateMutator<TCandidate, TSearchSpace>
@@ -46,12 +59,25 @@ public abstract record SingleCandidateMutator<TCandidate, TSearchSpace>
     public abstract TCandidate MutateCandidate(TCandidate parent, IRandomNumberGenerator random, TSearchSpace searchSpace);
 
     public sealed override IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random, TSearchSpace searchSpace) =>
-        BatchExecution.Execute(
+        Mutate(parents, random, searchSpace, CancellationToken.None);
+
+    private protected sealed override IMutationExecutor<TCandidate> CreateExecutor(TSearchSpace searchSpace, CancellationToken cancellationToken) => new Executor(this, searchSpace, cancellationToken);
+
+    private IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random, TSearchSpace searchSpace, CancellationToken cancellationToken)
+    {
+        return BatchExecution.Execute(
             parents,
             (mutator: this, searchSpace),
             static (parent, itemRandom, state) => state.mutator.MutateCandidate(parent, itemRandom, state.searchSpace),
             random,
-            Concurrency);
+            Concurrency,
+            cancellationToken);
+    }
+
+    private sealed class Executor(SingleCandidateMutator<TCandidate, TSearchSpace> configuration, TSearchSpace searchSpace, CancellationToken cancellationToken) : MutationExecutor<TCandidate>
+    {
+        public override IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random) => configuration.Mutate(parents, random, searchSpace, cancellationToken);
+    }
 }
 
 public abstract record SingleCandidateMutator<TCandidate>
@@ -69,10 +95,23 @@ public abstract record SingleCandidateMutator<TCandidate>
     public abstract TCandidate MutateCandidate(TCandidate parent, IRandomNumberGenerator random);
 
     public sealed override IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random) =>
-        BatchExecution.Execute(
+        Mutate(parents, random, CancellationToken.None);
+
+    private protected sealed override IMutationExecutor<TCandidate> CreateExecutor(CancellationToken cancellationToken) => new Executor(this, cancellationToken);
+
+    private IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random, CancellationToken cancellationToken)
+    {
+        return BatchExecution.Execute(
             parents,
             this,
             static (parent, itemRandom, mutator) => mutator.MutateCandidate(parent, itemRandom),
             random,
-            Concurrency);
+            Concurrency,
+            cancellationToken);
+    }
+
+    private sealed class Executor(SingleCandidateMutator<TCandidate> configuration, CancellationToken cancellationToken) : MutationExecutor<TCandidate>
+    {
+        public override IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random) => configuration.Mutate(parents, random, cancellationToken);
+    }
 }

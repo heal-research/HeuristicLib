@@ -207,7 +207,7 @@ public class AccumulatingAnalyzerTests
         public static SketchProblem Instance { get; } = new();
         public ObjectiveDirections Objective => TwoMinimized;
         public SketchSearchSpace SearchSpace => SketchSearchSpace.Instance;
-        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random) =>
+        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
             [.. candidates.Select(candidate => new ObjectiveVector(candidate, 10 - candidate))];
     }
 }

@@ -40,7 +40,7 @@ public sealed class TravelingThiefDecompositionSpecs
     private sealed class TravelingThiefProblem : Problem<TravelingThiefProblem, ThiefCandidate, ThiefSpace>
     {
         public TravelingThiefProblem() : base(SingleObjective.Maximize, new ThiefSpace(new(3), new(2))) { }
-        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<ThiefCandidate> candidates, IRandomNumberGenerator random) =>
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<ThiefCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
             candidates.Select(candidate => new ObjectiveVector(Score(candidate.Part1, candidate.Part2))).ToArray();
 
         public static double Score(Permutation tour, BoolVector packing)
@@ -85,7 +85,7 @@ public sealed class TravelingThiefDecompositionSpecs
             public override async IAsyncEnumerable<SingleSolutionState<TCandidate>> RunStreamingAsync(IRandomNumberGenerator random, SingleSolutionState<TCandidate>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
             {
                 ct.ThrowIfCancellationRequested();
-                var evaluated = candidates.Zip(problem.Evaluate(candidates, random), EvaluatedCandidate.From).ToArray();
+                var evaluated = candidates.Zip(problem.Evaluate(candidates, random, ct), EvaluatedCandidate.From).ToArray();
                 var best = evaluated.MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
                 yield return SingleSolutionState.From(best.Candidate, best.ObjectiveVector);
                 await Task.CompletedTask;

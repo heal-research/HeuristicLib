@@ -179,7 +179,7 @@ public class ExperimentAnalysisTests
             }
         }
 
-        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random)
+        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
         {
             throw new NotSupportedException();
         }

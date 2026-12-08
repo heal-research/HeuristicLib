@@ -319,6 +319,18 @@ Never pass one RNG to two calls that may fork it. This covers operator calls, ch
 
 [Give every operator call its own generator](/extend/writing-algorithms#random-streams) shows the pattern.
 
+### § 4.21 Cancel by throwing
+
+The token passed to a run cancels it. Ending a search with a valid result is the job of a terminator. [Stop, pause or cancel a run](/guide/execution/running-algorithms#stop-pause-or-cancel-a-run) defines the terms.
+
+- Read `scope.CancellationToken` when the executor is built. Do not add a token parameter to operation methods.
+- Check the token with `ThrowIfCancellationRequested()`, also in `Try` methods. Returning early hides whether the work was finished.
+- Use `IsCancellationRequested` only where the answer is the result, as in `CancellationTokenTerminator`, or to clean up before throwing.
+- Do not catch `OperationCanceledException` to return a partial result.
+- A canceled executor gives no guarantee about its state and needs no rollback.
+- A method that receives a token passes it on. CA2016 reports a forgotten token as an error. Write `CancellationToken.None` only where no token exists or where the work must not be canceled. The rule does not see a token that an executor holds in a field.
+- A problem that evaluates on another problem passes the token on. A delegate that runs an algorithm, such as the score of a `Tunable`, receives the token as well.
+
 ## § 5 Immutability and collection ownership
 
 ### § 5.1 Treat candidates as immutable values
@@ -499,7 +511,7 @@ them from the authoring layer would force stateless operators to grow an executo
 boilerplate this ladder exists to remove.
 
 - A reduced configuration base derives from the next fuller configuration base.
-- A reduced stateless base derives from the reduced configuration base. At the candidate-only arity it is its own executor, except for selection and replacement, whose base builds a private executor holding the problem to read its objective.
+- A reduced stateless base derives from the reduced configuration base. At the candidate-only arity it is its own executor, except for selection and replacement, whose base builds a private executor holding the problem to read its objective. The single-candidate bases build a private executor at every arity, which holds the cancellation token.
 
 ### § 8.5 Reduce only arities that describe operation inputs
 
@@ -531,7 +543,7 @@ Do not make callers spell generic arguments available values can determine.
 
 ### § 8.7 Keep operator parameter groups in a common order
 
-Order an operation executor's parameters as primary inputs followed by the RNG, including termination and external operations. Bind the problem during construction through the typed scope. The executor retains what it needs. Stateless author overrides retain primary inputs, RNG, search space and problem, omitting context groups at reduced authoring arities. Lower level inputs that replace a search space occupy its position.
+Order an operation executor's parameters as primary inputs followed by the RNG, including termination and external operations. Bind the problem and the cancellation token during construction through the typed scope. The executor retains what it needs. Stateless author overrides retain primary inputs, RNG, search space and problem, omitting context groups at reduced authoring arities. Lower level inputs that replace a search space occupy its position.
 
 Generic types and methods that name an operation put it first: `TOperation, TCandidate, TSearchSpace, TProblem, TSearchState, ...`, omitting parameters that do not apply. Keep managed `TState` last. Apply this order across operator contracts, operations, authoring bases, compositions, wrappers and resolution methods. For example, use `IOperator<Mutation, RealVector>`. Families without an operation parameter retain their established order.
 

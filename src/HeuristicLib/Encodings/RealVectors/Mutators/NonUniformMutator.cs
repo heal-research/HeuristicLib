@@ -70,7 +70,7 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
     protected override IMutationExecutor<RealVector> CreateExecutor<TRunSearchState>(
         ResolutionScope<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, TRunSearchState> scope)
     {
-        return new Executor(MaximumIterations, IterationDependency, Positions, Concurrency, scope.SearchSpace);
+        return new Executor(MaximumIterations, IterationDependency, Positions, Concurrency, scope.SearchSpace, scope.CancellationToken);
     }
 
     private sealed class Executor(
@@ -78,7 +78,8 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
         double iterationDependency,
         CountOrFraction positions,
         ExecutionConcurrency concurrency,
-        BoundedRealVectorSearchSpace searchSpace)
+        BoundedRealVectorSearchSpace searchSpace,
+        CancellationToken cancellationToken)
         : MutationExecutor<RealVector>
     {
         private int iteration;
@@ -93,7 +94,7 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
                 (searchSpace, iteration: Volatile.Read(ref iteration), maximumIterations, iterationDependency, positions),
                 static (parent, itemRandom, state) => MutateValidated(parent, itemRandom,
                     state.searchSpace.Minimum, state.searchSpace.Maximum, state.iteration, state.maximumIterations, state.iterationDependency, state.positions),
-                random, concurrency);
+                random, concurrency, cancellationToken);
             AdvanceIteration();
             return result;
         }

@@ -118,8 +118,8 @@ public sealed class TypedResolutionScopeTests
         public BoundedRealVectorSearchSpace SearchSpace => problem.SearchSpace;
         public ObjectiveDirections Objective { get; } = objective;
 
-        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random) =>
-            problem.Evaluate(candidates, random);
+        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
+            problem.Evaluate(candidates, random, cancellationToken);
     }
 
     private sealed record SingleSolutionMutator : StatelessMutator<RealVector>

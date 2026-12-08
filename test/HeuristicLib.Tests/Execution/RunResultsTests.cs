@@ -220,27 +220,16 @@ public sealed class RunResultsTests
         root.Results.Result(duration).CurrentDuration.ShouldBe(TimeSpan.FromSeconds(4));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Elapsed_PauseAndCancellationExcludeTimeBeforeResume(bool cancel)
+    [Fact]
+    public async Task Elapsed_PauseExcludesTimeBeforeResume()
     {
         var time = new ManualTimeProvider();
         IAlgorithm<int, PopulationState<int>> algorithm = new SteppingAlgorithm(time, Steps: 3);
         var steps = algorithm.Iterations.Trace(observation => observation.Iteration, [Clock.Elapsed]);
         var run = CreateRun(algorithm.Substitute(steps), time);
         var results = run.Result(new ResultsAnalyzer()).Value;
-        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        await using (var states = run.Stream(cancellationToken: cancellation.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken))
-        {
+        await using (var states = run.Stream(cancellationToken: TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken))
             (await states.MoveNextAsync()).ShouldBeTrue();
-            if (cancel)
-            {
-                await cancellation.CancelAsync();
-                time.Advance(TimeSpan.FromSeconds(100));
-                await Should.ThrowAsync<OperationCanceledException>(async () => await states.MoveNextAsync());
-            }
-        }
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
         results.Elapsed.ShouldBe(TimeSpan.FromSeconds(1));
@@ -258,20 +247,23 @@ public sealed class RunResultsTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Elapsed_StaysLiveDuringAnAwaitAndStopsAfterFailureOrTerminalCancellation(bool canceled)
+    public async Task Elapsed_StaysLiveDuringAnAwaitAndStopsAfterFailureOrCancellation(bool canceled)
     {
         var time = new ManualTimeProvider();
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var run = CreateRun(new GatedAlgorithm(gate.Task), time);
         var results = run.Result(new ResultsAnalyzer()).Value;
         var readClock = results.Result<IClockReading<TimeSpan>>(Clock.Elapsed);
-        await using var states = run.StreamForTerminalCancellation(null, TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        await using var states = run.Stream(cancellationToken: cancellation.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         var move = states.MoveNextAsync();
         time.Advance(TimeSpan.FromSeconds(5));
 
         results.Elapsed.ShouldBe(TimeSpan.FromSeconds(5));
         readClock.Read().ShouldBe(TimeSpan.FromSeconds(5));
         Exception failure = canceled ? new OperationCanceledException() : new InvalidOperationException("Execution failed.");
+        if (canceled)
+            await cancellation.CancelAsync();
         gate.SetException(failure);
         var thrown = await Record.ExceptionAsync(async () => await move);
 

@@ -52,10 +52,10 @@ public sealed record RepeatingEvaluator<TCandidate>
         ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)
     {
         var childEvaluator = scope.Resolve(ChildOperator);
-        return new Executor(childEvaluator, Repetitions, Aggregator, Concurrency, scope.Problem);
+        return new Executor(childEvaluator, Repetitions, Aggregator, Concurrency, scope.Problem, scope.CancellationToken);
     }
 
-    private sealed class Executor(IEvaluationExecutor<TCandidate> childEvaluator, int repetitions, IObjectiveVectorAggregator aggregator, ExecutionConcurrency concurrency, IProblem problem)
+    private sealed class Executor(IEvaluationExecutor<TCandidate> childEvaluator, int repetitions, IObjectiveVectorAggregator aggregator, ExecutionConcurrency concurrency, IProblem problem, CancellationToken cancellationToken)
         : EvaluationExecutor<TCandidate>
     {
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
@@ -65,7 +65,8 @@ public sealed record RepeatingEvaluator<TCandidate>
                 (childEvaluator, candidates),
                 static (itemRandom, state) => state.childEvaluator.Evaluate(state.candidates, itemRandom),
                 random,
-                concurrency);
+                concurrency,
+                cancellationToken);
 
             return Enumerable.Range(0, candidates.Count)
                 .Select(candidateIndex =>

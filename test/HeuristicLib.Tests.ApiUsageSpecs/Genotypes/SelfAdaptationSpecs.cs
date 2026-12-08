@@ -147,7 +147,7 @@ public sealed class SelfAdaptationSpecs
     private sealed class MixedProblem(int length, int dimensions)
         : Problem<MixedProblem, MixedCandidate, MixedSpace>(SingleObjective.Minimize, new MixedSpace(new PermutationSearchSpace(length), new BoundedRealVectorSearchSpace(dimensions, -5, 5)))
     {
-        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<MixedCandidate> candidates, IRandomNumberGenerator random)
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<MixedCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
         {
             return [.. candidates.Select(candidate => new ObjectiveVector(Cost(candidate)))];
         }

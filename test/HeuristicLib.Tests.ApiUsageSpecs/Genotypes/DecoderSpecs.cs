@@ -183,7 +183,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
 
         public int Evaluations => evaluations;
 
-        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<Permutation> candidates, IRandomNumberGenerator random)
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<Permutation> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
         {
             Interlocked.Add(ref evaluations, candidates.Count);
             return [.. candidates.Select(candidate => new ObjectiveVector(candidate.Select((element, position) => Math.Abs(element - position)).Sum()))];

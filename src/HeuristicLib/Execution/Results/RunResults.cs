@@ -31,7 +31,7 @@ public sealed class RunResults
     /// <summary>The run's one time source, used by timing wrappers, elapsed-time terminators and duration budgets.</summary>
     /// <remarks>
     /// Wrappers of your own measure with this provider too, reading <c>scope.Results.TimeProvider</c> when built.
-    /// <see cref="ResolutionScope.Create()"/>, the public <c>AlgorithmRun</c> constructor and <c>CreateRun</c> use the
+    /// <see cref="ResolutionScope.Create(CancellationToken)"/>, the public <c>AlgorithmRun</c> constructor and <c>CreateRun</c> use the
     /// system clock. Only the library's internal creation paths choose another provider.
     /// </remarks>
     public TimeProvider TimeProvider { get; }

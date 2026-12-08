@@ -40,7 +40,7 @@ public class AlgorithmRunTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Cancellation_PausesAndAllowsResume(bool cancelStreamToken)
+    public async Task Cancellation_EndsTheRun(bool cancelStreamToken)
     {
         var run = new SequenceAlgorithm().CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
         var testToken = TestContext.Current.CancellationToken;
@@ -53,13 +53,11 @@ public class AlgorithmRunTests
             StateValue(enumerator.Current).ShouldBe(1);
             await cancellation.CancelAsync();
             await Should.ThrowAsync<OperationCanceledException>(async () => await enumerator.MoveNextAsync());
-            run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
         }
 
-        var remaining = await run.Stream(cancellationToken: testToken).ToListAsync(testToken);
-
-        remaining.Select(StateValue).ShouldBe([2, 3]);
-        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+        Should.Throw<InvalidOperationException>(() => run.Stream(cancellationToken: testToken));
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
     }
 
     [Theory]
@@ -79,16 +77,17 @@ public class AlgorithmRunTests
         run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
     }
 
+    // Only a cancellation exception while the token is canceled cancels the run.
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void ResolutionFailure_IsTerminal(bool canceled)
+    [InlineData(true, true, RunLifecycleState.Canceled)]
+    [InlineData(true, false, RunLifecycleState.Failed)]
+    [InlineData(false, true, RunLifecycleState.Failed)]
+    public void ResolutionFailure_IsTerminal(bool throwsCancellation, bool tokenCanceled, RunLifecycleState expectedState)
     {
-        Exception failure = canceled ? new OperationCanceledException() : new InvalidOperationException();
+        Exception failure = throwsCancellation ? new OperationCanceledException() : new InvalidOperationException();
         var run = new FailingResolution(new SequenceAlgorithm(), failure).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
-        var expectedState = canceled ? RunLifecycleState.Canceled : RunLifecycleState.Failed;
 
-        var thrown = Record.Exception(() => run.Stream(cancellationToken: TestContext.Current.CancellationToken));
+        var thrown = Record.Exception(() => run.Stream(cancellationToken: new CancellationToken(tokenCanceled)));
 
         thrown.ShouldBeSameAs(failure);
         run.LifecycleState.ShouldBe(expectedState);
@@ -216,11 +215,9 @@ public class AlgorithmRunTests
     }
 
     [Theory]
-    [InlineData(true, true)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(false, false)]
-    public async Task TerminalCancellation_DisposesOnceAndRemainsCanceled(bool paused, bool failDuringDisposal)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancelingAPausedRun_DisposesOnceAndRemainsCanceled(bool failDuringDisposal)
     {
         var failure = new InvalidOperationException("Disposal failed.");
         var disposalCount = 0;
@@ -231,10 +228,9 @@ public class AlgorithmRunTests
         });
         var run = algorithm.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
         var cancellationToken = TestContext.Current.CancellationToken;
-        var stream = paused ? run.Stream(cancellationToken: cancellationToken) : run.StreamForTerminalCancellation(null, cancellationToken);
-        await using (var enumerator = stream.GetAsyncEnumerator(cancellationToken))
+        await using (var enumerator = run.Stream(cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken))
             (await enumerator.MoveNextAsync()).ShouldBeTrue();
-        run.LifecycleState.ShouldBe(paused ? RunLifecycleState.Paused : RunLifecycleState.Running);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
         disposalCount.ShouldBe(0);
 
         var thrown = await Record.ExceptionAsync(async () => await run.CancelAsync());

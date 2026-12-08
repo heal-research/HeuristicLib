@@ -3,6 +3,55 @@ namespace HEAL.HeuristicLib.Tests.ExecutionModel;
 public class BatchExecutionTests
 {
     [Fact]
+    public void CanceledSequentialBatch_StartsNoFurtherItem()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var started = 0;
+
+        Should.Throw<OperationCanceledException>(() => BatchExecution.Execute(3, _ =>
+        {
+            if (++started == 2)
+                cancellation.Cancel();
+            return started;
+        }, RandomNumberGenerator.Create(42), ExecutionConcurrency.Sequential(), cancellation.Token));
+
+        started.ShouldBe(2);
+    }
+
+    // An item may throw the cancellation of a token linked to the batch's one, such as a timeout on top of it.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CanceledConcurrentBatch_ThrowsOneCancellation(bool linkedToken)
+    {
+        using var cancellation = new CancellationTokenSource();
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token);
+        var itemToken = linkedToken ? linked.Token : cancellation.Token;
+
+        var thrown = Record.Exception(() => BatchExecution.Execute<int>(2, _ =>
+        {
+            cancellation.Cancel();
+            throw new OperationCanceledException(itemToken);
+        }, RandomNumberGenerator.Create(42), ExecutionConcurrency.Concurrent(), cancellation.Token));
+
+        thrown.ShouldBeAssignableTo<OperationCanceledException>()!.CancellationToken.ShouldBe(cancellation.Token);
+    }
+
+    [Fact]
+    public void FailureInACanceledConcurrentBatch_IsNotReportedAsCancellation()
+    {
+        using var cancellation = new CancellationTokenSource();
+
+        var thrown = Should.Throw<AggregateException>(() => BatchExecution.Execute<int>(1, _ =>
+        {
+            cancellation.Cancel();
+            throw new InvalidOperationException("Item failed.");
+        }, RandomNumberGenerator.Create(42), ExecutionConcurrency.Concurrent(), cancellation.Token));
+
+        thrown.InnerExceptions.ShouldContain(exception => exception is InvalidOperationException);
+    }
+
+    [Fact]
     public void Sequential_ProcessesInputsInOrder()
     {
         var processingOrder = new List<int>();

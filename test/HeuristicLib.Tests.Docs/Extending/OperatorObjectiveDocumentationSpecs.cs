@@ -25,9 +25,10 @@ public sealed class ProblemWithObjective<TCandidate, TSearchSpace>(
 
     public IReadOnlyList<ObjectiveVector> Evaluate(
         IReadOnlyList<TCandidate> candidates,
-        IRandomNumberGenerator random)
+        IRandomNumberGenerator random,
+        CancellationToken cancellationToken = default)
     {
-        return problem.Evaluate(candidates, random);
+        return problem.Evaluate(candidates, random, cancellationToken);
     }
 }
 #endregion operator-objective-problem

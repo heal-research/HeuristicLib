@@ -42,10 +42,10 @@ public sealed record IteratedRefiner<TCandidate>
         ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)
     {
         var childRefiner = scope.Resolve(ChildOperator);
-        return new Executor(childRefiner, Iterations);
+        return new Executor(childRefiner, Iterations, scope.CancellationToken);
     }
 
-    private sealed class Executor(IRefinementExecutor<TCandidate> childRefiner, int iterations)
+    private sealed class Executor(IRefinementExecutor<TCandidate> childRefiner, int iterations, CancellationToken cancellationToken)
         : RefinementExecutor<TCandidate>
     {
         public override IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
@@ -53,6 +53,7 @@ public sealed record IteratedRefiner<TCandidate>
             var current = candidates;
             for (var i = 0; i < iterations; i++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 current = childRefiner.Refine(current, random.Fork(i));
             }
 

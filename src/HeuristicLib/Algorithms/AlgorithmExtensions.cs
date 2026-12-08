@@ -44,7 +44,7 @@ public static class AlgorithmExtensions
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
         /// <param name="random">The new run's random source.</param>
         /// <param name="initialState">An optional starting state.</param>
-        /// <param name="ct">Cooperatively cancels consumption at root yield boundaries.</param>
+        /// <param name="ct">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
         /// <remarks>Keep an explicit run to resume execution or read analysis results.</remarks>
         public ExecutionStream<TSearchState> RunStreaming<TProblem, TSearchSpace>(
@@ -60,7 +60,7 @@ public static class AlgorithmExtensions
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
         /// <param name="random">The new run's random source.</param>
         /// <param name="initialState">An optional starting state.</param>
-        /// <param name="ct">Cooperatively cancels consumption at root yield boundaries.</param>
+        /// <param name="ct">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
         /// <remarks>Keep an explicit run to read analysis results. Execution yielding no state has no last state.</remarks>
         public async Task<TSearchState> RunToCompletionAsync<TProblem, TSearchSpace>(
@@ -76,7 +76,7 @@ public static class AlgorithmExtensions
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
         /// <param name="random">The new run's random source.</param>
         /// <param name="initialState">An optional starting state.</param>
-        /// <param name="ct">Cooperatively cancels consumption at root yield boundaries.</param>
+        /// <param name="ct">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
         /// <remarks>Keep an explicit run to read analysis results. Execution yielding no state has no last state.</remarks>
         public TSearchState RunToCompletion<TProblem, TSearchSpace>(
@@ -129,7 +129,7 @@ public static class AlgorithmExtensions
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
         /// <param name="random">The new run's random source.</param>
         /// <param name="initialState">An optional starting state.</param>
-        /// <param name="ct">Cooperatively cancels consumption at root yield boundaries.</param>
+        /// <param name="ct">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
         /// <remarks>Keep an explicit run to resume execution or read analysis results.</remarks>
         public ExecutionStream<TSearchState> RunStreaming<TSearchSpace>(
@@ -144,7 +144,7 @@ public static class AlgorithmExtensions
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
         /// <param name="random">The new run's random source.</param>
         /// <param name="initialState">An optional starting state.</param>
-        /// <param name="ct">Cooperatively cancels consumption at root yield boundaries.</param>
+        /// <param name="ct">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
         /// <remarks>Keep an explicit run to read analysis results. Execution yielding no state has no last state.</remarks>
         public async Task<TSearchState> RunToCompletionAsync<TSearchSpace>(
@@ -159,7 +159,7 @@ public static class AlgorithmExtensions
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
         /// <param name="random">The new run's random source.</param>
         /// <param name="initialState">An optional starting state.</param>
-        /// <param name="ct">Cooperatively cancels consumption at root yield boundaries.</param>
+        /// <param name="ct">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
         /// <remarks>Keep an explicit run to read analysis results. Execution yielding no state has no last state.</remarks>
         public TSearchState RunToCompletion<TSearchSpace>(
