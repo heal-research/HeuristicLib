@@ -145,6 +145,16 @@ public class BuiltInConfigurationChecksTests
         Validate(Evaluator.ScaledToBestKnown(1.0), SingleObjective.Minimize).Diagnostics.ShouldBeEmpty();
     }
 
+    // Building a configuration without validating the whole graph first applies the same check.
+    [Fact]
+    public void ATargetOfAnotherLength_IsRejectedWhenTheTerminatorIsBuilt()
+    {
+        var problem = FuncProblem.Create(static (RealVector vector) => vector[0], RealSpace, MultiObjective.Minimize(2));
+        var scope = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(problem);
+
+        Should.Throw<InvalidOperationException>(() => scope.Resolve(new TargetTerminator<RealVector>(1.0))).Message.ShouldContain("Target");
+    }
+
     [Fact]
     public void ProportionalSelection_NeedsASingleObjective()
     {
@@ -152,7 +162,7 @@ public class BuiltInConfigurationChecksTests
         Validate(new ProportionalSelector<RealVector>(), SingleObjective.Minimize).Diagnostics.ShouldBeEmpty();
     }
 
-    // Without a constant to fit, the refiner returns every expression before it reads the data.
+    // The refiner reads a variable only when it fits an expression that holds a constant too. The smallest one has three nodes.
     [Fact]
     public void FittingData_MayLackAVariableWhereNothingIsFitted()
     {
@@ -160,6 +170,9 @@ public class BuiltInConfigurationChecksTests
 
         SearchConfigurationValidation.Validate(refiner, FixedConstantSpace).Diagnostics.ShouldBeEmpty();
         SearchConfigurationValidation.Validate(refiner with { MaximumIterations = 0 }, TreeSpace).Diagnostics.ShouldBeEmpty();
+        SearchConfigurationValidation.Validate(refiner, TreeSpace with { MaximumLength = 2 }).Diagnostics.ShouldBeEmpty();
+        SearchConfigurationValidation.Validate(refiner, TreeSpace with { MaximumDepth = 1 }).Diagnostics.ShouldBeEmpty();
+        SearchConfigurationValidation.Validate(refiner, TreeSpace with { MaximumLength = 3, MaximumDepth = 2 }).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("FittingData");
     }
 
     // Each override is checked against the search space on its own, so both are reported together. The contract check
@@ -174,6 +187,16 @@ public class BuiltInConfigurationChecksTests
             "Maximum: The maximum must be finite.",
             ": UniformDistributedCreator does not ensure Bounds([-1], [1]), which BoundedRealVectorSearchSpace requires of its members, so its output may leave the search space."
         ]);
+    }
+
+    // Bounds of incompatible lengths cannot be compared with the search space's, which must not hide their reports.
+    [Fact]
+    public void UniformCreatorBoundsOfAnotherLength_AreReportedOnEachOverride()
+    {
+        var searchSpace = new BoundedRealVectorSearchSpace(2, new RealVector(-1, -1), new RealVector(1, 1));
+        var creator = new UniformRealCreator { Minimum = new RealVector(0, 0, 0), Maximum = new RealVector(1, 1, 1, 1) };
+
+        SearchConfigurationValidation.Validate(creator, searchSpace).Diagnostics.Select(diagnostic => diagnostic.Path).ShouldBe(["Minimum", "Maximum", ""]);
     }
 
     // Unset fitting data falls back to the problem's training data, so that data needs rows instead.

@@ -64,8 +64,9 @@ public record ParameterPath
 
     /// <summary>Returns the configuration graph with the parameter this path names set to the value.</summary>
     /// <remarks>
-    /// A numeric parameter also takes a number of any other integer, floating-point or <see langword="decimal"/> type when
-    /// converting the result back gives the same number, so that values from interop or serialized data fit. A
+    /// A numeric parameter also takes a number of any other type that has a numeric <see cref="TypeCode"/>, from
+    /// <see langword="sbyte"/> to <see langword="decimal"/>, when converting the result back gives the same number, so that
+    /// values from interop or serialized data fit. A
     /// <see cref="CountOrFraction"/> parameter takes an integer as a count and any other number as a fraction, so <c>1</c>
     /// and <c>1.0</c> stay distinct. The configuration that declares the parameter changes wherever the graph holds it. For a
     /// typed path, <c>WithParameterValue</c> checks the value type at compile time instead.
@@ -380,12 +381,15 @@ internal static partial class ParameterPathResolution
     private static ParameterStep ParseSegment(string segment, string path)
     {
         var open = segment.IndexOf('[');
+        var name = open < 0 ? segment : segment[..open];
+        if (!ParameterNames.IsValid(name))
+            throw Malformed(path);
         if (open < 0)
-            return segment.Length > 0 ? new ParameterStep(segment, null, null) : throw Malformed(path);
-        if (open == 0 || !segment.EndsWith(']') ||
+            return new ParameterStep(name, null, null);
+        if (!segment.EndsWith(']') ||
             !int.TryParse(segment.AsSpan(open + 1, segment.Length - open - 2), NumberStyles.None, CultureInfo.InvariantCulture, out var index))
             throw Malformed(path);
-        return new ParameterStep(segment[..open], null, index);
+        return new ParameterStep(name, null, index);
     }
 
     private static string Segment(ParameterStep step) => step.Index is int index ? $"{step.Name}[{index}]" : step.Name;

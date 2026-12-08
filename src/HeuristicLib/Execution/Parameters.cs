@@ -92,10 +92,12 @@ internal static class ParameterNames
     internal static string Require(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        if (name.Length == 0 || !IsStart(name[0]) || !name.Skip(1).All(IsPart))
+        if (!IsValid(name))
             throw new ArgumentException($"'{name}' is not a parameter name; use a name a C# identifier can have, such as nameof gives for a property.", nameof(name));
         return name;
     }
+
+    internal static bool IsValid(string name) => name.Length > 0 && IsStart(name[0]) && name.Skip(1).All(IsPart);
 
     private static bool IsStart(char character)
     {

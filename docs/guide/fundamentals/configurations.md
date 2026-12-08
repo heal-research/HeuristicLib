@@ -30,7 +30,7 @@ C# code that varies a nested setting in an experiment can compose the same path 
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#configuration-composed-parameter-paths{csharp}
 
-A composed path has the same `Text` as its string and yields the same labels. The compiler checks that each configuration fits the slot that holds it and that values have the declared type. Whether each slot holds a configuration that declares the next descriptor, here a `GaussianMutator`, is checked when the path is applied.
+A composed path has the same `Text` as its string and yields the same labels. The compiler checks that each configuration fits the slot that holds it, and `WithParameterValue` takes only values of the declared type. `VaryBy` checks the values of a path when it is called. Whether each slot holds a configuration that declares the next descriptor, here a `GaussianMutator`, is checked when the path is applied.
 
 Continue with a name instead of a descriptor when any configuration with a parameter of that name will do. Several mutators declare their own `Positions`, and this path fits each of them:
 

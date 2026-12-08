@@ -63,7 +63,7 @@ public sealed record NumericParameterFittingRefiner
     /// </para>
     /// <para>
     /// Validation rejects data without rows, and data that does not supply every variable of a search space whose
-    /// expressions hold constants to fit. Left unset, it rejects a problem whose training data has no rows.
+    /// expressions can combine a variable with a constant to fit. Left unset, it rejects a problem whose training data has no rows.
     /// </para>
     /// </remarks>
     public RegressionData? FittingData { get; init; }
@@ -91,12 +91,19 @@ public sealed record NumericParameterFittingRefiner
         }
 
         context.Require(FittingData.RowCount > 0, FittingDataParameter, "must contain at least one row");
-        // Only an expression with a constant to fit reads the data.
-        if (MaximumIterations > 0 && context.SearchSpace is ExpressionTreeSearchSpace searchSpace && searchSpace.Symbols.OfType<EvolvableConstantSymbol>().Any())
+        // Fitting reads a variable only in an expression that also holds a constant to fit.
+        if (MaximumIterations > 0 && context.SearchSpace is ExpressionTreeSearchSpace searchSpace && CombinesVariableAndConstant(searchSpace))
         {
             foreach (var variable in searchSpace.Symbols.OfType<VariableSymbol>().SelectMany(symbol => symbol.Variables).Distinct(StringComparer.Ordinal))
                 context.Require(FittingData.Inputs.TryGet<double>(variable, out _), FittingDataParameter, $"must supply the search space's variable '{variable}' as a double series");
         }
+    }
+
+    // Both need an operation with at least two children that fits into the search space.
+    private static bool CombinesVariableAndConstant(ExpressionTreeSearchSpace searchSpace)
+    {
+        return searchSpace.AllowsEvolvableConstants && searchSpace.MaximumDepth >= 2 &&
+            searchSpace.Symbols.Any(symbol => symbol.Arity >= 2 && symbol.Arity < searchSpace.MaximumLength);
     }
 
     public override ExpressionTree RefineCandidate(ExpressionTree candidate, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, SymbolicRegressionProblem problem)
