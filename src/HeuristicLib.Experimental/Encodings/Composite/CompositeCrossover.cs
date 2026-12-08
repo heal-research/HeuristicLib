@@ -23,6 +23,53 @@ public interface IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>
     ICandidateComponent Component { get; }
 }
 
+/// <summary>
+/// Crosses one component of composite parents with a crossover of that component and takes every other component
+/// from the first parent.
+/// </summary>
+/// <remarks>
+/// Validation checks the component crossover against the component's search space. Cross every component with a
+/// <see cref="CompositeCrossover{TCompositeCandidate, TCompositeSearchSpace}"/> of one component crossover per
+/// component.
+/// </remarks>
+public sealed record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
+    ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component,
+    IOperator<Crossover, TComponent> Crossover)
+    : Crossover<TCompositeCandidate, TCompositeSearchSpace>, IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>
+    where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
+    where TComponentSearchSpace : class, ISearchSpace<TComponent>
+{
+    ICandidateComponent IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>.Component => Component;
+
+    public static Parameter<ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, IOperator<Crossover, TComponent>> CrossoverParameter { get; } =
+        new(nameof(Crossover), static crossover => crossover.Crossover, static (crossover, value) => crossover with { Crossover = value })
+        {
+            ChildExecution = ComponentExecution.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>,
+            ChildSearchSpace = static (crossover, searchSpace) => ComponentExecution.ChildSearchSpace(crossover.Component, searchSpace)
+        };
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [CrossoverParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override ICrossoverExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
+    {
+        var crossover = ComponentExecution.Scope<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace, TSearchState>(scope, Component).Resolve(Crossover);
+        return new Executor(Component, crossover);
+    }
+
+    private sealed class Executor(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component, ICrossoverExecutor<TComponent> crossover)
+        : CrossoverExecutor<TCompositeCandidate>
+    {
+        public override IReadOnlyList<TCompositeCandidate> Cross(IReadOnlyList<Parents<TCompositeCandidate>> parents, IRandomNumberGenerator random)
+        {
+            var crossed = crossover.Cross([.. parents.Select(pair => Parents.From(component.Get(pair.Parent1), component.Get(pair.Parent2)))], random);
+            ComponentExecution.ThrowIfCountDiffers(crossed.Count, parents.Count, component, "crossover");
+            return [.. parents.Zip(crossed, (pair, child) => component.With(pair.Parent1, child))];
+        }
+    }
+}
+
 /// <summary>Crosses every component of composite parents with the crossover of that component.</summary>
 /// <remarks>
 /// <para>

@@ -34,22 +34,10 @@ public sealed record StepSizeSelfAdaptation<TCandidate, TSearchSpace>(
     public double MinimumStepSize { get; init; } = 1e-12;
 
     /// <summary>The problem's candidate within a self-adaptive candidate.</summary>
-    public SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.ObjectParametersComponent ObjectParameters
-    {
-        get
-        {
-            return SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.ObjectParameters;
-        }
-    }
+    public SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.ObjectParametersComponent ObjectParameters => SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.ObjectParameters;
 
     /// <summary>The step sizes within a self-adaptive candidate.</summary>
-    public SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.StrategyParametersComponent StepSizes
-    {
-        get
-        {
-            return SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.StrategyParameters;
-        }
-    }
+    public SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.StrategyParametersComponent StepSizes => SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.StrategyParameters;
 
     /// <summary>The adapted component together with its step sizes, as a real-vector self-adaptive candidate.</summary>
     public SelfAdaptivePart<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace, RealVector, BoundedRealVectorSearchSpace> Adapted => new(AdaptedComponent);

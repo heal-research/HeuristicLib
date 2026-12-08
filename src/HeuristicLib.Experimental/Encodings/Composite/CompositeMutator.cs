@@ -23,6 +23,56 @@ public interface IComponentMutator<TCompositeCandidate, TCompositeSearchSpace> :
     ICandidateComponent Component { get; }
 }
 
+/// <summary>
+/// Mutates one component of composite candidates with a mutator of that component and leaves the other components
+/// unchanged.
+/// </summary>
+/// <remarks>
+/// The component mutator binds to the
+/// <see cref="ComponentProblem{TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace}"/> of the run's problem, so
+/// it sees the component's search space, and validation checks it against that search space. Mutate every component
+/// with a <see cref="CompositeMutator{TCompositeCandidate, TCompositeSearchSpace}"/> of one component mutator per
+/// component, or one component per candidate with <see cref="ChoosePerItem{TOperation, TCandidate}"/> over component
+/// mutators.
+/// </remarks>
+public sealed record ComponentMutator<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
+    ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component,
+    IOperator<Mutation, TComponent> Mutator)
+    : Mutator<TCompositeCandidate, TCompositeSearchSpace>, IComponentMutator<TCompositeCandidate, TCompositeSearchSpace>
+    where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
+    where TComponentSearchSpace : class, ISearchSpace<TComponent>
+{
+    ICandidateComponent IComponentMutator<TCompositeCandidate, TCompositeSearchSpace>.Component => Component;
+
+    public static Parameter<ComponentMutator<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, IOperator<Mutation, TComponent>> MutatorParameter { get; } =
+        new(nameof(Mutator), static mutator => mutator.Mutator, static (mutator, value) => mutator with { Mutator = value })
+        {
+            ChildExecution = ComponentExecution.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>,
+            ChildSearchSpace = static (mutator, searchSpace) => ComponentExecution.ChildSearchSpace(mutator.Component, searchSpace)
+        };
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [MutatorParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override IMutationExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
+    {
+        var mutator = ComponentExecution.Scope<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace, TSearchState>(scope, Component).Resolve(Mutator);
+        return new Executor(Component, mutator);
+    }
+
+    private sealed class Executor(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component, IMutationExecutor<TComponent> mutator)
+        : MutationExecutor<TCompositeCandidate>
+    {
+        public override IReadOnlyList<TCompositeCandidate> Mutate(IReadOnlyList<TCompositeCandidate> parents, IRandomNumberGenerator random)
+        {
+            var mutated = mutator.Mutate([.. parents.Select(component.Get)], random);
+            ComponentExecution.ThrowIfCountDiffers(mutated.Count, parents.Count, component, "mutator");
+            return [.. parents.Zip(mutated, component.With)];
+        }
+    }
+}
+
 /// <summary>Mutates every component of composite candidates with the mutator of that component.</summary>
 /// <remarks>
 /// <para>
