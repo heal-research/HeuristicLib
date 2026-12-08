@@ -10,8 +10,14 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 /// <summary>A crossover of one component of composite candidates, as a part of a <see cref="CompositeCrossover{TCompositeCandidate, TCompositeSearchSpace}"/>.</summary>
 /// <remarks>
 /// Create one with <c>crossover.On(component)</c>. It is a crossover of whole candidates that works on
-/// <see cref="CrossedComponent"/> only, so it can also be used alone. Derive from it for a crossover that binds to its
-/// component in another way.
+/// <see cref="CrossedComponent"/> only, so it can also be used alone.
+/// <para>
+/// Derive from it for a crossover that binds to its component in another way. A derived crossover returns one result per
+/// input in the same order, computes it from the values of its own component only, and
+/// takes every other component from the first parent. It must not read other components, because a composite
+/// crossover passes it candidates whose other components may already have changed. One that needs a concrete problem type
+/// overrides <see cref="IConfigurationNode.Supports"/> to require it and casts the problem of its scope.
+/// </para>
 /// </remarks>
 public abstract record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace> : Crossover<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>

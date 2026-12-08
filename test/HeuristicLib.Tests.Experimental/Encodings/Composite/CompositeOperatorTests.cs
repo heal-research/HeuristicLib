@@ -83,6 +83,31 @@ public class CompositeOperatorTests
         CrossFirstWithSecond(crossover).ShouldBe(Second);
     }
 
+    // Reversed results or one value for the whole batch would go unnoticed with a single candidate.
+    [Fact]
+    public void CompositeOperators_KeepTheResultsOfABatchWithTheirCandidates()
+    {
+        Thief[] candidates = [new([0, 1, 2], [true, false]), new([1, 2, 0], [false, false]), new([2, 0, 1], [true, true])];
+        Thief[] mutated = [new([2, 1, 0], [false, true]), new([0, 2, 1], [true, true]), new([1, 0, 2], [false, false])];
+        var scope = ResolutionScope.Create();
+        var mutator = scope.Resolve<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>>(Space.CombineMutators(new Reversing(), new Flipping()), Problem);
+        var crossover = scope.Resolve<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>>(Space.CombineCrossovers(new TakeSecondParent<Permutation>(), new TakeSecondParent<BoolVector>()), Problem);
+        var creator = scope.Resolve<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>>(
+            Space.CombineCreators(new Listing<Permutation>([.. candidates.Select(Tour.Get)]), new Listing<BoolVector>([.. candidates.Select(Packing.Get)])), Problem);
+
+        mutator.Mutate(candidates, RandomNumberGenerator.Create(0)).ShouldBe(mutated);
+        crossover.Cross([.. candidates.Zip(mutated, Parents.From)], RandomNumberGenerator.Create(0)).ShouldBe(mutated);
+        creator.Create(3, RandomNumberGenerator.Create(0)).ShouldBe(candidates);
+    }
+
+    // The bases of the component operators are open: an author's own component operators work beside those from On.
+    [Fact]
+    public void CompositeOperators_AcceptComponentOperatorsOfAnotherAuthor()
+    {
+        MutateFirst(CompositeMutator.Create(new ClearPacking(), new Replacing<Permutation>([2, 1, 0]).On(Tour))).ShouldBe(Second);
+        CrossFirstWithSecond(CompositeCrossover.Create(new TakeSecondPacking(), new TakeSecondParent<Permutation>().On(Tour))).ShouldBe(Second);
+    }
+
     [Fact]
     public void CompositeOperators_AcceptAWrappedOperatorOnAComponent()
     {
@@ -337,6 +362,45 @@ public class CompositeOperatorTests
     private sealed record DroppingCrossover<TCandidate> : StatelessCrossover<TCandidate>
     {
         public override IReadOnlyList<TCandidate> Cross(IReadOnlyList<Parents<TCandidate>> parents, IRandomNumberGenerator random) => [];
+    }
+
+    private sealed record Reversing : SingleCandidateMutator<Permutation>
+    {
+        public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) => new(parent.Reverse());
+    }
+
+    private sealed record Flipping : SingleCandidateMutator<BoolVector>
+    {
+        public override BoolVector MutateCandidate(BoolVector parent, IRandomNumberGenerator random) => new(parent.Select(bit => !bit));
+    }
+
+    private sealed record Listing<TCandidate>(ValueArray<TCandidate> Values) : StatelessCreator<TCandidate>
+    {
+        public override IReadOnlyList<TCandidate> Create(int count, IRandomNumberGenerator random) => [.. Values.Take(count)];
+    }
+
+    private sealed record ClearPacking : ComponentMutator<Thief, ThiefSpace>
+    {
+        public override ICandidateComponent MutatedComponent => Packing;
+
+        protected override IMutationExecutor<Thief> CreateExecutor<TSearchState>(ResolutionScope<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>, TSearchState> scope) => new Executor();
+
+        private sealed class Executor : MutationExecutor<Thief>
+        {
+            public override IReadOnlyList<Thief> Mutate(IReadOnlyList<Thief> parents, IRandomNumberGenerator random) => [.. parents.Select(parent => parent with { Part2 = [false, false] })];
+        }
+    }
+
+    private sealed record TakeSecondPacking : ComponentCrossover<Thief, ThiefSpace>
+    {
+        public override ICandidateComponent CrossedComponent => Packing;
+
+        protected override ICrossoverExecutor<Thief> CreateExecutor<TSearchState>(ResolutionScope<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>, TSearchState> scope) => new Executor();
+
+        private sealed class Executor : CrossoverExecutor<Thief>
+        {
+            public override IReadOnlyList<Thief> Cross(IReadOnlyList<Parents<Thief>> parents, IRandomNumberGenerator random) => [.. parents.Select(pair => pair.Parent1 with { Part2 = pair.Parent2.Part2 })];
+        }
     }
 
     private sealed record DroppingPackingMutator : ComponentMutator<Thief, ThiefSpace>

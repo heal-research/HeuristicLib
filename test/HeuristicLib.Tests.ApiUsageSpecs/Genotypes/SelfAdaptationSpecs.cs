@@ -108,7 +108,8 @@ public sealed class SelfAdaptationSpecs
 
     // Step sizes for the real-valued component of a mixed problem, with no candidate, search space or component types
     // of the user's own. The real-vector self-adaptive mutator lifts onto the adapted component with its step sizes, and
-    // the permutation keeps its own operators.
+    // the permutation keeps its own operators. The self-adaptive mutator spans the object parameters and the step sizes, so
+    // no composite mutator with one mutator per component can hold it, and the two mutations run in turn.
     [Fact]
     public void SelfAdaptationOfOneComponent_ReusesTheRealVectorOperators()
     {

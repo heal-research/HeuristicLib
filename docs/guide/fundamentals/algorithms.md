@@ -136,7 +136,7 @@ In this problem the last variable is 1000 times more sensitive than the first. N
 
 The run brings all four variables to their optimum at 1. The problem evaluates only the **object parameters**, here the point. The **strategy parameters** hold the step sizes, one per variable. Pass `stepSizePerPosition: false` to share one step size across all variables, which is enough when they have similar scales.
 
-Start with a step size no wider than the bounds. A run recovers from one that is too small, but one many times wider than the bounds can leave it stuck at their corners.
+Start with a step size no wider than the bounds. Selection grows one that is too small, which only costs generations. One many times wider than the bounds can leave the run stuck at their corners.
 
 ### Add self-adaptation to any algorithm
 
@@ -150,7 +150,7 @@ The evolution strategy has no special support for this. Self-adaptation comes fr
 
 Any algorithm with a creator and a mutator can be built this way. Whether it finds good step sizes depends on its selection. Good step sizes spread only when many children compete for few places, so this genetic algorithm mutates every child and uses a tournament size of 7. With the default tournament size of 2 it does not solve the problem.
 
-To adapt the step sizes of one part of a [composite candidate](/guide/fundamentals/search-spaces#composite-search-spaces), pass that part to `StepSizeSelfAdaptation.For(component)`, such as `Part2` of the composite search space type. Then place the mutator on the part and its step sizes with `new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted)`. [Candidate model](/reference/candidate-model#strategy-parameters-and-self-adaptation) explains the concepts. To change one mutation strength for the whole run by feedback instead, see [Adaptable parameters](/guide/fundamentals/operator-composition#adaptable-parameters).
+To adapt the step sizes of one part of a [composite candidate](/guide/fundamentals/search-spaces#composite-search-spaces), pass that part to `StepSizeSelfAdaptation.For(component)`, such as `Part2` of the composite search space type. Then place the mutator on the part and its step sizes with `new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted)`. It leaves the other parts unchanged, so run it in a `PipelineMutator` together with a mutator for each of them, such as `new SwapMutator().On(stepSizes.ObjectParameters.Then(component))` for an order. A composite mutator does not fit here, because this mutator spans two components. [Candidate model](/reference/candidate-model#strategy-parameters-and-self-adaptation) explains the concepts. To change one mutation strength for the whole run by feedback instead, see [Adaptable parameters](/guide/fundamentals/operator-composition#adaptable-parameters).
 
 ## Compare algorithms fairly
 

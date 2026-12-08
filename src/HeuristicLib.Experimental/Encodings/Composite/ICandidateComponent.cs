@@ -44,6 +44,10 @@ public interface ICandidateComponent<TCompositeCandidate, in TCompositeSearchSpa
 }
 
 /// <summary>Places operators on a component, and reaches components through components, problems and search spaces.</summary>
+/// <remarks>
+/// <c>On</c> takes a creator, crossover or mutator. For an operator with several of these roles, state the one you mean, as
+/// in <c>((IOperator&lt;Mutation, RealVector&gt;)op).On(component)</c>.
+/// </remarks>
 public static class CandidateComponent
 {
     extension<TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace> outer)

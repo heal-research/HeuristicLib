@@ -218,10 +218,11 @@ public class StepSizeSelfAdaptationTests
     }
 
     // NextNormal uses the polar method on two uniform draws. The draws (u + 1) / 2 and 0.5 give sign(u)·√(-4 ln |u|), so
-    // |u| = e^(-z²/4) scripts the standard normal value z.
+    // |u| = e^(-z²/4) scripts the standard normal value z. Zero would need the draw 1, which a generator never returns, so
+    // the draws 0.5 and 0.75 script it with u = 0.
     private sealed class NormalDraws(params double[] values) : IRandomNumberGenerator
     {
-        private readonly Queue<double> uniforms = new(values.SelectMany(value => new[] { (1 + (value < 0 ? -1 : 1) * Math.Exp(-value * value / 4)) / 2, 0.5 }));
+        private readonly Queue<double> uniforms = new(values.SelectMany(value => value == 0 ? [0.5, 0.75] : new[] { (1 + (value < 0 ? -1 : 1) * Math.Exp(-value * value / 4)) / 2, 0.5 }));
 
         public bool AreUsedUp => uniforms.Count == 0;
 

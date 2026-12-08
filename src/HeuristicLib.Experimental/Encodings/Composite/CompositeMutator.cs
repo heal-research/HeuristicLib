@@ -10,8 +10,14 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 /// <summary>A mutator of one component of composite candidates, as a part of a <see cref="CompositeMutator{TCompositeCandidate, TCompositeSearchSpace}"/>.</summary>
 /// <remarks>
 /// Create one with <c>mutator.On(component)</c>. It is a mutator of whole candidates that works on
-/// <see cref="MutatedComponent"/> only, so it can also be used alone. Derive from it for a mutator that binds to its
-/// component in another way.
+/// <see cref="MutatedComponent"/> only, so it can also be used alone.
+/// <para>
+/// Derive from it for a mutator that binds to its component in another way. A derived mutator returns one result per
+/// input in the same order, computes it from the values of its own component only, and
+/// leaves every other component as it is. It must not read other components, because a composite
+/// mutator passes it candidates whose other components may already have changed. One that needs a concrete problem type
+/// overrides <see cref="IConfigurationNode.Supports"/> to require it and casts the problem of its scope.
+/// </para>
 /// </remarks>
 public abstract record ComponentMutator<TCompositeCandidate, TCompositeSearchSpace> : Mutator<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>

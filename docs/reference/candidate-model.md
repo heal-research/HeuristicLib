@@ -64,7 +64,7 @@ Every component the search space lists needs exactly one operator. When you add 
 
 The operator of each component draws its own random numbers. Two components with the same operator therefore still get independent values.
 
-Combining works when the components are **independent**: writing one never changes another. The properties of one record are independent. A virtual component and the properties it covers are not.
+Combining works when each operator reads and writes only its own component and the components are **independent**: writing one never changes another. The properties of one record are independent. A virtual component and the properties it covers are not.
 
 Validation checks an operator on a component against the search space of that component. When the operators of every component keep their values inside their search spaces, the composite operator keeps every component valid. The whole candidate is valid too, unless the composite search space has a rule across components.
 
