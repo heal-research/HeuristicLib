@@ -7,7 +7,7 @@ var random = RandomNumberGenerator.Create(seed: 123);
 var finalState = await algorithm.RunToCompletionAsync(problem, random);
 ```
 
-Keep the seed with the algorithm configuration, package version and problem data. The same inputs reproduce the same random sequence. Any seeds will do for repeated runs: neighboring seeds such as 1 and 2 give unrelated streams.
+Keep the seed with the algorithm configuration, package version and problem data. The same inputs reproduce the same random sequence. Any seeds will do for repeated runs: neighboring seeds such as 1 and 2 give unrelated streams. The System profile is an exception, see [Choose an engine](#choose-an-engine).
 
 Floating-point results can still differ in their last digits between processors, because the library computes with the widest vector instructions a processor offers. A search whose decisions hinge on such digits, such as symbolic regression with fitted constants, can then take another path on another machine. On one machine, the same inputs reproduce the same run.
 

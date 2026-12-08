@@ -26,15 +26,31 @@ public sealed class NeighborhoodRandomStreamTests
     [Fact]
     public void RoarNetProblem_ReturnsAnotherRandomSolutionForEveryRequest()
     {
-        var problem = new RecordingProblem(new StreamRecorder());
-        var neighborhood = new MutationNeighborhood<int, UnrestrictedSearchSpace<int>, RecordingProblem>(new UnchangedMutator());
-        var roarNet = new RoarNetProblem<int, UnrestrictedSearchSpace<int>, RecordingProblem, int, int, int>(problem,
-            new ProblemEvaluator<int>(), new ProblemEvaluator<int>(), neighborhood, neighborhood, neighborhood,
-            new RandomCreator(), new RandomCreator(), new RandomCreator(), RandomNumberGenerator.Create(42), ResolutionScope.Create());
+        var roarNet = CreateRoarNetProblem(new StreamRecorder(), RandomNumberGenerator.Create(42));
 
         var solutions = Enumerable.Range(0, 10).Select(_ => roarNet.RandomSolution().Genotype).ToArray();
 
         solutions.ShouldBeUnique();
+    }
+
+    [Fact]
+    public void RoarNetProblem_EvaluatesEveryRequestWithItsOwnStream()
+    {
+        var recorder = new StreamRecorder();
+        var roarNet = CreateRoarNetProblem(recorder, RandomNumberGenerator.Create(42));
+
+        roarNet.Objective(1);
+        roarNet.Objective(1);
+        roarNet.LowerBound(1);
+
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 3);
+    }
+
+    private static RoarNetProblem<int, UnrestrictedSearchSpace<int>, RecordingProblem, int, int, int> CreateRoarNetProblem(StreamRecorder recorder, IRandomNumberGenerator random)
+    {
+        var neighborhood = new MutationNeighborhood<int, UnrestrictedSearchSpace<int>, RecordingProblem>(new UnchangedMutator());
+        return new(new RecordingProblem(recorder), new ProblemEvaluator<int>(), new ProblemEvaluator<int>(), neighborhood, neighborhood, neighborhood,
+            new RandomCreator(), new RandomCreator(), new RandomCreator(), random, ResolutionScope.Create());
     }
 
     private sealed record RecordingNeighborhood(StreamRecorder Recorder) : Neighborhood<int, UnrestrictedSearchSpace<int>, RecordingProblem, int>

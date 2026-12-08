@@ -44,7 +44,7 @@ public sealed record MemoizingEvaluator : WrappingOperator<Evaluation, int>
                 {
                     // MemoryCache synchronizes storage. Expensive child calls run outside storage operations.
                     // Concurrent misses may evaluate the same candidate more than once.
-                    result = child.Evaluate([candidate], random)[0];
+                    result = child.Evaluate([candidate], random.Fork(i))[0];
                     cache.Set(candidate, result);
                 }
                 results[i] = result;

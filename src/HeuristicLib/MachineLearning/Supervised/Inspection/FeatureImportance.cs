@@ -104,7 +104,7 @@ public static class FeatureImportance
             for (var repetition = 0; repetition < repetitions; repetition++)
             {
                 var perturbedValues = new double[data.RowCount];
-                perturbation.Apply(feature.Series.Values.Span, perturbedValues, random);
+                perturbation.Apply(feature.Series.Values.Span, perturbedValues, random.Fork(featureIndex).Fork(repetition));
                 columns[feature.Index] = Series<double>.FromOwnedArray(feature.Series.Name, perturbedValues);
 
                 var perturbedInputs = new DataFrame(columns);
