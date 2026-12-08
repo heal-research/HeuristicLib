@@ -285,7 +285,7 @@ public class ParameterPathTests
     public void ComposedPath_NamesTheSameParameterAsItsText()
     {
         Strength.Text.ShouldBe("Mutator.MutationStrength");
-        Strength.Parameter.ShouldBeSameAs(GaussianMutator.MutationStrengthParameter);
+        Strength.GetParameter(Ga()).ShouldBeSameAs(GaussianMutator.MutationStrengthParameter);
         Ga().GetParameterValue(Strength).ShouldBe(0.15);
         Ga().WithParameterValue(Strength, 0.5).ShouldBe(Ga().WithParameterValue("Mutator.MutationStrength", 0.5));
     }
@@ -397,24 +397,50 @@ public class ParameterPathTests
     }
 
     [Fact]
-    public void GetParameterPath_MatchesEachNameToADescriptorOfTheGraph()
+    public void Parse_MakesAPathOfNamesThatFitsEveryConfigurationDeclaringThem()
     {
-        var path = Ga().GetParameterPath("Mutator.MutationStrength");
+        var positions = ParameterPath.Parse("Mutator.Positions");
 
-        path.Text.ShouldBe(Strength.Text);
-        path.Parameter.ShouldBeSameAs(GaussianMutator.MutationStrengthParameter);
-        Ga(new PolynomialMutator()).GetParameterPath("Mutator.Positions").Parameter.ShouldBeSameAs(PolynomialMutator.PositionsParameter);
-        CycleAlgorithm.Create(Ga(), Ga()).GetParameterPath("Algorithms[00].PopulationSize").Text.ShouldBe("Algorithms[0].PopulationSize");
+        positions.GetParameter(Ga()).ShouldBeSameAs(GaussianMutator.PositionsParameter);
+        positions.GetParameter(Ga(new PolynomialMutator())).ShouldBeSameAs(PolynomialMutator.PositionsParameter);
+        ParameterPath.Parse("Algorithms[00].PopulationSize").ShouldBe(ParameterPath.Parse("Algorithms[0].PopulationSize"));
+    }
+
+    [Fact]
+    public void Then_ContinuesADescriptorByName()
+    {
+        var polynomial = new PolynomialMutator();
+        var positions = GeneticAlgorithm<RealVector>.MutatorParameter.Then("Positions");
+        var second = CycleAlgorithm<RealVector, PopulationState<RealVector>>.AlgorithmsParameter.At(1).Then("Mutator").Then("Positions");
+
+        positions.Text.ShouldBe("Mutator.Positions");
+        positions.GetParameter(Ga()).ShouldBeSameAs(GaussianMutator.PositionsParameter);
+        positions.WithValue(Ga(polynomial), 1).ShouldBe(Ga(polynomial with { Positions = 1 }));
+        second.Text.ShouldBe("Algorithms[1].Mutator.Positions");
+        second.GetParameter(CycleAlgorithm.Create(Ga(), Ga(polynomial))).ShouldBeSameAs(PolynomialMutator.PositionsParameter);
+    }
+
+    // The first step still requires its descriptor, and the name requires a configuration that declares one.
+    [Fact]
+    public void APathOfADescriptorAndAName_ReportsTheStepThatDoesNotFit()
+    {
+        var strength = GeneticAlgorithm<RealVector>.MutatorParameter.Then("MutationStrength");
+        var evolutionStrategy = new EvolutionStrategy<RealVector> { Creator = Ga().Creator, Mutator = Ga().Mutator };
+
+        Should.Throw<ArgumentException>(() => strength.GetValue(Ga(new PolynomialMutator())))
+            .Message.ShouldContain("'Mutator.MutationStrength' does not name a parameter: PolynomialMutator at 'Mutator' declares");
+        Should.Throw<ArgumentException>(() => strength.GetValue(evolutionStrategy))
+            .Message.ShouldContain("names a Mutator descriptor that EvolutionStrategy<RealVector> at the root does not declare");
+        Should.Throw<ArgumentException>(() => GeneticAlgorithm<RealVector>.MutatorParameter.Then("Positions.")).Message.ShouldContain("is not a parameter path");
     }
 
     [Fact]
     public void PathOfAString_ReadsAndSetsValuesWithoutAStaticType()
     {
-        var path = Ga().GetParameterPath("Mutator.MutationStrength");
+        var path = ParameterPath.Parse("Mutator.MutationStrength");
 
         path.GetValue(Ga()).ShouldBe(0.15);
         path.WithValue(Ga(), 1).ShouldBe(Ga().WithParameterValue(Strength, 1.0));
-        Should.Throw<ArgumentException>(() => path.GetValue(Ga(new PolynomialMutator()))).Message.ShouldContain("does not declare");
     }
 
     // A consumer configuration whose list parameter stores another list type than the declared ValueArray.

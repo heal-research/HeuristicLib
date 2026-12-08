@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Problems;
@@ -47,22 +48,41 @@ public static class ExperimentExtensions
         where TOwner : class, IConfigurationNode =>
         grid.VaryBy(new ParameterPath<TOwner, TValue>(parameter), values);
 
-    /// <summary>Adds a labelled dimension for the parameter a composed parameter path names, such as a setting of a child configuration.</summary>
+    /// <summary>Adds a labelled dimension for the parameter a path names, such as a setting of a child configuration.</summary>
     /// <remarks>
-    /// The path is resolved against the prototype, and each parameter candidate applies its descriptors. Its trial settings
-    /// carry the same label as the string path.
+    /// The path must resolve on the prototype, and is followed again on each parameter candidate. Each value changes the
+    /// configuration that declares the parameter wherever the graph holds it. Vary a configuration before the parameters
+    /// inside it: a later dimension that replaces it discards the value set here, and a path that does not resolve fails the
+    /// parameter candidate. Numbers convert as they do for <c>WithParameterValue</c>, so integers fit a real parameter, and
+    /// trial settings hold the converted value.
     /// </remarks>
-    /// <exception cref="ArgumentException">The path does not resolve against the prototype, or the value list is empty.</exception>
+    /// <exception cref="ArgumentException">The path does not resolve on the prototype, or the values are empty or do not fit its type.</exception>
+    // A typed path also fits here, and a list such as [1, 0.5] would be ambiguous between its element type and the declared one.
+    [OverloadResolutionPriority(-1)]
+    public static ParameterGrid<TCandidate, TAlgorithm, TSearchState> VaryBy<TCandidate, TAlgorithm, TSearchState, TValue>(
+        this ParameterGrid<TCandidate, TAlgorithm, TSearchState> grid, ParameterPath path, IReadOnlyList<TValue> values)
+        where TAlgorithm : class, IAlgorithm<TCandidate, TSearchState>
+        where TSearchState : class, ISearchState
+    {
+        var target = ParameterPathResolution.Resolve(grid.Prototype, path);
+        var snapshot = ParameterGrid<TCandidate, TAlgorithm, TSearchState>.SnapshotValues(values, $"parameter '{path.Text}'");
+        foreach (var value in snapshot)
+            ParameterPathResolution.Fit(target, value, path.Text);
+        return grid.AddDimension(new PathDimension<TAlgorithm, TValue>(path, target.Parameter, snapshot));
+    }
+
+    /// <summary>Adds a labelled dimension for the parameter a path composed from descriptors names.</summary>
+    /// <remarks>
+    /// The path fixes the value type, so <c>[1, 0.5]</c> mixes a count and a fraction for a <c>CountOrFraction</c>. Otherwise
+    /// this adds the dimension that the untyped path adds.
+    /// </remarks>
+    /// <exception cref="ArgumentException">The path does not resolve on the prototype, or the value list is empty.</exception>
     public static ParameterGrid<TCandidate, TAlgorithm, TSearchState> VaryBy<TCandidate, TAlgorithm, TSearchState, TOwner, TValue>(
         this ParameterGrid<TCandidate, TAlgorithm, TSearchState> grid, ParameterPath<TOwner, TValue> path, IReadOnlyList<TValue> values)
         where TAlgorithm : class, IAlgorithm<TCandidate, TSearchState>, TOwner
         where TSearchState : class, ISearchState
-        where TOwner : class, IConfigurationNode
-    {
-        ParameterPathResolution.Resolve(grid.Prototype, path);
-        var snapshot = ParameterGrid<TCandidate, TAlgorithm, TSearchState>.SnapshotValues(values, $"parameter '{path.Text}'");
-        return grid.AddDimension(new PathDimension<TAlgorithm, TValue>(path, ByName: false, snapshot));
-    }
+        where TOwner : class, IConfigurationNode =>
+        grid.VaryBy((ParameterPath)path, values);
 
     extension<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>(Experiment<TCandidate, TAlgorithm, TSearchState> experiment)
         where TSearchSpace : class, ISearchSpace<TCandidate>

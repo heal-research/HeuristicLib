@@ -190,6 +190,21 @@ public class ExperimentMaterializationTests
     }
 
     [Fact]
+    public void ANameAfterADescriptorFollowsTheConfigurationAnEarlierDimensionPlaced()
+    {
+        var gaussian = new GaussianMutator(positions: 0.2, mutationStrength: 0.15);
+        var polynomial = new PolynomialMutator();
+        var grid = (ExperimentTestSupport.CreateGeneticAlgorithm() with { Mutator = gaussian }).AsParameterGrid()
+            .VaryBy(GeneticAlgorithm<RealVector>.MutatorParameter, [gaussian, polynomial])
+            .VaryBy(GeneticAlgorithm<RealVector>.MutatorParameter.Then("Positions"), [0.4]);
+
+        var experiment = Experiment.Create(grid);
+
+        experiment.Decode(0).Algorithm.Mutator.ShouldBe(gaussian with { Positions = 0.4 });
+        experiment.Decode(1).Algorithm.Mutator.ShouldBe(polynomial with { Positions = 0.4 });
+    }
+
+    [Fact]
     public void EquivalentListIndicesLabelOneSetting()
     {
         var ga = ExperimentTestSupport.CreateGeneticAlgorithm();

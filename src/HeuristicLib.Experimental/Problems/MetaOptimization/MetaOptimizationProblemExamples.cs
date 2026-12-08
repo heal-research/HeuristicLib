@@ -25,16 +25,16 @@ public static class MetaOptimizationProblemExamples
             Crossover = crossovers[0],
             Mutator = mutators[0],
         };
-        var space = TuningSpace.For(prototype)
-            .Tune("Creator", TuningValues.OneOf(creators))
-            .Tune("Crossover", TuningValues.OneOf(crossovers))
-            .Tune("Evaluator", TuningValues.OneOf(evaluators))
-            .Tune("Interceptor", TuningValues.OneOf(interceptors))
-            .Tune("Mutator", TuningValues.OneOf(mutators))
-            .Tune("Elites", TuningValues.Between(elites.min, elites.max))
-            .Tune("Selector", TuningValues.OneOf(selectors))
-            .Tune("PopulationSize", TuningValues.Between(populationSize.min, populationSize.max))
-            .Tune("MutationRate", TuningValues.Between(mutationRate.min, mutationRate.max));
+        var space = prototype.AsParameterSpace()
+            .VaryBy("Creator", ParameterDomain.OneOf(creators))
+            .VaryBy("Crossover", ParameterDomain.OneOf(crossovers))
+            .VaryBy("Evaluator", ParameterDomain.OneOf(evaluators))
+            .VaryBy("Interceptor", ParameterDomain.OneOf(interceptors))
+            .VaryBy("Mutator", ParameterDomain.OneOf(mutators))
+            .VaryBy("Elites", ParameterDomain.Between(elites.min, elites.max))
+            .VaryBy("Selector", ParameterDomain.OneOf(selectors))
+            .VaryBy("PopulationSize", ParameterDomain.Between(populationSize.min, populationSize.max))
+            .VaryBy("MutationRate", ParameterDomain.Between(mutationRate.min, mutationRate.max));
         return new MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>(problem, space.SearchSpace, space.Decode);
     }
 
@@ -56,16 +56,16 @@ public static class MetaOptimizationProblemExamples
             Creator = creators[0],
             Mutator = mutators[0],
         };
-        var space = TuningSpace.For(prototype)
-            .Tune("Creator", TuningValues.OneOf(creators))
-            .Tune("Crossover", TuningValues.OneOf(crossovers))
-            .Tune("Evaluator", TuningValues.OneOf(evaluators))
-            .Tune("Interceptor", TuningValues.OneOf(interceptors))
-            .Tune("Mutator", TuningValues.OneOf(mutators))
-            .Tune("Strategy", TuningValues.OneOf(strategies))
-            .Tune("Selector", TuningValues.OneOf(selectors))
-            .Tune("PopulationSize", TuningValues.Between(populationSize.min, populationSize.max))
-            .Tune("NumberOfChildren", TuningValues.Between(numberOfChildren.min, numberOfChildren.max));
+        var space = prototype.AsParameterSpace()
+            .VaryBy("Creator", ParameterDomain.OneOf(creators))
+            .VaryBy("Crossover", ParameterDomain.OneOf(crossovers))
+            .VaryBy("Evaluator", ParameterDomain.OneOf(evaluators))
+            .VaryBy("Interceptor", ParameterDomain.OneOf(interceptors))
+            .VaryBy("Mutator", ParameterDomain.OneOf(mutators))
+            .VaryBy("Strategy", ParameterDomain.OneOf(strategies))
+            .VaryBy("Selector", ParameterDomain.OneOf(selectors))
+            .VaryBy("PopulationSize", ParameterDomain.Between(populationSize.min, populationSize.max))
+            .VaryBy("NumberOfChildren", ParameterDomain.Between(numberOfChildren.min, numberOfChildren.max));
         return new MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>(problem, space.SearchSpace, space.Decode);
     }
 }

@@ -78,6 +78,15 @@ public sealed class ConfigurationDocumentationSpecs
 
         composed.ShouldBe(finer);
         strength.Text.ShouldBe("Mutator.MutationStrength");
+
+        #region configuration-parameter-path-names
+        var positions = GeneticAlgorithm<RealVector>.MutatorParameter.Then("Positions");
+        var gaussian = positions.WithValue(algorithm, 0.1);
+        var polynomial = positions.WithValue(algorithm with { Mutator = new PolynomialMutator() }, 0.1);
+        #endregion configuration-parameter-path-names
+
+        gaussian.Mutator.ShouldBe(new GaussianMutator(positions: 0.1, mutationStrength: 0.2));
+        polynomial.Mutator.ShouldBe(new PolynomialMutator { Positions = 0.1 });
     }
 
     [Fact]
