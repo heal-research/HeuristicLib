@@ -134,8 +134,8 @@ public sealed class OperationBindingTests
                 error.ShouldBeSameAs(failure);
             source.Invocations.ShouldBe(Math.Min(failures + 1, 3));
             source.Constructions.ShouldBe(1);
-            source.RandomSources[0].ShouldNotBeNull();
-            source.RandomSources.ShouldAllBe(random => ReferenceEquals(random, source.RandomSources[0]));
+            source.RandomSources.ShouldAllBe(random => random != null);
+            source.RandomSources.ShouldBeUnique();
         }
     }
 

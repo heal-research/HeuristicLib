@@ -68,9 +68,12 @@ public sealed record RefinementEvaluator<TCandidate>
     private sealed class Executor(IEvaluationExecutor<TCandidate> evaluator, IRefinementExecutor<TCandidate> refiner)
         : EvaluationExecutor<TCandidate>
     {
+        private const ulong RefinementForkKey = 0;
+        private const ulong EvaluationForkKey = 1;
+
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
         {
-            var refined = refiner.Refine(candidates, random);
+            var refined = refiner.Refine(candidates, random.Fork(RefinementForkKey));
 
             // Refiners map a population to a population and are free to change its size. This evaluator is not: it owes
             // its caller one objective vector per supplied candidate, in that order, so it needs a refiner that keeps
@@ -79,7 +82,7 @@ public sealed record RefinementEvaluator<TCandidate>
             if (refined.Count != candidates.Count)
                 throw new InvalidOperationException($"The refiner returned {refined.Count} candidates for {candidates.Count} candidates. Transient refinement measures one refined candidate for each supplied candidate, so its refiner must preserve the population size and order.");
 
-            return evaluator.Evaluate(refined, random);
+            return evaluator.Evaluate(refined, random.Fork(EvaluationForkKey));
         }
     }
 }

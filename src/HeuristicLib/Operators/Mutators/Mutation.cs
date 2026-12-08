@@ -43,6 +43,6 @@ public sealed class Mutation : IItemOperation<Mutation>
         : RoutingExecutor<IMutationExecutor<TCandidate>>(children), IMutationExecutor<TCandidate>
     {
         public IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random) =>
-            Children.Route(parents, random, (child, batch) => child.Mutate(batch, random));
+            Children.Route(parents, random, (child, batch, batchRandom) => child.Mutate(batch, batchRandom));
     }
 }

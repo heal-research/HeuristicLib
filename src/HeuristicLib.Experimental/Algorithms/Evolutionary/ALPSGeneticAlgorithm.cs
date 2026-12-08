@@ -110,6 +110,13 @@ public record AlpsGeneticAlgorithm<TCandidate>
         double mutationRate, IProblem problem)
         : IterativeAlgorithmExecutor<AlpsState<TCandidate>>(interceptor)
     {
+        private const ulong CreationForkKey = 0;
+        private const ulong SelectionForkKey = 1;
+        private const ulong CrossoverForkKey = 2;
+        private const ulong MutationForkKey = 3;
+        private const ulong RefinementForkKey = 4;
+        private const ulong EvaluationForkKey = 5;
+
         private readonly WeightedRouter<IMutationExecutor<TCandidate>?> mutationRouter = WeightedRouter.AtRate(mutator, mutationRate);
 
         protected override bool HasCompleted(int yieldedStateCount, AlpsState<TCandidate>? previousState) =>
@@ -120,13 +127,13 @@ public record AlpsGeneticAlgorithm<TCandidate>
 
             if (previousState is null)
             {
-                var initialLayerPopulation = creator.Create(populationSize, random);
+                var initialLayerPopulation = creator.Create(populationSize, random.Fork(CreationForkKey));
                 if (refiner is not null)
                 {
-                    initialLayerPopulation = refiner.Refine(initialLayerPopulation, random);
+                    initialLayerPopulation = refiner.Refine(initialLayerPopulation, random.Fork(RefinementForkKey));
                 }
 
-                var initialPopulation = initialLayerPopulation.ToEvaluated(evaluator.Evaluate(initialLayerPopulation, random));
+                var initialPopulation = initialLayerPopulation.ToEvaluated(evaluator.Evaluate(initialLayerPopulation, random.Fork(EvaluationForkKey)));
                 return new()
                 {
                     Population = [Population.From(initialPopulation)],
@@ -136,7 +143,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
 
             var offspringCount = populationSize;
             var oldPopulation = previousState.Population[0].EvaluatedCandidates.ToArray();
-            var selectedParents = selector.Select(oldPopulation, offspringCount * 2, random);
+            var selectedParents = selector.Select(oldPopulation, offspringCount * 2, random.Fork(SelectionForkKey));
             var parentPairs = new Parents<TCandidate>[offspringCount];
             var offspringAges = new int[offspringCount];
             var nextAge = previousState.Ages[0].DefaultIfEmpty(0).Max() + 1;
@@ -146,15 +153,15 @@ public record AlpsGeneticAlgorithm<TCandidate>
                 offspringAges[i] = nextAge;
             }
 
-            var offspring = crossover.Cross(parentPairs, random);
-            offspring = mutationRouter.Route(offspring, random, (selected, batch) =>
-                selected is null ? batch : selected.Mutate(batch, random));
+            var offspring = crossover.Cross(parentPairs, random.Fork(CrossoverForkKey));
+            offspring = mutationRouter.Route(offspring, random.Fork(MutationForkKey), (selected, batch, batchRandom) =>
+                selected is null ? batch : selected.Mutate(batch, batchRandom));
             if (refiner is not null)
             {
-                offspring = refiner.Refine(offspring, random);
+                offspring = refiner.Refine(offspring, random.Fork(RefinementForkKey));
             }
 
-            var offspringPopulation = offspring.ToEvaluated(evaluator.Evaluate(offspring, random));
+            var offspringPopulation = offspring.ToEvaluated(evaluator.Evaluate(offspring, random.Fork(EvaluationForkKey)));
             var newPopulation = ElitismReplacer.Replace(oldPopulation, offspringPopulation, problem.Objective, offspringCount, elites);
 
             return new()

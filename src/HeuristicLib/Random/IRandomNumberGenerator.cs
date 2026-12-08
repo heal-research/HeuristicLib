@@ -6,6 +6,11 @@ namespace HEAL.HeuristicLib.Random;
 /// <remarks>
 /// The generator offers only the basic draws. Ranged values, other value types, arrays and span fills are extensions
 /// that build on <see cref="NextDouble"/>.
+/// <para>
+/// A call that receives a generator may draw from it and fork it under any key. Code that makes several such calls, for
+/// example an algorithm that calls several operators, therefore forks one generator for each call under a key of its own.
+/// Two calls with the same generator would repeat each other's forks.
+/// </para>
 /// </remarks>
 public interface IRandomNumberGenerator
 {
@@ -18,6 +23,7 @@ public interface IRandomNumberGenerator
     /// <summary>
     /// Creates a deterministic child generator without drawing from or changing the state of this generator. Concurrent calls on the same generator are supported.
     /// </summary>
+    /// <param name="forkKey">Selects the child generator. The same key always gives the same random sequence, however much was drawn from this generator.</param>
     IRandomNumberGenerator Fork(ulong forkKey);
 }
 

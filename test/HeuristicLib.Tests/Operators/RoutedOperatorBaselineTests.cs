@@ -15,21 +15,21 @@ namespace HEAL.HeuristicLib.Tests.Operators;
 
 public sealed class RoutedOperatorBaselineTests
 {
-    // Results, next RNG draw and child-batch order, recaptured with the PCG64-DXSM default engine after the routing
-    // migration preserved them.
+    // Results, next RNG draw and child-batch order. Seed 7 routes every item to the second child, which receives the
+    // call's generator. Seed 42 routes the items to both children, which each receive their own fork.
     [Theory]
-    [InlineData("creation7", "1097,302,644,1003,843,668,779,247,999,944,411,845;next=1041415731;calls=100:0,1,2,3/200:0,1,2,3,4,5,6,7")]
-    [InlineData("crossover7", "1097,303,645,1004,844,669,780,248,1000,952,419,853;next=1041415731;calls=100:1,9,10,11/200:0,2,3,4,5,6,7,8")]
-    [InlineData("mutation7", "1097,303,645,1004,844,669,780,248,1000,952,419,853;next=1041415731;calls=100:1,9,10,11/200:0,2,3,4,5,6,7,8")]
-    [InlineData("refinement7", "1097,303,645,1004,844,669,780,248,1000,952,419,853;next=1041415731;calls=100:1,9,10,11/200:0,2,3,4,5,6,7,8")]
-    [InlineData("selection7", "260,1179,1009,1076,753,562,573,585,241,401,428,413;next=1811066558;calls=200:0,1,2,3,4,5,6,7,8,9,10,11")]
-    [InlineData("replacement7", "260,1179,1009,1076,753,562,573,585,241,401,428,413;next=1811066558;calls=200:0,1,2,3,4,5,6,7,8,9,10,11")]
-    [InlineData("creation42", "912,973,982,834,781,1098,1093,901,441,302,631,454;next=663132714;calls=100:0,1,2,3/200:0,1,2,3,4,5,6,7")]
-    [InlineData("crossover42", "912,973,982,837,782,1099,1094,907,443,309,638,458;next=663132714;calls=100:3,7,9,10/200:0,1,2,4,5,6,8,11")]
-    [InlineData("mutation42", "912,973,982,837,782,1099,1094,907,443,309,638,458;next=663132714;calls=100:3,7,9,10/200:0,1,2,4,5,6,8,11")]
-    [InlineData("refinement42", "912,973,982,837,782,1099,1094,907,443,309,638,458;next=663132714;calls=100:3,7,9,10/200:0,1,2,4,5,6,8,11")]
-    [InlineData("selection42", "1024,454,372,996,675,593,396,457,363,378,578,945;next=1719258407;calls=200:0,1,2,3,4,5,6,7,8,9,10,11")]
-    [InlineData("replacement42", "1024,454,372,996,675,593,396,457,363,378,578,945;next=1719258407;calls=200:0,1,2,3,4,5,6,7,8,9,10,11")]
+    [InlineData("creation7", "643,228,832,299,596,813,725,913,892,778,268,1003;next=342870649;calls=200:0,1,2,3,4,5,6,7,8,9,10,11")]
+    [InlineData("crossover7", "643,228,832,299,596,813,725,913,892,778,268,1003;next=342870649;calls=200:0,1,2,3,4,5,6,7,8,9,10,11")]
+    [InlineData("mutation7", "643,228,832,299,596,813,725,913,892,778,268,1003;next=342870649;calls=200:0,1,2,3,4,5,6,7,8,9,10,11")]
+    [InlineData("refinement7", "643,228,832,299,596,813,725,913,892,778,268,1003;next=342870649;calls=200:0,1,2,3,4,5,6,7,8,9,10,11")]
+    [InlineData("selection7", "1022,828,938,781,1151,748,1035,867,1092,746,1137,654;next=60083163;calls=200:0,1,2,3,4,5,6,7,8,9,10,11")]
+    [InlineData("replacement7", "1022,828,938,781,1151,748,1035,867,1092,746,1137,654;next=60083163;calls=200:0,1,2,3,4,5,6,7,8,9,10,11")]
+    [InlineData("creation42", "788,447,913,671,1051,896,166,280,545,786,623,267;next=2142318003;calls=100:0,1,2/200:0,1,2,3,4,5,6,7,8")]
+    [InlineData("crossover42", "788,448,914,672,1054,898,170,283,548,789,626,270;next=2142318003;calls=100:0,4,6/200:1,2,3,5,7,8,9,10,11")]
+    [InlineData("mutation42", "788,448,914,672,1054,898,170,283,548,789,626,270;next=2142318003;calls=100:0,4,6/200:1,2,3,5,7,8,9,10,11")]
+    [InlineData("refinement42", "788,448,914,672,1054,898,170,283,548,789,626,270;next=2142318003;calls=100:0,4,6/200:1,2,3,5,7,8,9,10,11")]
+    [InlineData("selection42", "629,597,532,213,1041,133,1012,1054,417,490,721,1108;next=495788809;calls=100:0,1,2,3,4,5,6,7,8,9,10,11")]
+    [InlineData("replacement42", "629,597,532,213,1041,133,1012,1054,417,490,721,1108;next=495788809;calls=100:0,1,2,3,4,5,6,7,8,9,10,11")]
     public void RoutedOperations_PreserveSeededBehavior(string scenario, string baseline) =>
         Snapshots[scenario].ShouldBe(baseline);
 

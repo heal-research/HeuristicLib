@@ -43,6 +43,6 @@ public sealed class Refinement : IItemOperation<Refinement>
         : RoutingExecutor<IRefinementExecutor<TCandidate>>(children), IRefinementExecutor<TCandidate>
     {
         public IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
-            Children.Route(candidates, random, (child, batch) => child.Refine(batch, random));
+            Children.Route(candidates, random, (child, batch, batchRandom) => child.Refine(batch, batchRandom));
     }
 }

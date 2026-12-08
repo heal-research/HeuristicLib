@@ -76,8 +76,11 @@ public record RoarNetProblem<TG, TS, TP, TM1, TM2, TM3>(
     public IRoarNetNeighborhood<TG> DestructionNeighbourhood() => new RoarNetNeighborhood<TG, TS, TP, TM2>(DestructionNeighborhood, this, Registry, Rng);
     public IRoarNetNeighborhood<TG> LocalNeighbourhood() => new RoarNetNeighborhood<TG, TS, TP, TM3>(LocalNeighborhood, this, Registry, Rng);
     public IRoarNetSolution<TG> EmptySolution() => new RoarNetSolution<TG>(EmptyCreator.Create(1, Rng)[0], this);
-    public IRoarNetSolution<TG> RandomSolution() => new RoarNetSolution<TG>(RandomCreator.Create(1, Rng)[0], this);
-    public IRoarNetSolution<TG> HeuristicSolution() => new RoarNetSolution<TG>(HeuristicCreator.Create(1, Rng)[0], this);
+    public IRoarNetSolution<TG> RandomSolution() => new RoarNetSolution<TG>(RandomCreator.Create(1, NextStream())[0], this);
+    public IRoarNetSolution<TG> HeuristicSolution() => new RoarNetSolution<TG>(HeuristicCreator.Create(1, NextStream())[0], this);
     public double? LowerBound(TG genotype) => BoundsEvaluator.Evaluate([genotype], Rng)[0][0];
     public double? Objective(TG genotype) => Evaluator.Evaluate([genotype], Rng)[0][0];
+
+    // The requests have no index to fork by, and a creator that only forks its generator would repeat the same solution.
+    private IRandomNumberGenerator NextStream() => Rng.Fork(Rng.NextUInt64());
 }

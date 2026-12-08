@@ -155,10 +155,13 @@ public class AlgorithmAuthoringSpecs
             IEvaluationExecutor<RealVector> evaluator)
             : IterativeAlgorithmExecutor<SingleSolutionState<RealVector>>(interceptor)
         {
+            private const ulong CreationForkKey = 0;
+            private const ulong EvaluationForkKey = 1;
+
             protected override SingleSolutionState<RealVector> ExecuteStep(SingleSolutionState<RealVector>? previousState, IRandomNumberGenerator random)
             {
-                var candidate = creator.Create(1, random)[0];
-                var objectiveVector = evaluator.Evaluate([candidate], random)[0];
+                var candidate = creator.Create(1, random.Fork(CreationForkKey))[0];
+                var objectiveVector = evaluator.Evaluate([candidate], random.Fork(EvaluationForkKey))[0];
 
                 return SingleSolutionState.From(candidate.ToEvaluated(objectiveVector));
             }
@@ -196,16 +199,21 @@ public class AlgorithmAuthoringSpecs
             IEvaluationExecutor<RealVector> evaluator)
             : IterativeAlgorithmExecutor<SingleSolutionState<RealVector>>(interceptor)
         {
+            private const ulong CreationForkKey = 0;
+            private const ulong EvaluationForkKey = 1;
+
             private int steps;
 
             protected override SingleSolutionState<RealVector> ExecuteStep(SingleSolutionState<RealVector>? previousState, IRandomNumberGenerator random)
             {
                 steps++;
 
-                var first = creator.Create(1, random)[0];
-                var second = creator.Create(1, random)[0];
+                // A role that is called twice in a step forks once more, by call.
+                var creationRandom = random.Fork(CreationForkKey);
+                var first = creator.Create(1, creationRandom.Fork(0))[0];
+                var second = creator.Create(1, creationRandom.Fork(1))[0];
                 RealVector candidate = [first[0], second[0], steps];
-                var objectiveVector = evaluator.Evaluate([candidate], random)[0];
+                var objectiveVector = evaluator.Evaluate([candidate], random.Fork(EvaluationForkKey))[0];
 
                 return SingleSolutionState.From(candidate.ToEvaluated(objectiveVector));
             }

@@ -36,7 +36,8 @@ public sealed class BestSoFarInteropScenarios
         evaluated.ShouldBe(24);
         result.QualityCurve.Select(point => (point.Evaluations, point.Value[0])).ShouldBe(expected);
         result.QualityCurve[0].Evaluations.ShouldBe(8);
-        result.QualityCurve[^1].Value.ShouldBe(result.BestMedianWorst[^1].Best.ObjectiveVector);
+        // Without elites the last generation can be worse than an earlier one, so the curve ends at the best of them all.
+        result.QualityCurve[^1].Value[0].ShouldBe(result.BestMedianWorst.Min(generation => generation.Best.ObjectiveVector[0]));
         result.AllPopulations.Count.ShouldBe(3);
     }
 }

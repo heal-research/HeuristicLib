@@ -50,15 +50,15 @@ Both operators break ties by crowding distance and prefer candidates in sparse r
 Nondominated: 100 of 100
 
  material    volume   radius   height    h/r
-    108.5      82.4     2.83     3.28   1.16
-    377.1     559.2     4.74     7.92   1.67
-    741.3    1548.3     6.41    11.98   1.87
-   1017.7    2492.4     7.42    14.41   1.94
-   1393.0    3991.5     8.58    17.25   2.01
-   1697.6    5369.6     9.42    19.27   2.05
-   1914.4    6429.6     9.97    20.59   2.07
-   2216.3    8007.9    10.68    22.36   2.09
-   2451.1    9312.7    11.21    23.58   2.10
+     87.7      61.9     2.39     3.46   1.45
+    500.6     859.3     5.26     9.88   1.88
+    932.9    2187.6     7.07    13.92   1.97
+   1234.8    3331.5     8.09    16.20   2.00
+   1622.7    5018.7     9.25    18.65   2.02
+   1890.8    6311.8     9.94    20.35   2.05
+   2151.7    7661.8    10.59    21.76   2.05
+   2431.2    9202.3    11.24    23.20   2.06
+   2713.6   10850.5    11.85    24.62   2.08
 ```
 
 Every row is a valid answer. The table shows nine of the 100.
@@ -86,7 +86,7 @@ The front is the input to a decision. A requirement from the domain usually pick
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/MultiObjectiveDocumentationSpecs.cs#multi-objective-choice{csharp}
 
 ```
-Cheapest design holding at least 2000: radius 6.96, height 13.30, material 886.3
+Cheapest design holding at least 2000: radius 6.91, height 13.56, material 888.4
 ```
 
 <ScatterChart v-bind="front">
@@ -125,10 +125,10 @@ The reference point must be worse than every relevant design on both objectives.
 For seed `5` it prints:
 
 ```
-Hypervolume within   1000 evaluations: 14328022
-Hypervolume within   5000 evaluations: 14362061
-Hypervolume within  20000 evaluations: 14367036
-Archived nondominated designs: 14516
+Hypervolume within   1000 evaluations: 14881512
+Hypervolume within   5000 evaluations: 14958095
+Hypervolume within  20000 evaluations: 14968051
+Archived nondominated designs: 15687
 ```
 
 The counting substitution is listed last, so it counts each evaluation before the trace reads the clock. A hypervolume that stops growing early is the multiobjective counterpart of a flat best-so-far curve. Compare configurations by their hypervolume at a common evaluation budget, with the same reference point, over several seeds.

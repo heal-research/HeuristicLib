@@ -1,0 +1,135 @@
+using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Operators.Evaluators;
+using HEAL.HeuristicLib.Operators.Interceptors;
+using HEAL.HeuristicLib.Operators.Mutators;
+using HEAL.HeuristicLib.Operators.Refiners;
+using HEAL.HeuristicLib.Operators.Replacers;
+using HEAL.HeuristicLib.Operators.Selectors;
+using HEAL.HeuristicLib.Operators.Terminators;
+using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.Tests.TestSupport.Random;
+
+namespace HEAL.HeuristicLib.Tests.Algorithms;
+
+/// <summary>No two operator calls of a run share a random stream.</summary>
+public sealed class AlgorithmRandomStreamTests
+{
+    private readonly StreamRecorder recorder = new();
+
+    [Fact]
+    public void GeneticAlgorithm_GivesEveryOperatorCallItsOwnStream()
+    {
+        var algorithm = new GeneticAlgorithm<RealVector>
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Selector = recorder.Record(new RandomSelector<RealVector>()),
+            Crossover = recorder.Record(new SinglePointCrossover()),
+            Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
+            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
+            Terminator = recorder.Record(new NeverTerminator<RealVector>()),
+            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, PopulationState<RealVector>>()),
+            PopulationSize = 4,
+            MutationRate = 1,
+            MaximumGenerations = 3
+        };
+
+        Run(algorithm, new TestFunctionProblem(new SphereFunction(3)));
+
+        // Initialization: create, refine, evaluate. Each of the two generations: select, cross, mutate, refine, evaluate.
+        // Each of the three iterations: intercept, terminate.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (2 * 5) + (3 * 2));
+    }
+
+    [Fact]
+    public void Nsga2_GivesEveryOperatorCallItsOwnStream()
+    {
+        var algorithm = new NSGA2<RealVector>
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Selector = recorder.Record(new RandomSelector<RealVector>()),
+            Crossover = recorder.Record(new SinglePointCrossover()),
+            Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
+            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
+            Replacer = recorder.Record(new ParetoCrowdingReplacer<RealVector>(dominateOnEqualities: true)),
+            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, PopulationState<RealVector>>()),
+            PopulationSize = 4,
+            MutationRate = 1,
+            MaximumGenerations = 3
+        };
+
+        Run(algorithm, new MultiObjectiveTestFunctionProblem(new Zdt1(3)));
+
+        // Initialization: create, refine, evaluate. Each of the two generations: select, cross, mutate, refine, evaluate,
+        // replace. Each of the three iterations: intercept.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (2 * 6) + 3);
+    }
+
+    [Fact]
+    public void EvolutionStrategy_GivesEveryOperatorCallItsOwnStream()
+    {
+        var algorithm = new EvolutionStrategy<RealVector>
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Selector = recorder.Record(new RandomSelector<RealVector>()),
+            Crossover = recorder.Record(new SinglePointCrossover()),
+            Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
+            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
+            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, PopulationState<RealVector>>()),
+            PopulationSize = 4,
+            NumberOfChildren = 4,
+            MaximumGenerations = 3
+        };
+
+        Run(algorithm, new TestFunctionProblem(new SphereFunction(3)));
+
+        // Initialization: create, refine, evaluate. Each of the two generations: select, cross, mutate, refine, evaluate.
+        // Each of the three iterations: intercept.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (2 * 5) + 3);
+    }
+
+    [Fact]
+    public void HillClimber_GivesEveryOperatorCallOfEveryBatchItsOwnStream()
+    {
+        var algorithm = new HillClimber<RealVector>
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Mutator = recorder.Record(new NoChangeMutator<RealVector>()),
+            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
+            MaxNeighbors = 6,
+            BatchSize = 2
+        };
+
+        Run(algorithm, new TestFunctionProblem(new SphereFunction(3)));
+
+        // Initialization: create, refine, evaluate. The only step finds no improvement in three batches: mutate, refine,
+        // evaluate.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (3 * 3));
+    }
+
+    [Fact]
+    public void TerminatedBy_GivesTheTerminatorItsOwnStream()
+    {
+        var algorithm = new GeneticAlgorithm<RealVector>
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Crossover = new SinglePointCrossover(),
+            Mutator = new GaussianMutator(1.0, 0.1),
+            PopulationSize = 4,
+            MaximumGenerations = 1
+        };
+
+        Run(algorithm.TerminatedBy(recorder.Record(new NeverTerminator<RealVector>())), new TestFunctionProblem(new SphereFunction(3)));
+
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 2);
+    }
+
+    private static void Run<TState>(IAlgorithm<RealVector, TState> algorithm, TestFunctionProblem problem) where TState : class, ISearchState =>
+        algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+
+    private static void Run<TState>(IAlgorithm<RealVector, TState> algorithm, MultiObjectiveTestFunctionProblem problem) where TState : class, ISearchState =>
+        algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+}

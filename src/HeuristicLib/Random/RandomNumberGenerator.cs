@@ -18,7 +18,9 @@ public class RandomNumberGenerator : IRandomNumberGenerator
     public static IRandomNumberGenerator Create(ulong seed) => Create(seed, RandomProfile.Default);
     public static IRandomNumberGenerator Create(int seed) => Create((ulong)seed, RandomProfile.Default);
 
-    public static IRandomNumberGenerator Create(ulong seed, RandomProfile profile) => new RandomNumberGenerator(seed, profile.KeyCombiner, profile.EngineFactory);
+    // The key combiner hashes the seed, so that the forks of neighboring seeds do not meet.
+    public static IRandomNumberGenerator Create(ulong seed, RandomProfile profile) =>
+        new RandomNumberGenerator(profile.KeyCombiner.Combine(0, seed), profile.KeyCombiner, profile.EngineFactory);
 
     public IRandomNumberGenerator Fork(ulong forkKey)
     {

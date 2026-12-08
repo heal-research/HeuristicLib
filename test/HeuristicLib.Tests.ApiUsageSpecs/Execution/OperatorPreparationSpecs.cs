@@ -129,8 +129,8 @@ public sealed partial class OperatorPreparationSpecs
     {
         public TResult Invoke<TInvocation, TResult>(TInvocation invocation) where TInvocation : struct, IInvocation<TResult>
         {
-            _ = invocation.Proceed();
-            return invocation.Proceed();
+            _ = invocation.Proceed(random: invocation.Random.Fork(0));
+            return invocation.Proceed(random: invocation.Random.Fork(1));
         }
     }
 

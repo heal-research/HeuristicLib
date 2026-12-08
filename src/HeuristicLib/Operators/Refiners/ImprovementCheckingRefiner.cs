@@ -18,8 +18,9 @@ namespace HEAL.HeuristicLib.Operators;
 /// cache hit.
 /// </para>
 /// <para>
-/// A refiner that cannot improve a candidate returns it unchanged, so its objective vector is unchanged too and the
-/// criterion keeps the original. A failed refinement is therefore never turned into a worse candidate.
+/// A refiner that cannot improve a candidate returns it unchanged, so the candidate stays the same whatever the criterion
+/// decides. A failed refinement is therefore never turned into a worse candidate. Both comparison evaluations draw from
+/// their own random stream, so a noisy problem measures the two candidates with independent noise.
 /// </para>
 /// <para>
 /// Wrapping order matters and expresses genuinely different searches. An
@@ -86,17 +87,21 @@ public sealed record ImprovementCheckingRefiner<TCandidate>
     private sealed class Executor(IRefinementExecutor<TCandidate> refiner, IEvaluationExecutor<TCandidate> evaluator, IImprovementCriterion criterion, IProblem problem)
         : RefinementExecutor<TCandidate>
     {
+        private const ulong OriginalEvaluationForkKey = 0;
+        private const ulong RefinementForkKey = 1;
+        private const ulong RefinedEvaluationForkKey = 2;
+
         public override IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
         {
             if (candidates.Count == 0)
                 return candidates;
 
-            var originalObjectiveVectors = evaluator.Evaluate(candidates, random);
-            var refined = refiner.Refine(candidates, random);
+            var originalObjectiveVectors = evaluator.Evaluate(candidates, random.Fork(OriginalEvaluationForkKey));
+            var refined = refiner.Refine(candidates, random.Fork(RefinementForkKey));
             if (refined.Count != candidates.Count)
                 throw new InvalidOperationException($"The refiner returned {refined.Count} candidates for {candidates.Count} candidates. A refiner must return exactly one candidate for each candidate it receives.");
 
-            var refinedObjectiveVectors = evaluator.Evaluate(refined, random);
+            var refinedObjectiveVectors = evaluator.Evaluate(refined, random.Fork(RefinedEvaluationForkKey));
 
             var accepted = new TCandidate[candidates.Count];
             for (var index = 0; index < accepted.Length; index++)

@@ -10,6 +10,7 @@ using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
+using HEAL.HeuristicLib.Tests.TestSupport.Random;
 using MetaCandidate = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>;
 using MetaSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVectorSearchSpace>;
 
@@ -265,6 +266,44 @@ public sealed class DynamicRacingResolutionTests
 
         incumbentStarts.ShouldBe(3);
         sources[2].ShouldBeSameAs(incumbent);
+    }
+
+    // A contender restarts after every move here, so each race evaluates in two runs of each of its three contenders.
+    [Fact]
+    public async Task ChallengersContendersAndRestarts_HaveSeparateRandomStreams()
+    {
+        using var problem = new EpochProblem(epochLength: 10_000);
+        var recorder = new StreamRecorder();
+        var moves = 0;
+        var contender = new LifetimeProbeAlgorithm
+        {
+            Steps = 1,
+            Evaluator = recorder.Record(new ProblemEvaluator<int>()),
+            BeforeMove = () =>
+            {
+                if (++moves % 6 == 0)
+                    problem.UpdateOnce();
+            },
+            Started = static () => { },
+            Disposed = static () => { }
+        };
+        var racing = new DynamicRacingAlgorithm<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>, LifetimeProbeAlgorithm>(
+            new MetaSpace(new BoundedRealVectorSearchSpace(1, 0, 1), new IntegerVectorSearchSpace(1, [0], [1])),
+            recorder.Record(new MetaCreator()), recorder.Record(new MetaMutator()), new BestPopulationStateMerger<int>(),
+            _ => contender, algorithm => algorithm.Evaluator)
+        {
+            NoRacers = 3,
+            BurnInEpochs = 0,
+            EarlyTerminationStrength = 0,
+            HallOfFameStrength = 0
+        };
+        await using var stream = Run(ResolutionScope.Create(), racing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+
+        (await stream.MoveNextAsync()).ShouldBeTrue();
+        (await stream.MoveNextAsync()).ShouldBeTrue();
+
+        // One creation, and in each of the two races two challengers and six evaluations.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 1 + (2 * (2 + 6)));
     }
 
     // Under an update policy that waits for iterations, only contenders that end their iterations on the problem let the

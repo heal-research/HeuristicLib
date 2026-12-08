@@ -118,12 +118,16 @@ public sealed class TravelingThiefDecompositionSpecs
 
         private sealed class Executor(TourProblem tourProblem, PackingProblem packingProblem, IAlgorithmExecutor<SingleSolutionState<Permutation>> tours, IAlgorithmExecutor<SingleSolutionState<BoolVector>> packings) : AlgorithmExecutor<ThiefState>
         {
+            private const ulong TourForkKey = 0;
+            private const ulong PackingForkKey = 1;
+
             public override async IAsyncEnumerable<ThiefState> RunStreamingAsync(IRandomNumberGenerator random, ThiefState? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
             {
                 for (var turn = 0; turn < 3; turn++)
                 {
-                    packingProblem.Tour = tours.RunToCompletion(random, ct: ct).EvaluatedCandidate.Candidate;
-                    tourProblem.Packing = packings.RunToCompletion(random, ct: ct).EvaluatedCandidate.Candidate;
+                    var turnRandom = random.Fork(turn);
+                    packingProblem.Tour = tours.RunToCompletion(turnRandom.Fork(TourForkKey), ct: ct).EvaluatedCandidate.Candidate;
+                    tourProblem.Packing = packings.RunToCompletion(turnRandom.Fork(PackingForkKey), ct: ct).EvaluatedCandidate.Candidate;
                     yield return new ThiefState(packingProblem.Tour, tourProblem.Packing);
                 }
                 await Task.CompletedTask;

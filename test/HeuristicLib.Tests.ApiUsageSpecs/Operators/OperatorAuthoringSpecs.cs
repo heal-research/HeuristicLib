@@ -1478,8 +1478,8 @@ public class OperatorAuthoringSpecs
         {
             public override IReadOnlyList<RealVector> Mutate(IReadOnlyList<RealVector> parents, IRandomNumberGenerator random)
             {
-                var first = childMutator.Mutate(parents, random);
-                return childMutator.Mutate(first, random);
+                var first = childMutator.Mutate(parents, random.Fork(0));
+                return childMutator.Mutate(first, random.Fork(1));
             }
         }
     }
@@ -1560,8 +1560,8 @@ public class OperatorAuthoringSpecs
         {
             public override IReadOnlyList<RealVector> Refine(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random)
             {
-                var first = childRefiner.Refine(candidates, random);
-                return childRefiner.Refine(first, random);
+                var first = childRefiner.Refine(candidates, random.Fork(0));
+                return childRefiner.Refine(first, random.Fork(1));
             }
         }
     }

@@ -15,6 +15,6 @@ export default {
     yTicks: [1e-8, 1e-6, 1e-4, 1e-2, 1, 100],
     yDomain: [1e-8, 1000] as [number, number],
     yScale: "log" as const,
-    note: { x: 10, series: "best", dx: 120, dy: -2, lines: ["global basin reached", "by generation 10"] },
+    note: { x: 15, series: "best", dx: 120, dy: -2, lines: ["global basin reached", "by generation 15"] },
     tableEvery: 25,
 };

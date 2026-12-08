@@ -143,7 +143,7 @@ public sealed partial class OperatorPreparationSpecs
             public override async IAsyncEnumerable<SingleSolutionState<RealVector>> RunStreamingAsync(IRandomNumberGenerator random, SingleSolutionState<RealVector>? initialState = null, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
             {
                 for (var i = 0; i < 3; i++)
-                    yield return SingleSolutionState.From(candidate, evaluator.Evaluate([candidate], random)[0]);
+                    yield return SingleSolutionState.From(candidate, evaluator.Evaluate([candidate], random.Fork(i))[0]);
                 await Task.CompletedTask;
             }
         }

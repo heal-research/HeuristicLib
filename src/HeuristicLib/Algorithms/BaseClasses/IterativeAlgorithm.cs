@@ -71,6 +71,15 @@ public abstract class IterativeAlgorithmExecutor<TSearchState>(IInterceptionExec
     : AlgorithmExecutor<TSearchState>
     where TSearchState : class, ISearchState
 {
+    private const ulong StepForkKey = 0;
+    private const ulong InterceptionForkKey = 1;
+    private const ulong TerminationForkKey = 2;
+
+    /// <summary>Produces the next state of the run.</summary>
+    /// <remarks>
+    /// <paramref name="random"/> belongs to this step alone. A step that calls several operators forks it for each call
+    /// under a key of its own, because operators that receive the same generator repeat each other's draws.
+    /// </remarks>
     protected abstract TSearchState ExecuteStep(TSearchState? previousState, IRandomNumberGenerator random);
 
     protected virtual bool TryExecuteStep(TSearchState? previousState, IRandomNumberGenerator random, [NotNullWhen(true)] out TSearchState? nextState)
@@ -82,7 +91,7 @@ public abstract class IterativeAlgorithmExecutor<TSearchState>(IInterceptionExec
     protected virtual bool HasCompleted(int yieldedStateCount, TSearchState? previousState) => false;
 
     /// <summary>Decides whether the run stops after yielding the state just produced.</summary>
-    /// <remarks><paramref name="random"/> is the iteration's generator, which the step and the interceptor also received.</remarks>
+    /// <remarks><paramref name="random"/> belongs to this decision alone, separate from the generators of the step and the interceptor.</remarks>
     protected virtual bool IsTerminalState(TSearchState state, int yieldedStateCount, TSearchState? previousState, IRandomNumberGenerator random) => false;
 
     public sealed override async IAsyncEnumerable<TSearchState> RunStreamingAsync(IRandomNumberGenerator random, TSearchState? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
@@ -98,17 +107,17 @@ public abstract class IterativeAlgorithmExecutor<TSearchState>(IInterceptionExec
 
             ct.ThrowIfCancellationRequested();
             var iterationRandom = random.Fork(yieldedStateCount);
-            if (!TryExecuteStep(previousState, iterationRandom, out var newState))
+            if (!TryExecuteStep(previousState, iterationRandom.Fork(StepForkKey), out var newState))
             {
                 yield break;
             }
 
             if (interceptor is not null)
             {
-                newState = interceptor.Transform(newState, previousState, iterationRandom);
+                newState = interceptor.Transform(newState, previousState, iterationRandom.Fork(InterceptionForkKey));
             }
 
-            var isTerminalState = IsTerminalState(newState, yieldedStateCount + 1, previousState, iterationRandom);
+            var isTerminalState = IsTerminalState(newState, yieldedStateCount + 1, previousState, iterationRandom.Fork(TerminationForkKey));
             yield return newState;
 
             if (isTerminalState)

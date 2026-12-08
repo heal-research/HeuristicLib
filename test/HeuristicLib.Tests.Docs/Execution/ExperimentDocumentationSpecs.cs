@@ -56,10 +56,10 @@ public class ExperimentDocumentationSpecs
         qualities[0].ShouldBeLessThan(qualities[^1]);
 
         // The page quotes this output.
-        Math.Round(qualities[0], 4).ShouldBe(0.0001);
-        Math.Round(median, 4).ShouldBe(0.0018);
-        Math.Round(qualities[^1], 4).ShouldBe(1.9918);
-        qualities.Count(quality => quality < 0.01).ShouldBe(15);
+        Math.Round(qualities[0], 4).ShouldBe(0.0);
+        Math.Round(median, 4).ShouldBe(0.0038);
+        Math.Round(qualities[^1], 4).ShouldBe(1.9908);
+        qualities.Count(quality => quality < 0.01).ShouldBe(12);
     }
 
     [Fact]
@@ -107,11 +107,11 @@ public class ExperimentDocumentationSpecs
         // The page quotes this output as (median, best) per population size and mutation rate.
         var quoted = new Dictionary<(int, double), (double Median, double Best)>
         {
-            [(50, 0.1)] = (2.0032, 1.0088),
-            [(50, 0.3)] = (0.9965, 0.9950),
-            [(100, 0.1)] = (0.9955, 0.0019),
-            [(100, 0.3)] = (0.0002, 0.0000),
-            [(200, 0.1)] = (0.0001, 0.0000),
+            [(50, 0.1)] = (0.9974, 0.0018),
+            [(50, 0.3)] = (0.9950, 0.0023),
+            [(100, 0.1)] = (0.9960, 0.0120),
+            [(100, 0.3)] = (0.9950, 0.0000),
+            [(200, 0.1)] = (0.0009, 0.0000),
             [(200, 0.3)] = (0.0000, 0.0000)
         };
         foreach (var group in bySettings)
@@ -211,10 +211,10 @@ public class ExperimentDocumentationSpecs
         #endregion experiment-tunable-check
 
         // The page quotes this output.
-        Math.Round(tuned.MutationRate, 2).ShouldBe(0.51);
-        Math.Round(strength, 2).ShouldBe(0.46);
+        Math.Round(tuned.MutationRate, 2).ShouldBe(0.75);
+        Math.Round(strength, 2).ShouldBe(0.01);
         tuned.Elites.ShouldBe(5);
-        Math.Round(before, 4).ShouldBe(0.0018);
+        Math.Round(before, 4).ShouldBe(0.0038);
         Math.Round(after, 4).ShouldBe(0.0);
 
         #region experiment-tunable-operator

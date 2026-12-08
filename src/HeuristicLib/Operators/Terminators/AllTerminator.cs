@@ -27,7 +27,7 @@ public sealed record AllTerminator<TCandidate>
         where TSearchState : class, ISearchState
     {
         public override bool IsTerminalState(TSearchState state, IRandomNumberGenerator random) =>
-            childTerminators.All(terminator => terminator.IsTerminalState(state, random));
+            childTerminators.Index().All(child => child.Item.IsTerminalState(state, random.Fork(child.Index)));
     }
 }
 

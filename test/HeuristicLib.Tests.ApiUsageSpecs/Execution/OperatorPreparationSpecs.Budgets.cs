@@ -79,12 +79,16 @@ public sealed partial class OperatorPreparationSpecs
             IMutationExecutor<RealVector> mutator)
             : AlgorithmExecutor<SingleSolutionState<RealVector>>
         {
+            private const ulong ReadForkKey = 0;
+            private const ulong MutationForkKey = 1;
+
             public override async IAsyncEnumerable<SingleSolutionState<RealVector>> RunStreamingAsync(IRandomNumberGenerator random, SingleSolutionState<RealVector>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
             {
                 for (var i = 0; i < 4; i++)
                 {
-                    var value = reader.Read(random);
-                    var candidate = mutator.Mutate([new RealVector(value)], random)[0];
+                    var iterationRandom = random.Fork(i);
+                    var value = reader.Read(iterationRandom.Fork(ReadForkKey));
+                    var candidate = mutator.Mutate([new RealVector(value)], iterationRandom.Fork(MutationForkKey))[0];
                     yield return SingleSolutionState.From(candidate, new ObjectiveVector(0));
                 }
                 await Task.CompletedTask;

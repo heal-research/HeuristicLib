@@ -43,6 +43,6 @@ public sealed class Creation : IItemOperation<Creation>
         : RoutingExecutor<ICreationExecutor<TCandidate>>(children), ICreationExecutor<TCandidate>
     {
         public IReadOnlyList<TCandidate> Create(int count, IRandomNumberGenerator random) =>
-            Children.Route(count, random, (child, items) => child.Create(items.Count, random));
+            Children.Route(count, random, (child, items, batchRandom) => child.Create(items.Count, batchRandom));
     }
 }

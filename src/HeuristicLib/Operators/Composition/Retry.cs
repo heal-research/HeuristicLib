@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Operators;
 
@@ -10,7 +11,8 @@ public sealed class RetryableOperationException : Exception
 }
 
 /// <summary>Repeats a child operation when it throws RetryableOperationException, up to MaximumAttempts times.</summary>
-/// <remarks>MaximumAttempts includes the first call. Attempts reuse the same arguments, child and RNG without rollback.
+/// <remarks>MaximumAttempts includes the first call. Attempts reuse the same arguments and child without rollback, and each attempt
+/// receives its own fork of the RNG, so a retry does not repeat the draws of the attempt that failed.
 /// Successful calls return immediately. Other failures, including cancellation and aggregate exceptions, propagate without retry.</remarks>
 public sealed record Retry<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
@@ -50,11 +52,11 @@ file readonly struct RetryWrapper(int maximumAttempts) : IInvocationWrapper
         {
             try
             {
-                return invocation.Proceed();
+                return invocation.Proceed(random: invocation.Random.Fork(attempt));
             }
             catch (RetryableOperationException) when (attempt < maximumAttempts)
             {
-                // Retry with the same arguments.
+                // Retry with the same arguments and the random stream of the next attempt.
             }
         }
     }

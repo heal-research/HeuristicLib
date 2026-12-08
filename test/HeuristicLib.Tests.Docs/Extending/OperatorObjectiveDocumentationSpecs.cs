@@ -97,15 +97,19 @@ public sealed record WorstOfSampleAlgorithm
         int sampleSize)
         : IterativeAlgorithmExecutor<SingleSolutionState<RealVector>>(interceptor)
     {
+        private const ulong CreationForkKey = 0;
+        private const ulong EvaluationForkKey = 1;
+        private const ulong SelectionForkKey = 2;
+
         protected override SingleSolutionState<RealVector> ExecuteStep(
             SingleSolutionState<RealVector>? previousState,
             IRandomNumberGenerator random)
         {
-            var candidates = creator.Create(sampleSize, random);
-            var objectives = evaluator.Evaluate(candidates, random);
+            var candidates = creator.Create(sampleSize, random.Fork(CreationForkKey));
+            var objectives = evaluator.Evaluate(candidates, random.Fork(EvaluationForkKey));
             var sample = candidates.Zip(objectives, (candidate, objective) => EvaluatedCandidate.From(candidate, objective)).ToArray();
 
-            return SingleSolutionState.From(selector.Select(sample, 1, random)[0]);
+            return SingleSolutionState.From(selector.Select(sample, 1, random.Fork(SelectionForkKey))[0]);
         }
     }
 }

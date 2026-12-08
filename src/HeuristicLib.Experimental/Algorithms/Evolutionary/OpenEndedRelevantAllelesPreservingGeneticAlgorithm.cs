@@ -99,6 +99,13 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
         double strictness, IProblem problem)
         : IterativeAlgorithmExecutor<PopulationState<TCandidate>>(interceptor)
     {
+        private const ulong CreationForkKey = 0;
+        private const ulong SelectionForkKey = 1;
+        private const ulong CrossoverForkKey = 2;
+        private const ulong MutationForkKey = 3;
+        private const ulong RefinementForkKey = 4;
+        private const ulong EvaluationForkKey = 5;
+
         protected override bool HasCompleted(int yieldedStateCount, PopulationState<TCandidate>? previousState) =>
             maximumGenerations is not null && yieldedStateCount >= maximumGenerations.Value;
 
@@ -106,13 +113,13 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
         {
             if (previousState is null)
             {
-                var initialSolutions = creator.Create(populationSize, random);
+                var initialSolutions = creator.Create(populationSize, random.Fork(CreationForkKey));
                 if (refiner is not null)
                 {
-                    initialSolutions = refiner.Refine(initialSolutions, random);
+                    initialSolutions = refiner.Refine(initialSolutions, random.Fork(RefinementForkKey));
                 }
 
-                var initialPopulation = initialSolutions.ToEvaluated(evaluator.Evaluate(initialSolutions, random));
+                var initialPopulation = initialSolutions.ToEvaluated(evaluator.Evaluate(initialSolutions, random.Fork(EvaluationForkKey)));
                 return Population.From(initialPopulation).ToPopulationState();
             }
 
@@ -121,25 +128,25 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
 
             if (oldPopulation.Count <= 0)
             {
-                var initialCandidates = creator.Create(populationSize, random);
+                var initialCandidates = creator.Create(populationSize, random.Fork(CreationForkKey));
                 if (refiner is not null)
                 {
-                    initialCandidates = refiner.Refine(initialCandidates, random);
+                    initialCandidates = refiner.Refine(initialCandidates, random.Fork(RefinementForkKey));
                 }
 
-                newPop = initialCandidates.ToEvaluated(evaluator.Evaluate(initialCandidates, random));
+                newPop = initialCandidates.ToEvaluated(evaluator.Evaluate(initialCandidates, random.Fork(EvaluationForkKey)));
             }
             else
             {
-                var selected = selector.Select(oldPopulation, maxEffort * 2, random);
-                var population = crossover.Cross(selected.ToParents(), random);
-                population = mutator.Mutate(population, random);
+                var selected = selector.Select(oldPopulation, maxEffort * 2, random.Fork(SelectionForkKey));
+                var population = crossover.Cross(selected.ToParents(), random.Fork(CrossoverForkKey));
+                population = mutator.Mutate(population, random.Fork(MutationForkKey));
                 if (refiner is not null)
                 {
-                    population = refiner.Refine(population, random);
+                    population = refiner.Refine(population, random.Fork(RefinementForkKey));
                 }
 
-                newPop = population.ToEvaluated(evaluator.Evaluate(population, random)).Zip(selected.ToEvaluatedCandidatesPairs())
+                newPop = population.ToEvaluated(evaluator.Evaluate(population, random.Fork(EvaluationForkKey))).Zip(selected.ToEvaluatedCandidatesPairs())
                     .Where(pair => pair.Item1.ObjectiveVector.Dominates(Combine(pair.Item2, problem.Objective, strictness), problem.Objective))
                     .Select(pair => pair.Item1).ToArray();
             }

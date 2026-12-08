@@ -173,6 +173,10 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         TProblem problem)
         : IterativeAlgorithmExecutor<TSearchState>(interceptor)
     {
+        private const ulong CreationForkKey = 0;
+        private const ulong ChallengerForkKey = 1;
+        private const ulong ContenderForkKey = 2;
+
         private readonly Dictionary<string, HallOfFameEntry> hallOfFame = [];
         private MetaOptimizationGenotype? incumbent;
         private TAlgorithm? incumbentAlgorithm;
@@ -181,7 +185,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
         protected override TSearchState ExecuteStep(TSearchState? previousState, IRandomNumberGenerator random)
         {
-            incumbent ??= creator.Create(1, random)[0];
+            incumbent ??= creator.Create(1, random.Fork(CreationForkKey))[0];
             if (completedEpochs < burnInEpochs)
                 return ExecuteBurnInStep(previousState, random);
 
@@ -190,18 +194,18 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             TSearchState? nextState = null;
             try
             {
-                entries.Add(CreateEntry(incumbent, incumbentAlgorithm, previousState, random));
+                entries.Add(CreateEntry(incumbent, incumbentAlgorithm, previousState, random.Fork(ContenderForkKey).Fork(0)));
                 for (var i = 1; i < noRacers; i++)
                 {
-                    var challenger = CreateChallenger(incumbent, random);
-                    entries.Add(CreateEntry(challenger, entries[0].Algorithm, previousState, random));
+                    var challenger = CreateChallenger(incumbent, random.Fork(ChallengerForkKey).Fork(i));
+                    entries.Add(CreateEntry(challenger, entries[0].Algorithm, previousState, random.Fork(ContenderForkKey).Fork(i)));
                 }
 
                 var epoch = problem.CurrentEpoch;
                 while (problem.CurrentEpoch == epoch)
                 {
                     var lowest = entries.MinBy(x => x.UsedCount);
-                    _ = lowest!.MakeMove(problem, random, CancellationToken.None);
+                    _ = lowest!.MakeMove(problem, CancellationToken.None);
                     if (CanTerminateRace(entries))
                         break;
                 }
@@ -245,10 +249,10 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
         private TSearchState ExecuteBurnInStep(TSearchState? previousState, IRandomNumberGenerator random)
         {
-            using var entry = CreateEntry(incumbent!, incumbentAlgorithm, previousState, random);
+            using var entry = CreateEntry(incumbent!, incumbentAlgorithm, previousState, random.Fork(ContenderForkKey).Fork(0));
             var epoch = problem.CurrentEpoch;
             while (problem.CurrentEpoch == epoch)
-                _ = entry.MakeMove(problem, random, CancellationToken.None);
+                _ = entry.MakeMove(problem, CancellationToken.None);
 
             incumbentAlgorithm = entry.Algorithm;
             completedEpochs++;
@@ -391,6 +395,8 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         // updates itself changes nothing, because a second wrapper finds no update pending. The graph is built once, so a
         // restart resolves the same graph and the tracker spans restarts; it is never persisted or handed out.
         private readonly IAlgorithm<TCandidate, TSearchState> tracked;
+        private readonly IRandomNumberGenerator random;
+        private int startedRuns;
         private IEnumerator<TSearchState>? running;
 
         public Entry(TAlgorithm algorithm, IOperator<Evaluation, TCandidate> evaluator, MetaOptimizationGenotype candidate, TProblem problem, IRandomNumberGenerator random,
@@ -403,7 +409,8 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
                 .Substitute(evaluator.Invocations.Observing(performanceObserver.AfterEvaluation));
             Candidate = candidate;
             LastState = initialState;
-            running = CreateEnumerator(problem, random, initialState, ct);
+            this.random = random;
+            running = CreateEnumerator(problem, initialState, ct);
         }
 
         public MetaOptimizationGenotype Candidate { get; }
@@ -419,13 +426,13 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
         public double PredictObjectiveValue(double x) => performanceObserver.PredictObjectiveValue(x);
 
-        public TSearchState MakeMove(TProblem problem, IRandomNumberGenerator random, CancellationToken ct)
+        public TSearchState MakeMove(TProblem problem, CancellationToken ct)
         {
             var current = running ?? throw new InvalidOperationException("Contender execution has been disposed.");
             if (!current.MoveNext())
             {
                 Dispose();
-                current = running = CreateEnumerator(problem, random, LastState, ct);
+                current = running = CreateEnumerator(problem, LastState, ct);
                 if (!current.MoveNext())
                     throw new InvalidOperationException("Algorithm cannot start or resume execution");
             }
@@ -441,11 +448,12 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             current?.Dispose();
         }
 
-        // Each restart builds fresh executors in a child scope of its own, from the graph this entry built once.
-        private IEnumerator<TSearchState> CreateEnumerator(TProblem problem, IRandomNumberGenerator random, TSearchState? initialState, CancellationToken ct)
+        // Each restart builds fresh executors in a child scope of its own, from the graph this entry built once, and forks
+        // its own generator, so it does not replay the draws of the run before it.
+        private IEnumerator<TSearchState> CreateEnumerator(TProblem problem, TSearchState? initialState, CancellationToken ct)
         {
             var executor = ParentRegistry.CreateChildScope().Resolve<TCandidate, TSearchSpace, TProblem, TSearchState>(tracked, problem);
-            return executor.RunStreaming(random, initialState, ct).GetEnumerator();
+            return executor.RunStreaming(random.Fork(startedRuns++), initialState, ct).GetEnumerator();
         }
     }
 

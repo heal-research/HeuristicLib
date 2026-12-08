@@ -280,7 +280,7 @@ public sealed class IterativeAlgorithmResolutionTests
         public IRandomNumberGenerator Fork(ulong forkKey)
         {
             ForkKeys.Add(forkKey);
-            return this;
+            return new RecordingRandom();
         }
     }
 }

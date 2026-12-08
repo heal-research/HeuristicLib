@@ -32,7 +32,7 @@ Run it with `dotnet run`. One run printed:
 
 ```
 Training MSE: 0.000000
-Model: (((1.6537710650335145 * 0.78516096208490371) - x) - ((x - -0.00043529128860433268) * (1.8463072334280972 * -1.8956758315361473)))
+Model: (x + ((x - -1.3000000000000032) + (-0.76737559687413781 * (-0.6515714104497573 * x))))
 
     x        y  prediction
 -5.00  -11.200     -11.200
@@ -46,14 +46,14 @@ The predictions reproduce the targets, and the mean squared error is zero to six
 
 Your tree can differ from this one. The library computes with the widest vector instructions your processor offers, so fitted constants can differ in their last digits between processors, and the search then takes another path. Every tree it returns here still computes `2.5x + 1.3`.
 
-The printed tree does not look like `2.5x + 1.3`, because nothing simplifies it algebraically. This one subtracts `x` once and then subtracts `x` times `1.846 * -1.896`, which is `-3.5`, so its slope is `-1 + 3.5 = 2.5`. Its constant `1.654 * 0.785` is `1.2985`, and `3.5` times the offset `0.000435` adds the remaining `0.0015` to reach `1.3`. Genetic programming finds numerically correct models in structurally redundant forms, and the redundancy is normal rather than a defect.
+The printed tree does not look like `2.5x + 1.3`, because nothing simplifies it algebraically. This one adds `x` twice and then adds `x` times `-0.767 * -0.652`, which is `0.5`, so its slope is `2 + 0.5 = 2.5`. Its intercept comes from subtracting `-1.3`. Genetic programming finds numerically correct models in structurally redundant forms, and the redundancy is normal rather than a defect.
 
-`Compile(optimize: true)` folds constant subtrees such as `1.846 * -1.896` into one constant. It does not reorder the tree, so here the slope and the intercept stay split:
+`Compile(optimize: true)` folds a subtree that holds only constants into one constant. It does not reorder the tree. Here each factor of the slope multiplies a term with `x`, so there is nothing to fold and the slope stays split:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/SymbolicRegressionExampleDocumentationSpecs.cs#symbolic-regression-compiled{csharp}
 
 ```
-((1.29847648048989 - x) - ((x - -0.0004352912886043327) * -3.5000000000000115))
+(x + ((x - -1.3000000000000032) + (-0.7673755968741378 * (-0.6515714104497573 * x))))
 ```
 
 The result is a `CompiledExpression`. It prints as infix and evaluates on new rows. The C#, Python and LaTeX formatters take the `ExpressionTree` that `best.Candidate` holds. The library has no algebraic simplifier.

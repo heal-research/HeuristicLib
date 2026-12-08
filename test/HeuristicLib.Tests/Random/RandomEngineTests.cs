@@ -87,7 +87,7 @@ public sealed class RandomEngineTests
     public void Default_UsesThePcg64DxsmEngine()
     {
         var random = RandomNumberGenerator.Create(7);
-        var engine = new Pcg64DxsmEngine(7);
+        var engine = new Pcg64DxsmEngine(new SplitMix64KeyCombiner().Combine(0, 7));
 
         Draws(random, 4).ShouldBe(Enumerable.Range(0, 4).Select(_ => engine.NextUInt64()));
     }

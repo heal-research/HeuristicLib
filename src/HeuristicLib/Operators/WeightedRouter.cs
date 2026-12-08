@@ -11,8 +11,10 @@ namespace HEAL.HeuristicLib.Operators;
 /// handling any batch, then handles the batches in choice order and skips choices that received no items. When every
 /// item goes to the same choice, that choice receives all items, as the original inputs where there are any. Each batch
 /// must produce exactly one result per item, in batch order; a mismatch throws <see cref="InvalidOperationException"/>.
-/// The supplied random source is used for routing and is not forked. An item operation's routed executor, a
-/// <see cref="RoutingExecutor{TExecutor}"/>, routes the items of each call through it.
+/// The supplied random source draws the assignments. When the items go to several choices, each batch is handled with its
+/// own fork of that source, keyed by the index of its choice, so the choices do not repeat each other's draws. A choice
+/// that receives all items is the only call and receives the supplied source itself. An item operation's routed executor,
+/// a <see cref="RoutingExecutor{TExecutor}"/>, routes the items of each call through it.
 /// </remarks>
 public sealed class WeightedRouter<TChoice>
 {
@@ -31,13 +33,14 @@ public sealed class WeightedRouter<TChoice>
     }
 
     /// <summary>Routes each input to a choice and returns the results in input order.</summary>
-    public IReadOnlyList<TOutput> Route<TInput, TOutput>(IReadOnlyList<TInput> inputs, IRandomNumberGenerator random, Func<TChoice, IReadOnlyList<TInput>, IReadOnlyList<TOutput>> handle)
+    /// <remarks>The handler receives a choice, the inputs of its batch and the random source of that batch.</remarks>
+    public IReadOnlyList<TOutput> Route<TInput, TOutput>(IReadOnlyList<TInput> inputs, IRandomNumberGenerator random, Func<TChoice, IReadOnlyList<TInput>, IRandomNumberGenerator, IReadOnlyList<TOutput>> handle)
     {
         var assignments = Assign(inputs.Count, random);
         if (inputs.Count == 0)
             return [];
         if (IsSingleChoice(assignments))
-            return CheckCount(handle(choices[assignments[0]], inputs), inputs.Count);
+            return CheckCount(handle(choices[assignments[0]], inputs, random), inputs.Count);
 
         var positions = GroupByChoice(assignments, out var batchStarts);
         var groupedInputs = new TInput[inputs.Count];
@@ -50,15 +53,15 @@ public sealed class WeightedRouter<TChoice>
             var start = batchStarts[choice];
             var length = batchStarts[choice + 1] - start;
             if (length > 0)
-                Scatter(handle(choices[choice], new ArraySegment<TInput>(groupedInputs, start, length)), positions, start, length, results);
+                Scatter(handle(choices[choice], new ArraySegment<TInput>(groupedInputs, start, length), random.Fork(choice)), positions, start, length, results);
         }
 
         return results;
     }
 
     /// <summary>Routes each of <paramref name="count"/> items to a choice and returns the results in item order.</summary>
-    /// <remarks>The handler receives a choice and the positions of its items, in ascending order.</remarks>
-    public IReadOnlyList<TOutput> Route<TOutput>(int count, IRandomNumberGenerator random, Func<TChoice, IReadOnlyList<int>, IReadOnlyList<TOutput>> handle)
+    /// <remarks>The handler receives a choice, the positions of its items in ascending order and the random source of that batch.</remarks>
+    public IReadOnlyList<TOutput> Route<TOutput>(int count, IRandomNumberGenerator random, Func<TChoice, IReadOnlyList<int>, IRandomNumberGenerator, IReadOnlyList<TOutput>> handle)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
         var assignments = Assign(count, random);
@@ -67,7 +70,7 @@ public sealed class WeightedRouter<TChoice>
 
         var positions = GroupByChoice(assignments, out var batchStarts);
         if (IsSingleChoice(assignments))
-            return CheckCount(handle(choices[assignments[0]], positions), count);
+            return CheckCount(handle(choices[assignments[0]], positions, random), count);
 
         var results = new TOutput[count];
         for (var choice = 0; choice < choices.Length; choice++)
@@ -75,7 +78,7 @@ public sealed class WeightedRouter<TChoice>
             var start = batchStarts[choice];
             var length = batchStarts[choice + 1] - start;
             if (length > 0)
-                Scatter(handle(choices[choice], new ArraySegment<int>(positions, start, length)), positions, start, length, results);
+                Scatter(handle(choices[choice], new ArraySegment<int>(positions, start, length), random.Fork(choice)), positions, start, length, results);
         }
 
         return results;

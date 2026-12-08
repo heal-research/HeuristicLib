@@ -91,7 +91,7 @@ Machine hours of the plan. Tables take most of both machines. Assembly is full, 
 
 The plan drops stools and chairs entirely. Both consume assembly time that a table or a shelf turns into more profit, and assembly is the binding constraint at 140 of 140 hours while cutting still has 18 hours spare. Identifying the bottleneck is usually more valuable to the person who asked than the profit number itself.
 
-This instance is small enough to check by exhaustive search, and `1270` is the true optimum. Seeds 0 to 9 reach it only twice. Five of the other runs stop at `1258`, a local optimum that builds one table less and one stool and one chair more, and the remaining three at `1246`, `1244` and `1240`. That ratio is worth knowing before you trust a single run, and it is why the [experiments API](/guide/execution/experiments) exists.
+This instance is small enough to check by exhaustive search, and `1270` is the true optimum. Seeds 0 to 9 reach it only twice. Six of the other runs stop at `1258`, a local optimum that builds one table less and one stool and one chair more, and the remaining two at `1246` and `1244`. That ratio is worth knowing before you trust a single run, and it is why the [experiments API](/guide/execution/experiments) exists.
 
 ## Adapting this
 

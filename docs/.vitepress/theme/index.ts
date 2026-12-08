@@ -19,8 +19,10 @@ import InvariantCheck from "./figures/InvariantCheck.vue";
 import LayerStack from "./figures/LayerStack.vue";
 import LineChart from "./figures/LineChart.vue";
 import ModelDiagram from "./figures/ModelDiagram.vue";
+import OperatorStreams from "./figures/OperatorStreams.vue";
 import RunLifecycle from "./figures/RunLifecycle.vue";
 import ScatterChart from "./figures/ScatterChart.vue";
+import StreamIsolation from "./figures/StreamIsolation.vue";
 import TourPanels from "./figures/TourPanels.vue";
 import WrapperOrder from "./figures/WrapperOrder.vue";
 import VersionBadge from "./VersionBadge.vue";
@@ -52,8 +54,10 @@ export default {
         app.component("LayerStack", LayerStack);
         app.component("LineChart", LineChart);
         app.component("ModelDiagram", ModelDiagram);
+        app.component("OperatorStreams", OperatorStreams);
         app.component("RunLifecycle", RunLifecycle);
         app.component("ScatterChart", ScatterChart);
+        app.component("StreamIsolation", StreamIsolation);
         app.component("TourPanels", TourPanels);
         app.component("WrapperOrder", WrapperOrder);
     },

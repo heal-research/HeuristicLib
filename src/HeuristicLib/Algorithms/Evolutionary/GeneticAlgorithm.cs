@@ -114,6 +114,13 @@ public record GeneticAlgorithm<TCandidate>
         double mutationRate, IProblem problem)
         : IterativeAlgorithmExecutor<PopulationState<TCandidate>>(interceptor)
     {
+        private const ulong CreationForkKey = 0;
+        private const ulong SelectionForkKey = 1;
+        private const ulong CrossoverForkKey = 2;
+        private const ulong MutationForkKey = 3;
+        private const ulong RefinementForkKey = 4;
+        private const ulong EvaluationForkKey = 5;
+
         private readonly WeightedRouter<IMutationExecutor<TCandidate>?> mutationRouter = WeightedRouter.AtRate(mutator, mutationRate);
 
         protected override bool HasCompleted(int yieldedStateCount, PopulationState<TCandidate>? previousState) =>
@@ -126,28 +133,28 @@ public record GeneticAlgorithm<TCandidate>
         {
             if (previousState is null)
             {
-                var initialSolutions = creator.Create(populationSize, random);
+                var initialSolutions = creator.Create(populationSize, random.Fork(CreationForkKey));
                 if (refiner is not null)
                 {
-                    initialSolutions = refiner.Refine(initialSolutions, random);
+                    initialSolutions = refiner.Refine(initialSolutions, random.Fork(RefinementForkKey));
                 }
 
-                var initialObjectiveVectors = evaluator.Evaluate(initialSolutions, random);
+                var initialObjectiveVectors = evaluator.Evaluate(initialSolutions, random.Fork(EvaluationForkKey));
                 return Population.From(initialSolutions.ToEvaluated(initialObjectiveVectors)).ToPopulationState();
             }
 
             var oldPopulation = previousState.Population.EvaluatedCandidates;
             var parentCount = populationSize * 2;
-            var parents = selector.Select(oldPopulation, parentCount, random);
-            var offspring = crossover.Cross(parents.ToParents(), random);
-            offspring = mutationRouter.Route(offspring, random, (selected, batch) =>
-                selected is null ? batch : selected.Mutate(batch, random));
+            var parents = selector.Select(oldPopulation, parentCount, random.Fork(SelectionForkKey));
+            var offspring = crossover.Cross(parents.ToParents(), random.Fork(CrossoverForkKey));
+            offspring = mutationRouter.Route(offspring, random.Fork(MutationForkKey), (selected, batch, batchRandom) =>
+                selected is null ? batch : selected.Mutate(batch, batchRandom));
             if (refiner is not null)
             {
-                offspring = refiner.Refine(offspring, random);
+                offspring = refiner.Refine(offspring, random.Fork(RefinementForkKey));
             }
 
-            var offspringPopulation = offspring.ToEvaluated(evaluator.Evaluate(offspring, random));
+            var offspringPopulation = offspring.ToEvaluated(evaluator.Evaluate(offspring, random.Fork(EvaluationForkKey)));
             var newPopulation = ElitismReplacer.Replace(oldPopulation, offspringPopulation, problem.Objective, populationSize, elites);
             return Population.From(newPopulation).ToPopulationState();
         }
