@@ -176,8 +176,10 @@ public static class ImprovementChecking
 /// </remarks>
 public sealed record DefaultImprovementCriterion : IImprovementCriterion
 {
-    public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections) =>
-        refined.IsBetterThan(original, objectiveDirections);
+    public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections)
+    {
+        return refined.IsBetterThan(original, objectiveDirections);
+    }
 }
 
 /// <summary>
@@ -189,8 +191,10 @@ public sealed record DefaultImprovementCriterion : IImprovementCriterion
 /// </remarks>
 public sealed record StrictlyBetterCriterion : IImprovementCriterion
 {
-    public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections) =>
-        refined.IsBetterThan(original, objectiveDirections);
+    public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections)
+    {
+        return refined.IsBetterThan(original, objectiveDirections);
+    }
 }
 
 /// <summary>

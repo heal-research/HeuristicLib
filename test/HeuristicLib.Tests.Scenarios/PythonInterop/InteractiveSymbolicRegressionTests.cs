@@ -90,10 +90,12 @@ public sealed class InteractiveSymbolicRegressionTests
     private static readonly string[] Symbols = ["add", "mul", "constant", "variable"];
 
     // Sets the settings by path, as Python does.
-    private static GeneticAlgorithm<ExpressionTree> CreateAlgorithm() =>
-        InteractiveSymbolicRegression.CreateAlgorithm()
+    private static GeneticAlgorithm<ExpressionTree> CreateAlgorithm()
+    {
+        return InteractiveSymbolicRegression.CreateAlgorithm()
             .WithParameterValue("PopulationSize", 1)
             .WithParameterValue("MaximumGenerations", 1)
             .WithParameterValue("Selector.TournamentSize", 2)
             .WithParameterValue("Refiner.MaximumIterations", 0);
+    }
 }

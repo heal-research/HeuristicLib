@@ -25,11 +25,13 @@ public static class AlgorithmValidationExtensions
         /// </remarks>
         public ValidationReport Validate<TProblem, TSearchSpace>(Problem<TProblem, TCandidate, TSearchSpace> problem)
             where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
-            where TSearchSpace : class, ISearchSpace<TCandidate> =>
-            SearchConfigurationValidation.Validate(
+            where TSearchSpace : class, ISearchSpace<TCandidate>
+        {
+            return SearchConfigurationValidation.Validate(
                 algorithm,
                 problem,
                 ExecutionSignature.For<TSearchSpace, TProblem, TSearchState>());
+        }
 
         /// <summary>
         /// Throws when this algorithm cannot be used over the problem, listing every reason the walk found rather

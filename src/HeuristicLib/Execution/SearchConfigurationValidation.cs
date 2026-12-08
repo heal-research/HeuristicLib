@@ -39,8 +39,10 @@ public sealed record ValidationReport(ValueArray<ValidationDiagnostic> Diagnosti
         throw Failure("The configuration cannot run", Diagnostics);
     }
 
-    internal static InvalidOperationException Failure(string summary, IReadOnlyList<ValidationDiagnostic> diagnostics) =>
-        new($"{summary}:{Environment.NewLine}{string.Join(Environment.NewLine, diagnostics.Select(diagnostic => $"  - {diagnostic}"))}");
+    internal static InvalidOperationException Failure(string summary, IReadOnlyList<ValidationDiagnostic> diagnostics)
+    {
+        return new($"{summary}:{Environment.NewLine}{string.Join(Environment.NewLine, diagnostics.Select(diagnostic => $"  - {diagnostic}"))}");
+    }
 
     public override string ToString() =>
         IsValid ? "valid" : string.Join(Environment.NewLine, Diagnostics.Select(diagnostic => diagnostic.ToString()));
@@ -244,8 +246,10 @@ public static class SearchConfigurationValidation
     /// The configurations a node's parameters hold, each with its path and the parameter that declares it.
     /// </summary>
     /// <remarks>A reference entry runs nothing. The slot that holds the configuration says which problem it runs on.</remarks>
-    private static IEnumerable<(IConfigurationNode Child, string Path, IParameter Parameter)> Children(IConfigurationNode node, string path) =>
-        from parameter in node.GetParameters()
-        from slot in ParameterPathResolution.Children(node, parameter, path)
-        select (slot.Child, slot.Path, parameter);
+    private static IEnumerable<(IConfigurationNode Child, string Path, IParameter Parameter)> Children(IConfigurationNode node, string path)
+    {
+        return from parameter in node.GetParameters()
+               from slot in ParameterPathResolution.Children(node, parameter, path)
+               select (slot.Child, slot.Path, parameter);
+    }
 }

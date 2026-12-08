@@ -167,45 +167,51 @@ public static class ParameterPathExtensions
         public TRoot WithParameterValue(string path, object? value) => ParameterPath.Parse(path).WithValue(root, value);
     }
 
-    /// <summary>Reads the value the path names.</summary>
-    /// <exception cref="ArgumentException">A configuration on the path does not declare the next descriptor, or a slot on it is empty.</exception>
-    public static TValue GetParameterValue<TRoot, TOwner, TValue>(this TRoot root, ParameterPath<TOwner, TValue> path)
+    extension<TRoot, TOwner, TValue>(TRoot root)
         where TRoot : class, TOwner
-        where TOwner : class, IConfigurationNode =>
-        ParameterPathResolution.Read<TValue>(root, path);
+        where TOwner : class, IConfigurationNode
+    {
+        /// <summary>Reads the value the path names.</summary>
+        /// <exception cref="ArgumentException">A configuration on the path does not declare the next descriptor, or a slot on it is empty.</exception>
+        public TValue GetParameterValue(ParameterPath<TOwner, TValue> path) => ParameterPathResolution.Read<TValue>(root, path);
 
-    /// <summary>Returns this configuration graph with the parameter the path names set to the value.</summary>
-    /// <remarks>The configuration that declares the parameter changes wherever the graph holds it.</remarks>
-    /// <exception cref="ArgumentException">A configuration on the path does not declare the next descriptor, or a slot on it is empty.</exception>
-    public static TRoot WithParameterValue<TRoot, TOwner, TValue>(this TRoot root, ParameterPath<TOwner, TValue> path, TValue value)
-        where TRoot : class, TOwner
-        where TOwner : class, IConfigurationNode =>
-        ParameterPathResolution.With(root, path, value);
+        /// <summary>Returns this configuration graph with the parameter the path names set to the value.</summary>
+        /// <remarks>The configuration that declares the parameter changes wherever the graph holds it.</remarks>
+        /// <exception cref="ArgumentException">A configuration on the path does not declare the next descriptor, or a slot on it is empty.</exception>
+        public TRoot WithParameterValue(ParameterPath<TOwner, TValue> path, TValue value) => ParameterPathResolution.With(root, path, value);
+    }
 
-    /// <summary>Continues by name from the configuration this slot holds, whichever it is.</summary>
-    /// <remarks>
-    /// <c>GeneticAlgorithm&lt;RealVector&gt;.MutatorParameter.Then("Positions")</c> names the positions of any mutator that
-    /// declares them, where a descriptor would require one mutator type. The string may hold several names and indices, as
-    /// for <see cref="ParameterPath.Parse"/>.
-    /// </remarks>
-    /// <exception cref="ArgumentException">The string is not a parameter path.</exception>
-    public static ParameterPath Then(this IParameter slot, string path) => new([ParameterPathResolution.StepOf(slot), .. ParameterPathResolution.Parse(path)]);
+    extension(IParameter slot)
+    {
+        /// <summary>Continues by name from the configuration this slot holds, whichever it is.</summary>
+        /// <remarks>
+        /// <c>GeneticAlgorithm&lt;RealVector&gt;.MutatorParameter.Then("Positions")</c> names the positions of any mutator that
+        /// declares them, where a descriptor would require one mutator type. The string may hold several names and indices, as
+        /// for <see cref="ParameterPath.Parse"/>.
+        /// </remarks>
+        /// <exception cref="ArgumentException">The string is not a parameter path.</exception>
+        public ParameterPath Then(string path) => new([ParameterPathResolution.StepOf(slot), .. ParameterPathResolution.Parse(path)]);
+    }
 
     extension<TOwner, TSlot>(IParameter<TOwner, TSlot> slot) where TOwner : class, IConfigurationNode
     {
         /// <summary>Continues from the configuration this slot holds to one of its parameters.</summary>
         /// <remarks>The configuration type must fit the slot; whether the slot holds one is checked when the path is applied.</remarks>
         public ParameterPath<TOwner, TNext> Then<TChild, TNext>(IParameter<TChild, TNext> next)
-            where TChild : class, IConfigurationNode, TSlot =>
-            new([ParameterPathResolution.StepOf(slot), ParameterPathResolution.StepOf(next)]);
+            where TChild : class, IConfigurationNode, TSlot
+        {
+            return new([ParameterPathResolution.StepOf(slot), ParameterPathResolution.StepOf(next)]);
+        }
     }
 
     extension<TRoot, TSlot>(ParameterPath<TRoot, TSlot> path) where TRoot : class, IConfigurationNode
     {
         /// <inheritdoc cref="Then{TOwner, TSlot, TChild, TNext}(IParameter{TOwner, TSlot}, IParameter{TChild, TNext})"/>
         public ParameterPath<TRoot, TNext> Then<TChild, TNext>(IParameter<TChild, TNext> next)
-            where TChild : class, IConfigurationNode, TSlot =>
-            new([.. path.Steps, ParameterPathResolution.StepOf(next)]);
+            where TChild : class, IConfigurationNode, TSlot
+        {
+            return new([.. path.Steps, ParameterPathResolution.StepOf(next)]);
+        }
     }
 
     extension<TOwner, TChild>(ListParameter<TOwner, TChild> list)
@@ -306,8 +312,10 @@ internal static partial class ParameterPathResolution
     }
 
     // The configurations one parameter of a node holds, each with its path. The path given is that of the node.
-    internal static IEnumerable<(IConfigurationNode Child, string Path)> Children(IConfigurationNode node, IParameter parameter, string path) =>
-        parameter.GetChildren(node).Select((child, index) => (child, Combine(path, parameter.HoldsList ? $"{parameter.Name}[{index}]" : parameter.Name)));
+    internal static IEnumerable<(IConfigurationNode Child, string Path)> Children(IConfigurationNode node, IParameter parameter, string path)
+    {
+        return parameter.GetChildren(node).Select((child, index) => (child, Combine(path, parameter.HoldsList ? $"{parameter.Name}[{index}]" : parameter.Name)));
+    }
 
     // Appends a parameter name to the path of the configuration declaring it.
     internal static string Combine(string path, string name) => path.Length == 0 ? name : $"{path}.{name}";
@@ -330,10 +338,12 @@ internal static partial class ParameterPathResolution
     }
 
     // The descriptor itself, which the owner must declare.
-    private static IParameter Declared(IConfigurationNode owner, IParameter descriptor, string reached, string path) =>
-        owner.GetParameters().Any(declared => ReferenceEquals(declared, descriptor))
+    private static IParameter Declared(IConfigurationNode owner, IParameter descriptor, string reached, string path)
+    {
+        return owner.GetParameters().Any(declared => ReferenceEquals(declared, descriptor))
             ? descriptor
             : throw new ArgumentException($"'{path}' names a {descriptor.Name} descriptor that {ExecutionSignature.Name(owner.GetType())} at {Location(reached)} does not declare.", nameof(path));
+    }
 
     // The one parameter of the name that the owner declares.
     private static IParameter Named(IConfigurationNode owner, string name, string reached, string path)
@@ -382,15 +392,20 @@ internal static partial class ParameterPathResolution
 
     private static string Location(string reached) => reached.Length == 0 ? "the root" : $"'{reached}'";
 
-    private static string Describe(object? value) => value switch
+    private static string Describe(object? value)
     {
-        null => "null",
-        IConfigurationNode or System.Collections.IEnumerable and not string => $"a {ExecutionSignature.Name(value.GetType())}",
-        _ => string.Create(CultureInfo.InvariantCulture, $"the {ExecutionSignature.Name(value.GetType())} {value}"),
-    };
+        return value switch
+        {
+            null => "null",
+            IConfigurationNode or System.Collections.IEnumerable and not string => $"a {ExecutionSignature.Name(value.GetType())}",
+            _ => string.Create(CultureInfo.InvariantCulture, $"the {ExecutionSignature.Name(value.GetType())} {value}"),
+        };
+    }
 
-    private static ArgumentException Malformed(string path) =>
-        new($"'{path}' is not a parameter path: separate parameter names with dots and index a list as in 'Algorithms[1]'.", nameof(path));
+    private static ArgumentException Malformed(string path)
+    {
+        return new($"'{path}' is not a parameter path: separate parameter names with dots and index a list as in 'Algorithms[1]'.", nameof(path));
+    }
 
     // Puts the entry into one list slot and leaves every other slot as it is.
     private sealed class EntryRewriter(string slot, IConfigurationNode entry) : ISlotRewriter

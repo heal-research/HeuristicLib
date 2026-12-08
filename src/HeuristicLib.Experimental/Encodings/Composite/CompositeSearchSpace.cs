@@ -13,23 +13,25 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 
 public static class CompositeSearchSpace
 {
-    public static CompositeSearchSpace<T1, TS1, T2, TS2> CombinedWith<T1, TS1, T2, TS2>(this TS1 enc1, TS2 enc2)
+    extension<T1, TS1, T2, TS2>(TS1 searchSpace1)
         where T1 : class
         where TS1 : class, ISearchSpace<T1>
         where T2 : class
-        where TS2 : class, ISearchSpace<T2> =>
-        new(enc1, enc2);
+        where TS2 : class, ISearchSpace<T2>
+    {
+        public CompositeSearchSpace<T1, TS1, T2, TS2> CombinedWith(TS2 searchSpace2) => new(searchSpace1, searchSpace2);
+    }
 }
 
-public record CompositeSearchSpace<T1, TS1, T2, TS2>(TS1 SearchSpace, TS2 SearchSpace2) : ISearchSpace<CompositeGenotype<T1, T2>>
+public record CompositeSearchSpace<T1, TS1, T2, TS2>(TS1 SearchSpace1, TS2 SearchSpace2) : ISearchSpace<CompositeGenotype<T1, T2>>
     where T1 : class
     where T2 : class
     where TS1 : class, ISearchSpace<T1>
     where TS2 : class, ISearchSpace<T2>
 {
-    public readonly NoProblem<T1, TS1> NoProblem1 = new(SearchSpace);
+    public readonly NoProblem<T1, TS1> NoProblem1 = new(SearchSpace1);
     public readonly NoProblem<T2, TS2> NoProblem2 = new(SearchSpace2);
-    public bool Contains(CompositeGenotype<T1, T2> candidate) => SearchSpace.Contains(candidate.Part1) && SearchSpace2.Contains(candidate.Part2);
+    public bool Contains(CompositeGenotype<T1, T2> candidate) => SearchSpace1.Contains(candidate.Part1) && SearchSpace2.Contains(candidate.Part2);
 
     public Creator CombineCreators(IOperator<Creation, T1> operator1, IOperator<Creation, T2> operator2) => new(operator1, operator2);
     public Mutator CombineMutator(IOperator<Mutation, T1> operator1, IOperator<Mutation, T2> operator2) => new(operator1, operator2);

@@ -97,13 +97,17 @@ internal static class ParameterNames
         return name;
     }
 
-    private static bool IsStart(char character) =>
-        character == '_' || char.GetUnicodeCategory(character) is UnicodeCategory.UppercaseLetter or UnicodeCategory.LowercaseLetter
+    private static bool IsStart(char character)
+    {
+        return character == '_' || char.GetUnicodeCategory(character) is UnicodeCategory.UppercaseLetter or UnicodeCategory.LowercaseLetter
             or UnicodeCategory.TitlecaseLetter or UnicodeCategory.ModifierLetter or UnicodeCategory.OtherLetter or UnicodeCategory.LetterNumber;
+    }
 
-    private static bool IsPart(char character) =>
-        IsStart(character) || char.GetUnicodeCategory(character) is UnicodeCategory.DecimalDigitNumber or UnicodeCategory.ConnectorPunctuation
+    private static bool IsPart(char character)
+    {
+        return IsStart(character) || char.GetUnicodeCategory(character) is UnicodeCategory.DecimalDigitNumber or UnicodeCategory.ConnectorPunctuation
             or UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
+    }
 }
 
 /// <summary>One value of the configuration type <typeparamref name="TOwner"/>, whose declared type says what a walk does with it.</summary>

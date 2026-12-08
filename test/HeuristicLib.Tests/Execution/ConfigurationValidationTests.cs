@@ -196,8 +196,10 @@ public class ConfigurationValidationTests
 
     private abstract record Forwarding : Operator<Evaluation, int>
     {
-        protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<int, TSearchSpace, TProblem, TSearchState> scope) =>
-            scope.Resolve(new ProblemEvaluator<int>());
+        protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<int, TSearchSpace, TProblem, TSearchState> scope)
+        {
+            return scope.Resolve(new ProblemEvaluator<int>());
+        }
     }
 
     private sealed record Limited(int Limit) : Forwarding
@@ -235,8 +237,10 @@ public class ConfigurationValidationTests
         {
         }
 
-        protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<int, TSearchSpace, TProblem, TSearchState> scope) =>
-            scope.Resolve(ChildOperators[0]);
+        protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<int, TSearchSpace, TProblem, TSearchState> scope)
+        {
+            return scope.Resolve(ChildOperators[0]);
+        }
     }
 
     private sealed record OnAnotherProblem(IOperator<Evaluation, int> Child) : Operator<Evaluation, int>
@@ -247,8 +251,10 @@ public class ConfigurationValidationTests
 
         public override IReadOnlyList<IParameter> GetParameters() => [ChildParameter];
 
-        protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<int, TSearchSpace, TProblem, TSearchState> scope) =>
-            scope.For<int, AnySpace, FuncProblem<int, AnySpace>>(WithoutTotalOrder).Resolve(Child);
+        protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<int, TSearchSpace, TProblem, TSearchState> scope)
+        {
+            return scope.For<int, AnySpace, FuncProblem<int, AnySpace>>(WithoutTotalOrder).Resolve(Child);
+        }
     }
 
     private sealed record CreatorOnAnotherProblem(IOperator<Creation, RealVector> Child) : IConfigurationNode

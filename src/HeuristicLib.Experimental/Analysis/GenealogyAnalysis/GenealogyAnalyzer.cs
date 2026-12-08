@@ -82,12 +82,15 @@ public sealed class GenealogyAnalyzer<TCandidate, TSearchState> : Analyzer<Genea
             graph.AddConnection([parent], child);
     };
 
-    private Action<AlgorithmObservation<TCandidate, TSearchState>> RecordGenerations(GenealogyGraph<TCandidate> graph) => observation =>
+    private Action<AlgorithmObservation<TCandidate, TSearchState>> RecordGenerations(GenealogyGraph<TCandidate> graph)
     {
-        var ordered = observation.State.Population.EvaluatedCandidates.OrderBy(x => x.ObjectiveVector,
-            ObjectiveComparer ?? observation.Problem.Objective.GetRequiredTotalOrder());
-        graph.SetAsNewGeneration(ordered.Select(x => x.Candidate), saveSpace);
-    };
+        return observation =>
+        {
+            var ordered = observation.State.Population.EvaluatedCandidates.OrderBy(x => x.ObjectiveVector,
+                ObjectiveComparer ?? observation.Problem.Objective.GetRequiredTotalOrder());
+            graph.SetAsNewGeneration(ordered.Select(x => x.Candidate), saveSpace);
+        };
+    }
 
     /// <inheritdoc/>
     public override GenealogyGraph<TCandidate> CreateExecutionNode(ResolutionScope scope) => new(equality);

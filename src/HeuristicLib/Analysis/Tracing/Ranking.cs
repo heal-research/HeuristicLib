@@ -26,9 +26,11 @@ public static class Ranking
     extension<TCandidate>(IEnumerable<EvaluatedCandidate<TCandidate>> values)
     {
         /// <summary>Keeps the best evaluated candidate.</summary>
-        public EvaluatedCandidate<TCandidate> Best(ObjectiveDirections objective, IComparer<ObjectiveVector>? objectiveComparer = null) =>
-            values.MinBy(evaluated => evaluated.ObjectiveVector, objectiveComparer ?? objective.GetRequiredTotalOrder())
+        public EvaluatedCandidate<TCandidate> Best(ObjectiveDirections objective, IComparer<ObjectiveVector>? objectiveComparer = null)
+        {
+            return values.MinBy(evaluated => evaluated.ObjectiveVector, objectiveComparer ?? objective.GetRequiredTotalOrder())
             ?? throw new InvalidOperationException("There are no evaluated candidates, cannot determine the best.");
+        }
 
         /// <summary>Orders the evaluated candidates and keeps the best, median and worst of them.</summary>
         public BestMedianWorstEntry<TCandidate> BestMedianWorst(ObjectiveDirections objective, IComparer<ObjectiveVector>? objectiveComparer = null)

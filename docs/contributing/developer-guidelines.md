@@ -539,7 +539,7 @@ Expose a direct static implementation when the candidate or genotype does not al
 
 Group extensions by user concern, not target type alone. Give observation, counting, duration, budget, factory and conversion helpers separate classes. Use concern names, such as `OperatorDurationExtensions`.
 
-Write extensions as extension blocks. Keep a classic extension method only where a block cannot express it or would reorder its explicit type arguments, such as an operation that must stay first under § 8.7. Put an extension class in the file of the type it extends unless it is large enough to warrant its own file.
+Write extensions as extension blocks, never as classic extension methods. A call that states type arguments lists those of the block before those of the method. To keep an order such as the operation first under § 8.7, declare every type parameter up to the last one the block needs on the block, even those only the method uses. Put an extension class in the file of the type it extends unless it is large enough to warrant its own file.
 
 Folders may group implementations without forcing a public namespace. Keep implementation wrappers private or internal unless callers need their concrete type.
 
@@ -641,6 +641,8 @@ Name a type for the narrowest domain or representation that binds it. Use genoty
 Place a type with the concept it implements, not with the representation that binds it. A problem, including an authoring base bound to one representation such as `RealVectorProblem`, belongs in `Problems`. An operator authoring base belongs in its role namespace. An encoding holds its representation's candidate types, search spaces and the operators that work with any problem over that representation. Put an operator that requires one problem beside that problem, as `NumericParameterFittingRefiner` sits in `Problems.MachineLearning`.
 
 Name a role-specific configuration interface for its role, without a `Node` suffix. `IOperator<Mutation, TCandidate>`, `IAlgorithm<TCandidate>` and `IClock` are configuration nodes by deriving from `IConfigurationNode`, and the `IConfigurationNode` interfaces are the only configuration interfaces named for the graph concept.
+
+Number every member of a numbered group, starting at 1: `SearchSpace1` and `SearchSpace2`, not `SearchSpace` and `SearchSpace2`.
 
 ### § 9.4 Allow authoring dependencies required by construction
 

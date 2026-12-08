@@ -71,8 +71,10 @@ public sealed record ParameterSpace<TAlgorithm>
     /// <summary>Varies the parameter a string path names, such as <c>Mutator.Positions</c>, over the domain.</summary>
     /// <remarks>This varies the path <see cref="ParameterPath.Parse"/> reads from the string.</remarks>
     /// <exception cref="ArgumentException">The path names no parameter of the prototype, or the domain does not fit it.</exception>
-    public ParameterSpace<TAlgorithm> VaryBy<TValue>(string path, ParameterDomain<TValue> domain) =>
-        VaryBy(ParameterPath.Parse(path), domain);
+    public ParameterSpace<TAlgorithm> VaryBy<TValue>(string path, ParameterDomain<TValue> domain)
+    {
+        return VaryBy(ParameterPath.Parse(path), domain);
+    }
 
     /// <summary>The meta-optimization search space, with one position per varied parameter in its real or integer part.</summary>
     public CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace> SearchSpace { get; private init; }
@@ -126,23 +128,33 @@ public sealed record ParameterSpace<TAlgorithm>
 /// <summary>Starts parameter spaces and varies parameters by descriptor.</summary>
 public static class ParameterSpaceExtensions
 {
-    /// <summary>Starts a parameter space with this configuration as its prototype, which varies nothing yet.</summary>
-    public static ParameterSpace<TAlgorithm> AsParameterSpace<TAlgorithm>(this TAlgorithm prototype)
-        where TAlgorithm : class, IConfigurationNode => new(prototype);
+    extension<TAlgorithm>(TAlgorithm prototype) where TAlgorithm : class, IConfigurationNode
+    {
+        /// <summary>Starts a parameter space with this configuration as its prototype, which varies nothing yet.</summary>
+        public ParameterSpace<TAlgorithm> AsParameterSpace() => new(prototype);
+    }
 
-    /// <summary>Varies the parameter over the domain. The descriptor may be declared on an ancestor type of the prototype.</summary>
-    /// <exception cref="ArgumentException">The prototype does not declare the descriptor.</exception>
-    public static ParameterSpace<TAlgorithm> VaryBy<TAlgorithm, TOwner, TValue>(
-        this ParameterSpace<TAlgorithm> space, IParameter<TOwner, TValue> parameter, ParameterDomain<TValue> domain)
-        where TAlgorithm : class, TOwner
-        where TOwner : class, IConfigurationNode =>
-        space.VaryBy(new ParameterPath<TOwner, TValue>(parameter), domain);
-
-    /// <inheritdoc cref="VaryBy{TAlgorithm, TOwner, TValue}(ParameterSpace{TAlgorithm}, IParameter{TOwner, TValue}, ParameterDomain{TValue})"/>
-    public static ParameterSpace<TAlgorithm> VaryBy<TAlgorithm, TOwner, TValue>(
-        this ParameterSpace<TAlgorithm> space, IParameter<TOwner, TValue?> parameter, ParameterDomain<TValue> domain)
+    extension<TAlgorithm, TOwner, TValue>(ParameterSpace<TAlgorithm> space)
         where TAlgorithm : class, TOwner
         where TOwner : class, IConfigurationNode
-        where TValue : struct =>
-        space.VaryBy(new ParameterPath<TOwner, TValue?>(parameter), domain);
+    {
+        /// <summary>Varies the parameter over the domain. The descriptor may be declared on an ancestor type of the prototype.</summary>
+        /// <exception cref="ArgumentException">The prototype does not declare the descriptor.</exception>
+        public ParameterSpace<TAlgorithm> VaryBy(IParameter<TOwner, TValue> parameter, ParameterDomain<TValue> domain)
+        {
+            return space.VaryBy(new ParameterPath<TOwner, TValue>(parameter), domain);
+        }
+    }
+
+    extension<TAlgorithm, TOwner, TValue>(ParameterSpace<TAlgorithm> space)
+        where TAlgorithm : class, TOwner
+        where TOwner : class, IConfigurationNode
+        where TValue : struct
+    {
+        /// <inheritdoc cref="VaryBy{TAlgorithm, TOwner, TValue}(ParameterSpace{TAlgorithm}, IParameter{TOwner, TValue}, ParameterDomain{TValue})"/>
+        public ParameterSpace<TAlgorithm> VaryBy(IParameter<TOwner, TValue?> parameter, ParameterDomain<TValue> domain)
+        {
+            return space.VaryBy(new ParameterPath<TOwner, TValue?>(parameter), domain);
+        }
+    }
 }

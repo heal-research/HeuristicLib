@@ -11,13 +11,16 @@ public class ParameterPathTests
 {
     private static readonly GaussianMutator Mutator = new(positions: 0.2, mutationStrength: 0.15);
 
-    private static GeneticAlgorithm<RealVector> Ga(IOperator<Mutation, RealVector>? mutator = null) => new()
+    private static GeneticAlgorithm<RealVector> Ga(IOperator<Mutation, RealVector>? mutator = null)
     {
-        Creator = new UniformDistributedCreator(),
-        Crossover = SelectFirstParentCrossover<RealVector>.Instance,
-        Mutator = mutator ?? Mutator,
-        Selector = new TournamentSelector<RealVector>(3),
-    };
+        return new()
+        {
+            Creator = new UniformDistributedCreator(),
+            Crossover = SelectFirstParentCrossover<RealVector>.Instance,
+            Mutator = mutator ?? Mutator,
+            Selector = new TournamentSelector<RealVector>(3),
+        };
+    }
 
     // An evaluator cache, whose size limit is a long.
     private static GeneticAlgorithm<RealVector> CachedGa() => Ga() with { Evaluator = Ga().Evaluator.Cached() };
@@ -480,8 +483,10 @@ public class ParameterPathTests
     {
         public TypeCode GetTypeCode() => TypeCode.Int64;
 
-        public long ToInt64(IFormatProvider? provider) =>
-            value >= long.MinValue && value <= long.MaxValue ? (long)value : throw new InvalidCastException("The integer does not fit a long.");
+        public long ToInt64(IFormatProvider? provider)
+        {
+            return value >= long.MinValue && value <= long.MaxValue ? (long)value : throw new InvalidCastException("The integer does not fit a long.");
+        }
 
         public override string ToString() => value.ToString(CultureInfo.InvariantCulture);
 

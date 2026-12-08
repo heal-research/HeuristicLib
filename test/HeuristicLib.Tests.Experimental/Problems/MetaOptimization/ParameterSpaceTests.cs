@@ -10,13 +10,16 @@ public class ParameterSpaceTests
     private static readonly GaussianMutator Gaussian = new(positions: 0.2, mutationStrength: 0.15);
     private static readonly PolynomialMutator Polynomial = new();
 
-    private static GeneticAlgorithm<RealVector> Ga() => new()
+    private static GeneticAlgorithm<RealVector> Ga()
     {
-        Creator = new HeuristicLib.Encodings.RealVectors.UniformDistributedCreator(),
-        Crossover = SelectFirstParentCrossover<RealVector>.Instance,
-        Mutator = Gaussian,
-        Selector = new TournamentSelector<RealVector>(3),
-    };
+        return new()
+        {
+            Creator = new HeuristicLib.Encodings.RealVectors.UniformDistributedCreator(),
+            Crossover = SelectFirstParentCrossover<RealVector>.Instance,
+            Mutator = Gaussian,
+            Selector = new TournamentSelector<RealVector>(3),
+        };
+    }
 
     [Fact]
     public void SearchSpace_HoldsOneRealPositionPerRealParameterAndOneIntegerPositionPerIntegerOrChoice()
@@ -29,8 +32,8 @@ public class ParameterSpaceTests
 
         var searchSpace = space.SearchSpace;
 
-        searchSpace.SearchSpace.Minimum.ShouldBe(new RealVector([0.0, 0.01]));
-        searchSpace.SearchSpace.Maximum.ShouldBe(new RealVector([1.0, 0.5]));
+        searchSpace.SearchSpace1.Minimum.ShouldBe(new RealVector([0.0, 0.01]));
+        searchSpace.SearchSpace1.Maximum.ShouldBe(new RealVector([1.0, 0.5]));
         searchSpace.SearchSpace2.Minimum.ShouldBe(new IntegerVector([2, 0]));
         searchSpace.SearchSpace2.Maximum.ShouldBe(new IntegerVector([8, 1]));
         space.Paths.ShouldBe(["MutationRate", "Selector.TournamentSize", "Mutator", "Mutator.MutationStrength"]);
@@ -161,7 +164,7 @@ public class ParameterSpaceTests
     public void LogBetween_ReachesBothBoundsExactly()
     {
         var space = Ga().AsParameterSpace().VaryBy("MutationRate", ParameterDomain.LogBetween(10.0, double.MaxValue));
-        var reals = space.SearchSpace.SearchSpace;
+        var reals = space.SearchSpace.SearchSpace1;
 
         space.Decode(new CompositeGenotype<RealVector, IntegerVector>(reals.Minimum, new IntegerVector(Enumerable.Empty<int>()))).MutationRate.ShouldBe(10.0);
         space.Decode(new CompositeGenotype<RealVector, IntegerVector>(reals.Maximum, new IntegerVector(Enumerable.Empty<int>()))).MutationRate.ShouldBe(double.MaxValue);
@@ -173,8 +176,8 @@ public class ParameterSpaceTests
         var space = Ga().AsParameterSpace()
             .VaryBy("PopulationSize", ParameterDomain.LogBetween(1, 100))
             .VaryBy("Mutator.MutationStrength", ParameterDomain.LogBetween(0.01, 1.0));
-        var minimum = space.SearchSpace.SearchSpace.Minimum;
-        var maximum = space.SearchSpace.SearchSpace.Maximum;
+        var minimum = space.SearchSpace.SearchSpace1.Minimum;
+        var maximum = space.SearchSpace.SearchSpace1.Maximum;
 
         var lowest = Decode(minimum);
         var middle = Decode((minimum + maximum) / 2.0);
@@ -187,8 +190,10 @@ public class ParameterSpaceTests
         Strength(middle).ShouldBe(0.1, 1e-12);
         Strength(highest).ShouldBe(1.0, 1e-12);
 
-        GeneticAlgorithm<RealVector> Decode(RealVector reals) =>
-            space.Decode(new CompositeGenotype<RealVector, IntegerVector>(reals, new IntegerVector(Enumerable.Empty<int>())));
+        GeneticAlgorithm<RealVector> Decode(RealVector reals)
+        {
+            return space.Decode(new CompositeGenotype<RealVector, IntegerVector>(reals, new IntegerVector(Enumerable.Empty<int>())));
+        }
 
         static double Strength(GeneticAlgorithm<RealVector> algorithm) => ((GaussianMutator)algorithm.Mutator).MutationStrength;
     }

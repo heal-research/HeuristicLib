@@ -104,25 +104,28 @@ public static class InteractiveSymbolicRegression
     /// <c>ParameterPathExtensions.WithParameterValue(algorithm, "Selector.TournamentSize", 4)</c>. <see cref="Run"/> sets
     /// the evaluator.
     /// </remarks>
-    public static GeneticAlgorithm<ExpressionTree> CreateAlgorithm() => new()
+    public static GeneticAlgorithm<ExpressionTree> CreateAlgorithm()
     {
-        Creator = new RampedHalfAndHalfTreeCreator(),
-        Crossover = new SubtreeCrossover(),
-        Mutator = new ChoosePerItem<Mutation, ExpressionTree>(
-            [
-                new NodeReplacementMutator(),
-                new LocalPerturbationMutator(),
-                new LocalPerturbationMutator(LocalPerturbationTargets.All),
-                new ShrinkSubtreeMutator(),
-                new SubtreeMutator()
-            ]),
-        MutationRate = 0.1,
-        Selector = new TournamentSelector<ExpressionTree>(4),
-        PopulationSize = 200,
-        Elites = 1,
-        MaximumGenerations = 30,
-        Refiner = new NumericParameterFittingRefiner { MaximumIterations = 5 }
-    };
+        return new()
+        {
+            Creator = new RampedHalfAndHalfTreeCreator(),
+            Crossover = new SubtreeCrossover(),
+            Mutator = new ChoosePerItem<Mutation, ExpressionTree>(
+                [
+                    new NodeReplacementMutator(),
+                    new LocalPerturbationMutator(),
+                    new LocalPerturbationMutator(LocalPerturbationTargets.All),
+                    new ShrinkSubtreeMutator(),
+                    new SubtreeMutator()
+                ]),
+            MutationRate = 0.1,
+            Selector = new TournamentSelector<ExpressionTree>(4),
+            PopulationSize = 200,
+            Elites = 1,
+            MaximumGenerations = 30,
+            Refiner = new NumericParameterFittingRefiner { MaximumIterations = 5 }
+        };
+    }
 
     /// <summary>Runs the algorithm on the samples, passing each evaluated population to the callback.</summary>
     /// <remarks>

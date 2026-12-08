@@ -182,8 +182,10 @@ public class BuiltInConfigurationChecksTests
     {
         var refiner = new NumericParameterFittingRefiner();
         var execution = ExecutionSignature.For<ExpressionTreeSearchSpace, SymbolicRegressionProblem, PopulationState<ExpressionTree>>();
-        ValidationReport ValidateOn(RegressionData trainingData) =>
-            SearchConfigurationValidation.Validate(refiner, new SymbolicRegressionProblem(trainingData, TreeSpace), execution);
+        ValidationReport ValidateOn(RegressionData trainingData)
+        {
+            return SearchConfigurationValidation.Validate(refiner, new SymbolicRegressionProblem(trainingData, TreeSpace), execution);
+        }
 
         ValidateOn(Data("x", [])).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("FittingData");
         ValidateOn(Data("x", [1.0])).Diagnostics.ShouldBeEmpty();
@@ -191,11 +193,15 @@ public class BuiltInConfigurationChecksTests
             .Diagnostics.ShouldBeEmpty();
     }
 
-    private static (Func<ValidationReport>, string, Func<ValidationReport>) Over(IConfigurationNode rejected, string path, IConfigurationNode accepted) =>
-        Over(rejected, path, accepted, RealSpace);
+    private static (Func<ValidationReport>, string, Func<ValidationReport>) Over(IConfigurationNode rejected, string path, IConfigurationNode accepted)
+    {
+        return Over(rejected, path, accepted, RealSpace);
+    }
 
-    private static (Func<ValidationReport>, string, Func<ValidationReport>) Over<TCandidate>(IConfigurationNode rejected, string path, IConfigurationNode accepted, ISearchSpace<TCandidate> searchSpace) =>
-        (() => SearchConfigurationValidation.Validate(rejected, searchSpace), path, () => SearchConfigurationValidation.Validate(accepted, searchSpace));
+    private static (Func<ValidationReport>, string, Func<ValidationReport>) Over<TCandidate>(IConfigurationNode rejected, string path, IConfigurationNode accepted, ISearchSpace<TCandidate> searchSpace)
+    {
+        return (() => SearchConfigurationValidation.Validate(rejected, searchSpace), path, () => SearchConfigurationValidation.Validate(accepted, searchSpace));
+    }
 
     private static ValidationReport Validate(IConfigurationNode configuration, ObjectiveDirections objective)
     {
@@ -211,10 +217,14 @@ public class BuiltInConfigurationChecksTests
     {
         public bool RequiresTotalOrder => true;
 
-        public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
-            objectiveVectors.Best(objectiveDirections);
+        public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections)
+        {
+            return objectiveVectors.Best(objectiveDirections);
+        }
     }
 
-    private static RegressionData Data(string variable, double[] values) =>
-        new(new DataFrame([Series<double>.FromOwnedArray(variable, [.. values])]), Series<double>.FromOwnedArray("y", [.. values]));
+    private static RegressionData Data(string variable, double[] values)
+    {
+        return new(new DataFrame([Series<double>.FromOwnedArray(variable, [.. values])]), Series<double>.FromOwnedArray("y", [.. values]));
+    }
 }

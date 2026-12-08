@@ -39,8 +39,10 @@ public sealed record ParameterGrid<TCandidate, TAlgorithm, TSearchState>
     /// as <see cref="ParameterPath.Text"/> writes it, so <c>Algorithms[00]</c> becomes <c>Algorithms[0]</c>.
     /// </remarks>
     /// <exception cref="ArgumentException">The path does not name a parameter of the prototype, or the values are empty or do not fit its type.</exception>
-    public ParameterGrid<TCandidate, TAlgorithm, TSearchState> VaryBy<TValue>(string path, IReadOnlyList<TValue> values) =>
-        this.VaryBy(ParameterPath.Parse(path), values);
+    public ParameterGrid<TCandidate, TAlgorithm, TSearchState> VaryBy<TValue>(string path, IReadOnlyList<TValue> values)
+    {
+        return this.VaryBy(ParameterPath.Parse(path), values);
+    }
 
     internal static ValueArray<TValue> SnapshotValues<TValue>(IReadOnlyList<TValue> values, string label)
     {

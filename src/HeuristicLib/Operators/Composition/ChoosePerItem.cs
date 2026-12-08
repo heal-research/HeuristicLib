@@ -43,9 +43,11 @@ public sealed record ChoosePerItem<TOperation, TCandidate> : MultiOperator<TOper
         context.RequireWeightedChoice(ChildOperators, ChildOperatorsParameter, Weights, WeightsParameter);
     }
 
-    protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope) =>
-        TOperation.Route<TCandidate, TSearchState>(
+    protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
+    {
+        return TOperation.Route<TCandidate, TSearchState>(
             new WeightedRouter<IExecutor>(WeightedChoice.ResolveChildren(ChildOperators, scope), Weights));
+    }
 }
 
 public static class ChoosePerItem

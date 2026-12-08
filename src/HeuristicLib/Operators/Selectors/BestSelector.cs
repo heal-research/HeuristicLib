@@ -30,9 +30,13 @@ public static class BestSelector
 {
     public static BestSelector<TCandidate> For<TCandidate>(IProblem<TCandidate, ISearchSpace<TCandidate>> problem) => new();
 
-    public static IReadOnlyList<int> Select(IReadOnlyList<ObjectiveVector> population, ObjectiveDirections objective, int count = 1) =>
-        Enumerable.Range(0, population.Count).OrderBy(index => population[index], objective.GetRequiredTotalOrder()).Take(count).ToList();
+    public static IReadOnlyList<int> Select(IReadOnlyList<ObjectiveVector> population, ObjectiveDirections objective, int count = 1)
+    {
+        return Enumerable.Range(0, population.Count).OrderBy(index => population[index], objective.GetRequiredTotalOrder()).Take(count).ToList();
+    }
 
-    public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Select<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count) =>
-        population.OrderBy(x => x.ObjectiveVector, objective.GetRequiredTotalOrder()).Take(count).ToList();
+    public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Select<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count)
+    {
+        return population.OrderBy(x => x.ObjectiveVector, objective.GetRequiredTotalOrder()).Take(count).ToList();
+    }
 }
