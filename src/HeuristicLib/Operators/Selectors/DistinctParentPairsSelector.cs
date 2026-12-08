@@ -54,7 +54,7 @@ public record DistinctParentPairsSelector<TCandidate>
             IReadOnlyList<EvaluatedCandidate<TCandidate>> parents = [];
             for (var attempts = 1; attempts <= maxAttempts && (attempts == 1 || selectedParents < pairedCount); attempts++)
             {
-                parents = childSelector.Select(population, count, random);
+                parents = childSelector.Select(population, count, random.Fork(attempts));
                 for (int indexParent1 = 0, indexParent2 = 1; indexParent1 < parents.Count - 1 && selectedParents < pairedCount; indexParent1 += 2, indexParent2 += 2)
                 {
                     var qualityParent1 = parents[indexParent1].ObjectiveVector;

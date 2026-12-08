@@ -126,28 +126,28 @@ public record GeneticAlgorithm<TCandidate>
         {
             if (previousState is null)
             {
-                var initialSolutions = creator.Create(populationSize, random);
+                var initialSolutions = creator.Create(populationSize, random.Fork(nameof(Creator)));
                 if (refiner is not null)
                 {
-                    initialSolutions = refiner.Refine(initialSolutions, random);
+                    initialSolutions = refiner.Refine(initialSolutions, random.Fork(nameof(Refiner)));
                 }
 
-                var initialObjectiveVectors = evaluator.Evaluate(initialSolutions, random);
+                var initialObjectiveVectors = evaluator.Evaluate(initialSolutions, random.Fork(nameof(Evaluator)));
                 return Population.From(initialSolutions.ToEvaluated(initialObjectiveVectors)).ToPopulationState();
             }
 
             var oldPopulation = previousState.Population.EvaluatedCandidates;
             var parentCount = populationSize * 2;
-            var parents = selector.Select(oldPopulation, parentCount, random);
-            var offspring = crossover.Cross(parents.ToParents(), random);
-            offspring = mutationRouter.Route(offspring, random, (selected, batch) =>
-                selected is null ? batch : selected.Mutate(batch, random));
+            var parents = selector.Select(oldPopulation, parentCount, random.Fork(nameof(Selector)));
+            var offspring = crossover.Cross(parents.ToParents(), random.Fork(nameof(Crossover)));
+            offspring = mutationRouter.Route(offspring, random.Fork(nameof(Mutator)), (selected, batch, batchRandom) =>
+                selected is null ? batch : selected.Mutate(batch, batchRandom));
             if (refiner is not null)
             {
-                offspring = refiner.Refine(offspring, random);
+                offspring = refiner.Refine(offspring, random.Fork(nameof(Refiner)));
             }
 
-            var offspringPopulation = offspring.ToEvaluated(evaluator.Evaluate(offspring, random));
+            var offspringPopulation = offspring.ToEvaluated(evaluator.Evaluate(offspring, random.Fork(nameof(Evaluator))));
             var newPopulation = ElitismReplacer.Replace(oldPopulation, offspringPopulation, problem.Objective, populationSize, elites);
             return Population.From(newPopulation).ToPopulationState();
         }

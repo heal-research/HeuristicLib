@@ -61,11 +61,11 @@ public sealed class AlgorithmOracleTests
     }
 
     [Theory]
-    // Seed 42: observed 0.0002762090650486988; threshold > 10x.
+    // Seed 42: observed 0.00025707343863578207; threshold > 10x.
     [InlineData("GeneticAlgorithm", 0.003)]
-    // Seed 42: observed 2.3188560565205253e-15; threshold > 10x.
+    // Seed 42: observed 4.085259306897277e-16; threshold > 10x.
     [InlineData("EvolutionStrategy.Plus", 1e-11)]
-    // Seed 42: observed 0.04483902436178924; threshold > 10x.
+    // Seed 42: observed 0.012314946586662979; threshold > 10x.
     [InlineData("HillClimber", 0.5)]
     public void Sphere_FixedBudgetApproachesOptimum(string name, double threshold)
     {
@@ -101,7 +101,7 @@ public sealed class AlgorithmOracleTests
         front.ShouldNotBeEmpty();
         // Vertical distance to the documented ZDT1 front at each f1 (an upper bound on Euclidean distance).
         var distance = front.Average(point => Math.Abs(point.ObjectiveVector[1] - (1 - Math.Sqrt(point.ObjectiveVector[0]))));
-        // Seed 42, 24 members, 60 generations: observed 0.0019157795276874324; threshold > 10x.
+        // Seed 42, 24 members, 60 generations: observed 0.003100649244528452; threshold > 10x.
         distance.ShouldBeLessThan(0.1);
     }
 }

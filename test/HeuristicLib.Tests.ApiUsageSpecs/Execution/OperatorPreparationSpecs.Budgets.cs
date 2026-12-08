@@ -83,8 +83,9 @@ public sealed partial class OperatorPreparationSpecs
             {
                 for (var i = 0; i < 4; i++)
                 {
-                    var value = reader.Read(random);
-                    var candidate = mutator.Mutate([new RealVector(value)], random)[0];
+                    var iterationRandom = random.Fork(i);
+                    var value = reader.Read(iterationRandom.Fork(nameof(Reader)));
+                    var candidate = mutator.Mutate([new RealVector(value)], iterationRandom.Fork(nameof(Mutator)))[0];
                     yield return SingleSolutionState.From(candidate, new ObjectiveVector(0));
                 }
                 await Task.CompletedTask;

@@ -120,13 +120,13 @@ public record AlpsGeneticAlgorithm<TCandidate>
 
             if (previousState is null)
             {
-                var initialLayerPopulation = creator.Create(populationSize, random);
+                var initialLayerPopulation = creator.Create(populationSize, random.Fork(nameof(Creator)));
                 if (refiner is not null)
                 {
-                    initialLayerPopulation = refiner.Refine(initialLayerPopulation, random);
+                    initialLayerPopulation = refiner.Refine(initialLayerPopulation, random.Fork(nameof(Refiner)));
                 }
 
-                var initialPopulation = initialLayerPopulation.ToEvaluated(evaluator.Evaluate(initialLayerPopulation, random));
+                var initialPopulation = initialLayerPopulation.ToEvaluated(evaluator.Evaluate(initialLayerPopulation, random.Fork(nameof(Evaluator))));
                 return new()
                 {
                     Population = [Population.From(initialPopulation)],
@@ -136,7 +136,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
 
             var offspringCount = populationSize;
             var oldPopulation = previousState.Population[0].EvaluatedCandidates.ToArray();
-            var selectedParents = selector.Select(oldPopulation, offspringCount * 2, random);
+            var selectedParents = selector.Select(oldPopulation, offspringCount * 2, random.Fork(nameof(Selector)));
             var parentPairs = new Parents<TCandidate>[offspringCount];
             var offspringAges = new int[offspringCount];
             var nextAge = previousState.Ages[0].DefaultIfEmpty(0).Max() + 1;
@@ -146,15 +146,15 @@ public record AlpsGeneticAlgorithm<TCandidate>
                 offspringAges[i] = nextAge;
             }
 
-            var offspring = crossover.Cross(parentPairs, random);
-            offspring = mutationRouter.Route(offspring, random, (selected, batch) =>
-                selected is null ? batch : selected.Mutate(batch, random));
+            var offspring = crossover.Cross(parentPairs, random.Fork(nameof(Crossover)));
+            offspring = mutationRouter.Route(offspring, random.Fork(nameof(Mutator)), (selected, batch, batchRandom) =>
+                selected is null ? batch : selected.Mutate(batch, batchRandom));
             if (refiner is not null)
             {
-                offspring = refiner.Refine(offspring, random);
+                offspring = refiner.Refine(offspring, random.Fork(nameof(Refiner)));
             }
 
-            var offspringPopulation = offspring.ToEvaluated(evaluator.Evaluate(offspring, random));
+            var offspringPopulation = offspring.ToEvaluated(evaluator.Evaluate(offspring, random.Fork(nameof(Evaluator))));
             var newPopulation = ElitismReplacer.Replace(oldPopulation, offspringPopulation, problem.Objective, offspringCount, elites);
 
             return new()

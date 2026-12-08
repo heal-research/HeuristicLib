@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using HEAL.HeuristicLib.Operators.Interceptors;
+using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Algorithms;
 
@@ -65,28 +66,18 @@ public class IterativeAlgorithmExecutionTests
     }
 
     [Fact]
-    public async Task Interceptor_ReceivesTheIterationRandom()
+    public async Task StepInterceptorAndTerminalStateEvaluation_ReceiveSeparateStreams()
     {
         var interceptor = new RecordingInterceptor();
-        var random = new RecordingRandom();
         var executor = new ProbeExecutor(interceptor) { TerminalAtValue = 2 };
 
-        _ = await Collect(executor, random, ct: TestContext.Current.CancellationToken);
+        _ = await Collect(executor, RandomNumberGenerator.Create(1), ct: TestContext.Current.CancellationToken);
 
-        interceptor.Random.ShouldBeSameAs(random);
-    }
-
-    [Fact]
-    public async Task TerminalStateEvaluation_ReceivesTheInterceptorsIterationRandom()
-    {
-        var interceptor = new RecordingInterceptor();
-        var random = RandomNumberGenerator.Create(1);
-        var executor = new ProbeExecutor(interceptor) { TerminalAtValue = 2 };
-
-        _ = await Collect(executor, random, ct: TestContext.Current.CancellationToken);
-
-        executor.TerminalStateRandom.ShouldNotBeNull().ShouldBeSameAs(interceptor.Random);
-        executor.TerminalStateRandom.ShouldNotBeSameAs(random);
+        var streams = new StreamRecorder();
+        streams.Record(executor.StepRandom.ShouldNotBeNull());
+        streams.Record(interceptor.Random.ShouldNotBeNull());
+        streams.Record(executor.TerminalStateRandom.ShouldNotBeNull());
+        streams.ShouldHaveSeparateStreams(expectedCalls: 3);
     }
 
     [Fact]
@@ -134,6 +125,7 @@ public class IterativeAlgorithmExecutionTests
         public bool StopBeforeFirstStep { get; init; }
         public int StepCalls { get; private set; }
         public ProbeState? FirstPreviousState { get; private set; }
+        public IRandomNumberGenerator? StepRandom { get; private set; }
         public IRandomNumberGenerator? TerminalStateRandom { get; private set; }
         public List<string> Events { get; } = [];
 
@@ -141,6 +133,7 @@ public class IterativeAlgorithmExecutionTests
         {
             Events.Add("step");
             StepCalls++;
+            StepRandom = random;
             FirstPreviousState ??= previousState;
             return new ProbeState((previousState?.Value ?? 0) + 1);
         }
@@ -195,7 +188,7 @@ public class IterativeAlgorithmExecutionTests
         public IRandomNumberGenerator Fork(ulong forkKey)
         {
             ForkKeys.Add(forkKey);
-            return this;
+            return new RecordingRandom();
         }
     }
 }

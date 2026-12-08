@@ -115,27 +115,27 @@ public record NSGA2<TCandidate>
         {
             if (previousState is null)
             {
-                var initialSolutions = creator.Create(populationSize, random);
+                var initialSolutions = creator.Create(populationSize, random.Fork(nameof(Creator)));
                 if (refiner is not null)
                 {
-                    initialSolutions = refiner.Refine(initialSolutions, random);
+                    initialSolutions = refiner.Refine(initialSolutions, random.Fork(nameof(Refiner)));
                 }
 
-                var initialPopulation = initialSolutions.ToEvaluated(evaluator.Evaluate(initialSolutions, random));
+                var initialPopulation = initialSolutions.ToEvaluated(evaluator.Evaluate(initialSolutions, random.Fork(nameof(Evaluator))));
                 return Population.From(initialPopulation).ToPopulationState();
             }
 
-            var parents = selector.Select(previousState.Population.EvaluatedCandidates, populationSize * 2, random).ToParents();
-            var children = crossover.Cross(parents, random);
-            var mutants = mutationRouter.Route(children, random, (selected, batch) =>
-                selected is null ? batch : selected.Mutate(batch, random));
+            var parents = selector.Select(previousState.Population.EvaluatedCandidates, populationSize * 2, random.Fork(nameof(Selector))).ToParents();
+            var children = crossover.Cross(parents, random.Fork(nameof(Crossover)));
+            var mutants = mutationRouter.Route(children, random.Fork(nameof(Mutator)), (selected, batch, batchRandom) =>
+                selected is null ? batch : selected.Mutate(batch, batchRandom));
             if (refiner is not null)
             {
-                mutants = refiner.Refine(mutants, random);
+                mutants = refiner.Refine(mutants, random.Fork(nameof(Refiner)));
             }
 
-            var newPopulation = mutants.ToEvaluated(evaluator.Evaluate(mutants, random));
-            var nextPopulation = replacer.Replace(previousState.Population.EvaluatedCandidates, newPopulation, populationSize, random);
+            var newPopulation = mutants.ToEvaluated(evaluator.Evaluate(mutants, random.Fork(nameof(Evaluator))));
+            var nextPopulation = replacer.Replace(previousState.Population.EvaluatedCandidates, newPopulation, populationSize, random.Fork(nameof(Replacer)));
 
             return Population.From(nextPopulation).ToPopulationState();
         }

@@ -81,9 +81,9 @@ public sealed class CompareAlgorithmsDocumentationSpecs
     // The page quotes these rows.
     private static readonly string[] Expected =
     [
-        "Sphere, GA                3.86E-06   1.53E-05    8.3E-05        20000",
-        "Sphere, hill climber        0.0149     0.0259     0.0739         4451",
-        "Rastrigin, GA              0.00512       2.99       5.97        20000",
-        "Rastrigin, hill climber         60       96.5        136          781"
+        "Sphere, GA                9.68E-06   2.16E-05   4.34E-05        20000",
+        "Sphere, hill climber        0.0122     0.0298     0.0514         4421",
+        "Rastrigin, GA              0.00439       2.99       4.98        20000",
+        "Rastrigin, hill climber       42.1        103        167          751"
     ];
 }

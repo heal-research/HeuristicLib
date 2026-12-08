@@ -106,13 +106,13 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
         {
             if (previousState is null)
             {
-                var initialSolutions = creator.Create(populationSize, random);
+                var initialSolutions = creator.Create(populationSize, random.Fork(nameof(Creator)));
                 if (refiner is not null)
                 {
-                    initialSolutions = refiner.Refine(initialSolutions, random);
+                    initialSolutions = refiner.Refine(initialSolutions, random.Fork(nameof(Refiner)));
                 }
 
-                var initialPopulation = initialSolutions.ToEvaluated(evaluator.Evaluate(initialSolutions, random));
+                var initialPopulation = initialSolutions.ToEvaluated(evaluator.Evaluate(initialSolutions, random.Fork(nameof(Evaluator))));
                 return Population.From(initialPopulation).ToPopulationState();
             }
 
@@ -121,25 +121,25 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
 
             if (oldPopulation.Count <= 0)
             {
-                var initialCandidates = creator.Create(populationSize, random);
+                var initialCandidates = creator.Create(populationSize, random.Fork(nameof(Creator)));
                 if (refiner is not null)
                 {
-                    initialCandidates = refiner.Refine(initialCandidates, random);
+                    initialCandidates = refiner.Refine(initialCandidates, random.Fork(nameof(Refiner)));
                 }
 
-                newPop = initialCandidates.ToEvaluated(evaluator.Evaluate(initialCandidates, random));
+                newPop = initialCandidates.ToEvaluated(evaluator.Evaluate(initialCandidates, random.Fork(nameof(Evaluator))));
             }
             else
             {
-                var selected = selector.Select(oldPopulation, maxEffort * 2, random);
-                var population = crossover.Cross(selected.ToParents(), random);
-                population = mutator.Mutate(population, random);
+                var selected = selector.Select(oldPopulation, maxEffort * 2, random.Fork(nameof(Selector)));
+                var population = crossover.Cross(selected.ToParents(), random.Fork(nameof(Crossover)));
+                population = mutator.Mutate(population, random.Fork(nameof(Mutator)));
                 if (refiner is not null)
                 {
-                    population = refiner.Refine(population, random);
+                    population = refiner.Refine(population, random.Fork(nameof(Refiner)));
                 }
 
-                newPop = population.ToEvaluated(evaluator.Evaluate(population, random)).Zip(selected.ToEvaluatedCandidatesPairs())
+                newPop = population.ToEvaluated(evaluator.Evaluate(population, random.Fork(nameof(Evaluator)))).Zip(selected.ToEvaluatedCandidatesPairs())
                     .Where(pair => pair.Item1.ObjectiveVector.Dominates(Combine(pair.Item2, problem.Objective, strictness), problem.Objective))
                     .Select(pair => pair.Item1).ToArray();
             }

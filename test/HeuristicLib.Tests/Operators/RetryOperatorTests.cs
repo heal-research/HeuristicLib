@@ -5,6 +5,7 @@ using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.ExecutionInfrastructure.OperatorFoundation;
+using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Operators;
 
@@ -13,7 +14,7 @@ public sealed class RetryOperatorTests
     [Theory]
     [InlineData(0)]
     [InlineData(2)]
-    public void Retry_UsesTheSameArgumentsAndRandomAndCountsSuccessfulCalls(int failures)
+    public void Retry_UsesTheSameArgumentsAndAForkPerAttemptAndCountsSuccessfulCalls(int failures)
     {
         var attempts = 0;
         var random = RandomNumberGenerator.Create(7);
@@ -22,7 +23,6 @@ public sealed class RetryOperatorTests
         var leaf = new CallbackMutator((input, rng) =>
         {
             input.ShouldBeSameAs(parents);
-            rng.ShouldBeSameAs(random);
             consumed.Add(rng.NextInt(int.MaxValue));
             if (attempts++ < failures)
                 throw new RetryableOperationException("try again");
@@ -43,7 +43,7 @@ public sealed class RetryOperatorTests
         scope.Results.Result(innerTime).CurrentDuration.ShouldBe(TimeSpan.FromMilliseconds(failures + 1));
         scope.Results.Result(outerTime).CurrentDuration.ShouldBe(TimeSpan.FromMilliseconds(2 * (failures + 1) + 1));
         var expectedRandom = RandomNumberGenerator.Create(7);
-        consumed.ShouldBe(Enumerable.Range(0, attempts).Select(_ => expectedRandom.NextInt(int.MaxValue)));
+        consumed.ShouldBe(Enumerable.Range(1, attempts).Select(attempt => expectedRandom.Fork(attempt).NextInt(int.MaxValue)));
     }
 
     [Theory]
@@ -143,7 +143,7 @@ public sealed class RetryOperatorTests
     }
 
     [Fact]
-    public void SuccessfulRetryWithCountingAndDuration_AddsNoWarmedInvocationAllocations()
+    public void SuccessfulRetryWithCountingAndDuration_AddsNoWarmedInvocationAllocationsBesidesTheFork()
     {
         var leaf = new CallbackMutator(static (parents, _) => parents);
         var source = leaf.Retry(3).Named("inspected");
@@ -152,7 +152,9 @@ public sealed class RetryOperatorTests
         var executor = scope
             .Resolve<int, ISearchSpace<int>, IProblem<int, ISearchSpace<int>>>(source.Timed(new Duration()).Counting(leaf, out var counted), problem);
         var counter = scope.Results.Result(counted);
-        var random = RandomNumberGenerator.Create(1);
+
+        // This generator returns itself as its fork, so the fork of each attempt adds no allocation to the measurement.
+        var random = new SequenceRandomNumberGenerator();
         IReadOnlyList<int> input = [1];
         IReadOnlyList<int>? result = null;
         for (var i = 0; i < 20_000; i++)

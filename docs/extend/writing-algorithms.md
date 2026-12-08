@@ -37,7 +37,7 @@ Operator slots, including terminators, name their operation and candidate. An in
 
 The run's search space and problem arrive as method type arguments on `CreateExecutor`, together with a scope typed to them whose `Problem` property supplies the object. The nested executor only needs the resolved operators and interceptor. Configurations omit the run types from operator slots.
 
-Resolution calls this protected hook for every build. The hook returns `IterativeAlgorithmExecutor`, so the compiler requires an executor that applies the interceptor. Resolve the optional `Interceptor` alongside the other configured children and pass it to the executor constructor. The executor base applies it in the iteration loop, before checking terminal state and yielding. Its result becomes the next iteration's previous state. `ExecuteStep`, the interceptor and the protected `IsTerminalState` hook receive the same per-iteration random number generator, so an algorithm that owns a terminator passes that generator on.
+Resolution calls this protected hook for every build. The hook returns `IterativeAlgorithmExecutor`, so the compiler requires an executor that applies the interceptor. Resolve the optional `Interceptor` alongside the other configured children and pass it to the executor constructor. The executor base applies it in the iteration loop, before checking terminal state and yielding. Its result becomes the next iteration's previous state. `ExecuteStep`, the interceptor and the protected `IsTerminalState` hook each receive their own random number generator for the iteration. An algorithm that owns a terminator passes it the generator that `IsTerminalState` receives.
 
 ### When to name the search space and problem instead
 
@@ -62,6 +62,21 @@ Use `.TerminatedAfterIterations(count)` or another terminator when the algorithm
 Resolve the optional interceptor and every other configured child operator through the scope that `CreateExecutor` receives. Retain the resolved children on the executor. Do not call operator configurations directly from `ExecuteStep` or resolve children on every iteration.
 
 Keep private counters and adaptation data in executor fields. An executor that should outlive a child scope, such as a cache, is kept by sharing its configuration: [Sharing executors](/guide/fundamentals/configurations#sharing-executors) states who owns it and which scopes reuse it, and [Evaluations of a refined candidate](/guide/fundamentals/operator-composition#evaluations-of-a-refined-candidate) shows it for a cache. Resolve a counter or duration with `scope.Resolve(counter)`, and use `scope.Results.Result(analyzer)` for an analysis result. Keep iteration position, previous search state and invocation local values in the operation or iterator. A paused iterator retains its children, interceptor and run-bound results when another context constructs an executor. Never mutate the configuration record.
+
+## Give every operator call its own generator {#random-streams}
+
+An algorithm never passes one generator to two operator calls. Operators fork the generator they receive, so two calls with the same generator draw the same numbers. A crossover and a mutator would then make related choices for every offspring. [When to fork](/guide/execution/randomness#when-to-fork) explains why drawing in between does not separate them.
+
+Fork the step's generator by the name of the operator, as the example does with `nameof(Creator)` and `nameof(Evaluator)`. When a step calls an operator more than once, fork again by the index of the call:
+
+```csharp
+for (var i = 0; i < islands.Length; i++)
+{
+    var parents = selector.Select(islands[i], count, random.Fork(nameof(Selector)).Fork(i));
+}
+```
+
+Keep the keys fixed. Renaming an operator property changes the results of seeded runs. A key that depends on thread IDs or completion order makes runs irreproducible. Runs of child algorithms and evaluations of a problem count as calls too.
 
 ## An objective that changes during a run
 
@@ -90,7 +105,7 @@ Recommendation discovery uses `IRecommends<TOperator>`, where `TOperator` is the
 A custom algorithm should:
 
 1. Yield a state after each meaningful step.
-2. Accept the supplied random source and derive stable child streams when work is independent.
+2. Accept the supplied random source and fork it under a stable key for [every operator call](#random-streams).
 3. Check cancellation through the inherited run loop.
 4. Keep simultaneous runs independent.
 5. Work with interceptors when it derives from `IterativeAlgorithm`.

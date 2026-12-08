@@ -149,10 +149,10 @@ public class CycleAlgorithmAnalysisScenarios
             {
                 ct.ThrowIfCancellationRequested();
 
-                var objectiveVector = evaluator.Evaluate([candidate], random).Single();
+                var objectiveVector = evaluator.Evaluate([candidate], random.Fork(0)).Single();
                 var currentState = Population.From([candidate.ToEvaluated(objectiveVector)]).ToPopulationState();
 
-                yield return interceptor.Transform(currentState, initialState, random);
+                yield return interceptor.Transform(currentState, initialState, random.Fork(1));
                 await Task.CompletedTask;
             }
         }

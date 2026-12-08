@@ -21,8 +21,8 @@ public class WeightedRouterSpecs
         IReadOnlyList<int> offspring = [10, 20, 30, 40];
         var random = RandomNumberGenerator.Create(7);
 
-        var result = mutationRouter.Route(offspring, random, (selected, batch) =>
-            selected is null ? batch : selected.Mutate(batch, random));
+        var result = mutationRouter.Route(offspring, random, (selected, batch, batchRandom) =>
+            selected is null ? batch : selected.Mutate(batch, batchRandom));
 
         result.Count.ShouldBe(offspring.Count);
         for (var i = 0; i < result.Count; i++)
@@ -35,7 +35,7 @@ public class WeightedRouterSpecs
         var router = WeightedRouter.Create(1, 10, 100);
         IReadOnlyList<int> inputs = [1, 2, 3, 4];
 
-        var shifted = router.Route(inputs, RandomNumberGenerator.Create(7), static (offset, batch) => batch.Select(input => input + offset).ToArray());
+        var shifted = router.Route(inputs, RandomNumberGenerator.Create(7), static (offset, batch, _) => batch.Select(input => input + offset).ToArray());
 
         shifted.Count.ShouldBe(inputs.Count);
     }
@@ -45,7 +45,7 @@ public class WeightedRouterSpecs
     {
         var router = WeightedRouter.Create(["common", "rare"], [9.0, 1.0]);
 
-        var created = router.Route(5, RandomNumberGenerator.Create(7), static (kind, items) => Enumerable.Repeat(kind, items.Count).ToArray());
+        var created = router.Route(5, RandomNumberGenerator.Create(7), static (kind, items, _) => Enumerable.Repeat(kind, items.Count).ToArray());
 
         created.Count.ShouldBe(5);
         created.ShouldAllBe(kind => kind == "common" || kind == "rare");

@@ -66,7 +66,7 @@ public sealed class Estimation : IItemOperation<Estimation>
     {
         public IReadOnlyList<double> Estimate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
         {
-            return Children.Route(candidates, random, (child, batch) => child.Estimate(batch, random));
+            return Children.Route(candidates, random, (child, batch, batchRandom) => child.Estimate(batch, batchRandom));
         }
     }
 }

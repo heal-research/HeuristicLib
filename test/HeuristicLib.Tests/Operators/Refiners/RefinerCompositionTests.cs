@@ -208,8 +208,8 @@ public class RefinerCompositionTests
         var refiner = ChoosePerItem.Create([AddOffset(1), Multiply(2)], [1.0, 1.0]);
         var candidates = new[] { 3, 3, 3, 3, 3, 3, 3, 3 };
 
-        var first = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(refiner, CreateProblem()).Refine(candidates, RandomNumberGenerator.Create(7));
-        var second = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(refiner, CreateProblem()).Refine(candidates, RandomNumberGenerator.Create(7));
+        var first = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(refiner, CreateProblem()).Refine(candidates, RandomNumberGenerator.Create(1));
+        var second = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(refiner, CreateProblem()).Refine(candidates, RandomNumberGenerator.Create(1));
 
         second.ShouldBe(first);
         // Both children are actually reachable, or the comparison above would be vacuous.

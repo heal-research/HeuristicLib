@@ -28,8 +28,8 @@ public class EncodingOperatorSpecs
         var mutator = resolver.Resolve(new UniformMutator());
         var random = RandomNumberGenerator.Create(42);
 
-        var children = crossover.Cross([new Parents<RealVector>([-2, 4, 6], [3, 1, -5])], random);
-        var offspring = mutator.Mutate(children, random);
+        var children = crossover.Cross([new Parents<RealVector>([-2, 4, 6], [3, 1, -5])], random.Fork(0));
+        var offspring = mutator.Mutate(children, random.Fork(1));
 
         offspring.Count.ShouldBe(1);
         space.Contains(offspring[0]).ShouldBeTrue();

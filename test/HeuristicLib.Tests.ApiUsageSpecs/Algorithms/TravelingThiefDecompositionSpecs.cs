@@ -122,8 +122,9 @@ public sealed class TravelingThiefDecompositionSpecs
             {
                 for (var turn = 0; turn < 3; turn++)
                 {
-                    packingProblem.Tour = tours.RunToCompletion(random, ct: ct).EvaluatedCandidate.Candidate;
-                    tourProblem.Packing = packings.RunToCompletion(random, ct: ct).EvaluatedCandidate.Candidate;
+                    var turnRandom = random.Fork(turn);
+                    packingProblem.Tour = tours.RunToCompletion(turnRandom.Fork(nameof(Tours)), ct: ct).EvaluatedCandidate.Candidate;
+                    tourProblem.Packing = packings.RunToCompletion(turnRandom.Fork(nameof(Packings)), ct: ct).EvaluatedCandidate.Candidate;
                     yield return new ThiefState(packingProblem.Tour, tourProblem.Packing);
                 }
                 await Task.CompletedTask;

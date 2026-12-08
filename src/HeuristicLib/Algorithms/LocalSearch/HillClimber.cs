@@ -132,14 +132,14 @@ public record HillClimber<TCandidate>
 
         private SingleSolutionState<TCandidate> CreateInitialState(IRandomNumberGenerator random)
         {
-            var created = creator.Create(1, random);
+            var created = creator.Create(1, random.Fork(nameof(Creator)));
             if (refiner is not null)
             {
-                created = refiner.Refine(created, random);
+                created = refiner.Refine(created, random.Fork(nameof(Refiner)));
             }
 
             var initialSolution = created[0];
-            var initialCandidate = initialSolution.ToEvaluated(evaluator.Evaluate([initialSolution], random)[0]);
+            var initialCandidate = initialSolution.ToEvaluated(evaluator.Evaluate([initialSolution], random.Fork(nameof(Evaluator)))[0]);
             return ToState(initialCandidate);
         }
 
@@ -152,16 +152,15 @@ public record HillClimber<TCandidate>
                 // The last batch holds only the neighbors left, so a step never examines more than maxNeighbors.
                 neighborCount = Math.Min(batchSize, maxNeighbors - examined);
 
-                // Operators fork their generator per candidate position without advancing it, so each batch needs its
-                // own stream or it would repeat the neighbors of the first one.
+                // Every batch calls the same operators, so its index keeps it from repeating the neighbors of the first.
                 var batchRandom = random.Fork(batch);
-                var candidates = mutator.Mutate(Enumerable.Repeat(current.Candidate, neighborCount).ToArray(), batchRandom);
+                var candidates = mutator.Mutate(Enumerable.Repeat(current.Candidate, neighborCount).ToArray(), batchRandom.Fork(nameof(Mutator)));
                 if (refiner is not null)
                 {
-                    candidates = refiner.Refine(candidates, batchRandom);
+                    candidates = refiner.Refine(candidates, batchRandom.Fork(nameof(Refiner)));
                 }
 
-                var objectiveVectors = evaluator.Evaluate(candidates, batchRandom);
+                var objectiveVectors = evaluator.Evaluate(candidates, batchRandom.Fork(nameof(Evaluator)));
                 for (var index = 0; index < objectiveVectors.Count; index++)
                 {
                     var incumbent = improvement ?? current;

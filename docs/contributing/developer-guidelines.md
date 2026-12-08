@@ -308,6 +308,17 @@ Matching signatures do not satisfy another nominal role. `IOperator<TOperation, 
 
 A wrapping executor derives from `WrappingExecutor<TExecutor, TWrapper>`. A routed executor derives from `RoutingExecutor<TExecutor>`.
 
+### § 4.20 Give every call its own random stream
+
+Never pass one RNG to two calls that may fork it. This covers operator calls, child algorithm runs and problem evaluations. Single-candidate bases fork the RNG they receive by batch position, so two calls with the same RNG draw the same numbers.
+
+- Fork once per call by the operator's property name, such as `random.Fork(nameof(Crossover))`. Fork again by the call's index when an operator is called several times.
+- Do not draw a value to derive the fork key. Drawing changes the parent's state and fails with `RandomHelpers.NoRandom`.
+- A call that is the only one may receive the RNG itself.
+- Code that only draws may keep using one RNG.
+
+[Give every operator call its own generator](/extend/writing-algorithms#random-streams) shows the pattern.
+
 ## § 5 Immutability and collection ownership
 
 ### § 5.1 Treat candidates as immutable values

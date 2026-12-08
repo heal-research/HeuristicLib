@@ -3,8 +3,8 @@ import { useId } from "vue";
 import ArrowMarkers from "./ArrowMarkers.vue";
 import HlFigure from "./HlFigure.vue";
 
-// How one root generator fans out: a fork per run, a fork per iteration inside a run, and the stream that the
-// iteration hands to the step's operators. A terminator added with TerminatedBy draws from a stream of its own.
+// How one root generator fans out: a fork per run, a fork per iteration inside a run, and the separate streams that
+// the iteration derives for its operator calls, interceptor and terminator. A terminator added with TerminatedBy draws from a stream of its own.
 const id = useId();
 const arrow = `url(#${id}-arrow)`;
 
@@ -39,7 +39,7 @@ const connect = (x1: number, y1: number, x2: number, y2: number) => {
             class="hl-dg"
             viewBox="-14 -14 728 266"
             role="img"
-            aria-label="The root generator with seed 123 forks one stream per run. Inside a run, the algorithm forks one stream per iteration, keyed by the iteration index, and passes it to the step's operators, the interceptor and the algorithm's terminator. A terminator added with TerminatedBy receives a separate stream under a dedicated key, forked once per yielded state."
+            aria-label="The root generator with seed 123 forks one stream per run. Inside a run, the algorithm forks one stream per iteration, keyed by the iteration index, and derives separate streams from it for each operator call of the step, the interceptor and the algorithm's terminator. A terminator added with TerminatedBy receives a separate stream under the name Terminator, forked once per yielded state."
         >
             <ArrowMarkers :id="id" />
             <rect class="node primary" :x="root.x" :y="root.y" :width="root.w" :height="root.h" rx="10" />
@@ -113,7 +113,7 @@ const connect = (x1: number, y1: number, x2: number, y2: number) => {
             <text class="s" :x="iterationX + iterationW / 2" y="160" text-anchor="middle">⋮</text>
 
             <text class="m" :x="iterationX + 12" :y="terminator.y + 23">TerminatedBy</text>
-            <text class="s" :x="iterationX + 12" :y="terminator.y + 41">dedicated key, then</text>
+            <text class="mm" :x="iterationX + 12" :y="terminator.y + 41">Fork("Terminator")</text>
             <text class="s" :x="iterationX + 12" :y="terminator.y + 55">one fork per state</text>
             <path
                 class="edge"
@@ -121,8 +121,8 @@ const connect = (x1: number, y1: number, x2: number, y2: number) => {
                 :marker-end="arrow"
             />
 
-            <text class="t" :x="step.x + 14" :y="step.y + 24">The same stream for</text>
-            <text class="s" :x="step.x + 14" :y="step.y + 44">the step's operators</text>
+            <text class="t" :x="step.x + 14" :y="step.y + 24">One stream each for</text>
+            <text class="s" :x="step.x + 14" :y="step.y + 44">every operator call</text>
             <text class="s" :x="step.x + 14" :y="step.y + 61">the interceptor</text>
             <text class="s" :x="step.x + 14" :y="step.y + 78">the algorithm's</text>
             <text class="s" :x="step.x + 14" :y="step.y + 93">terminator</text>

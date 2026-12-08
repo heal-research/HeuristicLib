@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Neighborhoods;
@@ -69,15 +70,20 @@ public record RoarNetProblem<TG, TS, TP, TM1, TM2, TM3>(
     )
     { }
 
+    // A box compares by reference, so counting the requests does not change the equality of the record.
+    private readonly StrongBox<ulong> requestCount = new();
+
     public TP Problem { get; } = Problem;
     public TS SearchSpace { get; } = Problem.SearchSpace;
 
-    public IRoarNetNeighborhood<TG> ConstructionNeighbourhood() => new RoarNetNeighborhood<TG, TS, TP, TM1>(ConstructionNeighborhood, this, Registry, Rng);
-    public IRoarNetNeighborhood<TG> DestructionNeighbourhood() => new RoarNetNeighborhood<TG, TS, TP, TM2>(DestructionNeighborhood, this, Registry, Rng);
-    public IRoarNetNeighborhood<TG> LocalNeighbourhood() => new RoarNetNeighborhood<TG, TS, TP, TM3>(LocalNeighborhood, this, Registry, Rng);
-    public IRoarNetSolution<TG> EmptySolution() => new RoarNetSolution<TG>(EmptyCreator.Create(1, Rng)[0], this);
-    public IRoarNetSolution<TG> RandomSolution() => new RoarNetSolution<TG>(RandomCreator.Create(1, Rng)[0], this);
-    public IRoarNetSolution<TG> HeuristicSolution() => new RoarNetSolution<TG>(HeuristicCreator.Create(1, Rng)[0], this);
-    public double? LowerBound(TG genotype) => BoundsEvaluator.Evaluate([genotype], Rng)[0][0];
-    public double? Objective(TG genotype) => Evaluator.Evaluate([genotype], Rng)[0][0];
+    public IRoarNetNeighborhood<TG> ConstructionNeighbourhood() => new RoarNetNeighborhood<TG, TS, TP, TM1>(ConstructionNeighborhood, this, Registry, NextStream());
+    public IRoarNetNeighborhood<TG> DestructionNeighbourhood() => new RoarNetNeighborhood<TG, TS, TP, TM2>(DestructionNeighborhood, this, Registry, NextStream());
+    public IRoarNetNeighborhood<TG> LocalNeighbourhood() => new RoarNetNeighborhood<TG, TS, TP, TM3>(LocalNeighborhood, this, Registry, NextStream());
+    public IRoarNetSolution<TG> EmptySolution() => new RoarNetSolution<TG>(EmptyCreator.Create(1, NextStream())[0], this);
+    public IRoarNetSolution<TG> RandomSolution() => new RoarNetSolution<TG>(RandomCreator.Create(1, NextStream())[0], this);
+    public IRoarNetSolution<TG> HeuristicSolution() => new RoarNetSolution<TG>(HeuristicCreator.Create(1, NextStream())[0], this);
+    public double? LowerBound(TG genotype) => BoundsEvaluator.Evaluate([genotype], NextStream())[0][0];
+    public double? Objective(TG genotype) => Evaluator.Evaluate([genotype], NextStream())[0][0];
+
+    private IRandomNumberGenerator NextStream() => Rng.Fork(requestCount.Value++);
 }

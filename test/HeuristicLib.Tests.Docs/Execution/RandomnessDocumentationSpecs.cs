@@ -21,10 +21,10 @@ public sealed class RandomnessDocumentationSpecs
         #endregion randomness-draw-values
 
         // The page quotes these values rounded to four decimals and the candidate to three.
-        Math.Round(unitValue, 4).ShouldBe(0.2107);
-        Math.Round(boundedValue, 4).ShouldBe(1.7587);
-        Math.Round(normalValue, 4).ShouldBe(-0.3852);
-        candidate.Select(value => Math.Round(value, 3)).ShouldBe([-2.896, -3.298, 1.059, -4.884]);
+        Math.Round(unitValue, 4).ShouldBe(0.7379);
+        Math.Round(boundedValue, 4).ShouldBe(-3.7356);
+        Math.Round(normalValue, 4).ShouldBe(0.4263);
+        candidate.Select(value => Math.Round(value, 3)).ShouldBe([-0.958, -2.989, -2.64, -2.737]);
     }
 
     [Fact]
@@ -43,9 +43,9 @@ public sealed class RandomnessDocumentationSpecs
 
         // The page quotes this output.
         PrintedOutput.Lines().ShouldBe([
-            "root.Fork(0) first draw: 0.7379",
-            "root.Fork(1) first draw: 0.3664",
-            "root.Fork(0) again:      0.7379"
+            "root.Fork(0) first draw: 0.7457",
+            "root.Fork(1) first draw: 0.9445",
+            "root.Fork(0) again:      0.7457"
         ]);
     }
 }

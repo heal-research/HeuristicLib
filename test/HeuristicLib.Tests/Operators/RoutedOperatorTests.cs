@@ -180,7 +180,7 @@ public class RoutedOperatorTests
         var router = WeightedRouter.Create(100, 200);
         var random = new SequenceRandomNumberGenerator(0.1, 0.6, 0.9);
 
-        var result = router.Route([1, 2, 3], random, static (value, batch) => Enumerable.Repeat(value, batch.Count).ToArray());
+        var result = router.Route([1, 2, 3], random, static (value, batch, _) => Enumerable.Repeat(value, batch.Count).ToArray());
 
         result.ShouldBe([100, 200, 200]);
     }
@@ -191,7 +191,7 @@ public class RoutedOperatorTests
         var router = WeightedRouter.Create(100, 200, 300);
         var random = new SequenceRandomNumberGenerator(0.9, 0.1, 0.8);
 
-        var result = router.Route(3, random, static (value, positions) =>
+        var result = router.Route(3, random, static (value, positions, _) =>
         {
             positions.ShouldNotBeEmpty();
             return positions.Select(position => value + position).ToArray();
@@ -208,7 +208,7 @@ public class RoutedOperatorTests
         IReadOnlyList<int>? received = null;
 
         // The empty sequence throws on any draw, so this also shows that a certain choice draws nothing.
-        var result = router.Route(inputs, new SequenceRandomNumberGenerator(), (offset, batch) =>
+        var result = router.Route(inputs, new SequenceRandomNumberGenerator(), (offset, batch, _) =>
         {
             received = batch;
             return batch.Select(input => input + offset).ToArray();
@@ -224,13 +224,13 @@ public class RoutedOperatorTests
         var router = WeightedRouter.Create(100, 200);
 
         Should.Throw<InvalidOperationException>(() =>
-            router.Route([1, 2, 3], new SequenceRandomNumberGenerator(0.1, 0.6, 0.9), static (_, batch) => batch.Skip(1).ToArray()));
+            router.Route([1, 2, 3], new SequenceRandomNumberGenerator(0.1, 0.6, 0.9), static (_, batch, _) => batch.Skip(1).ToArray()));
     }
 
     [Fact]
     public void WeightedRouter_AtRate_RoutesAsAThreshold()
     {
-        var result = WeightedRouter.AtRate(0.3).Route([1, 2, 3], new SequenceRandomNumberGenerator(0.1, 0.5, 0.29), static (routed, batch) => batch.Select(_ => routed).ToArray());
+        var result = WeightedRouter.AtRate(0.3).Route([1, 2, 3], new SequenceRandomNumberGenerator(0.1, 0.5, 0.29), static (routed, batch, _) => batch.Select(_ => routed).ToArray());
 
         result.ShouldBe([true, false, true]);
     }
@@ -248,7 +248,7 @@ public class RoutedOperatorTests
     {
         var choice = new object();
         var result = WeightedRouter.AtRate(choice, rate).Route([1, 2], new SequenceRandomNumberGenerator(),
-            static (selected, batch) => Enumerable.Repeat(selected, batch.Count).ToArray());
+            static (selected, batch, _) => Enumerable.Repeat(selected, batch.Count).ToArray());
 
         result.ShouldAllBe(selected => ReferenceEquals(selected, applied ? choice : null));
     }
@@ -264,7 +264,7 @@ public class RoutedOperatorTests
         var random = new SequenceRandomNumberGenerator(drawBelowRate, rate);
 
         var result = WeightedRouter.AtRate("mutate", rate).Route([1, 2], random,
-            static (selected, batch) => Enumerable.Repeat(selected, batch.Count).ToArray());
+            static (selected, batch, _) => Enumerable.Repeat(selected, batch.Count).ToArray());
 
         result.ShouldBe(["mutate", null]);
     }

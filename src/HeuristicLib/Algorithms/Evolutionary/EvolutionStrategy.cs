@@ -152,13 +152,13 @@ public record EvolutionStrategy<TCandidate>
         {
             if (previousState is null)
             {
-                var initialPopulation = creator.Create(populationSize, random);
+                var initialPopulation = creator.Create(populationSize, random.Fork(nameof(Creator)));
                 if (refiner is not null)
                 {
-                    initialPopulation = refiner.Refine(initialPopulation, random);
+                    initialPopulation = refiner.Refine(initialPopulation, random.Fork(nameof(Refiner)));
                 }
 
-                var objectiveVectors = evaluator.Evaluate(initialPopulation, random);
+                var objectiveVectors = evaluator.Evaluate(initialPopulation, random.Fork(nameof(Evaluator)));
                 return Population.From(initialPopulation.ToEvaluated(objectiveVectors)).ToPopulationState();
             }
 
@@ -167,24 +167,24 @@ public record EvolutionStrategy<TCandidate>
 
             if (crossover is null)
             {
-                var parentSolutions = selector.Select(previousState.Population.EvaluatedCandidates, numberOfChildren, random);
+                var parentSolutions = selector.Select(previousState.Population.EvaluatedCandidates, numberOfChildren, random.Fork(nameof(Selector)));
                 parents = parentSolutions.Select(x => x.Candidate).ToArray();
                 parentQualities = parentSolutions.Select(x => x.ObjectiveVector).ToArray();
             }
             else
             {
-                var parentSolutions = selector.Select(previousState.Population.EvaluatedCandidates, numberOfChildren * 2, random);
-                parents = crossover.Cross(parentSolutions.ToParents(), random);
+                var parentSolutions = selector.Select(previousState.Population.EvaluatedCandidates, numberOfChildren * 2, random.Fork(nameof(Selector)));
+                parents = crossover.Cross(parentSolutions.ToParents(), random.Fork(nameof(Crossover)));
                 parentQualities = parentSolutions.Where((_, i) => i % 2 == 0).Select(x => x.ObjectiveVector).ToArray();
             }
 
-            var children = mutator.Mutate(parents, random);
+            var children = mutator.Mutate(parents, random.Fork(nameof(Mutator)));
             if (refiner is not null)
             {
-                children = refiner.Refine(children, random);
+                children = refiner.Refine(children, random.Fork(nameof(Refiner)));
             }
 
-            var evaluatedChildren = children.ToEvaluated(evaluator.Evaluate(children, random));
+            var evaluatedChildren = children.ToEvaluated(evaluator.Evaluate(children, random.Fork(nameof(Evaluator))));
 
             if (adaptation is not null)
             {

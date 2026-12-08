@@ -56,10 +56,10 @@ public class ExperimentDocumentationSpecs
         qualities[0].ShouldBeLessThan(qualities[^1]);
 
         // The page quotes this output.
-        Math.Round(qualities[0], 4).ShouldBe(0.0001);
-        Math.Round(median, 4).ShouldBe(0.0018);
-        Math.Round(qualities[^1], 4).ShouldBe(1.9918);
-        qualities.Count(quality => quality < 0.01).ShouldBe(15);
+        Math.Round(qualities[0], 4).ShouldBe(0.0004);
+        Math.Round(median, 4).ShouldBe(0.0033);
+        Math.Round(qualities[^1], 4).ShouldBe(2.9861);
+        qualities.Count(quality => quality < 0.01).ShouldBe(11);
     }
 
     [Fact]
@@ -107,11 +107,11 @@ public class ExperimentDocumentationSpecs
         // The page quotes this output as (median, best) per population size and mutation rate.
         var quoted = new Dictionary<(int, double), (double Median, double Best)>
         {
-            [(50, 0.1)] = (2.0032, 1.0088),
-            [(50, 0.3)] = (0.9965, 0.9950),
-            [(100, 0.1)] = (0.9955, 0.0019),
-            [(100, 0.3)] = (0.0002, 0.0000),
-            [(200, 0.1)] = (0.0001, 0.0000),
+            [(50, 0.1)] = (1.0418, 0.0009),
+            [(50, 0.3)] = (0.9950, 0.0000),
+            [(100, 0.1)] = (0.9983, 0.0015),
+            [(100, 0.3)] = (0.0001, 0.0000),
+            [(200, 0.1)] = (0.0009, 0.0006),
             [(200, 0.3)] = (0.0000, 0.0000)
         };
         foreach (var group in bySettings)
@@ -211,10 +211,10 @@ public class ExperimentDocumentationSpecs
         #endregion experiment-tunable-check
 
         // The page quotes this output.
-        Math.Round(tuned.MutationRate, 2).ShouldBe(0.51);
-        Math.Round(strength, 2).ShouldBe(0.46);
-        tuned.Elites.ShouldBe(5);
-        Math.Round(before, 4).ShouldBe(0.0018);
+        Math.Round(tuned.MutationRate, 2).ShouldBe(0.58);
+        Math.Round(strength, 2).ShouldBe(0.01);
+        tuned.Elites.ShouldBe(4);
+        Math.Round(before, 4).ShouldBe(0.0033);
         Math.Round(after, 4).ShouldBe(0.0);
 
         #region experiment-tunable-operator

@@ -21,9 +21,10 @@ public sealed record ClampingEvaluator
         BoundedRealVectorSearchSpace searchSpace,
         TestFunctionProblem problem)
     {
-        return candidates
-            .Select(candidate => problem.Evaluate(candidate.Clamp(searchSpace.Minimum, searchSpace.Maximum), random))
+        var clamped = candidates
+            .Select(candidate => candidate.Clamp(searchSpace.Minimum, searchSpace.Maximum))
             .ToArray();
+        return problem.Evaluate(clamped, random);
     }
 }
 #endregion clamping-evaluator

@@ -33,8 +33,8 @@ public record TransformedCreator<TCandidate>(IOperator<Creation, TCandidate> Sou
     {
         public override IReadOnlyList<TCandidate> Create(int count, IRandomNumberGenerator random)
         {
-            var candidates = creator.Create(count, random);
-            return mutator.Mutate(candidates, random);
+            var candidates = creator.Create(count, random.Fork(nameof(SourceCreator)));
+            return mutator.Mutate(candidates, random.Fork(nameof(TransformationMutator)));
         }
     }
 }

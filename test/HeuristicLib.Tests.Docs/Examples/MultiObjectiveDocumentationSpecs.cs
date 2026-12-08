@@ -64,16 +64,16 @@ public sealed class MultiObjectiveDocumentationSpecs
             "Nondominated: 100 of 100",
             "",
             " material    volume   radius   height    h/r",
-            "    108.5      82.4     2.83     3.28   1.16",
-            "    377.1     559.2     4.74     7.92   1.67",
-            "    741.3    1548.3     6.41    11.98   1.87",
-            "   1017.7    2492.4     7.42    14.41   1.94",
-            "   1393.0    3991.5     8.58    17.25   2.01",
-            "   1697.6    5369.6     9.42    19.27   2.05",
-            "   1914.4    6429.6     9.97    20.59   2.07",
-            "   2216.3    8007.9    10.68    22.36   2.09",
-            "   2451.1    9312.7    11.21    23.58   2.10",
-            "Cheapest design holding at least 2000: radius 6.96, height 13.30, material 886.3"
+            "     69.2      43.6     2.10     3.14   1.50",
+            "    398.1     609.8     4.63     9.05   1.95",
+            "    723.6    1494.3     6.23    12.24   1.96",
+            "   1073.8    2700.7     7.43    15.58   2.10",
+            "   1337.8    3754.5     8.26    17.52   2.12",
+            "   1610.7    4959.1     9.04    19.34   2.14",
+            "   1868.7    6196.4     9.71    20.91   2.15",
+            "   2117.8    7474.5    10.32    22.35   2.17",
+            "   2359.4    8788.0    10.86    23.70   2.18",
+            "Cheapest design holding at least 2000: radius 6.74, height 14.00, material 879.0"
         ]);
 
         // The same seed again, generation by generation, for the initial population and the hypervolume curve. The
@@ -147,10 +147,10 @@ public sealed class MultiObjectiveDocumentationSpecs
 
         // The page quotes this output.
         PrintedOutput.Lines().ShouldBe([
-            "Hypervolume within   1000 evaluations: 14328022",
-            "Hypervolume within   5000 evaluations: 14362061",
-            "Hypervolume within  20000 evaluations: 14367036",
-            "Archived nondominated designs: 14516"
+            "Hypervolume within   1000 evaluations: 14087931",
+            "Hypervolume within   5000 evaluations: 14112925",
+            "Hypervolume within  20000 evaluations: 14116001",
+            "Archived nondominated designs: 10440"
         ]);
     }
 

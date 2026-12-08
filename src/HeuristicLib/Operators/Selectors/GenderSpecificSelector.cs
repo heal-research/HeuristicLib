@@ -56,8 +56,8 @@ public record GenderSpecificSelector<TCandidate>
         {
             var pairCount = count / 2;
             var femaleCount = count - pairCount;
-            var females = femaleSelector.Select(population, femaleCount, random);
-            var males = maleSelector.Select(population, pairCount, random);
+            var females = femaleSelector.Select(population, femaleCount, random.Fork(nameof(FemaleSelector)));
+            var males = maleSelector.Select(population, pairCount, random.Fork(nameof(MaleSelector)));
 
             var result = new EvaluatedCandidate<TCandidate>[count];
             for (var i = 0; i < pairCount; i++)

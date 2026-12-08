@@ -9,8 +9,8 @@ namespace HEAL.HeuristicLib.Operators;
 /// </summary>
 /// <remarks>
 /// Each call assigns all its items with the call's random number generator before any child runs. The items assigned to
-/// one child run as one call on it, in item order and with the same generator; a child assigned every item receives the
-/// original call. Each child must return one result per item it receives. Only operations marked with
+/// one child run as one call on it, in item order and with that child's own fork of the generator; a child assigned every
+/// item receives the original call. Each child must return one result per item it receives. Only operations marked with
 /// <see cref="IItemOperation{TSelf}"/> support this.
 /// Per-invocation choice is <see cref="ChoosePerInvocation{TOperation, TCandidate}"/>. The choice exposes no controls of its
 /// children.

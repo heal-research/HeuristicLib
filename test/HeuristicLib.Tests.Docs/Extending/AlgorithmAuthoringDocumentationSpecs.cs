@@ -36,8 +36,8 @@ public sealed partial record SingleCreateAlgorithm
             SingleSolutionState<RealVector>? previousState,
             IRandomNumberGenerator random)
         {
-            var candidate = creator.Create(1, random)[0];
-            var objective = evaluator.Evaluate([candidate], random)[0];
+            var candidate = creator.Create(1, random.Fork(nameof(Creator)))[0];
+            var objective = evaluator.Evaluate([candidate], random.Fork(nameof(Evaluator)))[0];
 
             return SingleSolutionState.From(candidate, objective);
         }

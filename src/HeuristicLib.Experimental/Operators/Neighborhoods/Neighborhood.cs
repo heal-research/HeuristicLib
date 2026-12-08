@@ -44,7 +44,7 @@ public abstract record Neighborhood<TCandidate, TSearchSpace, TProblem, TMove>
     public virtual ObjectiveVector Evaluate(TCandidate before, TMove? move, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem)
     {
         var d = move is null ? before : Apply(before, move, random, searchSpace, problem);
-        return problem.Evaluate([d], random)[0];
+        return problem.Evaluate([d], random.Fork(nameof(Evaluate)))[0];
     }
 
     private sealed class Executor(Neighborhood<TCandidate, TSearchSpace, TProblem, TMove> configuration, TProblem problem)

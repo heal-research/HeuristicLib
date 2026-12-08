@@ -43,6 +43,6 @@ public sealed class Crossover : IItemOperation<Crossover>
         : RoutingExecutor<ICrossoverExecutor<TCandidate>>(children), ICrossoverExecutor<TCandidate>
     {
         public IReadOnlyList<TCandidate> Cross(IReadOnlyList<Parents<TCandidate>> parents, IRandomNumberGenerator random) =>
-            Children.Route(parents, random, (child, batch) => child.Cross(batch, random));
+            Children.Route(parents, random, (child, batch, batchRandom) => child.Cross(batch, batchRandom));
     }
 }

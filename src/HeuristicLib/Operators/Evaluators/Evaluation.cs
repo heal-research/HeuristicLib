@@ -44,6 +44,6 @@ public sealed class Evaluation : IItemOperation<Evaluation>
         : RoutingExecutor<IEvaluationExecutor<TCandidate>>(children), IEvaluationExecutor<TCandidate>
     {
         public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
-            Children.Route(candidates, random, (child, batch) => child.Evaluate(batch, random));
+            Children.Route(candidates, random, (child, batch, batchRandom) => child.Evaluate(batch, batchRandom));
     }
 }

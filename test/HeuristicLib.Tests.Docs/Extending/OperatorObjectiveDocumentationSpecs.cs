@@ -101,11 +101,11 @@ public sealed record WorstOfSampleAlgorithm
             SingleSolutionState<RealVector>? previousState,
             IRandomNumberGenerator random)
         {
-            var candidates = creator.Create(sampleSize, random);
-            var objectives = evaluator.Evaluate(candidates, random);
+            var candidates = creator.Create(sampleSize, random.Fork(nameof(Creator)));
+            var objectives = evaluator.Evaluate(candidates, random.Fork(nameof(Evaluator)));
             var sample = candidates.Zip(objectives, (candidate, objective) => EvaluatedCandidate.From(candidate, objective)).ToArray();
 
-            return SingleSolutionState.From(selector.Select(sample, 1, random)[0]);
+            return SingleSolutionState.From(selector.Select(sample, 1, random.Fork(nameof(Selector)))[0]);
         }
     }
 }
