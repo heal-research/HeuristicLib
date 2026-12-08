@@ -17,6 +17,10 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 /// also hold a component the search space does not list, such as a component of a component.
 /// </para>
 /// <para>
+/// A search space that is no <see cref="ICompositeSearchSpace{TCompositeCandidate}"/>, such as that of a plain vector, lists
+/// no components. Validation then requires <see cref="OthersCrossover"/>, which <c>OthersFromFirstParent()</c> sets.
+/// </para>
+/// <para>
 /// Every crossover receives its component of the original parents. The order of the slots therefore decides only which
 /// random stream each crossover draws from, forked by its position. This holds when the components are independent, as
 /// the properties of a record are. When two components overlap, the later slot overwrites what they share.
@@ -24,7 +28,7 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 /// </remarks>
 public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>(ValueArray<ComponentSlot<Crossover, TCompositeCandidate, TCompositeSearchSpace>> Slots)
     : Crossover<TCompositeCandidate, TCompositeSearchSpace>
-    where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
+    where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
 {
     /// <summary>The crossover of whole candidates that supplies every component without a slot, or <see langword="null"/> when every component has one.</summary>
     /// <remarks>
@@ -113,13 +117,13 @@ public static class CompositeCrossover
     /// <summary>Crosses every component with the crossover in its slot.</summary>
     public static CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace> Create<TCompositeCandidate, TCompositeSearchSpace>(
         params IReadOnlyList<ComponentSlot<Crossover, TCompositeCandidate, TCompositeSearchSpace>> slots)
-        where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
+        where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     {
         return new(slots.ToValueArray());
     }
 
     extension<TCompositeCandidate, TCompositeSearchSpace>(ComponentSlot<Crossover, TCompositeCandidate, TCompositeSearchSpace> slot)
-        where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
+        where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     {
         /// <summary>Crosses this slot's component and takes the others from the result of <paramref name="crossover"/>.</summary>
         /// <param name="crossover">A crossover of whole candidates, usually one that works for any type, such as <see cref="SelectFirstParentCrossover{TCandidate}"/>.</param>

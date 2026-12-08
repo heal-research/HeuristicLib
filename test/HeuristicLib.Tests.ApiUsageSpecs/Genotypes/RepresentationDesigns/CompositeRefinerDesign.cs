@@ -19,7 +19,7 @@ namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Genotypes.RepresentationDesigns;
 /// <summary>Refines the component of each slot with the refiner in that slot.</summary>
 internal sealed record CompositeRefiner<TCompositeCandidate, TCompositeSearchSpace>(ValueArray<ComponentSlot<Refinement, TCompositeCandidate, TCompositeSearchSpace>> Slots)
     : Refiner<TCompositeCandidate, TCompositeSearchSpace>
-    where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
+    where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
 {
     public static ListParameter<CompositeRefiner<TCompositeCandidate, TCompositeSearchSpace>, ComponentSlot<Refinement, TCompositeCandidate, TCompositeSearchSpace>> SlotsParameter { get; } =
         new(nameof(Slots), static refiner => refiner.Slots, static (refiner, value) => refiner with { Slots = value.ToValueArray() });

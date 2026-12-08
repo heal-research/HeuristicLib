@@ -41,6 +41,8 @@ A component can itself be composite. The engine of a car candidate is one compon
 
 A component need not be one property. A **virtual component** reads and writes values in several places. An example is the real-valued part of a candidate together with the step sizes that mutate it.
 
+The candidate need not be a composite either. The first two positions of a plain vector can be a component, with the bounds of these positions as its search space.
+
 ### Operators on components
 
 A **composite operator** works on the whole candidate. It has one **slot** for every component, and each slot holds an operator for the type of that component:
@@ -69,7 +71,9 @@ A mutator or crossover may work on some components only. Then state where the ot
 
 `new SwapMutator().On(tour).KeepOthers()` changes the tour of a thief candidate and leaves the packing alone. To mutate one randomly chosen component per candidate, choose among such mutators with `ChoosePerItem`.
 
-Such an operator also accepts a component you add later. It keeps or copies the new component without telling you.
+The search space of a plain vector lists no components. A mutator or crossover on some of its positions therefore always needs one of these calls, which validation checks.
+
+An operator that sets only some slots also accepts a component you add later. It keeps or copies the new component without telling you.
 
 The calls without an argument work for any candidate type, because returning a parent needs no knowledge of it. A creator has no parents, so a composite creator always needs every slot.
 

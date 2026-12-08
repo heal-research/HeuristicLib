@@ -66,6 +66,20 @@ public class CompositeOperatorTests
         Should.Throw<InvalidOperationException>(() => CrossFirstWithSecond(crossover)).Message.ShouldContain(Tour.Name);
     }
 
+    // The search space of a plain vector lists no components, so nothing shows whether the slots cover the whole vector.
+    [Fact]
+    public void CompositeOperators_OfAPlainVectorNeedAnOperatorForTheOthers()
+    {
+        var searchSpace = new BoolVectorSearchSpace(3);
+        var mutator = CompositeMutator.Create(new Flipping().On(new LeadingBits(2)));
+        var crossover = CompositeCrossover.Create(new TakeSecondParent<BoolVector>().On(new LeadingBits(2)));
+
+        SearchConfigurationValidation.Validate(mutator, searchSpace).Diagnostics.ShouldHaveSingleItem().ToString().ShouldContain("Others");
+        SearchConfigurationValidation.Validate(crossover, searchSpace).Diagnostics.ShouldHaveSingleItem().ToString().ShouldContain("Others");
+        SearchConfigurationValidation.Validate(mutator.KeepOthers(), searchSpace).Diagnostics.ShouldBeEmpty();
+        SearchConfigurationValidation.Validate(crossover.OthersFromFirstParent(), searchSpace).Diagnostics.ShouldBeEmpty();
+    }
+
     [Fact]
     public void CompositeMutator_MutatesEveryComponentOfTheParents()
     {
@@ -483,6 +497,15 @@ public class CompositeOperatorTests
     private sealed record RandomBitsMutator : SingleCandidateMutator<BoolVector>
     {
         public override BoolVector MutateCandidate(BoolVector parent, IRandomNumberGenerator random) => RandomBits(parent.Count, random);
+    }
+
+    private sealed record LeadingBits(int Count) : ICandidateComponent<BoolVector, BoolVectorSearchSpace, BoolVector, BoolVectorSearchSpace>
+    {
+        public BoolVector Get(BoolVector vector) => [.. vector.Take(Count)];
+
+        public BoolVector With(BoolVector vector, BoolVector bits) => [.. bits, .. vector.Skip(Count)];
+
+        public BoolVectorSearchSpace SearchSpace(BoolVectorSearchSpace searchSpace) => new(Count);
     }
 
     // Gives both parts the bits that a random bits mutator draws from the same stream.

@@ -17,6 +17,10 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 /// component the search space does not list, such as a component of a component.
 /// </para>
 /// <para>
+/// A search space that is no <see cref="ICompositeSearchSpace{TCompositeCandidate}"/>, such as that of a plain vector, lists
+/// no components. Validation then requires <see cref="OthersMutator"/>, which <c>KeepOthers()</c> sets.
+/// </para>
+/// <para>
 /// Every mutator receives its component of the original parents, unlike in a <see cref="PipelineMutator{TCandidate}"/>,
 /// where each mutator continues with the result of the one before. The order of the slots therefore decides only which
 /// random stream each mutator draws from, forked by its position. This holds when the components are independent, as the
@@ -30,7 +34,7 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 /// </remarks>
 public sealed record CompositeMutator<TCompositeCandidate, TCompositeSearchSpace>(ValueArray<ComponentSlot<Mutation, TCompositeCandidate, TCompositeSearchSpace>> Slots)
     : Mutator<TCompositeCandidate, TCompositeSearchSpace>
-    where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
+    where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
 {
     /// <summary>The mutator of whole candidates that supplies every component without a slot, or <see langword="null"/> when every component has one.</summary>
     /// <remarks>
@@ -112,13 +116,13 @@ public static class CompositeMutator
     /// <summary>Mutates every component with the mutator in its slot.</summary>
     public static CompositeMutator<TCompositeCandidate, TCompositeSearchSpace> Create<TCompositeCandidate, TCompositeSearchSpace>(
         params IReadOnlyList<ComponentSlot<Mutation, TCompositeCandidate, TCompositeSearchSpace>> slots)
-        where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
+        where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     {
         return new(slots.ToValueArray());
     }
 
     extension<TCompositeCandidate, TCompositeSearchSpace>(ComponentSlot<Mutation, TCompositeCandidate, TCompositeSearchSpace> slot)
-        where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
+        where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     {
         /// <summary>Mutates this slot's component and takes the others from the result of <paramref name="mutator"/>.</summary>
         /// <param name="mutator">A mutator of whole candidates, usually one that works for any type, such as <see cref="NoChangeMutator{TCandidate}"/>.</param>

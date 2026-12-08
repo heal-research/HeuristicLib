@@ -92,23 +92,27 @@ public readonly struct ComponentValues<TCompositeCandidate>
     private readonly IReadOnlyDictionary<ICandidateComponent<TCompositeCandidate>, IEnumerable> created;
     private readonly int index;
 
-    internal ComponentValues(IReadOnlyDictionary<ICandidateComponent<TCompositeCandidate>, IEnumerable> created, int index)
+    /// <summary>Holds the components of the candidate at <paramref name="index"/> of a created batch.</summary>
+    /// <remarks>Only a creator that calls <see cref="ICompositeSearchSpace{TCompositeCandidate}.Compose"/> itself needs it.</remarks>
+    /// <param name="created">The values of each component for the whole batch, as an <see cref="IReadOnlyList{T}"/> of the component's type.</param>
+    /// <param name="index">The position of the candidate in each of these lists.</param>
+    public ComponentValues(IReadOnlyDictionary<ICandidateComponent<TCompositeCandidate>, IEnumerable> created, int index)
     {
         this.created = created;
         this.index = index;
     }
 
-    /// <exception cref="InvalidOperationException">No slot of the composite creator creates <paramref name="component"/>.</exception>
+    /// <exception cref="InvalidOperationException">There are no created values of <paramref name="component"/>.</exception>
     public TComponent Get<TCompositeSearchSpace, TComponent, TComponentSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component)
         where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
         where TComponentSearchSpace : class, ISearchSpace<TComponent>
     {
         if (!created.TryGetValue(component, out var values))
         {
-            throw new InvalidOperationException($"The composite creator has no creator for the component {component.Name}.");
+            throw new InvalidOperationException($"There are no created values of the component {component.Name}.");
         }
 
-        // The slot of a component holds a creator of the component's type, so its values are a list of that type.
+        // A dictionary cannot state that the values of each component are a list of the component's type.
         return ((IReadOnlyList<TComponent>)values)[index];
     }
 }

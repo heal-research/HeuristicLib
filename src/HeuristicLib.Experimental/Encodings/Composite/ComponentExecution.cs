@@ -49,7 +49,8 @@ public static class ComponentExecution
     /// <summary>
     /// Reports <paramref name="parameter"/> when several slots hold one component and, if
     /// <paramref name="everyComponentNeedsASlot"/>, unless the slots hold exactly the components the search space lists.
-    /// While the search space is not known, it reports only a component with several slots.
+    /// A search space that lists no components cannot show that, so it is reported as well. While the search space is not
+    /// known, only a component with several slots is reported.
     /// </summary>
     /// <param name="context">The validation of the composite operator.</param>
     /// <param name="slots">The slots of the composite operator.</param>
@@ -63,13 +64,19 @@ public static class ComponentExecution
         string operatorRole,
         bool everyComponentNeedsASlot)
         where TOperation : IOperation<TOperation>
-        where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
+        where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     {
         var components = slots.Select(slot => slot.Component).ToList();
         var repeated = components.GroupBy(component => component).Where(group => group.Count() > 1).Select(group => group.Key).ToList();
         context.Require(repeated.Count == 0, parameter, $"must hold only one {operatorRole} per component, but holds several for {Names(repeated)}");
-        if (!everyComponentNeedsASlot || context.SearchSpace is not ICompositeSearchSpace<TCompositeCandidate> searchSpace)
+        if (!everyComponentNeedsASlot)
             return;
+
+        if (context.SearchSpace is not ICompositeSearchSpace<TCompositeCandidate> searchSpace)
+        {
+            context.Require(context.SearchSpace is not TCompositeSearchSpace, parameter, $"must be combined with Others, because the search space does not list the components that need a {operatorRole}");
+            return;
+        }
 
         var missing = searchSpace.Components.Except(components).ToList();
         var unknown = components.Except(searchSpace.Components).ToList();

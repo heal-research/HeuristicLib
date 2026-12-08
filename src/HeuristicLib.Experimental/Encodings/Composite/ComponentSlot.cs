@@ -20,7 +20,7 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 /// </remarks>
 public abstract record ComponentSlot<TOperation, TCompositeCandidate, TCompositeSearchSpace> : IConfigurationNode
     where TOperation : IOperation<TOperation>
-    where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
+    where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
 {
     private protected ComponentSlot()
     {
@@ -53,7 +53,7 @@ public sealed record ComponentSlot<TOperation, TCompositeCandidate, TCompositeSe
     IOperator<TOperation, TComponent> Operator)
     : ComponentSlot<TOperation, TCompositeCandidate, TCompositeSearchSpace>
     where TOperation : IOperation<TOperation>
-    where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
+    where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     where TComponentSearchSpace : class, ISearchSpace<TComponent>
 {
     public override ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component { get; } = Component;
@@ -77,7 +77,7 @@ public sealed record ComponentSlot<TOperation, TCompositeCandidate, TCompositeSe
 /// </remarks>
 public interface IComponentSlotVisitor<TOperation, TCompositeCandidate, TCompositeSearchSpace, out TResult>
     where TOperation : IOperation<TOperation>
-    where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
+    where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
 {
     TResult Visit<TComponent, TComponentSearchSpace>(ComponentSlot<TOperation, TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> slot)
         where TComponentSearchSpace : class, ISearchSpace<TComponent>;

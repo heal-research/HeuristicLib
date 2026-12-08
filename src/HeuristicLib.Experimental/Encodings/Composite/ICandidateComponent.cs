@@ -26,6 +26,11 @@ public interface ICandidateComponent<TCompositeCandidate>
 /// stay serializable. <see cref="With"/> returns a new candidate and leaves every other component unchanged, which is
 /// what lets operators on different components of one candidate compose.
 /// <para>
+/// The candidate need not have an <see cref="ICompositeSearchSpace{TCompositeCandidate}"/>. Some positions of a plain vector
+/// are a component too, and a mutator or crossover on them states what happens to the others, as in
+/// <c>mutator.On(component).KeepOthers()</c>.
+/// </para>
+/// <para>
 /// A composite search space contains a candidate only if each component's search space contains that component.
 /// Components nest: <see cref="CandidateComponent.Then{TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace, TComponent, TComponentSearchSpace}"/>
 /// reaches a component of a component.
@@ -86,7 +91,7 @@ public static class CandidateComponent
         /// <summary>Returns the slot of a composite operator in which this operator works on <paramref name="component"/>.</summary>
         public ComponentSlot<TOperation, TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> On<TCompositeCandidate, TCompositeSearchSpace, TComponentSearchSpace>(
             ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component)
-            where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
+            where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
             where TComponentSearchSpace : class, ISearchSpace<TComponent>
         {
             return new(component, op);

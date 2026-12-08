@@ -1,3 +1,4 @@
+using System.Collections;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Encodings.BoolVectors;
 using HEAL.HeuristicLib.Encodings.Composite;
@@ -6,6 +7,7 @@ using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Random;
@@ -108,6 +110,44 @@ public sealed class CompositeRepresentationSpecs
         state.Population.Candidates.ShouldAllBe(plan => problem.SearchSpace.Contains(plan));
     }
 
+    // Compose is open to any creator, not only to the composite creator of the library. It reads one candidate of a batch
+    // whose components were created as one list each.
+    [Fact]
+    public void UserDefinedComposite_AssemblesCandidatesFromListsOfCreatedComponents()
+    {
+        var searchSpace = new PlanProblem(jobs: 2, machines: 1).SearchSpace;
+        var created = new Dictionary<ICandidateComponent<Plan>, IEnumerable>
+        {
+            [PlanSpace.Order] = new Permutation[] { [0, 1], [1, 0] },
+            [PlanSpace.Machine] = new Machine[] { new([false], [0.5]), new([true], [1.5]) }
+        };
+
+        var plans = Enumerable.Range(0, 2).Select(index => searchSpace.Compose(new ComponentValues<Plan>(created, index)));
+
+        plans.ShouldBe([new Plan([0, 1], new Machine([false], [0.5])), new Plan([1, 0], new Machine([true], [1.5]))]);
+    }
+
+    // Components are not limited to composites. Some positions of a plain vector are a component too, and the operators
+    // on them state what happens to the other positions.
+    [Fact]
+    public void PlainVector_OperatorsWorkOnSomeOfItsPositions()
+    {
+        var problem = new PlanProblem(jobs: 2, machines: 4).Component(PlanSpace.Machine.Then(MachineSpace.Speeds));
+        var firstTwo = new Positions(Start: 0, Count: 2);
+        var mother = new RealVector(0.5, 0.5, 0.5, 0.5);
+        var father = new RealVector(1.5, 1.5, 1.5, 1.5);
+        var scope = ResolutionScope.Create();
+        var mutator = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(new GaussianMutator(1.0, 0.1).On(firstTwo).KeepOthers(), problem);
+        var crossover = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(SelectSecondParentCrossover<RealVector>.Instance.On(firstTwo).OthersFromFirstParent(), problem);
+
+        var mutated = mutator.Mutate([mother], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
+        var child = crossover.Cross([Parents.From(mother, father)], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
+
+        mutated.Take(2).ShouldAllBe(value => value != 0.5);
+        mutated.Skip(2).ShouldBe([0.5, 0.5]);
+        child.ShouldBe(new RealVector(1.5, 1.5, 0.5, 0.5));
+    }
+
     // The composite problem viewed through one component, with its collaborators fixed, is an ordinary problem over
     // that component.
     [Fact]
@@ -157,6 +197,15 @@ public sealed class CompositeRepresentationSpecs
 
             return profit - distance * (1 + 0.1 * weight);
         }
+    }
+
+    private sealed record Positions(int Start, int Count) : ICandidateComponent<RealVector, BoundedRealVectorSearchSpace, RealVector, BoundedRealVectorSearchSpace>
+    {
+        private IEnumerable<int> Indices => Enumerable.Range(Start, Count);
+
+        public RealVector Get(RealVector vector) => new(Indices.Select(index => vector[index]));
+        public RealVector With(RealVector vector, RealVector values) => new(vector.Select((value, index) => index >= Start && index < Start + Count ? values[index - Start] : value));
+        public BoundedRealVectorSearchSpace SearchSpace(BoundedRealVectorSearchSpace searchSpace) => new(Count, new RealVector(Indices.Select(searchSpace.GetMinimum)), new RealVector(Indices.Select(searchSpace.GetMaximum)));
     }
 
     private sealed record Plan(Permutation Order, Machine Machine);
