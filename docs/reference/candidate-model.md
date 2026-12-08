@@ -53,7 +53,7 @@ A **composite operator** works on the whole candidate. It has one **slot** for e
 
 Each operator gets its own component of the original parents, so the order of the slots changes only the random numbers each one draws. That is the difference to a pipeline, where several mutators change the same candidate in turn and each one continues with the result of the one before.
 
-Every component the search space lists needs exactly one slot. When you add a component to that list, each composite operator fails until you fill the slot of the new component. Adding a property to a record alone is not enough.
+Every component the search space lists needs exactly one slot. When you add a component to that list, validation rejects such a composite operator until you fill the slot of the new component. Adding a property to a record alone is not enough.
 
 ### Set only some slots
 
@@ -69,7 +69,9 @@ A mutator or crossover may work on some components only. Then state where the ot
 
 `new SwapMutator().On(tour).KeepOthers()` changes the tour of a thief candidate and leaves the packing alone. To mutate one randomly chosen component per candidate, choose among such mutators with `ChoosePerItem`.
 
-These calls work for any candidate type, because returning a parent needs no knowledge of it. A creator has no parents, so a composite creator always needs every slot.
+Such an operator also accepts a component you add later. It keeps or copies the new component without telling you.
+
+The calls without an argument work for any candidate type, because returning a parent needs no knowledge of it. A creator has no parents, so a composite creator always needs every slot.
 
 ### Independent components
 

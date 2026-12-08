@@ -28,19 +28,26 @@ internal sealed record CompositeRefiner<TCompositeCandidate, TCompositeSearchSpa
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(Slots.Select(slot => slot.Component).Distinct().Count() == Slots.Count, SlotsParameter, "must hold only one refiner per component");
+    }
+
     protected override IRefinementExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
         var resolver = new SlotResolver<TSearchState>(scope);
         return new Executor([.. Slots.Select(slot => slot.Accept(resolver))]);
     }
 
-    private delegate IReadOnlyList<TCompositeCandidate> RefineSlot(IReadOnlyList<TCompositeCandidate> candidates, IRandomNumberGenerator random);
+    // Reads a component of the original candidates and writes it, refined, into the results so far.
+    private delegate IReadOnlyList<TCompositeCandidate> RefineSlot(IReadOnlyList<TCompositeCandidate> candidates, IReadOnlyList<TCompositeCandidate> results, IRandomNumberGenerator random);
 
     private sealed class Executor(IReadOnlyList<RefineSlot> slots) : RefinementExecutor<TCompositeCandidate>
     {
         public override IReadOnlyList<TCompositeCandidate> Refine(IReadOnlyList<TCompositeCandidate> candidates, IRandomNumberGenerator random)
         {
-            return slots.Index().Aggregate(candidates, (refined, slot) => slot.Item(refined, random.Fork(slot.Index)));
+            return slots.Index().Aggregate(candidates, (results, slot) => slot.Item(candidates, results, random.Fork(slot.Index)));
         }
     }
 
@@ -52,7 +59,16 @@ internal sealed record CompositeRefiner<TCompositeCandidate, TCompositeSearchSpa
             where TComponentSearchSpace : class, ISearchSpace<TComponent>
         {
             var refiner = ComponentExecution.Scope(scope, slot.Component).Resolve(slot.Operator);
-            return (candidates, random) => [.. candidates.Zip(refiner.Refine([.. candidates.Select(slot.Component.Get)], random), slot.Component.With)];
+            return (candidates, results, random) =>
+            {
+                var refined = refiner.Refine([.. candidates.Select(slot.Component.Get)], random);
+                if (refined.Count != candidates.Count)
+                {
+                    throw new InvalidOperationException($"The refiner of the component {slot.Component.Name} returned {refined.Count} results for {candidates.Count} candidates.");
+                }
+
+                return [.. results.Zip(refined, slot.Component.With)];
+            };
         }
     }
 }

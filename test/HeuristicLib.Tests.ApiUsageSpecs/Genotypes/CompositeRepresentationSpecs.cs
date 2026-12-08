@@ -42,7 +42,7 @@ public sealed class CompositeRepresentationSpecs
         state.Population.Candidates.ShouldAllBe(candidate => searchSpace.Contains(candidate));
     }
 
-    // One crossed component, with the parent of the others stated where it is used. Others takes any crossover of whole
+    // One crossed component, with the parent of the others stated where it is used. Others takes a crossover of whole
     // candidates, and the named helpers fill in the common ones.
     [Fact]
     public void PartialCrossover_StatesWhichParentTheOtherComponentsComeFrom()

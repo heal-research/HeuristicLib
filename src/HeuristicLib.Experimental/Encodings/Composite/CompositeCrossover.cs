@@ -27,7 +27,11 @@ public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpa
     where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
 {
     /// <summary>The crossover of whole candidates that supplies every component without a slot, or <see langword="null"/> when every component has one.</summary>
-    /// <remarks>It receives the original parents, and the slots then replace their components in its results.</remarks>
+    /// <remarks>
+    /// It receives the original parents, and the slots then replace their components in its results. It binds to the
+    /// problem as an <see cref="IProblem{TCandidate, TSearchSpace}"/>, so a crossover written for a concrete problem type does not
+    /// fit. Validation checks it against the whole search space, including the components the slots replace.
+    /// </remarks>
     public IOperator<Crossover, TCompositeCandidate>? OthersCrossover { get; init; }
 
     public static ListParameter<CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>, ComponentSlot<Crossover, TCompositeCandidate, TCompositeSearchSpace>> SlotsParameter { get; } =

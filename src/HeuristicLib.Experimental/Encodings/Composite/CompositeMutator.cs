@@ -33,7 +33,11 @@ public sealed record CompositeMutator<TCompositeCandidate, TCompositeSearchSpace
     where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
 {
     /// <summary>The mutator of whole candidates that supplies every component without a slot, or <see langword="null"/> when every component has one.</summary>
-    /// <remarks>It receives the original parents, and the slots then replace their components in its results.</remarks>
+    /// <remarks>
+    /// It receives the original parents, and the slots then replace their components in its results. It binds to the
+    /// problem as an <see cref="IProblem{TCandidate, TSearchSpace}"/>, so a mutator written for a concrete problem type does not
+    /// fit. Validation checks it against the whole search space, including the components the slots replace.
+    /// </remarks>
     public IOperator<Mutation, TCompositeCandidate>? OthersMutator { get; init; }
 
     public static ListParameter<CompositeMutator<TCompositeCandidate, TCompositeSearchSpace>, ComponentSlot<Mutation, TCompositeCandidate, TCompositeSearchSpace>> SlotsParameter { get; } =

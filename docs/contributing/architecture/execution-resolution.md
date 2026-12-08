@@ -65,7 +65,7 @@ An ordinary operator resolves its child with `scope.Resolve(child)`, because bot
 - **A view for the component.** A permutation mutator works on the tour, not on the whole candidate. `ComponentExecution.Scope(scope, component)` creates a `ComponentProblem` for the component and returns a typed view of the same scope for it.
 - **The component's type.** That view needs the types of the component at compile time. The slots of one composite have different component types and share one list, so the composite sees only their common base. `slot.Accept(visitor)` calls the visitor back with the slot's own types.
 
-The visitor resolves nothing by itself. It only provides the place where the types are known and an ordinary `Resolve` compiles. This is the visitor of `CompositeMutator`, with its type arguments shortened:
+The visitor resolves nothing by itself. It only provides the place where the types are known and an ordinary `Resolve` compiles. This is the visitor of `CompositeMutator`, with its type arguments shortened and without its check that the mutator returns one result per parent:
 
 ```csharp
 public MutateSlot Visit<TComponent, TComponentSearchSpace>(ComponentSlot<Mutation, ...> slot)

@@ -173,7 +173,7 @@ public class CompositeOperatorTests
 
     // The operator that supplies the others is an ordinary operator of whole candidates, and the slot wins on its component.
     [Fact]
-    public void Others_TakesTheComponentsWithoutASlotFromAnyOperatorOfWholeCandidates()
+    public void Others_TakesTheComponentsWithoutASlotFromTheResultOfAWholeCandidateOperator()
     {
         var whole = new Thief([1, 0, 2], [true, false]);
         var mutator = new Replacing<BoolVector>([false, false]).On(Packing).Others(new Replacing<Thief>(whole));
@@ -181,6 +181,30 @@ public class CompositeOperatorTests
 
         MutateFirst(mutator).ShouldBe(whole with { Part2 = [false, false] });
         CrossFirstWithSecond(crossover).ShouldBe(Second);
+    }
+
+    // The slot and the operator that supplies the others choose a parent independently. With one shared stream they would
+    // always choose the same one, and only copies of whole parents would come out.
+    [Fact]
+    public void CompositeCrossover_GivesTheOthersCrossoverItsOwnRandomStream()
+    {
+        var crossover = new RandomCrossover<Permutation>().On(Tour).OthersFromRandomParent();
+        var executor = ResolutionScope.Create().Resolve<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>>(crossover, Problem);
+
+        var children = executor.Cross([.. Enumerable.Repeat(Parents.From(First, Second), 64)], RandomNumberGenerator.Create(0));
+
+        children.Distinct().ShouldBe([First, Second, First with { Part2 = Second.Part2 }, Second with { Part2 = First.Part2 }], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void CompositeMutator_GivesTheOthersMutatorItsOwnRandomStream()
+    {
+        var mutator = new RandomBitsMutator().On(TwinsSpace.Part1).Others(new RandomTwinsMutator());
+        var executor = ResolutionScope.Create().Resolve<Twins, TwinsSpace, IProblem<Twins, TwinsSpace>>(mutator, TwinsProblem);
+
+        var twins = executor.Mutate([new Twins(NoBits, NoBits)], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
+
+        twins.Part1.ShouldNotBe(twins.Part2);
     }
 
     // The mutator in the slot still sees the parent's packing, not the one the whole-candidate mutator wrote.
@@ -459,6 +483,16 @@ public class CompositeOperatorTests
     private sealed record RandomBitsMutator : SingleCandidateMutator<BoolVector>
     {
         public override BoolVector MutateCandidate(BoolVector parent, IRandomNumberGenerator random) => RandomBits(parent.Count, random);
+    }
+
+    // Gives both parts the bits that a random bits mutator draws from the same stream.
+    private sealed record RandomTwinsMutator : SingleCandidateMutator<Twins>
+    {
+        public override Twins MutateCandidate(Twins parent, IRandomNumberGenerator random)
+        {
+            var bits = RandomBits(parent.Part1.Count, random);
+            return new Twins(bits, bits);
+        }
     }
 
     private sealed record RandomBitsCrossover : SingleCandidateCrossover<BoolVector>
