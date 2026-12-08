@@ -4,11 +4,14 @@ using HEAL.HeuristicLib.Encodings.IntegerVectors;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Numerics;
+using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Problems.MetaOptimization;
 
-/// <summary>An algorithm prototype and the parameters a meta-optimization varies on it, each named by its path, with the values it may take.</summary>
+/// <summary>The prototype of an algorithm, operator or other configuration and the parameters a meta-optimization varies on it, each named by its path, with the values it may take.</summary>
 /// <remarks>
+/// <para>This is not a configuration itself. <see cref="Decode"/> returns one, and <see cref="AsProblem"/> searches for the best one.</para>
 /// <para>
 /// Each varied parameter occupies one position of the genotype. Real intervals and logarithmic scales use its real part;
 /// integer intervals and listed values use its integer part.
@@ -22,8 +25,8 @@ namespace HEAL.HeuristicLib.Problems.MetaOptimization;
 /// requires a configuration that declares it.
 /// </para>
 /// </remarks>
-public sealed record ParameterSpace<TAlgorithm>
-    where TAlgorithm : class, IConfigurationNode
+public sealed record Tunable<TConfiguration>
+    where TConfiguration : class, IConfigurationNode
 {
     private readonly ValueArray<Dimension> dimensions;
 
@@ -38,7 +41,7 @@ public sealed record ParameterSpace<TAlgorithm>
         }
     }
 
-    internal ParameterSpace(TAlgorithm prototype)
+    internal Tunable(TConfiguration prototype)
     {
         Prototype = prototype;
         dimensions = [];
@@ -46,34 +49,34 @@ public sealed record ParameterSpace<TAlgorithm>
     }
 
     /// <summary>The configuration on which decoding sets the varied parameters.</summary>
-    public TAlgorithm Prototype { get; }
+    public TConfiguration Prototype { get; }
 
     /// <summary>The varied paths in the order decoding sets them.</summary>
     public ValueArray<string> Paths => Dimensions.Select(dimension => dimension.Path.Text).ToValueArray();
 
-    /// <summary>Varies the parameter the path names over the domain.</summary>
+    /// <summary>Varies the parameter the path names over the range.</summary>
     /// <remarks>
     /// Bounds must be of the declared type, or of its underlying type for a nullable parameter. A <see cref="CountOrFraction"/>
     /// parameter takes integer bounds as counts and real bounds as fractions. Listed values may be any that
     /// <c>WithParameterValue</c> accepts for the path, such as integers for a real parameter.
     /// </remarks>
-    /// <exception cref="ArgumentException">The path names no parameter of the prototype, or the domain does not fit it.</exception>
-    public ParameterSpace<TAlgorithm> VaryBy<TValue>(ParameterPath path, ParameterDomain<TValue> domain)
+    /// <exception cref="ArgumentException">The path names no parameter of the prototype, or the range does not fit it.</exception>
+    public Tunable<TConfiguration> VaryBy<TValue>(ParameterPath path, ParameterRange<TValue> range)
     {
         var parameter = path.GetParameter(Prototype);
-        if (domain.Choices.Count == 0)
+        if (range.Choices.Count == 0)
             CheckType(path, parameter, typeof(TValue));
-        foreach (var choice in domain.Choices)
+        foreach (var choice in range.Choices)
             path.WithValue(Prototype, choice);
-        return this with { Dimensions = [.. Dimensions, new Dimension(path, domain)] };
+        return this with { Dimensions = [.. Dimensions, new Dimension(path, range)] };
     }
 
-    /// <summary>Varies the parameter a string path names, such as <c>Mutator.Positions</c>, over the domain.</summary>
+    /// <summary>Varies the parameter a string path names, such as <c>Mutator.Positions</c>, over the range.</summary>
     /// <remarks>This varies the path <see cref="ParameterPath.Parse"/> reads from the string.</remarks>
-    /// <exception cref="ArgumentException">The path names no parameter of the prototype, or the domain does not fit it.</exception>
-    public ParameterSpace<TAlgorithm> VaryBy<TValue>(string path, ParameterDomain<TValue> domain)
+    /// <exception cref="ArgumentException">The path names no parameter of the prototype, or the range does not fit it.</exception>
+    public Tunable<TConfiguration> VaryBy<TValue>(string path, ParameterRange<TValue> range)
     {
-        return VaryBy(ParameterPath.Parse(path), domain);
+        return VaryBy(ParameterPath.Parse(path), range);
     }
 
     /// <summary>The meta-optimization search space, with one position per varied parameter in its real or integer part.</summary>
@@ -81,27 +84,38 @@ public sealed record ParameterSpace<TAlgorithm>
 
     /// <summary>Returns the prototype with each varied parameter set to the value the genotype encodes.</summary>
     /// <exception cref="ArgumentException">A path does not resolve after an earlier choice replaced a configuration on it.</exception>
-    public TAlgorithm Decode(CompositeGenotype<RealVector, IntegerVector> genotype)
+    public TConfiguration Decode(CompositeGenotype<RealVector, IntegerVector> genotype)
     {
-        var algorithm = Prototype;
+        var configuration = Prototype;
         var real = 0;
         var integer = 0;
         foreach (var dimension in Dimensions)
         {
-            var value = dimension.Domain.Position switch
+            var value = dimension.Range.Position switch
             {
                 RealPosition position => position.Decode(genotype.Part1[real++]),
                 IntegerPosition position => position.Decode(genotype.Part2[integer++]),
                 _ => throw new UnreachableException(),
             };
-            algorithm = dimension.Path.WithValue(algorithm, value);
+            configuration = dimension.Path.WithValue(configuration, value);
         }
-        return algorithm;
+        return configuration;
+    }
+
+    /// <summary>Returns the problem of finding the varied values whose configuration scores best.</summary>
+    /// <param name="objective">Which scores are better.</param>
+    /// <param name="score">
+    /// Scores a decoded configuration, for example by running it. Take all randomness from the supplied generator. It may be
+    /// called concurrently.
+    /// </param>
+    public TunableProblem<TConfiguration> AsProblem(ObjectiveDirections objective, Func<TConfiguration, IRandomNumberGenerator, ObjectiveVector> score)
+    {
+        return new TunableProblem<TConfiguration>(this, objective, score);
     }
 
     private static CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace> CreateSearchSpace(ValueArray<Dimension> dimensions)
     {
-        var positions = dimensions.Select(dimension => dimension.Domain.Position).ToArray();
+        var positions = dimensions.Select(dimension => dimension.Range.Position).ToArray();
         var reals = positions.OfType<RealPosition>().ToArray();
         var integers = positions.OfType<IntegerPosition>().ToArray();
         var real = new BoundedRealVectorSearchSpace(reals.Length,
@@ -119,42 +133,42 @@ public sealed record ParameterSpace<TAlgorithm>
             return;
         throw new ArgumentException(type == typeof(int) || type == typeof(double)
             ? $"'{path.Text}' is declared as {type.Name}; state bounds of that type to vary it."
-            : $"'{path.Text}' is declared as neither an integer nor a real number; list its values with ParameterDomain.OneOf to vary it.", nameof(path));
+            : $"'{path.Text}' is declared as neither an integer nor a real number; list its values with ParameterRange.OneOf to vary it.", nameof(path));
     }
 
-    private sealed record Dimension(ParameterPath Path, IParameterDomain Domain);
+    private sealed record Dimension(ParameterPath Path, IParameterRange Range);
 }
 
-/// <summary>Starts parameter spaces and varies parameters by descriptor.</summary>
-public static class ParameterSpaceExtensions
+/// <summary>Makes configurations tunable and varies their parameters by descriptor.</summary>
+public static class TunableExtensions
 {
-    extension<TAlgorithm>(TAlgorithm prototype) where TAlgorithm : class, IConfigurationNode
+    extension<TConfiguration>(TConfiguration prototype) where TConfiguration : class, IConfigurationNode
     {
-        /// <summary>Starts a parameter space with this configuration as its prototype, which varies nothing yet.</summary>
-        public ParameterSpace<TAlgorithm> AsParameterSpace() => new(prototype);
+        /// <summary>Returns a tunable with this configuration as its prototype, which varies nothing yet.</summary>
+        public Tunable<TConfiguration> AsTunable() => new(prototype);
     }
 
-    extension<TAlgorithm, TOwner, TValue>(ParameterSpace<TAlgorithm> space)
-        where TAlgorithm : class, TOwner
+    extension<TConfiguration, TOwner, TValue>(Tunable<TConfiguration> tunable)
+        where TConfiguration : class, TOwner
         where TOwner : class, IConfigurationNode
     {
-        /// <summary>Varies the parameter over the domain. The descriptor may be declared on an ancestor type of the prototype.</summary>
+        /// <summary>Varies the parameter over the range. The descriptor may be declared on an ancestor type of the prototype.</summary>
         /// <exception cref="ArgumentException">The prototype does not declare the descriptor.</exception>
-        public ParameterSpace<TAlgorithm> VaryBy(IParameter<TOwner, TValue> parameter, ParameterDomain<TValue> domain)
+        public Tunable<TConfiguration> VaryBy(IParameter<TOwner, TValue> parameter, ParameterRange<TValue> range)
         {
-            return space.VaryBy(new ParameterPath<TOwner, TValue>(parameter), domain);
+            return tunable.VaryBy(new ParameterPath<TOwner, TValue>(parameter), range);
         }
     }
 
-    extension<TAlgorithm, TOwner, TValue>(ParameterSpace<TAlgorithm> space)
-        where TAlgorithm : class, TOwner
+    extension<TConfiguration, TOwner, TValue>(Tunable<TConfiguration> tunable)
+        where TConfiguration : class, TOwner
         where TOwner : class, IConfigurationNode
         where TValue : struct
     {
-        /// <inheritdoc cref="VaryBy{TAlgorithm, TOwner, TValue}(ParameterSpace{TAlgorithm}, IParameter{TOwner, TValue}, ParameterDomain{TValue})"/>
-        public ParameterSpace<TAlgorithm> VaryBy(IParameter<TOwner, TValue?> parameter, ParameterDomain<TValue> domain)
+        /// <inheritdoc cref="VaryBy{TConfiguration, TOwner, TValue}(Tunable{TConfiguration}, IParameter{TOwner, TValue}, ParameterRange{TValue})"/>
+        public Tunable<TConfiguration> VaryBy(IParameter<TOwner, TValue?> parameter, ParameterRange<TValue> range)
         {
-            return space.VaryBy(new ParameterPath<TOwner, TValue?>(parameter), domain);
+            return tunable.VaryBy(new ParameterPath<TOwner, TValue?>(parameter), range);
         }
     }
 }

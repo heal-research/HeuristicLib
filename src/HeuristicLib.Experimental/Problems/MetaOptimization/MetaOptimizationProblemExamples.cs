@@ -28,17 +28,17 @@ public static class MetaOptimizationProblemExamples
                 Crossover = crossovers[0],
                 Mutator = mutators[0],
             };
-            var space = prototype.AsParameterSpace()
-                .VaryBy("Creator", ParameterDomain.OneOf(creators))
-                .VaryBy("Crossover", ParameterDomain.OneOf(crossovers))
-                .VaryBy("Evaluator", ParameterDomain.OneOf(evaluators))
-                .VaryBy("Interceptor", ParameterDomain.OneOf(interceptors))
-                .VaryBy("Mutator", ParameterDomain.OneOf(mutators))
-                .VaryBy("Elites", ParameterDomain.Between(elites.min, elites.max))
-                .VaryBy("Selector", ParameterDomain.OneOf(selectors))
-                .VaryBy("PopulationSize", ParameterDomain.Between(populationSize.min, populationSize.max))
-                .VaryBy("MutationRate", ParameterDomain.Between(mutationRate.min, mutationRate.max));
-            return new MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>(problem, space.SearchSpace, space.Decode);
+            var tunable = prototype.AsTunable()
+                .VaryBy("Creator", ParameterRange.OneOf(creators))
+                .VaryBy("Crossover", ParameterRange.OneOf(crossovers))
+                .VaryBy("Evaluator", ParameterRange.OneOf(evaluators))
+                .VaryBy("Interceptor", ParameterRange.OneOf(interceptors))
+                .VaryBy("Mutator", ParameterRange.OneOf(mutators))
+                .VaryBy("Elites", ParameterRange.Between(elites.min, elites.max))
+                .VaryBy("Selector", ParameterRange.OneOf(selectors))
+                .VaryBy("PopulationSize", ParameterRange.Between(populationSize.min, populationSize.max))
+                .VaryBy("MutationRate", ParameterRange.Between(mutationRate.min, mutationRate.max));
+            return new MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>(problem, tunable.SearchSpace, tunable.Decode);
         }
 
         public MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>> EvolutionStrategyMetaOptimizationProblem(
@@ -57,17 +57,17 @@ public static class MetaOptimizationProblemExamples
                 Creator = creators[0],
                 Mutator = mutators[0],
             };
-            var space = prototype.AsParameterSpace()
-                .VaryBy("Creator", ParameterDomain.OneOf(creators))
-                .VaryBy("Crossover", ParameterDomain.OneOf(crossovers))
-                .VaryBy("Evaluator", ParameterDomain.OneOf(evaluators))
-                .VaryBy("Interceptor", ParameterDomain.OneOf(interceptors))
-                .VaryBy("Mutator", ParameterDomain.OneOf(mutators))
-                .VaryBy("Strategy", ParameterDomain.OneOf(strategies))
-                .VaryBy("Selector", ParameterDomain.OneOf(selectors))
-                .VaryBy("PopulationSize", ParameterDomain.Between(populationSize.min, populationSize.max))
-                .VaryBy("NumberOfChildren", ParameterDomain.Between(numberOfChildren.min, numberOfChildren.max));
-            return new MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>(problem, space.SearchSpace, space.Decode);
+            var tunable = prototype.AsTunable()
+                .VaryBy("Creator", ParameterRange.OneOf(creators))
+                .VaryBy("Crossover", ParameterRange.OneOf(crossovers))
+                .VaryBy("Evaluator", ParameterRange.OneOf(evaluators))
+                .VaryBy("Interceptor", ParameterRange.OneOf(interceptors))
+                .VaryBy("Mutator", ParameterRange.OneOf(mutators))
+                .VaryBy("Strategy", ParameterRange.OneOf(strategies))
+                .VaryBy("Selector", ParameterRange.OneOf(selectors))
+                .VaryBy("PopulationSize", ParameterRange.Between(populationSize.min, populationSize.max))
+                .VaryBy("NumberOfChildren", ParameterRange.Between(numberOfChildren.min, numberOfChildren.max));
+            return new MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>(problem, tunable.SearchSpace, tunable.Decode);
         }
     }
 }

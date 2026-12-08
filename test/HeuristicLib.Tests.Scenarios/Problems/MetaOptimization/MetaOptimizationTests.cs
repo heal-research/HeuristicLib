@@ -25,18 +25,18 @@ public class MetaOptimizationTests
           mutationRate: 0.25);
 
         //build meta problem (test some mutators and tournament sizes)
-        var space = ga.AsParameterSpace()
-            .VaryBy("Mutator", ParameterDomain.OneOf<IOperator<Mutation, RealVector>>(
+        var tunable = ga.AsTunable()
+            .VaryBy("Mutator", ParameterRange.OneOf<IOperator<Mutation, RealVector>>(
                 new GaussianMutator(0.5, 0.5),
                 new GaussianMutator(0.5, 1),
                 new PolynomialMutator(),
                 new PolynomialMutator { Positions = 1 }))
-            .VaryBy("Selector.TournamentSize", ParameterDomain.Between(2, 8))
-            .VaryBy("MutationRate", ParameterDomain.Between(0.0, 1.0));
-        var metaSpace = space.SearchSpace;
+            .VaryBy("Selector.TournamentSize", ParameterRange.Between(2, 8))
+            .VaryBy("MutationRate", ParameterRange.Between(0.0, 1.0));
+        var metaSpace = tunable.SearchSpace;
         var metaProblem = problem.AsMetaProblem<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>(metaSpace, x =>
         {
-            var alg = space.Decode(x);
+            var alg = tunable.Decode(x);
             return alg with { MaximumGenerations = 1000 / alg.PopulationSize }; // now with fancy cross dependent parameters
         });
 
