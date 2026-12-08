@@ -31,6 +31,12 @@ public record GeneralizedRankSelector<TCandidate>(double Pressure) : StatelessSe
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.RequireTotalOrder();
+    }
+
     public override IReadOnlyList<EvaluatedCandidate<TCandidate>> Select(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random) =>
         GeneralizedRankSelector.Select(population, objective, count, random, Pressure);
 }
@@ -42,7 +48,7 @@ public static class GeneralizedRankSelector
     public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Select<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random, double pressure)
     {
         var selected = new EvaluatedCandidate<TCandidate>[count];
-        var source = population.OrderBy(x => x.ObjectiveVector, objective.TotalOrderComparer).ToArray();
+        var source = population.OrderBy(x => x.ObjectiveVector, objective.GetRequiredTotalOrder()).ToArray();
         if (double.IsNaN(pressure))
             pressure = 1;
         var scale = Math.Pow(population.Count + 1, 1.0 / pressure) - 1;

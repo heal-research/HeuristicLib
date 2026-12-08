@@ -62,8 +62,8 @@ public sealed record NumericParameterFittingRefiner
     /// Being a dataset, this setting takes part in configuration equality by reference rather than by value.
     /// </para>
     /// <para>
-    /// Data that does not supply a variable the expressions use is reported when the first affected candidate is
-    /// refined, which never happens where a search space fixes every constant.
+    /// Validation rejects data without rows, and data that does not supply every variable of a search space whose
+    /// expressions can combine a variable with a constant to fit. Left unset, it rejects a problem whose training data has no rows.
     /// </para>
     /// </remarks>
     public RegressionData? FittingData { get; init; }
@@ -77,6 +77,34 @@ public sealed record NumericParameterFittingRefiner
     public new static IReadOnlyList<IParameter> Parameters { get; } = [MaximumIterationsParameter, FittingDataParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(MaximumIterations >= 0, MaximumIterationsParameter, "must not be negative");
+        if (FittingData is null)
+        {
+            // The problem has checked its training data against the search space's variables, but not its rows.
+            if (context.Problem is SymbolicRegressionProblem problem)
+                context.Require(problem.TrainingData.RowCount > 0, FittingDataParameter, "must be set, because the problem's training data has no rows");
+            return;
+        }
+
+        context.Require(FittingData.RowCount > 0, FittingDataParameter, "must contain at least one row");
+        // Fitting reads a variable only in an expression that also holds a constant to fit.
+        if (MaximumIterations > 0 && context.SearchSpace is ExpressionTreeSearchSpace searchSpace && CombinesVariableAndConstant(searchSpace))
+        {
+            foreach (var variable in searchSpace.Symbols.OfType<VariableSymbol>().SelectMany(symbol => symbol.Variables).Distinct(StringComparer.Ordinal))
+                context.Require(FittingData.Inputs.TryGet<double>(variable, out _), FittingDataParameter, $"must supply the search space's variable '{variable}' as a double series");
+        }
+    }
+
+    // Both need an operation with at least two children that fits into the search space.
+    private static bool CombinesVariableAndConstant(ExpressionTreeSearchSpace searchSpace)
+    {
+        return searchSpace.AllowsEvolvableConstants && searchSpace.MaximumDepth >= 2 &&
+            searchSpace.Symbols.Any(symbol => symbol.Arity >= 2 && symbol.Arity < searchSpace.MaximumLength);
+    }
 
     public override ExpressionTree RefineCandidate(ExpressionTree candidate, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, SymbolicRegressionProblem problem)
     {

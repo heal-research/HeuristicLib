@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace HEAL.HeuristicLib.Execution;
 
 /// <summary>One declared parameter of a configuration type: its name and how to read and vary it.</summary>
@@ -11,6 +13,7 @@ namespace HEAL.HeuristicLib.Execution;
 /// </remarks>
 public interface IParameter
 {
+    /// <summary>The name a path uses for this parameter, which is one a C# identifier can have, usually <c>nameof</c> its property.</summary>
     string Name { get; }
 
     /// <summary>The declared type of the slot, or of one element for a list.</summary>
@@ -25,10 +28,19 @@ public interface IParameter
     /// <summary>The execution this parameter's children run under, given the execution of the owner.</summary>
     ExecutionSignature ChildExecution(ExecutionSignature execution) => execution;
 
+    // Whether the owner runs this parameter's children on another problem, which a walk over the configuration cannot know.
+    internal bool HasOtherProblem => false;
+
+    // Whether the value is a list whose entries are places in the graph, which a path indexes.
+    internal bool HoldsList => false;
+
     // Returns the owner with this parameter's slots passed through the rewriter, or the same instance when none changed.
     internal IConfigurationNode Rewrite(IConfigurationNode owner, ISlotRewriter rewriter);
 
     internal bool AcceptsValue<T>(T value);
+
+    // Reads the value through the typed getter, which converts a stored list to the declared list type.
+    internal T GetValue<T>(IConfigurationNode owner);
 
     internal TNode WithValue<TNode, T>(TNode owner, T value) where TNode : class, IConfigurationNode;
 }
@@ -44,6 +56,8 @@ public interface IParameter<TOwner, TValue> : IParameter
     TOwner With(TOwner owner, TValue value);
 
     bool IParameter.AcceptsValue<T>(T value) => value is TValue || (value is null && default(TValue) is null);
+
+    T IParameter.GetValue<T>(IConfigurationNode owner) => (T)(object?)Get((TOwner)owner)!;
 
     TNode IParameter.WithValue<TNode, T>(TNode owner, T value)
     {
@@ -70,6 +84,34 @@ internal interface ISlotRewriter
     void Boundary(IConfigurationNode owner, string name);
 }
 
+// A parameter name is one a C# identifier can have, as nameof returns it, so that a path separates names with dots and
+// indexes lists with brackets unambiguously. A keyword counts, as nameof(@event) is "event"; a formatting character does
+// not, as C# drops it from a name.
+internal static class ParameterNames
+{
+    internal static string Require(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (!IsValid(name))
+            throw new ArgumentException($"'{name}' is not a parameter name; use a name a C# identifier can have, such as nameof gives for a property.", nameof(name));
+        return name;
+    }
+
+    internal static bool IsValid(string name) => name.Length > 0 && IsStart(name[0]) && name.Skip(1).All(IsPart);
+
+    private static bool IsStart(char character)
+    {
+        return character == '_' || char.GetUnicodeCategory(character) is UnicodeCategory.UppercaseLetter or UnicodeCategory.LowercaseLetter
+            or UnicodeCategory.TitlecaseLetter or UnicodeCategory.ModifierLetter or UnicodeCategory.OtherLetter or UnicodeCategory.LetterNumber;
+    }
+
+    private static bool IsPart(char character)
+    {
+        return IsStart(character) || char.GetUnicodeCategory(character) is UnicodeCategory.DecimalDigitNumber or UnicodeCategory.ConnectorPunctuation
+            or UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
+    }
+}
+
 /// <summary>One value of the configuration type <typeparamref name="TOwner"/>, whose declared type says what a walk does with it.</summary>
 /// <remarks>
 /// A value typed by a configuration, such as a mutator, is a place in the graph, and a null value is an empty place. A
@@ -88,12 +130,13 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
     private readonly bool holdsConfiguration = typeof(TValue).IsAssignableTo(typeof(IConfigurationNode));
     private readonly bool holdsDelegate = typeof(TValue).IsAssignableTo(typeof(Delegate));
 
+    /// <exception cref="ArgumentException">The name is not one a C# identifier can have, or the value is a list of configurations.</exception>
     public Parameter(string name, Func<TOwner, TValue> get, Func<TOwner, TValue, TOwner> with)
     {
+        Name = ParameterNames.Require(name);
         // A list of configurations would otherwise pass as a setting, and a walk would silently skip what it holds.
         if (typeof(TValue).IsAssignableTo(typeof(IReadOnlyList<IConfigurationNode>)))
             throw new ArgumentException($"{name} holds a list of configurations, so declare it with ListParameter, with ReferenceListParameter when it names configurations that live elsewhere, or with SettingParameter when they are data, such as candidates.", nameof(name));
-        Name = name;
         this.get = get;
         this.with = with;
     }
@@ -106,7 +149,11 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
     /// Maps the owner's execution to the one a child in this slot runs under, for a composite that resolves the child over
     /// other types. Leave it out for a child that runs under the owner's execution, which is the usual case.
     /// </summary>
-    /// <remarks>State the same types the owner passes when it resolves the child.</remarks>
+    /// <remarks>
+    /// State the same types the owner passes when it resolves the child. State them also when the owner resolves the child
+    /// with another problem of its own types: validation then knows that the run's problem and search space say nothing
+    /// about the child, and leaves the checks that need them to the child's construction.
+    /// </remarks>
     public Func<ExecutionSignature, ExecutionSignature>? ChildExecution { get; init; }
 
     public TValue Get(TOwner owner) => get(owner);
@@ -117,6 +164,8 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
 
     public IReadOnlyList<IConfigurationNode> GetChildren(IConfigurationNode owner) =>
         holdsConfiguration && get((TOwner)owner) is IConfigurationNode child ? [child] : [];
+
+    bool IParameter.HasOtherProblem => ChildExecution is not null;
 
     ExecutionSignature IParameter.ChildExecution(ExecutionSignature execution) => ChildExecution is { } forward ? forward(execution) : execution;
 
@@ -144,7 +193,7 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
 public sealed class SettingParameter<TOwner, TValue>(string name, Func<TOwner, TValue> get, Func<TOwner, TValue, TOwner> with) : IParameter<TOwner, TValue>
     where TOwner : class, IConfigurationNode
 {
-    public string Name { get; } = name;
+    public string Name { get; } = ParameterNames.Require(name);
 
     public Type ValueType => typeof(TValue);
 
@@ -164,7 +213,7 @@ public sealed class ListParameter<TOwner, TChild>(string name, Func<TOwner, IRea
     where TOwner : class, IConfigurationNode
     where TChild : class, IConfigurationNode
 {
-    public string Name { get; } = name;
+    public string Name { get; } = ParameterNames.Require(name);
 
     public Type ValueType => typeof(TChild);
 
@@ -179,6 +228,8 @@ public sealed class ListParameter<TOwner, TChild>(string name, Func<TOwner, IRea
     public object? GetValue(IConfigurationNode owner) => get((TOwner)owner);
 
     public IReadOnlyList<IConfigurationNode> GetChildren(IConfigurationNode owner) => get((TOwner)owner);
+
+    bool IParameter.HoldsList => true;
 
     IConfigurationNode IParameter.Rewrite(IConfigurationNode owner, ISlotRewriter rewriter)
     {
@@ -205,7 +256,7 @@ public sealed class ListParameter<TOwner, TChild>(string name, Func<TOwner, IRea
 public sealed class ReferenceListParameter<TOwner>(string name, Func<TOwner, IReadOnlyList<IConfigurationNode>> get, Func<TOwner, IReadOnlyList<IConfigurationNode>, TOwner> with) : IParameter<TOwner, ValueArray<IConfigurationNode>>
     where TOwner : class, IConfigurationNode
 {
-    public string Name { get; } = name;
+    public string Name { get; } = ParameterNames.Require(name);
 
     public Type ValueType => typeof(IConfigurationNode);
 

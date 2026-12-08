@@ -23,11 +23,14 @@ public record PipelineAlgorithm<TCandidate, TSearchState>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(Algorithms.Count > 0, AlgorithmsParameter, "must not be empty");
+    }
+
     public PipelineAlgorithm(IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> algorithms)
     {
-        if (algorithms.Count == 0)
-            throw new ArgumentException("At least one algorithm must be provided.", nameof(algorithms));
-
         Algorithms = algorithms.ToValueArray();
     }
 

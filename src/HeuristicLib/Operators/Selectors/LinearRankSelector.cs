@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Selectors;
 using HEAL.HeuristicLib.Problems;
@@ -13,6 +14,12 @@ namespace HEAL.HeuristicLib.Operators;
 public record LinearRankSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.RequireTotalOrder();
+    }
+
     public override IReadOnlyList<EvaluatedCandidate<TCandidate>> Select(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random) =>
         LinearRankSelector.Select(population, objective, count, random);
 }
@@ -23,7 +30,7 @@ public static class LinearRankSelector
 
     public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Select<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random)
     {
-        var list = population.OrderByDescending(x => x.ObjectiveVector, objective.TotalOrderComparer).ToList();
+        var list = population.OrderByDescending(x => x.ObjectiveVector, objective.GetRequiredTotalOrder()).ToList();
 
         int lotSum = list.Count * (list.Count + 1) / 2;
         var selected = new EvaluatedCandidate<TCandidate>[count];

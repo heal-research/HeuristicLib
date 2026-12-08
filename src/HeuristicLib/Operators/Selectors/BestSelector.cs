@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Selectors;
 using HEAL.HeuristicLib.Problems;
@@ -15,6 +16,12 @@ namespace HEAL.HeuristicLib.Operators;
 public record BestSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.RequireTotalOrder();
+    }
+
     public override IReadOnlyList<EvaluatedCandidate<TCandidate>> Select(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random) =>
         BestSelector.Select(population, objective, count);
 }
@@ -23,9 +30,13 @@ public static class BestSelector
 {
     public static BestSelector<TCandidate> For<TCandidate>(IProblem<TCandidate, ISearchSpace<TCandidate>> problem) => new();
 
-    public static IReadOnlyList<int> Select(IReadOnlyList<ObjectiveVector> population, ObjectiveDirections objective, int count = 1) =>
-        Enumerable.Range(0, population.Count).OrderBy(index => population[index], objective.TotalOrderComparer).Take(count).ToList();
+    public static IReadOnlyList<int> Select(IReadOnlyList<ObjectiveVector> population, ObjectiveDirections objective, int count = 1)
+    {
+        return Enumerable.Range(0, population.Count).OrderBy(index => population[index], objective.GetRequiredTotalOrder()).Take(count).ToList();
+    }
 
-    public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Select<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count) =>
-        population.OrderBy(x => x.ObjectiveVector, objective.TotalOrderComparer).Take(count).ToList();
+    public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Select<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count)
+    {
+        return population.OrderBy(x => x.ObjectiveVector, objective.GetRequiredTotalOrder()).Take(count).ToList();
+    }
 }

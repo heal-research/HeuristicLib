@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Tests.Algorithms;
 using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
@@ -56,5 +57,27 @@ public class GeneticAlgorithmTests
         ExecutorConstruction.ShouldBuildOnlyWhen(builds,
             () => ExecutorConstruction.BuildAlgorithm<PopulationState<RealVector>>(algorithm, SingleObjective.Minimize),
             nameof(GeneticAlgorithm<>.PopulationSize));
+    }
+
+    // Without elites, neither replacement nor elite selection ranks the population, so a Pareto objective serves.
+    [Fact]
+    public void Run_WithoutElites_NeedsNoTotalOrder()
+    {
+        var problem = new MultiObjectiveTestFunctionProblem(new Zdt1(dimension: 3));
+        var algorithm = new GeneticAlgorithm<RealVector>
+        {
+            PopulationSize = 4,
+            MaximumGenerations = 2,
+            Creator = new UniformDistributedCreator(),
+            Crossover = new SinglePointCrossover(),
+            Mutator = new GaussianMutator(0.1, 0.1),
+            MutationRate = 0.5,
+            Selector = new RandomSelector<RealVector>().CombinedWithElites(0),
+            Elites = 0
+        };
+
+        algorithm.Validate(problem).IsValid.ShouldBeTrue();
+        algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken)
+            .Population.EvaluatedCandidates.Count.ShouldBe(4);
     }
 }

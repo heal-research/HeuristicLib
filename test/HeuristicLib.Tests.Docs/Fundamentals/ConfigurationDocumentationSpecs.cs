@@ -56,6 +56,40 @@ public sealed class ConfigurationDocumentationSpecs
     }
 
     [Fact]
+    public void ParameterPathsAddressNestedSettingsByName()
+    {
+        var algorithm = CreateAlgorithm(new GaussianMutator(positions: 0.5, mutationStrength: 0.2));
+
+        #region configuration-parameter-paths
+        foreach (var (path, _, value) in algorithm.GetParameterValues())
+            Console.WriteLine($"{path} = {value}");
+
+        var finer = algorithm.WithParameterValue("Mutator.MutationStrength", 0.05);
+        #endregion configuration-parameter-paths
+
+        finer.ShouldBe(algorithm with { Mutator = new GaussianMutator(positions: 0.5, mutationStrength: 0.05) });
+        algorithm.GetParameterValues().Select(value => value.Path).ShouldContain("Mutator.MutationStrength");
+
+        #region configuration-composed-parameter-paths
+        var strength = GeneticAlgorithm<RealVector>.MutatorParameter.Then(GaussianMutator.MutationStrengthParameter);
+        var composed = algorithm.WithParameterValue(strength, 0.05);
+        Console.WriteLine($"{strength.Text} = {composed.GetParameterValue(strength)}");
+        #endregion configuration-composed-parameter-paths
+
+        composed.ShouldBe(finer);
+        strength.Text.ShouldBe("Mutator.MutationStrength");
+
+        #region configuration-parameter-path-names
+        var positions = GeneticAlgorithm<RealVector>.MutatorParameter.Then("Positions");
+        var gaussian = positions.WithValue(algorithm, 0.1);
+        var polynomial = positions.WithValue(algorithm with { Mutator = new PolynomialMutator() }, 0.1);
+        #endregion configuration-parameter-path-names
+
+        gaussian.Mutator.ShouldBe(new GaussianMutator(positions: 0.1, mutationStrength: 0.2));
+        polynomial.Mutator.ShouldBe(new PolynomialMutator { Positions = 0.1 });
+    }
+
+    [Fact]
     public void SubstitutingByReferenceReturnsTheConfigurationThatRuns()
     {
         var problem = new TestFunctionProblem(new RastriginFunction(2));

@@ -91,5 +91,5 @@ public class MultiObjectiveTests
 
     private static EvaluatedCandidate<string> Sol(string id, params double[] values) => new(id, values);
 
-    private static ObjectiveDirections MinimizeAll(int i) => new(Enumerable.Repeat(ObjectiveDirection.Minimize, i).ToArray(), NoTotalOrderComparer.Instance);
+    private static ObjectiveDirections MinimizeAll(int i) => new(Enumerable.Repeat(ObjectiveDirection.Minimize, i).ToArray(), totalOrderComparer: null);
 }

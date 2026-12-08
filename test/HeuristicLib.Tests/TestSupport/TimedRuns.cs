@@ -5,13 +5,14 @@ namespace HEAL.HeuristicLib.Tests.TestSupport;
 
 internal static class TimedRuns
 {
-    public static ExecutionStream<TSearchState> RunStreamingWithTime<TSearchState>(
-        this IAlgorithm<RealVector, TSearchState> algorithm, TestFunctionProblem problem,
-        IRandomNumberGenerator random, TimeProvider timeProvider, CancellationToken ct = default)
-        where TSearchState : class, ISearchState
+    extension<TSearchState>(IAlgorithm<RealVector, TSearchState> algorithm) where TSearchState : class, ISearchState
     {
-        var run = new AlgorithmRun<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, TSearchState>(
-            algorithm, problem, random, timeProvider);
-        return run.Stream(cancellationToken: ct);
+        public ExecutionStream<TSearchState> RunStreamingWithTime(TestFunctionProblem problem,
+            IRandomNumberGenerator random, TimeProvider timeProvider, CancellationToken ct = default)
+        {
+            var run = new AlgorithmRun<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, TSearchState>(
+                algorithm, problem, random, timeProvider);
+            return run.Stream(cancellationToken: ct);
+        }
     }
 }

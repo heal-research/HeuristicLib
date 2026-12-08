@@ -30,6 +30,23 @@ public sealed record RampedHalfAndHalfTreeCreator
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(MinimumDepth > 0, MinimumDepthParameter, "must be positive");
+        context.Require(MaximumDepth is null or > 0, MaximumDepthParameter, "must be positive");
+        context.Require(MaximumDepth is null or <= 0 || MaximumDepth >= MinimumDepth, MaximumDepthParameter, $"must not be below the minimum depth {MinimumDepth}");
+        if (context.SearchSpace is not ExpressionTreeSearchSpace searchSpace)
+            return;
+
+        var feasible = FullTreeCreation.GetMaximumFeasibleDepth(searchSpace);
+        if (MaximumDepth is not null)
+            context.Require(MaximumDepth <= feasible, MaximumDepthParameter, $"must not exceed {feasible}, the depth of the deepest full tree in the search space");
+        // The default minimum gives way to a search space that only holds single nodes.
+        else if (MinimumDepth != 2)
+            context.Require(MinimumDepth <= feasible, MinimumDepthParameter, $"must not exceed {feasible}, the depth of the deepest full tree in the search space");
+    }
+
     public override IReadOnlyList<ExpressionTree> Create(int count, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);

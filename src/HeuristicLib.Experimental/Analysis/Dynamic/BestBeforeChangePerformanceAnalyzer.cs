@@ -47,12 +47,15 @@ public sealed class BestBeforeChangePerformanceAnalyzer<TCandidate, TSearchSpace
     public override BestBeforeChangePerformance<TCandidate> CreateExecutionNode(ResolutionScope scope) =>
         new(objectiveValueSelector, PredictionEpochMultiplier);
 
-    private static Action<EvaluationObservation<TCandidate>> Record(BestBeforeChangePerformance<TCandidate> result) => observation =>
+    private static Action<EvaluationObservation<TCandidate>> Record(BestBeforeChangePerformance<TCandidate> result)
     {
-        if (observation.Problem is not TProblem problem)
-            throw new InvalidOperationException($"The performance analysis requires {typeof(TProblem).Name}, but the evaluation used {observation.Problem.GetType().Name}.");
-        result.ReadBatch(observation, problem.CurrentEpoch, problem.Objective.TotalOrderComparer);
-    };
+        return observation =>
+        {
+            if (observation.Problem is not TProblem problem)
+                throw new InvalidOperationException($"The performance analysis requires {typeof(TProblem).Name}, but the evaluation used {observation.Problem.GetType().Name}.");
+            result.ReadBatch(observation, problem.CurrentEpoch, problem.Objective.GetRequiredTotalOrder());
+        };
+    }
 }
 
 /// <summary>The best evaluated candidate of a published epoch and its selected scalar performance value.</summary>

@@ -8,8 +8,16 @@ using HEAL.HeuristicLib.SearchSpaces;
 namespace HEAL.HeuristicLib.Operators;
 
 /// <remarks>
+/// <para>
 /// Described as tournament selection by Goldberg and Deb (1991), A Comparative Analysis of Selection Schemes Used in
 /// Genetic Algorithms, Foundations of Genetic Algorithms.
+/// </para>
+/// <para>
+/// An objective without a total order, as an ordinary Pareto multi-objective problem has, is compared by dominance. A
+/// later participant then wins only by dominating the winner so far, so no participant dominates the selected one. With
+/// many objectives or a population close to the Pareto front this comes close to a random pick, where
+/// <see cref="ParetoCrowdingTournamentSelector{TCandidate}"/> still tells participants apart.
+/// </para>
 /// </remarks>
 public record TournamentSelector<TCandidate>
     : StatelessSelector<TCandidate>
@@ -51,7 +59,7 @@ public static class TournamentSelector
             for (var participant = 1; participant < tournamentSize; participant++)
             {
                 var challenger = population[random.NextInt(population.Count)];
-                if (objective.TotalOrderComparer.Compare(challenger.ObjectiveVector, best.ObjectiveVector) < 0)
+                if (challenger.ObjectiveVector.IsBetterThan(best.ObjectiveVector, objective))
                     best = challenger;
             }
 

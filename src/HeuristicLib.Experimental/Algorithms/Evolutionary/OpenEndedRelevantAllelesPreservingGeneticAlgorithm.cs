@@ -61,6 +61,15 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(PopulationSize > 0, PopulationSizeParameter, "must be positive");
+        context.Require(MaxEffort >= 0, MaxEffortParameter, "must not be negative");
+        if (Elites > 0)
+            context.RequireTotalOrder(ElitesParameter);
+    }
+
     protected override IterativeAlgorithmExecutor<PopulationState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>> scope)
     {

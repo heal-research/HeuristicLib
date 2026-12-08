@@ -24,6 +24,17 @@ public sealed record FullTreeCreator
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(Depth is null or > 0, DepthParameter, "must be positive");
+        if (Depth > 0 && context.SearchSpace is ExpressionTreeSearchSpace searchSpace)
+        {
+            var feasible = FullTreeCreation.GetMaximumFeasibleDepth(searchSpace);
+            context.Require(Depth <= feasible, DepthParameter, $"must not exceed {feasible}, the depth of the deepest full tree in the search space");
+        }
+    }
+
     public override ExpressionTree CreateCandidate(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace) =>
         FullTreeCreation.Create(random, searchSpace, Depth);
 }

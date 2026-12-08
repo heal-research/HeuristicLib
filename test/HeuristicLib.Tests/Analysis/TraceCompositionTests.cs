@@ -182,7 +182,7 @@ public class TraceCompositionTests
 
         await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        var comparer = problem.Objective.TotalOrderComparer;
+        var comparer = problem.Objective.GetRequiredTotalOrder();
         run.Result(quality).By(iterations.Clock).Select(point => point.Time).ShouldBe([1L, 2L, 3L]);
         foreach (var sample in run.Result(quality).Snapshot())
         {
@@ -450,7 +450,7 @@ public class TraceCompositionTests
         var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [best, batches, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)]);
         await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        var comparer = problem.Objective.TotalOrderComparer;
+        var comparer = problem.Objective.GetRequiredTotalOrder();
         var curve = run.Result(best).ToList();
         curve.Count.ShouldBeGreaterThan(0);
         var expected = new List<(long Evaluations, double Value)>();

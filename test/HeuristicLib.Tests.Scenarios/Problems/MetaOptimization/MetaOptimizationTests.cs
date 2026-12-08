@@ -24,19 +24,19 @@ public class MetaOptimizationTests
           populationSize: 100,
           mutationRate: 0.25);
 
-        //build meta problem (test some mutators
-        var b = new MetaOptimizationProblemExamples.MetaOptimizationSearchSpaceBuilder();
-        var mutatorExtractor = b.AddChoiceParameter(
-            new Mutator<RealVector, BoundedRealVectorSearchSpace>[] {
+        //build meta problem (test some mutators and tournament sizes)
+        var tunable = ga.AsTunable()
+            .VaryBy("Mutator", ParameterRange.OneOf<IOperator<Mutation, RealVector>>(
                 new GaussianMutator(0.5, 0.5),
                 new GaussianMutator(0.5, 1),
                 new PolynomialMutator(),
-                new PolynomialMutator { Positions = 1 }
-            });
-        var metaSpace = b.Build();
+                new PolynomialMutator { Positions = 1 }))
+            .VaryBy("Selector.TournamentSize", ParameterRange.Between(2, 8))
+            .VaryBy("MutationRate", ParameterRange.Between(0.0, 1.0));
+        var metaSpace = tunable.SearchSpace;
         var metaProblem = problem.AsMetaProblem<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>(metaSpace, x =>
         {
-            var alg = ga with { Mutator = mutatorExtractor(x) };
+            var alg = tunable.Decode(x);
             return alg with { MaximumGenerations = 1000 / alg.PopulationSize }; // now with fancy cross dependent parameters
         });
 

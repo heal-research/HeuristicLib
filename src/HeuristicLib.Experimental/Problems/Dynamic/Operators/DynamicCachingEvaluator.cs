@@ -55,6 +55,12 @@ public sealed record DynamicCachingEvaluator<TCandidate, TKey>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(SizeLimit is null or >= 0, SizeLimitParameter, "must not be negative");
+    }
+
     public override bool Supports(ExecutionSignature execution) =>
         base.Supports(execution)
         && execution.Problem.IsAssignableTo(typeof(IDynamicProblem<TCandidate, ISearchSpace<TCandidate>>));
@@ -62,8 +68,6 @@ public sealed record DynamicCachingEvaluator<TCandidate, TKey>
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {
-        if (SizeLimit < 0)
-            throw new InvalidOperationException("The evaluation cache size limit must be nonnegative.");
         // Supports has already accepted the run's problem, so it is a dynamic problem over TCandidate.
         if (scope.Problem is not IDynamicProblem<TCandidate, ISearchSpace<TCandidate>> problem)
             throw ExecutionSignature.Mismatch(this,

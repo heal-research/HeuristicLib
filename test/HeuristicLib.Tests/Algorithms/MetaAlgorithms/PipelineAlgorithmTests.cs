@@ -21,15 +21,6 @@ public class PipelineAlgorithmTests
     }
 
     [Fact]
-    public void PipelineAlgorithm_RequiresAtLeastOneAlgorithm()
-    {
-        var exception = Should.Throw<ArgumentException>(() =>
-            new PipelineAlgorithm<int, PopulationState<int>>([]));
-
-        exception.ParamName.ShouldBe("algorithms");
-    }
-
-    [Fact]
     public void PipelineAlgorithm_ChecksCancellationBeforeCreatingAStageExecution()
     {
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();

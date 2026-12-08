@@ -17,6 +17,13 @@ public abstract record WrappingAlgorithm<TCandidate, TSearchState>(IAlgorithm<TC
     /// <inheritdoc cref="IConfigurationNode.GetParameters"/>
     public virtual IReadOnlyList<IParameter> GetParameters() => Parameters;
 
+    void IConfigurationNode.Validate(ValidationContext context) => Validate(context);
+
+    /// <inheritdoc cref="IConfigurationNode.Validate"/>
+    protected virtual void Validate(ValidationContext context)
+    {
+    }
+
     public virtual bool Supports(ExecutionSignature execution) => execution.SearchState == typeof(TSearchState);
 
     IAlgorithmExecutor<TSearchState> IAlgorithm<TCandidate, TSearchState>.CreateExecutor<TSearchSpace, TProblem>(

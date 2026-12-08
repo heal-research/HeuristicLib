@@ -219,7 +219,7 @@ public static class AlgorithmExtensions
         where TSearchState : class, ISearchState
     {
         SearchConfigurationValidation
-            .Validate(algorithm, problem.SearchSpace, ExecutionSignature.For<TSearchSpace, TProblem, TSearchState>())
+            .Validate(algorithm, problem, ExecutionSignature.For<TSearchSpace, TProblem, TSearchState>())
             .ThrowIfInvalid();
     }
 

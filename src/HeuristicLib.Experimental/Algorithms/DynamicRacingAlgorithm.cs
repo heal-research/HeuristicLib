@@ -131,6 +131,13 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    /// <summary>Requires the problem's total order, by which the racers' best objective vectors are compared.</summary>
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.RequireTotalOrder();
+    }
+
     /// <remarks>
     /// A bound algorithm: unlike the general-purpose ones it reads the problem itself, requiring a
     /// <see cref="DynamicProblem{TSelf, TCandidate, TSearchSpace}"/>, so it names the search space and problem it is
@@ -250,7 +257,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         {
             var winner = -1;
             ObjectiveVector? winnerObjectiveVector = null;
-            var comparer = GetComparer(objective);
+            var comparer = objective.GetRequiredTotalOrder();
             for (var i = 0; i < entries.Count; i++)
             {
                 var objectiveVector = entries[i].CurrentBestObjectiveVector;
@@ -468,7 +475,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             if (objectiveVectors.Count == 0)
                 return;
 
-            var comparer = GetComparer(evaluation.Problem.Objective);
+            var comparer = evaluation.Problem.Objective.GetRequiredTotalOrder();
             var batchBest = objectiveVectors.MinBy(x => x, comparer)!;
             if (CurrentBestObjectiveVector is null || comparer.Compare(batchBest, CurrentBestObjectiveVector) < 0)
                 CurrentBestObjectiveVector = batchBest;
@@ -494,9 +501,4 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             } while (nextModelObservationAt <= EvaluatedCandidateCount);
         }
     }
-
-    private static IComparer<ObjectiveVector> GetComparer(ObjectiveDirections objective) =>
-        objective.TotalOrderComparer is NoTotalOrderComparer
-            ? new LexicographicComparer(objective.Directions)
-            : objective.TotalOrderComparer;
 }

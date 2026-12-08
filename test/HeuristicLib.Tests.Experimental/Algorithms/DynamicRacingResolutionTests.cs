@@ -346,6 +346,24 @@ public sealed class DynamicRacingResolutionTests
         sources[1]!.Evaluator.ShouldBeOfType<ProblemEvaluator<int>>();
     }
 
+    // Racers are compared by the problem's total order, with no lexicographic stand-in for an objective without one.
+    [Fact]
+    public void Racing_NeedsATotalOrder()
+    {
+        using var singleObjective = new EpochProblem();
+        using var multiObjective = new EpochProblem(MultiObjective.Minimize(2));
+        var racing = new DynamicRacingAlgorithm<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>, LifetimeProbeAlgorithm>(
+            new MetaSpace(new BoundedRealVectorSearchSpace(1, 0, 1), new IntegerVectorSearchSpace(1, [0], [1])),
+            new MetaCreator(), new MetaMutator(), new BestPopulationStateMerger<int>(),
+            _ => new LifetimeProbeAlgorithm { Started = static () => { }, Disposed = static () => { } }, algorithm => algorithm.Evaluator)
+        {
+            NoRacers = 2
+        };
+
+        racing.Validate(singleObjective).Diagnostics.ShouldBeEmpty();
+        racing.Validate(multiObjective).Diagnostics.ShouldHaveSingleItem().Path.ShouldBeEmpty();
+    }
+
     private static IAsyncEnumerable<PopulationState<int>> Run(ResolutionScope scope, IAlgorithm<int> algorithm, EpochProblem problem) =>
         scope.Resolve<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>>(algorithm, problem)
             .RunStreamingAsync(RandomNumberGenerator.Create(1), ct: TestContext.Current.CancellationToken);
@@ -415,14 +433,15 @@ public sealed class DynamicRacingResolutionTests
     [Fact]
     public void MetaOperators_AreAskedAboutTheMetaSearchSpaceRatherThanTheRun()
     {
+        using var problem = new EpochProblem(epochLength: 10_000);
         var execution = ExecutionSignature.For<UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>>();
         var valid = Racing(new CreatorForMetaSpace());
         var invalid = Racing(new CreatorForAnotherMetaSpace());
 
         execution.Supports(valid).ShouldBeTrue();
         execution.Supports(invalid).ShouldBeFalse();
-        var diagnostic = SearchConfigurationValidation.Validate(invalid, UnrestrictedSearchSpace<int>.Instance, execution).Diagnostics.ShouldHaveSingleItem();
-        diagnostic.Path.ShouldEndWith(".Creator");
+        var diagnostic = SearchConfigurationValidation.Validate(invalid, problem, execution).Diagnostics.ShouldHaveSingleItem();
+        diagnostic.Path.ShouldBe("Creator");
         diagnostic.Message.ShouldContain(nameof(CreatorForAnotherMetaSpace));
 
         static DynamicRacingAlgorithm<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>, LifetimeProbeAlgorithm> Racing(IOperator<Creation, MetaCandidate> creator) =>
@@ -445,12 +464,12 @@ public sealed class DynamicRacingResolutionTests
         var scope = ResolutionScope.Create().For<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>>(problem);
 
         execution.Supports(valid).ShouldBeTrue();
-        SearchConfigurationValidation.Validate(valid, UnrestrictedSearchSpace<int>.Instance, execution).IsValid.ShouldBeTrue();
+        SearchConfigurationValidation.Validate(valid, problem, execution).IsValid.ShouldBeTrue();
         scope.Resolve(valid).ShouldNotBeNull();
 
         execution.Supports(invalid).ShouldBeFalse();
-        var diagnostic = SearchConfigurationValidation.Validate(invalid, UnrestrictedSearchSpace<int>.Instance, execution).Diagnostics.ShouldHaveSingleItem();
-        diagnostic.Path.ShouldEndWith(".Evaluator");
+        var diagnostic = SearchConfigurationValidation.Validate(invalid, problem, execution).Diagnostics.ShouldHaveSingleItem();
+        diagnostic.Path.ShouldBe("Evaluator");
         Should.Throw<InvalidOperationException>(() => scope.Resolve(invalid)).Message.ShouldContain("EvaluatorUnder");
 
         static ReevaluationInterceptor<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>> Interceptor(IOperator<Evaluation, int> evaluator) =>
