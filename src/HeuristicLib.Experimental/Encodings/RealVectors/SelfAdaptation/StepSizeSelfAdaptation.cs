@@ -15,8 +15,8 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 /// Introduction, Natural Computing 1(1)). They lie between <see cref="MinimumStepSize"/> and <see cref="double.MaxValue"/>;
 /// the upper bound keeps them finite, so a mutation never multiplies an infinite step size by a zero draw.
 /// <para>
-/// Lift operators onto <see cref="ObjectParameters"/> and <see cref="StepSizes"/>, and real-vector self-adaptive
-/// operators, such as <see cref="LogNormalSelfAdaptiveMutator"/>, onto <see cref="Adapted"/>.
+/// Place operators on <see cref="ObjectParameters"/> and <see cref="StepSizes"/>, and real-vector self-adaptive
+/// operators, such as <see cref="LogNormalSelfAdaptiveMutator"/>, on <see cref="Adapted"/>.
 /// </para>
 /// </remarks>
 public sealed record StepSizeSelfAdaptation<TCandidate, TSearchSpace>(

@@ -19,7 +19,7 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 /// With one step size per position the step sizes are multiplied by <c>exp(τ₀·N(0,1) + τ·Nᵢ(0,1))</c> with
 /// <c>τ₀ = 1/√(2n)</c> and <c>τ = 1/√(2√n)</c>; with one step size for all positions by <c>exp(τ₀·N(0,1))</c> with
 /// <c>τ₀ = 1/√n</c> (Schwefel, 1981, Numerical Optimization of Computer Models, Wiley; Beyer and Schwefel, 2002,
-/// Evolution Strategies: A Comprehensive Introduction, Natural Computing 1(1)). Lift it onto
+/// Evolution Strategies: A Comprehensive Introduction, Natural Computing 1(1)). Place it on
 /// <see cref="StepSizeSelfAdaptation{TCandidate, TSearchSpace}.Adapted"/> to adapt one component of a composite.
 /// </remarks>
 public sealed record LogNormalSelfAdaptiveMutator : Mutator<SelfAdaptiveVector, SelfAdaptiveVectorSpace>, IOperatorContract<SelfAdaptiveVector>

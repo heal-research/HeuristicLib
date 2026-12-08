@@ -102,14 +102,14 @@ public sealed class SelfAdaptationSpecs
 
         var diagnostic = algorithm.Validate(problem).Diagnostics.ShouldHaveSingleItem();
 
-        diagnostic.Path.ShouldBe("Algorithm.Creator.ComponentCreators[1].Creator");
+        diagnostic.Path.ShouldBe("Algorithm.Creator.Slots[1].Operator");
         diagnostic.Message.ShouldContain($"{nameof(ConstantVectorCreator)} does not ensure Bounds([1E-12]");
     }
 
     // Step sizes for the real-valued component of a mixed problem, with no candidate, search space or component types
-    // of the user's own. The real-vector self-adaptive mutator lifts onto the adapted component with its step sizes, and
-    // the permutation keeps its own operators. The self-adaptive mutator spans the object parameters and the step sizes, so
-    // no composite mutator with one mutator per component can hold it, and the two mutations run in turn.
+    // of the user's own. The real-vector self-adaptive mutator works on the adapted component with its step sizes, and
+    // the permutation keeps its own operators. Neither slot holds a component the search space lists: the one spans the
+    // step sizes and a part of the object parameters, the other is the rest of them. So the composite keeps the others.
     [Fact]
     public void SelfAdaptationOfOneComponent_ReusesTheRealVectorOperators()
     {
@@ -120,9 +120,9 @@ public sealed class SelfAdaptationSpecs
                 creator: CompositeCreator.Create(
                     problem.SearchSpace.CombineCreators(new RandomPermutationCreator(), new UniformDistributedCreator()).On(stepSizes.ObjectParameters),
                     new ConstantVectorCreator(1.0).On(stepSizes.StepSizes)),
-                mutator: PipelineMutator.Create(
+                mutator: CompositeMutator.Create(
                     new SwapMutator().On(stepSizes.ObjectParameters.Then(MixedSpace.Part1)),
-                    new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted)),
+                    new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted)).KeepOthers(),
                 crossover: CompositeCrossover.Create(
                     problem.SearchSpace.CombineCrossovers(new OrderCrossover(), new SinglePointCrossover()).On(stepSizes.ObjectParameters),
                     new UniformArithmeticCrossover().On(stepSizes.StepSizes)),

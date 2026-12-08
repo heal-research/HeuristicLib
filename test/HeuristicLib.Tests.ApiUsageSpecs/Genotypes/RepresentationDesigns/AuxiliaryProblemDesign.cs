@@ -132,7 +132,7 @@ public sealed class AuxiliaryProblemDesignSpecs(ITestOutputHelper output)
             crossover: problem.SearchSpace.CombineCrossovers(new OrderCrossover(), new UniformArithmeticCrossover()),
             mutator: PipelineMutator.Create(
                 new TwoOptMoveMutator().On(MixedSpace.Part1, PacedTourTours.Instance),
-                new GaussianMutator(1.0, 0.1).On(MixedSpace.Part2)),
+                new GaussianMutator(1.0, 0.1).On(MixedSpace.Part2).KeepOthers()),
             populationSize: 30,
             maximumGenerations: 40);
 
@@ -153,7 +153,7 @@ public sealed class AuxiliaryProblemDesignSpecs(ITestOutputHelper output)
         var view = new CountingMutator(new BuildCounter());
 
         Resolve(PipelineMutator.Create(auxiliary.On(MixedSpace.Part1, PacedTourTours.Instance), auxiliary.On(MixedSpace.Part1, PacedTourTours.Instance)), problem);
-        Resolve(PipelineMutator.Create(view.On(MixedSpace.Part1), view.On(MixedSpace.Part1)), problem);
+        Resolve(PipelineMutator.Create(view.On(MixedSpace.Part1).KeepOthers(), view.On(MixedSpace.Part1).KeepOthers()), problem);
 
         auxiliary.Builds.Count.ShouldBe(1);
         view.Builds.Count.ShouldBe(2);

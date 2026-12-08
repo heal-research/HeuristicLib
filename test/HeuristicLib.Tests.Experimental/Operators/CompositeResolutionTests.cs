@@ -56,7 +56,7 @@ public class CompositeResolutionTests
         SearchConfigurationValidation.Validate(valid, problem, execution).IsValid.ShouldBeTrue();
         execution.Supports(invalid).ShouldBeFalse();
         var diagnostic = SearchConfigurationValidation.Validate(invalid, problem, execution).Diagnostics.ShouldHaveSingleItem();
-        diagnostic.Path.ShouldBe("ComponentCreators[1].Creator");
+        diagnostic.Path.ShouldBe("Slots[1].Operator");
         diagnostic.Message.ShouldContain(nameof(CreatorForAnotherSpace));
         diagnostic.Message.ShouldContain(nameof(UnrestrictedSearchSpace<>));
     }

@@ -8,8 +8,8 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// parameters belong to <see cref="StrategyParameterSpace"/>.
 /// </summary>
 /// <remarks>
-/// The object parameters and the strategy parameters are two independent components, so operators of each space lift
-/// onto them, and creators and crossovers combine per component.
+/// The object parameters and the strategy parameters are two independent components, so creators and crossovers
+/// combine one operator for each.
 /// </remarks>
 public sealed record SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrategy, TStrategySearchSpace>(TObjectSearchSpace ObjectParameterSpace, TStrategySearchSpace StrategyParameterSpace)
     : ICompositeSearchSpace<SelfAdaptiveCandidate<TObject, TStrategy>>

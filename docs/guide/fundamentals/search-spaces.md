@@ -94,7 +94,7 @@ Combine one operator per part. The result works on whole candidates, so any algo
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/SearchSpaceDocumentationSpecs.cs#composite-algorithm{csharp}
 
-`CombineMutators` changes every part of a candidate. [Candidate model](/reference/candidate-model#candidates-made-of-parts) explains how operators work on the parts. To give the parts names, use a record of your own as the candidate and implement `ICompositeSearchSpace<TCandidate>` for it, with one `ICandidateComponent` per part.
+`CombineMutators` changes every part of a candidate. To change only one, use `new SwapMutator().On(component).KeepOthers()`, where `component` is `Part1` of the composite search space type. [Candidate model](/reference/candidate-model#candidates-made-of-parts) explains how operators work on the parts. To give the parts names, use a record of your own as the candidate and implement `ICompositeSearchSpace<TCandidate>` for it, with one `ICandidateComponent` per part.
 
 ## Custom search spaces
 

@@ -10,7 +10,10 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 public interface ICompositeSearchSpace<TCompositeCandidate> : ISearchSpace<TCompositeCandidate>
 {
     /// <summary>Gets the components <see cref="Compose"/> reads, each comparing by value.</summary>
-    /// <remarks>A composite creator, crossover or mutator needs one operator for each of them and for no other component.</remarks>
+    /// <remarks>
+    /// A composite creator, crossover or mutator needs one slot for each of them and for no other component, unless a
+    /// composite crossover or mutator states where the others come from.
+    /// </remarks>
     IReadOnlyList<ICandidateComponent> Components { get; }
 
     /// <summary>Assembles a candidate whose components are read from <paramref name="components"/>.</summary>
@@ -27,7 +30,7 @@ public readonly struct ComponentValues<TCompositeCandidate>
         this.values = values;
     }
 
-    /// <exception cref="InvalidOperationException">No component creator created <paramref name="component"/>.</exception>
+    /// <exception cref="InvalidOperationException">No slot of the composite creator creates <paramref name="component"/>.</exception>
     public TComponent Get<TCompositeSearchSpace, TComponent, TComponentSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component)
         where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
         where TComponentSearchSpace : class, ISearchSpace<TComponent>

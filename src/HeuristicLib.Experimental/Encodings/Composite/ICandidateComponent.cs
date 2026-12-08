@@ -45,8 +45,8 @@ public interface ICandidateComponent<TCompositeCandidate, in TCompositeSearchSpa
 
 /// <summary>Places operators on a component, and reaches components through components, problems and search spaces.</summary>
 /// <remarks>
-/// <c>On</c> takes a creator, crossover or mutator. For an operator with several of these roles, state the one you mean, as
-/// in <c>((IOperator&lt;Mutation, RealVector&gt;)op).On(component)</c>.
+/// For an operator with several roles, state the one <c>On</c> places, as in
+/// <c>((IOperator&lt;Mutation, RealVector&gt;)op).On(component)</c>.
 /// </remarks>
 public static class CandidateComponent
 {
@@ -80,36 +80,16 @@ public static class CandidateComponent
         }
     }
 
-    extension<TComponent>(IOperator<Creation, TComponent> creator)
+    extension<TOperation, TComponent>(IOperator<TOperation, TComponent> op)
+        where TOperation : IOperation<TOperation>
     {
-        /// <summary>Returns the part of a <see cref="CompositeCreator{TCompositeCandidate, TCompositeSearchSpace}"/> that creates <paramref name="component"/> with this creator.</summary>
-        public ComponentCreator<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> On<TCompositeCandidate, TCompositeSearchSpace, TComponentSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component)
+        /// <summary>Returns the slot of a composite operator in which this operator works on <paramref name="component"/>.</summary>
+        public ComponentSlot<TOperation, TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> On<TCompositeCandidate, TCompositeSearchSpace, TComponentSearchSpace>(
+            ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component)
             where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
             where TComponentSearchSpace : class, ISearchSpace<TComponent>
         {
-            return new(component, creator);
-        }
-    }
-
-    extension<TComponent>(IOperator<Crossover, TComponent> crossover)
-    {
-        /// <summary>Returns a crossover of composite candidates that crosses <paramref name="component"/> with this crossover.</summary>
-        public ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> On<TCompositeCandidate, TCompositeSearchSpace, TComponentSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component)
-            where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
-            where TComponentSearchSpace : class, ISearchSpace<TComponent>
-        {
-            return new(component, crossover);
-        }
-    }
-
-    extension<TComponent>(IOperator<Mutation, TComponent> mutator)
-    {
-        /// <summary>Returns a mutator of composite candidates that mutates <paramref name="component"/> with this mutator.</summary>
-        public ComponentMutator<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> On<TCompositeCandidate, TCompositeSearchSpace, TComponentSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component)
-            where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
-            where TComponentSearchSpace : class, ISearchSpace<TComponent>
-        {
-            return new(component, mutator);
+            return new(component, op);
         }
     }
 
@@ -147,8 +127,8 @@ public sealed record NestedComponent<TCompositeCandidate, TCompositeSearchSpace,
 /// <summary>An invariant of one component, stated of the composite candidate.</summary>
 /// <remarks>
 /// A composite search space states the invariants of its components this way, so operators on whole composite candidates
-/// are checked against them like any other invariant. An operator lifted onto a component states none of them; validation
-/// checks the operator it lifts against the component's search space instead.
+/// are checked against them like any other invariant. Validation checks an operator on a component against the
+/// component's search space instead.
 /// </remarks>
 public sealed record ComponentInvariant<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
     ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component,

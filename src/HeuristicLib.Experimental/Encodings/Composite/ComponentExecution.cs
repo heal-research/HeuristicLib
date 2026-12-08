@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
 
@@ -7,8 +8,8 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 
 /// <summary>What every operator on a component shares: its child's execution, search space and binding.</summary>
 /// <remarks>
-/// An operator on a component declares no invariant contract of its own. Validation checks the operator it lifts
-/// against the component's search space instead, which is exact for nested and virtual components alike.
+/// Validation checks an operator on a component against the component's search space, which is exact for nested and
+/// virtual components alike.
 /// </remarks>
 public static class ComponentExecution
 {
@@ -46,19 +47,28 @@ public static class ComponentExecution
     }
 
     /// <summary>
-    /// Reports <paramref name="parameter"/> unless the operators of a composite operator cover each component of the
-    /// search space exactly once and no other component. While the search space is not known, it reports only a component
-    /// with several operators.
+    /// Reports <paramref name="parameter"/> when several slots hold one component and, if
+    /// <paramref name="everyComponentNeedsASlot"/>, unless the slots hold exactly the components the search space lists.
+    /// While the search space is not known, it reports only a component with several slots.
     /// </summary>
     /// <param name="context">The validation of the composite operator.</param>
-    /// <param name="components">The component of each operator of the composite operator.</param>
-    /// <param name="parameter">The declared parameter that holds the operators.</param>
+    /// <param name="slots">The slots of the composite operator.</param>
+    /// <param name="parameter">The declared parameter that holds the slots.</param>
     /// <param name="operatorRole">The role of the operators, such as <c>mutator</c>, for the message.</param>
-    internal static void RequireOneOperatorPerComponent<TCompositeCandidate>(ValidationContext context, IReadOnlyList<ICandidateComponent> components, IParameter parameter, string operatorRole)
+    /// <param name="everyComponentNeedsASlot">Whether nothing else supplies a component without a slot.</param>
+    internal static void ValidateSlots<TOperation, TCompositeCandidate, TCompositeSearchSpace>(
+        ValidationContext context,
+        ValueArray<ComponentSlot<TOperation, TCompositeCandidate, TCompositeSearchSpace>> slots,
+        IParameter parameter,
+        string operatorRole,
+        bool everyComponentNeedsASlot)
+        where TOperation : IOperation<TOperation>
+        where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
     {
+        var components = slots.Select(slot => slot.Component).ToList();
         var repeated = components.GroupBy(component => component).Where(group => group.Count() > 1).Select(group => group.Key).ToList();
         context.Require(repeated.Count == 0, parameter, $"must hold only one {operatorRole} per component, but holds several for {Names(repeated)}");
-        if (context.SearchSpace is not ICompositeSearchSpace<TCompositeCandidate> searchSpace)
+        if (!everyComponentNeedsASlot || context.SearchSpace is not ICompositeSearchSpace<TCompositeCandidate> searchSpace)
             return;
 
         var missing = searchSpace.Components.Except(components).ToList();
@@ -68,14 +78,14 @@ public static class ComponentExecution
     }
 
     /// <summary>
-    /// Throws when the operator of <paramref name="component"/> returned another number of results than it received
-    /// inputs, which would otherwise drop or misplace candidates.
+    /// Throws when an operator inside a composite operator returned another number of results than it received inputs,
+    /// which would otherwise drop or misplace candidates.
     /// </summary>
-    internal static void ThrowIfCountDiffers(int resultCount, int inputCount, ICandidateComponent component, string operatorRole)
+    internal static void ThrowIfCountDiffers(int resultCount, int inputCount, string operatorDescription)
     {
         if (resultCount != inputCount)
         {
-            throw new InvalidOperationException($"The {operatorRole} of the component {component.Name} returned {resultCount} results for {inputCount} candidates.");
+            throw new InvalidOperationException($"The {operatorDescription} returned {resultCount} results for {inputCount} candidates.");
         }
     }
 

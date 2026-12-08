@@ -100,14 +100,6 @@ public class CompositeOperatorTests
         creator.Create(3, RandomNumberGenerator.Create(0)).ShouldBe(candidates);
     }
 
-    // The bases of the component operators are open: an author's own component operators work beside those from On.
-    [Fact]
-    public void CompositeOperators_AcceptComponentOperatorsOfAnotherAuthor()
-    {
-        MutateFirst(CompositeMutator.Create(new ClearPacking(), new Replacing<Permutation>([2, 1, 0]).On(Tour))).ShouldBe(Second);
-        CrossFirstWithSecond(CompositeCrossover.Create(new TakeSecondPacking(), new TakeSecondParent<Permutation>().On(Tour))).ShouldBe(Second);
-    }
-
     [Fact]
     public void CompositeOperators_AcceptAWrappedOperatorOnAComponent()
     {
@@ -118,12 +110,112 @@ public class CompositeOperatorTests
         CrossFirstWithSecond(crossover).ShouldBe(Second);
     }
 
+    // A slot is no mutator, so wrapping every mutator of whole candidates leaves the slots in place.
+    [Fact]
+    public void Substitution_WrapsTheCompositeMutatorAndTheMutatorsInItsSlots()
+    {
+        var mutator = CompositeMutator.Create(new Replacing<Permutation>([2, 1, 0]).On(Tour), new Replacing<BoolVector>([false, false]).On(Packing));
+
+        var wrapped = ((IOperator<Mutation, Thief>)mutator).Substitute(
+            Substitution.Of<IOperator<Mutation, Thief>>(static whole => whole.Named("whole")),
+            Substitution.Of<IOperator<Mutation, Permutation>>(static tour => tour.Named("tour")));
+
+        wrapped.ShouldBe(CompositeMutator.Create(new Replacing<Permutation>([2, 1, 0]).Named("tour").On(Tour), new Replacing<BoolVector>([false, false]).On(Packing)).Named("whole"));
+        MutateFirst(wrapped).ShouldBe(Second);
+    }
+
     [Fact]
     public void CompositeMutator_LeavesAComponentWithANoChangeMutatorOnItUnchanged()
     {
         var mutator = CompositeMutator.Create(NoChangeMutator<Permutation>.Instance.On(Tour), new Replacing<BoolVector>([false, false]).On(Packing));
 
         MutateFirst(mutator).ShouldBe(First with { Part2 = Second.Part2 });
+    }
+
+    [Fact]
+    public void KeepOthers_LeavesTheComponentsWithoutASlotUnchanged()
+    {
+        var mutator = new Replacing<BoolVector>([false, false]).On(Packing).KeepOthers();
+
+        MutateFirst(mutator).ShouldBe(First with { Part2 = Second.Part2 });
+    }
+
+    [Fact]
+    public void OthersFromFirstParent_TakesTheComponentsWithoutASlotFromTheFirstParent()
+    {
+        var crossover = new TakeSecondParent<BoolVector>().On(Packing).OthersFromFirstParent();
+
+        CrossFirstWithSecond(crossover).ShouldBe(First with { Part2 = Second.Part2 });
+    }
+
+    [Fact]
+    public void OthersFromSecondParent_TakesTheComponentsWithoutASlotFromTheSecondParent()
+    {
+        var crossover = SelectFirstParentCrossover<BoolVector>.Instance.On(Packing).OthersFromSecondParent();
+
+        CrossFirstWithSecond(crossover).ShouldBe(Second with { Part2 = First.Part2 });
+    }
+
+    // A batch long enough that only one of the two parents is chosen with negligible probability.
+    [Fact]
+    public void OthersFromRandomParent_TakesTheComponentsWithoutASlotFromEitherParent()
+    {
+        var crossover = new TakeSecondParent<BoolVector>().On(Packing).OthersFromRandomParent();
+        var executor = ResolutionScope.Create().Resolve<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>>(crossover, Problem);
+
+        var children = executor.Cross([.. Enumerable.Repeat(Parents.From(First, Second), 64)], RandomNumberGenerator.Create(0));
+
+        children.ShouldAllBe(child => child.Part2.Equals(Second.Part2));
+        children.Select(Tour.Get).Distinct().ShouldBe([First.Part1, Second.Part1], ignoreOrder: true);
+    }
+
+    // The operator that supplies the others is an ordinary operator of whole candidates, and the slot wins on its component.
+    [Fact]
+    public void Others_TakesTheComponentsWithoutASlotFromAnyOperatorOfWholeCandidates()
+    {
+        var whole = new Thief([1, 0, 2], [true, false]);
+        var mutator = new Replacing<BoolVector>([false, false]).On(Packing).Others(new Replacing<Thief>(whole));
+        var crossover = new TakeSecondParent<BoolVector>().On(Packing).Others(new TakeSecondParent<Thief>());
+
+        MutateFirst(mutator).ShouldBe(whole with { Part2 = [false, false] });
+        CrossFirstWithSecond(crossover).ShouldBe(Second);
+    }
+
+    // The mutator in the slot still sees the parent's packing, not the one the whole-candidate mutator wrote.
+    [Fact]
+    public void CompositeMutator_GivesEachSlotTheOriginalParents()
+    {
+        var mutator = new Flipping().On(Packing).Others(new Replacing<Thief>(new Thief([1, 0, 2], [true, false])));
+
+        MutateFirst(mutator).Part2.ShouldBe([false, false]);
+    }
+
+    // With the others supplied, a slot may hold any component, such as one the search space does not list.
+    [Fact]
+    public void CompositeOperators_WithOthersSupplied_AcceptAComponentTheSearchSpaceDoesNotList()
+    {
+        MutateFirst(new Replacing<Permutation>([2, 1, 0]).On(new Order()).KeepOthers()).ShouldBe(First with { Part1 = Second.Part1 });
+        CrossFirstWithSecond(new TakeSecondParent<Permutation>().On(new Order()).OthersFromFirstParent()).ShouldBe(First with { Part1 = Second.Part1 });
+    }
+
+    [Fact]
+    public void CompositeOperators_WithOthersSupplied_StillRejectTwoSlotsOfOneComponent()
+    {
+        var tourMutator = new Replacing<Permutation>([2, 1, 0]);
+
+        var report = SearchConfigurationValidation.Validate(CompositeMutator.Create(tourMutator.On(Tour), tourMutator.On(Tour)).KeepOthers(), Space);
+
+        report.Diagnostics.ShouldHaveSingleItem().ToString().ShouldBe("Slots: must hold only one mutator per component, but holds several for Part1");
+    }
+
+    [Fact]
+    public void Others_RejectsAnOperatorThatReturnsAnotherNumberOfCandidates()
+    {
+        var mutator = new Replacing<BoolVector>([false, false]).On(Packing).Others(new DroppingMutator<Thief>());
+        var crossover = new TakeSecondParent<BoolVector>().On(Packing).Others(new DroppingCrossover<Thief>());
+
+        Should.Throw<InvalidOperationException>(() => MutateFirst(mutator)).Message.ShouldContain("other components");
+        Should.Throw<InvalidOperationException>(() => CrossFirstWithSecond(crossover)).Message.ShouldContain("other components");
     }
 
     [Fact]
@@ -160,13 +252,13 @@ public class CompositeOperatorTests
     }
 
     [Fact]
-    public void Validation_ChecksEachComponentCrossoverAgainstTheSearchSpaceOfItsComponent()
+    public void Validation_ChecksTheCrossoverInEachSlotAgainstTheSearchSpaceOfItsComponent()
     {
         var crossover = CompositeCrossover.Create(new TakeSecondParent<Permutation>().On(Tour), new LengthChanging().On(Packing));
 
         var diagnostic = SearchConfigurationValidation.Validate(crossover, Space).Diagnostics.ShouldHaveSingleItem();
 
-        diagnostic.Path.ShouldEndWith(nameof(ComponentCrossover<,,,>.Crossover));
+        diagnostic.Path.ShouldBe("Slots[1].Operator");
         diagnostic.Message.ShouldContain(nameof(LengthChanging));
         diagnostic.Message.ShouldContain(nameof(BoolVectorSearchSpace));
     }
@@ -203,12 +295,12 @@ public class CompositeOperatorTests
         var mutator = CompositeMutator.Create(tourMutator.On(Tour), tourMutator.On(Tour), tourMutator.On(new Order()));
 
         Messages(mutator).ShouldBe([
-            "ComponentMutators: must hold only one mutator per component, but holds several for Part1",
-            "ComponentMutators: must hold a mutator for every component of the search space, but holds none for Part2",
-            "ComponentMutators: must hold a mutator only for components the search space lists, but holds one for Order"
+            "Slots: must hold only one mutator per component, but holds several for Part1",
+            "Slots: must hold a mutator for every component of the search space, but holds none for Part2",
+            "Slots: must hold a mutator only for components the search space lists, but holds one for Order"
         ]);
-        Messages(CompositeCrossover.Create(new TakeSecondParent<Permutation>().On(Tour))).ShouldHaveSingleItem().ShouldStartWith("ComponentCrossovers: must hold a crossover for every component");
-        Messages(CompositeCreator.Create(new RandomPermutationCreator().On(Tour))).ShouldHaveSingleItem().ShouldStartWith("ComponentCreators: must hold a creator for every component");
+        Messages(CompositeCrossover.Create(new TakeSecondParent<Permutation>().On(Tour))).ShouldHaveSingleItem().ShouldStartWith("Slots: must hold a crossover for every component");
+        Messages(CompositeCreator.Create(new RandomPermutationCreator().On(Tour))).ShouldHaveSingleItem().ShouldStartWith("Slots: must hold a creator for every component");
 
         static IEnumerable<string> Messages(IConfigurationNode configuration)
         {
@@ -224,7 +316,7 @@ public class CompositeOperatorTests
 
         var report = SearchConfigurationValidation.Validate(new OnAnotherProblem(CompositeMutator.Create(tourMutator.On(Tour), tourMutator.On(Tour))), Space);
 
-        report.Diagnostics.ShouldHaveSingleItem().ToString().ShouldBe("Child.ComponentMutators: must hold only one mutator per component, but holds several for Part1");
+        report.Diagnostics.ShouldHaveSingleItem().ToString().ShouldBe("Child.Slots: must hold only one mutator per component, but holds several for Part1");
     }
 
     // Two components of one type with equal operators draw from separate streams. With one shared stream, every operator
@@ -266,29 +358,18 @@ public class CompositeOperatorTests
     }
 
     [Fact]
-    public void ComponentMutator_RejectsAMutatorThatReturnsAnotherNumberOfCandidates()
+    public void CompositeMutator_RejectsAMutatorThatReturnsAnotherNumberOfCandidates()
     {
-        var mutator = new DroppingMutator<BoolVector>().On(Packing);
+        var mutator = CompositeMutator.Create(new Replacing<Permutation>([2, 1, 0]).On(Tour), new DroppingMutator<BoolVector>().On(Packing));
 
         Should.Throw<InvalidOperationException>(() => MutateFirst(mutator)).Message.ShouldContain(Packing.Name);
     }
 
     [Fact]
-    public void ComponentCrossover_RejectsACrossoverThatReturnsAnotherNumberOfChildren()
+    public void CompositeCrossover_RejectsACrossoverThatReturnsAnotherNumberOfChildren()
     {
-        var crossover = new DroppingCrossover<BoolVector>().On(Packing);
+        var crossover = CompositeCrossover.Create(new TakeSecondParent<Permutation>().On(Tour), new DroppingCrossover<BoolVector>().On(Packing));
 
-        Should.Throw<InvalidOperationException>(() => CrossFirstWithSecond(crossover)).Message.ShouldContain(Packing.Name);
-    }
-
-    // Component operators are open to other implementations than the lifted ones, which check their own counts.
-    [Fact]
-    public void CompositeOperators_RejectAComponentOperatorThatReturnsAnotherNumberOfCandidates()
-    {
-        var mutator = CompositeMutator.Create(new Replacing<Permutation>([2, 1, 0]).On(Tour), new DroppingPackingMutator());
-        var crossover = CompositeCrossover.Create(new DroppingPackingCrossover(), new TakeSecondParent<Permutation>().On(Tour));
-
-        Should.Throw<InvalidOperationException>(() => MutateFirst(mutator)).Message.ShouldContain(Packing.Name);
         Should.Throw<InvalidOperationException>(() => CrossFirstWithSecond(crossover)).Message.ShouldContain(Packing.Name);
     }
 
@@ -377,54 +458,6 @@ public class CompositeOperatorTests
     private sealed record Listing<TCandidate>(ValueArray<TCandidate> Values) : StatelessCreator<TCandidate>
     {
         public override IReadOnlyList<TCandidate> Create(int count, IRandomNumberGenerator random) => [.. Values.Take(count)];
-    }
-
-    private sealed record ClearPacking : ComponentMutator<Thief, ThiefSpace>
-    {
-        public override ICandidateComponent MutatedComponent => Packing;
-
-        protected override IMutationExecutor<Thief> CreateExecutor<TSearchState>(ResolutionScope<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>, TSearchState> scope) => new Executor();
-
-        private sealed class Executor : MutationExecutor<Thief>
-        {
-            public override IReadOnlyList<Thief> Mutate(IReadOnlyList<Thief> parents, IRandomNumberGenerator random) => [.. parents.Select(parent => parent with { Part2 = [false, false] })];
-        }
-    }
-
-    private sealed record TakeSecondPacking : ComponentCrossover<Thief, ThiefSpace>
-    {
-        public override ICandidateComponent CrossedComponent => Packing;
-
-        protected override ICrossoverExecutor<Thief> CreateExecutor<TSearchState>(ResolutionScope<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>, TSearchState> scope) => new Executor();
-
-        private sealed class Executor : CrossoverExecutor<Thief>
-        {
-            public override IReadOnlyList<Thief> Cross(IReadOnlyList<Parents<Thief>> parents, IRandomNumberGenerator random) => [.. parents.Select(pair => pair.Parent1 with { Part2 = pair.Parent2.Part2 })];
-        }
-    }
-
-    private sealed record DroppingPackingMutator : ComponentMutator<Thief, ThiefSpace>
-    {
-        public override ICandidateComponent MutatedComponent => Packing;
-
-        protected override IMutationExecutor<Thief> CreateExecutor<TSearchState>(ResolutionScope<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>, TSearchState> scope) => new Executor();
-
-        private sealed class Executor : MutationExecutor<Thief>
-        {
-            public override IReadOnlyList<Thief> Mutate(IReadOnlyList<Thief> parents, IRandomNumberGenerator random) => [];
-        }
-    }
-
-    private sealed record DroppingPackingCrossover : ComponentCrossover<Thief, ThiefSpace>
-    {
-        public override ICandidateComponent CrossedComponent => Packing;
-
-        protected override ICrossoverExecutor<Thief> CreateExecutor<TSearchState>(ResolutionScope<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>, TSearchState> scope) => new Executor();
-
-        private sealed class Executor : CrossoverExecutor<Thief>
-        {
-            public override IReadOnlyList<Thief> Cross(IReadOnlyList<Parents<Thief>> parents, IRandomNumberGenerator random) => [];
-        }
     }
 
     private sealed record DroppingCreator<TCandidate> : StatelessCreator<TCandidate>

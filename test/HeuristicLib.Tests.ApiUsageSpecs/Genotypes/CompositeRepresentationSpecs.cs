@@ -17,8 +17,9 @@ namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Genotypes;
 
 public sealed class CompositeRepresentationSpecs
 {
-    // A composite of two encodings. Each component keeps the operators of its encoding, lifted to the composite with
-    // On(component).
+    // A composite of two encodings. Each component keeps the operators of its encoding. On(component) puts an operator in
+    // the slot of its component, and the composite crossover fills every slot. The mutator changes one component per
+    // candidate, so it chooses between two composite mutators that each set one slot and keep the others.
     [Fact]
     public void MixedRepresentation_EachComponentIsCreatedCrossedAndMutatedByOperatorsOfItsOwnEncoding()
     {
@@ -31,8 +32,8 @@ public sealed class CompositeRepresentationSpecs
                 new OrderCrossover().On(ThiefSpace.Part1),
                 new BitUniformCrossover().On(ThiefSpace.Part2)),
             mutator: ChoosePerItem.Create(
-                new SwapMutator().On(ThiefSpace.Part1),
-                new BitFlipMutator().On(ThiefSpace.Part2)),
+                new SwapMutator().On(ThiefSpace.Part1).KeepOthers(),
+                new BitFlipMutator().On(ThiefSpace.Part2).KeepOthers()),
             populationSize: 20,
             maximumGenerations: 15);
 
@@ -41,23 +42,44 @@ public sealed class CompositeRepresentationSpecs
         state.Population.Candidates.ShouldAllBe(candidate => searchSpace.Contains(candidate));
     }
 
-    // An operator lifted onto a component runs over the component's search space, so validation checks it against that
-    // space and reports it just as it would report the operator on the component alone.
+    // One crossed component, with the parent of the others stated where it is used. Others takes any crossover of whole
+    // candidates, and the named helpers fill in the common ones.
+    [Fact]
+    public void PartialCrossover_StatesWhichParentTheOtherComponentsComeFrom()
+    {
+        var problem = new ThiefProblem(cities: 4, items: 2);
+        var mother = new ThiefCandidate([0, 1, 2, 3], [true, true]);
+        var father = new ThiefCandidate([0, 1, 2, 3], [false, false]);
+        var tours = new OrderCrossover().On(ThiefSpace.Part1);
+
+        Cross(tours.OthersFromFirstParent()).Part2.ShouldBe(mother.Part2);
+        Cross(tours.OthersFromSecondParent()).Part2.ShouldBe(father.Part2);
+        Cross(tours.Others(new RandomCrossover<ThiefCandidate> { Bias = 1 })).Part2.ShouldBe(mother.Part2);
+
+        ThiefCandidate Cross(IOperator<Crossover, ThiefCandidate> crossover)
+        {
+            var executor = ResolutionScope.Create().Resolve<ThiefCandidate, ThiefSpace, ThiefProblem>(crossover, problem);
+            return executor.Cross([Parents.From(mother, father)], RandomNumberGenerator.Create(0)).Single();
+        }
+    }
+
+    // An operator on a component runs over the component's search space, so validation checks it against that space and
+    // reports it just as it would report the operator on the component alone.
     [Fact]
     public void MixedRepresentation_ValidationChecksEachComponentOperatorAgainstTheSpaceOfItsComponent()
     {
         var searchSpace = new ThiefSpace(new PermutationSearchSpace(6), new BoolVectorSearchSpace(4));
-        var lengthChangingMutator = new AppendBitMutator().On(ThiefSpace.Part2);
+        var lengthChangingMutator = new AppendBitMutator().On(ThiefSpace.Part2).KeepOthers();
 
         var diagnostic = SearchConfigurationValidation.Validate(lengthChangingMutator, searchSpace).Diagnostics.ShouldHaveSingleItem();
 
-        diagnostic.Path.ShouldBe(nameof(lengthChangingMutator.Mutator));
+        diagnostic.Path.ShouldBe("Slots[0].Operator");
         diagnostic.Message.ShouldContain($"{nameof(AppendBitMutator)} does not ensure Length(4), which {nameof(BoolVectorSearchSpace)} requires");
     }
 
     // A composite of the user's own records reads naturally in the problem. Composites nest, and so do the composite
-    // operators, with one operator for every component at each level. An operator lifted onto a nested component reaches
-    // into it directly.
+    // operators, with one slot for every component at each level. A slot that keeps the others can also reach into a
+    // nested component directly.
     [Fact]
     public void UserDefinedComposite_NamesItsComponentsAndNestsAnotherComposite()
     {
@@ -75,9 +97,9 @@ public sealed class CompositeRepresentationSpecs
                     new BitUniformCrossover().On(MachineSpace.Enabled),
                     new SinglePointCrossover().On(MachineSpace.Speeds)).On(PlanSpace.Machine)),
             mutator: ChoosePerItem.Create(
-                new SwapMutator().On(PlanSpace.Order),
-                new BitFlipMutator().On(PlanSpace.Machine.Then(MachineSpace.Enabled)),
-                new GaussianMutator(1.0, 0.2).On(PlanSpace.Machine.Then(MachineSpace.Speeds))),
+                new SwapMutator().On(PlanSpace.Order).KeepOthers(),
+                new BitFlipMutator().On(PlanSpace.Machine.Then(MachineSpace.Enabled)).KeepOthers(),
+                new GaussianMutator(1.0, 0.2).On(PlanSpace.Machine.Then(MachineSpace.Speeds)).KeepOthers()),
             populationSize: 20,
             maximumGenerations: 15);
 

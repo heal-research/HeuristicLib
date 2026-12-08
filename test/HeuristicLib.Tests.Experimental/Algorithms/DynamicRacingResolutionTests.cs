@@ -467,7 +467,7 @@ public sealed class DynamicRacingResolutionTests
             NoRacers = 2
         };
 
-        racing.Validate(problem).Diagnostics.Select(diagnostic => diagnostic.Path).ShouldContain("Creator.ComponentCreators[0].Creator.Minimum");
+        racing.Validate(problem).Diagnostics.Select(diagnostic => diagnostic.Path).ShouldContain("Creator.Slots[0].Operator.Minimum");
     }
 
     // The evaluator uses the interceptor's scope, so preflight and resolution see the same run's search state.

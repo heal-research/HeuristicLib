@@ -43,24 +43,35 @@ A component need not be one property. A **virtual component** reads and writes v
 
 ### Operators on components
 
-An operator for the type of one component works on the composite candidate:
-
-- A mutator reads the component, changes it and writes it back. Every other component stays as it was.
-- A crossover reads the component of both parents, crosses the two values and writes the result into the first parent. Every other component comes from the first parent.
-
-A permutation mutator changes the tour of a thief candidate this way and leaves the packing alone.
-
-Both are ordinary operators for the whole candidate, so an algorithm can use one alone.
-
-A composite operator works on the whole candidate with one operator for every component, each on its own component:
+A **composite operator** works on the whole candidate. It has one **slot** for every component, and each slot holds an operator for the type of that component:
 
 - A composite mutator mutates every component.
 - A composite crossover crosses every component of the two parents.
-- A composite creator creates every component and assembles the candidate. Creation needs all components, because there is no candidate yet that the others could come from. So one component cannot be created alone, and its creator is only a part of the composite creator.
+- A composite creator creates every component and assembles the candidate.
 
-Each operator sees only its own component, so their order changes only the random numbers each one draws. That is the difference to a pipeline, where several mutators change the same candidate in turn and each one continues with the result of the one before.
+`On` puts an operator in the slot of a component, as in `new SwapMutator().On(tour)`. A slot alone is not an operator, because it does not say what happens to the other components.
 
-Every component the search space lists needs exactly one operator. When you add a component to that list, each composite operator fails until you give it an operator for the new component. Adding a property to a record alone is not enough. To leave a component as it is, give it a mutator that changes nothing or a crossover that keeps the first parent's value. To mutate one randomly chosen component per candidate, choose among the mutators of the single components instead.
+Each operator gets its own component of the original parents, so the order of the slots changes only the random numbers each one draws. That is the difference to a pipeline, where several mutators change the same candidate in turn and each one continues with the result of the one before.
+
+Every component the search space lists needs exactly one slot. When you add a component to that list, each composite operator fails until you fill the slot of the new component. Adding a property to a record alone is not enough.
+
+### Set only some slots
+
+A mutator or crossover may work on some components only. Then state where the others come from:
+
+| Call                       | The other components                                |
+| -------------------------- | --------------------------------------------------- |
+| `KeepOthers()`             | stay as they are, for a mutator                     |
+| `OthersFromFirstParent()`  | come from the first parent                          |
+| `OthersFromSecondParent()` | come from the second parent                         |
+| `OthersFromRandomParent()` | all come from one parent, chosen at random          |
+| `Others(op)`               | come from the result of `op` on the whole candidate |
+
+`new SwapMutator().On(tour).KeepOthers()` changes the tour of a thief candidate and leaves the packing alone. To mutate one randomly chosen component per candidate, choose among such mutators with `ChoosePerItem`.
+
+These calls work for any candidate type, because returning a parent needs no knowledge of it. A creator has no parents, so a composite creator always needs every slot.
+
+### Independent components
 
 The operator of each component draws its own random numbers. Two components with the same operator therefore still get independent values.
 

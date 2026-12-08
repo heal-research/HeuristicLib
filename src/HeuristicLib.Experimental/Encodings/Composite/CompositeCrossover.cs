@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Crossovers;
@@ -7,146 +8,136 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Encodings.Composite;
 
-/// <summary>A crossover of one component of composite candidates, as a part of a <see cref="CompositeCrossover{TCompositeCandidate, TCompositeSearchSpace}"/>.</summary>
-/// <remarks>
-/// Create one with <c>crossover.On(component)</c>. It is a crossover of whole candidates that works on
-/// <see cref="CrossedComponent"/> only, so it can also be used alone.
-/// <para>
-/// Derive from it for a crossover that binds to its component in another way. A derived crossover returns one result per
-/// input in the same order, computes it from the values of its own component only, and
-/// takes every other component from the first parent. It must not read other components, because a composite
-/// crossover passes it candidates whose other components may already have changed. One that needs a concrete problem type
-/// overrides <see cref="IConfigurationNode.Supports"/> to require it and casts the problem of its scope.
-/// </para>
-/// </remarks>
-public abstract record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace> : Crossover<TCompositeCandidate, TCompositeSearchSpace>
-    where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
-{
-    /// <summary>Gets the component this crossover works on, which compares by value.</summary>
-    public abstract ICandidateComponent CrossedComponent { get; }
-}
-
-/// <summary>
-/// Crosses one component of composite parents with a crossover of that component and takes every other component
-/// from the first parent.
-/// </summary>
-/// <remarks>
-/// Create one with <c>crossover.On(component)</c>. It is a crossover of whole candidates, so use it alone or cross every
-/// component with a <see cref="CompositeCrossover{TCompositeCandidate, TCompositeSearchSpace}"/>.
-/// <para>
-/// <see cref="Crossover"/> binds to the
-/// <see cref="ComponentProblem{TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace}"/> of the run's
-/// problem, so it sees the component's search space, and validation checks it against that search space.
-/// </para>
-/// <para>
-/// Each executor of this crossover binds <see cref="Crossover"/> to a component problem of its own. To keep an executor
-/// across child scopes, such as the turns of a cycle, share this crossover. Sharing <see cref="Crossover"/> alone has no
-/// effect there.
-/// </para>
-/// </remarks>
-public sealed record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
-    ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component,
-    IOperator<Crossover, TComponent> Crossover)
-    : ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>
-    where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
-    where TComponentSearchSpace : class, ISearchSpace<TComponent>
-{
-    public override ICandidateComponent CrossedComponent => Component;
-
-    public static Parameter<ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, IOperator<Crossover, TComponent>> CrossoverParameter { get; } =
-        new(nameof(Crossover), static crossover => crossover.Crossover, static (crossover, value) => crossover with { Crossover = value })
-        {
-            ChildExecution = ComponentExecution.ChildExecution<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>,
-            ChildSearchSpace = static (crossover, searchSpace) => ComponentExecution.ChildSearchSpace(crossover.Component, searchSpace)
-        };
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [CrossoverParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
-    protected override ICrossoverExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
-    {
-        var crossover = ComponentExecution.Scope<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace, TSearchState>(scope, Component).Resolve(Crossover);
-        return new Executor(Component, crossover);
-    }
-
-    private sealed class Executor(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component, ICrossoverExecutor<TComponent> crossover)
-        : CrossoverExecutor<TCompositeCandidate>
-    {
-        public override IReadOnlyList<TCompositeCandidate> Cross(IReadOnlyList<Parents<TCompositeCandidate>> parents, IRandomNumberGenerator random)
-        {
-            var crossed = crossover.Cross([.. parents.Select(pair => Parents.From(component.Get(pair.Parent1), component.Get(pair.Parent2)))], random);
-            ComponentExecution.ThrowIfCountDiffers(crossed.Count, parents.Count, component, "crossover");
-            return [.. parents.Zip(crossed, (pair, child) => component.With(pair.Parent1, child))];
-        }
-    }
-}
-
-/// <summary>Crosses every component of composite parents with the crossover of that component.</summary>
+/// <summary>Crosses each component of composite parents with the crossover in its slot.</summary>
 /// <remarks>
 /// <para>
-/// Each of the search space's <see cref="ICompositeSearchSpace{TCompositeCandidate}.Components"/> needs exactly one
-/// crossover, which validation checks. Keep a component of the first parent with
-/// <see cref="SelectFirstParentCrossover{TCandidate}"/> on it, and cross one component alone with its component
-/// crossover.
+/// Each of the search space's <see cref="ICompositeSearchSpace{TCompositeCandidate}.Components"/> needs exactly one slot,
+/// which validation checks. To set only some slots, state which parent the other components come from, as in
+/// <c>crossover.On(component).OthersFromFirstParent()</c>. <see cref="OthersCrossover"/> then supplies them, and a slot may
+/// also hold a component the search space does not list, such as a component of a component.
 /// </para>
 /// <para>
-/// Each crossover works on its own component of both parents, so their order decides only which random stream each one
-/// draws from, forked by its position. This holds when the components are independent, as the properties of a record are.
-/// Validation checks each component's crossover against the component's search space.
-/// </para>
-/// <para>
-/// Its entries are component crossovers. To name, time, count or observe one, wrap the crossover it lifts, as in
-/// <c>crossover.Named("order").On(component)</c>. A substitution that replaces an entry with a wrapper throws.
+/// Every crossover receives its component of the original parents. The order of the slots therefore decides only which
+/// random stream each crossover draws from, forked by its position. This holds when the components are independent, as
+/// the properties of a record are. When two components overlap, the later slot overwrites what they share.
 /// </para>
 /// </remarks>
-public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>(ValueArray<ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> ComponentCrossovers)
+public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>(ValueArray<ComponentSlot<Crossover, TCompositeCandidate, TCompositeSearchSpace>> Slots)
     : Crossover<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
 {
-    public static ListParameter<CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>, ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> ComponentCrossoversParameter { get; } =
-        new(nameof(ComponentCrossovers), static crossover => crossover.ComponentCrossovers, static (crossover, value) => crossover with { ComponentCrossovers = value.ToValueArray() });
+    /// <summary>The crossover of whole candidates that supplies every component without a slot, or <see langword="null"/> when every component has one.</summary>
+    /// <remarks>It receives the original parents, and the slots then replace their components in its results.</remarks>
+    public IOperator<Crossover, TCompositeCandidate>? OthersCrossover { get; init; }
 
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ComponentCrossoversParameter];
+    public static ListParameter<CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>, ComponentSlot<Crossover, TCompositeCandidate, TCompositeSearchSpace>> SlotsParameter { get; } =
+        new(nameof(Slots), static crossover => crossover.Slots, static (crossover, value) => crossover with { Slots = value.ToValueArray() });
+
+    public static Parameter<CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>, IOperator<Crossover, TCompositeCandidate>?> OthersCrossoverParameter { get; } =
+        new(nameof(OthersCrossover), static crossover => crossover.OthersCrossover, static (crossover, value) => crossover with { OthersCrossover = value });
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [SlotsParameter, OthersCrossoverParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    /// <summary>Takes every component without a slot from the result of <paramref name="crossover"/>.</summary>
+    /// <param name="crossover">A crossover of whole candidates, usually one that works for any type, such as <see cref="SelectFirstParentCrossover{TCandidate}"/>.</param>
+    public CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace> Others(IOperator<Crossover, TCompositeCandidate> crossover) => this with { OthersCrossover = crossover };
+
+    /// <summary>Takes every component without a slot from the first parent.</summary>
+    public CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace> OthersFromFirstParent() => Others(SelectFirstParentCrossover<TCompositeCandidate>.Instance);
+
+    /// <summary>Takes every component without a slot from the second parent.</summary>
+    public CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace> OthersFromSecondParent() => Others(SelectSecondParentCrossover<TCompositeCandidate>.Instance);
+
+    /// <summary>Takes every component without a slot from one parent, chosen at random for each child.</summary>
+    /// <remarks>All of them come from the same parent. To choose a parent per component, put a <see cref="RandomCrossover{TCandidate}"/> in the slot of each.</remarks>
+    public CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace> OthersFromRandomParent() => Others(new RandomCrossover<TCompositeCandidate>());
 
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);
-        ComponentExecution.RequireOneOperatorPerComponent<TCompositeCandidate>(context, [.. ComponentCrossovers.Select(componentCrossover => componentCrossover.CrossedComponent)], ComponentCrossoversParameter, "crossover");
+        ComponentExecution.ValidateSlots(context, Slots, SlotsParameter, "crossover", everyComponentNeedsASlot: OthersCrossover is null);
     }
 
     protected override ICrossoverExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
-        ImmutableArray<(ICandidateComponent Component, ICrossoverExecutor<TCompositeCandidate> Crossover)> componentCrossovers =
-            [.. ComponentCrossovers.Select(componentCrossover => (componentCrossover.CrossedComponent, scope.Resolve(componentCrossover)))];
-        return new Executor(componentCrossovers);
+        var resolver = new SlotResolver<TSearchState>(scope);
+        return new Executor([.. Slots.Select(slot => slot.Accept(resolver))], OthersCrossover is null ? null : scope.Resolve(OthersCrossover));
     }
 
-    private sealed class Executor(ImmutableArray<(ICandidateComponent Component, ICrossoverExecutor<TCompositeCandidate> Crossover)> componentCrossovers)
-        : CrossoverExecutor<TCompositeCandidate>
+    private sealed class Executor(ImmutableArray<ISlotExecutor> slots, ICrossoverExecutor<TCompositeCandidate>? othersCrossover) : CrossoverExecutor<TCompositeCandidate>
     {
         public override IReadOnlyList<TCompositeCandidate> Cross(IReadOnlyList<Parents<TCompositeCandidate>> parents, IRandomNumberGenerator random)
         {
-            IReadOnlyList<TCompositeCandidate> children = [.. parents.Select(pair => pair.Parent1)];
-            foreach (var (component, crossover, index) in componentCrossovers.Select((entry, index) => (entry.Component, entry.Crossover, index)))
+            // Without an others crossover the slots replace every component, so nothing of the first parents remains.
+            var children = othersCrossover?.Cross(parents, random.Fork(slots.Length)) ?? [.. parents.Select(pair => pair.Parent1)];
+            ComponentExecution.ThrowIfCountDiffers(children.Count, parents.Count, "crossover of the other components");
+            foreach (var (index, slot) in slots.Index())
             {
-                children = crossover.Cross([.. children.Zip(parents, (child, pair) => Parents.From(child, pair.Parent2))], random.Fork(index));
-                ComponentExecution.ThrowIfCountDiffers(children.Count, parents.Count, component, "crossover");
+                children = slot.Cross(parents, children, random.Fork(index));
             }
 
             return children;
+        }
+    }
+
+    private interface ISlotExecutor
+    {
+        /// <summary>Returns <paramref name="children"/> with the slot's component replaced by the crossed one of their parents.</summary>
+        IReadOnlyList<TCompositeCandidate> Cross(IReadOnlyList<Parents<TCompositeCandidate>> parents, IReadOnlyList<TCompositeCandidate> children, IRandomNumberGenerator random);
+    }
+
+    private sealed class SlotExecutor<TComponent, TComponentSearchSpace>(
+        ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component,
+        ICrossoverExecutor<TComponent> crossover)
+        : ISlotExecutor
+        where TComponentSearchSpace : class, ISearchSpace<TComponent>
+    {
+        public IReadOnlyList<TCompositeCandidate> Cross(IReadOnlyList<Parents<TCompositeCandidate>> parents, IReadOnlyList<TCompositeCandidate> children, IRandomNumberGenerator random)
+        {
+            var crossed = crossover.Cross([.. parents.Select(pair => Parents.From(component.Get(pair.Parent1), component.Get(pair.Parent2)))], random);
+            ComponentExecution.ThrowIfCountDiffers(crossed.Count, parents.Count, $"crossover of the component {component.Name}");
+            return [.. children.Zip(crossed, component.With)];
+        }
+    }
+
+    private sealed class SlotResolver<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
+        : IComponentSlotVisitor<Crossover, TCompositeCandidate, TCompositeSearchSpace, ISlotExecutor>
+        where TSearchState : class, ISearchState
+    {
+        public ISlotExecutor Visit<TComponent, TComponentSearchSpace>(ComponentSlot<Crossover, TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> slot)
+            where TComponentSearchSpace : class, ISearchSpace<TComponent>
+        {
+            return new SlotExecutor<TComponent, TComponentSearchSpace>(slot.Component, ComponentExecution.Scope(scope, slot.Component).Resolve(slot.Operator));
         }
     }
 }
 
 public static class CompositeCrossover
 {
+    /// <summary>Crosses every component with the crossover in its slot.</summary>
     public static CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace> Create<TCompositeCandidate, TCompositeSearchSpace>(
-        params IReadOnlyList<ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> componentCrossovers)
+        params IReadOnlyList<ComponentSlot<Crossover, TCompositeCandidate, TCompositeSearchSpace>> slots)
         where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
     {
-        return new(componentCrossovers.ToValueArray());
+        return new(slots.ToValueArray());
+    }
+
+    extension<TCompositeCandidate, TCompositeSearchSpace>(ComponentSlot<Crossover, TCompositeCandidate, TCompositeSearchSpace> slot)
+        where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
+    {
+        /// <summary>Crosses this slot's component and takes the others from the result of <paramref name="crossover"/>.</summary>
+        /// <param name="crossover">A crossover of whole candidates, usually one that works for any type, such as <see cref="SelectFirstParentCrossover{TCandidate}"/>.</param>
+        public CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace> Others(IOperator<Crossover, TCompositeCandidate> crossover) => Create(slot).Others(crossover);
+
+        /// <summary>Crosses this slot's component and takes the others from the first parent.</summary>
+        public CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace> OthersFromFirstParent() => Create(slot).OthersFromFirstParent();
+
+        /// <summary>Crosses this slot's component and takes the others from the second parent.</summary>
+        public CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace> OthersFromSecondParent() => Create(slot).OthersFromSecondParent();
+
+        /// <summary>Crosses this slot's component and takes all others from one parent, chosen at random for each child.</summary>
+        public CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace> OthersFromRandomParent() => Create(slot).OthersFromRandomParent();
     }
 }

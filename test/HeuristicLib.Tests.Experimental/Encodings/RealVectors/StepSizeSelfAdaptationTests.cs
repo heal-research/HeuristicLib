@@ -172,7 +172,7 @@ public class StepSizeSelfAdaptationTests
         var stepSizes = StepSizeSelfAdaptation.For(MixedSpace.Part2);
         var searchSpace = stepSizes.SearchSpace(new MixedSpace(new PermutationSearchSpace(3), new BoundedRealVectorSearchSpace(2, -5, 5)));
         var mutator = ResolutionScope.Create().Resolve<SelfAdaptiveMixed, SelfAdaptiveMixedSpace, IProblem<SelfAdaptiveMixed, SelfAdaptiveMixedSpace>>(
-            new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted), new UnevaluatedProblem<SelfAdaptiveMixed, SelfAdaptiveMixedSpace>(searchSpace));
+            new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted).KeepOthers(), new UnevaluatedProblem<SelfAdaptiveMixed, SelfAdaptiveMixedSpace>(searchSpace));
         var parent = new SelfAdaptiveMixed(new MixedCandidate([2, 0, 1], [1.0, 1.0]), [1.0, 1.0]);
 
         var child = mutator.Mutate([parent], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();

@@ -46,11 +46,11 @@ public class ComponentValidationTests
     [Fact]
     public void Validation_ChecksAnOperatorOnAComponentOfAComponentAgainstThatComponentsSearchSpace()
     {
-        var mutator = new Shifting().On(OuterSpace.Part2.Then(InnerSpace.Part1));
+        var mutator = new Shifting().On(OuterSpace.Part2.Then(InnerSpace.Part1)).KeepOthers();
 
         var diagnostic = SearchConfigurationValidation.Validate(mutator, SearchSpace).Diagnostics.ShouldHaveSingleItem();
 
-        diagnostic.Path.ShouldEndWith(nameof(ComponentMutator<,,,>.Mutator));
+        diagnostic.Path.ShouldBe("Slots[0].Operator");
         diagnostic.Message.ShouldContain("Bounds([0], [10])");
     }
 

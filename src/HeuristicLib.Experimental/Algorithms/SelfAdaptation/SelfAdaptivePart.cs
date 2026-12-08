@@ -8,8 +8,8 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// A self-adaptive operator of the part's representation works on that part paired with its strategy parameters. When the
 /// object parameters are a composite, the part sits inside them and the strategy parameters beside them, so no such pair
 /// is stored. This component reads the part and the strategy parameters as a pair and writes both back, so the operator
-/// lifts onto the whole candidate unchanged, such as a real-vector self-adaptive mutator onto the real-vector part of a
-/// mixed candidate whose step sizes belong to that part. It overlaps <see cref="Part"/> and the strategy parameters, and
+/// works on it unchanged, such as a real-vector self-adaptive mutator on the real-vector part of a mixed candidate whose
+/// step sizes belong to that part. It overlaps <see cref="Part"/> and the strategy parameters, and
 /// is independent of every other part of the object parameters.
 /// </remarks>
 public sealed record SelfAdaptivePart<TObject, TObjectSearchSpace, TPart, TPartSearchSpace, TStrategy, TStrategySearchSpace>(ICandidateComponent<TObject, TObjectSearchSpace, TPart, TPartSearchSpace> Part)
