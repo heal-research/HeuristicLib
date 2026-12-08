@@ -29,7 +29,7 @@ public sealed class ExperimentalBoundaryTests
         var experimental = typeof(AlpsGeneticAlgorithm<>).Assembly;
 
         typeof(ZeroObjective).Namespace.ShouldBe("HEAL.HeuristicLib.Objectives");
-        typeof(CompositeGenotype<,>).Namespace.ShouldBe("HEAL.HeuristicLib.Encodings.Composite");
+        typeof(CompositeCandidate<,>).Namespace.ShouldBe("HEAL.HeuristicLib.Encodings.Composite");
         typeof(CompositeSearchSpace<,,,>).Namespace.ShouldBe("HEAL.HeuristicLib.Encodings.Composite");
         typeof(EmptyGenotype).Namespace.ShouldBe("HEAL.HeuristicLib.Encodings.Empty");
         typeof(EmptySearchSpace).Namespace.ShouldBe("HEAL.HeuristicLib.Encodings.Empty");

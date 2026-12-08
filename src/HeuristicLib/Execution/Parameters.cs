@@ -1,4 +1,5 @@
 using System.Globalization;
+using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Execution;
 
@@ -27,6 +28,12 @@ public interface IParameter
 
     /// <summary>The execution this parameter's children run under, given the execution of the owner.</summary>
     ExecutionSignature ChildExecution(ExecutionSignature execution) => execution;
+
+    /// <summary>
+    /// The search space this parameter's children run over, given the owner and the owner's search space, or
+    /// <see langword="null"/> when it is only known during the run, so validation checks no invariants there.
+    /// </summary>
+    TypedSearchSpace? ChildSearchSpace(IConfigurationNode owner, TypedSearchSpace searchSpace) => searchSpace;
 
     // Whether the owner runs this parameter's children on another problem, which a walk over the configuration cannot know.
     internal bool HasOtherProblem => false;
@@ -152,9 +159,23 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
     /// <remarks>
     /// State the same types the owner passes when it resolves the child. State them also when the owner resolves the child
     /// with another problem of its own types: validation then knows that the run's problem and search space say nothing
-    /// about the child, and leaves the checks that need them to the child's construction.
+    /// about the child, and leaves the checks that need them to the child's construction. State the child's search space in
+    /// <see cref="ChildSearchSpace"/> when the owner can derive it, so that validation checks the child against it.
     /// </remarks>
     public Func<ExecutionSignature, ExecutionSignature>? ChildExecution { get; init; }
+
+    /// <summary>
+    /// Maps the owner and its search space to the search space a child in this slot runs over, for a composite that
+    /// resolves the child over a search space it derives, such as an algorithm that searches another representation than
+    /// the problem's. Leave it out for a child that runs over the owner's search space, which is the usual case.
+    /// </summary>
+    /// <remarks>
+    /// Return the search space the owner derives when it resolves the child, created with
+    /// <see cref="TypedSearchSpace.Of{TCandidate}"/>, and state the child's types in <see cref="ChildExecution"/>. Return
+    /// <see langword="null"/> for a search space the owner cannot derive from; validation then checks the child without a
+    /// search space, as it does when only <see cref="ChildExecution"/> is stated.
+    /// </remarks>
+    public Func<TOwner, ISearchSpace, TypedSearchSpace?>? ChildSearchSpace { get; init; }
 
     public TValue Get(TOwner owner) => get(owner);
 
@@ -165,9 +186,16 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
     public IReadOnlyList<IConfigurationNode> GetChildren(IConfigurationNode owner) =>
         holdsConfiguration && get((TOwner)owner) is IConfigurationNode child ? [child] : [];
 
-    bool IParameter.HasOtherProblem => ChildExecution is not null;
+    bool IParameter.HasOtherProblem => ChildExecution is not null || ChildSearchSpace is not null;
 
     ExecutionSignature IParameter.ChildExecution(ExecutionSignature execution) => ChildExecution is { } forward ? forward(execution) : execution;
+
+    TypedSearchSpace? IParameter.ChildSearchSpace(IConfigurationNode owner, TypedSearchSpace searchSpace)
+    {
+        if (ChildSearchSpace is not null)
+            return ChildSearchSpace((TOwner)owner, searchSpace.SearchSpace);
+        return ChildExecution is null ? searchSpace : null;
+    }
 
     IConfigurationNode IParameter.Rewrite(IConfigurationNode owner, ISlotRewriter rewriter)
     {

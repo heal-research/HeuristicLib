@@ -78,7 +78,7 @@ public class AutoEcPaperScenarioTests
         var metaCreator = metaSpace.CombineCreators(
             new UniformDistributedCreator(),
             new Encodings.IntegerVectors.UniformDistributedCreator());
-        var metaMutator = metaSpace.CombineMutator(
+        var metaMutator = metaSpace.CombineMutators(
             new GaussianMutator(positions: 1.0, mutationStrength: 0.1),
             new IntegerUniformMutator());
         IOperator<Evaluation, Permutation> evaluator = problem.CreateEvaluator().ScaledToDynamicBestKnown(
@@ -131,7 +131,7 @@ public class AutoEcPaperScenarioTests
         var metaCreator = metaSpace.CombineCreators(
             new UniformDistributedCreator(),
             new Encodings.IntegerVectors.UniformDistributedCreator());
-        var metaMutator = metaSpace.CombineMutator(
+        var metaMutator = metaSpace.CombineMutators(
             new GaussianMutator(positions: 1.0, mutationStrength: 0.15),
             new IntegerUniformMutator());
         IOperator<Evaluation, RealVector> evaluator = problem.CreateEvaluator();
@@ -231,7 +231,7 @@ public class AutoEcPaperScenarioTests
         CreatePermutationGa(
             ActivatedTravelingSalesmanProblem problem,
             IOperator<Evaluation, Permutation> evaluator,
-            CompositeGenotype<RealVector, IntegerVector> hyperParameters)
+            CompositeCandidate<RealVector, IntegerVector> hyperParameters)
     {
         return new GeneticAlgorithm<Permutation>
         {
@@ -249,7 +249,7 @@ public class AutoEcPaperScenarioTests
     private static GeneticAlgorithm<RealVector> CreateGa(
         MovingPeaksProblem problem,
         IOperator<Evaluation, RealVector> evaluator,
-        CompositeGenotype<RealVector, IntegerVector> hyperParameters)
+        CompositeCandidate<RealVector, IntegerVector> hyperParameters)
     {
         return new GeneticAlgorithm<RealVector>
         {

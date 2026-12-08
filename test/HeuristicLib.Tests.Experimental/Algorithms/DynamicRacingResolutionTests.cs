@@ -10,7 +10,7 @@ using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
-using MetaCandidate = HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>;
+using MetaCandidate = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>;
 using MetaSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVectorSearchSpace>;
 
 namespace HEAL.HeuristicLib.Tests.Algorithms;
@@ -451,6 +451,23 @@ public sealed class DynamicRacingResolutionTests
             {
                 NoRacers = 2
             };
+    }
+
+    // The racing algorithm holds the meta search space, so validation checks the meta operators' settings against it.
+    [Fact]
+    public void MetaOperators_AreCheckedAgainstTheMetaSearchSpaceBeforeTheRun()
+    {
+        using var problem = new EpochProblem(epochLength: 10_000);
+        var metaSpace = new MetaSpace(new BoundedRealVectorSearchSpace(1, 0, 1), new IntegerVectorSearchSpace(1, [0], [1]));
+        var creator = metaSpace.CombineCreators(new HeuristicLib.Encodings.RealVectors.UniformDistributedCreator { Minimum = [-1.0] }, new HeuristicLib.Encodings.IntegerVectors.UniformDistributedCreator());
+        var racing = new DynamicRacingAlgorithm<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>, LifetimeProbeAlgorithm>(
+            metaSpace, creator, new MetaMutator(), new BestPopulationStateMerger<int>(),
+            _ => new LifetimeProbeAlgorithm { Started = static () => { }, Disposed = static () => { } }, algorithm => algorithm.Evaluator)
+        {
+            NoRacers = 2
+        };
+
+        racing.Validate(problem).Diagnostics.Select(diagnostic => diagnostic.Path).ShouldContain("Creator.Slots[0].Operator.Minimum");
     }
 
     // The evaluator uses the interceptor's scope, so preflight and resolution see the same run's search state.

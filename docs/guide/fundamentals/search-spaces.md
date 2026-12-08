@@ -76,11 +76,31 @@ not reported, so the warning above still applies to custom operators. Test what 
 See [Validation and invariants](/guide/fundamentals/invariants-and-validation) for the contracts, the two checks, how
 to opt out with `validate: false`, and how to test that a declared contract actually holds.
 
+## Combine search spaces {#composite-search-spaces}
+
+Some problems decide several things at once, such as the order of jobs and the speed of each one. A **composite** search space combines a built-in space for each decision, and each part keeps the operators of its own space.
+
+::: warning Experimental
+Composite search spaces are in the Experimental package, whose API may change between prereleases. Add it with `dotnet add package HEAL.HeuristicLib.Experimental --prerelease`.
+:::
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/SearchSpaceDocumentationSpecs.cs#composite-imports{csharp}
+
+This problem runs jobs one after another. A higher speed finishes a job sooner and costs more energy. The order and the speeds depend on each other, so they are searched together:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/SearchSpaceDocumentationSpecs.cs#composite-problem{csharp}
+
+Combine one operator per part. The result works on whole candidates, so any algorithm accepts it:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/SearchSpaceDocumentationSpecs.cs#composite-algorithm{csharp}
+
+`CombineMutators` changes every part of a candidate. To change only one, use `new SwapMutator().On(component).KeepOthers()`, where `component` is `Part1` of the composite search space type. [Candidate model](/reference/candidate-model#candidates-made-of-parts) explains how operators work on the parts. To give the parts names, use a record of your own as the candidate and implement `ICompositeSearchSpace<TCandidate>` for it, with one `ICandidateComponent` per part.
+
 ## Custom search spaces
 
 A custom candidate type usually needs a matching search space. The space should own structural constraints that apply to every problem using that candidate. Put problem specific feasibility rules in the problem when they depend on domain data.
 
-Before adding a custom representation, ask whether a built-in vector plus a decoding function is simpler. A direct representation is most useful when it also enables meaningful creation and variation operators.
+Before adding a custom representation, ask whether a built-in vector plus a decoding function is simpler. [Searching another representation](/reference/candidate-model#searching-another-representation) explains this approach. A direct representation is most useful when it also enables meaningful creation and variation operators.
 
 ## Next steps
 

@@ -8,13 +8,12 @@ namespace HEAL.HeuristicLib.Execution;
 public sealed class ValidationContext
 {
     private readonly IConfigurationNode configuration;
-    private readonly string path;
     private readonly List<ValidationDiagnostic> diagnostics;
 
-    internal ValidationContext(IConfigurationNode configuration, string path, IProblem? problem, ISearchSpace? searchSpace, List<ValidationDiagnostic> diagnostics)
+    // The diagnostics get paths relative to the configuration.
+    internal ValidationContext(IConfigurationNode configuration, IProblem? problem, ISearchSpace? searchSpace, List<ValidationDiagnostic> diagnostics)
     {
         this.configuration = configuration;
-        this.path = path;
         this.diagnostics = diagnostics;
         Problem = problem;
         SearchSpace = searchSpace;
@@ -29,7 +28,10 @@ public sealed class ValidationContext
     public IProblem? Problem { get; }
 
     /// <summary>The search space the configuration runs over, or null when it is not known yet.</summary>
-    /// <remarks>It is null where <see cref="Problem"/> is, except when a configuration is validated against a search space alone.</remarks>
+    /// <remarks>
+    /// It can be known where <see cref="Problem"/> is not: when a configuration is validated against a search space alone,
+    /// and for a child on another problem whose parameter derives the search space with <see cref="IParameter.ChildSearchSpace"/>.
+    /// </remarks>
     public ISearchSpace? SearchSpace { get; }
 
     /// <summary>Reports <paramref name="parameter"/> when the condition does not hold.</summary>
@@ -43,13 +45,13 @@ public sealed class ValidationContext
         var value = parameter.GetValue(configuration) is IFormattable formattable
             ? $", but is {formattable.ToString(null, CultureInfo.InvariantCulture)}"
             : "";
-        diagnostics.Add(new(ParameterPathResolution.Combine(path, parameter.Name), $"{requirement}{value}"));
+        diagnostics.Add(new(parameter.Name, $"{requirement}{value}"));
     }
 
     /// <summary>Reports the configuration itself when the condition does not hold, for a requirement no single parameter breaks.</summary>
     public void Require(bool condition, string requirement)
     {
         if (!condition)
-            diagnostics.Add(new(path, $"{ExecutionSignature.Name(configuration.GetType())} {requirement}"));
+            diagnostics.Add(new("", $"{ExecutionSignature.Name(configuration.GetType())} {requirement}"));
     }
 }

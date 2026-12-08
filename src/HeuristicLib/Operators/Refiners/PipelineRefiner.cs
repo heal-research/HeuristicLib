@@ -6,6 +6,8 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <summary>Refines with each child refiner in turn, each on the result of the one before.</summary>
+/// <remarks>Each child refiner draws from its own random stream, forked by its position.</remarks>
 public sealed record PipelineRefiner<TCandidate>
     : MultiOperator<Refinement, TCandidate>
 {
@@ -27,9 +29,9 @@ public sealed record PipelineRefiner<TCandidate>
         public override IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
         {
             var current = candidates;
-            foreach (var refiner in childRefiners)
+            foreach (var (refiner, index) in childRefiners.Select((refiner, index) => (refiner, index)))
             {
-                current = refiner.Refine(current, random);
+                current = refiner.Refine(current, random.Fork(index));
             }
 
             return current;

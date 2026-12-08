@@ -19,7 +19,7 @@ public static class MetaOptimizationProblem
     {
         public MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, TSearchState> AsMetaProblem(
             CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace> searchSpace,
-            Func<CompositeGenotype<RealVector, IntegerVector>, IAlgorithm<TCandidate>> algBuilder)
+            Func<CompositeCandidate<RealVector, IntegerVector>, IAlgorithm<TCandidate>> algBuilder)
         {
             return new MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, TSearchState>(problem, searchSpace, algBuilder);
         }
@@ -27,18 +27,18 @@ public static class MetaOptimizationProblem
 }
 
 public class MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, TSearchState> :
-  SingleSolutionProblem<MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, TSearchState>, CompositeGenotype<RealVector, IntegerVector>, CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace>>
+  SingleSolutionProblem<MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, TSearchState>, CompositeCandidate<RealVector, IntegerVector>, CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace>>
     where TCandidate : class
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : class, IProblem<TCandidate, TSearchSpace>
     where TSearchState : PopulationState<TCandidate>
 {
     private readonly TProblem problem;
-    private readonly Func<CompositeGenotype<RealVector, IntegerVector>, IAlgorithm<TCandidate>> algBuilder;
+    private readonly Func<CompositeCandidate<RealVector, IntegerVector>, IAlgorithm<TCandidate>> algBuilder;
 
     public MetaOptimizationProblem(TProblem problem,
                                    CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace> searchSpace,
-                                   Func<CompositeGenotype<RealVector, IntegerVector>, IAlgorithm<TCandidate>> algBuilder) : base(problem.Objective, searchSpace)
+                                   Func<CompositeCandidate<RealVector, IntegerVector>, IAlgorithm<TCandidate>> algBuilder) : base(problem.Objective, searchSpace)
     {
         this.problem = problem;
         this.algBuilder = algBuilder;
@@ -48,7 +48,7 @@ public class MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, TSearch
     /// The builder hands back an <see cref="IAlgorithm{TCandidate}"/>, which says nothing about the state a run
     /// yields, so the algorithm is resolved explicitly and its executor run.
     /// </remarks>
-    public override ObjectiveVector Evaluate(CompositeGenotype<RealVector, IntegerVector> solution, IRandomNumberGenerator random)
+    public override ObjectiveVector Evaluate(CompositeCandidate<RealVector, IntegerVector> solution, IRandomNumberGenerator random)
     {
         var algorithm = ResolutionScope.Create().Resolve<TCandidate, TSearchSpace, TProblem, TSearchState>(algBuilder(solution), problem);
         return algorithm.RunToCompletion(random).Population.EvaluatedCandidates.MinBy(x => x.ObjectiveVector, Objective.GetRequiredTotalOrder())?.ObjectiveVector ?? Objective.Worst;

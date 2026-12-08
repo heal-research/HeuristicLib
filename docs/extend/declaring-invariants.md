@@ -112,9 +112,13 @@ Each failure becomes a diagnostic naming the invariant that decided it, so a mes
 
 Validation asks each configuration about itself and then follows the children it declares as parameters, so an
 operator nested inside a composition is checked with the rest of the graph. A child is checked against its owner's
-run. A composition that resolves a child under different types declares those types on the child's parameter, and
-the types of the child and everything below it are checked against them instead. Invariants are not checked there,
-because the search space the child runs over is only known during the run.
+run and search space. A composition that resolves a child under different types declares those types on the child's
+parameter with `ChildExecution`, and the types of the child and everything below it are checked against them instead.
+Invariants are not checked there, because the search space the child runs over is only known during the run.
+
+A composition that can derive that search space, such as an algorithm that searches another representation than the
+problem's, also returns it from the parameter's `ChildSearchSpace`, created with `TypedSearchSpace.Of`. The invariants and
+settings of the child and everything below it are then checked against the derived search space.
 
 The walk reaches a child only through its declaration. A composition that leaves a child undeclared loses the check
 for that child. It does not get a wrong answer. An entry of a `ReferenceListParameter` names a configuration that lives

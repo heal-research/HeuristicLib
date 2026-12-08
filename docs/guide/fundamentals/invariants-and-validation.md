@@ -149,7 +149,7 @@ Validation walks the configuration graph over declared parameters, following eac
 
 Because it reads what each configuration declares rather than building anything, it reaches operators a run would only construct much later. A cycling algorithm resolves each stage lazily, once per cycle and during the run. An operator at fault inside one of those stages is still reported before the run starts.
 
-A composition can run a child on another problem, which it only creates during the run. The parameter holding such a child states a `ChildExecution`. Validation checks the child's types and the settings that need no problem, and leaves invariants out. The settings that depend on the other problem are checked when the child is built.
+A composition can run a child on another problem, which it only creates during the run. The parameter holding such a child states the child's types with `ChildExecution` and, where the composition can derive it, the child's search space with `ChildSearchSpace`. Validation checks the child's types and the settings that need no problem. It checks the child's invariants only when the search space is known. An operator on one component of a candidate, for example, is checked against the search space of that component. The settings that depend on the other problem are checked when the child is built.
 
 Diagnostics carry the [parameter path](/guide/fundamentals/configurations#settings-by-path) that leads from the validated configuration to the operator or setting. The path is empty for the validated configuration itself:
 

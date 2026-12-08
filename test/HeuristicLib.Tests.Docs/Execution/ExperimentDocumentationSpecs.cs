@@ -184,7 +184,7 @@ public class ExperimentDocumentationSpecs
         #region experiment-tunable-run
         var tuner = HillClimber.Create(
             creator: tuningProblem.SearchSpace.CombineCreators(new RealCreator(), new IntegerCreator()),
-            mutator: tuningProblem.SearchSpace.CombineMutator(new PolynomialMutator(), new IntegerMutator()),
+            mutator: tuningProblem.SearchSpace.CombineMutators(new PolynomialMutator(), new IntegerMutator()),
             batchSize: 4);
         tuner = tuner with { Evaluator = tuner.Evaluator.AsRepeated(5, ObjectiveVectorAggregation.Median) };
 
@@ -211,11 +211,11 @@ public class ExperimentDocumentationSpecs
         #endregion experiment-tunable-check
 
         // The page quotes this output.
-        Math.Round(tuned.MutationRate, 2).ShouldBe(0.37);
-        Math.Round(strength, 2).ShouldBe(0.58);
+        Math.Round(tuned.MutationRate, 2).ShouldBe(0.51);
+        Math.Round(strength, 2).ShouldBe(0.46);
         tuned.Elites.ShouldBe(5);
         Math.Round(before, 4).ShouldBe(0.0018);
-        Math.Round(after, 4).ShouldBe(0.0001);
+        Math.Round(after, 4).ShouldBe(0.0);
 
         #region experiment-tunable-operator
         var tunableMutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15).AsTunable()

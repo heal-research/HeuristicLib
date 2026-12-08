@@ -101,9 +101,9 @@ The search keeps the settings that scored best, which favors lucky scores. Check
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-tunable-check{csharp}
 
 ```text
-mutation rate 0.37, strength 0.58, elites 5
+mutation rate 0.51, strength 0.46, elites 5
 median before: 0.0018
-median after:  0.0001
+median after:  0.0000
 ```
 
 Each score costs whole runs of the algorithm. This small search already takes about 200 of them. Another seed may find different settings that do about as well.

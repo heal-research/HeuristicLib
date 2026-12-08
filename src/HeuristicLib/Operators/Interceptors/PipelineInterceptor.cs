@@ -7,6 +7,8 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <summary>Transforms the search state with each child interceptor in turn, each on the result of the one before.</summary>
+/// <remarks>Each child interceptor draws from its own random stream, forked by its position.</remarks>
 public sealed record PipelineInterceptor<TCandidate, TSearchState>
     : MultiOperator<Interception<TSearchState>, TCandidate>
     where TSearchState : class, ISearchState
@@ -29,9 +31,9 @@ public sealed record PipelineInterceptor<TCandidate, TSearchState>
         public override TSearchState Transform(TSearchState currentState, TSearchState? previousState, IRandomNumberGenerator random)
         {
             var transformedState = currentState;
-            foreach (var interceptor in childInterceptors)
+            foreach (var (interceptor, index) in childInterceptors.Select((interceptor, index) => (interceptor, index)))
             {
-                transformedState = interceptor.Transform(transformedState, previousState, random);
+                transformedState = interceptor.Transform(transformedState, previousState, random.Fork(index));
             }
 
             return transformedState;

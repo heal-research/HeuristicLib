@@ -84,7 +84,7 @@ public sealed record Tunable<TConfiguration>
 
     /// <summary>Returns the prototype with each varied parameter set to the value the genotype encodes.</summary>
     /// <exception cref="ArgumentException">A path does not resolve after an earlier choice replaced a configuration on it.</exception>
-    public TConfiguration Decode(CompositeGenotype<RealVector, IntegerVector> genotype)
+    public TConfiguration Decode(CompositeCandidate<RealVector, IntegerVector> genotype)
     {
         var configuration = Prototype;
         var real = 0;

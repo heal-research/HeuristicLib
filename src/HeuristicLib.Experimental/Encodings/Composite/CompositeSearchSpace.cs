@@ -1,12 +1,4 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Creators;
-using HEAL.HeuristicLib.Operators.Crossovers;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.MetaOptimization;
-using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Encodings.Composite;
@@ -14,188 +6,135 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 public static class CompositeSearchSpace
 {
     extension<T1, TS1, T2, TS2>(TS1 searchSpace1)
-        where T1 : class
         where TS1 : class, ISearchSpace<T1>
-        where T2 : class
         where TS2 : class, ISearchSpace<T2>
     {
         public CompositeSearchSpace<T1, TS1, T2, TS2> CombinedWith(TS2 searchSpace2) => new(searchSpace1, searchSpace2);
     }
 }
 
-public record CompositeSearchSpace<T1, TS1, T2, TS2>(TS1 SearchSpace1, TS2 SearchSpace2) : ISearchSpace<CompositeGenotype<T1, T2>>
-    where T1 : class
-    where T2 : class
+/// <summary>The search space of <see cref="CompositeCandidate{T1, T2}"/>: each component belongs to the search space of its side.</summary>
+/// <remarks>
+/// The invariants of both component search spaces are stated as
+/// <see cref="ComponentInvariant{TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace}"/>, so operators on
+/// whole candidates are checked against them. Operators placed on a component with
+/// <c>On(component)</c> are checked against the component's search space.
+/// </remarks>
+public record CompositeSearchSpace<T1, TS1, T2, TS2>(TS1 SearchSpace1, TS2 SearchSpace2) : ICompositeSearchSpace<CompositeCandidate<T1, T2>>
     where TS1 : class, ISearchSpace<T1>
     where TS2 : class, ISearchSpace<T2>
 {
-    public readonly NoProblem<T1, TS1> NoProblem1 = new(SearchSpace1);
-    public readonly NoProblem<T2, TS2> NoProblem2 = new(SearchSpace2);
-    public bool Contains(CompositeGenotype<T1, T2> candidate) => SearchSpace1.Contains(candidate.Part1) && SearchSpace2.Contains(candidate.Part2);
+    public static ICandidateComponent<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, T1, TS1> Part1 { get; } = new FirstComponent();
 
-    public Creator CombineCreators(IOperator<Creation, T1> operator1, IOperator<Creation, T2> operator2) => new(operator1, operator2);
-    public Mutator CombineMutator(IOperator<Mutation, T1> operator1, IOperator<Mutation, T2> operator2) => new(operator1, operator2);
-    public Crossover CombineCrossover(IOperator<HEAL.HeuristicLib.Operators.Crossover, T1> operator1, IOperator<HEAL.HeuristicLib.Operators.Crossover, T2> operator2) => new(operator1, operator2);
+    public static ICandidateComponent<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, T2, TS2> Part2 { get; } = new SecondComponent();
 
-    public sealed class CreationExecutorPair(ICreationExecutor<T1> operatorExecutor1, ICreationExecutor<T2> operatorExecutor2)
+    public bool Contains(CompositeCandidate<T1, T2> candidate) => SearchSpace1.Contains(candidate.Part1) && SearchSpace2.Contains(candidate.Part2);
+
+    public ValueArray<ICandidateInvariant<CompositeCandidate<T1, T2>>> Invariants => [.. Part1.Invariants(this), .. Part2.Invariants(this)];
+
+    public IReadOnlyList<ICandidateComponent<CompositeCandidate<T1, T2>>> Components => [Part1, Part2];
+
+    public CompositeCandidate<T1, T2> Compose(ComponentValues<CompositeCandidate<T1, T2>> components) => new(components.Get(Part1), components.Get(Part2));
+
+    public CompositeCreator<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>> CombineCreators(IOperator<Creation, T1> operator1, IOperator<Creation, T2> operator2)
     {
-        public ICreationExecutor<T1> OperatorExecution1 { get; } = operatorExecutor1;
-        public ICreationExecutor<T2> OperatorExecution2 { get; } = operatorExecutor2;
+        return CompositeCreator.Create(operator1.On(Part1), operator2.On(Part2));
     }
 
-    public record Creator(IOperator<Creation, T1> Operator1, IOperator<Creation, T2> Operator2)
-        : Operator<Creation, CompositeGenotype<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, IProblem<CompositeGenotype<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>>, ICreationExecutor<CompositeGenotype<T1, T2>>>
+    /// <summary>Mutates both components of every candidate.</summary>
+    /// <remarks>Mutate one component per candidate with <see cref="ChoosePerItem.Create{TOperation, TCandidate}(IReadOnlyList{IOperator{TOperation, TCandidate}})"/> over <c>mutator.On(component).KeepOthers()</c> for each component instead.</remarks>
+    public CompositeMutator<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>> CombineMutators(IOperator<Mutation, T1> operator1, IOperator<Mutation, T2> operator2)
     {
-        public static Parameter<Creator, IOperator<Creation, T1>> Operator1Parameter { get; } =
-            new(nameof(Operator1), static creator => creator.Operator1, static (creator, value) => creator with { Operator1 = value })
-            {
-                ChildExecution = static _ => ExecutionSignature.For<TS1, IProblem<T1, TS1>, ISearchState>()
-            };
-
-        public static Parameter<Creator, IOperator<Creation, T2>> Operator2Parameter { get; } =
-            new(nameof(Operator2), static creator => creator.Operator2, static (creator, value) => creator with { Operator2 = value })
-            {
-                ChildExecution = static _ => ExecutionSignature.For<TS2, IProblem<T2, TS2>, ISearchState>()
-            };
-
-        public static IReadOnlyList<IParameter> Parameters { get; } = [Operator1Parameter, Operator2Parameter];
-
-        public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
-        protected override ICreationExecutor<CompositeGenotype<T1, T2>> CreateExecutor<TRunSearchState>(ResolutionScope<CompositeGenotype<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, IProblem<CompositeGenotype<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>>, TRunSearchState> scope)
-        {
-            var creator1 = scope.For<T1, TS1, IProblem<T1, TS1>>(scope.SearchSpace.NoProblem1).Resolve(Operator1);
-            var creator2 = scope.For<T2, TS2, IProblem<T2, TS2>>(scope.SearchSpace.NoProblem2).Resolve(Operator2);
-            return new Executor(creator1, creator2);
-        }
-
-        private sealed class Executor(ICreationExecutor<T1> operatorExecutor1, ICreationExecutor<T2> operatorExecutor2)
-            : CreationExecutor<CompositeGenotype<T1, T2>>
-        {
-            public override IReadOnlyList<CompositeGenotype<T1, T2>> Create(int count, IRandomNumberGenerator random)
-            {
-                var parts1 = operatorExecutor1.Create(count, random);
-                var parts2 = operatorExecutor2.Create(count, random);
-                return parts1.Zip(parts2, (a, b) => new CompositeGenotype<T1, T2>(a, b)).ToList();
-            }
-        }
+        return CompositeMutator.Create(operator1.On(Part1), operator2.On(Part2));
     }
 
-    public sealed class CrossoverExecutionPair(ICrossoverExecutor<T1> operatorExecutor1, ICrossoverExecutor<T2> operatorExecutor2)
+    public CompositeCrossover<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>> CombineCrossovers(IOperator<Crossover, T1> operator1, IOperator<Crossover, T2> operator2)
     {
-        public ICrossoverExecutor<T1> OperatorExecution1 { get; } = operatorExecutor1;
-        public ICrossoverExecutor<T2> OperatorExecution2 { get; } = operatorExecutor2;
+        return CompositeCrossover.Create(operator1.On(Part1), operator2.On(Part2));
     }
 
-    public record Crossover(IOperator<HEAL.HeuristicLib.Operators.Crossover, T1> Operator1, IOperator<HEAL.HeuristicLib.Operators.Crossover, T2> Operator2)
-        : Operator<HEAL.HeuristicLib.Operators.Crossover, CompositeGenotype<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, IProblem<CompositeGenotype<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>>, ICrossoverExecutor<CompositeGenotype<T1, T2>>>
+    internal sealed record FirstComponent : ICandidateComponent<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, T1, TS1>
     {
-        public static Parameter<Crossover, IOperator<HEAL.HeuristicLib.Operators.Crossover, T1>> Operator1Parameter { get; } =
-            new(nameof(Operator1), static crossover => crossover.Operator1, static (crossover, value) => crossover with { Operator1 = value })
-            {
-                ChildExecution = static _ => ExecutionSignature.For<TS1, IProblem<T1, TS1>, ISearchState>()
-            };
-
-        public static Parameter<Crossover, IOperator<HEAL.HeuristicLib.Operators.Crossover, T2>> Operator2Parameter { get; } =
-            new(nameof(Operator2), static crossover => crossover.Operator2, static (crossover, value) => crossover with { Operator2 = value })
-            {
-                ChildExecution = static _ => ExecutionSignature.For<TS2, IProblem<T2, TS2>, ISearchState>()
-            };
-
-        public static IReadOnlyList<IParameter> Parameters { get; } = [Operator1Parameter, Operator2Parameter];
-
-        public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
-        protected override ICrossoverExecutor<CompositeGenotype<T1, T2>> CreateExecutor<TRunSearchState>(ResolutionScope<CompositeGenotype<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, IProblem<CompositeGenotype<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>>, TRunSearchState> scope)
-        {
-            var crossover1 = scope.For<T1, TS1, IProblem<T1, TS1>>(scope.SearchSpace.NoProblem1).Resolve(Operator1);
-            var crossover2 = scope.For<T2, TS2, IProblem<T2, TS2>>(scope.SearchSpace.NoProblem2).Resolve(Operator2);
-            return new Executor(crossover1, crossover2);
-        }
-
-        private sealed class Executor(ICrossoverExecutor<T1> operatorExecutor1, ICrossoverExecutor<T2> operatorExecutor2)
-            : CrossoverExecutor<CompositeGenotype<T1, T2>>
-        {
-            public override IReadOnlyList<CompositeGenotype<T1, T2>> Cross(IReadOnlyList<Parents<CompositeGenotype<T1, T2>>> parents, IRandomNumberGenerator random)
-            {
-                var res1 = operatorExecutor1.Cross(parents.Select(Selector1).ToArray(), random);
-                var res2 = operatorExecutor2.Cross(parents.Select(Selector2).ToArray(), random);
-                return res1.Zip(res2, ((a, b) => new CompositeGenotype<T1, T2>(a, b))).ToArray();
-
-                static Parents<T2> Selector2(Parents<CompositeGenotype<T1, T2>> x) => Parents.From(x.Parent1.Part2, x.Parent2.Part2);
-                static Parents<T1> Selector1(Parents<CompositeGenotype<T1, T2>> x) => Parents.From(x.Parent1.Part1, x.Parent2.Part1);
-            }
-        }
+        public string Name => nameof(CompositeCandidate<,>.Part1);
+        public T1 Get(CompositeCandidate<T1, T2> composite) => composite.Part1;
+        public CompositeCandidate<T1, T2> With(CompositeCandidate<T1, T2> composite, T1 component) => composite with { Part1 = component };
+        public TS1 SearchSpace(CompositeSearchSpace<T1, TS1, T2, TS2> searchSpace) => searchSpace.SearchSpace1;
     }
 
-    public sealed class MutationExecutorPair(IMutationExecutor<T1> operatorExecutor1, IMutationExecutor<T2> operatorExecutor2)
+    internal sealed record SecondComponent : ICandidateComponent<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, T2, TS2>
     {
-        public IMutationExecutor<T1> OperatorExecution1 { get; } = operatorExecutor1;
-        public IMutationExecutor<T2> OperatorExecution2 { get; } = operatorExecutor2;
+        public string Name => nameof(CompositeCandidate<,>.Part2);
+        public T2 Get(CompositeCandidate<T1, T2> composite) => composite.Part2;
+        public CompositeCandidate<T1, T2> With(CompositeCandidate<T1, T2> composite, T2 component) => composite with { Part2 = component };
+        public TS2 SearchSpace(CompositeSearchSpace<T1, TS1, T2, TS2> searchSpace) => searchSpace.SearchSpace2;
+    }
+}
+
+/// <summary>The search space of <see cref="CompositeCandidate{T1, T2, T3}"/>: each component belongs to the search space at its position.</summary>
+/// <inheritdoc cref="CompositeSearchSpace{T1, TS1, T2, TS2}" path="/remarks"/>
+public record CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>(TS1 SearchSpace1, TS2 SearchSpace2, TS3 SearchSpace3) : ICompositeSearchSpace<CompositeCandidate<T1, T2, T3>>
+    where TS1 : class, ISearchSpace<T1>
+    where TS2 : class, ISearchSpace<T2>
+    where TS3 : class, ISearchSpace<T3>
+{
+    public static ICandidateComponent<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>, T1, TS1> Part1 { get; } = new FirstComponent();
+
+    public static ICandidateComponent<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>, T2, TS2> Part2 { get; } = new SecondComponent();
+
+    public static ICandidateComponent<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>, T3, TS3> Part3 { get; } = new ThirdComponent();
+
+    public bool Contains(CompositeCandidate<T1, T2, T3> candidate)
+    {
+        return SearchSpace1.Contains(candidate.Part1) && SearchSpace2.Contains(candidate.Part2) && SearchSpace3.Contains(candidate.Part3);
     }
 
-    public record Mutator(IOperator<Mutation, T1> Operator1, IOperator<Mutation, T2> Operator2)
-        : Operator<Mutation, CompositeGenotype<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, IProblem<CompositeGenotype<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>>, IMutationExecutor<CompositeGenotype<T1, T2>>>
+    public ValueArray<ICandidateInvariant<CompositeCandidate<T1, T2, T3>>> Invariants => [.. Part1.Invariants(this), .. Part2.Invariants(this), .. Part3.Invariants(this)];
+
+    public IReadOnlyList<ICandidateComponent<CompositeCandidate<T1, T2, T3>>> Components => [Part1, Part2, Part3];
+
+    public CompositeCandidate<T1, T2, T3> Compose(ComponentValues<CompositeCandidate<T1, T2, T3>> components)
     {
-        public bool All { get; init; } = true;
+        return new(components.Get(Part1), components.Get(Part2), components.Get(Part3));
+    }
 
-        public static Parameter<Mutator, IOperator<Mutation, T1>> Operator1Parameter { get; } =
-            new(nameof(Operator1), static mutator => mutator.Operator1, static (mutator, value) => mutator with { Operator1 = value })
-            {
-                ChildExecution = static _ => ExecutionSignature.For<TS1, IProblem<T1, TS1>, ISearchState>()
-            };
+    public CompositeCreator<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>> CombineCreators(IOperator<Creation, T1> operator1, IOperator<Creation, T2> operator2, IOperator<Creation, T3> operator3)
+    {
+        return CompositeCreator.Create(operator1.On(Part1), operator2.On(Part2), operator3.On(Part3));
+    }
 
-        public static Parameter<Mutator, IOperator<Mutation, T2>> Operator2Parameter { get; } =
-            new(nameof(Operator2), static mutator => mutator.Operator2, static (mutator, value) => mutator with { Operator2 = value })
-            {
-                ChildExecution = static _ => ExecutionSignature.For<TS2, IProblem<T2, TS2>, ISearchState>()
-            };
+    /// <summary>Mutates every component of every candidate.</summary>
+    /// <remarks>Mutate one component per candidate with <see cref="ChoosePerItem.Create{TOperation, TCandidate}(IReadOnlyList{IOperator{TOperation, TCandidate}})"/> over <c>mutator.On(component).KeepOthers()</c> for each component instead.</remarks>
+    public CompositeMutator<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>> CombineMutators(IOperator<Mutation, T1> operator1, IOperator<Mutation, T2> operator2, IOperator<Mutation, T3> operator3)
+    {
+        return CompositeMutator.Create(operator1.On(Part1), operator2.On(Part2), operator3.On(Part3));
+    }
 
-        public static Parameter<Mutator, bool> AllParameter { get; } =
-            new(nameof(All), static mutator => mutator.All, static (mutator, value) => mutator with { All = value });
+    public CompositeCrossover<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>> CombineCrossovers(IOperator<Crossover, T1> operator1, IOperator<Crossover, T2> operator2, IOperator<Crossover, T3> operator3)
+    {
+        return CompositeCrossover.Create(operator1.On(Part1), operator2.On(Part2), operator3.On(Part3));
+    }
 
-        public static IReadOnlyList<IParameter> Parameters { get; } = [Operator1Parameter, Operator2Parameter, AllParameter];
+    internal sealed record FirstComponent : ICandidateComponent<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>, T1, TS1>
+    {
+        public string Name => nameof(CompositeCandidate<,,>.Part1);
+        public T1 Get(CompositeCandidate<T1, T2, T3> composite) => composite.Part1;
+        public CompositeCandidate<T1, T2, T3> With(CompositeCandidate<T1, T2, T3> composite, T1 component) => composite with { Part1 = component };
+        public TS1 SearchSpace(CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3> searchSpace) => searchSpace.SearchSpace1;
+    }
 
-        public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+    internal sealed record SecondComponent : ICandidateComponent<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>, T2, TS2>
+    {
+        public string Name => nameof(CompositeCandidate<,,>.Part2);
+        public T2 Get(CompositeCandidate<T1, T2, T3> composite) => composite.Part2;
+        public CompositeCandidate<T1, T2, T3> With(CompositeCandidate<T1, T2, T3> composite, T2 component) => composite with { Part2 = component };
+        public TS2 SearchSpace(CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3> searchSpace) => searchSpace.SearchSpace2;
+    }
 
-        protected override IMutationExecutor<CompositeGenotype<T1, T2>> CreateExecutor<TRunSearchState>(ResolutionScope<CompositeGenotype<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, IProblem<CompositeGenotype<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>>, TRunSearchState> scope)
-        {
-            var mutator1 = scope.For<T1, TS1, IProblem<T1, TS1>>(scope.SearchSpace.NoProblem1).Resolve(Operator1);
-            var mutator2 = scope.For<T2, TS2, IProblem<T2, TS2>>(scope.SearchSpace.NoProblem2).Resolve(Operator2);
-            return new Executor(mutator1, mutator2, All);
-        }
-
-        private sealed class Executor(IMutationExecutor<T1> operatorExecutor1, IMutationExecutor<T2> operatorExecutor2, bool all)
-            : MutationExecutor<CompositeGenotype<T1, T2>>
-        {
-            public override IReadOnlyList<CompositeGenotype<T1, T2>> Mutate(IReadOnlyList<CompositeGenotype<T1, T2>> parents, IRandomNumberGenerator random)
-            {
-                if (all)
-                {
-                    var res1 = operatorExecutor1.Mutate(parents.Select(x => x.Part1).ToArray(), random);
-                    var res2 = operatorExecutor2.Mutate(parents.Select(x => x.Part2).ToArray(), random);
-                    return res1.Zip(res2, ((a, b) => new CompositeGenotype<T1, T2>(a, b))).ToArray();
-                }
-
-                var assignments = parents.Select(_ => random.NextInt(0, 1, true)).ToArray();
-                var result = parents.ToArray();
-
-                var p1 = parents.Select((p, i) => (p, i)).Where(t => assignments[t.i] == 0).Select(t => t.i).ToArray();
-                var mutants1 = operatorExecutor1.Mutate(p1.Select(t => parents[t].Part1).ToArray(), random);
-                foreach (var (i, p) in p1.Zip(mutants1))
-                {
-                    result[i] = result[i] with { Part1 = p };
-                }
-
-                var p2 = parents.Select((p, i) => (p, i)).Where(t => assignments[t.i] == 1).Select(t => t.i).ToArray();
-                var mutants2 = operatorExecutor2.Mutate(p2.Select(t => parents[t].Part2).ToArray(), random);
-                foreach (var (i, p) in p2.Zip(mutants2))
-                {
-                    result[i] = result[i] with { Part2 = p };
-                }
-
-                return result;
-            }
-        }
+    internal sealed record ThirdComponent : ICandidateComponent<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>, T3, TS3>
+    {
+        public string Name => nameof(CompositeCandidate<,,>.Part3);
+        public T3 Get(CompositeCandidate<T1, T2, T3> composite) => composite.Part3;
+        public CompositeCandidate<T1, T2, T3> With(CompositeCandidate<T1, T2, T3> composite, T3 component) => composite with { Part3 = component };
+        public TS3 SearchSpace(CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3> searchSpace) => searchSpace.SearchSpace3;
     }
 }

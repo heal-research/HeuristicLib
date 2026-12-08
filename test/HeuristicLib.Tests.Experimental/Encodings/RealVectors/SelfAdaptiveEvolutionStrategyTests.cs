@@ -1,0 +1,91 @@
+using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.Problems.TestFunctions;
+
+namespace HEAL.HeuristicLib.Tests.Experimental.Encodings.RealVectors;
+
+public class SelfAdaptiveEvolutionStrategyTests
+{
+    [Fact]
+    public void SelfAdaptive_IsACommaStrategyOverCandidatesWithAStepSizePerPosition()
+    {
+        var algorithm = EvolutionStrategy.SelfAdaptive(initialStepSize: 1.0);
+
+        var strategy = algorithm.Algorithm.ShouldBeOfType<EvolutionStrategy<SelfAdaptiveCandidate<RealVector, RealVector>>>();
+        strategy.Strategy.ShouldBe(EvolutionStrategyType.Comma);
+        strategy.PopulationSize.ShouldBe(15);
+        strategy.NumberOfChildren.ShouldBe(100);
+        strategy.Mutator.ShouldBeOfType<LogNormalSelfAdaptiveMutator>();
+        algorithm.Decoder.ShouldBe(StepSizeSelfAdaptation.ForVectors(stepSizePerPosition: true));
+    }
+
+    [Fact]
+    public void SelfAdaptive_IsValidForARealVectorProblem_UnlessTheInitialStepSizeIsNotPositive()
+    {
+        var problem = new TestFunctionProblem(new SphereFunction(3));
+
+        EvolutionStrategy.SelfAdaptive(initialStepSize: 1.0).Validate(problem).IsValid.ShouldBeTrue();
+        EvolutionStrategy.SelfAdaptive(initialStepSize: 0.0).Validate(problem).IsValid.ShouldBeFalse();
+    }
+
+    // The scales of the positions differ by up to 1000. One shared step size has to fit the steepest position, so the
+    // others hardly move, while a step size per position fits each of them.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void SelfAdaptive_OnDifferentlyScaledPositions_NeedsAStepSizePerPosition(int seed)
+    {
+        var perPosition = Run(EvolutionStrategy.SelfAdaptive(initialStepSize: 1.0, maximumGenerations: 100), seed);
+        var shared = Run(EvolutionStrategy.SelfAdaptive(initialStepSize: 1.0, stepSizePerPosition: false, maximumGenerations: 100), seed);
+
+        BestQuality(perPosition).ShouldBeLessThan(1e-9);
+        BestQuality(shared).ShouldBeGreaterThan(1e-3);
+    }
+
+    // The optimal step size of a position is inversely proportional to its scale, so the flattest position, which is 1000
+    // times flatter than the steepest, keeps far larger step sizes.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void SelfAdaptive_LearnsLargerStepSizesForFlatterPositions(int seed)
+    {
+        var state = Run(EvolutionStrategy.SelfAdaptive(initialStepSize: 1.0, maximumGenerations: 50), seed);
+
+        (MeanLogStepSize(state, position: 0) - MeanLogStepSize(state, position: 3)).ShouldBeGreaterThan(Math.Log(10));
+    }
+
+    // The initial step size is only a start: selection grows one that is far too small and shrinks one as wide as the
+    // search space. Step sizes many times wider clamp every child to a corner, which leaves selection nothing to choose.
+    [Theory]
+    [InlineData(1e-6)]
+    [InlineData(10)]
+    public void SelfAdaptive_RecoversFromAnUnsuitableInitialStepSize(double initialStepSize)
+    {
+        var state = Run(EvolutionStrategy.SelfAdaptive(initialStepSize, maximumGenerations: 200), seed: 1);
+
+        BestQuality(state).ShouldBeLessThan(1e-9);
+    }
+
+    private static PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>> Run(IAlgorithm<RealVector, PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>>> algorithm, int seed)
+    {
+        double[] scales = [1, 10, 100, 1000];
+        var problem = FuncProblem.Create(
+            (RealVector point) => point.Select((value, position) => Math.Pow(scales[position] * (value - 1), 2)).Sum(),
+            new BoundedRealVectorSearchSpace(4, -5, 5),
+            SingleObjective.Minimize);
+        return algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(seed), ct: TestContext.Current.CancellationToken);
+    }
+
+    private static double BestQuality(PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>> state)
+    {
+        return state.Population.EvaluatedCandidates.Min(candidate => candidate.ObjectiveVector[0]);
+    }
+
+    private static double MeanLogStepSize(PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>> state, int position)
+    {
+        return state.Population.Candidates.Average(candidate => Math.Log(candidate.StrategyParameters[position]));
+    }
+}

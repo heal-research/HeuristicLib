@@ -10,7 +10,7 @@ namespace HEAL.HeuristicLib.Problems.MetaOptimization;
 /// <summary>The problem of finding the values of a <see cref="Tunable{TConfiguration}"/> whose configuration scores best.</summary>
 /// <remarks>A candidate encodes the varied values. <see cref="Tunable{TConfiguration}.Decode"/> returns its configuration.</remarks>
 public sealed class TunableProblem<TConfiguration>
-    : SingleSolutionProblem<TunableProblem<TConfiguration>, CompositeGenotype<RealVector, IntegerVector>, CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace>>
+    : SingleSolutionProblem<TunableProblem<TConfiguration>, CompositeCandidate<RealVector, IntegerVector>, CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace>>
     where TConfiguration : class, IConfigurationNode
 {
     private readonly Tunable<TConfiguration> tunable;
@@ -23,7 +23,7 @@ public sealed class TunableProblem<TConfiguration>
         this.score = score;
     }
 
-    public override ObjectiveVector Evaluate(CompositeGenotype<RealVector, IntegerVector> candidate, IRandomNumberGenerator random)
+    public override ObjectiveVector Evaluate(CompositeCandidate<RealVector, IntegerVector> candidate, IRandomNumberGenerator random)
     {
         return score(tunable.Decode(candidate), random);
     }
