@@ -52,15 +52,12 @@ public record GenderSpecificSelector<TCandidate>
     private sealed class Executor(ISelectionExecutor<TCandidate> femaleSelector, ISelectionExecutor<TCandidate> maleSelector)
         : SelectionExecutor<TCandidate>
     {
-        private const ulong FemaleSelectionForkKey = 0;
-        private const ulong MaleSelectionForkKey = 1;
-
         public override IReadOnlyList<EvaluatedCandidate<TCandidate>> Select(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, int count, IRandomNumberGenerator random)
         {
             var pairCount = count / 2;
             var femaleCount = count - pairCount;
-            var females = femaleSelector.Select(population, femaleCount, random.Fork(FemaleSelectionForkKey));
-            var males = maleSelector.Select(population, pairCount, random.Fork(MaleSelectionForkKey));
+            var females = femaleSelector.Select(population, femaleCount, random.Fork(nameof(FemaleSelector)));
+            var males = maleSelector.Select(population, pairCount, random.Fork(nameof(MaleSelector)));
 
             var result = new EvaluatedCandidate<TCandidate>[count];
             for (var i = 0; i < pairCount; i++)

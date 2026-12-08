@@ -67,16 +67,16 @@ Keep private counters and adaptation data in executor fields. An executor that s
 
 An algorithm never passes one generator to two operator calls. Operators fork the generator they receive, so two calls with the same generator draw the same numbers. A crossover and a mutator would then make related choices for every offspring. [When to fork](/guide/execution/randomness#when-to-fork) explains why drawing in between does not separate them.
 
-Fork the step's generator under a named key per operator role, as the `CreationForkKey` and `EvaluationForkKey` of the example do. When a step calls a role more than once, fork again by the index of the call:
+Fork the step's generator by the name of the operator, as the example does with `nameof(Creator)` and `nameof(Evaluator)`. When a step calls an operator more than once, fork again by the index of the call:
 
 ```csharp
 for (var i = 0; i < islands.Length; i++)
 {
-    var parents = selector.Select(islands[i], count, random.Fork(SelectionForkKey).Fork(i));
+    var parents = selector.Select(islands[i], count, random.Fork(nameof(Selector)).Fork(i));
 }
 ```
 
-Keep the keys fixed. A key that depends on thread IDs or completion order makes runs irreproducible. Runs of child algorithms and evaluations of a problem count as calls too.
+Keep the keys fixed. Renaming an operator property changes the results of seeded runs. A key that depends on thread IDs or completion order makes runs irreproducible. Runs of child algorithms and evaluations of a problem count as calls too.
 
 ## An objective that changes during a run
 

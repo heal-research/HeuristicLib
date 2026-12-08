@@ -32,15 +32,12 @@ public sealed partial record SingleCreateAlgorithm
         IEvaluationExecutor<RealVector> evaluator)
         : IterativeAlgorithmExecutor<SingleSolutionState<RealVector>>(interceptor)
     {
-        private const ulong CreationForkKey = 0;
-        private const ulong EvaluationForkKey = 1;
-
         protected override SingleSolutionState<RealVector> ExecuteStep(
             SingleSolutionState<RealVector>? previousState,
             IRandomNumberGenerator random)
         {
-            var candidate = creator.Create(1, random.Fork(CreationForkKey))[0];
-            var objective = evaluator.Evaluate([candidate], random.Fork(EvaluationForkKey))[0];
+            var candidate = creator.Create(1, random.Fork(nameof(Creator)))[0];
+            var objective = evaluator.Evaluate([candidate], random.Fork(nameof(Evaluator)))[0];
 
             return SingleSolutionState.From(candidate, objective);
         }

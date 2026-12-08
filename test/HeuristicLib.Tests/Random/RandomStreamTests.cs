@@ -38,6 +38,18 @@ public sealed class RandomStreamTests
         ShouldHaveSeparateStreams([root, fork, fork.Fork(ulong.MaxValue)]);
     }
 
+    // The keys are the published 64-bit FNV-1a values of the names, so a name selects the same stream on every runtime.
+    [Theory]
+    [InlineData("", 0xCBF29CE484222325UL)]
+    [InlineData("a", 0xAF63DC4C8601EC8CUL)]
+    [InlineData("foobar", 0x85944171F73967E8UL)]
+    public void ForkByName_UsesThePublishedHashOfTheName(string name, ulong forkKey)
+    {
+        var random = RandomNumberGenerator.Create(42);
+
+        random.Fork(name).NextUInt64().ShouldBe(random.Fork(forkKey).NextUInt64());
+    }
+
     private static IEnumerable<IRandomNumberGenerator> Forks(IRandomNumberGenerator random) =>
         Enumerable.Range(0, KeyCount).Select(random.Fork);
 

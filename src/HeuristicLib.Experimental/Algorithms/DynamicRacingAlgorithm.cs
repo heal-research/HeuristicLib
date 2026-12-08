@@ -173,10 +173,6 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         TProblem problem)
         : IterativeAlgorithmExecutor<TSearchState>(interceptor)
     {
-        private const ulong CreationForkKey = 0;
-        private const ulong ChallengerForkKey = 1;
-        private const ulong ContenderForkKey = 2;
-
         private readonly Dictionary<string, HallOfFameEntry> hallOfFame = [];
         private MetaOptimizationGenotype? incumbent;
         private TAlgorithm? incumbentAlgorithm;
@@ -185,7 +181,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
         protected override TSearchState ExecuteStep(TSearchState? previousState, IRandomNumberGenerator random)
         {
-            incumbent ??= creator.Create(1, random.Fork(CreationForkKey))[0];
+            incumbent ??= creator.Create(1, random.Fork(nameof(Creator)))[0];
             if (completedEpochs < burnInEpochs)
                 return ExecuteBurnInStep(previousState, random);
 
@@ -194,11 +190,11 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             TSearchState? nextState = null;
             try
             {
-                entries.Add(CreateEntry(incumbent, incumbentAlgorithm, previousState, random.Fork(ContenderForkKey).Fork(0)));
+                entries.Add(CreateEntry(incumbent, incumbentAlgorithm, previousState, random.Fork("Contender").Fork(0)));
                 for (var i = 1; i < noRacers; i++)
                 {
-                    var challenger = CreateChallenger(incumbent, random.Fork(ChallengerForkKey).Fork(i));
-                    entries.Add(CreateEntry(challenger, entries[0].Algorithm, previousState, random.Fork(ContenderForkKey).Fork(i)));
+                    var challenger = CreateChallenger(incumbent, random.Fork("Challenger").Fork(i));
+                    entries.Add(CreateEntry(challenger, entries[0].Algorithm, previousState, random.Fork("Contender").Fork(i)));
                 }
 
                 var epoch = problem.CurrentEpoch;
@@ -249,7 +245,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
         private TSearchState ExecuteBurnInStep(TSearchState? previousState, IRandomNumberGenerator random)
         {
-            using var entry = CreateEntry(incumbent!, incumbentAlgorithm, previousState, random.Fork(ContenderForkKey).Fork(0));
+            using var entry = CreateEntry(incumbent!, incumbentAlgorithm, previousState, random.Fork("Contender").Fork(0));
             var epoch = problem.CurrentEpoch;
             while (problem.CurrentEpoch == epoch)
                 _ = entry.MakeMove(problem, CancellationToken.None);

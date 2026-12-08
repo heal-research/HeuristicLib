@@ -34,5 +34,25 @@ public static class RandomNumberGeneratorExtensions
         public IRandomNumberGenerator Fork(int forkKey) => rng.Fork((ulong)forkKey);
 
         public IRandomNumberGenerator Fork(long forkKey) => rng.Fork((ulong)forkKey);
+
+        /// <summary>Creates the child generator of a named part, such as an operator slot: <c>random.Fork(nameof(Crossover))</c>.</summary>
+        /// <remarks>
+        /// The same name gives the same random sequence on every runtime and platform. Names are case-sensitive, and
+        /// renaming a part changes its sequence.
+        /// </remarks>
+        public IRandomNumberGenerator Fork(string name) => rng.Fork(HashName(name));
+    }
+
+    // 64-bit FNV-1a over the UTF-16 code units. string.GetHashCode differs between processes.
+    private static ulong HashName(string name)
+    {
+        unchecked
+        {
+            var hash = 0xCBF29CE484222325UL;
+            foreach (var character in name)
+                hash = (hash ^ character) * 0x100000001B3UL;
+
+            return hash;
+        }
     }
 }

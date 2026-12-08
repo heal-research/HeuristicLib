@@ -24,9 +24,6 @@ public abstract record Neighborhood<TCandidate, TSearchSpace, TProblem, TMove>
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : class, IProblem<TCandidate, TSearchSpace>
 {
-    // Applying a move may fork the generator by move, so the evaluation uses a key that no move reaches.
-    private const ulong EvaluationForkKey = ulong.MaxValue;
-
     public IOperator<MoveCreation<TMove>, TCandidate> MoveCreator => this;
     public IOperator<MoveApplication<TMove>, TCandidate> MoveApplier => this;
     public IOperator<MoveEvaluation<TMove>, TCandidate> MoveEvaluator => this;
@@ -47,7 +44,7 @@ public abstract record Neighborhood<TCandidate, TSearchSpace, TProblem, TMove>
     public virtual ObjectiveVector Evaluate(TCandidate before, TMove? move, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem)
     {
         var d = move is null ? before : Apply(before, move, random, searchSpace, problem);
-        return problem.Evaluate([d], random.Fork(EvaluationForkKey))[0];
+        return problem.Evaluate([d], random.Fork(nameof(Evaluate)))[0];
     }
 
     private sealed class Executor(Neighborhood<TCandidate, TSearchSpace, TProblem, TMove> configuration, TProblem problem)

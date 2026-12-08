@@ -31,13 +31,10 @@ public record TransformedCreator<TCandidate>(IOperator<Creation, TCandidate> Sou
     private sealed class Executor(ICreationExecutor<TCandidate> creator, IMutationExecutor<TCandidate> mutator)
         : CreationExecutor<TCandidate>
     {
-        private const ulong CreationForkKey = 0;
-        private const ulong MutationForkKey = 1;
-
         public override IReadOnlyList<TCandidate> Create(int count, IRandomNumberGenerator random)
         {
-            var candidates = creator.Create(count, random.Fork(CreationForkKey));
-            return mutator.Mutate(candidates, random.Fork(MutationForkKey));
+            var candidates = creator.Create(count, random.Fork(nameof(SourceCreator)));
+            return mutator.Mutate(candidates, random.Fork(nameof(TransformationMutator)));
         }
     }
 }

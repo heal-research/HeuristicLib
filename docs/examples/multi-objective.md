@@ -50,15 +50,15 @@ Both operators break ties by crowding distance and prefer candidates in sparse r
 Nondominated: 100 of 100
 
  material    volume   radius   height    h/r
-     87.7      61.9     2.39     3.46   1.45
-    500.6     859.3     5.26     9.88   1.88
-    932.9    2187.6     7.07    13.92   1.97
-   1234.8    3331.5     8.09    16.20   2.00
-   1622.7    5018.7     9.25    18.65   2.02
-   1890.8    6311.8     9.94    20.35   2.05
-   2151.7    7661.8    10.59    21.76   2.05
-   2431.2    9202.3    11.24    23.20   2.06
-   2713.6   10850.5    11.85    24.62   2.08
+     69.2      43.6     2.10     3.14   1.50
+    398.1     609.8     4.63     9.05   1.95
+    723.6    1494.3     6.23    12.24   1.96
+   1073.8    2700.7     7.43    15.58   2.10
+   1337.8    3754.5     8.26    17.52   2.12
+   1610.7    4959.1     9.04    19.34   2.14
+   1868.7    6196.4     9.71    20.91   2.15
+   2117.8    7474.5    10.32    22.35   2.17
+   2359.4    8788.0    10.86    23.70   2.18
 ```
 
 Every row is a valid answer. The table shows nine of the 100.
@@ -75,7 +75,7 @@ Height over radius for every design on the front. For a fixed volume the least m
 
 </ScatterChart>
 
-For a fixed volume, the cylinder with the least material has a height of twice its radius. The code does not state this, and the search finds it. Through the middle of the front, `h/r` stays within a few percent of `2`. The ends drift because extreme designs have fewer neighbors to cross with and converge more slowly.
+For a fixed volume, the cylinder with the least material has a height of twice its radius. The code does not state this, and the search finds it. Through the middle of the front, `h/r` stays within a tenth of `2`. The ends drift because extreme designs have fewer neighbors to cross with and converge more slowly.
 
 Check a front against such a property when you can derive one. A front that violates it has not converged, however smooth it looks.
 
@@ -86,7 +86,7 @@ The front is the input to a decision. A requirement from the domain usually pick
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/MultiObjectiveDocumentationSpecs.cs#multi-objective-choice{csharp}
 
 ```
-Cheapest design holding at least 2000: radius 6.91, height 13.56, material 888.4
+Cheapest design holding at least 2000: radius 6.74, height 14.00, material 879.0
 ```
 
 <ScatterChart v-bind="front">
@@ -125,10 +125,10 @@ The reference point must be worse than every relevant design on both objectives.
 For seed `5` it prints:
 
 ```
-Hypervolume within   1000 evaluations: 14881512
-Hypervolume within   5000 evaluations: 14958095
-Hypervolume within  20000 evaluations: 14968051
-Archived nondominated designs: 15687
+Hypervolume within   1000 evaluations: 14087931
+Hypervolume within   5000 evaluations: 14112925
+Hypervolume within  20000 evaluations: 14116001
+Archived nondominated designs: 10440
 ```
 
 The counting substitution is listed last, so it counts each evaluation before the trace reads the clock. A hypervolume that stops growing early is the multiobjective counterpart of a flat best-so-far curve. Compare configurations by their hypervolume at a common evaluation budget, with the same reference point, over several seeds.

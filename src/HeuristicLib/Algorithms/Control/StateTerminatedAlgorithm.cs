@@ -39,10 +39,6 @@ public record StateTerminatedAlgorithm<TCandidate, TSearchState>
         private IAlgorithmExecutor<TSearchState> Algorithm { get; }
         private ITerminationExecutor<TSearchState> Terminator { get; }
 
-        // Iterative algorithms fork the run's generator by iteration index. A key no iteration reaches keeps the terminator
-        // from receiving the stream of an inner iteration.
-        private const ulong TerminationForkKey = ulong.MaxValue;
-
         public Executor(IAlgorithmExecutor<TSearchState> algorithm, ITerminationExecutor<TSearchState> terminator)
         {
             Algorithm = algorithm;
@@ -51,7 +47,7 @@ public record StateTerminatedAlgorithm<TCandidate, TSearchState>
 
         public override async IAsyncEnumerable<TSearchState> RunStreamingAsync(IRandomNumberGenerator random, TSearchState? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
         {
-            var terminationRandom = random.Fork(TerminationForkKey);
+            var terminationRandom = random.Fork(nameof(Terminator));
             var yieldedStateCount = 0;
             await foreach (var state in Algorithm.RunStreamingAsync(random, initialState, ct))
             {

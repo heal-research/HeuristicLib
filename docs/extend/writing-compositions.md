@@ -16,7 +16,7 @@ Write a composition when an operator coordinates child operators in a way no [bu
 
 The executor is a private nested `Executor` that derives from the role's executor base, such as `MutationExecutor<TCandidate>`. It holds the resolved children and mutable fields.
 
-When one call runs several children, give each child its own random stream with `random.Fork(index)`, keyed by the child's position. A single-candidate operator forks each item from its batch position, so two children that receive the same generator draw the same numbers for the same item. `PipelineMutator` forks one stream per stage. Children with specific parts get a named key each, as in [an algorithm](/extend/writing-algorithms#random-streams). A composition that calls only one child once can pass its generator on.
+When one call runs several children, give each child its own random stream with `random.Fork(index)`, keyed by the child's position. A single-candidate operator forks each item from its batch position, so two children that receive the same generator draw the same numbers for the same item. `PipelineMutator` forks one stream per stage. When each child has its own property, fork by the property name, as in [an algorithm](/extend/writing-algorithms#random-streams). A composition that calls only one child once can pass its generator on.
 
 A generic wrapper of your own returns `TOperation.Wrap<TCandidate, TSearchState, TWrapper>(scope.ResolveOperator(ChildOperator), wrapper)` with a struct `IInvocationWrapper`, which works for every operation, including ones you [define](/extend/defining-operations). The wrapper can read the call's random number generator and proceed with another one or on another executor of the same operation.
 

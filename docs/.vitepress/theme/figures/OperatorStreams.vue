@@ -11,10 +11,10 @@ const arrow = `url(#${id}-arrow)`;
 const width = 160;
 const columnX = (index: number) => 0.5 + index * (width + 20);
 const calls = [
-    { name: "Selection", perItem: false, note: ["one stream,", "drawn in order"] },
-    { name: "Crossover", perItem: true, note: ["one stream", "per child"] },
-    { name: "Mutation", perItem: true, note: ["one stream", "per mutated child"] },
-    { name: "Evaluation", perItem: true, note: ["one stream", "per candidate"] },
+    { name: "Selection", slot: "Selector", perItem: false, note: ["one stream,", "drawn in order"] },
+    { name: "Crossover", slot: "Crossover", perItem: true, note: ["one stream", "per child"] },
+    { name: "Mutation", slot: "Mutator", perItem: true, note: ["one stream", "per mutated child"] },
+    { name: "Evaluation", slot: "Evaluator", perItem: true, note: ["one stream", "per candidate"] },
 ];
 const header = { y: 70.5, h: 46 };
 const laneY = (lane: number) => 134.5 + lane * 24;
@@ -63,7 +63,7 @@ const strip = (column: number, lane: number, count: number) => {
                     :marker-end="arrow"
                 />
                 <text class="t" :x="columnX(column) + 12" :y="header.y + 19">{{ call.name }}</text>
-                <text class="mm" :x="columnX(column) + 12" :y="header.y + 36">Fork({{ call.name }})</text>
+                <text class="mm" :x="columnX(column) + 12" :y="header.y + 36">Fork("{{ call.slot }}")</text>
 
                 <template v-if="call.perItem">
                     <g v-for="lane in 3" :key="lane">

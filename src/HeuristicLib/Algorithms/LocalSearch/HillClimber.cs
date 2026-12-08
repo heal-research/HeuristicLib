@@ -107,11 +107,6 @@ public record HillClimber<TCandidate>
         int batchSize, IProblem problem)
         : IterativeAlgorithmExecutor<SingleSolutionState<TCandidate>>(interceptor)
     {
-        private const ulong CreationForkKey = 0;
-        private const ulong MutationForkKey = 1;
-        private const ulong RefinementForkKey = 2;
-        private const ulong EvaluationForkKey = 3;
-
         protected override SingleSolutionState<TCandidate> ExecuteStep(SingleSolutionState<TCandidate>? previousState, IRandomNumberGenerator random) =>
             TryExecuteStep(previousState, random, out var nextState)
                 ? nextState
@@ -137,14 +132,14 @@ public record HillClimber<TCandidate>
 
         private SingleSolutionState<TCandidate> CreateInitialState(IRandomNumberGenerator random)
         {
-            var created = creator.Create(1, random.Fork(CreationForkKey));
+            var created = creator.Create(1, random.Fork(nameof(Creator)));
             if (refiner is not null)
             {
-                created = refiner.Refine(created, random.Fork(RefinementForkKey));
+                created = refiner.Refine(created, random.Fork(nameof(Refiner)));
             }
 
             var initialSolution = created[0];
-            var initialCandidate = initialSolution.ToEvaluated(evaluator.Evaluate([initialSolution], random.Fork(EvaluationForkKey))[0]);
+            var initialCandidate = initialSolution.ToEvaluated(evaluator.Evaluate([initialSolution], random.Fork(nameof(Evaluator)))[0]);
             return ToState(initialCandidate);
         }
 
@@ -159,13 +154,13 @@ public record HillClimber<TCandidate>
 
                 // Every batch calls the same operators, so its index keeps it from repeating the neighbors of the first.
                 var batchRandom = random.Fork(batch);
-                var candidates = mutator.Mutate(Enumerable.Repeat(current.Candidate, neighborCount).ToArray(), batchRandom.Fork(MutationForkKey));
+                var candidates = mutator.Mutate(Enumerable.Repeat(current.Candidate, neighborCount).ToArray(), batchRandom.Fork(nameof(Mutator)));
                 if (refiner is not null)
                 {
-                    candidates = refiner.Refine(candidates, batchRandom.Fork(RefinementForkKey));
+                    candidates = refiner.Refine(candidates, batchRandom.Fork(nameof(Refiner)));
                 }
 
-                var objectiveVectors = evaluator.Evaluate(candidates, batchRandom.Fork(EvaluationForkKey));
+                var objectiveVectors = evaluator.Evaluate(candidates, batchRandom.Fork(nameof(Evaluator)));
                 for (var index = 0; index < objectiveVectors.Count; index++)
                 {
                     var incumbent = improvement ?? current;

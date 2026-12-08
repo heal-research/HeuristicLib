@@ -145,13 +145,6 @@ public record EvolutionStrategy<TCandidate>
         int? maximumGenerations, IProblem problem)
         : IterativeAlgorithmExecutor<PopulationState<TCandidate>>(interceptor)
     {
-        private const ulong CreationForkKey = 0;
-        private const ulong SelectionForkKey = 1;
-        private const ulong CrossoverForkKey = 2;
-        private const ulong MutationForkKey = 3;
-        private const ulong RefinementForkKey = 4;
-        private const ulong EvaluationForkKey = 5;
-
         protected override bool HasCompleted(int yieldedStateCount, PopulationState<TCandidate>? previousState) =>
             yieldedStateCount >= maximumGenerations;
 
@@ -159,13 +152,13 @@ public record EvolutionStrategy<TCandidate>
         {
             if (previousState is null)
             {
-                var initialPopulation = creator.Create(populationSize, random.Fork(CreationForkKey));
+                var initialPopulation = creator.Create(populationSize, random.Fork(nameof(Creator)));
                 if (refiner is not null)
                 {
-                    initialPopulation = refiner.Refine(initialPopulation, random.Fork(RefinementForkKey));
+                    initialPopulation = refiner.Refine(initialPopulation, random.Fork(nameof(Refiner)));
                 }
 
-                var objectiveVectors = evaluator.Evaluate(initialPopulation, random.Fork(EvaluationForkKey));
+                var objectiveVectors = evaluator.Evaluate(initialPopulation, random.Fork(nameof(Evaluator)));
                 return Population.From(initialPopulation.ToEvaluated(objectiveVectors)).ToPopulationState();
             }
 
@@ -174,24 +167,24 @@ public record EvolutionStrategy<TCandidate>
 
             if (crossover is null)
             {
-                var parentSolutions = selector.Select(previousState.Population.EvaluatedCandidates, numberOfChildren, random.Fork(SelectionForkKey));
+                var parentSolutions = selector.Select(previousState.Population.EvaluatedCandidates, numberOfChildren, random.Fork(nameof(Selector)));
                 parents = parentSolutions.Select(x => x.Candidate).ToArray();
                 parentQualities = parentSolutions.Select(x => x.ObjectiveVector).ToArray();
             }
             else
             {
-                var parentSolutions = selector.Select(previousState.Population.EvaluatedCandidates, numberOfChildren * 2, random.Fork(SelectionForkKey));
-                parents = crossover.Cross(parentSolutions.ToParents(), random.Fork(CrossoverForkKey));
+                var parentSolutions = selector.Select(previousState.Population.EvaluatedCandidates, numberOfChildren * 2, random.Fork(nameof(Selector)));
+                parents = crossover.Cross(parentSolutions.ToParents(), random.Fork(nameof(Crossover)));
                 parentQualities = parentSolutions.Where((_, i) => i % 2 == 0).Select(x => x.ObjectiveVector).ToArray();
             }
 
-            var children = mutator.Mutate(parents, random.Fork(MutationForkKey));
+            var children = mutator.Mutate(parents, random.Fork(nameof(Mutator)));
             if (refiner is not null)
             {
-                children = refiner.Refine(children, random.Fork(RefinementForkKey));
+                children = refiner.Refine(children, random.Fork(nameof(Refiner)));
             }
 
-            var evaluatedChildren = children.ToEvaluated(evaluator.Evaluate(children, random.Fork(EvaluationForkKey)));
+            var evaluatedChildren = children.ToEvaluated(evaluator.Evaluate(children, random.Fork(nameof(Evaluator))));
 
             if (adaptation is not null)
             {

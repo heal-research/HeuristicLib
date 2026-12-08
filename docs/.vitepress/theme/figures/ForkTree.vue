@@ -39,7 +39,7 @@ const connect = (x1: number, y1: number, x2: number, y2: number) => {
             class="hl-dg"
             viewBox="-14 -14 728 266"
             role="img"
-            aria-label="The root generator with seed 123 forks one stream per run. Inside a run, the algorithm forks one stream per iteration, keyed by the iteration index, and derives separate streams from it for each operator call of the step, the interceptor and the algorithm's terminator. A terminator added with TerminatedBy receives a separate stream under a dedicated key, forked once per yielded state."
+            aria-label="The root generator with seed 123 forks one stream per run. Inside a run, the algorithm forks one stream per iteration, keyed by the iteration index, and derives separate streams from it for each operator call of the step, the interceptor and the algorithm's terminator. A terminator added with TerminatedBy receives a separate stream under the name Terminator, forked once per yielded state."
         >
             <ArrowMarkers :id="id" />
             <rect class="node primary" :x="root.x" :y="root.y" :width="root.w" :height="root.h" rx="10" />
@@ -113,7 +113,7 @@ const connect = (x1: number, y1: number, x2: number, y2: number) => {
             <text class="s" :x="iterationX + iterationW / 2" y="160" text-anchor="middle">⋮</text>
 
             <text class="m" :x="iterationX + 12" :y="terminator.y + 23">TerminatedBy</text>
-            <text class="s" :x="iterationX + 12" :y="terminator.y + 41">dedicated key, then</text>
+            <text class="mm" :x="iterationX + 12" :y="terminator.y + 41">Fork("Terminator")</text>
             <text class="s" :x="iterationX + 12" :y="terminator.y + 55">one fork per state</text>
             <path
                 class="edge"

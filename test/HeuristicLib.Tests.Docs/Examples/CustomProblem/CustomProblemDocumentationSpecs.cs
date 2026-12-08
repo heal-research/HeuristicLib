@@ -127,7 +127,7 @@ public sealed class CustomProblemDocumentationSpecs
                 .Max(candidate => workshop.Profit(candidate.Candidate)));
         }
 
-        profits.Order().ShouldBe([1244, 1246, 1258, 1258, 1258, 1258, 1258, 1258, 1270, 1270]);
+        profits.Order().ShouldBe([1258, 1258, 1270, 1270, 1270, 1270, 1270, 1270, 1270, 1270]);
     }
 
     private static ProductionPlan Workshop()

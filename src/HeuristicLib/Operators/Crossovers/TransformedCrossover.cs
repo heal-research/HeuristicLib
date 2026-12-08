@@ -34,13 +34,10 @@ public record TransformedCrossover<TCandidate>(IOperator<Crossover, TCandidate> 
     private sealed class Executor(ICrossoverExecutor<TCandidate> crossover, IMutationExecutor<TCandidate> mutator)
         : CrossoverExecutor<TCandidate>
     {
-        private const ulong CrossoverForkKey = 0;
-        private const ulong MutationForkKey = 1;
-
         public override IReadOnlyList<TCandidate> Cross(IReadOnlyList<Parents<TCandidate>> parents, IRandomNumberGenerator random)
         {
-            var candidates = crossover.Cross(parents, random.Fork(CrossoverForkKey));
-            return mutator.Mutate(candidates, random.Fork(MutationForkKey));
+            var candidates = crossover.Cross(parents, random.Fork(nameof(SourceCrossover)));
+            return mutator.Mutate(candidates, random.Fork(nameof(TransformationMutator)));
         }
     }
 }

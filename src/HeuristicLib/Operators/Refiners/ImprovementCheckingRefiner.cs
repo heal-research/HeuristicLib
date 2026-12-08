@@ -87,21 +87,17 @@ public sealed record ImprovementCheckingRefiner<TCandidate>
     private sealed class Executor(IRefinementExecutor<TCandidate> refiner, IEvaluationExecutor<TCandidate> evaluator, IImprovementCriterion criterion, IProblem problem)
         : RefinementExecutor<TCandidate>
     {
-        private const ulong OriginalEvaluationForkKey = 0;
-        private const ulong RefinementForkKey = 1;
-        private const ulong RefinedEvaluationForkKey = 2;
-
         public override IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
         {
             if (candidates.Count == 0)
                 return candidates;
 
-            var originalObjectiveVectors = evaluator.Evaluate(candidates, random.Fork(OriginalEvaluationForkKey));
-            var refined = refiner.Refine(candidates, random.Fork(RefinementForkKey));
+            var originalObjectiveVectors = evaluator.Evaluate(candidates, random.Fork(nameof(Evaluator)).Fork(0));
+            var refined = refiner.Refine(candidates, random.Fork(nameof(Refiner)));
             if (refined.Count != candidates.Count)
                 throw new InvalidOperationException($"The refiner returned {refined.Count} candidates for {candidates.Count} candidates. A refiner must return exactly one candidate for each candidate it receives.");
 
-            var refinedObjectiveVectors = evaluator.Evaluate(refined, random.Fork(RefinedEvaluationForkKey));
+            var refinedObjectiveVectors = evaluator.Evaluate(refined, random.Fork(nameof(Evaluator)).Fork(1));
 
             var accepted = new TCandidate[candidates.Count];
             for (var index = 0; index < accepted.Length; index++)

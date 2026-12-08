@@ -61,7 +61,13 @@ root.Fork(0) again:      0.7457
 
 With the default and Philox profiles, different keys give unrelated streams, and with every profile the same key gives the same stream every time. Note that the third line repeats the first even though a fork happened in between: forking does not advance the parent, so the order in which you fork does not matter.
 
-Use stable keys such as a trial index, iteration number, operator index or candidate index.
+Use stable keys such as a trial index, iteration number, operator index or candidate index. The key can also be a name, which suits the operators of an algorithm:
+
+```csharp
+var crossoverRandom = random.Fork(nameof(Crossover));
+```
+
+A name selects the same stream in every process, on every runtime and on every platform. Names are case-sensitive. Renaming the operator property changes the stream and with it the results of seeded runs.
 
 Do not derive fork keys from task completion order, thread IDs or timestamps. Those values change when scheduling changes.
 
@@ -91,8 +97,8 @@ Only the principle is the same. The two libraries hash seeds differently, so the
 Never pass one generator to two operator calls. Operators fork the generator they receive, for example once per candidate. Two calls with the same generator fork the same keys and draw the same numbers. Drawing a value between the calls does not help, because a fork does not depend on earlier draws. Fork once per call instead:
 
 ```csharp
-var children = crossover.Cross(parents, random.Fork(0));
-var mutated = mutator.Mutate(children, random.Fork(1));
+var children = crossover.Cross(parents, random.Fork(nameof(Crossover)));
+var mutated = mutator.Mutate(children, random.Fork(nameof(Mutator)));
 ```
 
 Separate streams also keep a change local. A crossover that draws more numbers than another one does not shift the numbers of the mutator after it:
@@ -115,7 +121,7 @@ Streams derived from one root seed. A loop over runs forks the root once per run
 
 </ForkTree>
 
-The step forks its stream again for each operator call, with a fixed key per role such as selection, crossover or mutation. Operators that treat each item independently fork once more, keyed by the item's position in the batch:
+The step forks its stream again for each operator call, keyed by the name of the operator property such as `Selector`, `Crossover` or `Mutator`. Operators that treat each item independently fork once more, keyed by the item's position in the batch:
 
 <OperatorStreams>
 
@@ -123,9 +129,9 @@ The streams inside one iteration of a genetic algorithm. Each strip is one rando
 
 </OperatorStreams>
 
-Every stream therefore has an address made of fork keys. The numbers of one crossover child follow from the seed, the iteration, the crossover role and the child's position. Nothing else that ran before affects them. When only some children mutate, the mutation stream first draws which ones and is forked once more for their batch.
+Every stream therefore has an address made of fork keys. The numbers of one crossover child follow from the seed, the iteration, the name `Crossover` and the child's position. Nothing else that ran before affects them. When only some children mutate, the mutation stream first draws which ones and is forked once more for their batch.
 
-A terminator added with `TerminatedBy` receives a stream forked from the run's generator under a dedicated key and then once per yielded state. In both placements a terminator that draws leaves the algorithm's random sequence unchanged. Several `TerminatedBy` calls on one algorithm use the same key, so terminators that draw would receive the same numbers. Combine such terminators in one `AnyTerminator`, which gives each its own stream.
+A terminator added with `TerminatedBy` receives a stream forked from the run's generator under the name `Terminator` and then once per yielded state. In both placements a terminator that draws leaves the algorithm's random sequence unchanged. Several `TerminatedBy` calls on one algorithm use the same name, so terminators that draw would receive the same numbers. Combine such terminators in one `AnyTerminator`, which gives each its own stream.
 
 The two placements give the same terminator different random numbers. A terminator that draws can therefore stop the same seeded run at a different state when it moves between an algorithm's `Terminator` setting and `TerminatedBy`. The built-in terminators draw nothing and behave identically in both placements.
 

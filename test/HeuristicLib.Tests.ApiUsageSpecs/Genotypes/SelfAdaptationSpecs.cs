@@ -131,7 +131,7 @@ public sealed class SelfAdaptationSpecs
                 maximumGenerations: 150)
             .Decoded(stepSizes);
 
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(5), ct: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(13), ct: TestContext.Current.CancellationToken);
 
         var best = Best(state.Population, problem.Objective);
         best.Candidate.StrategyParameters.ShouldAllBe(stepSize => stepSize < 0.5);

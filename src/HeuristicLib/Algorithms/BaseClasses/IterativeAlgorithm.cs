@@ -71,10 +71,6 @@ public abstract class IterativeAlgorithmExecutor<TSearchState>(IInterceptionExec
     : AlgorithmExecutor<TSearchState>
     where TSearchState : class, ISearchState
 {
-    private const ulong StepForkKey = 0;
-    private const ulong InterceptionForkKey = 1;
-    private const ulong TerminationForkKey = 2;
-
     /// <summary>Produces the next state of the run.</summary>
     /// <remarks>
     /// <paramref name="random"/> belongs to this step alone. A step that calls several operators forks it for each call
@@ -107,17 +103,17 @@ public abstract class IterativeAlgorithmExecutor<TSearchState>(IInterceptionExec
 
             ct.ThrowIfCancellationRequested();
             var iterationRandom = random.Fork(yieldedStateCount);
-            if (!TryExecuteStep(previousState, iterationRandom.Fork(StepForkKey), out var newState))
+            if (!TryExecuteStep(previousState, iterationRandom.Fork("Step"), out var newState))
             {
                 yield break;
             }
 
             if (interceptor is not null)
             {
-                newState = interceptor.Transform(newState, previousState, iterationRandom.Fork(InterceptionForkKey));
+                newState = interceptor.Transform(newState, previousState, iterationRandom.Fork("Interceptor"));
             }
 
-            var isTerminalState = IsTerminalState(newState, yieldedStateCount + 1, previousState, iterationRandom.Fork(TerminationForkKey));
+            var isTerminalState = IsTerminalState(newState, yieldedStateCount + 1, previousState, iterationRandom.Fork("Terminator"));
             yield return newState;
 
             if (isTerminalState)
