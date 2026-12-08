@@ -46,8 +46,8 @@ public class SelfAdaptationDocumentationSpecs
 
         var geneticAlgorithm = GeneticAlgorithm.Create(
                 creator: CompositeCreator.Create(
-                    stepSizes.ObjectParameters.CreatedBy(new UniformDistributedCreator()),
-                    stepSizes.StepSizes.CreatedBy(new ConstantVectorCreator(1.0))),
+                    new UniformDistributedCreator().On(stepSizes.ObjectParameters),
+                    new ConstantVectorCreator(1.0).On(stepSizes.StepSizes)),
                 crossover: CompositeCrossover.Create(
                     new DiscreteCrossover().On(stepSizes.ObjectParameters),
                     new UniformArithmeticCrossover().On(stepSizes.StepSizes)),

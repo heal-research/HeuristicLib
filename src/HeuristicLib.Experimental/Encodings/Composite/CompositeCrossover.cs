@@ -9,18 +9,15 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 
 /// <summary>A crossover of one component of composite candidates, as a part of a <see cref="CompositeCrossover{TCompositeCandidate, TCompositeSearchSpace}"/>.</summary>
 /// <remarks>
-/// Create one with <see cref="ComponentOperatorExtensions"/>: <c>crossover.On(component)</c> returns a
-/// <see cref="ComponentCrossover{TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace}"/>.
-/// <typeparamref name="TCompositeSearchSpace"/> is the search space the component belongs to, so the crossovers of one
-/// <see cref="CompositeCrossover{TCompositeCandidate, TCompositeSearchSpace}"/> are of components of one search space.
+/// Create one with <c>crossover.On(component)</c>. It is a crossover of whole candidates that works on
+/// <see cref="CrossedComponent"/> only, so it can also be used alone. Derive from it for a crossover that binds to its
+/// component in another way.
 /// </remarks>
-#pragma warning disable S2326 // The search space type parameter only ties component crossovers to one composite search space.
-public interface IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace> : IOperator<Crossover, TCompositeCandidate>
+public abstract record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace> : Crossover<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
-#pragma warning restore S2326
 {
-    /// <summary>Gets the component this crossover crosses, which compares by value.</summary>
-    ICandidateComponent Component { get; }
+    /// <summary>Gets the component this crossover works on, which compares by value.</summary>
+    public abstract ICandidateComponent CrossedComponent { get; }
 }
 
 /// <summary>
@@ -28,9 +25,13 @@ public interface IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>
 /// from the first parent.
 /// </summary>
 /// <remarks>
-/// Validation checks the component crossover against the component's search space. Cross every component with a
-/// <see cref="CompositeCrossover{TCompositeCandidate, TCompositeSearchSpace}"/> of one component crossover per
-/// component.
+/// Create one with <c>crossover.On(component)</c>. It is a crossover of whole candidates, so use it alone or cross every
+/// component with a <see cref="CompositeCrossover{TCompositeCandidate, TCompositeSearchSpace}"/>.
+/// <para>
+/// <see cref="Crossover"/> binds to the
+/// <see cref="ComponentProblem{TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace}"/> of the run's
+/// problem, so it sees the component's search space, and validation checks it against that search space.
+/// </para>
 /// <para>
 /// Each executor of this crossover binds <see cref="Crossover"/> to a component problem of its own. To keep an executor
 /// across child scopes, such as the turns of a cycle, share this crossover. Sharing <see cref="Crossover"/> alone has no
@@ -40,11 +41,11 @@ public interface IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>
 public sealed record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
     ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component,
     IOperator<Crossover, TComponent> Crossover)
-    : Crossover<TCompositeCandidate, TCompositeSearchSpace>, IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>
+    : ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     where TComponentSearchSpace : class, ISearchSpace<TComponent>
 {
-    ICandidateComponent IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>.Component => Component;
+    public override ICandidateComponent CrossedComponent => Component;
 
     public static Parameter<ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, IOperator<Crossover, TComponent>> CrossoverParameter { get; } =
         new(nameof(Crossover), static crossover => crossover.Crossover, static (crossover, value) => crossover with { Crossover = value })
@@ -84,21 +85,20 @@ public sealed record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpa
 /// crossover.
 /// </para>
 /// <para>
-/// Each component crossover takes every other component from its first parent, so crossing with them in turn, each
-/// result being the next first parent, crosses every component of the parents. This holds when the components are
-/// independent, as the fields of a record are. Each component crossover draws from its own random stream, forked by its
-/// position. Validation checks each component's crossover against the component's search space.
+/// Each crossover works on its own component of both parents, so their order decides only which random stream each one
+/// draws from, forked by its position. This holds when the components are independent, as the properties of a record are.
+/// Validation checks each component's crossover against the component's search space.
 /// </para>
 /// <para>
 /// Its entries are component crossovers. To name, time, count or observe one, wrap the crossover it lifts, as in
 /// <c>crossover.Named("order").On(component)</c>. A substitution that replaces an entry with a wrapper throws.
 /// </para>
 /// </remarks>
-public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>(ValueArray<IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> ComponentCrossovers)
+public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>(ValueArray<ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> ComponentCrossovers)
     : Crossover<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
 {
-    public static ListParameter<CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>, IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> ComponentCrossoversParameter { get; } =
+    public static ListParameter<CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>, ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> ComponentCrossoversParameter { get; } =
         new(nameof(ComponentCrossovers), static crossover => crossover.ComponentCrossovers, static (crossover, value) => crossover with { ComponentCrossovers = value.ToValueArray() });
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [ComponentCrossoversParameter];
@@ -108,13 +108,13 @@ public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpa
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);
-        ComponentExecution.RequireOneOperatorPerComponent<TCompositeCandidate>(context, [.. ComponentCrossovers.Select(componentCrossover => componentCrossover.Component)], ComponentCrossoversParameter, "crossover");
+        ComponentExecution.RequireOneOperatorPerComponent<TCompositeCandidate>(context, [.. ComponentCrossovers.Select(componentCrossover => componentCrossover.CrossedComponent)], ComponentCrossoversParameter, "crossover");
     }
 
     protected override ICrossoverExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
         ImmutableArray<(ICandidateComponent Component, ICrossoverExecutor<TCompositeCandidate> Crossover)> componentCrossovers =
-            [.. ComponentCrossovers.Select(componentCrossover => (componentCrossover.Component, scope.Resolve(componentCrossover)))];
+            [.. ComponentCrossovers.Select(componentCrossover => (componentCrossover.CrossedComponent, scope.Resolve(componentCrossover)))];
         return new Executor(componentCrossovers);
     }
 
@@ -138,7 +138,7 @@ public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpa
 public static class CompositeCrossover
 {
     public static CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace> Create<TCompositeCandidate, TCompositeSearchSpace>(
-        params IReadOnlyList<IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> componentCrossovers)
+        params IReadOnlyList<ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> componentCrossovers)
         where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
     {
         return new(componentCrossovers.ToValueArray());

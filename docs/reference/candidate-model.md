@@ -50,13 +50,17 @@ An operator for the type of one component works on the composite candidate:
 
 A permutation mutator changes the tour of a thief candidate this way and leaves the packing alone.
 
-A composite operator combines one operator for every component into an operator for the whole candidate:
+Both are ordinary operators for the whole candidate, so an algorithm can use one alone.
 
-- A creator creates every component with its own creator and assembles the candidate. A component's creator is only a part of it. One component cannot be created alone, because nothing would create the rest.
-- A crossover crosses the components one after another, each result being the next first parent. Every component of the child is a cross of the parents' components.
-- A mutator mutates the components one after another.
+A composite operator works on the whole candidate with one operator for every component, each on its own component:
 
-Every component the search space lists needs exactly one operator. When you add a component to that list, each composite operator fails until you give it an operator for the new component. Adding a property to a record alone is not enough. To leave a component as it is, give it a mutator that changes nothing or a crossover that keeps the first parent's value. Mutating one randomly chosen component per candidate is the other common choice. It picks among the operators on single components.
+- A composite mutator mutates every component.
+- A composite crossover crosses every component of the two parents.
+- A composite creator creates every component and assembles the candidate. Creation needs all components, because there is no candidate yet that the others could come from. So one component cannot be created alone, and its creator is only a part of the composite creator.
+
+Each operator sees only its own component, so their order changes only the random numbers each one draws. That is the difference to a pipeline, where several mutators change the same candidate in turn and each one continues with the result of the one before.
+
+Every component the search space lists needs exactly one operator. When you add a component to that list, each composite operator fails until you give it an operator for the new component. Adding a property to a record alone is not enough. To leave a component as it is, give it a mutator that changes nothing or a crossover that keeps the first parent's value. To mutate one randomly chosen component per candidate, choose among the mutators of the single components instead.
 
 The operator of each component draws its own random numbers. Two components with the same operator therefore still get independent values.
 

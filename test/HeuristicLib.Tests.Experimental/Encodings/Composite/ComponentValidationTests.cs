@@ -24,8 +24,8 @@ public class ComponentValidationTests
     public void Validation_ChecksTheCreatorOfANestedCompositeAgainstTheNestedSearchSpace()
     {
         var creator = CompositeCreator.Create(
-            OuterSpace.Part1.CreatedBy(new ConstantVectorCreator(0.5)),
-            OuterSpace.Part2.CreatedBy(CompositeCreator.Create(InnerSpace.Part1.CreatedBy(new ConstantVectorCreator(5)), InnerSpace.Part2.CreatedBy(new ConstantVectorCreator(5)))));
+            new ConstantVectorCreator(0.5).On(OuterSpace.Part1),
+            CompositeCreator.Create(new ConstantVectorCreator(5).On(InnerSpace.Part1), new ConstantVectorCreator(5).On(InnerSpace.Part2)).On(OuterSpace.Part2));
 
         SearchConfigurationValidation.Validate(creator, SearchSpace).IsValid.ShouldBeTrue();
     }
@@ -34,8 +34,8 @@ public class ComponentValidationTests
     public void Validation_ReportsACreatorOutsideItsOwnComponentsBounds()
     {
         var creator = CompositeCreator.Create(
-            OuterSpace.Part1.CreatedBy(new ConstantVectorCreator(5)),
-            OuterSpace.Part2.CreatedBy(CompositeCreator.Create(InnerSpace.Part1.CreatedBy(new ConstantVectorCreator(5)), InnerSpace.Part2.CreatedBy(new ConstantVectorCreator(5)))));
+            new ConstantVectorCreator(5).On(OuterSpace.Part1),
+            CompositeCreator.Create(new ConstantVectorCreator(5).On(InnerSpace.Part1), new ConstantVectorCreator(5).On(InnerSpace.Part2)).On(OuterSpace.Part2));
 
         var diagnostic = SearchConfigurationValidation.Validate(creator, SearchSpace).Diagnostics.ShouldHaveSingleItem();
 

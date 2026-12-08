@@ -48,8 +48,8 @@ public static class SelfAdaptiveEvolutionStrategy
             var stepSizes = StepSizeSelfAdaptation.ForVectors(stepSizePerPosition);
             return EvolutionStrategy.Create(
                     creator: CompositeCreator.Create(
-                        stepSizes.ObjectParameters.CreatedBy(new UniformDistributedCreator()),
-                        stepSizes.StepSizes.CreatedBy(new ConstantVectorCreator(initialStepSize))),
+                        new UniformDistributedCreator().On(stepSizes.ObjectParameters),
+                        new ConstantVectorCreator(initialStepSize).On(stepSizes.StepSizes)),
                     mutator: new LogNormalSelfAdaptiveMutator(),
                     crossover: CompositeCrossover.Create(
                         new DiscreteCrossover().On(stepSizes.ObjectParameters),

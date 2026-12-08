@@ -117,8 +117,8 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
         var selfAdaptiveKeys = stepSizes.Then(RandomKeys.Instance);
         var algorithm = EvolutionStrategy.Create(
                 creator: CompositeCreator.Create(
-                    stepSizes.ObjectParameters.CreatedBy(new UniformDistributedCreator()),
-                    stepSizes.StepSizes.CreatedBy(new ConstantVectorCreator(0.3))),
+                    new UniformDistributedCreator().On(stepSizes.ObjectParameters),
+                    new ConstantVectorCreator(0.3).On(stepSizes.StepSizes)),
                 mutator: new LogNormalSelfAdaptiveMutator(),
                 populationSize: 15,
                 numberOfChildren: 60,
@@ -162,8 +162,8 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
     {
         return EvolutionStrategy.Create(
             creator: CompositeCreator.Create(
-                stepSizes.ObjectParameters.CreatedBy(new UniformDistributedCreator()),
-                stepSizes.StepSizes.CreatedBy(new ConstantVectorCreator(1.0))),
+                new UniformDistributedCreator().On(stepSizes.ObjectParameters),
+                new ConstantVectorCreator(1.0).On(stepSizes.StepSizes)),
             mutator: new LogNormalSelfAdaptiveMutator(),
             populationSize: 5,
             numberOfChildren: 10,

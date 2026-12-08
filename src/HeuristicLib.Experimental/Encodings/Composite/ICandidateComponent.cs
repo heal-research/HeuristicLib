@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Encodings.Composite;
@@ -41,6 +43,7 @@ public interface ICandidateComponent<TCompositeCandidate, in TCompositeSearchSpa
     TComponentSearchSpace SearchSpace(TCompositeSearchSpace searchSpace);
 }
 
+/// <summary>Places operators on a component, and reaches components through components, problems and search spaces.</summary>
 public static class CandidateComponent
 {
     extension<TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace> outer)
@@ -70,6 +73,51 @@ public static class CandidateComponent
         public bool Contains(TCompositeSearchSpace searchSpace, TCompositeCandidate composite)
         {
             return component.SearchSpace(searchSpace).Contains(component.Get(composite));
+        }
+    }
+
+    extension<TComponent>(IOperator<Creation, TComponent> creator)
+    {
+        /// <summary>Returns the part of a <see cref="CompositeCreator{TCompositeCandidate, TCompositeSearchSpace}"/> that creates <paramref name="component"/> with this creator.</summary>
+        public ComponentCreator<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> On<TCompositeCandidate, TCompositeSearchSpace, TComponentSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component)
+            where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
+            where TComponentSearchSpace : class, ISearchSpace<TComponent>
+        {
+            return new(component, creator);
+        }
+    }
+
+    extension<TComponent>(IOperator<Crossover, TComponent> crossover)
+    {
+        /// <summary>Returns a crossover of composite candidates that crosses <paramref name="component"/> with this crossover.</summary>
+        public ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> On<TCompositeCandidate, TCompositeSearchSpace, TComponentSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component)
+            where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
+            where TComponentSearchSpace : class, ISearchSpace<TComponent>
+        {
+            return new(component, crossover);
+        }
+    }
+
+    extension<TComponent>(IOperator<Mutation, TComponent> mutator)
+    {
+        /// <summary>Returns a mutator of composite candidates that mutates <paramref name="component"/> with this mutator.</summary>
+        public ComponentMutator<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> On<TCompositeCandidate, TCompositeSearchSpace, TComponentSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component)
+            where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
+            where TComponentSearchSpace : class, ISearchSpace<TComponent>
+        {
+            return new(component, mutator);
+        }
+    }
+
+    extension<TCompositeCandidate, TCompositeSearchSpace>(IProblem<TCompositeCandidate, TCompositeSearchSpace> problem)
+        where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
+    {
+        /// <summary>Returns the problem over <paramref name="component"/> of this problem's candidates.</summary>
+        public ComponentProblem<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component<TComponent, TComponentSearchSpace>(
+            ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component)
+            where TComponentSearchSpace : class, ISearchSpace<TComponent>
+        {
+            return new(problem, component);
         }
     }
 }

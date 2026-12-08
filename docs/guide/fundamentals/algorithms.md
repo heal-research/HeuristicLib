@@ -144,7 +144,7 @@ The evolution strategy has no special support for this. Self-adaptation comes fr
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/SelfAdaptationDocumentationSpecs.cs#self-adaptation-genetic-algorithm{csharp}
 
-- The algorithm searches candidates made of two parts, the point and its step sizes. The creator and the crossover combine one operator for each part.
+- The algorithm searches candidates made of two parts, the point and its step sizes. `On` places an operator on one part, and the creator and the crossover combine one for each.
 - `LogNormalSelfAdaptiveMutator` mutates the step sizes first, then the point with the new step sizes.
 - `Decoded(stepSizes)` turns the algorithm into one for the original problem, which sees only the point.
 
