@@ -110,7 +110,7 @@ public abstract class IterativeAlgorithmExecutor<TSearchState>(IInterceptionExec
 
             if (interceptor is not null)
             {
-                newState = interceptor.Transform(newState, previousState, iterationRandom.Fork("Interceptor"));
+                newState = interceptor.Transform(newState, previousState, iterationRandom.Fork(nameof(IIterativeAlgorithm<,>.Interceptor)));
             }
 
             var isTerminalState = IsTerminalState(newState, yieldedStateCount + 1, previousState, iterationRandom.Fork("Terminator"));
