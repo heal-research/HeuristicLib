@@ -1,6 +1,8 @@
+using HEAL.HeuristicLib.Encodings.RealVectors;
+
 namespace HEAL.HeuristicLib.Problems.TestFunctions.BBoB;
 
-public static class BBoBSuite
+public static partial class BBoBSuite
 {
     public static string GetInstancesByYear(int year) => year switch
     {
@@ -18,121 +20,285 @@ public static class BBoBSuite
     };
 
     /// <summary>
-    ///   Returns the raw function f1 to f24 of the noiseless BBOB suite for (function, dimension, instance), with the
-    ///   parameters that COCO derives from the instance number for the functions that carry them.
+    ///   Returns function f1 to f24 of the noiseless BBOB suite for (function, dimension, instance), with the same
+    ///   values as COCO's.
     /// </summary>
     /// <remarks>
-    ///   The function numbering, instance seeds and parameter setup follow coco_get_bbob_problem of the COCO platform of
-    ///   Hansen, Auger, Ros, Mersmann, Tušar and Brockhoff (2021), COCO: A Platform for Comparing Continuous Optimizers in
-    ///   a Black-Box Setting, Optimization Methods and Software 36(1). The returned functions do not apply COCO's
-    ///   transformations: the shift to xopt, rotations, oscillation, asymmetry, conditioning, boundary penalty and fopt
-    ///   offset are missing. Their values therefore differ from COCO's, f9, f10 and f15 coincide with f8, f2 and f3, and
-    ///   f17 coincides with f18.
+    ///   The functions follow coco_get_bbob_problem of the COCO platform of Hansen, Auger, Ros, Mersmann, Tušar and
+    ///   Brockhoff (2021), COCO: A Platform for Comparing Continuous Optimizers in a Black-Box Setting, Optimization
+    ///   Methods and Software 36(1). As in COCO, the functions with a rotation support at most 44 dimensions. These are
+    ///   all except f1 to f5, f8 and f20.
     /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///   <paramref name="function"/> is not between 1 and 24, or <paramref name="dimension"/> is less than 2.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    ///   <paramref name="dimension"/> is greater than 44 for a function with a rotation.
+    /// </exception>
     public static BBoBFunction GetProblem(int function, int dimension, int instance)
     {
-        // Seeds (copied from COCO logic)
-        var randomSeed = function + 10000L * instance;
-        var randomSeed3 = 3 + 10000L * instance;
-        var randomSeed17 = 17 + 10000L * instance;
+        ArgumentOutOfRangeException.ThrowIfLessThan(dimension, 2);
 
-        return function switch
+        return new BBoBInstanceFunction(function, instance, CreateEvaluation(function, dimension, instance))
         {
-            1 => CreateSphereProblem(function, dimension, instance, randomSeed),
-            2 => CreateEllipsoidProblem(function, dimension, instance, randomSeed),
-            3 => CreateRastriginProblem(function, dimension, instance, randomSeed),
-            4 => CreateBuecheRastriginProblem(function, dimension, instance, randomSeed3),
-            5 => CreateLinearSlopeProblem(function, dimension, instance, randomSeed),
-            6 => CreateAttractiveSectorProblem(function, dimension, instance, randomSeed),
-            7 => CreateStepEllipsoidProblem(function, dimension, instance, randomSeed),
-            8 => CreateRosenbrockProblem(function, dimension, instance, randomSeed),
-            9 => CreateRosenbrockRotatedProblem(function, dimension, instance, randomSeed),
-            10 => CreateEllipsoidRotatedProblem(function, dimension, instance, randomSeed),
-            11 => CreateDiscusProblem(function, dimension, instance, randomSeed),
-            12 => CreateBentCigarProblem(function, dimension, instance, randomSeed),
-            13 => CreateSharpRidgeProblem(function, dimension, instance, randomSeed),
-            14 => CreateDifferentPowersProblem(function, dimension, instance, randomSeed),
-            15 => CreateRastriginRotatedProblem(function, dimension, instance, randomSeed),
-            16 => CreateWeierstrassProblem(function, dimension, instance, randomSeed),
-            17 => CreateSchaffersProblem(function, dimension, instance, randomSeed, 10),
-            18 => CreateSchaffersProblem(function, dimension, instance, randomSeed17, 1000),
-            19 => CreateGriewankRosenbrockProblem(function, dimension, instance, randomSeed),
-            20 => CreateSchwefelProblem(function, dimension, instance, randomSeed),
-            21 => CreateGallagherProblem(function, dimension, instance, randomSeed, 101),
-            22 => CreateGallagherProblem(function, dimension, instance, randomSeed, 21),
-            23 => CreateKatsuuraProblem(function, dimension, instance, randomSeed),
-            24 => CreateLunacekBiRastriginProblem(function, dimension, instance, randomSeed),
-
-            _ => throw new ArgumentOutOfRangeException(
-              nameof(function),
-              $"Cannot retrieve BBoB problem f{function} i{instance} d{dimension}.")
+            Dimension = dimension
         };
     }
 
-#pragma warning disable S1172
-    private static SphereFunction CreateSphereProblem(int function, int dimension, int instance, long randomSeed) => new() { Dimension = dimension };
-
-    private static EllipsoidFunction CreateEllipsoidProblem(int function, int dimension, int instance, long randomSeed) => new() { Dimension = dimension };
-
-    private static RastriginFunction CreateRastriginProblem(int function, int dimension, int instance, long randomSeed) => new() { Dimension = dimension };
-
-    private static BuecheRastriginFunction CreateBuecheRastriginProblem(int function, int dimension, int instance, long randomSeed3) => new() { Dimension = dimension };
-
-    private static LinearSlopeFunction CreateLinearSlopeProblem(int function, int dimension, int instance, long randomSeed) => new(CreateXOpt(dimension, randomSeed)) { Dimension = dimension };
-
-    private static BBoBFunction CreateAttractiveSectorProblem(int function, int dimension, int instance, long randomSeed)
+    // Each evaluation applies the transformations in the order of COCO's f_*_bbob_problem_allocate, outermost first.
+    private static Func<RealVector, double> CreateEvaluation(int function, int dimension, int instance)
     {
-        var data = new FAttractiveSectorData(CreateXOpt(dimension, randomSeed));
+        // f4 and f18 share the seeds of f3 and f17.
+        var seed = function switch { 4 => 3, 18 => 17, _ => function } + (10000L * instance);
+        var fOpt = Bbob2009ComputeFOpt(function, instance);
 
-        return new AttractiveSectorFunction(data) { Dimension = dimension };
+        switch (function)
+        {
+            case 1:
+                {
+                    var xOpt = CreateXOpt(dimension, seed);
+
+                    return x => Functions.FSphereRaw(x - xOpt) + fOpt;
+                }
+            case 2:
+                {
+                    var xOpt = CreateXOpt(dimension, seed);
+
+                    return x => Functions.FEllipsoidRaw((x - xOpt).Oscillate()) + fOpt;
+                }
+            case 3:
+                {
+                    var xOpt = CreateXOpt(dimension, seed);
+                    var conditioning = CreateConditioning(dimension, 10.0);
+
+                    return x => Functions.FRastriginRaw((x - xOpt).Oscillate().Asymmetrize(0.2) * conditioning) + fOpt;
+                }
+            case 4:
+                {
+                    var drawn = CreateXOpt(dimension, seed);
+                    var xOpt = new RealVector(drawn.Select((value, i) => i % 2 == 0 ? Math.Abs(value) : value));
+                    var conditioning = CreateConditioning(dimension, 10.0);
+
+                    return x =>
+                    {
+                        var z = (x - xOpt).Oscillate().SteepenPositiveEvenCoordinates() * conditioning;
+
+                        return Functions.FBuecheRastriginRaw(z) + fOpt + (100.0 * x.BoundaryPenalty());
+                    };
+                }
+            case 5:
+                {
+                    // The optimum is the corner of the domain in the orthant of the drawn point.
+                    double[] corner = [.. CreateXOpt(dimension, seed).Select(value => value < 0.0 ? -5.0 : 5.0)];
+
+                    return x => Functions.FLinearSlopeRaw(x, corner) + fOpt;
+                }
+            case 6:
+                {
+                    var xOpt = CreateXOpt(dimension, seed);
+                    var data = new FAttractiveSectorData([.. xOpt]);
+                    var rotation1 = CreateRotationMatrix(dimension, seed + 1000000);
+                    var rotation2 = CreateRotationMatrix(dimension, seed);
+                    var conditioning = CreateConditioning(dimension, 10.0);
+
+                    return x =>
+                    {
+                        var z = ((x - xOpt).Rotate(rotation2) * conditioning).Rotate(rotation1);
+
+                        return Math.Pow(OscillateValue(Functions.FAttractiveSectorRaw(z, data)), 0.9) + fOpt;
+                    };
+                }
+            case 7:
+                {
+                    // The raw function already applies the transformations, the penalty and fopt.
+                    var data = new FStepEllipsoidData(
+                        [.. CreateXOpt(dimension, seed)],
+                        fOpt,
+                        CreateRotationMatrix(dimension, seed + 1000000),
+                        CreateRotationMatrix(dimension, seed));
+
+                    return x => Functions.FStepEllipsoidRaw(x, data);
+                }
+            case 8:
+                {
+                    var xOpt = 0.75 * CreateXOpt(dimension, seed);
+                    var factor = Math.Max(1.0, Math.Sqrt(dimension) / 8.0);
+
+                    return x => Functions.FRosenbrockRaw((factor * (x - xOpt)) + 1.0) + fOpt;
+                }
+            case 9:
+                {
+                    var rotation = CreateRotationMatrix(dimension, seed);
+                    var factor = Math.Max(1.0, Math.Sqrt(dimension) / 8.0);
+
+                    return x => Functions.FRosenbrockRaw((factor * x.Rotate(rotation)) + 0.5) + fOpt;
+                }
+            case 10:
+                {
+                    var xOpt = CreateXOpt(dimension, seed);
+                    var rotation = CreateRotationMatrix(dimension, seed + 1000000);
+
+                    return x => Functions.FEllipsoidRaw((x - xOpt).Rotate(rotation).Oscillate()) + fOpt;
+                }
+            case 11:
+                {
+                    var xOpt = CreateXOpt(dimension, seed);
+                    var rotation = CreateRotationMatrix(dimension, seed + 1000000);
+
+                    return x => Functions.FDiscusRaw((x - xOpt).Rotate(rotation).Oscillate()) + fOpt;
+                }
+            case 12:
+                {
+                    // Unlike the other functions, f12 draws its optimum with the seed of the rotation.
+                    var xOpt = CreateXOpt(dimension, seed + 1000000);
+                    var rotation = CreateRotationMatrix(dimension, seed + 1000000);
+
+                    return x =>
+                    {
+                        var z = (x - xOpt).Rotate(rotation).Asymmetrize(0.5).Rotate(rotation);
+
+                        return Functions.FBentCigarRaw(z) + fOpt;
+                    };
+                }
+            case 13:
+                {
+                    var xOpt = CreateXOpt(dimension, seed);
+                    var rotation1 = CreateRotationMatrix(dimension, seed + 1000000);
+                    var rotation2 = CreateRotationMatrix(dimension, seed);
+                    var conditioning = CreateConditioning(dimension, 10.0);
+
+                    return x =>
+                    {
+                        var z = ((x - xOpt).Rotate(rotation2) * conditioning).Rotate(rotation1);
+
+                        return Functions.FSharpRidgeRaw(z) + fOpt;
+                    };
+                }
+            case 14:
+                {
+                    var xOpt = CreateXOpt(dimension, seed);
+                    var rotation = CreateRotationMatrix(dimension, seed + 1000000);
+
+                    return x => Functions.FDifferentPowersRaw((x - xOpt).Rotate(rotation)) + fOpt;
+                }
+            case 15:
+                {
+                    var xOpt = CreateXOpt(dimension, seed);
+                    var rotation1 = CreateRotationMatrix(dimension, seed + 1000000);
+                    var rotation2 = CreateRotationMatrix(dimension, seed);
+                    var conditioning = CreateConditioning(dimension, 10.0);
+
+                    return x =>
+                    {
+                        var y = (x - xOpt).Rotate(rotation1).Oscillate().Asymmetrize(0.2);
+                        var z = (y.Rotate(rotation2) * conditioning).Rotate(rotation1);
+
+                        return Functions.FRastriginRaw(z) + fOpt;
+                    };
+                }
+            case 16:
+                {
+                    var data = CreateWeierstrassData();
+                    var xOpt = CreateXOpt(dimension, seed);
+                    var rotation1 = CreateRotationMatrix(dimension, seed + 1000000);
+                    var rotation2 = CreateRotationMatrix(dimension, seed);
+                    var conditioning = CreateConditioning(dimension, 0.01);
+
+                    return x =>
+                    {
+                        var y = (x - xOpt).Rotate(rotation1).Oscillate();
+                        var z = (y.Rotate(rotation2) * conditioning).Rotate(rotation1);
+
+                        return Functions.FWeierstrassRaw(z, data) + fOpt + (10.0 / dimension * x.BoundaryPenalty());
+                    };
+                }
+            case 17 or 18:
+                {
+                    var xOpt = CreateXOpt(dimension, seed);
+                    var rotation1 = CreateRotationMatrix(dimension, seed + 1000000);
+                    var rotation2 = CreateRotationMatrix(dimension, seed);
+                    var conditioning = CreateConditioning(dimension, function == 17 ? 10.0 : 1000.0);
+
+                    return x =>
+                    {
+                        var z = (x - xOpt).Rotate(rotation1).Asymmetrize(0.5).Rotate(rotation2) * conditioning;
+
+                        return Functions.FSchaffersRaw(z) + fOpt + (10.0 * x.BoundaryPenalty());
+                    };
+                }
+            case 19:
+                {
+                    var rotation = CreateRotationMatrix(dimension, seed);
+                    var factor = Math.Max(1.0, Math.Sqrt(dimension) / 8.0);
+
+                    return x => Functions.FGriewankRosenbrockRaw((factor * x.Rotate(rotation)) + 0.5) + fOpt;
+                }
+            case 20:
+                {
+                    // Twice the absolute value of each coordinate of the optimum.
+                    const double center = 4.2096874637;
+
+                    var draws = new double[dimension];
+                    Bbob2009Unif(draws, dimension, seed);
+                    var signs = new RealVector(draws.Select(value => value < 0.5 ? -1.0 : 1.0));
+                    var conditioning = CreateConditioning(dimension, 10.0);
+
+                    return x =>
+                    {
+                        var y = (2.0 * signs * x).CoupleWithPredecessor(center);
+                        var z = 100.0 * (((y - center) * conditioning) + center);
+
+                        return Functions.FSchwefelRaw(z) + fOpt;
+                    };
+                }
+            case 21 or 22:
+                {
+                    // The raw function already applies the rotation and the penalty.
+                    var data = CreateGallagherData(dimension, seed, function == 21 ? 101 : 21);
+
+                    return x => Functions.FGallagherRaw(x, data) + fOpt;
+                }
+            case 23:
+                {
+                    var xOpt = CreateXOpt(dimension, seed);
+                    var rotation1 = CreateRotationMatrix(dimension, seed + 1000000);
+                    var rotation2 = CreateRotationMatrix(dimension, seed);
+                    var conditioning = CreateConditioning(dimension, 100.0);
+
+                    return x =>
+                    {
+                        var z = ((x - xOpt).Rotate(rotation2) * conditioning).Rotate(rotation1);
+
+                        return Functions.FKatsuuraRaw(z) + fOpt + x.BoundaryPenalty();
+                    };
+                }
+            case 24:
+                {
+                    // The raw function already applies the transformations and the penalty.
+                    var data = CreateLunacekBiRastriginData(dimension, seed);
+
+                    return x => Functions.FLunacekBiRastriginRaw(x, data) + fOpt;
+                }
+            default:
+                throw new ArgumentOutOfRangeException(
+                    nameof(function),
+                    $"Cannot retrieve BBoB problem f{function} i{instance} d{dimension}.");
+        }
     }
 
-    private static StepEllipsoidFunction CreateStepEllipsoidProblem(int function, int dimension, int instance, long randomSeed)
+    // The diagonal of Λ^α: α^(i / (2 (n - 1))) for coordinate i.
+    private static RealVector CreateConditioning(int dimension, double alpha)
     {
-        var data = new FStepEllipsoidData(
-          CreateXOpt(dimension, randomSeed),
-          Bbob2009ComputeFOpt(function, instance),
-          CreateRotationMatrix(dimension, randomSeed + 1000000),
-          CreateRotationMatrix(dimension, randomSeed));
+        var factors = new double[dimension];
+        for (var i = 0; i < dimension; i++)
+        {
+            factors[i] = Math.Pow(alpha, 0.5 * i / (dimension - 1.0));
+        }
 
-        return new StepEllipsoidFunction(data) { Dimension = dimension };
+        return RealVector.FromOwnedArray(factors);
     }
 
-    private static RosenbrockFunction CreateRosenbrockProblem(int function, int dimension, int instance, long randomSeed)
-    {
-        // Plain Rosenbrock (unrotated)
-        return new RosenbrockFunction { Dimension = dimension };
-    }
-
-    private static RosenbrockFunction CreateRosenbrockRotatedProblem(int function, int dimension, int instance, long randomSeed)
-    {
-        // NOTE: BBOB has a rotated Rosenbrock variant.
-        // var M = CreateRotationMatrix(dimension, randomSeed);
-        return new RosenbrockFunction { Dimension = dimension };
-    }
-
-    private static EllipsoidFunction CreateEllipsoidRotatedProblem(int function, int dimension, int instance, long randomSeed)
-    {
-        // Similar comment as above: BBOB's rotated ellipsoid.
-        // var M = CreateRotationMatrix(dimension, randomSeed);
-        return new EllipsoidFunction { Dimension = dimension };
-    }
-
-    private static DiscusFunction CreateDiscusProblem(int function, int dimension, int instance, long randomSeed) => new() { Dimension = dimension };
-
-    private static BentCigarFunction CreateBentCigarProblem(int function, int dimension, int instance, long randomSeed) => new() { Dimension = dimension };
-
-    private static SharpRidgeFunction CreateSharpRidgeProblem(int function, int dimension, int instance, long randomSeed) => new() { Dimension = dimension };
-
-    private static DifferentPowersFunction CreateDifferentPowersProblem(int function, int dimension, int instance, long randomSeed) => new() { Dimension = dimension };
-
-    private static RastriginFunction CreateRastriginRotatedProblem(int function, int dimension, int instance, long randomSeed)
-    {
-        // BBOB rotated Rastrigin.
-        return new RastriginFunction { Dimension = dimension };
-    }
-
-    private static WeierstrassFunction CreateWeierstrassProblem(int function, int dimension, int instance, long randomSeed)
+    private static FWeierstrassData CreateWeierstrassData()
     {
         var data = new FWeierstrassData();
         const int fWeierstrassSummands = 12;
@@ -143,26 +309,10 @@ public static class BBoBSuite
             data.F0 += data.Ak[i] * Math.Cos(2 * Math.PI * data.Bk[i] * 0.5);
         }
 
-        return new WeierstrassFunction(data) { Dimension = dimension };
+        return data;
     }
 
-    private static SchaffersFunction CreateSchaffersProblem(int function, int dimension, int instance, long randomSeed, int condition)
-    {
-        // BBOB has two Schaffers F7 variants:
-        // - f17 with condition 10
-        // - f18 with condition 1000
-        //
-        // In COCO, that condition influences the transformations / scaling,
-        // not the raw Schaffers function itself.
-        //
-        return new SchaffersFunction { Dimension = dimension };
-    }
-
-    private static GriewankRosenbrockFunction CreateGriewankRosenbrockProblem(int function, int dimension, int instance, long randomSeed) => new() { Dimension = dimension };
-
-    private static SchwefelFunction CreateSchwefelProblem(int function, int dimension, int instance, long randomSeed) => new() { Dimension = dimension };
-
-    private static GallagherFunction CreateGallagherProblem(int function, int dimension, int instance, long randomSeed, int numberOfPeaks)
+    private static FGallagherData CreateGallagherData(int dimension, long randomSeed, int numberOfPeaks)
     {
         const double maxCondition = 1000.0;
         var maxCondition1 = 1000.0;
@@ -282,16 +432,10 @@ public static class BBoBSuite
             }
         }
 
-        return new GallagherFunction(data) { Dimension = dimension };
+        return data;
     }
 
-    private static KatsuuraFunction CreateKatsuuraProblem(int function, int dimension, int instance, long randomSeed) => new() { Dimension = dimension };
-
-    private static LunacekBiRastriginFunction CreateLunacekBiRastriginProblem(
-      int function,
-      int dimension,
-      int instance,
-      long rseed)
+    private static FLunacekBiRastriginData CreateLunacekBiRastriginData(int dimension, long rseed)
     {
         const double mu0 = 2.5;
 
@@ -322,10 +466,8 @@ public static class BBoBSuite
             data.XOpt[i] = xi;
         }
 
-        return new LunacekBiRastriginFunction(data) { Dimension = dimension };
+        return data;
     }
-
-#pragma warning restore S1172
 
     public readonly record struct FGallagherPermutation(double Value, int Index);
 
@@ -569,12 +711,12 @@ public static class BBoBSuite
         return B;
     }
 
-    private static double[] CreateXOpt(int dimension, long randomSeed)
+    private static RealVector CreateXOpt(int dimension, long randomSeed)
     {
         var bestParameter = new double[dimension]; // placeholder
         ComputeXOpt(bestParameter, randomSeed);
 
-        return bestParameter;
+        return RealVector.FromOwnedArray(bestParameter);
     }
 
     #endregion
