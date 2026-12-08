@@ -4,13 +4,13 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Encodings.Composite;
 
-/// <summary>A component of a composite candidate, whatever its types.</summary>
+/// <summary>Some component of a <typeparamref name="TCompositeCandidate"/>, whatever the component's type.</summary>
 /// <remarks>
 /// Implement <see cref="ICandidateComponent{TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace}"/>.
 /// This interface lets components of different types share a list, such as
 /// <see cref="ICompositeSearchSpace{TCompositeCandidate}.Components"/>, and compare by value.
 /// </remarks>
-public interface ICandidateComponent
+public interface ICandidateComponent<TCompositeCandidate>
 {
     /// <summary>Gets a short label for diagnostics, such as <c>Tour</c>.</summary>
     /// <remarks>It only labels the component in messages. Components compare by value, and the label identifies nothing.</remarks>
@@ -31,7 +31,7 @@ public interface ICandidateComponent
 /// reaches a component of a component.
 /// </para>
 /// </remarks>
-public interface ICandidateComponent<TCompositeCandidate, in TCompositeSearchSpace, TComponent, out TComponentSearchSpace> : ICandidateComponent
+public interface ICandidateComponent<TCompositeCandidate, in TCompositeSearchSpace, TComponent, out TComponentSearchSpace> : ICandidateComponent<TCompositeCandidate>
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     where TComponentSearchSpace : class, ISearchSpace<TComponent>
 {

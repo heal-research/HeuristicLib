@@ -66,50 +66,40 @@ public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpa
         return new Executor([.. Slots.Select(slot => slot.Accept(resolver))], OthersCrossover is null ? null : scope.Resolve(OthersCrossover));
     }
 
-    private sealed class Executor(ImmutableArray<ISlotExecutor> slots, ICrossoverExecutor<TCompositeCandidate>? othersCrossover) : CrossoverExecutor<TCompositeCandidate>
+    /// <summary>Returns the children with one component replaced by the crossed one of their parents.</summary>
+    private delegate IReadOnlyList<TCompositeCandidate> CrossSlot(IReadOnlyList<Parents<TCompositeCandidate>> parents, IReadOnlyList<TCompositeCandidate> children, IRandomNumberGenerator random);
+
+    private sealed class Executor(ImmutableArray<CrossSlot> slots, ICrossoverExecutor<TCompositeCandidate>? othersCrossover) : CrossoverExecutor<TCompositeCandidate>
     {
         public override IReadOnlyList<TCompositeCandidate> Cross(IReadOnlyList<Parents<TCompositeCandidate>> parents, IRandomNumberGenerator random)
         {
             // Without an others crossover the slots replace every component, so nothing of the first parents remains.
             var children = othersCrossover?.Cross(parents, random.Fork(slots.Length)) ?? [.. parents.Select(pair => pair.Parent1)];
             ComponentExecution.ThrowIfCountDiffers(children.Count, parents.Count, "crossover of the other components");
-            foreach (var (index, slot) in slots.Index())
+            foreach (var (index, crossSlot) in slots.Index())
             {
-                children = slot.Cross(parents, children, random.Fork(index));
+                children = crossSlot(parents, children, random.Fork(index));
             }
 
             return children;
         }
     }
 
-    private interface ISlotExecutor
-    {
-        /// <summary>Returns <paramref name="children"/> with the slot's component replaced by the crossed one of their parents.</summary>
-        IReadOnlyList<TCompositeCandidate> Cross(IReadOnlyList<Parents<TCompositeCandidate>> parents, IReadOnlyList<TCompositeCandidate> children, IRandomNumberGenerator random);
-    }
-
-    private sealed class SlotExecutor<TComponent, TComponentSearchSpace>(
-        ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component,
-        ICrossoverExecutor<TComponent> crossover)
-        : ISlotExecutor
-        where TComponentSearchSpace : class, ISearchSpace<TComponent>
-    {
-        public IReadOnlyList<TCompositeCandidate> Cross(IReadOnlyList<Parents<TCompositeCandidate>> parents, IReadOnlyList<TCompositeCandidate> children, IRandomNumberGenerator random)
-        {
-            var crossed = crossover.Cross([.. parents.Select(pair => Parents.From(component.Get(pair.Parent1), component.Get(pair.Parent2)))], random);
-            ComponentExecution.ThrowIfCountDiffers(crossed.Count, parents.Count, $"crossover of the component {component.Name}");
-            return [.. children.Zip(crossed, component.With)];
-        }
-    }
-
     private sealed class SlotResolver<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
-        : IComponentSlotVisitor<Crossover, TCompositeCandidate, TCompositeSearchSpace, ISlotExecutor>
+        : IComponentSlotVisitor<Crossover, TCompositeCandidate, TCompositeSearchSpace, CrossSlot>
         where TSearchState : class, ISearchState
     {
-        public ISlotExecutor Visit<TComponent, TComponentSearchSpace>(ComponentSlot<Crossover, TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> slot)
+        public CrossSlot Visit<TComponent, TComponentSearchSpace>(ComponentSlot<Crossover, TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> slot)
             where TComponentSearchSpace : class, ISearchSpace<TComponent>
         {
-            return new SlotExecutor<TComponent, TComponentSearchSpace>(slot.Component, ComponentExecution.Scope(scope, slot.Component).Resolve(slot.Operator));
+            var component = slot.Component;
+            var crossover = ComponentExecution.Scope(scope, component).Resolve(slot.Operator);
+            return (parents, children, random) =>
+            {
+                var crossed = crossover.Cross([.. parents.Select(pair => Parents.From(component.Get(pair.Parent1), component.Get(pair.Parent2)))], random);
+                ComponentExecution.ThrowIfCountDiffers(crossed.Count, parents.Count, $"crossover of the component {component.Name}");
+                return [.. children.Zip(crossed, component.With)];
+            };
         }
     }
 }

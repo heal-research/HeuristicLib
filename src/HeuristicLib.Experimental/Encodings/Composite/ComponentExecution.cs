@@ -89,7 +89,7 @@ public static class ComponentExecution
         }
     }
 
-    private static string Names(IEnumerable<ICandidateComponent> components)
+    private static string Names<TCompositeCandidate>(IEnumerable<ICandidateComponent<TCompositeCandidate>> components)
     {
         return string.Join(", ", components.Select(component => component.Name));
     }

@@ -40,7 +40,7 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2>(TS1 SearchSpace1, TS2 Searc
 
     public ValueArray<ICandidateInvariant<CompositeCandidate<T1, T2>>> Invariants => [.. Part1.Invariants(this), .. Part2.Invariants(this)];
 
-    public IReadOnlyList<ICandidateComponent> Components => [Part1, Part2];
+    public IReadOnlyList<ICandidateComponent<CompositeCandidate<T1, T2>>> Components => [Part1, Part2];
 
     public CompositeCandidate<T1, T2> Compose(ComponentValues<CompositeCandidate<T1, T2>> components) => new(components.Get(Part1), components.Get(Part2));
 
@@ -98,7 +98,7 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>(TS1 SearchSpace1, 
 
     public ValueArray<ICandidateInvariant<CompositeCandidate<T1, T2, T3>>> Invariants => [.. Part1.Invariants(this), .. Part2.Invariants(this), .. Part3.Invariants(this)];
 
-    public IReadOnlyList<ICandidateComponent> Components => [Part1, Part2, Part3];
+    public IReadOnlyList<ICandidateComponent<CompositeCandidate<T1, T2, T3>>> Components => [Part1, Part2, Part3];
 
     public CompositeCandidate<T1, T2, T3> Compose(ComponentValues<CompositeCandidate<T1, T2, T3>> components)
     {

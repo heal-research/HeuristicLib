@@ -27,7 +27,7 @@ public abstract record ComponentSlot<TOperation, TCompositeCandidate, TComposite
     }
 
     /// <summary>Gets the component the slot's operator works on, which compares by value.</summary>
-    public abstract ICandidateComponent Component { get; }
+    public abstract ICandidateComponent<TCompositeCandidate> Component { get; }
 
     public abstract IReadOnlyList<IParameter> GetParameters();
 

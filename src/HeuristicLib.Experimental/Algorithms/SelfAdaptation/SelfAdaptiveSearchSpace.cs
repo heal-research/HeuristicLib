@@ -27,7 +27,7 @@ public sealed record SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrat
 
     public ValueArray<ICandidateInvariant<SelfAdaptiveCandidate<TObject, TStrategy>>> Invariants => [.. ObjectParameters.Invariants(this), .. StrategyParameters.Invariants(this)];
 
-    public IReadOnlyList<ICandidateComponent> Components => [ObjectParameters, StrategyParameters];
+    public IReadOnlyList<ICandidateComponent<SelfAdaptiveCandidate<TObject, TStrategy>>> Components => [ObjectParameters, StrategyParameters];
 
     public SelfAdaptiveCandidate<TObject, TStrategy> Compose(ComponentValues<SelfAdaptiveCandidate<TObject, TStrategy>> components)
     {

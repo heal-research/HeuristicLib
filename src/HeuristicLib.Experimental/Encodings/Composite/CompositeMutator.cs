@@ -65,50 +65,40 @@ public sealed record CompositeMutator<TCompositeCandidate, TCompositeSearchSpace
         return new Executor([.. Slots.Select(slot => slot.Accept(resolver))], OthersMutator is null ? null : scope.Resolve(OthersMutator));
     }
 
-    private sealed class Executor(ImmutableArray<ISlotExecutor> slots, IMutationExecutor<TCompositeCandidate>? othersMutator) : MutationExecutor<TCompositeCandidate>
+    /// <summary>Returns the children with one component replaced by the mutated one of their parents.</summary>
+    private delegate IReadOnlyList<TCompositeCandidate> MutateSlot(IReadOnlyList<TCompositeCandidate> parents, IReadOnlyList<TCompositeCandidate> children, IRandomNumberGenerator random);
+
+    private sealed class Executor(ImmutableArray<MutateSlot> slots, IMutationExecutor<TCompositeCandidate>? othersMutator) : MutationExecutor<TCompositeCandidate>
     {
         public override IReadOnlyList<TCompositeCandidate> Mutate(IReadOnlyList<TCompositeCandidate> parents, IRandomNumberGenerator random)
         {
             // Without an others mutator the slots replace every component, so nothing of the parents remains.
             var children = othersMutator?.Mutate(parents, random.Fork(slots.Length)) ?? parents;
             ComponentExecution.ThrowIfCountDiffers(children.Count, parents.Count, "mutator of the other components");
-            foreach (var (index, slot) in slots.Index())
+            foreach (var (index, mutateSlot) in slots.Index())
             {
-                children = slot.Mutate(parents, children, random.Fork(index));
+                children = mutateSlot(parents, children, random.Fork(index));
             }
 
             return children;
         }
     }
 
-    private interface ISlotExecutor
-    {
-        /// <summary>Returns <paramref name="children"/> with the slot's component replaced by the mutated one of their parents.</summary>
-        IReadOnlyList<TCompositeCandidate> Mutate(IReadOnlyList<TCompositeCandidate> parents, IReadOnlyList<TCompositeCandidate> children, IRandomNumberGenerator random);
-    }
-
-    private sealed class SlotExecutor<TComponent, TComponentSearchSpace>(
-        ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component,
-        IMutationExecutor<TComponent> mutator)
-        : ISlotExecutor
-        where TComponentSearchSpace : class, ISearchSpace<TComponent>
-    {
-        public IReadOnlyList<TCompositeCandidate> Mutate(IReadOnlyList<TCompositeCandidate> parents, IReadOnlyList<TCompositeCandidate> children, IRandomNumberGenerator random)
-        {
-            var mutated = mutator.Mutate([.. parents.Select(component.Get)], random);
-            ComponentExecution.ThrowIfCountDiffers(mutated.Count, parents.Count, $"mutator of the component {component.Name}");
-            return [.. children.Zip(mutated, component.With)];
-        }
-    }
-
     private sealed class SlotResolver<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
-        : IComponentSlotVisitor<Mutation, TCompositeCandidate, TCompositeSearchSpace, ISlotExecutor>
+        : IComponentSlotVisitor<Mutation, TCompositeCandidate, TCompositeSearchSpace, MutateSlot>
         where TSearchState : class, ISearchState
     {
-        public ISlotExecutor Visit<TComponent, TComponentSearchSpace>(ComponentSlot<Mutation, TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> slot)
+        public MutateSlot Visit<TComponent, TComponentSearchSpace>(ComponentSlot<Mutation, TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> slot)
             where TComponentSearchSpace : class, ISearchSpace<TComponent>
         {
-            return new SlotExecutor<TComponent, TComponentSearchSpace>(slot.Component, ComponentExecution.Scope(scope, slot.Component).Resolve(slot.Operator));
+            var component = slot.Component;
+            var mutator = ComponentExecution.Scope(scope, component).Resolve(slot.Operator);
+            return (parents, children, random) =>
+            {
+                var mutated = mutator.Mutate([.. parents.Select(component.Get)], random);
+                ComponentExecution.ThrowIfCountDiffers(mutated.Count, parents.Count, $"mutator of the component {component.Name}");
+                return [.. children.Zip(mutated, component.With)];
+            };
         }
     }
 }

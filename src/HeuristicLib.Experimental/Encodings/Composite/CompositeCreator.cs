@@ -1,3 +1,4 @@
+using System.Collections;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
@@ -40,46 +41,36 @@ public sealed record CompositeCreator<TCompositeCandidate, TCompositeSearchSpace
     protected override ICreationExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
         var resolver = new SlotResolver<TSearchState>(scope);
-        return new Executor(scope.SearchSpace, [.. Slots.Select(slot => slot.Accept(resolver))]);
+        return new Executor(scope.SearchSpace, [.. Slots.Select(slot => (slot.Component, slot.Accept(resolver)))]);
     }
 
-    private sealed class Executor(TCompositeSearchSpace searchSpace, ImmutableArray<ISlotExecutor> slots) : CreationExecutor<TCompositeCandidate>
+    /// <summary>Creates the values of one component for a batch of candidates, as a list of the component's type.</summary>
+    private delegate IEnumerable CreateSlot(int count, IRandomNumberGenerator random);
+
+    private sealed class Executor(TCompositeSearchSpace searchSpace, ImmutableArray<(ICandidateComponent<TCompositeCandidate> Component, CreateSlot Create)> slots) : CreationExecutor<TCompositeCandidate>
     {
         // Each creator creates the whole batch, so a creator that spreads its values over a batch still does.
         public override IReadOnlyList<TCompositeCandidate> Create(int count, IRandomNumberGenerator random)
         {
-            var created = slots.Select((slot, index) => (slot.Component, Values: slot.Create(count, random.Fork(index)))).ToList();
-            return [.. Enumerable.Range(0, count).Select(index => searchSpace.Compose(new ComponentValues<TCompositeCandidate>(created.ToDictionary(slot => slot.Component, slot => slot.Values[index]))))];
-        }
-    }
-
-    private interface ISlotExecutor
-    {
-        ICandidateComponent Component { get; }
-
-        IReadOnlyList<object?> Create(int count, IRandomNumberGenerator random);
-    }
-
-    private sealed class SlotExecutor<TComponent>(ICandidateComponent component, ICreationExecutor<TComponent> creator) : ISlotExecutor
-    {
-        public ICandidateComponent Component => component;
-
-        public IReadOnlyList<object?> Create(int count, IRandomNumberGenerator random)
-        {
-            var created = creator.Create(count, random);
-            ComponentExecution.ThrowIfCountDiffers(created.Count, count, $"creator of the component {component.Name}");
-            return [.. created.Select(value => (object?)value)];
+            var created = slots.Index().ToDictionary(slot => slot.Item.Component, slot => slot.Item.Create(count, random.Fork(slot.Index)));
+            return [.. Enumerable.Range(0, count).Select(index => searchSpace.Compose(new ComponentValues<TCompositeCandidate>(created, index)))];
         }
     }
 
     private sealed class SlotResolver<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
-        : IComponentSlotVisitor<Creation, TCompositeCandidate, TCompositeSearchSpace, ISlotExecutor>
+        : IComponentSlotVisitor<Creation, TCompositeCandidate, TCompositeSearchSpace, CreateSlot>
         where TSearchState : class, ISearchState
     {
-        public ISlotExecutor Visit<TComponent, TComponentSearchSpace>(ComponentSlot<Creation, TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> slot)
+        public CreateSlot Visit<TComponent, TComponentSearchSpace>(ComponentSlot<Creation, TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> slot)
             where TComponentSearchSpace : class, ISearchSpace<TComponent>
         {
-            return new SlotExecutor<TComponent>(slot.Component, ComponentExecution.Scope(scope, slot.Component).Resolve(slot.Operator));
+            var creator = ComponentExecution.Scope(scope, slot.Component).Resolve(slot.Operator);
+            return (count, random) =>
+            {
+                var created = creator.Create(count, random);
+                ComponentExecution.ThrowIfCountDiffers(created.Count, count, $"creator of the component {slot.Component.Name}");
+                return created;
+            };
         }
     }
 }

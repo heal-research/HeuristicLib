@@ -170,7 +170,7 @@ public sealed class CompositeRepresentationSpecs
 
         public bool Contains(Plan candidate) => Order.Contains(this, candidate) && Machine.Contains(this, candidate);
         public ValueArray<ICandidateInvariant<Plan>> Invariants => [.. Order.Invariants(this), .. Machine.Invariants(this)];
-        public IReadOnlyList<ICandidateComponent> Components => [Order, Machine];
+        public IReadOnlyList<ICandidateComponent<Plan>> Components => [Order, Machine];
         public Plan Compose(ComponentValues<Plan> components) => new(components.Get(Order), components.Get(Machine));
 
         public sealed record OrderComponent : ICandidateComponent<Plan, PlanSpace, Permutation, PermutationSearchSpace>
@@ -195,7 +195,7 @@ public sealed class CompositeRepresentationSpecs
 
         public bool Contains(Machine candidate) => Enabled.Contains(this, candidate) && Speeds.Contains(this, candidate);
         public ValueArray<ICandidateInvariant<Machine>> Invariants => [.. Enabled.Invariants(this), .. Speeds.Invariants(this)];
-        public IReadOnlyList<ICandidateComponent> Components => [Enabled, Speeds];
+        public IReadOnlyList<ICandidateComponent<Machine>> Components => [Enabled, Speeds];
         public Machine Compose(ComponentValues<Machine> components) => new(components.Get(Enabled), components.Get(Speeds));
 
         public sealed record EnabledComponent : ICandidateComponent<Machine, MachineSpace, BoolVector, BoolVectorSearchSpace>
