@@ -180,6 +180,8 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         }
         finally
         {
+            // A consumer that sees the canceled token may leave the loop itself. That cancels the experiment too.
+            var endState = cancellationToken.IsCancellationRequested ? RunLifecycleState.Canceled : RunLifecycleState.Stopped;
             try
             {
                 await stopSource.CancelAsync();
@@ -187,7 +189,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
             finally
             {
                 await scheduledExecution.WorkersCompletion.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-                TransitionFromRunning(RunLifecycleState.Stopped);
+                TransitionFromRunning(endState);
             }
         }
     }
@@ -393,6 +395,9 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         }
         catch (OperationCanceledException)
         {
+            // The trials prepared so far have not started iterating, so canceling them completes immediately.
+            foreach (var trial in Trials)
+                trial.Run.CancelAsync().AsTask().GetAwaiter().GetResult();
             TransitionFromRunning(RunLifecycleState.Canceled);
             throw;
         }

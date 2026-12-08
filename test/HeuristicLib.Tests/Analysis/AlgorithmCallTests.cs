@@ -43,15 +43,20 @@ public sealed class AlgorithmCallTests
         events.Select(call => (call.Event, call.Iterations)).ShouldBe([(AlgorithmCallEvent.Started, 0L), (AlgorithmCallEvent.Failed, 1L)]);
     }
 
-    [Fact]
-    public async Task ACanceledCall_ReportsStopped()
+    // A cancellation exception without a canceled token, such as a timeout inside an evaluation, is a failure.
+    [Theory]
+    [InlineData(true, AlgorithmCallEvent.Stopped)]
+    [InlineData(false, AlgorithmCallEvent.Failed)]
+    public async Task ACallThatThrowsACancellation_ReportsStoppedOnlyWhenItsTokenIsCanceled(bool tokenCanceled, AlgorithmCallEvent expected)
     {
         IAlgorithm<int, PopulationState<int>> algorithm = new ScriptedAlgorithm(States: 1, Failure: new OperationCanceledException());
         var events = new List<AlgorithmCallObservation<int, PopulationState<int>>>();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => Run(Resolve(ResolutionScope.Create(), ObservingCalls(algorithm, events))));
+        var executor = Resolve(ResolutionScope.Create(), ObservingCalls(algorithm, events));
 
-        events.Select(call => call.Event).ShouldBe([AlgorithmCallEvent.Started, AlgorithmCallEvent.Stopped]);
+        await Should.ThrowAsync<OperationCanceledException>(() => executor.RunToCompletionAsync(RandomNumberGenerator.Create(1), ct: new CancellationToken(tokenCanceled)));
+
+        events.Select(call => call.Event).ShouldBe([AlgorithmCallEvent.Started, expected]);
     }
 
     [Fact]

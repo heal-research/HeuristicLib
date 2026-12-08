@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Operators.Evaluators;
@@ -5,6 +6,7 @@ using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Operators.Refiners;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Tests.Experiments.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.ExecutionInfrastructure;
@@ -63,6 +65,35 @@ public class CancellationTests
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
         Should.Throw<InvalidOperationException>(() => run.Stream(cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task LeavingTheStream_DoesNotWaitForACancellationCallbackThatWaitsForTheCleanup()
+    {
+        using var callbackStarted = new ManualResetEventSlim();
+        using var cleanedUp = new ManualResetEventSlim();
+        var cleanedUpDuringCallback = false;
+        var algorithm = new CallbackAlgorithm(
+            Canceled: () =>
+            {
+                callbackStarted.Set();
+                cleanedUpDuringCallback = cleanedUp.Wait(TimeSpan.FromSeconds(10), CancellationToken.None);
+            },
+            CleanedUp: cleanedUp.Set);
+        var run = algorithm.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        Task canceling;
+
+        await using (var states = run.Stream(cancellationToken: cancellation.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken))
+        {
+            (await states.MoveNextAsync()).ShouldBeTrue();
+            canceling = Task.Run(cancellation.Cancel, TestContext.Current.CancellationToken);
+            callbackStarted.Wait(TestContext.Current.CancellationToken);
+        }
+        await canceling;
+
+        cleanedUpDuringCallback.ShouldBeTrue();
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
     }
 
     [Fact]
@@ -137,6 +168,30 @@ public class CancellationTests
 
             // Every candidate improves on the one before, so the hill climber continues.
             return -Evaluations;
+        }
+    }
+
+    // Yields one state and reports the cancellation of its token and the cleanup of its iterator.
+    private sealed record CallbackAlgorithm(Action Canceled, Action CleanedUp) : Algorithm<CallbackAlgorithm, int, PopulationState<int>>
+    {
+        protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope) =>
+            new Executor(Canceled, CleanedUp);
+
+        private sealed class Executor(Action canceled, Action cleanedUp) : AlgorithmExecutor<PopulationState<int>>
+        {
+            public override async IAsyncEnumerable<PopulationState<int>> RunStreamingAsync(IRandomNumberGenerator random, PopulationState<int>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
+            {
+                await Task.CompletedTask;
+                ct.Register(canceled);
+                try
+                {
+                    yield return ExperimentTestSupport.CreateState(1);
+                }
+                finally
+                {
+                    cleanedUp();
+                }
+            }
         }
     }
 

@@ -62,7 +62,13 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
         // rather than when the previous batch ended leaves that batch readable against the environment that scored it.
         ApplyUpdatesDueAt(UpdatePolicy.AfterEachBatchEvaluation);
 
-        return BatchExecution.Execute(candidates, Evaluate, random, Concurrency, cancellationToken);
+        return BatchExecution.Execute(
+            candidates,
+            (problem: this, cancellationToken),
+            static (candidate, itemRandom, state) => state.problem.EvaluateInBatch(candidate, itemRandom, state.cancellationToken),
+            random,
+            Concurrency,
+            cancellationToken);
     }
 
     /// <summary>
@@ -70,7 +76,7 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
     /// update policy applies its updates at.
     /// </summary>
     // this method will be called in parallel
-    private ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random)
+    private ObjectiveVector EvaluateInBatch(TCandidate candidate, IRandomNumberGenerator random, CancellationToken cancellationToken)
     {
         ApplyUpdatesDueAt(UpdatePolicy.AfterEachEvaluation);
 
@@ -79,7 +85,7 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
         rwLock.EnterReadLock();
         try
         {
-            return Evaluate(candidate, random, ReportEvaluation());
+            return Evaluate(candidate, random, ReportEvaluation(), cancellationToken);
         }
         finally
         {
@@ -118,6 +124,13 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
     /// it from outside would score a candidate the epoch schedule never counted.
     /// </summary>
     protected abstract ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random, int epoch);
+
+    /// <summary>Scores one candidate against the environment version <paramref name="epoch"/> names and can be canceled.</summary>
+    /// <remarks>
+    /// Override this when evaluating one candidate takes long, such as a simulation, and pass the token on or check it
+    /// regularly with <see cref="CancellationToken.ThrowIfCancellationRequested"/>. By default it evaluates without the token.
+    /// </remarks>
+    protected virtual ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random, int epoch, CancellationToken cancellationToken) => Evaluate(candidate, random, epoch);
 
     void IIterationUpdatable.CompleteIteration()
     {

@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Experiments;
 using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.Tests.Experiments.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Experiments;
@@ -93,6 +94,42 @@ public class ExperimentRunTests
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
         run.Trials.ShouldAllBe(trial => trial.Run.LifecycleState == RunLifecycleState.Completed);
+    }
+
+    [Fact]
+    public async Task LeavingTheStreamAfterCancelingItsToken_ReportsCanceledLifecycle()
+    {
+        var run = new ProbeAlgorithm(1, HoldAfterYieldMilliseconds: 1_000).Repeat(2).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+        await foreach (var _ in run.Stream(cancellationToken: cancellation.Token))
+        {
+            await cancellation.CancelAsync();
+            break;
+        }
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+    }
+
+    [Fact]
+    public void CancelingDuringPreparation_LeavesNoTrialRunning()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var run = new PreparationAlgorithm(cancellation.Cancel).Repeat(2).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+
+        Should.Throw<OperationCanceledException>(() => run.Stream(cancellationToken: cancellation.Token));
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Canceled, RunLifecycleState.Ready]);
+    }
+
+    private sealed record PreparationAlgorithm(Action Prepared) : Algorithm<PreparationAlgorithm, int, PopulationState<int>>
+    {
+        protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope)
+        {
+            Prepared();
+            return scope.Resolve(new ProbeAlgorithm(1));
+        }
     }
 
     [Fact]

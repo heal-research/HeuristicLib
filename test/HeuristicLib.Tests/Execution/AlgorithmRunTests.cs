@@ -214,6 +214,22 @@ public class AlgorithmRunTests
         run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
     }
 
+    [Fact]
+    public async Task CompletionDisposalCanceledByTheToken_CancelsTheRun()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var algorithm = new DisposalTrackingAlgorithm(() =>
+        {
+            cancellation.Cancel();
+            return ValueTask.FromCanceled(cancellation.Token);
+        });
+        var run = algorithm.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+
+        await Should.ThrowAsync<OperationCanceledException>(() => run.CompleteAsync(cancellationToken: cancellation.Token));
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

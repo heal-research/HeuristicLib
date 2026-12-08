@@ -16,7 +16,7 @@ public enum AlgorithmCallEvent
     /// <summary>The call yielded all its states and ended.</summary>
     Completed,
 
-    /// <summary>The call ended with an exception other than cancellation.</summary>
+    /// <summary>The call ended with an exception other than a cancellation through its token.</summary>
     Failed,
 
     /// <summary>The call ended before completion: it was canceled, or its caller stopped asking for states.</summary>
@@ -83,7 +83,7 @@ public sealed record AlgorithmCallObservation<TCandidate, TSearchState>(
                         iterator ??= ChildAlgorithm.RunStreamingAsync(random, initialState, ct).GetAsyncEnumerator(ct);
                         moved = await iterator.MoveNextAsync();
                     }
-                    catch (OperationCanceledException)
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
                     {
                         End(AlgorithmCallEvent.Stopped);
                         throw;

@@ -173,9 +173,10 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
             return new(Track(() => current, scope.Results, cancellationToken), cancellationToken);
         }
 
+        CancellationTokenRegistration link = default;
         try
         {
-            using var link = CancelWith(cancellationToken);
+            link = CancelWith(cancellationToken);
             var algorithmExecutor = scope.Resolve<TCandidate, TSearchSpace, TProblem, TSearchState>(Algorithm, Problem);
             return new(Track(StartIterator, scope.Results, cancellationToken), cancellationToken);
 
@@ -186,6 +187,10 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
         {
             ExecutionEnded(exception, cancellationToken.IsCancellationRequested);
             throw;
+        }
+        finally
+        {
+            link.Unregister();
         }
     }
 
@@ -212,7 +217,8 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
             await currentExecution.DisposeAsync();
     }
 
-    // Cancels the run's token with the caller's one until disposed, so that a token outliving its stream has no effect.
+    // Cancels the run's token with the caller's one until unregistered, so that a token outliving its stream has no effect.
+    // Disposing the registration instead would wait for a running callback, which may itself wait for this run's cleanup.
     private CancellationTokenRegistration CancelWith(CancellationToken cancellationToken) =>
         cancellationToken.UnsafeRegister(static source => ((CancellationTokenSource)source!).Cancel(), cancellation);
 
@@ -232,10 +238,12 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
         CancellationToken streamCancellation,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken enumerationCancellation = default)
     {
+        CancellationTokenRegistration streamLink = default;
+        CancellationTokenRegistration enumerationLink = default;
         try
         {
-            using var streamLink = CancelWith(streamCancellation);
-            using var enumerationLink = CancelWith(enumerationCancellation);
+            streamLink = CancelWith(streamCancellation);
+            enumerationLink = CancelWith(enumerationCancellation);
             IAsyncEnumerator<TSearchState>? iterator = null;
 
             while (true)
@@ -275,15 +283,18 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
             {
                 await DisposeIteratorAsync();
             }
-            catch
+            catch (Exception exception)
             {
-                ExecutionFailed();
+                ExecutionEnded(exception, CallerCanceled());
                 throw;
             }
             ExecutionCompleted();
         }
         finally
         {
+            streamLink.Unregister();
+            enumerationLink.Unregister();
+
             // A consumer that sees the canceled token may leave the loop itself. That cancels the run too.
             if (CallerCanceled())
             {
