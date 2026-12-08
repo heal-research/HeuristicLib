@@ -31,6 +31,13 @@ public abstract record Algorithm<TSelf, TCandidate, TSearchState>
     /// <inheritdoc cref="IConfigurationNode.GetParameters"/>
     public virtual IReadOnlyList<IParameter> GetParameters() => [];
 
+    void IConfigurationNode.Validate(ValidationContext context) => Validate(context);
+
+    /// <inheritdoc cref="IConfigurationNode.Validate"/>
+    protected virtual void Validate(ValidationContext context)
+    {
+    }
+
     /// <inheritdoc cref="IAlgorithm{TCandidate, TSearchState}.CreateExecutor{TSearchSpace, TProblem}"/>
     protected abstract IAlgorithmExecutor<TSearchState> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
@@ -75,7 +82,8 @@ public abstract record Algorithm<TSelf, TCandidate, TSearchSpace, TProblem, TSea
     /// <summary>Builds this algorithm's executor for the types it is written for, resolving children through the scope.</summary>
     /// <remarks>
     /// Resolution calls this once per configuration and problem in a scope, on the first request; later requests for that
-    /// pair receive the same executor. Validate the configuration first and look up run results through the scope.
+    /// pair receive the same executor. <see cref="IConfigurationNode.Validate"/> has passed by then. Look up run results
+    /// through the scope.
     /// Keep private mutable data in executor fields; explicit sharing retains the executor across child scopes.
     /// </remarks>
     protected abstract IAlgorithmExecutor<TSearchState> CreateExecutor(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope);

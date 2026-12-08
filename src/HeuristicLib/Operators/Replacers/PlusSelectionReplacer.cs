@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Replacers;
 using HEAL.HeuristicLib.Problems;
@@ -12,6 +13,12 @@ namespace HEAL.HeuristicLib.Operators;
 public sealed record PlusSelectionReplacer<TCandidate>
     : StatelessReplacer<TCandidate>
 {
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.RequireTotalOrder();
+    }
+
     public override IReadOnlyList<EvaluatedCandidate<TCandidate>> Replace(IReadOnlyList<EvaluatedCandidate<TCandidate>> previousPopulation, IReadOnlyList<EvaluatedCandidate<TCandidate>> offspringPopulation, ObjectiveDirections objective, int count, IRandomNumberGenerator random)
     {
         return PlusSelectionReplacer.Replace(previousPopulation, offspringPopulation, objective, count);
@@ -30,7 +37,7 @@ public static class PlusSelectionReplacer
     {
         return previousPopulation
                .Concat(offspringPopulation)
-               .OrderBy(p => p.ObjectiveVector, objective.TotalOrderComparer)
+               .OrderBy(p => p.ObjectiveVector, objective.GetRequiredTotalOrder())
                .Take(count)
                .ToArray();
     }

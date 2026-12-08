@@ -20,15 +20,35 @@ Each configuration type exposes its parameters as typed values, such as `Genetic
 
 `GetParameters()` lists every declared parameter of a configuration. Each reports its `Name` and `ValueType` and returns its value for an owner with `GetValue`. Experiments use the same declared parameters when they vary a setting across runs ([Experiments](/guide/execution/experiments)).
 
+## Settings by path {#settings-by-path}
+
+C# code reads properties and changes a configuration with `with`. Experiments, Python and user interfaces receive setting names as data instead, and address a setting by its parameter path. A path names parameters from the root configuration, separated by dots, such as `Mutator.MutationStrength`; an index selects one configuration of a list, as in `Algorithms[1].PopulationSize`.
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#configuration-parameter-paths{csharp}
+
+C# code that varies a nested setting in an experiment can compose the same path from descriptors instead. `Then` continues from the configuration a slot holds to one of its parameters, and `At` selects a list entry:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#configuration-composed-parameter-paths{csharp}
+
+A composed path has the same `Text` as its string and yields the same labels. The compiler checks that each configuration fits the slot that holds it, and `WithParameterValue` takes only values of the declared type. `VaryBy` checks the values of a path when it is called. Whether each slot holds a configuration that declares the next descriptor, here a `GaussianMutator`, is checked when the path is applied.
+
+Continue with a name instead of a descriptor when any configuration with a parameter of that name will do. Several mutators declare their own `Positions`, and this path fits each of them:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#configuration-parameter-path-names{csharp}
+
+A name gives up the compile-time checks: the result is a `ParameterPath` without a value type, and a configuration without that parameter or a value that does not fit is reported when the path is applied. A string path consists only of names, and `ParameterPath.Parse` turns one into a `ParameterPath`. `GetValue` and `WithValue` read and set a value without a static type, as the methods that take a string do. `VaryBy` takes a string, a path or a single descriptor. To set one value through a descriptor, use `descriptor.With(configuration, value)`.
+
+`GetParameterValues()` lists every parameter the root reaches, with its path, descriptor and value. A configuration held in several places is listed once, under the first path that reaches it. `WithParameterValue` returns a copy with the value set and changes the configuration that declares the parameter wherever the graph holds it, as a [substitution](#rewriting-a-graph-with-substitute) would. A numeric parameter also takes a number of another numeric type when converting the result back gives the same number, so a value from JSON or Python fits: an `int` takes `20L`, `20.0` or `20m` but not `20.5`, a `double` takes `1` or `0.5m`, and a `float` takes the `double` `0.5` but not `0.1`, which a `float` holds less precisely. A NaN or an infinity fits only a `float` or a `double`. A `CountOrFraction` parameter takes an integer as a count and a real number as a fraction, so `1` and `1.0` stay distinct. A path that names no parameter throws `ArgumentException` and lists the parameters the configuration it reached declares.
+
 ## Setting values outside the intended range
 
 Every operator and algorithm setting has an intended range, which its documentation states. A value outside that range is not rejected just for being unusual. Each value falls into one of three tiers:
 
-| Tier     | Values                                                                                          | Behavior                                                                                                                                                   |
-| -------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Intended | The values the operator or algorithm was designed for, such as a mutation rate between 0 and 1. | Runs as documented.                                                                                                                                        |
-| Arguable | Values outside the intended range for which one behavior follows naturally.                     | Runs that behavior. A rate below zero or `NaN` never applies and a rate above one always does. Zero refinement iterations return the candidates unchanged. |
-| Failure  | Values for which no behavior can be determined, because the operation would produce no result.  | Throws before the run draws a random number. `Retry` with fewer than one attempt and a `RepeatingEvaluator` with fewer than one repetition are examples.   |
+| Tier     | Values                                                                                          | Behavior                                                                                                                                                                                              |
+| -------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Intended | The values the operator or algorithm was designed for, such as a mutation rate between 0 and 1. | Runs as documented.                                                                                                                                                                                   |
+| Arguable | Values outside the intended range for which one behavior follows naturally.                     | Runs that behavior. A rate below zero or `NaN` never applies and a rate above one always does. Zero refinement iterations return the candidates unchanged.                                            |
+| Failure  | Values for which no behavior can be determined, because the operation would produce no result.  | [Rejected before the run starts](/guide/fundamentals/invariants-and-validation#settings). `Retry` with fewer than one attempt and a `RepeatingEvaluator` with fewer than one repetition are examples. |
 
 An experiment or a parameter schedule can therefore move a setting past its usual range without the run failing. A setting's remarks state its arguable values, and where its behavior differs from the literature.
 

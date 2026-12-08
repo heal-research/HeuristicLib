@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
 
@@ -13,9 +14,9 @@ public sealed record ParameterGrid<TCandidate, TAlgorithm, TSearchState>
     /// <summary>The configuration to which the grid applies each combination of dimension values.</summary>
     public TAlgorithm Prototype { get; }
 
-    /// <summary>Lists the parameter and values for each dimension in declaration order. Lambda dimensions report a null parameter, and a parameter varied twice appears once per dimension.</summary>
-    public ValueArray<(IParameter? Parameter, ValueArray<object?> Values)> Dimensions =>
-        StoredDimensions.Select(dimension => (dimension.Parameter, Values: dimension.BoxedValues)).ToValueArray();
+    /// <summary>Lists the path, parameter and values for each dimension in declaration order. The parameter is the descriptor the prototype declares; lambda dimensions report a null path and parameter, and a path varied twice appears once per dimension.</summary>
+    public ValueArray<(string? Path, IParameter? Parameter, ValueArray<object?> Values)> Dimensions =>
+        StoredDimensions.Select(dimension => (dimension.Path, dimension.Parameter, Values: dimension.BoxedValues)).ToValueArray();
 
     internal ParameterGrid(TAlgorithm prototype)
     {
@@ -31,19 +32,16 @@ public sealed record ParameterGrid<TCandidate, TAlgorithm, TSearchState>
         return AddDimension(new ConfiguratorDimension<TAlgorithm, TValue>(snapshot, configurator));
     }
 
-    /// <summary>Adds a labelled dimension for a top-level parameter declared by the prototype, including inherited parameters.</summary>
-    /// <exception cref="ArgumentException">The name does not identify exactly one parameter, or the values are empty or do not fit its type.</exception>
-    public ParameterGrid<TCandidate, TAlgorithm, TSearchState> VaryBy<TValue>(string name, IReadOnlyList<TValue> values)
+    /// <summary>Adds a labelled dimension for the parameter a path names, such as <c>MutationRate</c> or <c>Selector.TournamentSize</c>.</summary>
+    /// <remarks>
+    /// This varies the path <see cref="ParameterPath.Parse"/> reads from the string. Its names match whichever configuration
+    /// is there, so it follows a configuration an earlier dimension placed. Trial settings label the dimension with the path
+    /// as <see cref="ParameterPath.Text"/> writes it, so <c>Algorithms[00]</c> becomes <c>Algorithms[0]</c>.
+    /// </remarks>
+    /// <exception cref="ArgumentException">The path does not name a parameter of the prototype, or the values are empty or do not fit its type.</exception>
+    public ParameterGrid<TCandidate, TAlgorithm, TSearchState> VaryBy<TValue>(string path, IReadOnlyList<TValue> values)
     {
-        var matches = Prototype.GetParameters().Where(parameter => parameter.Name == name).ToArray();
-        if (matches.Length != 1)
-            throw new ArgumentException($"'{name}' must identify exactly one declared parameter of the prototype.", nameof(name));
-
-        var parameter = matches[0];
-        var snapshot = SnapshotValues(values, $"parameter '{name}'");
-        if (snapshot.Any(value => !parameter.AcceptsValue(value)))
-            throw new ArgumentException($"Values for parameter '{name}' must match its declared value type.", nameof(values));
-        return AddDimension(new ParameterDimension<TAlgorithm, TValue>(parameter, snapshot));
+        return this.VaryBy(ParameterPath.Parse(path), values);
     }
 
     internal static ValueArray<TValue> SnapshotValues<TValue>(IReadOnlyList<TValue> values, string label)
@@ -58,7 +56,7 @@ public sealed record ParameterGrid<TCandidate, TAlgorithm, TSearchState>
 
     internal int ParameterCandidateCount => StoredDimensions.Aggregate(1, (count, dimension) => checked(count * dimension.Count));
 
-    internal (TAlgorithm Algorithm, ImmutableArray<(IParameter Parameter, object? Value)> Settings) Decode(int position, int parameterCandidateCount)
+    internal (TAlgorithm Algorithm, ImmutableArray<ParameterValue> Settings) Decode(int position, int parameterCandidateCount)
     {
         // Earlier dimensions vary more slowly. Apply them in declaration order.
         var stride = parameterCandidateCount;
@@ -72,22 +70,23 @@ public sealed record ParameterGrid<TCandidate, TAlgorithm, TSearchState>
             position %= stride;
         }
 
-        var settings = ImmutableArray.CreateBuilder<(IParameter Parameter, object? Value)>();
-        var labelled = new HashSet<IParameter>(ReferenceEqualityComparer.Instance);
-        foreach (var dimension in StoredDimensions)
-        {
-            if (dimension.Parameter is { } parameter && labelled.Add(parameter))
-                settings.Add((parameter, parameter.GetValue(algorithm)));
-        }
-
-        return (algorithm, settings.ToImmutable());
+        // Each setting reads its descriptor and value from the decoded algorithm, where a later dimension may have replaced
+        // the configuration that declares it.
+        var settings = StoredDimensions
+            .Where(dimension => dimension.Path is not null)
+            .DistinctBy(dimension => dimension.Path, StringComparer.Ordinal)
+            .Select(dimension => dimension.Setting(algorithm))
+            .ToImmutableArray();
+        return (algorithm, settings);
     }
 }
 
 internal abstract record ParameterGridDimension<TAlgorithm>
 {
     internal abstract int Count { get; }
+    internal virtual string? Path => null;
     internal virtual IParameter? Parameter => null;
+    internal virtual ParameterValue Setting(TAlgorithm algorithm) => throw new UnreachableException();
     internal abstract ValueArray<object?> BoxedValues { get; }
     internal abstract TAlgorithm Apply(TAlgorithm algorithm, int index);
 }
@@ -100,12 +99,19 @@ internal sealed record ConfiguratorDimension<TAlgorithm, TValue>(ValueArray<TVal
     internal override TAlgorithm Apply(TAlgorithm algorithm, int index) => Configure(algorithm, Values[index]);
 }
 
-internal sealed record ParameterDimension<TAlgorithm, TValue>(IParameter Descriptor, ValueArray<TValue> Values)
+// Sets the parameter a path names on each configuration graph. The descriptor is the one the prototype declares.
+internal sealed record PathDimension<TAlgorithm, TValue>(ParameterPath ParameterPath, IParameter Descriptor, ValueArray<TValue> Values)
     : ParameterGridDimension<TAlgorithm>
     where TAlgorithm : class, IConfigurationNode
 {
     internal override int Count => Values.Count;
+    internal override string Path => ParameterPath.Text;
     internal override IParameter Parameter => Descriptor;
+    internal override ParameterValue Setting(TAlgorithm algorithm)
+    {
+        var target = ParameterPathResolution.Resolve(algorithm, ParameterPath);
+        return new(Path, target.Parameter, target.Value);
+    }
     internal override ValueArray<object?> BoxedValues => Values.Select(value => (object?)value).ToValueArray();
-    internal override TAlgorithm Apply(TAlgorithm algorithm, int index) => Descriptor.WithValue(algorithm, Values[index]);
+    internal override TAlgorithm Apply(TAlgorithm algorithm, int index) => ParameterPath.WithValue(algorithm, Values[index]);
 }

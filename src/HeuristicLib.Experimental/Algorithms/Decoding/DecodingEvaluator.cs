@@ -39,8 +39,7 @@ public sealed record DecodingEvaluator<TGenotype, TGenotypeSearchSpace, TCandida
     public static Parameter<DecodingEvaluator<TGenotype, TGenotypeSearchSpace, TCandidate, TSearchSpace>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
         new(nameof(Evaluator), static evaluator => evaluator.Evaluator, static (evaluator, value) => evaluator with { Evaluator = value })
         {
-            ChildExecution = static execution => new ExecutionSignature(typeof(TSearchSpace), typeof(IProblem<TCandidate, TSearchSpace>), execution.SearchState),
-            ChildSearchSpace = static (_, _) => null
+            ChildExecution = static execution => new ExecutionSignature(typeof(TSearchSpace), typeof(IProblem<TCandidate, TSearchSpace>), execution.SearchState)
         };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [DecoderParameter, EvaluatorParameter];

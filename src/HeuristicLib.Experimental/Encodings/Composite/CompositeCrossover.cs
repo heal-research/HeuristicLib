@@ -27,7 +27,7 @@ public interface IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>
 /// <remarks>
 /// <para>
 /// Each of the search space's <see cref="ICompositeSearchSpace{TCompositeCandidate}.Components"/> needs exactly one
-/// crossover, which is checked when the executor is built. Keep a component of the first parent with
+/// crossover, which validation checks. Keep a component of the first parent with
 /// <see cref="SelectFirstParentCrossover{TCandidate}"/> on it, and cross one component alone with its component
 /// crossover.
 /// </para>
@@ -49,26 +49,29 @@ public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpa
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    /// <exception cref="InvalidOperationException">
-    /// A component of the search space has no crossover or more than one, or a crossover crosses a component the search
-    /// space does not compose.
-    /// </exception>
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        ComponentExecution.RequireOneOperatorPerComponent<TCompositeCandidate>(context, [.. ComponentCrossovers.Select(componentCrossover => componentCrossover.Component)], ComponentCrossoversParameter, "crossover");
+    }
+
     protected override ICrossoverExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
-        ComponentExecution.ThrowIfComponentsAreNotCoveredOnce([.. ComponentCrossovers.Select(componentCrossover => componentCrossover.Component)], scope.SearchSpace.Components, "crossover");
-        ImmutableArray<ICrossoverExecutor<TCompositeCandidate>> componentCrossovers = [.. ComponentCrossovers.Select(componentCrossover => scope.Resolve(componentCrossover))];
+        ImmutableArray<(ICandidateComponent Component, ICrossoverExecutor<TCompositeCandidate> Crossover)> componentCrossovers =
+            [.. ComponentCrossovers.Select(componentCrossover => (componentCrossover.Component, scope.Resolve(componentCrossover)))];
         return new Executor(componentCrossovers);
     }
 
-    private sealed class Executor(ImmutableArray<ICrossoverExecutor<TCompositeCandidate>> componentCrossovers)
+    private sealed class Executor(ImmutableArray<(ICandidateComponent Component, ICrossoverExecutor<TCompositeCandidate> Crossover)> componentCrossovers)
         : CrossoverExecutor<TCompositeCandidate>
     {
         public override IReadOnlyList<TCompositeCandidate> Cross(IReadOnlyList<Parents<TCompositeCandidate>> parents, IRandomNumberGenerator random)
         {
             IReadOnlyList<TCompositeCandidate> children = [.. parents.Select(pair => pair.Parent1)];
-            foreach (var (componentCrossover, index) in componentCrossovers.Select((componentCrossover, index) => (componentCrossover, index)))
+            foreach (var (component, crossover, index) in componentCrossovers.Select((entry, index) => (entry.Component, entry.Crossover, index)))
             {
-                children = componentCrossover.Cross([.. children.Zip(parents, (child, pair) => Parents.From(child, pair.Parent2))], random.Fork(index));
+                children = crossover.Cross([.. children.Zip(parents, (child, pair) => Parents.From(child, pair.Parent2))], random.Fork(index));
+                ComponentExecution.ThrowIfCountDiffers(children.Count, parents.Count, component, "crossover");
             }
 
             return children;

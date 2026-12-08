@@ -51,7 +51,7 @@ public sealed class CompositeRepresentationSpecs
 
         var diagnostic = SearchConfigurationValidation.Validate(lengthChangingMutator, searchSpace).Diagnostics.ShouldHaveSingleItem();
 
-        diagnostic.Path.ShouldEndWith($".{nameof(lengthChangingMutator.Mutator)}");
+        diagnostic.Path.ShouldBe(nameof(lengthChangingMutator.Mutator));
         diagnostic.Message.ShouldContain($"{nameof(AppendBitMutator)} does not ensure Length(4), which {nameof(BoolVectorSearchSpace)} requires");
     }
 
@@ -110,7 +110,7 @@ public sealed class CompositeRepresentationSpecs
 
     private static EvaluatedCandidate<TCandidate> Best<TCandidate>(Population<TCandidate> population, ObjectiveDirections objective)
     {
-        return population.EvaluatedCandidates.MinBy(candidate => candidate.ObjectiveVector, objective.TotalOrderComparer)!;
+        return population.EvaluatedCandidates.MinBy(candidate => candidate.ObjectiveVector, objective.GetRequiredTotalOrder())!;
     }
 
     // Cities lie on a line. Carrying items earns their profit, and each carried unit of weight makes every step dearer.

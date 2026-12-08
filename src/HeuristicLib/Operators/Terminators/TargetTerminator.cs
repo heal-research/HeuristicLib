@@ -20,6 +20,12 @@ public sealed record TargetTerminator<TCandidate>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.RequireOneValuePerObjective(Target, TargetParameter);
+    }
+
     public TargetTerminator(ObjectiveVector target)
     {
         Target = target;

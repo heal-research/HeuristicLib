@@ -42,6 +42,13 @@ public record RoundedNormalMutator
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        if (context.SearchSpace is IntegerVectorSearchSpace searchSpace)
+            context.Require(Vector.AreBroadcastableTo(searchSpace.Length, Sigma), SigmaParameter, $"must hold one value or the {searchSpace.Length} values of a candidate, but holds {Sigma.Count}");
+    }
+
     public override IntegerVector MutateCandidate(IntegerVector parent, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
         Mutate(parent, random, searchSpace, Sigma, Positions);
 

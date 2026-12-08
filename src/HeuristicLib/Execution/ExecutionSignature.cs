@@ -75,6 +75,9 @@ public readonly record struct ExecutionSignature(Type SearchSpace, Type Problem,
     /// </summary>
     internal static string Name(Type type)
     {
+        if (type.IsArray)
+            return $"{Name(type.GetElementType()!)}[]";
+
         var tick = type.Name.IndexOf('`');
         if (tick < 0)
             return type.Name;

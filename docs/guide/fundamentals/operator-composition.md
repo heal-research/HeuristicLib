@@ -153,14 +153,16 @@ It remains an ordinary refiner returning a candidate, so it composes like any ot
 
 `Criterion` decides what counts as an improvement:
 
-| Criterion                              | Keeps the refined candidate when                                                                     |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `Default`                              | It is strictly better by the problem's total objective order, or dominates where no order is defined |
-| `StrictlyBetter`                       | It is strictly better by the total objective order                                                   |
-| `NotWorse`                             | It is not worse by the total objective order, so an equally good result is taken                     |
-| `Dominance`                            | It is at least as good on every objective and better on at least one                                 |
-| `MinimumImprovement(delta)`            | Every objective improved by at least `delta`                                                         |
-| `MinimumRelativeImprovement(fraction)` | Every objective improved by at least `abs(original) * fraction`                                      |
+| Criterion                              | Keeps the refined candidate when                                     |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| `Default`                              | It is strictly better, the same rule as `StrictlyBetter`             |
+| `StrictlyBetter`                       | It is strictly better                                                |
+| `NotWorse`                             | It is better or equally good                                         |
+| `Dominance`                            | It is at least as good on every objective and better on at least one |
+| `MinimumImprovement(delta)`            | Every objective improved by at least `delta`                         |
+| `MinimumRelativeImprovement(fraction)` | Every objective improved by at least `abs(original) * fraction`      |
+
+The first three follow the problem's total objective order. [Without one](/guide/fundamentals/objectives#without-a-total-order) they compare by dominance, so they reject a refinement that improves one objective and worsens another. `NotWorse` rejects it too, because a sequence of such trades can end in a candidate that the first one dominates. Write your own criterion to accept them.
 
 ```csharp
 parameterFitting.CheckedForImprovement(ImprovementChecking.MinimumImprovement(0.01))

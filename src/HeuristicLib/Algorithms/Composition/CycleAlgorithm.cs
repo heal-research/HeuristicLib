@@ -26,6 +26,12 @@ public record CycleAlgorithm<TCandidate, TSearchState>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(Algorithms.Count > 0, AlgorithmsParameter, "must not be empty");
+    }
+
     /// <summary>
     /// Gets the cycle limit, or <see langword="null"/> for unlimited cycling. The expected value is positive.
     /// </summary>
@@ -34,17 +40,12 @@ public record CycleAlgorithm<TCandidate, TSearchState>
 
     public CycleAlgorithm(IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> algorithms)
     {
-        if (algorithms.Count == 0)
-            throw new ArgumentException("At least one algorithm must be provided.", nameof(algorithms));
-
         Algorithms = algorithms.ToValueArray();
     }
 
     protected override IAlgorithmExecutor<TSearchState> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {
-        if (Algorithms.Count == 0)
-            throw new InvalidOperationException("A cycle needs at least one algorithm.");
         return new Executor<TSearchSpace, TProblem>(scope, Algorithms, MaximumCycles, scope.Problem);
     }
 

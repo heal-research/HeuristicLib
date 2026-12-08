@@ -123,8 +123,7 @@ internal interface IComponentCreationExecutor
 /// <remarks>
 /// <para>
 /// Each of the search space's <see cref="ICompositeSearchSpace{TCompositeCandidate}.Components"/> needs exactly one
-/// entry, which is checked when the executor is built. Validation checks each component's creator against the
-/// component's search space.
+/// entry. Validation checks this, and checks each component's creator against the component's search space.
 /// </para>
 /// <para>
 /// Each entry creates the whole batch from its own random stream, forked by the entry's position, so two components with
@@ -142,13 +141,14 @@ public sealed record CompositeCreator<TCompositeCandidate, TCompositeSearchSpace
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    /// <exception cref="InvalidOperationException">
-    /// A component of the search space has no entry or more than one, or an entry creates a component the search space
-    /// does not compose.
-    /// </exception>
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        ComponentExecution.RequireOneOperatorPerComponent<TCompositeCandidate>(context, [.. ComponentCreators.Select(entry => entry.CreatedComponent)], ComponentCreatorsParameter, "creator");
+    }
+
     protected override ICreationExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
-        ComponentExecution.ThrowIfComponentsAreNotCoveredOnce([.. ComponentCreators.Select(entry => entry.CreatedComponent)], scope.SearchSpace.Components, "creator");
         ImmutableArray<(ICandidateComponent Component, IComponentCreationExecutor Creator)> componentCreators =
             [.. ComponentCreators.Select(entry => (entry.CreatedComponent, entry.Resolve(scope)))];
         return new Executor(scope.SearchSpace, componentCreators);

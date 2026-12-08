@@ -22,11 +22,15 @@ internal sealed record RoundRobinMutator<TCandidate> : MultiOperator<Mutation, T
     {
     }
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(ChildOperators.Count > 0, ChildOperatorsParameter, "must not be empty");
+    }
+
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {
-        if (ChildOperators.Count == 0)
-            throw new InvalidOperationException("At least one mutator is required.");
         ImmutableArray<IMutationExecutor<TCandidate>> children =
             [.. ChildOperators.Select(child => scope.Resolve(child))];
         return new Executor(children);

@@ -91,13 +91,15 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
     public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, IOperator<Creation, MetaOptimizationGenotype>> CreatorParameter { get; } =
         new(nameof(Creator), static algorithm => algorithm.Creator, static (algorithm, value) => algorithm with { Creator = value })
         {
-            ChildExecution = static _ => ExecutionSignature.For<MetaOptimizationSearchSpace, MetaOptimizationProblem, ISearchState>()
+            ChildExecution = static _ => ExecutionSignature.For<MetaOptimizationSearchSpace, MetaOptimizationProblem, ISearchState>(),
+            ChildSearchSpace = static (algorithm, _) => TypedSearchSpace.Of(algorithm.MetaSpace)
         };
 
     public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, IOperator<Mutation, MetaOptimizationGenotype>> MutatorParameter { get; } =
         new(nameof(Mutator), static algorithm => algorithm.Mutator, static (algorithm, value) => algorithm with { Mutator = value })
         {
-            ChildExecution = static _ => ExecutionSignature.For<MetaOptimizationSearchSpace, MetaOptimizationProblem, ISearchState>()
+            ChildExecution = static _ => ExecutionSignature.For<MetaOptimizationSearchSpace, MetaOptimizationProblem, ISearchState>(),
+            ChildSearchSpace = static (algorithm, _) => TypedSearchSpace.Of(algorithm.MetaSpace)
         };
 
     public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, Func<MetaOptimizationGenotype, TAlgorithm?, TAlgorithm>> AlgBuilderParameter { get; } =
@@ -130,6 +132,13 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
     public new static IReadOnlyList<IParameter> Parameters { get; } = [StateMergerParameter, CreatorParameter, MutatorParameter, AlgBuilderParameter, EvaluatorSelectorParameter, NoRacersParameter, HallOfFameStrengthParameter, EarlyTerminationStrengthParameter, MinimumModelObservationCountParameter, ModelObservationIntervalParameter, ObjectiveValueSelectorParameter, BurnInEpochsParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    /// <summary>Requires the problem's total order, by which the racers' best objective vectors are compared.</summary>
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.RequireTotalOrder();
+    }
 
     /// <remarks>
     /// A bound algorithm: unlike the general-purpose ones it reads the problem itself, requiring a
@@ -250,7 +259,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         {
             var winner = -1;
             ObjectiveVector? winnerObjectiveVector = null;
-            var comparer = GetComparer(objective);
+            var comparer = objective.GetRequiredTotalOrder();
             for (var i = 0; i < entries.Count; i++)
             {
                 var objectiveVector = entries[i].CurrentBestObjectiveVector;
@@ -468,7 +477,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             if (objectiveVectors.Count == 0)
                 return;
 
-            var comparer = GetComparer(evaluation.Problem.Objective);
+            var comparer = evaluation.Problem.Objective.GetRequiredTotalOrder();
             var batchBest = objectiveVectors.MinBy(x => x, comparer)!;
             if (CurrentBestObjectiveVector is null || comparer.Compare(batchBest, CurrentBestObjectiveVector) < 0)
                 CurrentBestObjectiveVector = batchBest;
@@ -494,9 +503,4 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             } while (nextModelObservationAt <= EvaluatedCandidateCount);
         }
     }
-
-    private static IComparer<ObjectiveVector> GetComparer(ObjectiveDirections objective) =>
-        objective.TotalOrderComparer is NoTotalOrderComparer
-            ? new LexicographicComparer(objective.Directions)
-            : objective.TotalOrderComparer;
 }

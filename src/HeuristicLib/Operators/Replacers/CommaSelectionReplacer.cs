@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Replacers;
 using HEAL.HeuristicLib.Problems;
@@ -12,6 +13,12 @@ namespace HEAL.HeuristicLib.Operators;
 public sealed record CommaSelectionReplacer<TCandidate>
     : StatelessReplacer<TCandidate>
 {
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.RequireTotalOrder();
+    }
+
     public override IReadOnlyList<EvaluatedCandidate<TCandidate>> Replace(IReadOnlyList<EvaluatedCandidate<TCandidate>> previousPopulation, IReadOnlyList<EvaluatedCandidate<TCandidate>> offspringPopulation, ObjectiveDirections objective, int count, IRandomNumberGenerator random) =>
         CommaSelectionReplacer.Replace(offspringPopulation, objective, count);
 }
@@ -20,9 +27,11 @@ public static class CommaSelectionReplacer
 {
     public static CommaSelectionReplacer<TCandidate> For<TCandidate>(IProblem<TCandidate, ISearchSpace<TCandidate>> problem) => new();
 
-    public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Replace<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> offspringPopulation, ObjectiveDirections objective, int count) =>
-        offspringPopulation
-            .OrderBy(p => p.ObjectiveVector, objective.TotalOrderComparer)
+    public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Replace<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> offspringPopulation, ObjectiveDirections objective, int count)
+    {
+        return offspringPopulation
+            .OrderBy(p => p.ObjectiveVector, objective.GetRequiredTotalOrder())
             .Take(count)
             .ToArray();
+    }
 }

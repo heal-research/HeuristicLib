@@ -87,6 +87,8 @@ public partial class ResolutionScope
         using var building = node.Tree.Enter(configuration);
         var owner = Owner(configuration);
         var existing = Existing(owner, configuration, static executionNode => executionNode is TExecutionNode, problem: null);
+        if (existing is null)
+            SearchConfigurationValidation.RequireValid(configuration, problem: null, searchSpace: null);
         node.MarkResolved(configuration);
         try
         {
@@ -109,8 +111,8 @@ public partial class ResolutionScope
         where TExecutionNode : class, IExecutionNode => configuration is null ? null : Resolve(configuration);
 
     /// <remarks>
-    /// A rejection before anything is built, such as a signature mismatch, becomes a reason and leaves the scope usable. A
-    /// construction failure ends the scope tree and propagates.
+    /// A rejection before anything is built, such as a signature mismatch or an invalid setting, becomes a reason and
+    /// leaves the scope usable. A construction failure ends the scope tree and propagates.
     /// </remarks>
     public bool TryResolve<TExecutionNode>(IConfigurationNode<TExecutionNode> configuration,
         [NotNullWhen(true)] out TExecutionNode? executionNode, [NotNullWhen(false)] out string? reason)
@@ -162,6 +164,7 @@ public partial class ResolutionScope
         if (root.Nodes.TryGetValue(new(configuration, null), out var existing))
             return (TResult)existing;
         using var building = node.Tree.Building(configuration);
+        SearchConfigurationValidation.RequireValid(configuration, problem: null, searchSpace: null);
         // The resolver is the one place that constructs execution nodes.
 #pragma warning disable HLib0001
         var executionNode = configuration.CreateExecutionNode(new ResolutionScope(root));

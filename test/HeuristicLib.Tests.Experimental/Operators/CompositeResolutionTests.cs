@@ -47,15 +47,16 @@ public class CompositeResolutionTests
     public void CompositeCreator_AsksEachPartAboutTheSearchSpaceOfItsSide()
     {
         var searchSpace = new CompositeSpace(UnrestrictedSearchSpace<string>.Instance, UnrestrictedSearchSpace<string>.Instance);
+        var problem = new UnevaluatedProblem<Pair, CompositeSpace>(searchSpace);
         var execution = ExecutionSignature.For<CompositeSpace, IProblem<Pair, CompositeSpace>, ISearchState>();
         var valid = searchSpace.CombineCreators(new FallbackCreator(), new FallbackCreator());
         var invalid = searchSpace.CombineCreators(new FallbackCreator(), new CreatorForAnotherSpace());
 
         execution.Supports(valid).ShouldBeTrue();
-        SearchConfigurationValidation.Validate(valid, searchSpace, execution).IsValid.ShouldBeTrue();
+        SearchConfigurationValidation.Validate(valid, problem, execution).IsValid.ShouldBeTrue();
         execution.Supports(invalid).ShouldBeFalse();
-        var diagnostic = SearchConfigurationValidation.Validate(invalid, searchSpace, execution).Diagnostics.ShouldHaveSingleItem();
-        diagnostic.Path.ShouldEndWith(".ComponentCreators[1].Creator");
+        var diagnostic = SearchConfigurationValidation.Validate(invalid, problem, execution).Diagnostics.ShouldHaveSingleItem();
+        diagnostic.Path.ShouldBe("ComponentCreators[1].Creator");
         diagnostic.Message.ShouldContain(nameof(CreatorForAnotherSpace));
         diagnostic.Message.ShouldContain(nameof(UnrestrictedSearchSpace<>));
     }

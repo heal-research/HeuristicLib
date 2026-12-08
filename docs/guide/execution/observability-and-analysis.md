@@ -176,7 +176,7 @@ Select an objective comparer explicitly when the trace needs a total order:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-lexicographic{csharp}
 
-This makes dimension priority explicit and affects this trace's comparisons, including best-so-far accumulation. It does not change the problem or algorithm's objective. Analysis accepts the objective system's existing `IComparer<ObjectiveVector>` implementations. The `RequireTotalOrder` helper also serves callers outside analysis. A missing total order is reported when an observation is ranked, because the problem is known only then.
+This makes dimension priority explicit and affects this trace's comparisons, including best-so-far accumulation. It does not change the problem or algorithm's objective. Analysis accepts the objective system's existing `IComparer<ObjectiveVector>` implementations. Outside analysis, `ObjectiveDirections.GetRequiredTotalOrder()` returns the objective's own total order. A missing total order is reported when an observation is ranked, because the problem is known only then.
 
 To follow progress by dominance instead of imposing an order, measure the accumulated front. [Track progress toward the front](/examples/multi-objective#track-progress-toward-the-front) traces its hypervolume with the Experimental package.
 

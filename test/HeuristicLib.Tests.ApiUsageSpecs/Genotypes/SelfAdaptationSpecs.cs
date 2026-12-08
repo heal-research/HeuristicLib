@@ -102,7 +102,7 @@ public sealed class SelfAdaptationSpecs
 
         var diagnostic = algorithm.Validate(problem).Diagnostics.ShouldHaveSingleItem();
 
-        diagnostic.Path.ShouldContain($".{nameof(algorithm.Algorithm)}.");
+        diagnostic.Path.ShouldBe("Algorithm.Creator.ComponentCreators[1].Creator");
         diagnostic.Message.ShouldContain($"{nameof(ConstantVectorCreator)} does not ensure Bounds([1E-12]");
     }
 
@@ -139,7 +139,7 @@ public sealed class SelfAdaptationSpecs
 
     private static EvaluatedCandidate<TCandidate> Best<TCandidate>(Population<TCandidate> population, ObjectiveDirections objective)
     {
-        return population.EvaluatedCandidates.MinBy(candidate => candidate.ObjectiveVector, objective.TotalOrderComparer)!;
+        return population.EvaluatedCandidates.MinBy(candidate => candidate.ObjectiveVector, objective.GetRequiredTotalOrder())!;
     }
 
     // Displacement of a permutation from the identity plus the sphere function of a real vector, both minimized.

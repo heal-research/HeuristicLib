@@ -31,6 +31,13 @@ internal sealed record OptimumGapEvaluator<TCandidate> : WrappingOperator<Evalua
         && execution.Problem.IsAssignableTo(typeof(IHasKnownOptimum));
     }
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        // The known optimum is one number.
+        context.RequireSingleObjective();
+    }
+
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {
@@ -39,11 +46,6 @@ internal sealed record OptimumGapEvaluator<TCandidate> : WrappingOperator<Evalua
             throw ExecutionSignature.Mismatch(this,
                 ExecutionSignature.Describe(typeof(ISearchSpace<TCandidate>), typeof(IHasKnownOptimum)),
                 ExecutionSignature.Describe(typeof(TSearchSpace), typeof(TProblem), typeof(TSearchState)));
-
-        // The known optimum is one number, so the wrapper serves single-objective problems only.
-        if (scope.Problem.Objective.Directions.Length != 1)
-            throw new InvalidOperationException(
-                $"{nameof(OptimumGapEvaluator<TCandidate>)} subtracts one known optimum, so it needs a single-objective problem.");
 
         return new Executor(scope.Resolve(ChildOperator), problem);
     }
@@ -145,7 +147,7 @@ public sealed class AgnosticWrapperDocumentationSpecs
     }
 
     [Fact]
-    public async Task AProblemWithSeveralObjectivesIsRejectedWhenTheExecutorIsBuilt()
+    public void AProblemWithSeveralObjectivesIsRejectedBeforeTheRunStarts()
     {
         var algorithm = new GeneticAlgorithm<RealVector>
         {
@@ -158,9 +160,8 @@ public sealed class AgnosticWrapperDocumentationSpecs
         };
         var problem = new TwoObjectiveShiftedProblem();
 
-        // The problem implements the interface, so the run passes preflight; the objective count is a value, not a type.
-        var exception = await Should.ThrowAsync<InvalidOperationException>(() =>
-            algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), ct: TestContext.Current.CancellationToken));
+        // The problem implements the interface, so its type is accepted; the objective count is a value.
+        var exception = Should.Throw<InvalidOperationException>(() => algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42)));
 
         exception.Message.ShouldContain("single-objective");
     }

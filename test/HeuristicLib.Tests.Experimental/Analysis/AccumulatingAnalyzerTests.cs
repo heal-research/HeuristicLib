@@ -11,7 +11,7 @@ namespace HEAL.HeuristicLib.Tests.Analysis;
 public class AccumulatingAnalyzerTests
 {
     private static readonly ObjectiveDirections TwoMinimized =
-        new([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize], NoTotalOrderComparer.Instance);
+        new([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize], totalOrderComparer: null);
 
     [Fact]
     public void ParetoAnalyzerKeepsEvaluatorReferencesOnce()
@@ -117,7 +117,7 @@ public class AccumulatingAnalyzerTests
         var generations = algorithm.Iterations.Observing(observation =>
         {
             graph.SetAsNewGeneration(observation.State.Population.EvaluatedCandidates.OrderBy(candidate => candidate.ObjectiveVector,
-                observation.Problem.Objective.RequireTotalOrder()).Select(candidate => candidate.Candidate));
+                observation.Problem.Objective.GetRequiredTotalOrder()).Select(candidate => candidate.Candidate));
             var row = graph.AverageDescendantRanksOfPreviousGeneration();
             if (!row.IsEmpty)
                 expectedRanks.Add([.. row]);

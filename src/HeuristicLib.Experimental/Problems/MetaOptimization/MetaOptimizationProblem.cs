@@ -11,9 +11,19 @@ namespace HEAL.HeuristicLib.Problems.MetaOptimization;
 
 public static class MetaOptimizationProblem
 {
-    public static MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, TSearchState> AsMetaProblem<TCandidate, TSearchSpace, TProblem, TSearchState>(this TProblem problem,
-                                                                                      CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace> searchSpace,
-                                                                                      Func<CompositeCandidate<RealVector, IntegerVector>, IAlgorithm<TCandidate>> algBuilder) where TCandidate : class where TSearchSpace : class, ISearchSpace<TCandidate> where TProblem : class, IProblem<TCandidate, TSearchSpace> where TSearchState : PopulationState<TCandidate> => new MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, TSearchState>(problem, searchSpace, algBuilder);
+    extension<TCandidate, TSearchSpace, TProblem, TSearchState>(TProblem problem)
+        where TCandidate : class
+        where TSearchSpace : class, ISearchSpace<TCandidate>
+        where TProblem : class, IProblem<TCandidate, TSearchSpace>
+        where TSearchState : PopulationState<TCandidate>
+    {
+        public MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, TSearchState> AsMetaProblem(
+            CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace> searchSpace,
+            Func<CompositeCandidate<RealVector, IntegerVector>, IAlgorithm<TCandidate>> algBuilder)
+        {
+            return new MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, TSearchState>(problem, searchSpace, algBuilder);
+        }
+    }
 }
 
 public class MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, TSearchState> :
@@ -41,6 +51,6 @@ public class MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, TSearch
     public override ObjectiveVector Evaluate(CompositeCandidate<RealVector, IntegerVector> solution, IRandomNumberGenerator random)
     {
         var algorithm = ResolutionScope.Create().Resolve<TCandidate, TSearchSpace, TProblem, TSearchState>(algBuilder(solution), problem);
-        return algorithm.RunToCompletion(random).Population.EvaluatedCandidates.MinBy(x => x.ObjectiveVector, Objective.TotalOrderComparer)?.ObjectiveVector ?? Objective.Worst;
+        return algorithm.RunToCompletion(random).Population.EvaluatedCandidates.MinBy(x => x.ObjectiveVector, Objective.GetRequiredTotalOrder())?.ObjectiveVector ?? Objective.Worst;
     }
 }

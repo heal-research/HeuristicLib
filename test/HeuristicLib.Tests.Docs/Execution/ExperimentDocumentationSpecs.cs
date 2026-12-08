@@ -1,8 +1,18 @@
+#region experiment-tunable-imports
+using HEAL.HeuristicLib.Encodings.Composite;
+using HEAL.HeuristicLib.Encodings.IntegerVectors;
+using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Problems.MetaOptimization;
+using IntegerCreator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformDistributedCreator;
+using IntegerMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformMutator;
+using RealCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+#endregion experiment-tunable-imports
 using System.Text.Json.Nodes;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Experiments;
+using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Random;
@@ -27,7 +37,7 @@ public class ExperimentDocumentationSpecs
         double BestOf(PopulationState<RealVector> state)
         {
             var best = state.Population.EvaluatedCandidates
-                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.TotalOrderComparer)!;
+                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
             return best.ObjectiveVector[0];
         }
 
@@ -61,7 +71,7 @@ public class ExperimentDocumentationSpecs
         double BestOf(PopulationState<RealVector> state)
         {
             var best = state.Population.EvaluatedCandidates
-                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.TotalOrderComparer)!;
+                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
             return best.ObjectiveVector[0];
         }
 
@@ -149,10 +159,84 @@ public class ExperimentDocumentationSpecs
         tasks.ShouldAllBe(task => task.IsCompletedSuccessfully);
     }
 
+    [Fact]
+    public async Task ATunableSearchesTheSettingsOfAnAlgorithmOrAnOperator()
+    {
+        var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
+        var algorithm = CreateAlgorithm();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        double BestOf(PopulationState<RealVector> state)
+        {
+            var best = state.Population.EvaluatedCandidates
+                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
+            return best.ObjectiveVector[0];
+        }
+
+        #region experiment-tunable
+        var tunable = algorithm.AsTunable()
+            .VaryBy("MutationRate", ParameterRange.Between(0.0, 1.0))
+            .VaryBy("Mutator.MutationStrength", ParameterRange.LogBetween(0.01, 1.0))
+            .VaryBy("Elites", ParameterRange.Between(0, 5));
+
+        var tuningProblem = tunable.AsProblem(problem.Objective, (ga, random) => BestOf(ga.RunToCompletion(problem, random)));
+        #endregion experiment-tunable
+
+        #region experiment-tunable-run
+        var tuner = HillClimber.Create(
+            creator: tuningProblem.SearchSpace.CombineCreators(new RealCreator(), new IntegerCreator()),
+            mutator: tuningProblem.SearchSpace.CombineMutators(new PolynomialMutator(), new IntegerMutator()),
+            batchSize: 4);
+        tuner = tuner with { Evaluator = tuner.Evaluator.AsRepeated(5, ObjectiveVectorAggregation.Median) };
+
+        var tuningResult = await tuner.TerminatedAfterIterations(10)
+            .RunToCompletionAsync(tuningProblem, RandomNumberGenerator.Create(seed: 42), ct: cancellationToken);
+        var tuned = tunable.Decode(tuningResult.EvaluatedCandidate.Candidate);
+        #endregion experiment-tunable-run
+
+        #region experiment-tunable-check
+        async Task<double> MedianOf(GeneticAlgorithm<RealVector> ga)
+        {
+            var results = await ga.Repeat(20).RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 999), cancellationToken: cancellationToken);
+            var qualities = results.Select(result => BestOf(result.State)).Order().ToArray();
+            return (qualities[9] + qualities[10]) / 2;
+        }
+
+        var before = await MedianOf(algorithm);
+        var after = await MedianOf(tuned);
+        var strength = ((GaussianMutator)tuned.Mutator).MutationStrength;
+
+        Console.WriteLine($"mutation rate {tuned.MutationRate:F2}, strength {strength:F2}, elites {tuned.Elites}");
+        Console.WriteLine($"median before: {before:F4}");
+        Console.WriteLine($"median after:  {after:F4}");
+        #endregion experiment-tunable-check
+
+        // The page quotes this output.
+        Math.Round(tuned.MutationRate, 2).ShouldBe(0.51);
+        Math.Round(strength, 2).ShouldBe(0.46);
+        tuned.Elites.ShouldBe(5);
+        Math.Round(before, 4).ShouldBe(0.0018);
+        Math.Round(after, 4).ShouldBe(0.0);
+
+        #region experiment-tunable-operator
+        var tunableMutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15).AsTunable()
+            .VaryBy("MutationStrength", ParameterRange.LogBetween(0.01, 1.0))
+            .VaryBy("Positions", ParameterRange.Between(1, 4));
+
+        var mutatorProblem = tunableMutator.AsProblem(problem.Objective, (mutator, random) =>
+            BestOf((algorithm with { Mutator = mutator }).RunToCompletion(problem, random)));
+
+        var mutatorResult = await tuner.TerminatedAfterIterations(10)
+            .RunToCompletionAsync(mutatorProblem, RandomNumberGenerator.Create(seed: 42), ct: cancellationToken);
+        GaussianMutator tunedMutator = tunableMutator.Decode(mutatorResult.EvaluatedCandidate.Candidate);
+        #endregion experiment-tunable-operator
+
+        (await MedianOf(algorithm with { Mutator = tunedMutator })).ShouldBeLessThan(before);
+    }
+
     private static GeneticAlgorithm<RealVector> CreateAlgorithm()
     {
         return GeneticAlgorithm.Create(
-            new UniformDistributedCreator(),
+            new RealCreator(),
             new UniformArithmeticCrossover { Alpha = 0.7 },
             new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             populationSize: 100,

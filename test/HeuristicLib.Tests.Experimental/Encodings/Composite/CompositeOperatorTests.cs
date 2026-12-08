@@ -149,6 +149,38 @@ public class CompositeOperatorTests
         Should.Throw<InvalidOperationException>(() => Build(creator)).Message.ShouldContain(nameof(Order));
     }
 
+    // Validation lists everything wrong with the composite operators, so nothing needs to be built to find it.
+    [Fact]
+    public void Validation_ReportsComponentsThatDoNotHaveExactlyOneOperator()
+    {
+        var tourMutator = new Replacing<Permutation>([2, 1, 0]);
+        var mutator = CompositeMutator.Create(tourMutator.On(Tour), tourMutator.On(Tour), tourMutator.On(new Order()));
+
+        Messages(mutator).ShouldBe([
+            "ComponentMutators: must hold only one mutator per component, but holds several for Part1",
+            "ComponentMutators: must hold a mutator for every component of the search space, but holds none for Part2",
+            "ComponentMutators: must hold a mutator only for components the search space lists, but holds one for Order"
+        ]);
+        Messages(CompositeCrossover.Create(new TakeSecondParent<Permutation>().On(Tour))).ShouldHaveSingleItem().ShouldStartWith("ComponentCrossovers: must hold a crossover for every component");
+        Messages(CompositeCreator.Create(Tour.CreatedBy(new RandomPermutationCreator()))).ShouldHaveSingleItem().ShouldStartWith("ComponentCreators: must hold a creator for every component");
+
+        static IEnumerable<string> Messages(IConfigurationNode configuration)
+        {
+            return SearchConfigurationValidation.Validate(configuration, Space).Diagnostics.Select(diagnostic => diagnostic.ToString());
+        }
+    }
+
+    // Two operators for one component are wrong in every search space, so they are reported where none is known.
+    [Fact]
+    public void Validation_ReportsARepeatedComponentWithoutASearchSpace()
+    {
+        var tourMutator = new Replacing<Permutation>([2, 1, 0]);
+
+        var report = SearchConfigurationValidation.Validate(new OnAnotherProblem(CompositeMutator.Create(tourMutator.On(Tour), tourMutator.On(Tour))), Space);
+
+        report.Diagnostics.ShouldHaveSingleItem().ToString().ShouldBe("Child.ComponentMutators: must hold only one mutator per component, but holds several for Part1");
+    }
+
     // Two components of one type with equal operators draw from separate streams. With one shared stream, every operator
     // that forks its items by position would give both components the same values.
     [Fact]
@@ -203,6 +235,17 @@ public class CompositeOperatorTests
         Should.Throw<InvalidOperationException>(() => CrossFirstWithSecond(crossover)).Message.ShouldContain(Packing.Name);
     }
 
+    // Component operators are open to other implementations than the lifted ones, which check their own counts.
+    [Fact]
+    public void CompositeOperators_RejectAComponentOperatorThatReturnsAnotherNumberOfCandidates()
+    {
+        var mutator = CompositeMutator.Create(new Replacing<Permutation>([2, 1, 0]).On(Tour), new DroppingPackingMutator());
+        var crossover = CompositeCrossover.Create(new DroppingPackingCrossover(), new TakeSecondParent<Permutation>().On(Tour));
+
+        Should.Throw<InvalidOperationException>(() => MutateFirst(mutator)).Message.ShouldContain(Packing.Name);
+        Should.Throw<InvalidOperationException>(() => CrossFirstWithSecond(crossover)).Message.ShouldContain(Packing.Name);
+    }
+
     [Fact]
     public void CompositeCreator_RejectsACreatorThatReturnsAnotherNumberOfValues()
     {
@@ -238,6 +281,14 @@ public class CompositeOperatorTests
         public PermutationSearchSpace SearchSpace(ThiefSpace searchSpace) => searchSpace.SearchSpace1;
     }
 
+    private sealed record OnAnotherProblem(IOperator<Mutation, Thief> Child) : IConfigurationNode
+    {
+        public static Parameter<OnAnotherProblem, IOperator<Mutation, Thief>> ChildParameter { get; } =
+            new(nameof(Child), static owner => owner.Child, static (owner, value) => owner with { Child = value }) { ChildExecution = static execution => execution };
+
+        public IReadOnlyList<IParameter> GetParameters() => [ChildParameter];
+    }
+
     private sealed record Replacing<TCandidate>(TCandidate Replacement) : SingleCandidateMutator<TCandidate>
     {
         public override TCandidate MutateCandidate(TCandidate parent, IRandomNumberGenerator random) => Replacement;
@@ -265,6 +316,20 @@ public class CompositeOperatorTests
     private sealed record DroppingCrossover<TCandidate> : StatelessCrossover<TCandidate>
     {
         public override IReadOnlyList<TCandidate> Cross(IReadOnlyList<Parents<TCandidate>> parents, IRandomNumberGenerator random) => [];
+    }
+
+    private sealed record DroppingPackingMutator : StatelessMutator<Thief>, IComponentMutator<Thief, ThiefSpace>
+    {
+        public ICandidateComponent Component => Packing;
+
+        public override IReadOnlyList<Thief> Mutate(IReadOnlyList<Thief> parents, IRandomNumberGenerator random) => [];
+    }
+
+    private sealed record DroppingPackingCrossover : StatelessCrossover<Thief>, IComponentCrossover<Thief, ThiefSpace>
+    {
+        public ICandidateComponent Component => Packing;
+
+        public override IReadOnlyList<Thief> Cross(IReadOnlyList<Parents<Thief>> parents, IRandomNumberGenerator random) => [];
     }
 
     private sealed record DroppingCreator<TCandidate> : StatelessCreator<TCandidate>

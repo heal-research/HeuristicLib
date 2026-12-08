@@ -133,8 +133,8 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
         problem.SearchSpace.Contains(tour).ShouldBeTrue();
     }
 
-    // Validation checks the wrapped algorithm's operators against the genotype search space the decoder derives. Random keys
-    // lie in [0, 1], so a creator of keys in [-1, 1] is reported, and the run does not start.
+    // Validation checks the wrapped algorithm's settings and operators against the genotype search space the decoder
+    // derives. Random keys lie in [0, 1], so a creator of keys in [-1, 1] is reported, and the run does not start.
     [Fact]
     public void Validation_ChecksTheWrappedAlgorithmAgainstTheGenotypeSearchSpace()
     {
@@ -149,10 +149,9 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
 
         var report = algorithm.Validate(problem);
 
-        var diagnostic = report.Diagnostics.ShouldHaveSingleItem();
-        diagnostic.Path.ShouldContain($".{nameof(algorithm.Algorithm)}.");
-        diagnostic.Message.ShouldContain(nameof(UniformDistributedCreator));
-        diagnostic.Message.ShouldContain("Bounds([0], [1])");
+        report.Diagnostics.Select(diagnostic => diagnostic.Path).ShouldBe(["Algorithm.Creator.Minimum", "Algorithm.Creator"]);
+        report.Diagnostics[0].Message.ShouldContain("search space minimum");
+        report.Diagnostics[1].Message.ShouldContain($"{nameof(UniformDistributedCreator)} does not ensure Bounds([0], [1])");
         Should.Throw<InvalidOperationException>(() =>
         {
             algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1));
@@ -173,7 +172,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
 
     private static EvaluatedCandidate<TCandidate> Best<TCandidate>(Population<TCandidate> population, ObjectiveDirections objective)
     {
-        return population.EvaluatedCandidates.MinBy(candidate => candidate.ObjectiveVector, objective.TotalOrderComparer)!;
+        return population.EvaluatedCandidates.MinBy(candidate => candidate.ObjectiveVector, objective.GetRequiredTotalOrder())!;
     }
 
     // Counts how many permutations it evaluates; the cost is the displacement from the identity.

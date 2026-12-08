@@ -173,31 +173,25 @@ public static class ComponentExecution
     }
 
     /// <summary>
-    /// Throws unless the operators of a composite operator cover each of <paramref name="searchSpaceComponents"/> exactly
-    /// once and no other component, as a configuration check when the composite operator's executor is built.
+    /// Reports <paramref name="parameter"/> unless the operators of a composite operator cover each component of the
+    /// search space exactly once and no other component. While the search space is not known, it reports only a component
+    /// with several operators.
     /// </summary>
+    /// <param name="context">The validation of the composite operator.</param>
     /// <param name="components">The component of each operator of the composite operator.</param>
-    /// <param name="searchSpaceComponents">The components of the composite search space.</param>
+    /// <param name="parameter">The declared parameter that holds the operators.</param>
     /// <param name="operatorRole">The role of the operators, such as <c>mutator</c>, for the message.</param>
-    internal static void ThrowIfComponentsAreNotCoveredOnce(IReadOnlyList<ICandidateComponent> components, IReadOnlyList<ICandidateComponent> searchSpaceComponents, string operatorRole)
+    internal static void RequireOneOperatorPerComponent<TCompositeCandidate>(ValidationContext context, IReadOnlyList<ICandidateComponent> components, IParameter parameter, string operatorRole)
     {
-        var repeated = components.GroupBy(component => component).FirstOrDefault(group => group.Count() > 1);
-        if (repeated is not null)
-        {
-            throw new InvalidOperationException($"The component {repeated.Key.Name} has more than one {operatorRole}.");
-        }
+        var repeated = components.GroupBy(component => component).Where(group => group.Count() > 1).Select(group => group.Key).ToList();
+        context.Require(repeated.Count == 0, parameter, $"must hold only one {operatorRole} per component, but holds several for {Names(repeated)}");
+        if (context.SearchSpace is not ICompositeSearchSpace<TCompositeCandidate> searchSpace)
+            return;
 
-        var missing = searchSpaceComponents.Except(components).ToList();
-        if (missing.Count > 0)
-        {
-            throw new InvalidOperationException($"These components of the search space have no {operatorRole}: {Names(missing)}.");
-        }
-
-        var unknown = components.Except(searchSpaceComponents).ToList();
-        if (unknown.Count > 0)
-        {
-            throw new InvalidOperationException($"The search space does not compose these components, which have a {operatorRole}: {Names(unknown)}.");
-        }
+        var missing = searchSpace.Components.Except(components).ToList();
+        var unknown = components.Except(searchSpace.Components).ToList();
+        context.Require(missing.Count == 0, parameter, $"must hold a {operatorRole} for every component of the search space, but holds none for {Names(missing)}");
+        context.Require(unknown.Count == 0, parameter, $"must hold a {operatorRole} only for components the search space lists, but holds one for {Names(unknown)}");
     }
 
     /// <summary>

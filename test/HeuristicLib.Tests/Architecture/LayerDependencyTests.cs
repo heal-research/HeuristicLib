@@ -55,6 +55,7 @@ public sealed class LayerDependencyTests
             ("Inspection.DurationAccumulator", "Inspection/"),
             ("Execution.SearchConfigurationValidation", "Execution/"),
             ("Execution.ValidationReport", "Execution/"),
+            ("Execution.ValidationContext", "Execution/"),
             ("Execution.ValidationDiagnostic", "Execution/"),
             ("Execution.AlgorithmRun", "Execution/Runs/"),
             ("Execution.AlgorithmRun`4", "Execution/Runs/"),

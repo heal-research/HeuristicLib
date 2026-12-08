@@ -1,7 +1,6 @@
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Creators;
-using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.SearchSpaces;
 
@@ -48,9 +47,8 @@ public record UniformDistributedCreator : SingleCandidateCreator<RealVector, Bou
     /// lie inside the space's own bounds, which is reported when the configuration is validated.
     /// </summary>
     /// <remarks>
-    /// A one sided override cannot be compared without knowing the space, so it is not checked here. Building the
-    /// executor and creating a candidate reject effective bounds that are not finite, and an override outside the
-    /// space's bounds.
+    /// A one sided override cannot be compared without knowing the space, so it is not checked here. Validation and
+    /// creating a candidate reject effective bounds that are not finite, and an override outside the space's bounds.
     /// </remarks>
     public bool? Ensures(ICandidateInvariant<RealVector> invariant) => invariant switch
     {
@@ -60,16 +58,22 @@ public record UniformDistributedCreator : SingleCandidateCreator<RealVector, Bou
         _ => null
     };
 
-    protected override ICreationExecutor<RealVector> CreateExecutor<TRunSearchState>(
-        ResolutionScope<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, TRunSearchState> scope)
+    protected override void Validate(ValidationContext context)
     {
-        var violation = scope.SearchSpace.FindSamplingBoundsViolation(Minimum, Maximum);
-        if (violation is not null)
-        {
-            throw new InvalidOperationException($"{nameof(UniformDistributedCreator)} cannot sample the search space uniformly: {violation.Message}", violation);
-        }
+        base.Validate(context);
+        if (context.SearchSpace is not BoundedRealVectorSearchSpace searchSpace)
+            return;
 
-        return base.CreateExecutor(scope);
+        // Each override is reported on its own parameter, so one validation lists both.
+        var minimumViolation = Minimum is null ? null : searchSpace.FindSamplingBoundViolation(Minimum, "minimum");
+        var maximumViolation = Maximum is null ? null : searchSpace.FindSamplingBoundViolation(Maximum, "maximum");
+        if (minimumViolation is not null)
+            context.Require(false, MinimumParameter, minimumViolation);
+        if (maximumViolation is not null)
+            context.Require(false, MaximumParameter, maximumViolation);
+        // What remains concerns both bounds together, or a bound the search space supplies.
+        if (minimumViolation is null && maximumViolation is null && searchSpace.FindSamplingBoundsViolation(Minimum, Maximum) is ArgumentException violation)
+            context.Require(false, $"cannot sample the search space uniformly: {violation.Message}");
     }
 
     public override RealVector CreateCandidate(IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) =>

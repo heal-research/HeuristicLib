@@ -9,9 +9,17 @@ using HEAL.HeuristicLib.SearchSpaces;
 namespace HEAL.HeuristicLib.Algorithms;
 
 /// <remarks>
+/// <para>
 /// A neighbor replaces the current solution only when it is strictly better. The search stops when none of the examined
 /// neighbors is, so a neighbor of equal quality does not move it across a plateau. Each batch of neighbors draws from
 /// its own fork of the step's generator, keyed by the batch index.
+/// </para>
+/// <para>
+/// An objective without a total order, as an ordinary Pareto multi-objective problem has, is compared by dominance. The
+/// search then moves only to neighbors that dominate the current solution, and the best neighbor is one that no other
+/// examined neighbor dominates. It never trades one objective for another, so it often stops early and returns one
+/// solution rather than a front.
+/// </para>
 /// </remarks>
 public record HillClimber<TCandidate>
     : IterativeAlgorithm<HillClimber<TCandidate>, TCandidate, SingleSolutionState<TCandidate>>
@@ -154,16 +162,14 @@ public record HillClimber<TCandidate>
                 }
 
                 var objectiveVectors = evaluator.Evaluate(candidates, batchRandom);
-                var bestIndex = BestSelector.Select(objectiveVectors, problem.Objective, count: 1)[0];
-
-                var incumbent = improvement ?? current;
-                if (problem.Objective.TotalOrderComparer.Compare(objectiveVectors[bestIndex], incumbent.ObjectiveVector) >= 0)
+                for (var index = 0; index < objectiveVectors.Count; index++)
                 {
-                    continue;
+                    var incumbent = improvement ?? current;
+                    if (objectiveVectors[index].IsBetterThan(incumbent.ObjectiveVector, problem.Objective))
+                        improvement = candidates[index].ToEvaluated(objectiveVectors[index]);
                 }
 
-                improvement = candidates[bestIndex].ToEvaluated(objectiveVectors[bestIndex]);
-                if (direction == LocalSearchDirection.FirstImprovement)
+                if (improvement is not null && direction == LocalSearchDirection.FirstImprovement)
                 {
                     return true;
                 }

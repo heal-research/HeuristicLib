@@ -93,51 +93,49 @@ public static class ResolutionScopeExtensions
             where TSearchState : class, ISearchState => new(scope, problem);
     }
 
-    /// <summary>Resolves an operator for its operation and this scope's types, returning its executor untyped.</summary>
-    /// <remarks>
-    /// An operation's resolution extensions cast the result to its executor interface. This is a classic extension
-    /// method so that the operation stays the first type argument.
-    /// </remarks>
-    public static IExecutor ResolveOperator<TOperation, TCandidate, TSearchSpace, TProblem>(
-        this ResolutionScope<TCandidate, TSearchSpace, TProblem> scope, IOperator<TOperation, TCandidate> source)
-        where TOperation : IOperation<TOperation>
-        where TSearchSpace : class, ISearchSpace<TCandidate>
-        where TProblem : class, IProblem<TCandidate, TSearchSpace> =>
-        scope.ResolveOperatorForProblem(source);
-
-    /// <inheritdoc cref="ResolveOperator{TOperation, TCandidate, TSearchSpace, TProblem}"/>
-    public static IExecutor ResolveOperator<TOperation, TCandidate, TSearchSpace, TProblem, TSearchState>(
-        this ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope, IOperator<TOperation, TCandidate> source)
+    // These blocks declare every type parameter, so that the operation stays the first type argument.
+    extension<TOperation, TCandidate, TSearchSpace, TProblem>(ResolutionScope<TCandidate, TSearchSpace, TProblem> scope)
         where TOperation : IOperation<TOperation>
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : class, IProblem<TCandidate, TSearchSpace>
-        where TSearchState : class, ISearchState =>
-        scope.ResolveOperator<TOperation, TCandidate, TSearchSpace, TProblem, TSearchState>(source, scope.Problem);
+    {
+        /// <summary>Resolves an operator for its operation and this scope's types, returning its executor untyped.</summary>
+        /// <remarks>An operation's resolution extensions cast the result to its executor interface.</remarks>
+        public IExecutor ResolveOperator(IOperator<TOperation, TCandidate> source) => scope.ResolveOperatorForProblem(source);
 
-    /// <summary>Resolves an operator for its operation and this scope's types, reporting a rejection as a reason instead of throwing.</summary>
-    /// <remarks>
-    /// A rejection before anything is built, such as a signature mismatch, becomes a reason and leaves the scope usable.
-    /// A construction failure ends the scope tree and propagates. The executor variable's type, the operation's executor
-    /// interface, selects the type the result is returned as, so an operation's <c>TryResolve</c> extension passes its
-    /// own variables and names no type argument.
-    /// </remarks>
-    public static bool TryResolveOperator<TOperation, TCandidate, TSearchSpace, TProblem, TExecutor>(
-        this ResolutionScope<TCandidate, TSearchSpace, TProblem> scope, IOperator<TOperation, TCandidate> source,
-        [NotNullWhen(true)] out TExecutor? executor, [NotNullWhen(false)] out string? reason)
-        where TOperation : IOperation<TOperation>
-        where TSearchSpace : class, ISearchSpace<TCandidate>
-        where TProblem : class, IProblem<TCandidate, TSearchSpace>
-        where TExecutor : class, IExecutor =>
-        scope.TryResolveOperatorForProblem(source, out executor, out reason);
+        /// <summary>Resolves an operator for its operation and this scope's types, reporting a rejection as a reason instead of throwing.</summary>
+        /// <remarks>
+        /// A rejection before anything is built, such as a signature mismatch, becomes a reason and leaves the scope usable.
+        /// A construction failure ends the scope tree and propagates. The executor variable's type, the operation's executor
+        /// interface, selects the type the result is returned as, so an operation's <c>TryResolve</c> extension passes its
+        /// own variables and names no type argument.
+        /// </remarks>
+        public bool TryResolveOperator<TExecutor>(IOperator<TOperation, TCandidate> source,
+            [NotNullWhen(true)] out TExecutor? executor, [NotNullWhen(false)] out string? reason)
+            where TExecutor : class, IExecutor
+        {
+            return scope.TryResolveOperatorForProblem(source, out executor, out reason);
+        }
+    }
 
-    /// <inheritdoc cref="TryResolveOperator{TOperation, TCandidate, TSearchSpace, TProblem, TExecutor}"/>
-    public static bool TryResolveOperator<TOperation, TCandidate, TSearchSpace, TProblem, TSearchState, TExecutor>(
-        this ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope, IOperator<TOperation, TCandidate> source,
-        [NotNullWhen(true)] out TExecutor? executor, [NotNullWhen(false)] out string? reason)
+    extension<TOperation, TCandidate, TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
         where TOperation : IOperation<TOperation>
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : class, IProblem<TCandidate, TSearchSpace>
         where TSearchState : class, ISearchState
-        where TExecutor : class, IExecutor =>
-        scope.TryResolveOperator<TOperation, TCandidate, TSearchSpace, TProblem, TSearchState, TExecutor>(source, scope.Problem, out executor, out reason);
+    {
+        /// <inheritdoc cref="ResolveOperator{TOperation, TCandidate, TSearchSpace, TProblem}"/>
+        public IExecutor ResolveOperator(IOperator<TOperation, TCandidate> source)
+        {
+            return scope.ResolveOperator<TOperation, TCandidate, TSearchSpace, TProblem, TSearchState>(source, scope.Problem);
+        }
+
+        /// <inheritdoc cref="TryResolveOperator{TOperation, TCandidate, TSearchSpace, TProblem, TExecutor}"/>
+        public bool TryResolveOperator<TExecutor>(IOperator<TOperation, TCandidate> source,
+            [NotNullWhen(true)] out TExecutor? executor, [NotNullWhen(false)] out string? reason)
+            where TExecutor : class, IExecutor
+        {
+            return scope.TryResolveOperator<TOperation, TCandidate, TSearchSpace, TProblem, TSearchState, TExecutor>(source, scope.Problem, out executor, out reason);
+        }
+    }
 }

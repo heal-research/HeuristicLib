@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Encodings.Vectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Random;
@@ -16,6 +17,15 @@ public record NormalDistributedCreator(RealVector Means, RealVector Sigmas)
     public new static IReadOnlyList<IParameter> Parameters { get; } = [MeansParameter, SigmasParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        if (context.SearchSpace is not BoundedRealVectorSearchSpace searchSpace)
+            return;
+        context.Require(Vector.AreBroadcastableTo(searchSpace.Length, Means), MeansParameter, $"must hold one value or the {searchSpace.Length} values of a candidate, but holds {Means.Count}");
+        context.Require(Vector.AreBroadcastableTo(searchSpace.Length, Sigmas), SigmasParameter, $"must hold one value or the {searchSpace.Length} values of a candidate, but holds {Sigmas.Count}");
+    }
 
     public override RealVector CreateCandidate(IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) =>
         Create(random, searchSpace, Means, Sigmas);

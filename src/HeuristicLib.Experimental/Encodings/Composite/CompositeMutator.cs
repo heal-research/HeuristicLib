@@ -27,7 +27,7 @@ public interface IComponentMutator<TCompositeCandidate, TCompositeSearchSpace> :
 /// <remarks>
 /// <para>
 /// Each of the search space's <see cref="ICompositeSearchSpace{TCompositeCandidate}.Components"/> needs exactly one
-/// mutator, which is checked when the executor is built. Leave a component unchanged with
+/// mutator, which validation checks. Leave a component unchanged with
 /// <see cref="NoChangeMutator{TCandidate}"/> on it, and mutate one component alone with its component mutator.
 /// </para>
 /// <para>
@@ -49,26 +49,29 @@ public sealed record CompositeMutator<TCompositeCandidate, TCompositeSearchSpace
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    /// <exception cref="InvalidOperationException">
-    /// A component of the search space has no mutator or more than one, or a mutator mutates a component the search space
-    /// does not compose.
-    /// </exception>
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        ComponentExecution.RequireOneOperatorPerComponent<TCompositeCandidate>(context, [.. ComponentMutators.Select(componentMutator => componentMutator.Component)], ComponentMutatorsParameter, "mutator");
+    }
+
     protected override IMutationExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, IProblem<TCompositeCandidate, TCompositeSearchSpace>, TSearchState> scope)
     {
-        ComponentExecution.ThrowIfComponentsAreNotCoveredOnce([.. ComponentMutators.Select(componentMutator => componentMutator.Component)], scope.SearchSpace.Components, "mutator");
-        ImmutableArray<IMutationExecutor<TCompositeCandidate>> componentMutators = [.. ComponentMutators.Select(componentMutator => scope.Resolve(componentMutator))];
+        ImmutableArray<(ICandidateComponent Component, IMutationExecutor<TCompositeCandidate> Mutator)> componentMutators =
+            [.. ComponentMutators.Select(componentMutator => (componentMutator.Component, scope.Resolve(componentMutator)))];
         return new Executor(componentMutators);
     }
 
-    private sealed class Executor(ImmutableArray<IMutationExecutor<TCompositeCandidate>> componentMutators)
+    private sealed class Executor(ImmutableArray<(ICandidateComponent Component, IMutationExecutor<TCompositeCandidate> Mutator)> componentMutators)
         : MutationExecutor<TCompositeCandidate>
     {
         public override IReadOnlyList<TCompositeCandidate> Mutate(IReadOnlyList<TCompositeCandidate> parents, IRandomNumberGenerator random)
         {
             var mutated = parents;
-            foreach (var (componentMutator, index) in componentMutators.Select((componentMutator, index) => (componentMutator, index)))
+            foreach (var (component, mutator, index) in componentMutators.Select((entry, index) => (entry.Component, entry.Mutator, index)))
             {
-                mutated = componentMutator.Mutate(mutated, random.Fork(index));
+                mutated = mutator.Mutate(mutated, random.Fork(index));
+                ComponentExecution.ThrowIfCountDiffers(mutated.Count, parents.Count, component, "mutator");
             }
 
             return mutated;

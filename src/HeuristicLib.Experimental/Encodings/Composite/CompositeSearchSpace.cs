@@ -5,19 +5,19 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 
 public static class CompositeSearchSpace
 {
-    public static CompositeSearchSpace<T1, TS1, T2, TS2> CombinedWith<T1, TS1, T2, TS2>(this TS1 enc1, TS2 enc2)
+    extension<T1, TS1, T2, TS2>(TS1 searchSpace1)
         where TS1 : class, ISearchSpace<T1>
         where TS2 : class, ISearchSpace<T2>
     {
-        return new(enc1, enc2);
+        public CompositeSearchSpace<T1, TS1, T2, TS2> CombinedWith(TS2 searchSpace2) => new(searchSpace1, searchSpace2);
     }
 
-    public static CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3> CombinedWith<T1, TS1, T2, TS2, T3, TS3>(this TS1 enc1, TS2 enc2, TS3 enc3)
+    extension<T1, TS1, T2, TS2, T3, TS3>(TS1 searchSpace1)
         where TS1 : class, ISearchSpace<T1>
         where TS2 : class, ISearchSpace<T2>
         where TS3 : class, ISearchSpace<T3>
     {
-        return new(enc1, enc2, enc3);
+        public CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3> CombinedWith(TS2 searchSpace2, TS3 searchSpace3) => new(searchSpace1, searchSpace2, searchSpace3);
     }
 }
 

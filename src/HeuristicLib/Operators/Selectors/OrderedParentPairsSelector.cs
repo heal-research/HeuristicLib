@@ -41,7 +41,7 @@ public record OrderedParentPairsSelector<TCandidate> : WrappingOperator<Selectio
             {
                 var first = selected[i];
                 var second = selected[i + 1];
-                if (ParentsExtensions.IsBetter(second.ObjectiveVector, first.ObjectiveVector, objective))
+                if (second.ObjectiveVector.IsBetterThan(first.ObjectiveVector, objective))
                 {
                     ordered ??= selected.ToArray();
                     ordered[i] = second;

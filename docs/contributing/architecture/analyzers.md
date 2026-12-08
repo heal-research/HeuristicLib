@@ -54,7 +54,7 @@ An analyzer over several observation types derives from `Analyzer<TResult>` and 
 
 ## Objective comparison and publication
 
-Ranking uses the observed problem's objective unless the trace was given an `IComparer<ObjectiveVector>`. Comparers and `RequireTotalOrder` belong to the objective system. No implicit lexicographic fallback is supplied.
+Ranking uses the observed problem's objective unless the trace was given an `IComparer<ObjectiveVector>`. Comparers and `GetRequiredTotalOrder` belong to the objective system. No implicit lexicographic fallback is supplied.
 
 An observation carries the problem because each observed executor is bound to it during construction. It does not carry the objective or a comparer: what the run optimizes is not part of what happened at the boundary, and a trace handed an objective when it is composed could rank by one the run does not use.
 

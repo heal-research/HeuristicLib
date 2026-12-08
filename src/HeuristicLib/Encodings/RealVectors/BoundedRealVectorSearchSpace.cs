@@ -114,26 +114,34 @@ public record BoundedRealVectorSearchSpace : SearchSpace<RealVector>
         return null;
     }
 
-    // The rule for sampling within this space: the effective bounds are valid finite bounds and any override lies inside
-    // this space's bounds. A bound left null is taken from this space and needs no containment check. Returns the first
-    // violation found, unthrown, or null.
+    // The rule for sampling within this space: any override is a finite bound inside this space's bounds, and the
+    // effective bounds are valid finite bounds. A bound left null is taken from this space and needs no containment
+    // check. Returns the first violation found, unthrown, or null: the minimum override's, the maximum override's, then
+    // the effective bounds'.
     internal ArgumentException? FindSamplingBoundsViolation(RealVector? minimum, RealVector? maximum)
     {
-        var violation = FindBoundsViolation(Length, minimum ?? Minimum, maximum ?? Maximum, requireFinite: true);
-        if (violation is not null)
-            return violation;
+        if (minimum is not null && FindSamplingBoundViolation(minimum, nameof(minimum)) is string minimumViolation)
+            return new ArgumentException(minimumViolation, nameof(minimum));
+        if (maximum is not null && FindSamplingBoundViolation(maximum, nameof(maximum)) is string maximumViolation)
+            return new ArgumentException(maximumViolation, nameof(maximum));
+        return FindBoundsViolation(Length, minimum ?? Minimum, maximum ?? Maximum, requireFinite: true);
+    }
 
-        // With minimum <= maximum, these two checks place both bounds inside the search space.
-        for (var i = 0; minimum is not null && i < Length; i++)
+    // The part of the sampling rule one override meets on its own, so that each override can be reported by itself.
+    // Returns the message of the first violation found, or null.
+    internal string? FindSamplingBoundViolation(RealVector bound, string name)
+    {
+        if (!Vector.AreBroadcastableTo(Length, bound))
+            return $"The {name} must have length 1 or match the length.";
+        if (!bound.All(double.IsFinite))
+            return $"The {name} must be finite.";
+        for (var i = 0; i < Length; i++)
         {
-            if (minimum[minimum.Count == 1 ? 0 : i] < GetMinimum(i))
-                return new ArgumentException("The minimum must not be below the search space minimum.", nameof(minimum));
-        }
-
-        for (var i = 0; maximum is not null && i < Length; i++)
-        {
-            if (maximum[maximum.Count == 1 ? 0 : i] > GetMaximum(i))
-                return new ArgumentException("The maximum must not exceed the search space maximum.", nameof(maximum));
+            var value = bound[bound.Count == 1 ? 0 : i];
+            if (value < GetMinimum(i))
+                return $"The {name} must not be below the search space minimum.";
+            if (value > GetMaximum(i))
+                return $"The {name} must not exceed the search space maximum.";
         }
 
         return null;

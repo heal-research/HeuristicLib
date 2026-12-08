@@ -35,7 +35,7 @@ A component can be read and replaced, and it has its own search space inside the
 - a second write replaces the first, and
 - its values are exactly the members of its search space.
 
-Components chain, such as the speed of the engine part of a candidate.
+A component can itself be composite. The engine of a car candidate is one component and has components of its own, such as its power. An operator can work on the whole engine or on its power alone.
 
 A component need not be one property. A **virtual component** reads and writes values in several places. An example is the real-valued part of a candidate together with the step sizes that mutate it.
 

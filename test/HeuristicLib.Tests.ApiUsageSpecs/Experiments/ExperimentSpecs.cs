@@ -62,8 +62,8 @@ public class ExperimentSpecs
         {
             TestFunctionProblem problem = trial.Problem;
             Console.WriteLine($"Dimension {problem.TestFunction.Dimension}, parameter candidate {trial.ParameterCandidateIndex}, repetition {trial.Repetition}");
-            foreach (var (parameter, value) in trial.Settings)
-                Console.WriteLine($"{parameter.Name} = {value}");
+            foreach (var (path, _, value) in trial.Settings)
+                Console.WriteLine($"{path} = {value}");
             trial.Run.Result(best).Count.ShouldBeGreaterThan(0);
         }
 

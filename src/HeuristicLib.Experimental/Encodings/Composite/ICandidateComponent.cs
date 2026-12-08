@@ -43,33 +43,34 @@ public interface ICandidateComponent<TCompositeCandidate, in TCompositeSearchSpa
 
 public static class CandidateComponent
 {
-    /// <summary>Reaches <paramref name="inner"/> through <paramref name="outer"/>, for a composite nested in a composite.</summary>
-    public static NestedComponent<TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace, TComponent, TComponentSearchSpace> Then<TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace, TComponent, TComponentSearchSpace>(
-        this ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace> outer,
-        ICandidateComponent<TMiddle, TMiddleSearchSpace, TComponent, TComponentSearchSpace> inner)
+    extension<TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace> outer)
         where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
         where TMiddleSearchSpace : class, ISearchSpace<TMiddle>
-        where TComponentSearchSpace : class, ISearchSpace<TComponent>
     {
-        return new(outer, inner);
+        /// <summary>Reaches <paramref name="inner"/> through this component, for a composite nested in a composite.</summary>
+        public NestedComponent<TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace, TComponent, TComponentSearchSpace> Then<TComponent, TComponentSearchSpace>(
+            ICandidateComponent<TMiddle, TMiddleSearchSpace, TComponent, TComponentSearchSpace> inner)
+            where TComponentSearchSpace : class, ISearchSpace<TComponent>
+        {
+            return new(outer, inner);
+        }
     }
 
-    /// <summary>Lifts the invariants of the component's search space to invariants of the composite candidate.</summary>
-    public static IEnumerable<ICandidateInvariant<TCompositeCandidate>> Invariants<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
-        this ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component, TCompositeSearchSpace searchSpace)
+    extension<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component)
         where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
         where TComponentSearchSpace : class, ISearchSpace<TComponent>
     {
-        return component.SearchSpace(searchSpace).Invariants.Select(invariant => (ICandidateInvariant<TCompositeCandidate>)new ComponentInvariant<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(component, invariant));
-    }
+        /// <summary>Lifts the invariants of the component's search space to invariants of the composite candidate.</summary>
+        public IEnumerable<ICandidateInvariant<TCompositeCandidate>> Invariants(TCompositeSearchSpace searchSpace)
+        {
+            return component.SearchSpace(searchSpace).Invariants.Select(invariant => (ICandidateInvariant<TCompositeCandidate>)new ComponentInvariant<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(component, invariant));
+        }
 
-    /// <summary>Determines whether the component's search space contains the component of <paramref name="composite"/>.</summary>
-    public static bool Contains<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
-        this ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component, TCompositeSearchSpace searchSpace, TCompositeCandidate composite)
-        where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
-        where TComponentSearchSpace : class, ISearchSpace<TComponent>
-    {
-        return component.SearchSpace(searchSpace).Contains(component.Get(composite));
+        /// <summary>Determines whether the component's search space contains the component of <paramref name="composite"/>.</summary>
+        public bool Contains(TCompositeSearchSpace searchSpace, TCompositeCandidate composite)
+        {
+            return component.SearchSpace(searchSpace).Contains(component.Get(composite));
+        }
     }
 }
 

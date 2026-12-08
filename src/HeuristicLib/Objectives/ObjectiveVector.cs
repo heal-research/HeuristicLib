@@ -108,6 +108,21 @@ public sealed class ObjectiveVector : IReadOnlyList<double>, IEquatable<Objectiv
     public bool IsIncomparableTo(ObjectiveVector other, ObjectiveDirections objective) =>
         CompareTo(other, objective) == DominanceRelation.Incomparable;
 
+    /// <summary>
+    /// Determines whether this vector is strictly better than <paramref name="other"/> by the total order of
+    /// <paramref name="objective"/>, or whether it dominates <paramref name="other"/> when there is no total order.
+    /// </summary>
+    /// <remarks>
+    /// Without a total order, two vectors that do not dominate each other are neither better nor worse. That does not make
+    /// them interchangeable: a third vector can be better than one of them and not better than the other.
+    /// </remarks>
+    public bool IsBetterThan(ObjectiveVector other, ObjectiveDirections objective)
+    {
+        return objective.HasTotalOrder
+            ? objective.TotalOrderComparer.Compare(this, other) < 0
+            : Dominates(other, objective);
+    }
+
     public override string ToString() =>
         $"[{string.Join(", ", values.Select(v => v.ToString(CultureInfo.InvariantCulture)))}]";
 

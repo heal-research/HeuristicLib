@@ -1,10 +1,10 @@
 # Validation and invariants
 
 ::: info What this answers
-Whether an operator can actually be used in a run, and how that is decided before the run starts rather than
-discovered from a crash or from bad results afterwards. Two independent questions are asked: whether an operator was
-_written for_ this run's types at all, and whether what it _guarantees about its output_ keeps candidates inside the
-search space.
+Whether a configuration can actually be used in a run, and how that is decided before the run starts rather than
+discovered from a crash or from bad results afterwards. Three independent questions are asked: whether an operator was
+_written for_ this run's types at all, whether what it _guarantees about its output_ keeps candidates inside the
+search space, and whether its _settings_ let it run.
 :::
 
 ## Check whether an operator fits your search space
@@ -87,17 +87,27 @@ first checked for type compatibility when the run resolves it.
 
 Validation follows the children a composition declares, so nested operators are checked with the rest of the graph. [A composition answers for what it resolves](/extend/declaring-invariants#a-composition-answers-for-what-it-resolves) states how a composition declares a child resolved under other types.
 
+## Settings a configuration cannot run with {#settings}
+
+An algorithm or operator also checks its own settings. Validation reports a value with which the configuration would fail or produce nothing, such as a population size of zero. An unusual value that still runs is accepted, as [Setting values outside the intended range](/guide/fundamentals/configurations#setting-values-outside-the-intended-range) describes. Some settings depend on the run:
+
+- **The search space.** A `FullTreeCreator` depth must fit the search space's depth and length limits, and a `NormalDistributedCreator` needs one mean per dimension or a single mean for all.
+- **The objective.** Elitism, `EvolutionStrategy`, the rank selectors and others rank objective vectors. A multi-objective problem without a total order, such as one created with `MultiObjective.Minimize(2)`, cannot use them. Choose a total order such as `MultiObjective.WeightedSum`, or operators that work with dominance, such as those of `NSGA2`.
+
+[Check your own settings](/extend/writing-operators#check-your-own-settings) shows how a component of your own takes part.
+
 ## When validation happens
 
-**Creating a run validates by default.** The whole configuration graph is checked before the run exists — both questions, everywhere they apply:
+**Creating a run validates by default.** The whole configuration graph is checked before the run exists — all three questions, everywhere they apply:
 
 ```csharp
 var run = algorithm.CreateRun(problem, random);
-// InvalidOperationException: The configuration cannot be used over this search space:
-//   - GeneticAlgorithm`1.Mutator: BitFlipMutator was not written for an execution over
+// InvalidOperationException: The configuration cannot run:
+//   - Mutator: BitFlipMutator was not written for an execution over
 //     FixedCardinalityBoolVectorSearchSpace with FuncProblem<BoolVector, ...> producing
 //     PopulationState<BoolVector>.
-//   - GeneticAlgorithm`1.Mutator: BitFlipMutator does not ensure Cardinality(2), which
+//   - PopulationSize: must be positive, but is 0
+//   - Mutator: BitFlipMutator does not ensure Cardinality(2), which
 //     FixedCardinalityBoolVectorSearchSpace requires of its members, so its output may leave
 //     the search space.
 ```
@@ -121,16 +131,16 @@ foreach (var diagnostic in report.Diagnostics)
 }
 ```
 
-`algorithm.ValidateAndThrow(problem)` is the same check as a guard clause. `SearchConfigurationValidation.Validate(configuration, searchSpace)` checks any configuration — a single operator, a composition — against a space directly, without a problem.
+`algorithm.ValidateAndThrow(problem)` is the same check as a guard clause. `SearchConfigurationValidation.Validate(configuration, searchSpace)` checks any configuration — a single operator, a composition — against a space directly, without a problem. It skips the checks that need the objective or the run's types.
 
-`SearchConfigurationValidation`, `ValidationReport` and `ValidationDiagnostic` are in the `HEAL.HeuristicLib.Execution` namespace. The report exposes its diagnostics as a `ValueArray<ValidationDiagnostic>`.
+`SearchConfigurationValidation`, `ValidationContext`, `ObjectiveValidationExtensions`, `WeightedChoiceValidationExtensions`, `ValidationReport` and `ValidationDiagnostic` are in the `HEAL.HeuristicLib.Execution` namespace. The report exposes its diagnostics as a `ValueArray<ValidationDiagnostic>`.
 
 Every form reports **every** failure it finds rather than stopping at the first, so one pass tells you everything to fix.
 
-::: warning Resolution does not validate
-The check happens when a run is created. Resolving an executor directly through `ResolutionScope.Resolve` skips it,
-just as `validate: false` does, and keeps only the type check of resolution. Call `ValidateAndThrow` first when you
-want the same checks as `CreateRun`.
+::: warning Resolution does not check invariants
+Invariants are checked only when a run is created. Resolving an executor directly through `ResolutionScope.Resolve`
+skips that check, just as `validate: false` does. Resolution still checks the types, and it checks the settings of each
+configuration right before it builds it. Call `ValidateAndThrow` first when you want the same checks as `CreateRun`.
 :::
 
 ## Validation scope {#what-the-walk-covers}
@@ -139,13 +149,15 @@ Validation walks the configuration graph over declared parameters, following eac
 
 Because it reads what each configuration declares rather than building anything, it reaches operators a run would only construct much later. A cycling algorithm resolves each stage lazily, once per cycle and during the run. An operator at fault inside one of those stages is still reported before the run starts.
 
-Diagnostics carry the path that leads to the operator:
+A composition can run a child on another problem, which it only creates during the run. The parameter holding such a child states the child's types with `ChildExecution` and, where the composition can derive it, the child's search space with `ChildSearchSpace`. Validation checks the child's types and the settings that need no problem. It checks the child's invariants only when the search space is known. An operator on one component of a candidate, for example, is checked against the search space of that component. The settings that depend on the other problem are checked when the child is built.
+
+Diagnostics carry the [parameter path](/guide/fundamentals/configurations#settings-by-path) that leads from the validated configuration to the operator or setting. The path is empty for the validated configuration itself:
 
 ```csharp
 var pipeline = PipelineMutator.Create(new BitSwapMutator(), new BitFlipMutator());
 var report = SearchConfigurationValidation.Validate(pipeline, constrained);
 
-Console.WriteLine(report.Diagnostics.Single().Path); // PipelineMutator`1.ChildOperators[1]
+Console.WriteLine(report.Diagnostics.Single().Path); // ChildOperators[1]
 ```
 
 Resolution makes the same type check, also in a run created with `validate: false`, and its rejection names every configuration that does not fit with the path of the slot that holds it. For a resolved operator that is itself written for other types, it states what the operator is written for instead.

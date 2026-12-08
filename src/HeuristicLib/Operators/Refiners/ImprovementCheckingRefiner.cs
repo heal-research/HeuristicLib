@@ -172,42 +172,47 @@ public static class ImprovementChecking
 /// <remarks>
 /// Single-objective problems and multi-objective problems configured with a weighted-sum or lexicographic order all
 /// define a total order, so a deliberately configured order decides the comparison. An ordinary Pareto multi-objective
-/// problem has no total order and falls back to dominance.
+/// problem has no total order and falls back to dominance. <see cref="StrictlyBetterCriterion"/> applies the same rule.
 /// </remarks>
 public sealed record DefaultImprovementCriterion : IImprovementCriterion
 {
-    public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections) =>
-        objectiveDirections.TotalOrderComparer is NoTotalOrderComparer
-            ? refined.Dominates(original, objectiveDirections)
-            : objectiveDirections.TotalOrderComparer.Compare(refined, original) < 0;
+    public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections)
+    {
+        return refined.IsBetterThan(original, objectiveDirections);
+    }
 }
 
 /// <summary>
-/// Requires a strictly better objective vector according to the problem's total objective order, so an equally good
-/// refinement is not an improvement.
+/// Requires a strictly better objective vector, so an equally good refinement is not an improvement.
 /// </summary>
 /// <remarks>
-/// Throws when the problem defines no total objective order. Use <see cref="DominanceCriterion"/> for ordinary Pareto
-/// multi-objective problems.
+/// The problem's total objective order decides. Where the problem defines none, the refinement must dominate the
+/// original, so one that trades one objective for another is rejected.
 /// </remarks>
 public sealed record StrictlyBetterCriterion : IImprovementCriterion
 {
-    public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections) =>
-        objectiveDirections.TotalOrderComparer.Compare(refined, original) < 0;
+    public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections)
+    {
+        return refined.IsBetterThan(original, objectiveDirections);
+    }
 }
 
 /// <summary>
-/// Requires an objective vector that is not worse according to the problem's total objective order, so an equally good
-/// refinement is an improvement.
+/// Requires an objective vector that is better or equally good, so an equally good refinement is an improvement.
 /// </summary>
 /// <remarks>
-/// Throws when the problem defines no total objective order. Use <see cref="DominanceCriterion"/> for ordinary Pareto
-/// multi-objective problems.
+/// The problem's total objective order decides. Where the problem defines none, the refinement must dominate the
+/// original or equal it on every objective. A refinement that trades one objective for another is rejected although the
+/// original does not dominate it, because a sequence of such trades can end in a candidate that the first one dominates.
 /// </remarks>
 public sealed record NotWorseCriterion : IImprovementCriterion
 {
-    public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections) =>
-        objectiveDirections.TotalOrderComparer.Compare(refined, original) <= 0;
+    public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections)
+    {
+        return objectiveDirections.HasTotalOrder
+            ? objectiveDirections.TotalOrderComparer.Compare(refined, original) <= 0
+            : refined.CompareTo(original, objectiveDirections) is DominanceRelation.Dominates or DominanceRelation.Equal;
+    }
 }
 
 /// <summary>

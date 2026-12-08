@@ -33,9 +33,15 @@ public sealed record ChoosePerInvocation<TOperation, TCandidate> : MultiOperator
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.RequireWeightedChoice(ChildOperators, ChildOperatorsParameter, Weights, WeightsParameter);
+    }
+
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {
-        var children = WeightedChoice.ResolveChildren(ChildOperators, Weights, scope);
+        var children = WeightedChoice.ResolveChildren(ChildOperators, scope);
         return TOperation.Wrap<TCandidate, TSearchState, ChoiceWrapper>(children[0], new ChoiceWrapper(new WeightedItemSampler<IExecutor>(children, Weights)));
     }
 }
@@ -50,19 +56,15 @@ file readonly struct ChoiceWrapper(WeightedItemSampler<IExecutor> sampler) : IIn
 /// <summary>What <see cref="ChoosePerInvocation{TOperation, TCandidate}"/> and <see cref="ChoosePerItem{TOperation, TCandidate}"/> share.</summary>
 internal static class WeightedChoice
 {
-    /// <summary>Checks the children and their weights, then resolves every child in child order.</summary>
+    /// <summary>Resolves every child in child order.</summary>
     internal static IExecutor[] ResolveChildren<TOperation, TCandidate, TSearchSpace, TProblem, TSearchState>(
-        ValueArray<IOperator<TOperation, TCandidate>> childOperators, ValueArray<double> weights,
+        ValueArray<IOperator<TOperation, TCandidate>> childOperators,
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
         where TOperation : IOperation<TOperation>
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : class, IProblem<TCandidate, TSearchSpace>
         where TSearchState : class, ISearchState
     {
-        if (childOperators.Count == 0)
-            throw new InvalidOperationException("At least one child operator must be provided.");
-        if (weights.Count > 0 && weights.Count != childOperators.Count)
-            throw new InvalidOperationException("Weights must have the same length as the child operators.");
         var children = new IExecutor[childOperators.Count];
         for (var i = 0; i < children.Length; i++)
             children[i] = scope.ResolveOperator(childOperators[i]);

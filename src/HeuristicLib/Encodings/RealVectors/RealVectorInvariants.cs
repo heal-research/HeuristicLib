@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Encodings.Vectors;
 using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Encodings.RealVectors;
@@ -26,6 +27,11 @@ public sealed record RealVectorBounds(RealVector Minimum, RealVector Maximum) : 
 
     public bool Holds(RealVector candidate) => (candidate >= Minimum).All() && (candidate <= Maximum).All();
 
-    public bool Implies(ICandidateInvariant<RealVector> other) =>
-        other is RealVectorBounds bounds && (Minimum >= bounds.Minimum).All() && (Maximum <= bounds.Maximum).All();
+    public bool Implies(ICandidateInvariant<RealVector> other)
+    {
+        // Bounds for vectors of another length entail nothing.
+        return other is RealVectorBounds bounds
+            && Vector.AreBroadcastable(Minimum, bounds.Minimum) && (Minimum >= bounds.Minimum).All()
+            && Vector.AreBroadcastable(Maximum, bounds.Maximum) && (Maximum <= bounds.Maximum).All();
+    }
 }

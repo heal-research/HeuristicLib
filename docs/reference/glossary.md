@@ -285,7 +285,15 @@ Status: `Canonical`
 
 A parameter is a declared property of a configuration. Its descriptor supplies the name and instructions for reading its value or creating a configuration with a replacement value. The configuration stores the value.
 
-See also: Configuration, Parameter grid.
+See also: Configuration, Parameter grid, Parameter path.
+
+### Parameter path
+
+Status: `Canonical`
+
+A parameter path names a parameter from a root configuration through the parameters that hold its configuration, such as `Mutator.MutationStrength` or `Algorithms[1].PopulationSize`. Each step of a `ParameterPath` is a parameter descriptor, which requires a configuration that declares it, or a name, which matches the parameter of that name on whichever configuration is there. A path composed only from descriptors has compile-time types as a `ParameterPath<TRoot, TValue>`, and a string is a path of names only. Paths address settings for experiments, interop and user interfaces; C# code that changes a configuration uses properties and `with`. A path locates a configuration node, so setting a value changes that node wherever the graph holds it.
+
+See also: Configuration node, Parameter, Parameter grid.
 
 ### Substitution
 

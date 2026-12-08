@@ -61,21 +61,30 @@ pythonnet can convert many Python values automatically. Create explicit .NET arr
 
 ```python
 from System import Array, Double
-from HEAL.HeuristicLib.PythonInterop import (
-    InteractiveSymbolicRegression,
-    InteractiveSymRegParameters,
-)
+from HEAL.HeuristicLib.PythonInterop import InteractiveSymbolicRegression
 
 x = Array[Double]([-2.0, -1.0, 0.0, 1.0, 2.0])
 y = Array[Double]([5.0, 2.0, 1.0, 2.0, 5.0])
 
 data = InteractiveSymbolicRegression.CreateRegressionDataFromArrays(x, y)
-
-parameters = InteractiveSymRegParameters()
-parameters.PopulationSize = 100
-parameters.Generations = 30
-parameters.Seed = 42
 ```
+
+## Change settings by path
+
+Python changes an algorithm's settings by [parameter path](/guide/fundamentals/configurations#settings-by-path), such as `PopulationSize` or `Selector.TournamentSize`. `WithParameterValue` returns a changed copy and converts a Python number to the declared numeric type when nothing is lost:
+
+```python
+from HEAL.HeuristicLib.Execution import ParameterPathExtensions
+
+algorithm = InteractiveSymbolicRegression.CreateAlgorithm()
+for path, value in {"PopulationSize": 100, "MaximumGenerations": 30}.items():
+    algorithm = ParameterPathExtensions.WithParameterValue(algorithm, path, value)
+
+for entry in ParameterPathExtensions.GetParameterValues(algorithm):
+    print(entry.Path, entry.Value)
+```
+
+Call these methods on `ParameterPathExtensions` with the configuration as the first argument. pythonnet cannot infer a generic type argument, so it calls the form that returns `IConfigurationNode`; pass the result on unchanged.
 
 The interop assembly also contains helpers for symbolic regression callbacks, regression data, experiment results and genealogy analysis. These APIs may change while the Python integration is being developed.
 

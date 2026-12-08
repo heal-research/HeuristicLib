@@ -10,9 +10,9 @@ Write a composition when an operator coordinates child operators in a way no [bu
 | `MultiOperator<TOperation, TCandidate>`    | The composition coordinates an ordered collection of children of one operation |
 | `Operator<TOperation, TCandidate>`         | The children play specific parts or perform different operations               |
 
-`WrappingOperator` and `MultiOperator` serve every operation. They hold one child in `ChildOperator` or an ordered list in `ChildOperators`. They declare their children and forward candidate contracts, so validation reaches them. Their protected `CreateExecutor<TSearchSpace, TProblem, TSearchState>(scope)` validates the configuration and constructs an executor for the run's search-space, problem and state types on every build. Existing executors keep their original children when a new context is resolved.
+`WrappingOperator` and `MultiOperator` serve every operation. They hold one child in `ChildOperator` or an ordered list in `ChildOperators`. They declare their children and forward candidate contracts, so validation reaches them. Their protected `CreateExecutor<TSearchSpace, TProblem, TSearchState>(scope)` constructs an executor for the run's search-space, problem and state types on every build. Existing executors keep their original children when a new context is resolved.
 
-`MultiOperator` accepts an empty `ChildOperators`, and your hook reads it from that property like any other. Decide what no children mean. `ChoosePerItem` and `ChoosePerInvocation` reject an empty collection when their executor is built. `AnyTerminator` and `AllTerminator` return a fixed result.
+`MultiOperator` accepts an empty `ChildOperators`, and your hook reads it from that property like any other. Decide what no children mean. `ChoosePerItem` and `ChoosePerInvocation` reject an empty collection in `Validate`, together with weights that are neither empty nor one per child, through `context.RequireWeightedChoice(ChildOperators, ChildOperatorsParameter, Weights, WeightsParameter)`. A weighted choice of your own can make the same check. `AnyTerminator` and `AllTerminator` return a fixed result.
 
 The executor is a private nested `Executor` that derives from the role's executor base, such as `MutationExecutor<TCandidate>`. It holds the resolved children and mutable fields.
 
@@ -48,6 +48,13 @@ public record EliteSelector<TCandidate> : Operator<Selection, TCandidate>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        if (Elites > 0)
+            context.RequireTotalOrder(ElitesParameter);
+    }
+
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {
@@ -75,7 +82,7 @@ Use these imports in a C# project with implicit system usings enabled:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/StatefulCompositionDocumentationSpecs.cs#stateful-composition-type{csharp}
 
-The multi base snapshots the configured child collection. `CreateExecutor` validates it, resolves current children through the typed scope and constructs an executor with its own cursor field. Every separate construction starts at the first child.
+The multi base snapshots the configured child collection. `Validate` rejects an empty one before the run starts ([Check your own settings](/extend/writing-operators#check-your-own-settings)). `CreateExecutor` resolves current children through the typed scope and constructs an executor with its own cursor field. Every separate construction starts at the first child.
 
 The executor retains its contextual children and cursor. `offspring` is local to one invocation. This example expects sequential calls on one executor. Authors must coordinate any concurrent calls that mutate the same fields.
 

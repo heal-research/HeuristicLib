@@ -6,6 +6,7 @@ using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Operators.Crossovers;
+using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Operators.Selectors;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.TravelingSalesman;
@@ -41,7 +42,7 @@ public class PreflightValidationSpecs
 
         report.IsValid.ShouldBeFalse();
         var diagnostic = report.Diagnostics.ShouldHaveSingleItem();
-        diagnostic.Path.ShouldContain("ChildOperators[1]");
+        diagnostic.Path.ShouldBe("ChildOperators[1]");
         diagnostic.Message.ShouldContain(nameof(FlipOneBitMutator));
         diagnostic.Message.ShouldContain("Cardinality(2)");
     }
@@ -69,7 +70,7 @@ public class PreflightValidationSpecs
         var report = SearchConfigurationValidation.Validate(pipeline, Unconstrained);
 
         var diagnostic = report.Diagnostics.ShouldHaveSingleItem();
-        diagnostic.Path.ShouldEndWith("ChildOperators[1]");
+        diagnostic.Path.ShouldBe("ChildOperators[1]");
         diagnostic.Message.ShouldContain(nameof(SwapSecondTrueMutator));
 
         var exception = Should.Throw<InvalidOperationException>(report.ThrowIfInvalid);
@@ -110,7 +111,7 @@ public class PreflightValidationSpecs
     }
 
     /// <summary>
-    /// Resolution itself does not validate, which is what the check at run creation is protecting against: an operator
+    /// Resolution itself does not check invariants, which is what the check at run creation is protecting against: an operator
     /// that does not preserve a search space's invariant builds and runs perfectly well, and produces candidates the
     /// space would reject.
     /// </summary>
@@ -119,7 +120,7 @@ public class PreflightValidationSpecs
     /// behavior a caller opts into with <c>validate: false</c>, stated as a mechanism rather than as a default.
     /// </remarks>
     [Fact]
-    public void ResolvingDoesNotValidate_SoAnUncheckedConfigurationLeavesTheSearchSpace()
+    public void ResolvingDoesNotCheckInvariants_SoAnUncheckedConfigurationLeavesTheSearchSpace()
     {
         var mutator = new FlipOneBitMutator();
         SearchConfigurationValidation.Validate(mutator, Constrained).IsValid.ShouldBeFalse();
@@ -249,6 +250,78 @@ public class PreflightValidationSpecs
         // Named with the path that leads to it, from the outer algorithm down to the stage's own slot.
         failure.Message.ShouldContain(nameof(RandomBoolVectorCreator));
         failure.Message.ShouldContain("Creator");
+    }
+
+    /// <summary>
+    /// An operator written by a user checks its own settings like a built-in one, and one report lists every setting to
+    /// change. A diagnostic's path addresses the setting, so it can be passed to <c>WithParameterValue</c>.
+    /// </summary>
+    [Fact]
+    public void AnOperatorOfYourOwn_ChecksItsSettingsBeforeTheRunStarts()
+    {
+        var problem = ConstrainedProblem();
+        var algorithm = new GeneticAlgorithm<BoolVector>
+        {
+            Creator = new FixedCardinalityCreator(),
+            Crossover = new FirstParentCrossover(),
+            Mutator = new RepeatedSwapMutator(Swaps: 0),
+            PopulationSize = 0
+        };
+
+        var report = algorithm.Validate(problem);
+
+        report.Diagnostics.Select(diagnostic => diagnostic.ToString()).ShouldBe(
+        [
+            "PopulationSize: must be positive, but is 0",
+            "Mutator.Swaps: must be positive, but is 0"
+        ]);
+
+        var corrected = report.Diagnostics.Aggregate(algorithm, static (current, diagnostic) => current.WithParameterValue(diagnostic.Path, 4));
+        corrected.Validate(problem).IsValid.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// A selector that ranks the whole population needs a total order, which a problem that only defines dominance does
+    /// not have. The run is refused up front instead of failing at the first selection.
+    /// </summary>
+    [Fact]
+    public void AnObjectiveWithoutATotalOrder_RefusesAnOperatorThatNeedsOne()
+    {
+        ObjectiveDirection[] directions = [ObjectiveDirection.Minimize, ObjectiveDirection.Maximize];
+        var algorithm = new GeneticAlgorithm<BoolVector>
+        {
+            Creator = new FixedCardinalityCreator(),
+            Crossover = new FirstParentCrossover(),
+            Mutator = new BitSwapMutator(),
+            Selector = new LinearRankSelector<BoolVector>(),
+            Elites = 0
+        };
+
+        algorithm.Validate(FuncProblem.Create((BoolVector _) => 0.0, Constrained, MultiObjective.Create(directions)))
+            .Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Selector");
+        algorithm.Validate(FuncProblem.Create((BoolVector _) => 0.0, Constrained, MultiObjective.Lexicographic(directions, order: null)))
+            .IsValid.ShouldBeTrue();
+    }
+
+    private sealed record RepeatedSwapMutator(int Swaps) : SingleCandidateMutator<BoolVector, FixedCardinalityBoolVectorSearchSpace>
+    {
+        public static Parameter<RepeatedSwapMutator, int> SwapsParameter { get; } =
+            new(nameof(Swaps), static mutator => mutator.Swaps, static (mutator, value) => mutator with { Swaps = value });
+
+        public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), SwapsParameter];
+
+        protected override void Validate(ValidationContext context)
+        {
+            base.Validate(context);
+            context.Require(Swaps > 0, SwapsParameter, "must be positive");
+        }
+
+        public override BoolVector MutateCandidate(BoolVector parent, IRandomNumberGenerator random, FixedCardinalityBoolVectorSearchSpace searchSpace)
+        {
+            for (var swap = 0; swap < Swaps; swap++)
+                parent = BitSwapMutator.Mutate(parent, random, searchSpace);
+            return parent;
+        }
     }
 
     /// <summary>

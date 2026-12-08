@@ -51,6 +51,16 @@ DEFAULT_PARAMS = {
 
 _CLIENT_KEYS = set(DEFAULT_PARAMS.keys())
 
+# Client keys that set a setting of the algorithm, with its parameter path and Python type
+_ALGORITHM_PATHS = {
+    "population_size": ("PopulationSize", int),
+    "generations": ("MaximumGenerations", int),
+    "mutation_rate": ("MutationRate", float),
+    "tournament_size": ("Selector.TournamentSize", int),
+    "elites": ("Elites", int),
+    "parameter_optimization_iterations": ("Refiner.MaximumIterations", int),
+}
+
 
 # ---------------------------------------------------------------------------
 # Sympy helpers for LaTeX conversion
@@ -109,10 +119,8 @@ def _run_regression(points_json: str, params_json: str, result_queue: mp.Queue, 
         _sys.path.append(PUBLISH_DIR)
         clr.AddReference("HEAL.HeuristicLib.PythonInterop")
 
-        from HEAL.HeuristicLib.PythonInterop import (
-            InteractiveSymbolicRegression,
-            InteractiveSymRegParameters,
-        )
+        from HEAL.HeuristicLib.Execution import ParameterPathExtensions
+        from HEAL.HeuristicLib.PythonInterop import InteractiveSymbolicRegression
         from HEAL.HeuristicLib.Encodings.SymbolicExpressions import ExpressionTree
         from HEAL.HeuristicLib.Objectives import ObjectiveVector
         from System import Func, Array, Double
@@ -156,22 +164,13 @@ def _run_regression(points_json: str, params_json: str, result_queue: mp.Queue, 
         # x_dense = np.linspace(x_min, x_max, 300) # draw only within the x-range of the input points to avoid extrapolation artifacts
         x_dense = np.linspace(-10, 10, 300) # draw for full range to show extrapolation behavior, can be adjusted as needed
 
-        # --- configure HeuristicLib parameters -----------------------------
-        hl_params = InteractiveSymRegParameters()
-        hl_params.PopulationSize = int(params["population_size"])
-        hl_params.Generations = int(params["generations"])
-        hl_params.TreeLength = int(params["tree_length"])
-        hl_params.TreeDepth = int(params["tree_depth"])
-        hl_params.MutationRate = float(params["mutation_rate"])
-        hl_params.TournamentSize = int(params["tournament_size"])
-        hl_params.Elites = int(params["elites"])
-        hl_params.ParameterOptimizationIterations = int(params["parameter_optimization_iterations"])
-        hl_params.Seed = int(params["seed"])
-        hl_params.UseLinearScaling = bool(params["use_linear_scaling"])
+        # --- configure the algorithm by parameter path ----------------------
+        algorithm = InteractiveSymbolicRegression.CreateAlgorithm()
+        for key, (path, convert) in _ALGORITHM_PATHS.items():
+            algorithm = ParameterPathExtensions.WithParameterValue(algorithm, path, convert(params[key]))
 
         # Allowed symbols as .NET string array
         sym_list = [s.strip() for s in str(params["allowed_symbols"]).split(",") if s.strip()]
-        hl_params.AllowedSymbols = Array[str](sym_list)
 
         step_delay_s = max(0, int(params.get("step_delay_ms", 0))) / 1000.0
         max_curves = max(1, int(params.get("max_displayed_curves", 50)))
@@ -250,7 +249,15 @@ def _run_regression(points_json: str, params_json: str, result_queue: mp.Queue, 
         y_net = Array[Double](y_arr.tolist())
 
         population = InteractiveSymbolicRegression.Run(
-            x_net, y_net, callback_func, hl_params
+            x_net,
+            y_net,
+            callback_func,
+            algorithm,
+            Array[str](sym_list),
+            int(params["tree_length"]),
+            int(params["tree_depth"]),
+            bool(params["use_linear_scaling"]),
+            int(params["seed"]),
         )
 
         # --- extract top solutions -----------------------------------------

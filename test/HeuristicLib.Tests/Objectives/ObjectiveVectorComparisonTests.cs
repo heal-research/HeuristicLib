@@ -45,6 +45,20 @@ public class ObjectiveVectorComparisonTests
         Vector(1.0, 2.0).CompareTo(Vector(1.0, 1.0), directions).ShouldBe(DominanceRelation.IsDominatedBy);
     }
 
+    // The vectors trade one objective for the other, so only a total order makes one of them better.
+    [Fact]
+    public void IsBetterThan_FollowsTheTotalOrderAndOtherwiseDominance()
+    {
+        var withoutOrder = MultiObjective.Minimize(2);
+        var firstObjectiveFirst = MultiObjective.Lexicographic([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize], order: null);
+
+        Vector(1.0, 3.0).IsBetterThan(Vector(2.0, 1.0), firstObjectiveFirst).ShouldBeTrue();
+        Vector(1.0, 3.0).IsBetterThan(Vector(2.0, 1.0), withoutOrder).ShouldBeFalse();
+        Vector(2.0, 1.0).IsBetterThan(Vector(1.0, 3.0), withoutOrder).ShouldBeFalse();
+        Vector(1.0, 1.0).IsBetterThan(Vector(2.0, 1.0), withoutOrder).ShouldBeTrue();
+        Vector(1.0, 1.0).IsBetterThan(Vector(1.0, 1.0), withoutOrder).ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData(ObjectiveDirection.Minimize)]
     [InlineData(ObjectiveDirection.Maximize)]
@@ -109,7 +123,7 @@ public class ObjectiveVectorComparisonTests
     [InlineData(ObjectiveDirection.Maximize)]
     public void TheSingleObjectiveComparer_RanksNaNLast(ObjectiveDirection direction)
     {
-        var comparer = SingleObjective.Create(direction).TotalOrderComparer;
+        var comparer = SingleObjective.Create(direction).GetRequiredTotalOrder();
 
         comparer.Compare(Vector(double.NaN), Vector(1.0)).ShouldBeGreaterThan(0);
         comparer.Compare(Vector(1.0), Vector(double.NaN)).ShouldBeLessThan(0);
@@ -119,7 +133,7 @@ public class ObjectiveVectorComparisonTests
     public void TheLexicographicComparer_RanksNaNLastInEveryDimension()
     {
         var directions = new[] { ObjectiveDirection.Minimize, ObjectiveDirection.Maximize };
-        var comparer = MultiObjective.Lexicographic(directions, order: null).TotalOrderComparer;
+        var comparer = MultiObjective.Lexicographic(directions, order: null).GetRequiredTotalOrder();
 
         comparer.Compare(Vector(double.NaN, 1.0), Vector(1.0, 1.0)).ShouldBeGreaterThan(0);
         comparer.Compare(Vector(1.0, double.NaN), Vector(1.0, 1.0)).ShouldBeGreaterThan(0);
@@ -130,7 +144,7 @@ public class ObjectiveVectorComparisonTests
     public void TheWeightedSumComparer_RanksANaNSumLast()
     {
         var directions = new[] { ObjectiveDirection.Minimize, ObjectiveDirection.Minimize };
-        var comparer = MultiObjective.WeightedSum(directions, weights: null).TotalOrderComparer;
+        var comparer = MultiObjective.WeightedSum(directions, weights: null).GetRequiredTotalOrder();
 
         comparer.Compare(Vector(double.NaN, 1.0), Vector(1.0, 1.0)).ShouldBeGreaterThan(0);
         comparer.Compare(Vector(1.0, 1.0), Vector(double.NaN, 1.0)).ShouldBeLessThan(0);
@@ -140,7 +154,7 @@ public class ObjectiveVectorComparisonTests
     public void TheWeightedSumComparer_IgnoresAnExcludedObjectiveEvenWhenItIsInfinite()
     {
         var directions = new[] { ObjectiveDirection.Minimize, ObjectiveDirection.Minimize };
-        var comparer = MultiObjective.WeightedSum(directions, [1.0, 0.0]).TotalOrderComparer;
+        var comparer = MultiObjective.WeightedSum(directions, [1.0, 0.0]).GetRequiredTotalOrder();
 
         comparer.Compare(Vector(1.0, double.PositiveInfinity), Vector(2.0, 0.0)).ShouldBeLessThan(0);
         comparer.Compare(Vector(1.0, double.NaN), Vector(2.0, 0.0)).ShouldBeLessThan(0);
@@ -151,7 +165,7 @@ public class ObjectiveVectorComparisonTests
     public void TheWeightedSumComparer_StillRanksAWeightedNaNLast()
     {
         var directions = new[] { ObjectiveDirection.Minimize, ObjectiveDirection.Minimize };
-        var comparer = MultiObjective.WeightedSum(directions, [1.0, 1.0]).TotalOrderComparer;
+        var comparer = MultiObjective.WeightedSum(directions, [1.0, 1.0]).GetRequiredTotalOrder();
 
         comparer.Compare(Vector(1.0, double.NaN), Vector(2.0, 0.0)).ShouldBeGreaterThan(0);
     }

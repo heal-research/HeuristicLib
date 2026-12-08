@@ -10,13 +10,13 @@ A single objective problem still returns an objective vector with one value. Its
 objective: SingleObjective.Minimize
 ```
 
-Use the problem's comparer when selecting the best result. It already understands the objective direction:
+Rank by the problem's total order when selecting the best result. `GetRequiredTotalOrder()` returns its comparer, which already understands the objective direction, and throws for an objective without one:
 
 ```csharp
 var best = state.Population.EvaluatedCandidates
     .MinBy(
         candidate => candidate.ObjectiveVector,
-        problem.Objective.TotalOrderComparer)!;
+        problem.Objective.GetRequiredTotalOrder())!;
 ```
 
 Avoid comparing raw values with `<` or `>` in generic code because that silently assumes minimization.
@@ -29,7 +29,17 @@ A candidate **dominates** another when it is no worse on every objective and bet
 
 Do not invent a total ordering unless your domain supplies a real preference, such as a weighted utility function. A display order is not automatically an optimization objective.
 
-`MultiObjective.Create` builds directions for several objectives. Multiobjective directions carry no total order comparer, so code that asks for `TotalOrderComparer` cannot pick a single best candidate. Choose what the result should be instead: use `ParetoFront.ExtractFrom` to reduce a population to its nondominated members, or supply an explicit comparer, such as `LexicographicComparer`, when a report needs one ranking. [Multiobjective optimization](/examples/multi-objective) works through a complete NSGA-II run and shows how to read and use the resulting front.
+`MultiObjective.Create` builds directions for several objectives. Multiobjective directions define no total order: `TotalOrderComparer` is null, `HasTotalOrder` is false and `GetRequiredTotalOrder()` throws, so they cannot pick a single best candidate. Choose what the result should be instead: use `ParetoFront.ExtractFrom` to reduce a population to its nondominated members, or supply an explicit comparer, such as `LexicographicComparer`, when a report needs one ranking. [Multiobjective optimization](/examples/multi-objective) works through a complete NSGA-II run and shows how to read and use the resulting front.
+
+### Without a total order
+
+Algorithms and operators differ in what they ask of the objective:
+
+- **Comparing two candidates** works with dominance. `TournamentSelector`, `HillClimber`, `OrderedParentPairsSelector` and the improvement criteria of a refiner use the total order when there is one and dominance otherwise. Two candidates that trade one objective for another then count as neither better nor worse. `ObjectiveVector.IsBetterThan(other, objective)` applies the same rule in your own operators, and `ObjectiveDirections.HasTotalOrder` tells whether the objective defines a total order.
+- **Ranking candidates** needs a total order. Elitism, `EvolutionStrategy`, `BestSelector`, the rank selectors and `StagnationTerminator` are [refused before the run](/guide/fundamentals/invariants-and-validation#settings) on a problem without one.
+- **Combining repeated evaluations** works without one only by the mean. `RepeatingEvaluator` takes the best, worst or median of the vectors the repetitions produced by the total order, so these aggregators are refused before the run on a problem without one. They do not combine the best values of separate objectives, which would report a vector that no repetition produced and that can dominate every one that did. The mean of each objective estimates the expected outcome instead and does not claim to be one, so it serves every objective. A custom `IObjectiveVectorAggregator` states through `RequiresTotalOrder` whether it needs the problem's total order.
+
+Dominance decides fewer comparisons as the number of objectives grows or the search nears the Pareto front. A tournament then comes close to a random pick, and a hill climber often stops early because few neighbors dominate its solution. Prefer `NSGA2` to search for a front.
 
 When dimension priority is deliberate, `LexicographicComparer` compares objectives in the supplied `order`, or ascending index order when it is omitted. A supplied order must contain every objective index exactly once. Duplicate, missing or out-of-range indices, including an order of the wrong length, are rejected at construction. The comparer snapshots both the directions and order. Supplying this comparer to analysis changes that analysis's ordering, not the problem's optimization objective.
 

@@ -34,6 +34,14 @@ public sealed record RepeatingEvaluator<TCandidate>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(Repetitions > 0, RepetitionsParameter, "must be positive");
+        if (Aggregator.RequiresTotalOrder)
+            context.RequireTotalOrder(AggregatorParameter);
+    }
+
     public RepeatingEvaluator(IOperator<Evaluation, TCandidate> childEvaluator, int repetitions)
         : base(childEvaluator)
     {
@@ -43,8 +51,6 @@ public sealed record RepeatingEvaluator<TCandidate>
     protected override IExecutor CreateExecutor<TRunSearchSpace, TRunProblem, TRunSearchState>(
         ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)
     {
-        if (Repetitions <= 0)
-            throw new InvalidOperationException("Repetitions must be positive.");
         var childEvaluator = scope.Resolve(ChildOperator);
         return new Executor(childEvaluator, Repetitions, Aggregator, Concurrency, scope.Problem);
     }
@@ -87,6 +93,15 @@ public static class RepeatingEvaluator
 public interface IObjectiveVectorAggregator
 {
     /// <summary>
+    /// Whether the aggregator ranks the objective vectors by the problem's total order, so that the problem must define one.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="RepeatingEvaluator{TCandidate}"/> reports its <c>Aggregator</c> before the run when the problem's
+    /// objective defines no total order. An aggregator that brings its own comparer does not need the problem's.
+    /// </remarks>
+    bool RequiresTotalOrder { get; }
+
+    /// <summary>
     /// Aggregates repeated objective vectors into one objective vector.
     /// </summary>
     /// <param name="objectiveVectors">The objective vectors produced for one candidate. The collection is never empty.</param>
@@ -102,26 +117,49 @@ public static class ObjectiveVectorAggregation
     public static WorstObjectiveVectorAggregator Worst { get; } = new();
 }
 
+/// <summary>Takes the mean of each objective, which estimates the expected objective vector of the candidate.</summary>
+/// <remarks>
+/// The mean needs no total order, so it serves every objective. Like the mean of a single objective, it can be a vector
+/// that no repetition produced: it estimates the expected outcome and does not claim to be one.
+/// </remarks>
 public sealed record MeanObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
+    public bool RequiresTotalOrder => false;
+
     public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
         objectiveVectors.Mean();
 }
 
+/// <summary>Takes the median of the vectors the repetitions produced, ranked by the problem's total order.</summary>
+/// <remarks>
+/// An even number of vectors has two middle ones, of which the worse one is taken. Vectors that the order ranks equal
+/// are not told apart further, so any of them can be taken. Aggregating throws <see cref="InvalidOperationException"/>
+/// for an objective without a total order.
+/// </remarks>
 public sealed record MedianObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
+    public bool RequiresTotalOrder => true;
+
     public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
         objectiveVectors.Median(objectiveDirections);
 }
 
+/// <summary>Takes the best of the vectors the repetitions produced, by the problem's total order.</summary>
+/// <remarks>Aggregating throws <see cref="InvalidOperationException"/> for an objective without a total order.</remarks>
 public sealed record BestObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
+    public bool RequiresTotalOrder => true;
+
     public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
         objectiveVectors.Best(objectiveDirections);
 }
 
+/// <summary>Takes the worst of the vectors the repetitions produced, by the problem's total order.</summary>
+/// <remarks>Aggregating throws <see cref="InvalidOperationException"/> for an objective without a total order.</remarks>
 public sealed record WorstObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
+    public bool RequiresTotalOrder => true;
+
     public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
         objectiveVectors.Worst(objectiveDirections);
 }

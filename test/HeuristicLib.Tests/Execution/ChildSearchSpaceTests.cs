@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Encodings.BoolVectors;
 using HEAL.HeuristicLib.Operators.Mutators;
+using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Tests.Execution;
@@ -24,7 +25,7 @@ public class ChildSearchSpaceTests
         var report = SearchConfigurationValidation.Validate(new Deriving(new LengthChanging()), new RunSpace());
 
         var diagnostic = report.Diagnostics.ShouldHaveSingleItem();
-        diagnostic.Path.ShouldBe($"{nameof(Deriving)}.{nameof(Deriving.Child)}");
+        diagnostic.Path.ShouldBe(nameof(Deriving.Child));
         diagnostic.Message.ShouldContain(nameof(LengthChanging));
         diagnostic.Message.ShouldContain(nameof(BoolVectorSearchSpace));
     }
@@ -41,15 +42,62 @@ public class ChildSearchSpaceTests
     {
         var report = SearchConfigurationValidation.Validate(new Deriving(new Passing(new LengthChanging())), new RunSpace());
 
-        report.Diagnostics.ShouldHaveSingleItem().Path.ShouldEndWith($"{nameof(Deriving.Child)}.{nameof(Passing.Child)}");
+        report.Diagnostics.ShouldHaveSingleItem().Path.ShouldBe($"{nameof(Deriving.Child)}.{nameof(Passing.Child)}");
     }
 
     // The search space is not the one the owner derives from, so the derivation returns null.
     [Fact]
-    public void Validation_DoesNotCheckBelowADerivationThatReturnsNull()
+    public void Validation_ChecksOnlySettingsBelowADerivationThatReturnsNull()
     {
         SearchConfigurationValidation.Validate(new Passing(new LengthChanging()), Derived).IsValid.ShouldBeFalse();
         SearchConfigurationValidation.Validate(new Deriving(new LengthChanging()), Derived).IsValid.ShouldBeTrue();
+
+        var seen = new List<(IProblem?, ISearchSpace?)>();
+        var report = SearchConfigurationValidation.Validate(new Deriving(new Passing(new Checked(Size: -1) { Seen = seen })), Derived);
+
+        report.Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Child.Child.Size");
+        seen.ShouldBe([(null, null)]);
+    }
+
+    // The owner creates the child's problem during the run, so the run's problem is not the child's.
+    [Fact]
+    public void Validation_ChecksSettingsBelowADerivationAgainstTheDerivedSearchSpaceWithoutAProblem()
+    {
+        var seen = new List<(IProblem?, ISearchSpace?)>();
+        var problem = FuncProblem.Create(static (int x) => x, new RunSpace(), SingleObjective.Minimize);
+
+        SearchConfigurationValidation.Validate(new Deriving(new Passing(new Checked(Size: 4) { Seen = seen })), problem, ExecutionSignature.For<RunSpace, FuncProblem<int, RunSpace>, ISearchState>())
+            .IsValid.ShouldBeTrue();
+
+        seen.ShouldBe([(null, Derived)]);
+    }
+
+    // A size of -1 is wrong wherever the configuration runs, so it is reported once. Whether a size fits depends on the
+    // search space, so it is checked under each owner.
+    [Theory]
+    [InlineData(-1, new[] { "First.Size: must not be negative, but is -1" })]
+    [InlineData(5, new[] { "First.Size: must be at most 4, but is 5" })]
+    [InlineData(6, new[] { "First.Size: must be at most 4, but is 6", "Second.Size: must be at most 5, but is 6" })]
+    public void Validation_ReportsASettingOfASharedChildOncePerDifferentFinding(int size, string[] expected)
+    {
+        var shared = new Checked(size);
+
+        var report = SearchConfigurationValidation.Validate(new Splitting(shared, shared), new RunSpace());
+
+        report.Diagnostics.Select(diagnostic => diagnostic.ToString()).ShouldBe(expected);
+    }
+
+    // The owner whose derivation returns null is reached first, but nothing is known about the child there.
+    [Fact]
+    public void Validation_ChecksASharedChildOnlyWhereItsSearchSpaceIsKnown()
+    {
+        var seen = new List<(IProblem?, ISearchSpace?)>();
+        var shared = new Checked(Size: 4) { Seen = seen };
+        var onlyFromRunSpace = new Deriving(shared);
+
+        SearchConfigurationValidation.Validate(new Splitting(onlyFromRunSpace, shared), new RunSpace()).IsValid.ShouldBeTrue();
+
+        seen.ShouldBe([(null, new BoolVectorSearchSpace(Length: 5))]);
     }
 
     // Both report the same invariant, but against different search spaces, so the child's does not stand in for the owner's.
@@ -61,7 +109,7 @@ public class ChildSearchSpaceTests
         var report = SearchConfigurationValidation.Validate(owner, Derived);
 
         report.Diagnostics.Select(diagnostic => diagnostic.Path).ShouldBe(
-            [$"{nameof(DerivingMutator)}.{nameof(DerivingMutator.Child)}", nameof(DerivingMutator)],
+            [nameof(DerivingMutator.Child), ""],
             ignoreOrder: true);
     }
 
@@ -76,7 +124,7 @@ public class ChildSearchSpaceTests
 
         var report = SearchConfigurationValidation.Validate(new Splitting(shared, shared), new RunSpace());
 
-        report.Diagnostics.ShouldHaveSingleItem().Path.ShouldBe($"{nameof(Splitting)}.{failingSlot}");
+        report.Diagnostics.ShouldHaveSingleItem().Path.ShouldBe(failingSlot);
     }
 
     private sealed class RunSpace : ISearchSpace<int>
@@ -104,6 +152,25 @@ public class ChildSearchSpaceTests
         }
 
         public override BoolVector MutateCandidate(BoolVector parent, IRandomNumberGenerator random) => parent;
+    }
+
+    // Needs a size that fits the search space, and records what it is checked against.
+    private sealed record Checked(int Size) : IConfigurationNode
+    {
+        public List<(IProblem?, ISearchSpace?)> Seen { get; init; } = [];
+
+        public static Parameter<Checked, int> SizeParameter { get; } =
+            new(nameof(Size), static node => node.Size, static (node, value) => node with { Size = value });
+
+        public IReadOnlyList<IParameter> GetParameters() => [SizeParameter];
+
+        public void Validate(ValidationContext context)
+        {
+            Seen.Add((context.Problem, context.SearchSpace));
+            context.Require(Size >= 0, SizeParameter, "must not be negative");
+            if (context.SearchSpace is BoolVectorSearchSpace searchSpace)
+                context.Require(Size <= searchSpace.Length, SizeParameter, $"must be at most {searchSpace.Length}");
+        }
     }
 
     // Runs its first child over vectors of length 4 and its second over vectors of length 5.
