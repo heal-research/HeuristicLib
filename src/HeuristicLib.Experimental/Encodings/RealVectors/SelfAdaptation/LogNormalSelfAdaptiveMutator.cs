@@ -30,6 +30,17 @@ public sealed record LogNormalSelfAdaptiveMutator : Mutator<SelfAdaptiveVector, 
         return invariant is ComponentInvariant<SelfAdaptiveVector, SelfAdaptiveVectorSpace, RealVector, BoundedRealVectorSearchSpace> { Invariant: RealVectorLength or RealVectorBounds } ? true : null;
     }
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        if (context.SearchSpace is SelfAdaptiveVectorSpace searchSpace)
+        {
+            var length = searchSpace.ObjectParameterSpace.Length;
+            var stepSizeCount = searchSpace.StrategyParameterSpace.Length;
+            context.Require(stepSizeCount == 1 || stepSizeCount == length, $"needs one step size, or one per position, but the search space has {stepSizeCount} step sizes for {length} positions");
+        }
+    }
+
     protected override IMutationExecutor<SelfAdaptiveVector> CreateExecutor<TSearchState>(
         ResolutionScope<SelfAdaptiveVector, SelfAdaptiveVectorSpace, IProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>, TSearchState> scope)
     {

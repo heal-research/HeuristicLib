@@ -27,7 +27,11 @@ public static class SelfAdaptiveEvolutionStrategy
         /// step sizes' search space does not contain.
         /// </para>
         /// </remarks>
-        /// <param name="initialStepSize">The step size of every position when a candidate is created, on the scale of the problem's search space.</param>
+        /// <param name="initialStepSize">
+        /// The step size of every position when a candidate is created, on the scale of the problem's search space. The run
+        /// recovers from one that is too small. One many times wider than the bounds clamps every child to a corner of the
+        /// search space, which can leave selection nothing to choose.
+        /// </param>
         /// <param name="stepSizePerPosition">Whether every position has its own step size, rather than one for all.</param>
         /// <param name="populationSize">The number of parents, μ.</param>
         /// <param name="numberOfChildren">The number of children per generation, λ.</param>

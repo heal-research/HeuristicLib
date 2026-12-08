@@ -98,6 +98,74 @@ public class StepSizeSelfAdaptationTests
         }
     }
 
+    // Step sizes for n positions: valid for 1 and n, reported for every other count. An empty vector has no positions, so 0 is n there.
+    [Theory]
+    [InlineData(3, 0, false)]
+    [InlineData(3, 1, true)]
+    [InlineData(3, 2, false)]
+    [InlineData(3, 3, true)]
+    [InlineData(3, 4, false)]
+    [InlineData(0, 0, true)]
+    public void LogNormalMutator_ValidationReportsASearchSpaceWithAnotherNumberOfStepSizes(int length, int stepSizeCount, bool valid)
+    {
+        var searchSpace = new SelfAdaptiveVectorSpace(new BoundedRealVectorSearchSpace(length, -1, 1), new BoundedRealVectorSearchSpace(stepSizeCount, 1e-12, double.MaxValue));
+
+        SearchConfigurationValidation.Validate(new LogNormalSelfAdaptiveMutator(), searchSpace).IsValid.ShouldBe(valid);
+    }
+
+    [Fact]
+    public void LogNormalMutator_ValidationNamesBothCounts()
+    {
+        var searchSpace = new SelfAdaptiveVectorSpace(new BoundedRealVectorSearchSpace(3, -1, 1), new BoundedRealVectorSearchSpace(2, 1e-12, double.MaxValue));
+
+        SearchConfigurationValidation.Validate(new LogNormalSelfAdaptiveMutator(), searchSpace).Diagnostics.ShouldHaveSingleItem()
+            .Message.ShouldBe("LogNormalSelfAdaptiveMutator needs one step size, or one per position, but the search space has 2 step sizes for 3 positions");
+    }
+
+    // Four positions give the rates τ₀ = 1/√8 and τ = 1/2, so a global draw of √8·ln 2 doubles every step size and a local
+    // draw of 2·ln k multiplies its step size by k. The position draws then scale the mutated step sizes, not the parent's.
+    [Fact]
+    public void LogNormalMutator_WithAStepSizePerPosition_MutatesTheStepSizesAndThenThePositionsWithThem()
+    {
+        var searchSpace = StepSizeSelfAdaptation.ForVectors().SearchSpace(new BoundedRealVectorSearchSpace(4, -100, 100));
+        var random = new NormalDraws(
+            Math.Sqrt(8) * Math.Log(2),
+            0, 2 * Math.Log(2), 2 * Math.Log(0.5), 2 * Math.Log(3),
+            1, -1, 0.5, 0);
+
+        var child = LogNormalSelfAdaptiveMutator.Mutate(new SelfAdaptiveVector([10, 20, 30, 40], [1, 1, 4, 0.5]), random, searchSpace);
+
+        ShouldBeClose(child.StrategyParameters, [2, 4, 4, 3]);
+        ShouldBeClose(child.ObjectParameters, [12, 16, 32, 40]);
+        random.AreUsedUp.ShouldBeTrue();
+    }
+
+    // Four positions give the rate τ₀ = 1/2 for a shared step size, so a global draw of 2·ln 3 triples it. No local draw follows.
+    [Fact]
+    public void LogNormalMutator_WithASharedStepSize_MutatesItOnceForAllPositions()
+    {
+        var searchSpace = StepSizeSelfAdaptation.ForVectors(stepSizePerPosition: false).SearchSpace(new BoundedRealVectorSearchSpace(4, -100, 100));
+        var random = new NormalDraws(2 * Math.Log(3), 1, -1, 0.5, 0);
+
+        var child = LogNormalSelfAdaptiveMutator.Mutate(new SelfAdaptiveVector([10, 20, 30, 40], [2]), random, searchSpace);
+
+        ShouldBeClose(child.StrategyParameters, [6]);
+        ShouldBeClose(child.ObjectParameters, [16, 14, 33, 40]);
+        random.AreUsedUp.ShouldBeTrue();
+    }
+
+    // A step size that shrinks below its minimum is raised to it before it mutates its position.
+    [Fact]
+    public void LogNormalMutator_MutatesPositionsWithTheClampedStepSize()
+    {
+        var searchSpace = (StepSizeSelfAdaptation.ForVectors(stepSizePerPosition: false) with { MinimumStepSize = 2 }).SearchSpace(new BoundedRealVectorSearchSpace(1, -100, 100));
+
+        var child = LogNormalSelfAdaptiveMutator.Mutate(new SelfAdaptiveVector([10], [2]), new NormalDraws(Math.Log(0.5), 1), searchSpace);
+
+        ShouldBeClose(child.StrategyParameters, [2]);
+        ShouldBeClose(child.ObjectParameters, [12]);
+    }
+
     [Fact]
     public void LogNormalMutator_OnTheAdaptedComponent_LeavesTheOtherComponentsUnchanged()
     {
@@ -138,5 +206,29 @@ public class StepSizeSelfAdaptationTests
     public void ConstantVectorCreator_EnsuresExactlyTheBoundsThatHoldItsValue(double value, bool ensured)
     {
         new ConstantVectorCreator(value).Ensures(new RealVectorBounds([0.0], [1.0])).ShouldBe(ensured);
+    }
+
+    private static void ShouldBeClose(RealVector actual, double[] expected)
+    {
+        actual.Count.ShouldBe(expected.Length);
+        for (var i = 0; i < expected.Length; i++)
+        {
+            actual[i].ShouldBe(expected[i], tolerance: 1e-9);
+        }
+    }
+
+    // NextNormal uses the polar method on two uniform draws. The draws (u + 1) / 2 and 0.5 give sign(u)·√(-4 ln |u|), so
+    // |u| = e^(-z²/4) scripts the standard normal value z.
+    private sealed class NormalDraws(params double[] values) : IRandomNumberGenerator
+    {
+        private readonly Queue<double> uniforms = new(values.SelectMany(value => new[] { (1 + (value < 0 ? -1 : 1) * Math.Exp(-value * value / 4)) / 2, 0.5 }));
+
+        public bool AreUsedUp => uniforms.Count == 0;
+
+        public double NextDouble() => uniforms.Dequeue();
+
+        public ulong NextUInt64() => throw new NotSupportedException();
+
+        public IRandomNumberGenerator Fork(ulong forkKey) => throw new NotSupportedException();
     }
 }
