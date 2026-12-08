@@ -11,14 +11,6 @@ public static class CompositeSearchSpace
     {
         public CompositeSearchSpace<T1, TS1, T2, TS2> CombinedWith(TS2 searchSpace2) => new(searchSpace1, searchSpace2);
     }
-
-    extension<T1, TS1, T2, TS2, T3, TS3>(TS1 searchSpace1)
-        where TS1 : class, ISearchSpace<T1>
-        where TS2 : class, ISearchSpace<T2>
-        where TS3 : class, ISearchSpace<T3>
-    {
-        public CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3> CombinedWith(TS2 searchSpace2, TS3 searchSpace3) => new(searchSpace1, searchSpace2, searchSpace3);
-    }
 }
 
 /// <summary>The search space of <see cref="CompositeCandidate{T1, T2}"/>: each component belongs to the search space of its side.</summary>
@@ -32,9 +24,9 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2>(TS1 SearchSpace1, TS2 Searc
     where TS1 : class, ISearchSpace<T1>
     where TS2 : class, ISearchSpace<T2>
 {
-    public static FirstComponent Part1 => new();
+    public static ICandidateComponent<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, T1, TS1> Part1 { get; } = new FirstComponent();
 
-    public static SecondComponent Part2 => new();
+    public static ICandidateComponent<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, T2, TS2> Part2 { get; } = new SecondComponent();
 
     public bool Contains(CompositeCandidate<T1, T2> candidate) => SearchSpace1.Contains(candidate.Part1) && SearchSpace2.Contains(candidate.Part2);
 
@@ -61,7 +53,7 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2>(TS1 SearchSpace1, TS2 Searc
         return CompositeCrossover.Create(operator1.On(Part1), operator2.On(Part2));
     }
 
-    public sealed record FirstComponent : ICandidateComponent<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, T1, TS1>
+    internal sealed record FirstComponent : ICandidateComponent<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, T1, TS1>
     {
         public string Name => nameof(CompositeCandidate<,>.Part1);
         public T1 Get(CompositeCandidate<T1, T2> composite) => composite.Part1;
@@ -69,7 +61,7 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2>(TS1 SearchSpace1, TS2 Searc
         public TS1 SearchSpace(CompositeSearchSpace<T1, TS1, T2, TS2> searchSpace) => searchSpace.SearchSpace1;
     }
 
-    public sealed record SecondComponent : ICandidateComponent<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, T2, TS2>
+    internal sealed record SecondComponent : ICandidateComponent<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>, T2, TS2>
     {
         public string Name => nameof(CompositeCandidate<,>.Part2);
         public T2 Get(CompositeCandidate<T1, T2> composite) => composite.Part2;
@@ -85,11 +77,11 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>(TS1 SearchSpace1, 
     where TS2 : class, ISearchSpace<T2>
     where TS3 : class, ISearchSpace<T3>
 {
-    public static FirstComponent Part1 => new();
+    public static ICandidateComponent<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>, T1, TS1> Part1 { get; } = new FirstComponent();
 
-    public static SecondComponent Part2 => new();
+    public static ICandidateComponent<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>, T2, TS2> Part2 { get; } = new SecondComponent();
 
-    public static ThirdComponent Part3 => new();
+    public static ICandidateComponent<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>, T3, TS3> Part3 { get; } = new ThirdComponent();
 
     public bool Contains(CompositeCandidate<T1, T2, T3> candidate)
     {
@@ -122,7 +114,7 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>(TS1 SearchSpace1, 
         return CompositeCrossover.Create(operator1.On(Part1), operator2.On(Part2), operator3.On(Part3));
     }
 
-    public sealed record FirstComponent : ICandidateComponent<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>, T1, TS1>
+    internal sealed record FirstComponent : ICandidateComponent<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>, T1, TS1>
     {
         public string Name => nameof(CompositeCandidate<,,>.Part1);
         public T1 Get(CompositeCandidate<T1, T2, T3> composite) => composite.Part1;
@@ -130,7 +122,7 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>(TS1 SearchSpace1, 
         public TS1 SearchSpace(CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3> searchSpace) => searchSpace.SearchSpace1;
     }
 
-    public sealed record SecondComponent : ICandidateComponent<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>, T2, TS2>
+    internal sealed record SecondComponent : ICandidateComponent<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>, T2, TS2>
     {
         public string Name => nameof(CompositeCandidate<,,>.Part2);
         public T2 Get(CompositeCandidate<T1, T2, T3> composite) => composite.Part2;
@@ -138,7 +130,7 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>(TS1 SearchSpace1, 
         public TS2 SearchSpace(CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3> searchSpace) => searchSpace.SearchSpace2;
     }
 
-    public sealed record ThirdComponent : ICandidateComponent<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>, T3, TS3>
+    internal sealed record ThirdComponent : ICandidateComponent<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>, T3, TS3>
     {
         public string Name => nameof(CompositeCandidate<,,>.Part3);
         public T3 Get(CompositeCandidate<T1, T2, T3> composite) => composite.Part3;

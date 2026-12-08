@@ -1,4 +1,3 @@
-using System.Collections;
 using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Encodings.Composite;
@@ -19,31 +18,4 @@ public interface ICompositeSearchSpace<TCompositeCandidate> : ISearchSpace<TComp
 
     /// <summary>Assembles a candidate whose components are read from <paramref name="components"/>.</summary>
     TCompositeCandidate Compose(ComponentValues<TCompositeCandidate> components);
-}
-
-/// <summary>The created components of one candidate, read by component.</summary>
-public readonly struct ComponentValues<TCompositeCandidate>
-{
-    private readonly IReadOnlyDictionary<ICandidateComponent<TCompositeCandidate>, IEnumerable> created;
-    private readonly int index;
-
-    internal ComponentValues(IReadOnlyDictionary<ICandidateComponent<TCompositeCandidate>, IEnumerable> created, int index)
-    {
-        this.created = created;
-        this.index = index;
-    }
-
-    /// <exception cref="InvalidOperationException">No slot of the composite creator creates <paramref name="component"/>.</exception>
-    public TComponent Get<TCompositeSearchSpace, TComponent, TComponentSearchSpace>(ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> component)
-        where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
-        where TComponentSearchSpace : class, ISearchSpace<TComponent>
-    {
-        if (!created.TryGetValue(component, out var values))
-        {
-            throw new InvalidOperationException($"The composite creator has no creator for the component {component.Name}.");
-        }
-
-        // The slot of a component holds a creator of the component's type, so its values are a list of that type.
-        return ((IReadOnlyList<TComponent>)values)[index];
-    }
 }

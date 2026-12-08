@@ -9,6 +9,8 @@ using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 using Thief = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector>;
 using ThiefSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVectorSearchSpace>;
+using Triplet = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector, HEAL.HeuristicLib.Encodings.Permutations.Permutation>;
+using TripletSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVectorSearchSpace, HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.Permutations.PermutationSearchSpace>;
 using Twins = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector>;
 using TwinsSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVectorSearchSpace, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVectorSearchSpace>;
 
@@ -16,8 +18,8 @@ namespace HEAL.HeuristicLib.Tests.Experimental.Encodings.Composite;
 
 public class CompositeOperatorTests
 {
-    private static readonly ThiefSpace.FirstComponent Tour = ThiefSpace.Part1;
-    private static readonly ThiefSpace.SecondComponent Packing = ThiefSpace.Part2;
+    private static readonly ICandidateComponent<Thief, ThiefSpace, Permutation, PermutationSearchSpace> Tour = ThiefSpace.Part1;
+    private static readonly ICandidateComponent<Thief, ThiefSpace, BoolVector, BoolVectorSearchSpace> Packing = ThiefSpace.Part2;
 
     private static readonly ThiefSpace Space = new(new PermutationSearchSpace(3), new BoolVectorSearchSpace(2));
     private static readonly UnevaluatedProblem<Thief, ThiefSpace> Problem = new(Space);
@@ -249,6 +251,38 @@ public class CompositeOperatorTests
 
         mutator.ShouldBe(CompositeMutator.Create(new Replacing<Permutation>([2, 1, 0]).On(Tour), new Replacing<BoolVector>([false, false]).On(Packing)));
         MutateFirst(mutator).ShouldBe(Second);
+    }
+
+    [Fact]
+    public void CombineOperators_OfThreeParts_WorkOnThePartAtTheirPosition()
+    {
+        var searchSpace = new TripletSpace(new PermutationSearchSpace(3), new BoolVectorSearchSpace(2), new PermutationSearchSpace(2));
+        var problem = new UnevaluatedProblem<Triplet, TripletSpace>(searchSpace);
+        var first = new Triplet([0, 1, 2], [true, false], [0, 1]);
+        var second = new Triplet([2, 1, 0], [false, true], [1, 0]);
+        var scope = ResolutionScope.Create();
+        var creator = scope.Resolve<Triplet, TripletSpace, IProblem<Triplet, TripletSpace>>(
+            searchSpace.CombineCreators(new Listing<Permutation>([first.Part1]), new Listing<BoolVector>([first.Part2]), new Listing<Permutation>([first.Part3])), problem);
+        var mutator = scope.Resolve<Triplet, TripletSpace, IProblem<Triplet, TripletSpace>>(
+            searchSpace.CombineMutators(new Reversing(), new Flipping(), new Reversing()), problem);
+        var crossover = scope.Resolve<Triplet, TripletSpace, IProblem<Triplet, TripletSpace>>(
+            searchSpace.CombineCrossovers(SelectFirstParentCrossover<Permutation>.Instance, new TakeSecondParent<BoolVector>(), new TakeSecondParent<Permutation>()), problem);
+
+        creator.Create(1, RandomNumberGenerator.Create(0)).ShouldBe([first]);
+        mutator.Mutate([first], RandomNumberGenerator.Create(0)).ShouldBe([second]);
+        crossover.Cross([Parents.From(first, second)], RandomNumberGenerator.Create(0)).ShouldBe([second with { Part1 = first.Part1 }]);
+        searchSpace.Contains(second).ShouldBeTrue();
+        searchSpace.Contains(second with { Part3 = [0, 1, 2] }).ShouldBeFalse();
+    }
+
+    // Reaching the same nested component twice gives equal components, so configurations holding them compare by value.
+    [Fact]
+    public void Then_GivesEqualComponentsForTheSamePath()
+    {
+        var whole = WholeCandidate<Thief, ThiefSpace>.Instance;
+
+        whole.Then(Tour).ShouldBe(whole.Then(Tour));
+        whole.Then(Tour).ShouldNotBe(whole.Then(new Order()));
     }
 
     [Fact]

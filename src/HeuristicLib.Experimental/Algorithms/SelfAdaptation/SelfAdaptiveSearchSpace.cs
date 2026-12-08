@@ -16,9 +16,9 @@ public sealed record SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrat
     where TObjectSearchSpace : class, ISearchSpace<TObject>
     where TStrategySearchSpace : class, ISearchSpace<TStrategy>
 {
-    public static ObjectParametersComponent ObjectParameters => new();
+    public static ICandidateComponent<SelfAdaptiveCandidate<TObject, TStrategy>, SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrategy, TStrategySearchSpace>, TObject, TObjectSearchSpace> ObjectParameters { get; } = new ObjectParametersComponent();
 
-    public static StrategyParametersComponent StrategyParameters => new();
+    public static ICandidateComponent<SelfAdaptiveCandidate<TObject, TStrategy>, SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrategy, TStrategySearchSpace>, TStrategy, TStrategySearchSpace> StrategyParameters { get; } = new StrategyParametersComponent();
 
     public bool Contains(SelfAdaptiveCandidate<TObject, TStrategy> candidate)
     {
@@ -34,7 +34,7 @@ public sealed record SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrat
         return new SelfAdaptiveCandidate<TObject, TStrategy>(components.Get(ObjectParameters), components.Get(StrategyParameters));
     }
 
-    public sealed record ObjectParametersComponent
+    internal sealed record ObjectParametersComponent
         : ICandidateComponent<SelfAdaptiveCandidate<TObject, TStrategy>, SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrategy, TStrategySearchSpace>, TObject, TObjectSearchSpace>
     {
         public string Name => nameof(SelfAdaptiveCandidate<,>.ObjectParameters);
@@ -46,7 +46,7 @@ public sealed record SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrat
         public TObjectSearchSpace SearchSpace(SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrategy, TStrategySearchSpace> searchSpace) => searchSpace.ObjectParameterSpace;
     }
 
-    public sealed record StrategyParametersComponent
+    internal sealed record StrategyParametersComponent
         : ICandidateComponent<SelfAdaptiveCandidate<TObject, TStrategy>, SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrategy, TStrategySearchSpace>, TStrategy, TStrategySearchSpace>
     {
         public string Name => nameof(SelfAdaptiveCandidate<,>.StrategyParameters);

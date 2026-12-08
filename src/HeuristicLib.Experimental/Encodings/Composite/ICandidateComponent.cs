@@ -55,11 +55,11 @@ public static class CandidateComponent
         where TMiddleSearchSpace : class, ISearchSpace<TMiddle>
     {
         /// <summary>Reaches <paramref name="inner"/> through this component, for a composite nested in a composite.</summary>
-        public NestedComponent<TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace, TComponent, TComponentSearchSpace> Then<TComponent, TComponentSearchSpace>(
+        public ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Then<TComponent, TComponentSearchSpace>(
             ICandidateComponent<TMiddle, TMiddleSearchSpace, TComponent, TComponentSearchSpace> inner)
             where TComponentSearchSpace : class, ISearchSpace<TComponent>
         {
-            return new(outer, inner);
+            return new NestedComponent<TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace, TComponent, TComponentSearchSpace>(outer, inner);
         }
     }
 
@@ -107,7 +107,7 @@ public static class CandidateComponent
 }
 
 /// <summary>A component of a component.</summary>
-public sealed record NestedComponent<TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace, TComponent, TComponentSearchSpace>(
+internal sealed record NestedComponent<TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace, TComponent, TComponentSearchSpace>(
     ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TMiddle, TMiddleSearchSpace> Outer,
     ICandidateComponent<TMiddle, TMiddleSearchSpace, TComponent, TComponentSearchSpace> Inner)
     : ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>
