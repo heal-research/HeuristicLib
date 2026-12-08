@@ -1,6 +1,8 @@
 # Candidate model
 
-Look up which kinds of data a candidate holds, how operators work on a candidate made of parts, and where values belong that the problem does not evaluate. The [glossary](/reference/glossary) names the terms, and the [guide](/guide/) shows them at work.
+Look up which kinds of data a candidate holds, how operators work on a candidate made of parts, and where values belong that the problem does not evaluate. The guide shows [composite search spaces](/guide/fundamentals/search-spaces#composite-search-spaces) and [self-adaptation](/guide/fundamentals/algorithms#self-adaptation) at work.
+
+The types for composite candidates, decoders and self-adaptation are in the Experimental package, whose API may change between prereleases.
 
 ## Three kinds of data
 

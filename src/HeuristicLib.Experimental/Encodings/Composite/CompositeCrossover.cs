@@ -31,6 +31,11 @@ public interface IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>
 /// Validation checks the component crossover against the component's search space. Cross every component with a
 /// <see cref="CompositeCrossover{TCompositeCandidate, TCompositeSearchSpace}"/> of one component crossover per
 /// component.
+/// <para>
+/// Each executor of this crossover binds <see cref="Crossover"/> to a component problem of its own. To keep an executor
+/// across child scopes, such as the turns of a cycle, share this crossover. Sharing <see cref="Crossover"/> alone has no
+/// effect there.
+/// </para>
 /// </remarks>
 public sealed record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
     ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component,
@@ -83,6 +88,10 @@ public sealed record ComponentCrossover<TCompositeCandidate, TCompositeSearchSpa
 /// result being the next first parent, crosses every component of the parents. This holds when the components are
 /// independent, as the fields of a record are. Each component crossover draws from its own random stream, forked by its
 /// position. Validation checks each component's crossover against the component's search space.
+/// </para>
+/// <para>
+/// Its entries are component crossovers. To name, time, count or observe one, wrap the crossover it lifts, as in
+/// <c>crossover.Named("order").On(component)</c>. A substitution that replaces an entry with a wrapper throws.
 /// </para>
 /// </remarks>
 public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>(ValueArray<IComponentCrossover<TCompositeCandidate, TCompositeSearchSpace>> ComponentCrossovers)

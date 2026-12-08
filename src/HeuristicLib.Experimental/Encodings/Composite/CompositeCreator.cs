@@ -60,6 +60,11 @@ public readonly struct ComponentValues<TCompositeCandidate>
 /// derives from this record, so every entry pairs a component with a creator of the component's type. Components and
 /// creators are open to any author, the entry that pairs them is not.
 /// </para>
+/// <para>
+/// Each executor of the composite creator binds the creators of its entries to component problems of its own. To keep an
+/// executor across child scopes, such as the turns of a cycle, share the composite creator. Sharing the creator of an
+/// entry alone has no effect there.
+/// </para>
 /// </remarks>
 public abstract record ComponentCreatorEntry<TCompositeCandidate, TCompositeSearchSpace> : IConfigurationNode
     where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>

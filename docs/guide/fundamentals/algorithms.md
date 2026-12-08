@@ -114,6 +114,44 @@ await foreach (var state in algorithm.RunStreaming(problem, random))
 
 Each call starts a fresh run. See [Algorithm runs](/guide/execution/running-algorithms) for cancellation, budgets and reproducibility.
 
+## Let the search find its step sizes {#self-adaptation}
+
+A mutation step size that suits the start of a run is too large near the optimum, and variables on different scales need different step sizes. With **self-adaptation** every candidate carries its own step sizes. They are mutated with the candidate and survive when it is selected, so you set only where they start.
+
+::: warning Experimental
+Self-adaptation is in the Experimental package, whose API may change between prereleases. Add it with `dotnet add package HEAL.HeuristicLib.Experimental --prerelease`.
+:::
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/SelfAdaptationDocumentationSpecs.cs#self-adaptation-imports{csharp}
+
+In this problem the last variable is 1000 times more sensitive than the first. No single step size suits all four:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/SelfAdaptationDocumentationSpecs.cs#self-adaptation-problem{csharp}
+
+### Use the self-adaptive evolution strategy
+
+`EvolutionStrategy.SelfAdaptive` is the textbook algorithm, ready to run:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/SelfAdaptationDocumentationSpecs.cs#self-adaptation-evolution-strategy{csharp}
+
+The run brings all four variables to their optimum at 1. The problem evaluates only the **object parameters**, here the point. The **strategy parameters** hold the step sizes, one per variable. Pass `stepSizePerPosition: false` to share one step size across all variables, which is enough when they have similar scales.
+
+Start with a step size no wider than the bounds. A run recovers from one that is too small, but one many times wider than the bounds can leave it stuck at their corners.
+
+### Add self-adaptation to any algorithm
+
+The evolution strategy has no special support for this. Self-adaptation comes from the operators and from a decoder, so you can add it to other algorithms too. This genetic algorithm evolves its step sizes the same way:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/SelfAdaptationDocumentationSpecs.cs#self-adaptation-genetic-algorithm{csharp}
+
+- The algorithm searches candidates made of two parts, the point and its step sizes. The creator and the crossover combine one operator for each part.
+- `LogNormalSelfAdaptiveMutator` mutates the step sizes first, then the point with the new step sizes.
+- `Decoded(stepSizes)` turns the algorithm into one for the original problem, which sees only the point.
+
+Any algorithm with a creator and a mutator can be built this way. Whether it finds good step sizes depends on its selection. Good step sizes spread only when many children compete for few places, so this genetic algorithm mutates every child and uses a tournament size of 7. With the default tournament size of 2 it does not solve the problem.
+
+To adapt the step sizes of one part of a [composite candidate](/guide/fundamentals/search-spaces#composite-search-spaces), pass that part to `StepSizeSelfAdaptation.For(component)`, such as `Part2` of the composite search space type. Then place the mutator on the part and its step sizes with `new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted)`. [Candidate model](/reference/candidate-model#strategy-parameters-and-self-adaptation) explains the concepts. To change one mutation strength for the whole run by feedback instead, see [Adaptable parameters](/guide/fundamentals/operator-composition#adaptable-parameters).
+
 ## Compare algorithms fairly
 
 - Use the same problem instances and seed schedule.

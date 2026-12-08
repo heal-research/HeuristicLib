@@ -21,6 +21,11 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// keyed by the decoded candidate, put a
 /// <see cref="DecodingEvaluator{TGenotype, TGenotypeSearchSpace, TCandidate, TSearchSpace}"/> in that slot.
 /// </para>
+/// <para>
+/// Each executor of this algorithm binds the wrapped algorithm to a decoded problem of its own. Sharing an operator of the
+/// wrapped algorithm around this algorithm, such as its caching evaluator across the turns of a cycle, therefore has no
+/// effect. Share a caching evaluator inside such a decoding evaluator instead, which binds to the problem itself.
+/// </para>
 /// </remarks>
 public sealed record DecodingAlgorithm<TCandidate, TSearchSpace, TGenotype, TGenotypeSearchSpace, TSearchState>(
     IDecoder<TGenotype, TGenotypeSearchSpace, TCandidate, TSearchSpace> Decoder,

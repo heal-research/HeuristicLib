@@ -34,6 +34,10 @@ public interface IComponentMutator<TCompositeCandidate, TCompositeSearchSpace> :
 /// with a <see cref="CompositeMutator{TCompositeCandidate, TCompositeSearchSpace}"/> of one component mutator per
 /// component, or one component per candidate with <see cref="ChoosePerItem{TOperation, TCandidate}"/> over component
 /// mutators.
+/// <para>
+/// Each executor of this mutator binds <see cref="Mutator"/> to a component problem of its own. To keep an executor across
+/// child scopes, such as the turns of a cycle, share this mutator. Sharing <see cref="Mutator"/> alone has no effect there.
+/// </para>
 /// </remarks>
 public sealed record ComponentMutator<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(
     ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component,
@@ -86,6 +90,10 @@ public sealed record ComponentMutator<TCompositeCandidate, TCompositeSearchSpace
 /// one randomly chosen component per candidate with
 /// <see cref="ChoosePerItem.Create{TOperation, TCandidate}(IReadOnlyList{IOperator{TOperation, TCandidate}})"/> over the
 /// component mutators instead. Validation checks each component's mutator against the component's search space.
+/// </para>
+/// <para>
+/// Its entries are component mutators. To name, time, count or observe one, wrap the mutator it lifts, as in
+/// <c>mutator.Named("swap").On(component)</c>. A substitution that replaces an entry with a wrapper throws.
 /// </para>
 /// </remarks>
 public sealed record CompositeMutator<TCompositeCandidate, TCompositeSearchSpace>(ValueArray<IComponentMutator<TCompositeCandidate, TCompositeSearchSpace>> ComponentMutators)

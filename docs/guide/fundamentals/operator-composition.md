@@ -353,6 +353,8 @@ See [Analysis of algorithm runs](/guide/execution/observability-and-analysis) fo
 
 ## Adaptable parameters
 
+An adaptation changes a parameter for the whole run by feedback. To let every candidate carry its own step sizes instead, see [self-adaptation](/guide/fundamentals/algorithms#self-adaptation).
+
 <<< ../../../test/HeuristicLib.Tests.Docs/Extending/AdaptationDocumentationSpecs.cs#adaptation-wiring{csharp}
 
 `GaussianMutator.MutationStrength` remains the configured base value. Its optional `MutationStrengthAdaptation` child is an `IConfigurationNode<IAdaptation>`: the executor resolves it and calls `Apply(baseValue)` once per mutation invocation. `ScaleAdaptation` starts with factor 1 and `OffsetAdaptation` with offset 0. A rule writes their runtime objects through the settable `Factor` and `Offset` properties.
