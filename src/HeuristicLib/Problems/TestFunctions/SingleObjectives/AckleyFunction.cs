@@ -21,8 +21,8 @@ public class AckleyFunction(int dimension) : IGradientTestFunction
     private const double B = 0.2;
     private const double PiTwo = 2 * Math.PI;
     public int Dimension { get; } = dimension;
-    public double Min => -32.768;
-    public double Max => 32.768;
+    public RealVector Min { get; } = -32.768;
+    public RealVector Max { get; } = 32.768;
     public ObjectiveDirection Objective => ObjectiveDirection.Minimize;
 
     public double Evaluate(RealVector solution)

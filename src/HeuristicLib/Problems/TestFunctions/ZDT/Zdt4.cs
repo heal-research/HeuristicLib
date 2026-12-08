@@ -3,16 +3,21 @@ using HEAL.HeuristicLib.Encodings.RealVectors;
 namespace HEAL.HeuristicLib.Problems.TestFunctions;
 
 /// <summary>
-/// ZDT4, with g = 1 + 10 (n - 1) + sum(x[i]^2 - 10 cos(4 pi x[i])) over x2..xn and h = 1 - sqrt(f1 / g), which has
-/// 21^9 local Pareto-optimal fronts on the published domain.
+/// ZDT4, with g = 1 + 10 (n - 1) + sum(x[i]^2 - 10 cos(4 pi x[i])) over x2..xn and h = 1 - sqrt(f1 / g), on
+/// [0, 1] for x1 and [-5, 5] for x2..xn, which has 21^9 local Pareto-optimal fronts for n = 10.
 /// </summary>
 /// <remarks>
 /// Described by Zitzler, Deb and Thiele (2000), Comparison of Multiobjective Evolutionary Algorithms: Empirical
-/// Results, Evolutionary Computation 8(2), which bounds x1 to [0, 1] and x2..xn to [-5, 5]. <see cref="Zdt.Min"/> and
-/// <see cref="Zdt.Max"/> report [0, 1] for all variables, so a search space built from them restricts x2..xn.
+/// Results, Evolutionary Computation 8(2).
 /// </remarks>
-public class Zdt4(int dimension) : Zdt(dimension)
+public class Zdt4 : Zdt
 {
+    public Zdt4(int dimension) : base(dimension)
+    {
+        Min = [0, .. Enumerable.Repeat(-5.0, dimension - 1)];
+        Max = [1, .. Enumerable.Repeat(5.0, dimension - 1)];
+    }
+
     protected override double G(RealVector solution)
     {
         var count = solution.Count;

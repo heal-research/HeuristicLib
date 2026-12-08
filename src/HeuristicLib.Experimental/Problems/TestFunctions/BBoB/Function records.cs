@@ -16,8 +16,8 @@ namespace HEAL.HeuristicLib.Problems.TestFunctions.BBoB;
 public abstract record BBoBFunction : ITestFunction
 {
     public required int Dimension { get; init; }
-    public double Min { get; init; } = -5;
-    public double Max { get; init; } = 5;
+    public RealVector Min { get; init; } = -5;
+    public RealVector Max { get; init; } = 5;
     public ObjectiveDirection Objective => ObjectiveDirection.Minimize;
     public abstract double Evaluate(RealVector solution);
 }

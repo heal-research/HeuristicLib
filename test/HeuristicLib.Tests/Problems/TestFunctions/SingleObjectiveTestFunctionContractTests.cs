@@ -19,7 +19,7 @@ public abstract class SingleObjectiveTestFunctionContractTests<TFunction> where 
     protected static Gen<RealVector> Points(ITestFunction function, bool interior = false)
     {
         return Gen.Double[interior ? 0.01 : 0, interior ? 0.99 : 1].Array[function.Dimension]
-            .Select(values => RealVector.Create(values.Select(value => function.Min + value * (function.Max - function.Min))));
+            .Select(values => function.Min + RealVector.Create(values) * (function.Max - function.Min));
     }
 
     [Theory]
@@ -60,12 +60,13 @@ public abstract class SingleObjectiveTestFunctionContractTests<TFunction> where 
         ExemptIfDeclared(nameof(DomainMembersAndCorners_HaveFiniteValues), name);
         var function = Implementations[name].Function;
         // Keep the sampled box nonempty: a collapsed/reversed advertised interval must not make F4 vacuous.
-        function.Min.ShouldBeLessThan(function.Max);
+        (function.Min < function.Max).All().ShouldBeTrue();
         Should.NotThrow(() => Points(function).Sample(point => double.IsFinite(function.Evaluate(point)).ShouldBeTrue(), iter: 50));
         // Every corner, including mixed minima/maxima; dimensions here are 3.
+        var domain = new BoundedRealVectorSearchSpace(function.Dimension, function.Min, function.Max);
         for (var mask = 0; mask < 1 << function.Dimension; mask++)
         {
-            var point = RealVector.Create(Enumerable.Range(0, function.Dimension).Select(i => (mask & 1 << i) == 0 ? function.Min : function.Max));
+            var point = RealVector.Create(Enumerable.Range(0, function.Dimension).Select(i => (mask & 1 << i) == 0 ? domain.GetMinimum(i) : domain.GetMaximum(i)));
             double.IsFinite(function.Evaluate(point)).ShouldBeTrue();
         }
     }
@@ -126,8 +127,8 @@ public sealed class StandardFunctionContractTests : SingleObjectiveTestFunctionC
     {
         var function = Implementations[name].Function;
 
-        function.Min.ShouldBe(min);
-        function.Max.ShouldBe(max);
+        function.Min.ShouldBe([min]);
+        function.Max.ShouldBe([max]);
         function.Objective.ShouldBe(ObjectiveDirection.Minimize);
     }
 

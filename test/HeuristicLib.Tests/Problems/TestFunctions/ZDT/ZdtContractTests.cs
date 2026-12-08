@@ -62,8 +62,8 @@ public sealed class RealZdtContractTests : ZdtContractTests<Zdt>
     {
         var function = Implementations[name];
         // Strict interior avoids sqrt(f1)'s endpoint and ZDT6's mean(x2..n)=0 singularity.
-        Should.NotThrow(() => Gen.Double[0.01, 0.99].Array[function.Dimension].Sample(values =>
-            TestFunctionAssertions.AssertGradientMatchesFiniteDifferences(function, RealVector.Create(values), tolerance: 1e-4, epsilon: 1e-6), iter: 50));
+        Should.NotThrow(() => Points(function, 0.01, 0.99).Sample(point =>
+            TestFunctionAssertions.AssertGradientMatchesFiniteDifferences(function, point, tolerance: 1e-4, epsilon: 1e-6), iter: 50));
     }
 
     // Front x1 is in [0,1]. Other coordinates are zero (g=1).
@@ -83,11 +83,18 @@ public sealed class RealZdtContractTests : ZdtContractTests<Zdt>
 
     protected override void CheckDomainMembersAndCorners(Zdt function, Action<IReadOnlyList<double>> check)
     {
-        Should.NotThrow(() => Gen.Double[function.Min, function.Max].Array[function.Dimension]
-            .Sample(values => check(function.Evaluate(RealVector.Create(values))), iter: 50));
+        Should.NotThrow(() => Points(function, 0, 1).Sample(point => check(function.Evaluate(point)), iter: 50));
+        var domain = new BoundedRealVectorSearchSpace(function.Dimension, function.Min, function.Max);
         for (var mask = 0; mask < 1 << function.Dimension; mask++)
             check(function.Evaluate(RealVector.Create(Enumerable.Range(0, function.Dimension)
-                .Select(i => (mask & 1 << i) == 0 ? function.Min : function.Max))));
+                .Select(i => (mask & 1 << i) == 0 ? domain.GetMinimum(i) : domain.GetMaximum(i)))));
+    }
+
+    // Points of the advertised domain, with each variable between the given fractions of its range.
+    private static Gen<RealVector> Points(Zdt function, double low, double high)
+    {
+        return Gen.Double[low, high].Array[function.Dimension]
+            .Select(values => function.Min + RealVector.Create(values) * (function.Max - function.Min));
     }
 
     [Theory]
@@ -100,19 +107,30 @@ public sealed class RealZdtContractTests : ZdtContractTests<Zdt>
         create(2).Dimension.ShouldBe(2);
     }
 
-    // Zitzler, Deb and Thiele (2000) bound every variable of ZDT1 to ZDT3 and ZDT6 to [0, 1] and minimize both
-    // objectives. ZDT4 is left out: the publication bounds its x2..xn to [-5, 5].
+    // Definition 4 of Zitzler, Deb and Thiele (2000) bounds x1 to [0, 1] in every problem and x2..xn to the given range,
+    // and minimizes both objectives.
     [Theory]
-    [InlineData("ZDT1")]
-    [InlineData("ZDT2")]
-    [InlineData("ZDT3")]
-    [InlineData("ZDT6")]
-    public void AdvertisedDomainAndDirections_MatchTheLiterature(string name)
+    [InlineData("ZDT1", 0.0, 1.0)]
+    [InlineData("ZDT2", 0.0, 1.0)]
+    [InlineData("ZDT3", 0.0, 1.0)]
+    [InlineData("ZDT4", -5.0, 5.0)]
+    [InlineData("ZDT6", 0.0, 1.0)]
+    public void AdvertisedDomainAndDirections_MatchTheLiterature(string name, double tailMin, double tailMax)
     {
         var function = Implementations[name];
+        BoundedRealVectorSearchSpace[] domains =
+        [
+            new(function.Dimension, function.Min, function.Max),
+            function.AsProblem().SearchSpace,
+            new MultiObjectiveTestFunctionProblem(function).SearchSpace
+        ];
 
-        function.Min.ShouldBe(0.0);
-        function.Max.ShouldBe(1.0);
+        foreach (var domain in domains)
+        {
+            Enumerable.Range(0, domain.Length).Select(domain.GetMinimum).ShouldBe([0.0, tailMin, tailMin, tailMin]);
+            Enumerable.Range(0, domain.Length).Select(domain.GetMaximum).ShouldBe([1.0, tailMax, tailMax, tailMax]);
+        }
+
         function.Objective.Directions.ShouldBe([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize]);
     }
 

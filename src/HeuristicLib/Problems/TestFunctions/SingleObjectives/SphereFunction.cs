@@ -13,8 +13,8 @@ namespace HEAL.HeuristicLib.Problems.TestFunctions;
 public class SphereFunction(int dimension) : IGradientTestFunction
 {
     public int Dimension { get; } = dimension;
-    public double Min => -5.12;
-    public double Max => 5.12;
+    public RealVector Min { get; } = -5.12;
+    public RealVector Max { get; } = 5.12;
     public ObjectiveDirection Objective => ObjectiveDirection.Minimize;
 
     public double Evaluate(RealVector solution) => solution.Sum(x => x * x);
