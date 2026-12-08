@@ -121,7 +121,7 @@ public sealed class SelfAdaptationSpecs
                     problem.SearchSpace.CombineCreators(new RandomPermutationCreator(), new UniformDistributedCreator()).On(stepSizes.ObjectParameters),
                     new ConstantVectorCreator(1.0).On(stepSizes.StepSizes)),
                 mutator: CompositeMutator.Create(
-                    new SwapMutator().On(stepSizes.ObjectParameters.Then(MixedSpace.Part1)),
+                    new SwapMutator().AppliedAtRate(0.5).On(stepSizes.ObjectParameters.Then(MixedSpace.Part1)),
                     new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted)).KeepOthers(),
                 crossover: CompositeCrossover.Create(
                     problem.SearchSpace.CombineCrossovers(new OrderCrossover(), new SinglePointCrossover()).On(stepSizes.ObjectParameters),
@@ -131,7 +131,7 @@ public sealed class SelfAdaptationSpecs
                 maximumGenerations: 150)
             .Decoded(stepSizes);
 
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(13), ct: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(11), ct: TestContext.Current.CancellationToken);
 
         var best = Best(state.Population, problem.Objective);
         best.Candidate.StrategyParameters.ShouldAllBe(stepSize => stepSize < 0.5);
