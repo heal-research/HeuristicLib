@@ -19,8 +19,8 @@ public abstract class MetaTestFunction : ITestFunction
     }
 
     public virtual int Dimension => Inner.Dimension;
-    public double Min => Inner.Min;
-    public double Max => Inner.Max;
+    public RealVector Min => Inner.Min;
+    public RealVector Max => Inner.Max;
     public ObjectiveDirection Objective => Inner.Objective;
 
     public abstract double Evaluate(RealVector solution);

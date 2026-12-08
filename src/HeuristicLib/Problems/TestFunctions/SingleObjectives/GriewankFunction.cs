@@ -16,8 +16,8 @@ public class GriewankFunction(int dimension) : IGradientTestFunction
 
     private const double A = 4000;
     public int Dimension { get; } = dimension;
-    public double Min => -600;
-    public double Max => 600;
+    public RealVector Min { get; } = -600;
+    public RealVector Max { get; } = 600;
     public ObjectiveDirection Objective => ObjectiveDirection.Minimize;
 
     public double Evaluate(RealVector solution)

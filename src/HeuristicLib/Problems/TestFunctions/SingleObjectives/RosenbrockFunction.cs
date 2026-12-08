@@ -16,8 +16,8 @@ public class RosenbrockFunction(int dimension) : IGradientTestFunction
 
     private const double A = 100;
     public int Dimension { get; } = dimension;
-    public double Min => -2.048;
-    public double Max => 2.048;
+    public RealVector Min { get; } = -2.048;
+    public RealVector Max { get; } = 2.048;
     public ObjectiveDirection Objective => ObjectiveDirection.Minimize;
 
     public double Evaluate(RealVector solution)

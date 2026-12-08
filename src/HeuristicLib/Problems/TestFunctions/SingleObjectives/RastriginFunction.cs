@@ -17,8 +17,8 @@ public class RastriginFunction(int dimension) : IGradientTestFunction
     private const double A = 10;
     private const double PiTwo = 2 * Math.PI;
     public int Dimension { get; } = dimension;
-    public double Min => -5.12;
-    public double Max => 5.12;
+    public RealVector Min { get; } = -5.12;
+    public RealVector Max { get; } = 5.12;
     public ObjectiveDirection Objective => ObjectiveDirection.Minimize;
 
     public double Evaluate(RealVector solution)
