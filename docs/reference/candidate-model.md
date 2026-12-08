@@ -79,6 +79,8 @@ Combining works when each operator reads and writes only its own component and t
 
 Validation checks an operator on a component against the search space of that component. When the operators of every component keep their values inside their search spaces, the composite operator keeps every component valid. The whole candidate is valid too, unless the composite search space has a rule across components.
 
+[Execution resolution](/contributing/architecture/execution-resolution#operators-on-components) explains how a composite operator builds the operators in its slots.
+
 ### Rules across components
 
 A composite search space may relate its components. The number of step sizes must be one or the length of the vector they mutate, and a packing may have to fit the tour. An operator on one component cannot keep such a rule, because it sees only its own component.

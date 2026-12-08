@@ -52,6 +52,50 @@ Each resolution of an algorithm calls its `CreateExecutor` with a scope typed to
 
 A consumer-defined role is an `IConfigurationNode<TExecutionNode>` resolved through `ResolutionScope.Resolve`. A wrapper of the role implements the role, declares the child it holds and wraps the child's execution node in its `CreateExecutionNode`.
 
+### Operators on components
+
+::: warning Experimental
+Composite operators are in the Experimental package, whose API may change between prereleases.
+:::
+
+A composite operator, such as `CompositeMutator`, holds one slot per component. [Candidate model](/reference/candidate-model#operators-on-components) describes slots for users. This section describes how the composite resolves the operators in them.
+
+An ordinary operator resolves its child with `scope.Resolve(child)`, because both work on the same candidate type. A composite operator needs two more steps:
+
+- **A view for the component.** A permutation mutator works on the tour, not on the whole candidate. `ComponentExecution.Scope(scope, component)` creates a `ComponentProblem` for the component and returns a typed view of the same scope for it.
+- **The component's type.** That view needs the types of the component at compile time. The slots of one composite have different component types and share one list, so the composite sees only their common base. `slot.Accept(visitor)` calls the visitor back with the slot's own types.
+
+The visitor resolves nothing by itself. It only provides the place where the types are known and an ordinary `Resolve` compiles. This is the visitor of `CompositeMutator`, with its type arguments shortened:
+
+```csharp
+public MutateSlot Visit<TComponent, TComponentSearchSpace>(ComponentSlot<Mutation, ...> slot)
+{
+    var component = slot.Component;
+    var mutator = ComponentExecution.Scope(scope, component).Resolve(slot.Operator);
+    return (parents, children, random) =>
+    {
+        var mutated = mutator.Mutate([.. parents.Select(component.Get)], random);
+        return [.. children.Zip(mutated, component.With)];
+    };
+}
+```
+
+The returned delegate hides the component's type again, so the delegates of all slots fit into one array. The order of events is:
+
+1. `CreateExecutor` of the composite creates one visitor that holds the scope, and passes it to every slot.
+2. For each slot, the visitor creates the view, resolves the operator and returns the delegate.
+3. The executor of the composite keeps only these delegates. A call runs them in slot order and uses neither the visitor nor the scope.
+
+This has three consequences:
+
+- A slot has no executor. Only the operator in it does.
+- Sharing the operator in a slot has no effect across child scopes. A scope holds executors by configuration and problem, and each construction of the composite creates new component problems. Share the composite operator instead.
+- Validation does not use the visitor. It follows the declared parameters, and the slot's `Operator` parameter states the execution and the search space of its child with `ChildExecution` and `ChildSearchSpace`.
+
+The delegates are runtime objects of one executor. No configuration holds them, so a composite operator still compares by value and can be serialized.
+
+A composite operator for another role implements `IComponentSlotVisitor` in the same way. The API usage spec `CompositeRefinerDesign` shows one for refiners.
+
 ### Observation sources
 
 Operator invocations and algorithm iterations or calls are observed by wrapping their executors. [Observation boundaries](/contributing/architecture/analyzers#observation-boundaries) describes the sources, the observation wrapper and how a Cycle turn is observed.
