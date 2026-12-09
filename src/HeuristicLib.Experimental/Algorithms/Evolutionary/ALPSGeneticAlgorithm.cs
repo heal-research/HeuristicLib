@@ -19,15 +19,19 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// <item>Each layer selects parents among its own members and those of the next <see cref="MatingPoolRange"/> younger
 /// layers, and fills <see cref="LayerSize"/> places with its own elites and offspring. An offspring's birth generation
 /// blends those of its parents, weighted by <see cref="AgeInheritance"/>, so it is one generation older than its parents
-/// were. A layer without members, such as a layer that just opened, selects among the members of the layer below.</item>
+/// were. A layer without members, such as a layer that just opened, selects among the younger layers of its mating
+/// pool, and at least among the layer below.</item>
 /// <item>Every <see cref="AgeGap"/> generations, the bottom layer is filled with new random candidates instead.</item>
 /// <item>The next layer opens once the run is as old as the age limit of the oldest open layer.</item>
 /// <item>Members older than their layer's age limit move to the next layer, which keeps its best
 /// <see cref="LayerSize"/> members. The last layer has no age limit.</item>
 /// </list>
 /// The selector works on aged candidates, so each parent brings its birth generation along. Every other operator works
-/// on the problem's candidates, and the algorithm sets the birth generations. Each layer calls each operator once per
-/// generation, on its own candidates only.
+/// on the problem's candidates, and the algorithm sets the birth generations. Each generation, a layer calls the creator
+/// when it is reseeded, and otherwise the selector on its mating pool and the crossover and mutator on its offspring.
+/// It then calls the refiner and the evaluator on its new candidates. Each of these calls sees one layer's candidates,
+/// or its mating pool. The terminator and the interceptor see the whole <see cref="AlpsState{TCandidate}"/> once per
+/// generation.
 /// <para>
 /// Described by Hornby (2006), ALPS: The Age-Layered Population Structure for Reducing the Problem of Premature
 /// Convergence, Proceedings of the Genetic and Evolutionary Computation Conference. As in HeuristicLab, every surviving
@@ -50,7 +54,8 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// <summary>Gets the number of layers the run can open. The expected value is at least two.</summary>
     /// <remarks>
     /// Values below one act as one. Layers open one after another during the run, so a large value such as
-    /// <see cref="int.MaxValue"/> lets the run add layers for as long as it lasts.
+    /// <see cref="int.MaxValue"/> lets the run add layers for as long as it lasts. A run from a state with more layers
+    /// fails.
     /// </remarks>
     public int NumberOfLayers { get; init; } = AlpsGeneticAlgorithmDefaults.NumberOfLayers;
 
@@ -88,7 +93,8 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// <summary>Gets the selector of the parents in each layer.</summary>
     /// <remarks>
     /// It selects aged candidates, so each parent brings its birth generation along. It is set up for a problem over aged
-    /// candidates, which evaluates the problem's candidates they hold.
+    /// candidates, which evaluates the problem's candidates they hold. Validation checks it without that problem, so a
+    /// requirement on the objective, such as a total order, fails only during the run.
     /// </remarks>
     public IOperator<Selection, AgedCandidate<TCandidate>> Selector { get; init; } = AlpsGeneticAlgorithmDefaults.Selector<TCandidate>();
 
@@ -254,6 +260,9 @@ public record AlpsGeneticAlgorithm<TCandidate>
         {
             // The first step is a generation without previous layers. It opens the bottom layer and seeds it.
             var previousLayers = previousState?.Layers ?? [];
+            if (previousLayers.Count > numberOfLayers)
+                throw new InvalidOperationException($"The state that {nameof(AlpsGeneticAlgorithm)} continues from has {previousLayers.Count} layers, but its {nameof(NumberOfLayers)} allows {numberOfLayers}.");
+
             var generation = previousState is null ? 0 : previousState.Generation + 1;
             var opensLayer = previousLayers.IsEmpty || (previousLayers.Count < numberOfLayers && generation >= GetAgeLimit(previousLayers.Count - 1));
             var seedsBottomLayer = previousLayers.IsEmpty || previousLayers[0].EvaluatedCandidates.IsEmpty || generation % ageGap == 0;

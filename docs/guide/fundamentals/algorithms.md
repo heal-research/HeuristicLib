@@ -177,7 +177,7 @@ The search state shows the layers from youngest to oldest, and `AgedPopulation` 
 - Layers open during the run, the last one here after 90 generations. A run that ends before that does not use them all.
 - `Elites` keeps the best members of each layer. When the bottom layer starts over, it loses its best members too. Their offspring in the next layer carry on what they found.
 - `MatingPoolRange` sets how many younger layers each layer selects parents from, and `AgeInheritance` moves an offspring's age from its older toward its younger parent's.
-- Each layer calls every operator once per generation, so an operator only sees the candidates of one layer at a time.
+- Each layer calls its operators once per generation, so they see the candidates of one layer at a time. The selector sees the layer's mating pool, which can include younger layers. A reseeded layer only calls the creator, refiner and evaluator. The terminator and interceptor see the whole state once per generation.
 
 ## Compare algorithms fairly
 

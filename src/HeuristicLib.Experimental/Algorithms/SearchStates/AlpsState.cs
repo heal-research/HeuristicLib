@@ -22,13 +22,16 @@ public record AlpsState<TCandidate> : SearchState, IPopulationState<TCandidate>
     /// <summary>The problem's candidates of all layers, from the youngest layer to the oldest.</summary>
     /// <remarks>
     /// Analyzers and terminators that read a population see these, without their birth generations. The aged candidates
-    /// are in <see cref="AgedPopulation"/>.
+    /// are in <see cref="AgedPopulation"/>. Each read builds a new population.
     /// </remarks>
     public Population<TCandidate> Population =>
-        Algorithms.Population.From(AgedPopulation.EvaluatedCandidates.Select(member => EvaluatedCandidate.From(member.Candidate.Candidate, member.ObjectiveVector)));
+        Algorithms.Population.From(Layers.SelectMany(layer => layer.EvaluatedCandidates).Select(member => EvaluatedCandidate.From(member.Candidate.Candidate, member.ObjectiveVector)));
 
     /// <summary>The aged candidates of all layers, from the youngest layer to the oldest.</summary>
-    /// <remarks>These are the members of <see cref="Layers"/> themselves, so <see cref="GetAge"/> gives their ages.</remarks>
+    /// <remarks>
+    /// These are the members of <see cref="Layers"/> themselves, so <see cref="GetAge"/> gives their ages. Each read builds a
+    /// new population.
+    /// </remarks>
     public Population<AgedCandidate<TCandidate>> AgedPopulation => Algorithms.Population.From(Layers.SelectMany(layer => layer.EvaluatedCandidates));
 
     /// <summary>Returns the number of generations the genetic material of <paramref name="candidate"/> has been in the population.</summary>

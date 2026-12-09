@@ -18,6 +18,7 @@ public class AlpsSpecs
         var problem = new TravelingSalesmanProblem();
 
         var recommended = AlpsGeneticAlgorithm.For(problem, numberOfLayers: 5, ageGap: 10);
+        var fromSearchSpace = AlpsGeneticAlgorithm.For(problem.SearchSpace, recommended.Creator, recommended.Crossover, recommended.Mutator, numberOfLayers: 5, ageGap: 10);
         var created = AlpsGeneticAlgorithm.Create(recommended.Creator, recommended.Crossover, recommended.Mutator, numberOfLayers: 5, ageGap: 10);
         var constructed = new AlpsGeneticAlgorithm<Permutation>
         {
@@ -28,6 +29,7 @@ public class AlpsSpecs
             AgeGap = 10
         };
 
+        recommended.ShouldBe(fromSearchSpace);
         recommended.ShouldBe(created);
         recommended.ShouldBe(constructed);
     }

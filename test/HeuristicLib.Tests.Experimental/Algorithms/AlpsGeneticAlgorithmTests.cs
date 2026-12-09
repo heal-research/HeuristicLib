@@ -138,6 +138,24 @@ public sealed class AlpsGeneticAlgorithmTests
         run.Result(pools).Snapshot().Select(entry => entry.Value).ShouldBe(expectedPools);
     }
 
+    // The last layer has no members, like a layer that just opened. Without a younger layer in its mating pool it takes
+    // the layer below.
+    [Theory]
+    [InlineData(0, "3 4")]
+    [InlineData(1, "3 4")]
+    [InlineData(2, "3 4 1 2")]
+    public void ALayerWithoutMembers_SelectsAmongTheYoungerLayersOfItsMatingPool(int matingPoolRange, string expectedPool)
+    {
+        var algorithm = Copying with { AgeGap = 10, AgingScheme = AgingScheme.Linear, NumberOfLayers = 3, MatingPoolRange = matingPoolRange, MaximumGenerations = 1 };
+        var pools = algorithm.Selector.Invocations.Trace(observation => string.Join(' ', observation.Population.Select(member => member.Candidate.Candidate)));
+        var state = State(generation: 31, [(1, 1), (2, 1)], [(3, 15), (4, 15)], []);
+
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [pools]);
+        run.Stream(state, TestContext.Current.CancellationToken).ToList();
+
+        run.Result(pools).Snapshot()[^1].Value.ShouldBe(expectedPool);
+    }
+
     // The limits are 10 and 20. In the middle layer one offspring reaches age 20 and stays, the other reaches 21 and moves.
     [Theory]
     [InlineData(6, new[] { 5, 6 })]
@@ -261,6 +279,16 @@ public sealed class AlpsGeneticAlgorithmTests
         var exception = Should.Throw<InvalidOperationException>(() => Run(Copying with { Refiner = new DroppingRefiner(), MaximumGenerations = 1 }));
 
         exception.Message.ShouldContain("Refiner");
+    }
+
+    [Fact]
+    public void ARunFromAStateWithMoreLayersThanAllowed_Fails()
+    {
+        var algorithm = Copying with { NumberOfLayers = 1, MaximumGenerations = 1 };
+
+        var exception = Should.Throw<InvalidOperationException>(() => Run(algorithm, initialState: State(3, [(7, 0), (8, 0)], [(1, 3), (2, 3)])));
+
+        exception.Message.ShouldContain("NumberOfLayers");
     }
 
     [Fact]
