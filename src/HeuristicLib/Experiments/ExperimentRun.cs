@@ -115,6 +115,12 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         Trials = trials.MoveToImmutable();
     }
 
+    /// <summary>Streams the states of all trials as they are produced.</summary>
+    /// <remarks>
+    /// Builds the executors of all trials before the stream is read. A trial whose setup fails is reported as a failed trial.
+    /// The stream reserves the experiment when it is first read, and a stream that is never read leaves the experiment and
+    /// its trials as they were.
+    /// </remarks>
     public ExecutionStream<ExperimentStreamEntry<ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, TSearchState>> Stream(ExecutionConcurrency? concurrency = null, TSearchState? initialState = null, CancellationToken cancellationToken = default)
     {
         var execution = PrepareCombinedExecution(initialState, cancellationToken);
@@ -124,6 +130,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     public ImmutableArray<Task<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)>> StartTrials(ExecutionConcurrency? concurrency = null, TSearchState? initialState = null, CancellationToken cancellationToken = default)
     {
         var execution = PrepareCombinedExecution(initialState, cancellationToken);
+        StartExecution(checkTrials: false);
         var scheduledExecution = ScheduleTrials(execution, concurrency ?? ExecutionConcurrency.Sequential(), null, cancellationToken);
         ExecutionCompletion = TrackCompletion(scheduledExecution.TrialCompletions, scheduledExecution.WorkersCompletion, cancellationToken);
         return scheduledExecution.TrialCompletions.Select((completion, index) => RequireFinalState(Trials[index], completion)).ToImmutableArray();
@@ -132,6 +139,9 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     private async IAsyncEnumerable<ExperimentStreamEntry<ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, TSearchState>> StreamScheduledExecution(PreparedCombinedExecution execution, ExecutionConcurrency concurrency,
         CancellationToken streamCancellation, [EnumeratorCancellation] CancellationToken enumerationCancellation = default)
     {
+        // Reserved only now, so that a stream that is never read leaves the experiment as it was. A trial started directly
+        // in the meantime fails when its worker reads it.
+        StartExecution(checkTrials: false);
         // The caller's own tokens are marked canceled before any token linked to them, so they decide how the run ends.
         using var stopSource = CancellationTokenSource.CreateLinkedTokenSource(streamCancellation, enumerationCancellation);
         var channel = Channel.CreateUnbounded<ExperimentStreamEntry<ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, TSearchState>>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = concurrency.MaximumConcurrency == 1 });
@@ -208,7 +218,8 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
             .ToImmutableArray();
         var nextTrialIndex = -1;
         var workerCount = concurrency.Kind == ExecutionConcurrencyKind.Sequential ? 1 : Math.Min(concurrency.MaximumConcurrency, execution.PreparedTrials.Length);
-        var workers = Enumerable.Range(0, workerCount).Select(_ => ExecuteTrials()).ToArray();
+        // On the pool, so that no trial work runs on the caller's thread. Each worker checks the token itself.
+        var workers = Enumerable.Range(0, workerCount).Select(_ => Task.Run(ExecuteTrials, CancellationToken.None)).ToArray();
         var workersCompletion = FinishWorkers(workers, completionSources, progressWriter, cancellationToken);
 
         return new ScheduledExecution(completionSources.Select(source => source.Task).ToImmutableArray(), workersCompletion);
@@ -335,12 +346,12 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         }
     }
 
-    private void StartExecution()
+    private void StartExecution(bool checkTrials)
     {
         lock (sync)
         {
             EnsureReady();
-            if (Trials.Any(trial => trial.Run.LifecycleState != RunLifecycleState.Ready))
+            if (checkTrials && Trials.Any(trial => trial.Run.LifecycleState != RunLifecycleState.Ready))
                 throw new InvalidOperationException("An experiment run cannot start after one of its trials has been started directly.");
             lifecycleState = RunLifecycleState.Running;
         }
@@ -377,9 +388,10 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
             TransitionFromRunning(RunLifecycleState.Completed);
     }
 
+    // Builds the executors of all trials. The experiment is reserved meanwhile and ready again afterwards.
     private PreparedCombinedExecution PrepareCombinedExecution(TSearchState? initialState, CancellationToken cancellationToken)
     {
-        StartExecution();
+        StartExecution(checkTrials: true);
         try
         {
             var preparedTrials = ImmutableArray.CreateBuilder<PreparedTrial>(Trials.Length);
@@ -402,13 +414,12 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
                 }
             }
 
-            return new PreparedCombinedExecution(preparedTrials.MoveToImmutable());
+            var execution = new PreparedCombinedExecution(preparedTrials.MoveToImmutable());
+            TransitionFromRunning(RunLifecycleState.Ready);
+            return execution;
         }
         catch (OperationCanceledException)
         {
-            // The trials prepared so far have not started iterating, so canceling them completes immediately.
-            foreach (var trial in Trials)
-                trial.Run.CancelAsync().AsTask().GetAwaiter().GetResult();
             TransitionFromRunning(RunLifecycleState.Canceled);
             throw;
         }

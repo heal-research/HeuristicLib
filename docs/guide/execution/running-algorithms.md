@@ -131,7 +131,7 @@ Private execution data, such as a cache, belongs to an executor, not to the run.
 
 ## Pause and resume an explicit run
 
-An explicit `AlgorithmRun` is returned in `Ready` without constructing the executor graph. Its `LifecycleState` is `Ready`, `Running`, `Paused`, `Completed`, `Canceled` or `Failed`. The run accepts no further analyzers after `CreateRun` returns. Consume each returned stream only once and finish or dispose it before requesting another stream from the run. Requesting another stream while one is active throws without changing the active execution.
+An explicit `AlgorithmRun` is returned in `Ready` without constructing the executor graph. Its `LifecycleState` is `Ready`, `Running`, `Paused`, `Completed`, `Canceled` or `Failed`. The run accepts no further analyzers after `CreateRun` returns. The first call to `Stream` builds the executors, so setup errors are thrown there. A stream reserves the run when you first read it, and a stream you never read leaves the run as it was. Consume each returned stream only once. Requesting or reading another stream while one is being read throws without changing the active execution.
 
 Ending enumeration early, including disposing the stream, leaves the run `Paused`. Call `Stream` again on the same run to resume its retained iterator, executors and run-bound results. The root algorithm is resolved only on the first start. Resuming continues the retained iterator. Supply an initial state only on that first start. Each stream can bring its own cancellation token. Canceling it after its stream has ended has no effect. If it is canceled before you leave the loop, the run is `Canceled` and not `Paused`.
 

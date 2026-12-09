@@ -20,16 +20,16 @@ public class ExperimentRunTests
     }
 
     [Fact]
-    public void CombinedExecution_PreparesEveryTrialBeforeEnumeration()
+    public async Task AStreamThatIsNeverRead_LeavesTheExperimentAndItsTrialsReady()
     {
         var run = CreateRun();
 
-        run.LifecycleState.ShouldBe(RunLifecycleState.Ready);
         _ = run.Stream(ExecutionConcurrency.Concurrent(2), cancellationToken: TestContext.Current.CancellationToken);
 
-        run.LifecycleState.ShouldBe(RunLifecycleState.Running);
-        run.Trials.ShouldAllBe(trial => trial.Run.LifecycleState == RunLifecycleState.Running);
-        Should.Throw<InvalidOperationException>(() => run.Trials[0].Run.Stream(cancellationToken: TestContext.Current.CancellationToken));
+        run.LifecycleState.ShouldBe(RunLifecycleState.Ready);
+        run.Trials.ShouldAllBe(trial => trial.Run.LifecycleState == RunLifecycleState.Ready);
+        (await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken)).Length.ShouldBe(run.Trials.Length);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
     }
 
     [Fact]
@@ -50,15 +50,16 @@ public class ExperimentRunTests
     }
 
     [Fact]
-    public void StartTrials_StartsAndConsumesTheExperimentRun()
+    public async Task StartTrials_StartsAndConsumesTheExperimentRun()
     {
         var run = CreateRun();
 
-        _ = run.StartTrials(cancellationToken: TestContext.Current.CancellationToken);
+        var tasks = run.StartTrials(cancellationToken: TestContext.Current.CancellationToken);
 
         run.LifecycleState.ShouldNotBe(RunLifecycleState.Ready);
-        run.Trials.ShouldAllBe(trial => trial.Run.LifecycleState != RunLifecycleState.Ready);
         Should.Throw<InvalidOperationException>(() => run.StartTrials(cancellationToken: TestContext.Current.CancellationToken));
+        await Task.WhenAll(tasks);
+        run.Trials.ShouldAllBe(trial => trial.Run.LifecycleState == RunLifecycleState.Completed);
     }
 
     [Fact]
@@ -66,11 +67,11 @@ public class ExperimentRunTests
     {
         var run = CreateRun();
 
-        _ = run.Trials[0].Run.Stream(cancellationToken: TestContext.Current.CancellationToken);
+        _ = run.Trials[0].Run.Complete(cancellationToken: TestContext.Current.CancellationToken);
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Ready);
         Should.Throw<InvalidOperationException>(() => run.Stream(cancellationToken: TestContext.Current.CancellationToken));
-        _ = run.Trials[1].Run.Stream(cancellationToken: TestContext.Current.CancellationToken);
+        _ = run.Trials[1].Run.Complete(cancellationToken: TestContext.Current.CancellationToken);
     }
 
     [Fact]

@@ -14,7 +14,7 @@ const arrow = `url(#${id}-arrow)`;
             class="hl-dg"
             viewBox="-24 -8 712 256"
             role="img"
-            aria-label="AlgorithmRun states. Ready moves to Running when Stream is called. Running moves to Paused when the consumer leaves the stream, and Stream resumes it. Running ends in Completed when the algorithm stops, in Failed on an exception, and in Canceled when the token is canceled."
+            aria-label="AlgorithmRun states. Ready moves to Running when a stream is first read. Running moves to Paused when the consumer leaves the stream, and reading a new stream resumes it. Running ends in Completed when the algorithm stops, in Failed on an exception, and in Canceled when the token is canceled."
         >
             <ArrowMarkers :id="id" />
             <g class="shadow">

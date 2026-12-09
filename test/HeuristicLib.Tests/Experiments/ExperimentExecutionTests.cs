@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Experiments;
 using HEAL.HeuristicLib.Tests.Experiments.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
@@ -173,8 +174,40 @@ public class ExperimentExecutionTests
 
         callerCancellation.IsCancellationRequested.ShouldBeFalse();
         run.LifecycleState.ShouldBe(RunLifecycleState.Stopped);
-        run.Trials.ShouldAllBe(trial => trial.Run.LifecycleState == RunLifecycleState.Canceled);
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Canceled, RunLifecycleState.Ready]);
         disposalCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task StartTrials_ReturnsBeforeTheFirstIterationOfATrialEnds()
+    {
+        using var released = new ManualResetEventSlim();
+        var releasedInTime = false;
+        var run = new BlockingAlgorithm(() => releasedInTime = released.Wait(TimeSpan.FromSeconds(10), CancellationToken.None))
+            .Repeat(1).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+
+        var tasks = run.StartTrials(cancellationToken: TestContext.Current.CancellationToken);
+        released.Set();
+        await tasks.Single();
+
+        releasedInTime.ShouldBeTrue();
+    }
+
+    // Blocks its first iteration, as a slow synchronous evaluation would.
+    private sealed record BlockingAlgorithm(Func<bool> Block) : Algorithm<BlockingAlgorithm, int, PopulationState<int>>
+    {
+        protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope) =>
+            new Executor(Block);
+
+        private sealed class Executor(Func<bool> block) : AlgorithmExecutor<PopulationState<int>>
+        {
+            public override async IAsyncEnumerable<PopulationState<int>> RunStreamingAsync(IRandomNumberGenerator random, PopulationState<int>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
+            {
+                await Task.CompletedTask;
+                block();
+                yield return ExperimentTestSupport.CreateState(1);
+            }
+        }
     }
 
     [Fact]
@@ -230,7 +263,7 @@ public class ExperimentExecutionTests
 
         tasks.ShouldAllBe(task => task.IsCanceled);
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
-        run.Trials.ShouldAllBe(trial => trial.Run.LifecycleState == RunLifecycleState.Canceled);
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Canceled, RunLifecycleState.Ready]);
         disposalCount.ShouldBe(1);
     }
 

@@ -69,17 +69,31 @@ public abstract class AlgorithmRun
     {
         lock (sync)
         {
-            if (LifecycleState == RunLifecycleState.Completed)
+            if (!CanStart())
                 return null;
-            if (LifecycleState == RunLifecycleState.Running)
-                throw new InvalidOperationException("This run already has an active execution stream.");
-            if (LifecycleState is not (RunLifecycleState.Ready or RunLifecycleState.Paused))
-                throw new InvalidOperationException($"A run cannot continue while its lifecycle state is {LifecycleState}.");
 
             LifecycleState = RunLifecycleState.Running;
             return scope;
         }
     }
+
+    // Checks without reserving the run. False for a completed run, which has nothing left to stream.
+    private protected bool CanStart()
+    {
+        lock (sync)
+        {
+            if (LifecycleState == RunLifecycleState.Completed)
+                return false;
+            if (LifecycleState == RunLifecycleState.Running)
+                throw new InvalidOperationException("This run already has an active execution stream.");
+            if (LifecycleState is not (RunLifecycleState.Ready or RunLifecycleState.Paused))
+                throw new InvalidOperationException($"A run cannot continue while its lifecycle state is {LifecycleState}.");
+            return true;
+        }
+    }
+
+    // Releases the run after its executors are built, before a stream reads it.
+    private protected void ExecutionPrepared() => TransitionFromRunning(RunLifecycleState.Ready);
 
     protected void ExecutionCompleted() => TransitionFromRunning(RunLifecycleState.Completed);
 
@@ -114,6 +128,7 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
     // The executors keep this source's token for the whole run, while every stream brings a token of its own. The source
     // holds no timer, so it needs no disposal.
     private readonly CancellationTokenSource cancellation;
+    private IAlgorithmExecutor<TSearchState>? executor;
     private IAsyncEnumerator<TSearchState>? execution;
 
     public IAlgorithm<TCandidate, TSearchState> Algorithm { get; }
@@ -152,36 +167,41 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
     /// that carries this token, and the run cannot continue. Canceling the token after this stream has ended has no effect.
     /// </param>
     /// <remarks>
-    /// Ending enumeration early pauses the run unless the token is canceled, and a new stream resumes it. Completion,
-    /// cancellation and failure are terminal; results remain readable. A completed run returns an empty stream.
+    /// The first call builds the executors, so setup errors are thrown here. The stream reserves the run when it is first
+    /// read, and a stream that is never read leaves the run as it was. Ending enumeration early pauses the run unless the
+    /// token is canceled, and a new stream resumes it. Completion, cancellation and failure are terminal; results remain
+    /// readable. A completed run returns an empty stream.
     /// </remarks>
-    /// <exception cref="InvalidOperationException">A stream is active, the run is canceled or failed, or a resumed run receives an initial state.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// A stream is active, the run is canceled or failed, or a resumed run receives an initial state. Reading the stream
+    /// throws it too when another stream has reserved the run in the meantime.
+    /// </exception>
     public ExecutionStream<TSearchState> Stream(TSearchState? initialState = null, CancellationToken cancellationToken = default)
+    {
+        if (!CanStart())
+            return new(AsyncEnumerable.Empty<TSearchState>());
+        if (initialState is not null && execution is not null)
+            throw new InvalidOperationException("An initial state can only be supplied when a run starts.");
+        if (executor is null)
+            Prepare(cancellationToken);
+
+        return new(Track(initialState, cancellationToken), cancellationToken);
+    }
+
+    // Builds the executors once. The run is reserved meanwhile, so that no other stream builds them too.
+    private void Prepare(CancellationToken cancellationToken)
     {
         var scope = BeginExecutionSegment();
         if (scope is null)
-            return new(AsyncEnumerable.Empty<TSearchState>());
-
-        if (execution is { } current)
-        {
-            if (initialState is not null)
-            {
-                ExecutionPaused();
-                throw new InvalidOperationException("An initial state can only be supplied when a run starts.");
-            }
-
-            return new(Track(() => current, scope.Results, cancellationToken), cancellationToken);
-        }
+            return;
 
         CancellationTokenRegistration link = default;
         try
         {
             link = CancelWith(cancellationToken);
-            var algorithmExecutor = scope.Resolve<TCandidate, TSearchSpace, TProblem, TSearchState>(Algorithm, Problem);
-            return new(Track(StartIterator, scope.Results, cancellationToken), cancellationToken);
-
-            IAsyncEnumerator<TSearchState> StartIterator() =>
-                execution = algorithmExecutor.RunStreamingAsync(Random, initialState, cancellation.Token).GetAsyncEnumerator(cancellation.Token);
+            executor = scope.Resolve<TCandidate, TSearchSpace, TProblem, TSearchState>(Algorithm, Problem);
+            // The executors keep the run's token, which stays canceled.
+            cancellationToken.ThrowIfCancellationRequested();
         }
         catch (Exception exception)
         {
@@ -193,6 +213,8 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
         {
             link.Unregister();
         }
+
+        ExecutionPrepared();
     }
 
     /// <summary>Consumes a new execution stream to its last state, resuming a paused run if necessary.</summary>
@@ -234,11 +256,21 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
     }
 
     private async IAsyncEnumerable<TSearchState> Track(
-        Func<IAsyncEnumerator<TSearchState>> getIterator,
-        RunResults results,
+        TSearchState? initialState,
         CancellationToken streamCancellation,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken enumerationCancellation = default)
     {
+        // Reserved only now, so that a stream that is never read leaves the run as it was.
+        var scope = BeginExecutionSegment();
+        if (scope is null)
+            yield break;
+        if (initialState is not null && execution is not null)
+        {
+            ExecutionPaused();
+            throw new InvalidOperationException("An initial state can only be supplied when a run starts.");
+        }
+
+        var results = scope.Results;
         CancellationTokenRegistration streamLink = default;
         CancellationTokenRegistration enumerationLink = default;
         try
@@ -253,7 +285,7 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
                 try
                 {
                     cancellation.Token.ThrowIfCancellationRequested();
-                    iterator ??= getIterator();
+                    iterator ??= execution ??= executor!.RunStreamingAsync(Random, initialState, cancellation.Token).GetAsyncEnumerator(cancellation.Token);
 
                     bool hasNext;
                     results.EnterCall();

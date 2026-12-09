@@ -21,7 +21,7 @@ public class AlgorithmRunTests
         resolutions.ShouldBe(0);
         var stream = run.Stream(cancellationToken: cancellationToken);
 
-        run.LifecycleState.ShouldBe(RunLifecycleState.Running);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Ready);
         algorithm.ExecutionCount.ShouldBe(1);
         evaluator.ExecutionCount.ShouldBe(1);
         resolutions.ShouldBe(1);
@@ -144,22 +144,14 @@ public class AlgorithmRunTests
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task CompetingStream_IsRejectedWithoutFailingTheActiveExecution(bool startEnumeration)
+    [Fact]
+    public async Task CompetingStream_IsRejectedWithoutFailingTheActiveExecution()
     {
-        var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
-        var run = new SequenceAlgorithm().CreateRun(problem, RandomNumberGenerator.Create(42));
+        var run = new SequenceAlgorithm().CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
         var cancellationToken = TestContext.Current.CancellationToken;
-        var stream = run.Stream(cancellationToken: cancellationToken);
-        await using var enumerator = stream.GetAsyncEnumerator(cancellationToken);
-        var values = new List<int>();
-        if (startEnumeration)
-        {
-            (await enumerator.MoveNextAsync()).ShouldBeTrue();
-            values.Add(StateValue(enumerator.Current));
-        }
+        await using var enumerator = run.Stream(cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken);
+        (await enumerator.MoveNextAsync()).ShouldBeTrue();
+        var values = new List<int> { StateValue(enumerator.Current) };
 
         Should.Throw<InvalidOperationException>(() => run.Stream(cancellationToken: cancellationToken))
               .Message.ShouldContain("active execution stream");
@@ -170,6 +162,45 @@ public class AlgorithmRunTests
 
         values.ShouldBe([1, 2, 3]);
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+    }
+
+    // A stream reserves the run when it is first read.
+    [Fact]
+    public async Task OfTwoUnreadStreams_TheFirstOneReadRunsAndReadingTheOtherThrowsMeanwhile()
+    {
+        var run = new SequenceAlgorithm().CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var first = run.Stream(cancellationToken: cancellationToken);
+        var second = run.Stream(cancellationToken: cancellationToken);
+        await using var enumerator = second.GetAsyncEnumerator(cancellationToken);
+        (await enumerator.MoveNextAsync()).ShouldBeTrue();
+        var values = new List<int> { StateValue(enumerator.Current) };
+
+        (await Should.ThrowAsync<InvalidOperationException>(async () => await first.ToListAsync(cancellationToken)))
+            .Message.ShouldContain("active execution stream");
+        run.LifecycleState.ShouldBe(RunLifecycleState.Running);
+
+        while (await enumerator.MoveNextAsync())
+            values.Add(StateValue(enumerator.Current));
+
+        values.ShouldBe([1, 2, 3]);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+    }
+
+    [Fact]
+    public async Task AStreamThatIsNeverRead_LeavesTheRunAsItWas()
+    {
+        var run = new SequenceAlgorithm().CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        _ = run.Stream(cancellationToken: cancellationToken);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Ready);
+        await using (var states = run.Stream(cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken))
+            (await states.MoveNextAsync()).ShouldBeTrue();
+        await run.Stream(cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken).DisposeAsync();
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+        (await run.Stream(cancellationToken: cancellationToken).ToListAsync(cancellationToken)).Select(StateValue).ShouldBe([2, 3]);
     }
 
     [Theory]
