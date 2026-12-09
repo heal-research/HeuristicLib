@@ -65,11 +65,15 @@ public sealed class AlpsGeneticAlgorithmTests
     }
 
     // The problem's candidates are equal, so only the birth generations tell the parents apart. The pairs are young and
-    // young, young and old, old and young, and old and old.
+    // young, young and old, old and young, and old and old. The weights 1, 0 and 0.5 are in the expected range, -1 and 2
+    // lie beyond it and follow the same formula, and a weight that is not a number gives no age.
     [Theory]
     [InlineData(1, new[] { 4, 9, 9, 9.0 })]
     [InlineData(0, new[] { 4, 4, 4, 9.0 })]
     [InlineData(0.5, new[] { 4, 6.5, 6.5, 9 })]
+    [InlineData(-1, new[] { 4, -1, -1, 9.0 })]
+    [InlineData(2, new[] { 4, 14, 14, 9.0 })]
+    [InlineData(double.NaN, new[] { double.NaN, double.NaN, double.NaN, double.NaN })]
     public void Offspring_AreOneGenerationOlderThanTheirParents_WeightedByTheAgeInheritance(double ageInheritance, double[] expectedAges)
     {
         var algorithm = Copying with
@@ -123,6 +127,7 @@ public sealed class AlpsGeneticAlgorithmTests
 
     // The limits are 10 and 20, so no member moves. Each layer selects twice as many parents as it has places.
     [Theory]
+    [InlineData(-1, new[] { "1 2", "3 4", "5 6" })]
     [InlineData(0, new[] { "1 2", "3 4", "5 6" })]
     [InlineData(1, new[] { "1 2", "3 4 1 2", "5 6 3 4" })]
     [InlineData(2, new[] { "1 2", "3 4 1 2", "5 6 3 4 1 2" })]

@@ -27,11 +27,11 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// <see cref="LayerSize"/> members. The last layer has no age limit.</item>
 /// </list>
 /// The selector works on aged candidates, so each parent brings its birth generation along. Every other operator works
-/// on the problem's candidates, and the algorithm sets the birth generations. Each generation, a layer calls the creator
-/// when it is reseeded, and otherwise the selector on its mating pool and the crossover and mutator on its offspring.
-/// It then calls the refiner and the evaluator on its new candidates. Each of these calls sees one layer's candidates,
-/// or its mating pool. The terminator and the interceptor see the whole <see cref="AlpsState{TCandidate}"/> once per
-/// generation.
+/// on the problem's candidates, and the algorithm sets the birth generations. Each generation, a reseeded layer calls
+/// the creator. Any other layer with places for offspring calls the selector on its mating pool, the crossover on the
+/// selected parents and the mutator on their offspring. A layer then calls the refiner and the evaluator on its new
+/// candidates. Each of these calls sees the candidates of one layer, or of its mating pool. The terminator and the
+/// interceptor see the whole <see cref="AlpsState{TCandidate}"/> once per generation.
 /// <para>
 /// Described by Hornby (2006), ALPS: The Age-Layered Population Structure for Reducing the Problem of Premature
 /// Convergence, Proceedings of the Genetic and Evolutionary Computation Conference. As in HeuristicLab, every surviving
@@ -82,7 +82,8 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// </summary>
     /// <remarks>
     /// An offspring's age is one more than <c>weight * older + (1 - weight) * younger</c>. Values outside the expected
-    /// range follow the same formula, so the inherited age then lies beyond one of the parents' ages.
+    /// range follow the same formula, so the inherited age then lies beyond one of the parents' ages. A weight that is not
+    /// finite gives offspring an age that is not a number, and such offspring never move to the next layer.
     /// </remarks>
     public double AgeInheritance { get; init; } = AlpsGeneticAlgorithmDefaults.AgeInheritance;
 
@@ -105,8 +106,9 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// <see cref="LayerSize"/>.
     /// </summary>
     /// <remarks>
-    /// A nonpositive value keeps none. A value of at least <see cref="LayerSize"/> leaves no places for offspring, so
-    /// only reseeding and members from the layer below add candidates.
+    /// A nonpositive value keeps none. A value of at least <see cref="LayerSize"/> leaves no places for offspring in a full
+    /// layer, so only reseeding and members from the layer below add candidates there. A layer with fewer members, such as
+    /// a new one or one whose members moved up, fills its empty places with offspring.
     /// </remarks>
     public int Elites { get; init; } = AlpsGeneticAlgorithmDefaults.Elites;
 
@@ -189,16 +191,20 @@ public record AlpsGeneticAlgorithm<TCandidate>
         context.Require(LayerSize > 0, LayerSizeParameter, "must be positive");
         if (Elites > 0)
             context.RequireTotalOrder(ElitesParameter);
-        else if (NumberOfLayers > 1)
+        if (NumberOfLayers > 1)
             context.RequireTotalOrder(NumberOfLayersParameter);
     }
 
     // The selector works on aged candidates, for a problem that evaluates the problem's candidates they hold.
-    private static ExecutionSignature AgedExecution(ExecutionSignature execution) =>
-        new(typeof(AgedSearchSpace<TCandidate>), typeof(IProblem<AgedCandidate<TCandidate>, AgedSearchSpace<TCandidate>>), execution.SearchState);
+    private static ExecutionSignature AgedExecution(ExecutionSignature execution)
+    {
+        return new(typeof(AgedSearchSpace<TCandidate>), typeof(IProblem<AgedCandidate<TCandidate>, AgedSearchSpace<TCandidate>>), execution.SearchState);
+    }
 
-    private static TypedSearchSpace? AgedSearchSpaceOf(AlpsGeneticAlgorithm<TCandidate> algorithm, ISearchSpace searchSpace) =>
-        searchSpace is ISearchSpace<TCandidate> problemSearchSpace ? TypedSearchSpace.Of(AgedCandidateDecoder.Instance.SearchSpace(problemSearchSpace)) : null;
+    private static TypedSearchSpace? AgedSearchSpaceOf(AlpsGeneticAlgorithm<TCandidate> algorithm, ISearchSpace searchSpace)
+    {
+        return searchSpace is ISearchSpace<TCandidate> problemSearchSpace ? TypedSearchSpace.Of(AgedCandidateDecoder.Instance.SearchSpace(problemSearchSpace)) : null;
+    }
 
     protected override IterativeAlgorithmExecutor<AlpsState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, AlpsState<TCandidate>> scope)
@@ -250,11 +256,15 @@ public record AlpsGeneticAlgorithm<TCandidate>
     {
         private readonly WeightedRouter<IMutationExecutor<TCandidate>?> mutationRouter = WeightedRouter.AtRate(mutator, mutationRate);
 
-        protected override bool HasCompleted(int yieldedStateCount, AlpsState<TCandidate>? previousState) =>
-            maximumGenerations is not null && yieldedStateCount >= maximumGenerations.Value;
+        protected override bool HasCompleted(int yieldedStateCount, AlpsState<TCandidate>? previousState)
+        {
+            return maximumGenerations is not null && yieldedStateCount >= maximumGenerations.Value;
+        }
 
-        protected override bool IsTerminalState(AlpsState<TCandidate> state, int yieldedStateCount, AlpsState<TCandidate>? previousState, IRandomNumberGenerator random) =>
-            terminator?.IsTerminalState(state, random) == true;
+        protected override bool IsTerminalState(AlpsState<TCandidate> state, int yieldedStateCount, AlpsState<TCandidate>? previousState, IRandomNumberGenerator random)
+        {
+            return terminator?.IsTerminalState(state, random) == true;
+        }
 
         protected override AlpsState<TCandidate> ExecuteStep(AlpsState<TCandidate>? previousState, IRandomNumberGenerator random)
         {
@@ -282,8 +292,11 @@ public record AlpsGeneticAlgorithm<TCandidate>
             };
         }
 
-        private List<EvaluatedCandidate<AgedCandidate<TCandidate>>> Seed(int generation, IRandomNumberGenerator random) =>
-            Evaluate(creator.Create(layerSize, random.Fork(nameof(Creator))), [.. Enumerable.Repeat((double)generation, layerSize)], random);
+        private List<EvaluatedCandidate<AgedCandidate<TCandidate>>> Seed(int generation, IRandomNumberGenerator random)
+        {
+            var created = creator.Create(layerSize, random.Fork(nameof(Creator)));
+            return Evaluate(created, [.. Enumerable.Repeat((double)generation, layerSize)], random);
+        }
 
         // An elite keeps its birth generation, so it ages by one generation like every other member.
         private List<EvaluatedCandidate<AgedCandidate<TCandidate>>> Reproduce(ValueArray<Population<AgedCandidate<TCandidate>>> previousLayers, int layer, IRandomNumberGenerator random)

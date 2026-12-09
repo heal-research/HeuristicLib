@@ -8,11 +8,11 @@ The types for composite candidates, decoders and self-adaptation are in the Expe
 
 Two questions tell the data of a run apart. Do operators change the value? Does the problem evaluate it?
 
-| Kind                | Example                                          | Changed by operators | Evaluated by the problem | Lives in                                        |
-| ------------------- | ------------------------------------------------ | -------------------- | ------------------------ | ----------------------------------------------- |
-| Problem variables   | The tour and the packing of a traveling thief    | Yes                  | Yes                      | The problem's candidate                         |
-| Strategy parameters | The mutation step sizes of an evolution strategy | Yes                  | No                       | The algorithm's candidate, beside the problem's |
-| Bookkeeping         | The age of a population member                   | No                   | No                       | The algorithm's search state                    |
+| Kind                | Example                                          | Changed by operators | Evaluated by the problem | Lives in                                                      |
+| ------------------- | ------------------------------------------------ | -------------------- | ------------------------ | ------------------------------------------------------------- |
+| Problem variables   | The tour and the packing of a traveling thief    | Yes                  | Yes                      | The problem's candidate                                       |
+| Strategy parameters | The mutation step sizes of an evolution strategy | Yes                  | No                       | The algorithm's candidate, beside the problem's               |
+| Bookkeeping         | The age of a population member                   | No                   | No                       | The algorithm's search state, or its candidate when inherited |
 
 The sections below explain each kind and how operators reach it.
 

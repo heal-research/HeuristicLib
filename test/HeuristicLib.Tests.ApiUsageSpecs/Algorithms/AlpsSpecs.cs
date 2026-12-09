@@ -35,7 +35,7 @@ public class AlpsSpecs
     }
 
     [Fact]
-    public async Task ATraceFollowsTheQualityAndAgesOfEachLayer()
+    public async Task ATraceFollowsTheQualityOfEachLayerAndTheOldestAge()
     {
         var problem = new TravelingSalesmanProblem();
         var algorithm = AlpsGeneticAlgorithm.For(problem, layerSize: 10, numberOfLayers: 3, ageGap: 2, maximumGenerations: 20);

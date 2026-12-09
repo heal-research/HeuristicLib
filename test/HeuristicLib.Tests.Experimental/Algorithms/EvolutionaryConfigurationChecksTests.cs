@@ -58,6 +58,7 @@ public class EvolutionaryConfigurationChecksTests
 
         (Alps with { Elites = 1, NumberOfLayers = 1 }).Validate(MultiObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Elites");
         (Alps with { Elites = 0, NumberOfLayers = 2 }).Validate(MultiObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("NumberOfLayers");
+        (Alps with { Elites = 1, NumberOfLayers = 2 }).Validate(MultiObjectiveProblem).Diagnostics.Select(diagnostic => diagnostic.Path).ShouldBe(["Elites", "NumberOfLayers"]);
     }
 
     // The selector is checked over aged candidates whose search space holds the problem's, here of length 3.

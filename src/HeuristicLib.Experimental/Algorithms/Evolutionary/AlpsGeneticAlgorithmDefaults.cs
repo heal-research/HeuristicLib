@@ -28,8 +28,10 @@ public static class AlpsGeneticAlgorithmDefaults
     public const double SelectionPressure = 4;
 
     /// <summary>A stronger selector than the genetic algorithm's, because reseeding keeps supplying new candidates.</summary>
-    public static IOperator<Selection, AgedCandidate<TCandidate>> Selector<TCandidate>() =>
-        new GeneralizedRankSelector<AgedCandidate<TCandidate>>(SelectionPressure);
+    public static IOperator<Selection, AgedCandidate<TCandidate>> Selector<TCandidate>()
+    {
+        return new GeneralizedRankSelector<AgedCandidate<TCandidate>>(SelectionPressure);
+    }
 
     public static IOperator<Evaluation, TCandidate> Evaluator<TCandidate>() => GeneticAlgorithmDefaults.Evaluator<TCandidate>();
 }
