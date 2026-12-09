@@ -126,6 +126,7 @@ public class ExperimentExecutionTests
         await using (var enumerator = run.Stream(ExecutionConcurrency.Concurrent(2), cancellationToken: TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken))
         {
             (await enumerator.MoveNextAsync()).ShouldBeTrue();
+            await probe.WaitForExecutionsAsync(2, TestContext.Current.CancellationToken);
         }
 
         probe.ExecutionCount.ShouldBe(2);

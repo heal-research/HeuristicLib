@@ -33,6 +33,38 @@ public class ExperimentRunTests
     }
 
     [Fact]
+    public async Task AStreamThatIsNeverRead_LeavesItsSetupFailuresToTheNextStream()
+    {
+        var probe = new ExecutionProbe();
+        var run = ExperimentTestSupport.CreateRun(Experiment.Create([
+            new ProbeAlgorithm(0, probe, FailDuringSetup: true).AsParameterGrid(),
+            new ProbeAlgorithm(1, probe).AsParameterGrid()]));
+        var cancellationToken = TestContext.Current.CancellationToken;
+        _ = run.Stream(cancellationToken: cancellationToken);
+
+        var exception = await Should.ThrowAsync<AggregateException>(async () =>
+            _ = await run.Stream(cancellationToken: cancellationToken).ToListAsync(cancellationToken));
+
+        exception.InnerExceptions.Cast<ExperimentTrialException>().Select(failure => failure.ParameterCandidateIndex).ShouldBe([0]);
+        probe.SetupCount.ShouldBe(2);
+        probe.Candidates.ShouldBe([1]);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
+    }
+
+    [Fact]
+    public async Task ATrialRunDirectlyBeforeTheStreamIsRead_KeepsTheExperimentFromStarting()
+    {
+        var run = CreateRun();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var stream = run.Stream(cancellationToken: cancellationToken);
+        _ = await run.Trials[0].Run.CompleteAsync(cancellationToken: cancellationToken);
+
+        await Should.ThrowAsync<InvalidOperationException>(async () => _ = await stream.ToListAsync(cancellationToken));
+
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Completed, RunLifecycleState.Ready]);
+    }
+
+    [Fact]
     public void CombinedExecution_CreatesExecutionsBeforeEnumeration()
     {
         var evaluator = new CountingResolutionEvaluator();
@@ -126,13 +158,13 @@ public class ExperimentRunTests
     }
 
     // The token passed to the stream reaches the trial before the experiment's own token linked to it. Here the trial's
-    // callback holds back the experiment's token until the stream has ended.
+    // callback holds back the experiment's token until the stream has ended, and the next trial must not start meanwhile.
     [Fact]
     public async Task CancelingTheStreamToken_CancelsTheExperimentAlsoWhenTheTrialHearsOfItFirst()
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var released = new ManualResetEventSlim();
-        var run = new HoldingAlgorithm(started, released).Repeat(1).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        var run = new HoldingAlgorithm(started, released).Repeat(2).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
         using var cancellation = new CancellationTokenSource();
         var consuming = run.Stream(cancellationToken: cancellation.Token).ToListAsync(TestContext.Current.CancellationToken).AsTask();
         await started.Task.WaitAsync(TestContext.Current.CancellationToken);
@@ -152,7 +184,95 @@ public class ExperimentRunTests
 
         thrown.CancellationToken.ShouldBe(cancellation.Token);
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
-        run.Trials.Single().Run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Canceled, RunLifecycleState.Ready]);
+    }
+
+    [Fact]
+    public async Task ATrialPausedDirectlyWhileTheExperimentRuns_FailsInsteadOfResuming()
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var run = new GatedAlgorithm(gate.Task).Repeat(2).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var experiment = run.Stream(cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken);
+        (await experiment.MoveNextAsync()).ShouldBeTrue();
+        await using (var trial = run.Trials[1].Run.Stream(cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken))
+        {
+            (await trial.MoveNextAsync()).ShouldBeTrue();
+        }
+
+        gate.SetResult();
+        var exception = await Should.ThrowAsync<AggregateException>(async () =>
+        {
+            while (await experiment.MoveNextAsync())
+            {
+                experiment.Current.Trial.Repetition.ShouldBe(0);
+            }
+        });
+
+        exception.InnerExceptions.Cast<ExperimentTrialException>().Select(failure => failure.Repetition).ShouldBe([1]);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Completed, RunLifecycleState.Paused]);
+    }
+
+    [Fact]
+    public async Task CancelingTheTokenAfterTheLastState_LeavesTheExperimentCompleted()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var run = new EndingAlgorithm(cancellation.Cancel).Repeat(1).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+
+        var results = await run.CompleteAsync(cancellationToken: cancellation.Token);
+
+        results.Length.ShouldBe(1);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+        run.Trials.Single().Run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+    }
+
+    // Yields the states of a probe, waits for the gate and yields them again.
+    private sealed record GatedAlgorithm(Task Gate) : Algorithm<GatedAlgorithm, int, PopulationState<int>>
+    {
+        protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope)
+        {
+            return new Executor(scope.Resolve(new ProbeAlgorithm(1)), Gate);
+        }
+
+        private sealed class Executor(IAlgorithmExecutor<PopulationState<int>> probe, Task gate) : AlgorithmExecutor<PopulationState<int>>
+        {
+            public override async IAsyncEnumerable<PopulationState<int>> RunStreamingAsync(IRandomNumberGenerator random, PopulationState<int>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
+            {
+                await foreach (var state in probe.RunStreamingAsync(random, initialState, ct))
+                {
+                    yield return state;
+                }
+
+                await gate.WaitAsync(ct);
+                await foreach (var state in probe.RunStreamingAsync(random, null, ct))
+                {
+                    yield return state;
+                }
+            }
+        }
+    }
+
+    // Yields the states of a probe and calls back before it ends.
+    private sealed record EndingAlgorithm(Action Ending) : Algorithm<EndingAlgorithm, int, PopulationState<int>>
+    {
+        protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope)
+        {
+            return new Executor(scope.Resolve(new ProbeAlgorithm(1)), Ending);
+        }
+
+        private sealed class Executor(IAlgorithmExecutor<PopulationState<int>> probe, Action ending) : AlgorithmExecutor<PopulationState<int>>
+        {
+            public override async IAsyncEnumerable<PopulationState<int>> RunStreamingAsync(IRandomNumberGenerator random, PopulationState<int>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
+            {
+                await foreach (var state in probe.RunStreamingAsync(random, initialState, ct))
+                {
+                    yield return state;
+                }
+
+                ending();
+            }
+        }
     }
 
     // Waits for its token. Once canceled, a callback registered before the wait holds the canceling thread until released.

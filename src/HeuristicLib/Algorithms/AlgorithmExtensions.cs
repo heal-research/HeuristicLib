@@ -25,7 +25,7 @@ public static class AlgorithmExtensions
         /// <see langword="false"/> to skip the check when deliberately running a configuration whose declared
         /// contracts do not hold.
         /// </param>
-        /// <returns>A run in <see cref="RunLifecycleState.Ready"/>; execution starts when a stream is requested.</returns>
+        /// <returns>A run in <see cref="RunLifecycleState.Ready"/>; execution starts when a stream is first read.</returns>
         /// <remarks>
         /// The run uses the resulting configuration graph. Its nodes follow the ordinary configuration persistence rules.
         /// After validation, the run checks that the configuration can hold each supplied result-producing node, such
@@ -111,7 +111,7 @@ public static class AlgorithmExtensions
         /// <see langword="false"/> to skip the check when deliberately running a configuration whose declared
         /// contracts do not hold.
         /// </param>
-        /// <returns>A run in <see cref="RunLifecycleState.Ready"/>; execution starts when a stream is requested.</returns>
+        /// <returns>A run in <see cref="RunLifecycleState.Ready"/>; execution starts when a stream is first read.</returns>
         /// <remarks>
         /// The run uses the resulting configuration graph. Its nodes follow the ordinary configuration persistence rules.
         /// After validation, the run checks that the configuration can hold each supplied result-producing node, such
