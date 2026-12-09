@@ -52,7 +52,8 @@ public class AlgorithmRunTests
             (await enumerator.MoveNextAsync()).ShouldBeTrue();
             StateValue(enumerator.Current).ShouldBe(1);
             await cancellation.CancelAsync();
-            await Should.ThrowAsync<OperationCanceledException>(async () => await enumerator.MoveNextAsync());
+            var thrown = await Should.ThrowAsync<OperationCanceledException>(async () => await enumerator.MoveNextAsync());
+            thrown.CancellationToken.ShouldBe(cancellation.Token);
         }
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
@@ -79,20 +80,35 @@ public class AlgorithmRunTests
 
     // Only a cancellation exception while the token is canceled cancels the run.
     [Theory]
-    [InlineData(true, true, RunLifecycleState.Canceled)]
-    [InlineData(true, false, RunLifecycleState.Failed)]
-    [InlineData(false, true, RunLifecycleState.Failed)]
-    public void ResolutionFailure_IsTerminal(bool throwsCancellation, bool tokenCanceled, RunLifecycleState expectedState)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ResolutionFailure_IsTerminal(bool throwsCancellation)
     {
         Exception failure = throwsCancellation ? new OperationCanceledException() : new InvalidOperationException();
         var run = new FailingResolution(new SequenceAlgorithm(), failure).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
 
-        var thrown = Record.Exception(() => run.Stream(cancellationToken: new CancellationToken(tokenCanceled)));
+        var thrown = Record.Exception(() => run.Stream(cancellationToken: new CancellationToken(canceled: !throwsCancellation)));
 
         thrown.ShouldBeSameAs(failure);
-        run.LifecycleState.ShouldBe(expectedState);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
         Should.Throw<InvalidOperationException>(() => run.Stream(cancellationToken: TestContext.Current.CancellationToken));
-        run.LifecycleState.ShouldBe(expectedState);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
+    }
+
+    [Fact]
+    public void CanceledResolution_CancelsTheRunWithTheCallersToken()
+    {
+        var failure = new OperationCanceledException();
+        var run = new FailingResolution(new SequenceAlgorithm(), failure).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        var thrown = Should.Throw<OperationCanceledException>(() => run.Stream(cancellationToken: cancellation.Token));
+
+        thrown.CancellationToken.ShouldBe(cancellation.Token);
+        thrown.InnerException.ShouldBeSameAs(failure);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+        Should.Throw<InvalidOperationException>(() => run.Stream(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]

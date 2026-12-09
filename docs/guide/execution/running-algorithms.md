@@ -83,7 +83,7 @@ A run computes a state only when you ask for it. Leaving the loop over its strea
 
 ### Cancel
 
-Cancel the token passed to the run, for example when the application shuts down or one evaluation hangs. Operators and problems receive this token and can end in the middle of their work. The run then throws an `OperationCanceledException`:
+Cancel the token passed to the run, for example when the application shuts down or one evaluation hangs. Operators and problems receive this token and can end in the middle of their work. The run then throws an `OperationCanceledException` that carries your token:
 
 - When you **stream**, the states you already received stay valid. Asking for the next one throws.
 - When you **run to completion**, the call throws and returns no state, so an unfinished result is never mistaken for a finished one.
@@ -141,7 +141,7 @@ Ending enumeration early, including disposing the stream, leaves the run `Paused
 
 </RunLifecycle>
 
-Natural completion sets `Completed` after iterator cleanup succeeds. A cleanup failure sets `Failed` and propagates the exception. If the executor throws while it is built or during iteration, the run disposes the iterator and propagates the exception. It sets `Canceled` for an `OperationCanceledException` after the token was canceled and `Failed` otherwise. A timeout inside an evaluation is therefore a failure. A failed or canceled run cannot resume. A construction failure also ends its resolution scope tree.
+Natural completion sets `Completed` after iterator cleanup succeeds. If the executor throws while it is built, during iteration or during that cleanup, the run disposes the iterator and propagates the exception. It sets `Canceled` for an `OperationCanceledException` after the token was canceled and `Failed` otherwise. A timeout inside an evaluation is therefore a failure. A failed or canceled run cannot resume. A construction failure also ends its resolution scope tree.
 
 A canceled run stays `Canceled` even if cleaning up its iterator throws. [Experiment runs](/guide/execution/experiments#run-lifecycle) do not support pause and resume.
 

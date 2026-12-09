@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Experiments;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Tests.Experiments.TestSupport;
@@ -121,6 +122,54 @@ public class ExperimentRunTests
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
         run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Canceled, RunLifecycleState.Ready]);
+    }
+
+    // The token passed to the stream reaches the trial before the experiment's own token linked to it. Here the trial's
+    // callback holds back the experiment's token until the stream has ended.
+    [Fact]
+    public async Task CancelingTheStreamToken_CancelsTheExperimentAlsoWhenTheTrialHearsOfItFirst()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var released = new ManualResetEventSlim();
+        var run = new HoldingAlgorithm(started, released).Repeat(1).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        using var cancellation = new CancellationTokenSource();
+        var consuming = run.Stream(cancellationToken: cancellation.Token).ToListAsync(TestContext.Current.CancellationToken).AsTask();
+        await started.Task.WaitAsync(TestContext.Current.CancellationToken);
+        // The callbacks block, so cancel on a thread outside the pool.
+        var canceling = Task.Factory.StartNew(cancellation.Cancel, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        OperationCanceledException thrown;
+
+        try
+        {
+            thrown = await Should.ThrowAsync<OperationCanceledException>(() => consuming);
+        }
+        finally
+        {
+            released.Set();
+            await canceling;
+        }
+
+        thrown.CancellationToken.ShouldBe(cancellation.Token);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+        run.Trials.Single().Run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+    }
+
+    // Waits for its token. Once canceled, a callback registered before the wait holds the canceling thread until released.
+    private sealed record HoldingAlgorithm(TaskCompletionSource Started, ManualResetEventSlim Released) : Algorithm<HoldingAlgorithm, int, PopulationState<int>>
+    {
+        protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope) =>
+            new Executor(Started, Released);
+
+        private sealed class Executor(TaskCompletionSource started, ManualResetEventSlim released) : AlgorithmExecutor<PopulationState<int>>
+        {
+            public override async IAsyncEnumerable<PopulationState<int>> RunStreamingAsync(IRandomNumberGenerator random, PopulationState<int>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
+            {
+                ct.Register(() => released.Wait(TimeSpan.FromSeconds(10), CancellationToken.None));
+                started.SetResult();
+                await Task.Delay(Timeout.Infinite, ct);
+                yield break;
+            }
+        }
     }
 
     private sealed record PreparationAlgorithm(Action Prepared) : Algorithm<PreparationAlgorithm, int, PopulationState<int>>

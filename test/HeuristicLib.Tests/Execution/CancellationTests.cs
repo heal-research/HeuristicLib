@@ -20,11 +20,12 @@ public class CancellationTests
         var run = CreateAlgorithm().CreateRun(problem, RandomNumberGenerator.Create(42));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 
-        var completion = Task.Run(() => run.CompleteAsync(cancellationToken: cancellation.Token), TestContext.Current.CancellationToken);
+        var completion = RunOnItsOwnThread(() => run.Complete(cancellationToken: cancellation.Token));
         await problem.Waiting.WaitAsync(TestContext.Current.CancellationToken);
         await cancellation.CancelAsync();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => completion);
+        var thrown = await Should.ThrowAsync<OperationCanceledException>(() => completion);
+        thrown.CancellationToken.ShouldBe(cancellation.Token);
         problem.Evaluations.ShouldBe(1);
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
     }
@@ -42,7 +43,7 @@ public class CancellationTests
         await first.CancelAsync();
         run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
 
-        var completion = Task.Run(() => run.CompleteAsync(cancellationToken: second.Token), TestContext.Current.CancellationToken);
+        var completion = RunOnItsOwnThread(() => run.Complete(cancellationToken: second.Token));
         await problem.Waiting.WaitAsync(TestContext.Current.CancellationToken);
         await second.CancelAsync();
 
@@ -79,7 +80,7 @@ public class CancellationTests
                 callbackStarted.Set();
                 cleanedUpDuringCallback = cleanedUp.Wait(TimeSpan.FromSeconds(10), CancellationToken.None);
             },
-            CleanedUp: cleanedUp.Set);
+            CleanedUp: _ => cleanedUp.Set());
         var run = algorithm.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         Task canceling;
@@ -87,12 +88,45 @@ public class CancellationTests
         await using (var states = run.Stream(cancellationToken: cancellation.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken))
         {
             (await states.MoveNextAsync()).ShouldBeTrue();
-            canceling = Task.Run(cancellation.Cancel, TestContext.Current.CancellationToken);
+            canceling = RunOnItsOwnThread(cancellation.Cancel);
             callbackStarted.Wait(TestContext.Current.CancellationToken);
         }
         await canceling;
 
         cleanedUpDuringCallback.ShouldBeTrue();
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+    }
+
+    // Leaving right after the cancellation can come before the run has heard of it. The callback registered last runs
+    // first, so it keeps the run from hearing of it until the consumer has left.
+    [Fact]
+    public async Task LeavingTheStreamAfterCancelingItsToken_CancelsTheTokenOfTheExecutors()
+    {
+        using var callbackStarted = new ManualResetEventSlim();
+        using var left = new ManualResetEventSlim();
+        var canceledBeforeCleanup = false;
+        var algorithm = new CallbackAlgorithm(
+            Canceled: static () => { },
+            CleanedUp: executorToken => canceledBeforeCleanup = executorToken.IsCancellationRequested);
+        var run = algorithm.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        Task canceling;
+
+        await using (var states = run.Stream(cancellationToken: cancellation.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken))
+        {
+            (await states.MoveNextAsync()).ShouldBeTrue();
+            cancellation.Token.Register(() =>
+            {
+                callbackStarted.Set();
+                left.Wait(TimeSpan.FromSeconds(10), CancellationToken.None);
+            });
+            canceling = RunOnItsOwnThread(cancellation.Cancel);
+            callbackStarted.Wait(TestContext.Current.CancellationToken);
+        }
+        left.Set();
+        await canceling;
+
+        canceledBeforeCleanup.ShouldBeTrue();
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
     }
 
@@ -135,6 +169,11 @@ public class CancellationTests
         processed.ShouldBe(1, role);
     }
 
+    // For work that blocks until the test continues. A blocked pool thread can hold that continuation back in its own
+    // queue while other tests keep the pool busy.
+    private static Task RunOnItsOwnThread(Action action) =>
+        Task.Factory.StartNew(action, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
     private static HillClimber<int> CreateAlgorithm() => new()
     {
         Creator = new ActingCreator(static () => { }),
@@ -172,12 +211,12 @@ public class CancellationTests
     }
 
     // Yields one state and reports the cancellation of its token and the cleanup of its iterator.
-    private sealed record CallbackAlgorithm(Action Canceled, Action CleanedUp) : Algorithm<CallbackAlgorithm, int, PopulationState<int>>
+    private sealed record CallbackAlgorithm(Action Canceled, Action<CancellationToken> CleanedUp) : Algorithm<CallbackAlgorithm, int, PopulationState<int>>
     {
         protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope) =>
             new Executor(Canceled, CleanedUp);
 
-        private sealed class Executor(Action canceled, Action cleanedUp) : AlgorithmExecutor<PopulationState<int>>
+        private sealed class Executor(Action canceled, Action<CancellationToken> cleanedUp) : AlgorithmExecutor<PopulationState<int>>
         {
             public override async IAsyncEnumerable<PopulationState<int>> RunStreamingAsync(IRandomNumberGenerator random, PopulationState<int>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
             {
@@ -189,7 +228,7 @@ public class CancellationTests
                 }
                 finally
                 {
-                    cleanedUp();
+                    cleanedUp(ct);
                 }
             }
         }

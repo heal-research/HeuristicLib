@@ -261,7 +261,7 @@ public sealed class RunResultsTests
 
         results.Elapsed.ShouldBe(TimeSpan.FromSeconds(5));
         readClock.Read().ShouldBe(TimeSpan.FromSeconds(5));
-        Exception failure = canceled ? new OperationCanceledException() : new InvalidOperationException("Execution failed.");
+        Exception failure = canceled ? new OperationCanceledException(cancellation.Token) : new InvalidOperationException("Execution failed.");
         if (canceled)
             await cancellation.CancelAsync();
         gate.SetException(failure);

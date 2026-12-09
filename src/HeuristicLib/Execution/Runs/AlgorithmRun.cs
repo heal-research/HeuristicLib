@@ -149,7 +149,7 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
     /// <param name="initialState">An optional starting state, permitted only before execution first starts.</param>
     /// <param name="cancellationToken">
     /// Cancels the run, also in the middle of an iteration. The stream throws an <see cref="OperationCanceledException"/>
-    /// and the run cannot continue. Canceling the token after this stream has ended has no effect.
+    /// that carries this token, and the run cannot continue. Canceling the token after this stream has ended has no effect.
     /// </param>
     /// <remarks>
     /// Ending enumeration early pauses the run unless the token is canceled, and a new stream resumes it. Completion,
@@ -186,6 +186,7 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
         catch (Exception exception)
         {
             ExecutionEnded(exception, cancellationToken.IsCancellationRequested);
+            CallerCancellation.ThrowWithCallerToken(exception, cancellationToken);
             throw;
         }
         finally
@@ -273,6 +274,7 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
                 {
                     ExecutionEnded(exception, CallerCanceled());
                     await DisposeIteratorAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                    CallerCancellation.ThrowWithCallerToken(exception, streamCancellation, enumerationCancellation);
                     throw;
                 }
 
@@ -286,6 +288,7 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
             catch (Exception exception)
             {
                 ExecutionEnded(exception, CallerCanceled());
+                CallerCancellation.ThrowWithCallerToken(exception, streamCancellation, enumerationCancellation);
                 throw;
             }
             ExecutionCompleted();
@@ -299,6 +302,8 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
             if (CallerCanceled())
             {
                 ExecutionCanceled();
+                // The links may be gone before they passed the cancellation on. Awaiting it could block the cleanup.
+                _ = cancellation.CancelAsync();
                 await DisposeIteratorAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
             else
