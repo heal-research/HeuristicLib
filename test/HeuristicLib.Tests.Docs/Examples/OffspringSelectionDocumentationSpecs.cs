@@ -10,9 +10,9 @@ using HEAL.HeuristicLib.Problems.TravelingSalesman;
 using HEAL.HeuristicLib.Random;
 #endregion osga-imports
 
-namespace HEAL.HeuristicLib.Tests.Docs.Algorithms;
+namespace HEAL.HeuristicLib.Tests.Docs.Examples;
 
-public class OffspringSelectionDocumentationSpecs
+public sealed class OffspringSelectionDocumentationSpecs
 {
     [Fact]
     public async Task OrdinarySetupAndProgress()
@@ -29,8 +29,8 @@ public class OffspringSelectionDocumentationSpecs
         var final = await run.CompleteAsync(cancellationToken: cancellationToken);
         #endregion osga-ordinary
 
-        Assert.Equal(30, final.Population.EvaluatedCandidates.Count);
-        Assert.True(run.Result(pressure).SampleCount >= 2);
+        final.Population.EvaluatedCandidates.Count.ShouldBe(30);
+        run.Result(pressure).SampleCount.ShouldBeGreaterThanOrEqualTo(2);
     }
 
     [Fact]
@@ -59,16 +59,18 @@ public class OffspringSelectionDocumentationSpecs
         Console.WriteLine($"Mutation: {mutationCalls} calls in {mutationTime.TotalMilliseconds:F2} ms");
         #endregion osga-external
 
-        Assert.Equal(20, final.Population.EvaluatedCandidates.Count);
-        Assert.True(mutationCalls > 0);
-        Assert.Equal(mutationCalls, run.Result(mutations).SampleCount);
+        final.Population.EvaluatedCandidates.Count.ShouldBe(20);
+        mutationCalls.ShouldBeGreaterThan(0);
+        mutationCalls.ShouldBe(run.Result(mutations).SampleCount);
     }
 
     #region osga-swap
     public sealed record ExternalSwap : SingleCandidateMutator<Permutation>
     {
-        public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) =>
-            parent.SwapRandomIndices(random);
+        public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random)
+        {
+            return parent.SwapRandomIndices(random);
+        }
     }
     #endregion osga-swap
 
@@ -78,16 +80,16 @@ public class OffspringSelectionDocumentationSpecs
         #region osga-factors
         var algorithm = OffspringSelectionGeneticAlgorithm.For(new TravelingSalesmanProblem());
         var fixedFactor = algorithm with { ComparisonFactor = 0.8, MaximumGenerations = null };
-        var ramp = algorithm with { ComparisonFactor = ComparisonFactor.Linear(0, 1) };
+        var ramp = algorithm with { ComparisonFactor = new LinearComparisonFactor(0, 1) };
         var explicitRamp = algorithm with
         {
-            ComparisonFactor = ComparisonFactor.Linear(0, 1, generations: 200),
+            ComparisonFactor = new LinearComparisonFactor(0, 1, Generations: 200),
             MaximumGenerations = null
         };
         #endregion osga-factors
 
-        Assert.Equal(0.8, fixedFactor.ComparisonFactor.GetValue(0, null));
-        Assert.Equal(1, ramp.ComparisonFactor.GetValue(998, 999));
-        Assert.Equal(1, explicitRamp.ComparisonFactor.GetValue(199, null));
+        fixedFactor.ComparisonFactor.GetValue(0, null).ShouldBe(0.8);
+        ramp.ComparisonFactor.GetValue(998, 999).ShouldBe(1);
+        explicitRamp.ComparisonFactor.GetValue(199, null).ShouldBe(1);
     }
 }

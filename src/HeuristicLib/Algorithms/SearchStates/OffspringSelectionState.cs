@@ -11,7 +11,7 @@ public record OffspringSelectionState<TCandidate> : PopulationState<TCandidate>
 
     /// <summary>The number of offspring compared with their parents until this generation's population was full.</summary>
     /// <remarks>The last batch can hold more offspring. They are evaluated but not counted.</remarks>
-    public int AttemptedOffspring { get; init; }
+    public long AttemptedOffspring { get; init; }
 
     /// <summary>The number of attempted offspring that beat their parents.</summary>
     public int SuccessfulOffspring { get; init; }

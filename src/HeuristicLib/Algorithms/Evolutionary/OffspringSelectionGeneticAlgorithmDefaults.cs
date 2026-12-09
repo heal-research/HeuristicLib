@@ -27,7 +27,7 @@ public static class OffspringSelectionGeneticAlgorithmDefaults
     public const bool CompareBeforeMutation = false;
 
     /// <summary>An offspring has to be better than its better parent.</summary>
-    public static ComparisonFactor ComparisonFactor { get; } = ComparisonFactor.Fixed(1);
+    public static ComparisonFactor ComparisonFactor { get; } = new FixedComparisonFactor(1);
 
     public static IOperator<Selection, TCandidate> Selector<TCandidate>() => GeneticAlgorithmDefaults.Selector<TCandidate>();
 

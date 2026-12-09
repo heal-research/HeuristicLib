@@ -53,11 +53,24 @@ public class OffspringSelectionSpecs
         var problem = new TravelingSalesmanProblem();
         var algorithm = OffspringSelectionGeneticAlgorithm.For(problem, comparisonFactor: 1);
         var fixedFactor = algorithm with { ComparisonFactor = 0.8, MaximumGenerations = null };
-        var derivedRamp = algorithm with { ComparisonFactor = ComparisonFactor.Linear(0, 1) };
-        var explicitRamp = algorithm with { ComparisonFactor = ComparisonFactor.Linear(0, 1, generations: 200), MaximumGenerations = null };
+        var derivedRamp = algorithm with { ComparisonFactor = new LinearComparisonFactor(0, 1) };
+        var explicitRamp = algorithm with { ComparisonFactor = new LinearComparisonFactor(0, 1, Generations: 200), MaximumGenerations = null };
         fixedFactor.ComparisonFactor.GetValue(0, null).ShouldBe(0.8);
         derivedRamp.ComparisonFactor.GetValue(0, 999).ShouldBe(0);
         explicitRamp.ComparisonFactor.GetValue(199, null).ShouldBe(1);
+    }
+
+    [Fact]
+    public void AConfiguredFactorExposesItsSettingsForVariation()
+    {
+        var algorithm = OffspringSelectionGeneticAlgorithm.For(new TravelingSalesmanProblem(), comparisonFactor: 0.8);
+        algorithm.ComparisonFactor.ShouldBe(new FixedComparisonFactor(0.8));
+
+        var ramp = new LinearComparisonFactor(0, 1);
+        var softerRamps = new[] { 0.8, 0.9 }.Select(end => algorithm with { ComparisonFactor = ramp with { End = end } }).ToList();
+
+        softerRamps.Select(variant => variant.ComparisonFactor).ShouldBe([new LinearComparisonFactor(0, 0.8), new LinearComparisonFactor(0, 0.9)]);
+        softerRamps[0].ComparisonFactor.ShouldBeOfType<LinearComparisonFactor>().End.ShouldBe(0.8);
     }
 
     private sealed record StepFactor : ComparisonFactor

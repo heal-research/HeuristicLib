@@ -44,7 +44,7 @@ public class BuiltInConfigurationChecksTests
     {
         ["GA population"] = Over(Genetic with { PopulationSize = 0 }, "PopulationSize", Genetic with { PopulationSize = 1 }),
         ["Offspring selection population"] = Over(OffspringSelection with { PopulationSize = 0 }, "PopulationSize", OffspringSelection with { PopulationSize = 1 }),
-        ["Offspring selection ramp"] = Over(OffspringSelection with { ComparisonFactor = ComparisonFactor.Linear(0, 1), MaximumGenerations = null }, "ComparisonFactor", OffspringSelection with { ComparisonFactor = ComparisonFactor.Linear(0, 1), MaximumGenerations = 1 }),
+        ["Offspring selection ramp"] = Over(OffspringSelection with { ComparisonFactor = new LinearComparisonFactor(0, 1), MaximumGenerations = null }, "ComparisonFactor", OffspringSelection with { ComparisonFactor = new LinearComparisonFactor(0, 1), MaximumGenerations = 1 }),
         ["Offspring selection custom schedule"] = Over(OffspringSelection with { ComparisonFactor = new HalfwayFactor(), MaximumGenerations = null }, "ComparisonFactor", OffspringSelection with { ComparisonFactor = new HalfwayFactor() }),
         ["NSGA-II population"] = Over(Nsga with { PopulationSize = 0 }, "PopulationSize", Nsga with { PopulationSize = 1 }),
         ["ES population"] = Over(Strategy with { PopulationSize = 0 }, "PopulationSize", Strategy with { PopulationSize = 1 }),

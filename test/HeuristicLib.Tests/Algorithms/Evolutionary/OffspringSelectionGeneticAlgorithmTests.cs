@@ -96,6 +96,63 @@ public class OffspringSelectionGeneticAlgorithmTests
 
         result.SuccessfulOffspring.ShouldBe(successes);
         result.Population.Candidates.ShouldBe([child + offset, child + offset]);
+        result.Population.EvaluatedCandidates.Select(x => x.ObjectiveVector[0]).ShouldBe([child + offset, child + offset]);
+    }
+
+    [Fact]
+    public void ComparingBeforeMutationReevaluatesOnlyTheMutatedOffspringAndKeepsTheirEarlierResult()
+    {
+        // Parents 10 and 20. The crossover result 5 succeeds before mutation and 105 would not; 30 fails either way.
+        var algorithm = Algorithm([10, 20], [5, 30]) with
+        {
+            CompareBeforeMutation = true,
+            Mutator = new OffsetMutator(100),
+            MutationRate = 0.5,
+            SuccessRatio = 0
+        };
+        var evaluated = new Counter();
+        var run = algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(MixedMutationSeed),
+            [algorithm.Evaluator.Invocations.CountingCandidates(evaluated)]);
+        var result = run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+
+        result.Population.Candidates.ShouldBe([105.0, 30.0]);
+        result.Population.EvaluatedCandidates.Select(x => x.ObjectiveVector[0]).ShouldBe([105.0, 30.0]);
+        result.SuccessfulOffspring.ShouldBe(1);
+        run.Result(evaluated).CurrentCount.ShouldBe(2 + 2 + 1);
+    }
+
+    [Fact]
+    public void ASelectorThatReturnsFewerParentsShrinksTheBatch()
+    {
+        var algorithm = Algorithm([10, 20], [5]) with { Selector = new BestSelector<double>(), OffspringBatchSize = 100 };
+        var batches = new List<int>();
+        var run = algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42),
+            [algorithm.Crossover.Invocations.Observing(call => batches.Add(call.Offspring.Count))]);
+        var result = run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+
+        result.Population.Candidates.ShouldBe([5.0, 5.0]);
+        batches.ShouldBe([1, 1]);
+    }
+
+    [Fact]
+    public void TheLargestBatchAsksForAsManyParentsAsACountCanHold()
+    {
+        var algorithm = Algorithm([10, 20], [5]) with { Selector = new BestSelector<double>(), OffspringBatchSize = int.MaxValue };
+        var requested = new List<int>();
+        algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42), [algorithm.Selector.Invocations.Observing(call => requested.Add(call.Count))])
+            .Complete(cancellationToken: TestContext.Current.CancellationToken);
+
+        requested.ShouldBe([int.MaxValue - 1, int.MaxValue - 1]);
+    }
+
+    [Fact]
+    public void ASelectorWithoutAPairOfParentsIsReported()
+    {
+        var algorithm = Algorithm([10, 20], [5]) with { Selector = new BestSelector<double>(), PopulationSize = 1 };
+        var initial = new OffspringSelectionState<double> { Population = Population.From([EvaluatedCandidate.From(10.0, new ObjectiveVector(10.0))]) };
+
+        Should.Throw<InvalidOperationException>(() => algorithm.RunToCompletion(new ScalarProblem(), RandomNumberGenerator.Create(42),
+            initialState: initial, ct: TestContext.Current.CancellationToken)).Message.ShouldContain("no pair");
     }
 
     // Initialization refines and evaluates the two members once, and each generation compares two offspring.
@@ -195,10 +252,12 @@ public class OffspringSelectionGeneticAlgorithmTests
     public void RegularBudgetCountsInnerBatchesButStopsAtGenerationBoundary()
     {
         var algorithm = Algorithm([10, 20], [30, 5, 40, 6]) with { MaximumGenerations = 10 };
-        var states = algorithm.LimitedToCandidates(algorithm.Evaluator, 3)
+        // Initialization evaluates two candidates in one call, and the generation four more in two calls. A budget of four
+        // calls would allow another generation.
+        var states = algorithm.LimitedToCandidates(algorithm.Evaluator, 4)
             .RunStreaming(new ScalarProblem(), RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
         states.Count.ShouldBe(2);
-        states[1].AttemptedOffspring.ShouldBe(4); // Two initialization evaluations plus four attempts, despite budget three.
+        states[1].AttemptedOffspring.ShouldBe(4);
     }
 
     [Fact]
@@ -219,7 +278,7 @@ public class OffspringSelectionGeneticAlgorithmTests
         {
             MaximumGenerations = 4,
             SuccessRatio = 0,
-            ComparisonFactor = ComparisonFactor.Linear(0, 1)
+            ComparisonFactor = new LinearComparisonFactor(0, 1)
         };
         var snapshot = Run(algorithm)[2];
         snapshot.Generation.ShouldBe(2);
@@ -245,7 +304,7 @@ public class OffspringSelectionGeneticAlgorithmTests
         {
             MaximumGenerations = 4,
             SuccessRatio = 0,
-            ComparisonFactor = ComparisonFactor.Linear(0, 1)
+            ComparisonFactor = new LinearComparisonFactor(0, 1)
         };
         var run = algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42));
         await using (var first = run.Stream(cancellationToken: TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken))
@@ -323,11 +382,34 @@ public class OffspringSelectionGeneticAlgorithmTests
     {
         var algorithm = Algorithm([10, 20], [1]) with
         {
-            ComparisonFactor = ComparisonFactor.Linear(0, 1),
+            ComparisonFactor = new LinearComparisonFactor(0, 1),
             MaximumGenerations = 4,
             SuccessRatio = 0
         };
         Run(algorithm).Skip(1).Select(x => x.ComparisonFactor).ShouldBe([0.0, 0.5, 1.0]);
+    }
+
+    // Parents 10 and 20 with the offspring 15, which beats the worse parent but not the better one.
+    [Theory]
+    [InlineData(0, 0.0, 2)]
+    [InlineData(1, 1.0, 0)]
+    public void TheRampComparesEachGenerationWithItsOwnFactor(int generation, double factor, int successes)
+    {
+        var algorithm = Algorithm([10, 20], [15]) with
+        {
+            ComparisonFactor = new LinearComparisonFactor(0, 1),
+            MaximumGenerations = 3,
+            MaximumSelectionPressure = 1
+        };
+        var parents = new OffspringSelectionState<double>
+        {
+            Population = Population.From([EvaluatedCandidate.From(10.0, new ObjectiveVector(10.0)), EvaluatedCandidate.From(20.0, new ObjectiveVector(20.0))]),
+            Generation = generation
+        };
+        var result = algorithm.RunStreaming(new ScalarProblem(), RandomNumberGenerator.Create(42), parents, TestContext.Current.CancellationToken).First();
+
+        result.ComparisonFactor.ShouldBe(factor);
+        result.SuccessfulOffspring.ShouldBe(successes);
     }
 
     [Fact]
@@ -336,7 +418,7 @@ public class OffspringSelectionGeneticAlgorithmTests
         ComparisonFactor integer = 1;
         ComparisonFactor fraction = 0.5;
 
-        integer.ShouldBe(ComparisonFactor.Fixed(1));
+        integer.ShouldBe(new FixedComparisonFactor(1));
         fraction.GetValue(generation: 7, generationCount: null).ShouldBe(0.5);
     }
 
@@ -350,19 +432,26 @@ public class OffspringSelectionGeneticAlgorithmTests
     [InlineData(3, 3, 0.7)]
     public void ALinearFactorReachesItsEndInTheLastGeneration(int generations, int generation, double expected)
     {
-        ComparisonFactor.Linear(0.1, 0.7, generations).GetValue(generation, generationCount: null).ShouldBe(expected);
-        ComparisonFactor.Linear(0.1, 0.7).GetValue(generation, generationCount: generations).ShouldBe(expected);
+        new LinearComparisonFactor(0.1, 0.7, generations).GetValue(generation, generationCount: null).ShouldBe(expected);
+        new LinearComparisonFactor(0.1, 0.7).GetValue(generation, generationCount: generations).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void ALinearFactorReturnsItsEndsAsGiven()
+    {
+        new LinearComparisonFactor(0, double.PositiveInfinity, 2).GetValue(0, null).ShouldBe(0);
+        new LinearComparisonFactor(double.NaN, 1, 2).GetValue(1, null).ShouldBe(1);
     }
 
     [Fact]
     public void OnlyARampWithoutItsOwnGenerationsRequiresAGenerationLimit()
     {
-        ComparisonFactor.Linear(0, 1).RequiresGenerationLimit.ShouldBeTrue();
-        ComparisonFactor.Linear(0, 1, generations: 5).RequiresGenerationLimit.ShouldBeFalse();
-        ComparisonFactor.Linear(0.5, 0.5).RequiresGenerationLimit.ShouldBeFalse();
-        ComparisonFactor.Fixed(1).RequiresGenerationLimit.ShouldBeFalse();
-        ComparisonFactor.Linear(0.5, 0.5).GetValue(generation: 3, generationCount: null).ShouldBe(0.5);
-        Should.Throw<ArgumentNullException>(() => ComparisonFactor.Linear(0, 1).GetValue(generation: 0, generationCount: null));
+        new LinearComparisonFactor(0, 1).RequiresGenerationLimit.ShouldBeTrue();
+        new LinearComparisonFactor(0, 1, Generations: 5).RequiresGenerationLimit.ShouldBeFalse();
+        new LinearComparisonFactor(0.5, 0.5).RequiresGenerationLimit.ShouldBeFalse();
+        new FixedComparisonFactor(1).RequiresGenerationLimit.ShouldBeFalse();
+        new LinearComparisonFactor(0.5, 0.5).GetValue(generation: 3, generationCount: null).ShouldBe(0.5);
+        Should.Throw<ArgumentNullException>(() => new LinearComparisonFactor(0, 1).GetValue(generation: 0, generationCount: null));
     }
 
     // Parents 10 and 20: a factor of 1.5 asks for 5, a factor of -0.5 for 25.
@@ -372,9 +461,21 @@ public class OffspringSelectionGeneticAlgorithmTests
     [InlineData(-0.5, 25, false)]
     [InlineData(-0.5, 24, true)]
     [InlineData(double.NaN, 1, false)]
+    [InlineData(double.NegativeInfinity, 1000, true)]
+    [InlineData(double.PositiveInfinity, -1000, false)]
     public void AFactorOutsideTheUnitIntervalExtendsTheThresholdBeyondTheParents(double factor, double child, bool success)
     {
         var algorithm = Algorithm([10, 20], [child]) with { ComparisonFactor = factor, MaximumSelectionPressure = 1 };
+        Run(algorithm)[^1].SuccessfulOffspring.ShouldBe(success ? 2 : 0);
+    }
+
+    // Parents 1e308 and 9e307 with a factor of 2 ask for 8e307, although interpolating them directly overflows.
+    [Theory]
+    [InlineData(9e307, false)]
+    [InlineData(7e307, true)]
+    public void ExtrapolationNearTheLargestValueDoesNotOverflow(double child, bool success)
+    {
+        var algorithm = Algorithm([1e308, 9e307], [child]) with { ComparisonFactor = 2, MaximumSelectionPressure = 1 };
         Run(algorithm)[^1].SuccessfulOffspring.ShouldBe(success ? 2 : 0);
     }
 
@@ -408,6 +509,9 @@ public class OffspringSelectionGeneticAlgorithmTests
     [InlineData(ObjectiveDirection.Minimize, 10, double.PositiveInfinity, 0, 1000, true)]
     [InlineData(ObjectiveDirection.Minimize, 10, 20, 0, double.NaN, false)]
     [InlineData(ObjectiveDirection.Minimize, 10, 20, 0, double.PositiveInfinity, false)]
+    [InlineData(ObjectiveDirection.Minimize, double.PositiveInfinity, double.NegativeInfinity, 0.5, 1000, true)]
+    [InlineData(ObjectiveDirection.Maximize, double.NegativeInfinity, double.PositiveInfinity, 0.5, -1000, true)]
+    [InlineData(ObjectiveDirection.Minimize, double.PositiveInfinity, double.NegativeInfinity, 1, 1000, false)]
     [InlineData(ObjectiveDirection.Maximize, double.NaN, double.NegativeInfinity, 1, -1000, true)]
     [InlineData(ObjectiveDirection.Maximize, 10, double.NaN, 1, 10, false)]
     [InlineData(ObjectiveDirection.Maximize, 10, double.NaN, 0, -1000, true)]
@@ -461,30 +565,37 @@ public class OffspringSelectionGeneticAlgorithmTests
         run.Result(count).CurrentCount.ShouldBe(4);
     }
 
-    // ratio: no successes required for NaN or ratio <= 0; ceil(ratio * 4) for 0 < ratio < 1; all four for ratio >= 1
+    // ratio: no successes required for NaN or ratio <= 0; ceil(ratio * size) of the written decimal ratio for
+    // 0 < ratio < 1, at least one; all members for ratio >= 1. In binary, 0.07 * 100 and 0.55 * 100 lie above 7 and 55.
     [Theory]
-    [InlineData(double.NaN, 0)]
-    [InlineData(double.NegativeInfinity, 0)]
-    [InlineData(0, 0)]
-    [InlineData(Boundaries.JustAboveZero, 1)]
-    [InlineData(0.5, 2)]
-    [InlineData(Boundaries.JustBelowOne, 4)]
-    [InlineData(1, 4)]
-    [InlineData(Boundaries.JustAboveOne, 4)]
-    [InlineData(double.PositiveInfinity, 4)]
-    public void SuccessRatioSetsTheSuccessesAGenerationWaitsFor(double ratio, int required)
+    [InlineData(double.NaN, 4, 0)]
+    [InlineData(double.NegativeInfinity, 4, 0)]
+    [InlineData(0, 4, 0)]
+    [InlineData(Boundaries.JustAboveZero, 4, 1)]
+    [InlineData(0.5, 4, 2)]
+    [InlineData(0.6, 4, 3)]
+    [InlineData(0.07, 100, 7)]
+    [InlineData(0.55, 100, 55)]
+    [InlineData(Boundaries.JustBelowOne, 4, 4)]
+    [InlineData(1, 4, 4)]
+    [InlineData(Boundaries.JustAboveOne, 4, 4)]
+    [InlineData(double.PositiveInfinity, 4, 4)]
+    public void SuccessRatioSetsTheSuccessesAGenerationWaitsFor(double ratio, int populationSize, int required)
     {
-        // Four failures come first, so the population holds exactly the required successes.
-        var algorithm = Algorithm([10, 10, 10, 10], [30, 30, 30, 30, 1, 1, 1, 1]) with { SuccessRatio = ratio, OffspringBatchSize = 1 };
+        // As many failures as members come first, so the population holds exactly the required successes.
+        var algorithm = Algorithm([.. Enumerable.Repeat(10.0, populationSize)], [.. Enumerable.Repeat(30.0, populationSize), .. Enumerable.Repeat(1.0, populationSize)]) with
+        {
+            SuccessRatio = ratio,
+            OffspringBatchSize = 1
+        };
         var result = Run(algorithm)[^1];
 
         result.Population.Candidates.Count(candidate => candidate < 10).ShouldBe(required);
-        result.AttemptedOffspring.ShouldBe(4 + required);
+        result.AttemptedOffspring.ShouldBe(populationSize + required);
     }
 
-    // pressure: rejects no offspring for NaN or pressure <= 0; ceil(pressure * 2) for pressure > 0; two more fill the population
+    // pressure: rejects no offspring for pressure <= 0; ceil(pressure * 2) for pressure > 0; two more fill the population
     [Theory]
-    [InlineData(double.NaN, 2)]
     [InlineData(double.NegativeInfinity, 2)]
     [InlineData(0, 2)]
     [InlineData(Boundaries.JustAboveZero, 3)]
@@ -500,10 +611,13 @@ public class OffspringSelectionGeneticAlgorithmTests
         result.SelectionPressureLimitReached.ShouldBeTrue();
     }
 
-    [Fact]
-    public void AnInfiniteSelectionPressureKeepsCreatingOffspring()
+    // No number of attempts reaches either limit.
+    [Theory]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NaN)]
+    public void AnUnreachableSelectionPressureKeepsCreatingOffspring(double pressure)
     {
-        var algorithm = Algorithm([10, 20], [.. Enumerable.Repeat(30.0, 998), 1, 2]) with { MaximumSelectionPressure = double.PositiveInfinity };
+        var algorithm = Algorithm([10, 20], [.. Enumerable.Repeat(30.0, 998), 1, 2]) with { MaximumSelectionPressure = pressure };
         var result = Run(algorithm)[^1];
 
         result.AttemptedOffspring.ShouldBe(1000);
@@ -604,13 +718,19 @@ public class OffspringSelectionGeneticAlgorithmTests
         result.SuccessfulOffspring.ShouldBe(2);
     }
 
-    private static OffspringSelectionGeneticAlgorithm<double> Algorithm(double[] population, double[] offspring) =>
-        OffspringSelectionGeneticAlgorithm.Create(new ValuesCreator([.. population]), new ScriptedCrossover([.. offspring]), new OffsetMutator(0),
+    private const int MixedMutationSeed = 7;
+
+    private static OffspringSelectionGeneticAlgorithm<double> Algorithm(double[] population, double[] offspring)
+    {
+        return OffspringSelectionGeneticAlgorithm.Create(new ValuesCreator([.. population]), new ScriptedCrossover([.. offspring]), new OffsetMutator(0),
             selector: new CyclicSelector(), populationSize: population.Length, elites: 0, maximumGenerations: 2,
             mutationRate: 0, offspringBatchSize: 2, maximumSelectionPressure: 10);
+    }
 
-    private static List<OffspringSelectionState<double>> Run(OffspringSelectionGeneticAlgorithm<double> algorithm, ObjectiveDirection direction = ObjectiveDirection.Minimize) =>
-        algorithm.RunStreaming(new ScalarProblem(direction), RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+    private static List<OffspringSelectionState<double>> Run(OffspringSelectionGeneticAlgorithm<double> algorithm, ObjectiveDirection direction = ObjectiveDirection.Minimize)
+    {
+        return algorithm.RunStreaming(new ScalarProblem(direction), RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+    }
 
     private sealed class ScalarSpace : ISearchSpace<double>
     {
@@ -620,8 +740,10 @@ public class OffspringSelectionGeneticAlgorithmTests
     private sealed class ScalarProblem(ObjectiveDirection direction = ObjectiveDirection.Minimize)
         : Problem<ScalarProblem, double, ScalarSpace>(SingleObjective.Create(direction), new ScalarSpace())
     {
-        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<double> candidates, IRandomNumberGenerator random) =>
-            candidates.Select(x => new ObjectiveVector(x)).ToArray();
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<double> candidates, IRandomNumberGenerator random)
+        {
+            return candidates.Select(x => new ObjectiveVector(x)).ToArray();
+        }
     }
 
     private sealed record EmptyEvaluator : StatelessEvaluator<double>
@@ -636,8 +758,10 @@ public class OffspringSelectionGeneticAlgorithmTests
 
     private sealed record IgnorePressureLimit : StatelessInterceptor<double, OffspringSelectionState<double>>
     {
-        public override OffspringSelectionState<double> Transform(OffspringSelectionState<double> currentState, OffspringSelectionState<double>? previousState, IRandomNumberGenerator random) =>
-            currentState with { SelectionPressureLimitReached = false };
+        public override OffspringSelectionState<double> Transform(OffspringSelectionState<double> currentState, OffspringSelectionState<double>? previousState, IRandomNumberGenerator random)
+        {
+            return currentState with { SelectionPressureLimitReached = false };
+        }
     }
 
     private sealed record OneGenerationTerminator : StatelessTerminator<double, OffspringSelectionState<double>>
@@ -652,22 +776,28 @@ public class OffspringSelectionGeneticAlgorithmTests
 
     private sealed record CyclicSelector : StatelessSelector<double>
     {
-        public override IReadOnlyList<EvaluatedCandidate<double>> Select(IReadOnlyList<EvaluatedCandidate<double>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random) =>
-            Enumerable.Range(0, count).Select(i => population[i % population.Count]).ToArray();
+        public override IReadOnlyList<EvaluatedCandidate<double>> Select(IReadOnlyList<EvaluatedCandidate<double>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random)
+        {
+            return Enumerable.Range(0, count).Select(i => population[i % population.Count]).ToArray();
+        }
     }
 
     private sealed record ScriptedCrossover(ValueArray<double> Values) : Crossover<double>
     {
         protected override ICrossoverExecutor<double> CreateExecutor<TSearchState>(
-            ResolutionScope<double, ISearchSpace<double>, IProblem<double, ISearchSpace<double>>, TSearchState> scope) =>
-            new Executor(Values);
+            ResolutionScope<double, ISearchSpace<double>, IProblem<double, ISearchSpace<double>>, TSearchState> scope)
+        {
+            return new Executor(Values);
+        }
 
         private sealed class Executor(ValueArray<double> values) : CrossoverExecutor<double>
         {
             private int position;
 
-            public override IReadOnlyList<double> Cross(IReadOnlyList<Parents<double>> parents, IRandomNumberGenerator random) =>
-                parents.Select(_ => values[position++ % values.Count]).ToArray();
+            public override IReadOnlyList<double> Cross(IReadOnlyList<Parents<double>> parents, IRandomNumberGenerator random)
+            {
+                return parents.Select(_ => values[position++ % values.Count]).ToArray();
+            }
         }
     }
 
@@ -685,8 +815,10 @@ public class OffspringSelectionGeneticAlgorithmTests
     {
         // Fifteen is an exact scripted marker, not an approximate numerical result.
 #pragma warning disable S1244
-        public override IReadOnlyList<double> Refine(IReadOnlyList<double> candidates, IRandomNumberGenerator random) =>
-            candidates.Select(x => x.Equals(15.0) ? 5.0 : x).ToArray();
+        public override IReadOnlyList<double> Refine(IReadOnlyList<double> candidates, IRandomNumberGenerator random)
+        {
+            return candidates.Select(x => x.Equals(15.0) ? 5.0 : x).ToArray();
+        }
 #pragma warning restore S1244
     }
 

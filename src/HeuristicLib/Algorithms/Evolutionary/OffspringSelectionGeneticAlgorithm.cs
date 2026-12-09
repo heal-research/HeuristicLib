@@ -12,10 +12,11 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// </summary>
 /// <remarks>
 /// Described as offspring selection by Affenzeller and Wagner (2005), Offspring Selection: A New Self-Adaptive Selection
-/// Scheme for Genetic Algorithms, Adaptive and Natural Computing Algorithms, Springer. The places left for unsuccessful
-/// offspring go to the first ones created, and a generation that reaches <see cref="MaximumSelectionPressure"/> is filled
-/// with the next ones created, as in HeuristicLab. Unlike there, the default comparison factor is fixed at one instead of
-/// rising from zero to one.
+/// Scheme for Genetic Algorithms, Adaptive and Natural Computing Algorithms, Springer. The paper fills the places left
+/// for unsuccessful offspring with randomly chosen ones; here they go to the first ones created, as in HeuristicLab's
+/// variant. A generation that reaches <see cref="MaximumSelectionPressure"/> is filled with the next offspring created,
+/// which the paper leaves open. The paper raises the comparison factor from zero to one during the run; the default here
+/// is fixed at one, as in the first of its experiments.
 /// <para>
 /// The problem must have a single objective. A <c>NaN</c> quality counts as infinitely bad, so an offspring that has it
 /// never succeeds and every finite quality beats it.
@@ -42,8 +43,8 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
     /// </summary>
     /// <remarks>
     /// Elites replace offspring after the generation is complete, so they lower neither the required successes nor the
-    /// selection pressure. A nonpositive value keeps none. A value of at least <see cref="PopulationSize"/> keeps the whole
-    /// previous population.
+    /// selection pressure. A nonpositive value keeps none. A larger value keeps at most <see cref="PopulationSize"/>
+    /// members, which is the whole previous population unless a run starts from a larger one.
     /// </remarks>
     public int Elites { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.Elites;
 
@@ -59,7 +60,14 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
     /// <remarks>A value below zero and <c>NaN</c> require no successes. A value above one acts as one.</remarks>
     public double SuccessRatio { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.SuccessRatio;
 
-    /// <summary>Gets the factor that places the quality an offspring has to beat between the qualities of its parents.</summary>
+    /// <summary>
+    /// Gets the factor that places the quality an offspring has to beat between the qualities of its parents, from 0 at the
+    /// worse parent to 1 at the better one. The expected factors are in <c>[0, 1]</c>.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Algorithms.ComparisonFactor"/> describes factors outside that range. A schedule that needs the number of
+    /// generations is reported by validation when <see cref="MaximumGenerations"/> is null.
+    /// </remarks>
     public ComparisonFactor ComparisonFactor { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.ComparisonFactor;
 
     /// <summary>
@@ -67,26 +75,28 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
     /// generation. The expected value is above one.
     /// </summary>
     /// <remarks>
-    /// The selection pressure is the number of offspring compared so far per population member. Filling the remaining
-    /// places raises it above this value by at most about one. A nonpositive value and <c>NaN</c> accept every offspring
-    /// from the start. With positive infinity, a generation continues until it has enough successes, even if there are
-    /// none to find.
+    /// The selection pressure is the number of offspring compared so far per population member. The limit applies from
+    /// the first whole offspring at or above it, and filling the remaining places adds at most one offspring per member.
+    /// A nonpositive value accepts every offspring from the start. No number of offspring reaches positive infinity or
+    /// <c>NaN</c>, so a generation then continues until it has enough successes, even if there are none to find.
     /// </remarks>
     public double MaximumSelectionPressure { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure;
 
     /// <summary>Gets the number of offspring created and evaluated together. The expected value is positive.</summary>
     /// <remarks>
-    /// Every batch is evaluated completely, so a batch larger than <see cref="PopulationSize"/> always evaluates offspring
-    /// the population has no place for. They do not count towards the selection pressure. Sizes below one act as one.
+    /// Every batch is evaluated completely. The offspring left over once the population is full, at most one fewer than
+    /// a batch, are discarded without being compared or counted towards the selection pressure. Sizes below one act as
+    /// one, and sizes above half of <see cref="int.MaxValue"/> act as that, the most parent pairs one selection can
+    /// return.
     /// </remarks>
     public int OffspringBatchSize { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.OffspringBatchSize;
 
     /// <summary>Gets whether offspring are compared with their parents before mutation instead of after it.</summary>
     /// <remarks>
     /// Every offspring is then refined and evaluated right after crossover for the comparison. An offspring that is
-    /// mutated afterwards is refined and evaluated a second time, so a run needs about <see cref="MutationRate"/> times
-    /// more refinements and evaluations per offspring. The population receives the mutated offspring with its new
-    /// quality, but whether it succeeded was decided before mutation.
+    /// mutated afterwards is refined and evaluated a second time, so each offspring needs on average
+    /// <c>1 + MutationRate</c> refinements and evaluations instead of one. The population receives the mutated offspring
+    /// with its new quality, but whether it succeeded was decided before mutation.
     /// </remarks>
     public bool CompareBeforeMutation { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.CompareBeforeMutation;
 
@@ -163,11 +173,12 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
         var terminator = scope.ResolveOptional(Terminator);
         var refiner = scope.ResolveOptional(Refiner);
 
-        // The comparison is false for NaN, which then requires no successes.
-        var requiredSuccesses = SuccessRatio > 0 ? (int)Math.Ceiling(Math.Min(SuccessRatio, 1) * PopulationSize) : 0;
+        // The comparison is false for NaN, which then requires no successes. In binary, 0.07 * 100 lies above 7, so the
+        // ratio is rounded up as the decimal number it was written as; one too small for a decimal still requires one.
+        var requiredSuccesses = SuccessRatio > 0 ? Math.Max(1, (int)Math.Ceiling((decimal)Math.Min(SuccessRatio, 1) * PopulationSize)) : 0;
         return new Executor(interceptor, evaluator, creator, crossover, mutator, selector, terminator, refiner,
             PopulationSize, MaximumGenerations, Elites, MutationRate, requiredSuccesses, ComparisonFactor, MaximumSelectionPressure * PopulationSize,
-            Math.Max(OffspringBatchSize, 1), CompareBeforeMutation, scope.Problem.Objective.Directions[0]);
+            Math.Clamp(OffspringBatchSize, 1, int.MaxValue / 2), CompareBeforeMutation, scope.Problem.Objective.Directions[0]);
     }
 
     private sealed class Executor(
@@ -193,11 +204,15 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
     {
         private readonly WeightedRouter<IMutationExecutor<TCandidate>?> mutationRouter = WeightedRouter.AtRate(mutator, mutationRate);
 
-        protected override bool HasCompleted(int yieldedStateCount, OffspringSelectionState<TCandidate>? previousState) =>
-            maximumGenerations is not null && yieldedStateCount >= maximumGenerations.Value;
+        protected override bool HasCompleted(int yieldedStateCount, OffspringSelectionState<TCandidate>? previousState)
+        {
+            return maximumGenerations is not null && yieldedStateCount >= maximumGenerations.Value;
+        }
 
-        protected override bool IsTerminalState(OffspringSelectionState<TCandidate> state, int yieldedStateCount, OffspringSelectionState<TCandidate>? previousState, IRandomNumberGenerator random) =>
-            state.SelectionPressureLimitReached || terminator?.IsTerminalState(state, random) == true;
+        protected override bool IsTerminalState(OffspringSelectionState<TCandidate> state, int yieldedStateCount, OffspringSelectionState<TCandidate>? previousState, IRandomNumberGenerator random)
+        {
+            return state.SelectionPressureLimitReached || terminator?.IsTerminalState(state, random) == true;
+        }
 
         protected override OffspringSelectionState<TCandidate> ExecuteStep(OffspringSelectionState<TCandidate>? previousState, IRandomNumberGenerator random)
         {
@@ -221,15 +236,20 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
             var factor = GetFactor(previousState.Generation);
             var accepted = new List<EvaluatedCandidate<TCandidate>>(populationSize);
             var unsuccessfulPlaces = populationSize - requiredSuccesses;
-            var attempts = 0;
+            var attempts = 0L;
             var successes = 0;
             var batch = 0;
             while (accepted.Count < populationSize)
             {
                 // Every batch calls the same operators, so its index keeps it from repeating the offspring of the first.
                 var batchRandom = random.Fork(batch++);
+                // A selector can return fewer parents than requested, such as the best ones of a small population.
                 var parents = selector.Select(oldPopulation, batchSize * 2, batchRandom.Fork(nameof(Selector)));
-                var offspring = crossover.Cross(parents.ToParents(), batchRandom.Fork(nameof(Crossover)));
+                var pairs = parents.ToParents();
+                if (pairs.Length == 0)
+                    throw new InvalidOperationException($"The selector returned {parents.Count} parents, which leaves no pair to create offspring from.");
+
+                var offspring = crossover.Cross(pairs, batchRandom.Fork(nameof(Crossover)));
                 IReadOnlyList<EvaluatedCandidate<TCandidate>> compared;
                 IReadOnlyList<EvaluatedCandidate<TCandidate>> evaluatedOffspring;
                 if (compareBeforeMutation)
@@ -247,7 +267,11 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
                     compared = evaluatedOffspring = RefineAndEvaluate(offspring, batchRandom);
                 }
 
-                for (var i = 0; i < batchSize && accepted.Count < populationSize; i++)
+                // Each offspring is compared with the pair at its position.
+                if (compared.Count != pairs.Length)
+                    throw new InvalidOperationException($"Crossover and refinement returned {compared.Count} offspring for {pairs.Length} pairs of parents.");
+
+                for (var i = 0; i < pairs.Length && accepted.Count < populationSize; i++)
                 {
                     if (IsSuccessful(compared[i], parents[2 * i], parents[(2 * i) + 1], factor))
                     {
@@ -288,24 +312,35 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
         // The generation limit counts the initial population, which no offspring are compared for.
         private double GetFactor(int generation) => comparisonFactor.GetValue(generation, maximumGenerations - 1);
 
-        // A NaN limit is always reached, because it would otherwise never end a generation.
-        private bool IsLimitReached(int attempts) => double.IsNaN(attemptLimit) || attempts >= attemptLimit;
+        private bool IsLimitReached(long attempts) => attempts >= attemptLimit;
 
         private bool IsSuccessful(EvaluatedCandidate<TCandidate> offspring, EvaluatedCandidate<TCandidate> parent1, EvaluatedCandidate<TCandidate> parent2, double factor)
         {
             var worse = Math.Max(GetCost(parent1), GetCost(parent2));
             var better = Math.Min(GetCost(parent1), GetCost(parent2));
+            return GetCost(offspring) < GetThreshold(worse, better, factor);
+        }
 
-            // Interpolation can round above equal costs, which would let a copy of the parents succeed, and an infinite cost
-            // makes it NaN at the other parent's end.
-            var threshold = factor switch
-            {
-                _ when worse.Equals(better) => better,
-                0 => worse,
-                1 => better,
-                _ => double.Lerp(worse, better, factor)
-            };
-            return GetCost(offspring) < threshold;
+        // The cost at the factor's position from the worse to the better cost.
+        private static double GetThreshold(double worse, double better, double factor)
+        {
+            // Interpolation can round above equal costs, which would let a copy of the parents succeed.
+            if (worse.Equals(better) || factor.Equals(1))
+                return better;
+
+            if (factor.Equals(0))
+                return worse;
+
+            // An infinite cost is infinitely far from the other one, so every position before it lies at infinity.
+            if (double.IsPositiveInfinity(worse) && factor < 1)
+                return double.PositiveInfinity;
+
+            if (double.IsNegativeInfinity(better) && factor > 0)
+                return double.NegativeInfinity;
+
+            // This form keeps extrapolation from overflowing early, but only works while the difference is finite.
+            var difference = better - worse;
+            return double.IsFinite(difference) ? worse + (factor * difference) : double.Lerp(worse, better, factor);
         }
 
         // ElitismReplacer keeps the first offspring instead of the best ones.
@@ -398,7 +433,7 @@ public static class OffspringSelectionGeneticAlgorithm
     /// Creates an offspring selection genetic algorithm from a search space's operator recommendations alone, with no problem instance.
     /// </summary>
     /// <remarks>
-    /// The result runs against any problem over that search space. Pass the problem instead when that problem's own
+    /// The result runs against any single-objective problem over that search space. Pass the problem instead when that problem's own
     /// recommendations should be consulted.
     /// <para>
     /// The creator, crossover and mutator are selected independently. An explicit argument wins over the search
@@ -480,8 +515,9 @@ public static class OffspringSelectionGeneticAlgorithm
         ComparisonFactor? comparisonFactor = null,
         double maximumSelectionPressure = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure,
         int offspringBatchSize = OffspringSelectionGeneticAlgorithmDefaults.OffspringBatchSize,
-        bool compareBeforeMutation = OffspringSelectionGeneticAlgorithmDefaults.CompareBeforeMutation) =>
-        new()
+        bool compareBeforeMutation = OffspringSelectionGeneticAlgorithmDefaults.CompareBeforeMutation)
+    {
+        return new()
         {
             Creator = creator,
             Crossover = crossover,
@@ -501,4 +537,5 @@ public static class OffspringSelectionGeneticAlgorithm
             OffspringBatchSize = offspringBatchSize,
             CompareBeforeMutation = compareBeforeMutation
         };
+    }
 }

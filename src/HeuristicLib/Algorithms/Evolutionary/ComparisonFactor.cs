@@ -5,8 +5,8 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// better one.
 /// </summary>
 /// <remarks>
-/// A number converts to a fixed factor. Derive from this record for a schedule of your own. It is a configuration value,
-/// so it holds no run data and returns the same factor for the same arguments.
+/// A number converts to a <see cref="FixedComparisonFactor"/>. Derive from this record for a schedule of your own. It is
+/// a configuration value, so it holds no run data and returns the same factor for the same arguments.
 /// <para>
 /// Factors outside <c>[0, 1]</c> continue the same line. Above one, an offspring has to beat the better parent by a
 /// margin. Below zero, it may be somewhat worse than the worse parent. No offspring of unequal parents beats
@@ -20,39 +20,45 @@ public abstract record ComparisonFactor
 
     /// <summary>Returns the factor for one generation of offspring.</summary>
     /// <param name="generation">The zero-based index of the generation. The initial population is not counted.</param>
-    /// <param name="generationCount">The number of generations the algorithm is limited to, or null without a limit.</param>
+    /// <param name="generationCount">
+    /// The number of generations of offspring the algorithm is limited to, which excludes the initial population, or null
+    /// without a limit.
+    /// </param>
     public abstract double GetValue(int generation, int? generationCount);
 
-    public static ComparisonFactor Fixed(double value) => new FixedFactor(value);
+    public static implicit operator ComparisonFactor(double value) => new FixedComparisonFactor(value);
+}
 
-    /// <summary>Changes the factor in equal steps from the first to the last generation and then keeps the end value.</summary>
-    /// <param name="start">The factor of the first generation.</param>
-    /// <param name="end">The factor of the last generation and every later one.</param>
-    /// <param name="generations">
-    /// The number of generations the change takes. When omitted, it takes all generations of the algorithm, which then
-    /// needs a generation limit. One generation or less uses the end value from the start.
-    /// </param>
-    public static ComparisonFactor Linear(double start, double end, int? generations = null) => new LinearFactor(start, end, generations);
+/// <summary>Uses the same factor in every generation.</summary>
+/// <param name="Value">The factor of every generation.</param>
+public sealed record FixedComparisonFactor(double Value) : ComparisonFactor
+{
+    public override double GetValue(int generation, int? generationCount) => Value;
+}
 
-    public static implicit operator ComparisonFactor(double value) => Fixed(value);
+/// <summary>Changes the factor in equal steps from the first to the last generation and then keeps the end value.</summary>
+/// <param name="Start">The factor of the first generation.</param>
+/// <param name="End">The factor of the last generation and every later one.</param>
+/// <param name="Generations">
+/// The number of generations the change takes. When null, it takes all generations of offspring the algorithm is limited
+/// to, so the algorithm needs a generation limit. One generation or less uses the end value from the start.
+/// </param>
+public sealed record LinearComparisonFactor(double Start, double End, int? Generations = null) : ComparisonFactor
+{
+    // Equal ends leave nothing to schedule.
+    public override bool RequiresGenerationLimit => Generations is null && !Start.Equals(End);
 
-    private sealed record FixedFactor(double Value) : ComparisonFactor
+    public override double GetValue(int generation, int? generationCount)
     {
-        public override double GetValue(int generation, int? generationCount) => Value;
-    }
+        if (Start.Equals(End))
+            return End;
 
-    private sealed record LinearFactor(double Start, double End, int? Generations) : ComparisonFactor
-    {
-        // Equal ends leave nothing to schedule.
-        public override bool RequiresGenerationLimit => Generations is null && !Start.Equals(End);
+        var count = Generations ?? generationCount ?? throw new ArgumentNullException(nameof(generationCount), "A linear comparison factor without its own number of generations needs the algorithm's.");
+        var last = count - 1;
+        if (last <= 0 || generation >= last)
+            return End;
 
-        public override double GetValue(int generation, int? generationCount)
-        {
-            if (Start.Equals(End))
-                return End;
-
-            var count = Generations ?? generationCount ?? throw new ArgumentNullException(nameof(generationCount), "A linear comparison factor without its own number of generations needs the algorithm's.");
-            return count <= 1 ? End : double.Lerp(Start, End, Math.Min(generation / (count - 1.0), 1));
-        }
+        // The ends are returned as given, because interpolating an infinite end is NaN at the other one.
+        return generation <= 0 ? Start : double.Lerp(Start, End, generation / (double)last);
     }
 }
