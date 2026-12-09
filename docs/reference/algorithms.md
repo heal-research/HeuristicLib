@@ -4,12 +4,13 @@ The algorithms of the core package, the operators each one requires and the valu
 
 ## Search algorithms
 
-| Algorithm              | Search state             | Requires                          | Optional operators                                                                           |
-| ---------------------- | ------------------------ | --------------------------------- | -------------------------------------------------------------------------------------------- |
-| `GeneticAlgorithm<T>`  | `PopulationState<T>`     | `Creator`, `Crossover`, `Mutator` | `Selector`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor`                              |
-| `EvolutionStrategy<T>` | `PopulationState<T>`     | `Creator`, `Mutator`              | `Crossover`, `Selector`, `Evaluator`, `Refiner`, `MutationStrengthAdaptation`, `Interceptor` |
-| `NSGA2<T>`             | `PopulationState<T>`     | `Creator`, `Crossover`, `Mutator` | `Selector`, `Replacer`, `Evaluator`, `Refiner`, `Interceptor`                                |
-| `HillClimber<T>`       | `SingleSolutionState<T>` | `Creator`, `Mutator`              | `Evaluator`, `Refiner`, `Interceptor`                                                        |
+| Algorithm                               | Search state                 | Requires                          | Optional operators                                                                           |
+| --------------------------------------- | ---------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------- |
+| `GeneticAlgorithm<T>`                   | `PopulationState<T>`         | `Creator`, `Crossover`, `Mutator` | `Selector`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor`                              |
+| `OffspringSelectionGeneticAlgorithm<T>` | `OffspringSelectionState<T>` | `Creator`, `Crossover`, `Mutator` | `Selector`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor`                              |
+| `EvolutionStrategy<T>`                  | `PopulationState<T>`         | `Creator`, `Mutator`              | `Crossover`, `Selector`, `Evaluator`, `Refiner`, `MutationStrengthAdaptation`, `Interceptor` |
+| `NSGA2<T>`                              | `PopulationState<T>`         | `Creator`, `Crossover`, `Mutator` | `Selector`, `Replacer`, `Evaluator`, `Refiner`, `Interceptor`                                |
+| `HillClimber<T>`                        | `SingleSolutionState<T>`     | `Creator`, `Mutator`              | `Evaluator`, `Refiner`, `Interceptor`                                                        |
 
 `For(problem, ...)` and `For(searchSpace, ...)` fill missing required operators from [recommendations](#operator-recommendations). Optional operators are never filled from recommendations.
 
@@ -27,6 +28,20 @@ Each algorithm reads its defaults from a public class, such as `GeneticAlgorithm
 | `Elites`             | 1                              |
 | `Selector`           | `TournamentSelector` of size 2 |
 | `Evaluator`          | `ProblemEvaluator`             |
+
+### `OffspringSelectionGeneticAlgorithmDefaults`
+
+The settings it shares with the genetic algorithm have the same defaults.
+
+| Setting                    | Default    |
+| -------------------------- | ---------- |
+| `SuccessRatio`             | 1          |
+| `ComparisonFactor`         | Fixed at 1 |
+| `MaximumSelectionPressure` | 100        |
+| `OffspringBatchSize`       | 100        |
+| `CompareBeforeMutation`    | `false`    |
+
+[Offspring selection](/examples/offspring-selection) explains these settings.
 
 ### `EvolutionStrategyDefaults`
 

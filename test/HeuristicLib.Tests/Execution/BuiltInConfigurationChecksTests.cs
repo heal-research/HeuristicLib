@@ -34,6 +34,7 @@ public class BuiltInConfigurationChecksTests
         Elites = 0
     };
 
+    private static readonly OffspringSelectionGeneticAlgorithm<RealVector> OffspringSelection = new() { Creator = new UniformRealCreator(), Crossover = SelectFirstParentCrossover<RealVector>.Instance, Mutator = Mutator };
     private static readonly NSGA2<RealVector> Nsga = new() { Creator = new UniformRealCreator(), Crossover = SelectFirstParentCrossover<RealVector>.Instance, Mutator = Mutator };
     private static readonly EvolutionStrategy<RealVector> Strategy = new() { Creator = new UniformRealCreator(), Mutator = Mutator, Selector = Selector };
     private static readonly HillClimber<RealVector> Climber = new() { Creator = new UniformRealCreator(), Mutator = Mutator };
@@ -42,6 +43,9 @@ public class BuiltInConfigurationChecksTests
     private static readonly Dictionary<string, (Func<ValidationReport> Rejected, string Path, Func<ValidationReport> Accepted)> Settings = new()
     {
         ["GA population"] = Over(Genetic with { PopulationSize = 0 }, "PopulationSize", Genetic with { PopulationSize = 1 }),
+        ["Offspring selection population"] = Over(OffspringSelection with { PopulationSize = 0 }, "PopulationSize", OffspringSelection with { PopulationSize = 1 }),
+        ["Offspring selection ramp"] = Over(OffspringSelection with { ComparisonFactor = ComparisonFactor.Linear(0, 1), MaximumGenerations = null }, "ComparisonFactor", OffspringSelection with { ComparisonFactor = ComparisonFactor.Linear(0, 1), MaximumGenerations = 1 }),
+        ["Offspring selection custom schedule"] = Over(OffspringSelection with { ComparisonFactor = new HalfwayFactor(), MaximumGenerations = null }, "ComparisonFactor", OffspringSelection with { ComparisonFactor = new HalfwayFactor() }),
         ["NSGA-II population"] = Over(Nsga with { PopulationSize = 0 }, "PopulationSize", Nsga with { PopulationSize = 1 }),
         ["ES population"] = Over(Strategy with { PopulationSize = 0 }, "PopulationSize", Strategy with { PopulationSize = 1 }),
         ["ES children"] = Over(Strategy with { NumberOfChildren = 0 }, "NumberOfChildren", Strategy with { NumberOfChildren = 1 }),
@@ -162,6 +166,13 @@ public class BuiltInConfigurationChecksTests
         Validate(new ProportionalSelector<RealVector>(), SingleObjective.Minimize).Diagnostics.ShouldBeEmpty();
     }
 
+    [Fact]
+    public void OffspringSelection_NeedsASingleObjective()
+    {
+        Validate(OffspringSelection, MultiObjective.Minimize(2)).Diagnostics.ShouldHaveSingleItem().Message.ShouldContain("single-objective");
+        Validate(OffspringSelection, SingleObjective.Minimize).Diagnostics.ShouldBeEmpty();
+    }
+
     // The refiner reads a variable only when it fits an expression that holds a constant too. The smallest one has three nodes.
     [Fact]
     public void FittingData_MayLackAVariableWhereNothingIsFitted()
@@ -229,10 +240,21 @@ public class BuiltInConfigurationChecksTests
     private static ValidationReport Validate(IConfigurationNode configuration, ObjectiveDirections objective)
     {
         var problem = FuncProblem.Create(static (RealVector vector) => vector[0], RealSpace, objective);
-        var execution = configuration is HillClimber<RealVector>
-            ? ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, SingleSolutionState<RealVector>>()
-            : ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>();
+        var execution = configuration switch
+        {
+            HillClimber<RealVector> => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, SingleSolutionState<RealVector>>(),
+            OffspringSelectionGeneticAlgorithm<RealVector> => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, OffspringSelectionState<RealVector>>(),
+            _ => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>()
+        };
         return SearchConfigurationValidation.Validate(configuration, problem, execution);
+    }
+
+    // A consumer's schedule that needs the generation count states so, and is checked like the built-in ramp.
+    private sealed record HalfwayFactor : ComparisonFactor
+    {
+        public override bool RequiresGenerationLimit => true;
+
+        public override double GetValue(int generation, int? generationCount) => 2 * generation < generationCount ? 0 : 1;
     }
 
     // A consumer's aggregator that ranks by the problem's order states so, and is checked like the built-in ones.

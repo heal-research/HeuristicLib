@@ -4,14 +4,17 @@ An algorithm controls how a search begins, how one state becomes the next and wh
 
 ## Choose a starting point
 
-| Algorithm           | Use it when                                                              |
-| ------------------- | ------------------------------------------------------------------------ |
-| `HillClimber`       | A meaningful local mutation exists and a fast baseline is useful         |
-| `GeneticAlgorithm`  | A population and recombination can explore a broad search space          |
-| `EvolutionStrategy` | You are optimizing real valued candidates through mutation and selection |
-| `NSGA2`             | The problem has competing objectives and you want a diverse Pareto front |
+| Algorithm                            | Use it when                                                                |
+| ------------------------------------ | -------------------------------------------------------------------------- |
+| `HillClimber`                        | A meaningful local mutation exists and a fast baseline is useful           |
+| `GeneticAlgorithm`                   | A population and recombination can explore a broad search space            |
+| `OffspringSelectionGeneticAlgorithm` | Offspring should have to improve on their own parents before they are kept |
+| `EvolutionStrategy`                  | You are optimizing real valued candidates through mutation and selection   |
+| `NSGA2`                              | The problem has competing objectives and you want a diverse Pareto front   |
 
 `NSGA2` differs from the others in what it returns. It approximates a set of tradeoffs rather than one best candidate, and it needs a selector and replacer that understand dominance. See [Multiobjective optimization](/examples/multi-objective).
+
+`OffspringSelectionGeneticAlgorithm` creates offspring until enough of them are better than their parents, so its generations differ in cost. See [Offspring selection](/examples/offspring-selection).
 
 Start with the simplest algorithm that represents the search you need. A hill climber makes a useful baseline. A more elaborate method should earn its complexity through repeated experiments.
 
@@ -82,7 +85,7 @@ This means the example uses order crossover from `TravelingSalesmanProblem`, the
 
 Each standard algorithm has a public defaults class, such as `GeneticAlgorithmDefaults` or `NSGA2Defaults`. Direct record construction, `Create(...)` and `For(...)` read the same values for omitted algorithm settings. Switching construction forms therefore does not change an omitted population size, selector or evaluator. Operator recommendations are separate because a problem or search space owns the information needed to make them. [Algorithms and defaults](/reference/algorithms) lists every default.
 
-`For(searchSpace, ...)` returns a configuration that can run against any compatible problem. `GeneticAlgorithm` and `NSGA2` request a creator, crossover and mutator. `EvolutionStrategy` and `HillClimber` request a creator and mutator. Optional operators are not populated from recommendations. For example, `EvolutionStrategy.Crossover` remains `null` unless the caller supplies it.
+`For(searchSpace, ...)` returns a configuration that can run against any compatible problem. `GeneticAlgorithm`, `OffspringSelectionGeneticAlgorithm` and `NSGA2` request a creator, crossover and mutator. `EvolutionStrategy` and `HillClimber` request a creator and mutator. Optional operators are not populated from recommendations. For example, `EvolutionStrategy.Crossover` remains `null` unless the caller supplies it.
 
 A problem or search space of your own can recommend operators too. [Write an algorithm](/extend/writing-algorithms#recommend-operators) shows the contract.
 

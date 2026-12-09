@@ -17,6 +17,7 @@ public sealed class ConcreteAlgorithmResolutionTests
     [Theory]
     [InlineData(nameof(HillClimber<int>))]
     [InlineData(nameof(GeneticAlgorithm<int>))]
+    [InlineData(nameof(OffspringSelectionGeneticAlgorithm<int>))]
     [InlineData(nameof(EvolutionStrategy<int>))]
     [InlineData(nameof(NSGA2<int>))]
     public async Task EachScopeKeepsItsExecutorsAndAChildScopeObservesOnlyItsOwn(string kind)
@@ -57,6 +58,7 @@ public sealed class ConcreteAlgorithmResolutionTests
     [Theory]
     [InlineData(nameof(HillClimber<int>))]
     [InlineData(nameof(GeneticAlgorithm<int>))]
+    [InlineData(nameof(OffspringSelectionGeneticAlgorithm<int>))]
     [InlineData(nameof(EvolutionStrategy<int>))]
     [InlineData(nameof(NSGA2<int>))]
     public async Task PausedIterator_KeepsItsInterceptorAndPreviousStateAcrossRebinding(string kind)
@@ -103,6 +105,24 @@ public sealed class ConcreteAlgorithmResolutionTests
             return (hillClimber, counter => solutionInterceptor.Invocations.Counting(counter));
         }
 
+        if (kind == nameof(OffspringSelectionGeneticAlgorithm<int>))
+        {
+            var offspringSelectionInterceptor = new IdentityInterceptor<OffspringSelectionState<int>>(prepareInterceptor);
+            var offspringSelection = new OffspringSelectionGeneticAlgorithm<int>
+            {
+                Creator = creator,
+                Crossover = SelectFirstParentCrossover<int>.Instance,
+                Mutator = new ImprovingMutator(),
+                Interceptor = offspringSelectionInterceptor,
+                PopulationSize = 1,
+                OffspringBatchSize = 1,
+                Elites = 0,
+                MaximumGenerations = 3,
+                MutationRate = mutationRate
+            };
+            return (offspringSelection, counter => offspringSelectionInterceptor.Invocations.Counting(counter));
+        }
+
         var interceptor = new IdentityInterceptor<PopulationState<int>>(prepareInterceptor);
         IAlgorithm<int> algorithm = kind switch
         {
@@ -145,12 +165,21 @@ public sealed class ConcreteAlgorithmResolutionTests
         return (algorithm, counter => interceptor.Invocations.Counting(counter));
     }
 
-    private static IAsyncEnumerable<PopulationState<int>> Run(ResolutionScope scope, IAlgorithm<int> algorithm) =>
-        algorithm is HillClimber<int>
-            ? scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, SingleSolutionState<int>>(algorithm, Problem)
-                .RunStreamingAsync(RandomNumberGenerator.Create(7), ct: TestContext.Current.CancellationToken)
-            : scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(algorithm, Problem)
-                .RunStreamingAsync(RandomNumberGenerator.Create(7), ct: TestContext.Current.CancellationToken);
+    private static IAsyncEnumerable<PopulationState<int>> Run(ResolutionScope scope, IAlgorithm<int> algorithm)
+    {
+        return algorithm switch
+        {
+            HillClimber<int> => Run<SingleSolutionState<int>>(scope, algorithm),
+            OffspringSelectionGeneticAlgorithm<int> => Run<OffspringSelectionState<int>>(scope, algorithm),
+            _ => Run<PopulationState<int>>(scope, algorithm)
+        };
+    }
+
+    private static IAsyncEnumerable<TState> Run<TState>(ResolutionScope scope, IAlgorithm<int> algorithm) where TState : PopulationState<int>
+    {
+        return scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, TState>(algorithm, Problem)
+            .RunStreamingAsync(RandomNumberGenerator.Create(7), ct: TestContext.Current.CancellationToken);
+    }
 
     private static async Task<int> Next(ResolutionScope scope, IAlgorithm<int> algorithm)
     {
