@@ -133,10 +133,12 @@ Self-adaptation differs from [adaptation](/reference/glossary#adaptation). A sel
 
 ## Bookkeeping
 
-**Bookkeeping** is what an algorithm keeps per population member and no operator changes, such as age, birth generation, rank, crowding distance or lineage. Nothing searches, evaluates or constrains it, so it has no search space. It lives in the algorithm's search state, not in the candidate. It comes in two sorts:
+**Bookkeeping** is what an algorithm keeps per population member and no operator changes, such as age, birth generation, rank, crowding distance or lineage. Nothing searches, evaluates or constrains it. It comes in two sorts, which live in different places:
 
-- **Derived** bookkeeping follows from the current population and its objective vectors, such as rank and crowding distance.
-- **Inherited** bookkeeping follows from the parents' bookkeeping, such as age, where an offspring's age is one more than its oldest parent's (Hornby, 2006). It needs **provenance**, the knowledge of which members produced each offspring.
+- **Derived** bookkeeping follows from the current population and its objective vectors, such as rank and crowding distance. It changes whenever the population does, so it lives in the algorithm's search state or is computed when needed.
+- **Inherited** bookkeeping follows from the parents' bookkeeping, such as the birth generation, where an offspring's genetic material is as old as its oldest parent's (Hornby, 2006). It needs **provenance**, the knowledge of which members produced each offspring. So it travels with the candidate, in a record of the algorithm that pairs it with the problem's candidate. It then follows a member through selection and crossover with no extra mechanism. The algorithm sets it, and the problem's operators never see it.
+
+`AlpsGeneticAlgorithm<T>` holds `AgedCandidate<T>` records, which pair the problem's candidate with its birth generation. Its creator, crossover, mutator, refiner and evaluator work on the problem's candidates, while its selector and terminator work on the aged candidates. A candidate's age is the generation of the search state minus its birth generation, so it grows by one every generation while the candidate stays the same.
 
 ## References
 

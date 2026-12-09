@@ -15,7 +15,7 @@ namespace HEAL.HeuristicLib.Analysis.GenealogyAnalysis;
 /// </remarks>
 public sealed class RankAnalyzer<TCandidate, TSearchState> : Analyzer<RankState<TCandidate>>,
     IObservationReceiver<AlgorithmObservation<TCandidate, TSearchState>>
-    where TSearchState : PopulationState<TCandidate>
+    where TSearchState : class, IPopulationState<TCandidate>
     where TCandidate : notnull
 {
     /// <param name="crossovers">Crossovers whose offspring become graph edges from two parents.</param>
@@ -122,7 +122,7 @@ public static class RankAnalysisTraces
             IEqualityComparer<T>? equality = null,
             IComparer<ObjectiveVector>? objectiveComparer = null)
             where T : notnull
-            where TR : PopulationState<T> =>
+            where TR : class, IPopulationState<T> =>
             new(
                 [algorithm],
                 crossover is null ? null : (IReadOnlyList<IOperator<Crossover, T>>)[crossover],

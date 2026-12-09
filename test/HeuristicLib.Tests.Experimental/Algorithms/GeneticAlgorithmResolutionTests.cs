@@ -88,8 +88,8 @@ public sealed class GeneticAlgorithmResolutionTests
                 Crossover = SelectFirstParentCrossover<int>.Instance,
                 Mutator = new ImprovingMutator(),
                 Interceptor = alpsInterceptor,
-                Selector = new RandomSelector<int>(),
-                PopulationSize = 1,
+                Selector = new RandomSelector<AgedCandidate<int>>(),
+                LayerSize = 1,
                 Elites = 0,
                 MaximumGenerations = 3,
                 MutationRate = mutationRate
@@ -129,7 +129,7 @@ public sealed class GeneticAlgorithmResolutionTests
 
     private static int Candidate(ISearchState state) => state switch
     {
-        AlpsState<int> alps => alps.Population.Single().EvaluatedCandidates.Single().Candidate,
+        AlpsState<int> alps => alps.Population.EvaluatedCandidates.Single().Candidate,
         PopulationState<int> population => population.Population.EvaluatedCandidates.Single().Candidate,
         _ => throw new ArgumentOutOfRangeException(nameof(state))
     };

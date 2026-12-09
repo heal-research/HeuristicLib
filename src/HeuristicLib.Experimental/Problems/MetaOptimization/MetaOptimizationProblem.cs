@@ -15,7 +15,7 @@ public static class MetaOptimizationProblem
         where TCandidate : class
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : class, IProblem<TCandidate, TSearchSpace>
-        where TSearchState : PopulationState<TCandidate>
+        where TSearchState : class, IPopulationState<TCandidate>
     {
         public MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, TSearchState> AsMetaProblem(
             CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace> searchSpace,
@@ -31,7 +31,7 @@ public class MetaOptimizationProblem<TCandidate, TSearchSpace, TProblem, TSearch
     where TCandidate : class
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : class, IProblem<TCandidate, TSearchSpace>
-    where TSearchState : PopulationState<TCandidate>
+    where TSearchState : class, IPopulationState<TCandidate>
 {
     private readonly TProblem problem;
     private readonly Func<CompositeCandidate<RealVector, IntegerVector>, IAlgorithm<TCandidate>> algBuilder;

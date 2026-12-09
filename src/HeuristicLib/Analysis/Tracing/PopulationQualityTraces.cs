@@ -8,7 +8,7 @@ namespace HEAL.HeuristicLib.Analysis;
 public static class PopulationQualityTraces
 {
     extension<TCandidate, TSearchState>(ObservationSource<AlgorithmObservation<TCandidate, TSearchState>> iterations)
-        where TSearchState : PopulationState<TCandidate>
+        where TSearchState : class, IPopulationState<TCandidate>
     {
         /// <summary>
         /// Records the best, median and worst objective vector of the population each iteration yields, ranked by the

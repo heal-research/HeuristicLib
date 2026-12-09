@@ -12,7 +12,7 @@ namespace HEAL.HeuristicLib.Operators;
 /// Terminates after a configured number of consecutive produced search states without strict objective improvement.
 /// </summary>
 public sealed record StagnationTerminator<TCandidate>
-    : Terminator<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, PopulationState<TCandidate>>
+    : Terminator<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, IPopulationState<TCandidate>>
 {
     /// <summary>
     /// Gets the number of consecutive produced search states without strict objective improvement that triggers
@@ -35,15 +35,15 @@ public sealed record StagnationTerminator<TCandidate>
             context.RequireTotalOrder(StagnationThresholdParameter);
     }
 
-    protected override TerminationExecutor<PopulationState<TCandidate>> CreateExecutor(ResolutionScope<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, PopulationState<TCandidate>> scope) => new Executor(StagnationThreshold, scope.Problem);
+    protected override TerminationExecutor<IPopulationState<TCandidate>> CreateExecutor(ResolutionScope<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, IPopulationState<TCandidate>> scope) => new Executor(StagnationThreshold, scope.Problem);
 
     private sealed class Executor(int threshold, IProblem problem)
-        : TerminationExecutor<PopulationState<TCandidate>>
+        : TerminationExecutor<IPopulationState<TCandidate>>
     {
         private ObjectiveVector? bestObjectiveVectorSoFar;
         private int stagnationCounter;
 
-        public override bool IsTerminalState(PopulationState<TCandidate> searchState, IRandomNumberGenerator random)
+        public override bool IsTerminalState(IPopulationState<TCandidate> searchState, IRandomNumberGenerator random)
         {
             if (threshold <= 0)
                 return true;
