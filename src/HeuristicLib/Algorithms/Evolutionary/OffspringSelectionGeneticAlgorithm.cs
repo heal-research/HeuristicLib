@@ -1,3 +1,4 @@
+using System.Globalization;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
@@ -173,12 +174,21 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
         var terminator = scope.ResolveOptional(Terminator);
         var refiner = scope.ResolveOptional(Refiner);
 
-        // The comparison is false for NaN, which then requires no successes. In binary, 0.07 * 100 lies above 7, so the
-        // ratio is rounded up as the decimal number it was written as; one too small for a decimal still requires one.
-        var requiredSuccesses = SuccessRatio > 0 ? Math.Max(1, (int)Math.Ceiling((decimal)Math.Min(SuccessRatio, 1) * PopulationSize)) : 0;
         return new Executor(interceptor, evaluator, creator, crossover, mutator, selector, terminator, refiner,
-            PopulationSize, MaximumGenerations, Elites, MutationRate, requiredSuccesses, ComparisonFactor, MaximumSelectionPressure * PopulationSize,
+            PopulationSize, MaximumGenerations, Elites, MutationRate, GetRequiredSuccesses(), ComparisonFactor, MaximumSelectionPressure,
             Math.Clamp(OffspringBatchSize, 1, int.MaxValue / 2), CompareBeforeMutation, scope.Problem.Objective.Directions[0]);
+    }
+
+    private int GetRequiredSuccesses()
+    {
+        // The comparison is false for NaN, which then requires no successes.
+        if (!(SuccessRatio > 0))
+            return 0;
+
+        // In binary, 0.07 * 100 lies above 7, so the ratio is rounded up as the shortest decimal that names it. A ratio too
+        // small for a decimal still requires one success.
+        var ratio = decimal.Parse(Math.Min(SuccessRatio, 1).ToString(CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
+        return Math.Max(1, (int)Math.Ceiling(ratio * PopulationSize));
     }
 
     private sealed class Executor(
@@ -196,7 +206,7 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
         double mutationRate,
         int requiredSuccesses,
         ComparisonFactor comparisonFactor,
-        double attemptLimit,
+        double maximumSelectionPressure,
         int batchSize,
         bool compareBeforeMutation,
         ObjectiveDirection direction)
@@ -312,7 +322,8 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
         // The generation limit counts the initial population, which no offspring are compared for.
         private double GetFactor(int generation) => comparisonFactor.GetValue(generation, maximumGenerations - 1);
 
-        private bool IsLimitReached(long attempts) => attempts >= attemptLimit;
+        // Computed like the state's selection pressure, because 1.1 * 100 lies above the 110 attempts that report 1.1.
+        private bool IsLimitReached(long attempts) => attempts / (double)populationSize >= maximumSelectionPressure;
 
         private bool IsSuccessful(EvaluatedCandidate<TCandidate> offspring, EvaluatedCandidate<TCandidate> parent1, EvaluatedCandidate<TCandidate> parent2, double factor)
         {
@@ -338,9 +349,17 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
             if (double.IsNegativeInfinity(better) && factor > 0)
                 return double.NegativeInfinity;
 
-            // This form keeps extrapolation from overflowing early, but only works while the difference is finite.
-            var difference = better - worse;
-            return double.IsFinite(difference) ? worse + (factor * difference) : double.Lerp(worse, better, factor);
+            // Weighting each parent avoids rounding their difference first, and the clamp keeps rounding between them.
+            if (factor is > 0 and < 1)
+                return Math.Clamp(double.Lerp(worse, better, factor), better, worse);
+
+            // Each form of extrapolation can overflow where the other does not, and an infinite factor gives an infinite one.
+            var extrapolated = worse + (factor * (better - worse));
+            if (double.IsFinite(extrapolated))
+                return extrapolated;
+
+            var weighted = double.Lerp(worse, better, factor);
+            return double.IsFinite(weighted) ? weighted : extrapolated;
         }
 
         // ElitismReplacer keeps the first offspring instead of the best ones.

@@ -249,6 +249,21 @@ public class OffspringSelectionGeneticAlgorithmTests
     }
 
     [Fact]
+    public void ThePressureLimitIsReachedAtTheReportedPressure()
+    {
+        // Ten failures and then a hundred successes fill the population at 110 attempts, but 1.1 * 100 lies above 110.
+        var algorithm = Algorithm([.. Enumerable.Repeat(10.0, 100)], [.. Enumerable.Repeat(30.0, 10), .. Enumerable.Repeat(1.0, 100)]) with
+        {
+            MaximumSelectionPressure = 1.1,
+            OffspringBatchSize = 1
+        };
+        var result = Run(algorithm)[^1];
+
+        result.SelectionPressure.ShouldBe(1.1);
+        result.SelectionPressureLimitReached.ShouldBeTrue();
+    }
+
+    [Fact]
     public void RegularBudgetCountsInnerBatchesButStopsAtGenerationBoundary()
     {
         var algorithm = Algorithm([10, 20], [30, 5, 40, 6]) with { MaximumGenerations = 10 };
@@ -424,6 +439,7 @@ public class OffspringSelectionGeneticAlgorithmTests
 
     // generations: the end value for generations <= 1; otherwise equal steps from the first to the last, then the end value
     [Theory]
+    [InlineData(int.MinValue, 0, 0.7)]
     [InlineData(0, 0, 0.7)]
     [InlineData(1, 0, 0.7)]
     [InlineData(2, 0, 0.1)]
@@ -469,13 +485,19 @@ public class OffspringSelectionGeneticAlgorithmTests
         Run(algorithm)[^1].SuccessfulOffspring.ShouldBe(success ? 2 : 0);
     }
 
-    // Parents 1e308 and 9e307 with a factor of 2 ask for 8e307, although interpolating them directly overflows.
+    // Parents 1e308 and 9e307 at a factor of 2 ask for 8e307, although weighting them overflows. Parents 1e308 and 0
+    // ask for -1e308, although doubling their difference overflows. Parents 2^53 and 1 - 2^53 have the midpoint 0.5,
+    // although their difference rounds to -2^54.
     [Theory]
-    [InlineData(9e307, false)]
-    [InlineData(7e307, true)]
-    public void ExtrapolationNearTheLargestValueDoesNotOverflow(double child, bool success)
+    [InlineData(1e308, 9e307, 2, 9e307, false)]
+    [InlineData(1e308, 9e307, 2, 7e307, true)]
+    [InlineData(1e308, 0, 2, -9e307, false)]
+    [InlineData(1e308, 0, 2, -1.1e308, true)]
+    [InlineData(9007199254740992.0, -9007199254740991.0, 0.5, 0.5, false)]
+    [InlineData(9007199254740992.0, -9007199254740991.0, 0.5, 0, true)]
+    public void ThresholdsNeitherOverflowNorRoundEarly(double parent1, double parent2, double factor, double child, bool success)
     {
-        var algorithm = Algorithm([1e308, 9e307], [child]) with { ComparisonFactor = 2, MaximumSelectionPressure = 1 };
+        var algorithm = Algorithm([parent1, parent2], [child]) with { ComparisonFactor = factor, MaximumSelectionPressure = 1 };
         Run(algorithm)[^1].SuccessfulOffspring.ShouldBe(success ? 2 : 0);
     }
 
@@ -576,6 +598,7 @@ public class OffspringSelectionGeneticAlgorithmTests
     [InlineData(0.6, 4, 3)]
     [InlineData(0.07, 100, 7)]
     [InlineData(0.55, 100, 55)]
+    [InlineData(0.5000000000000001, 2, 2)]
     [InlineData(Boundaries.JustBelowOne, 4, 4)]
     [InlineData(1, 4, 4)]
     [InlineData(Boundaries.JustAboveOne, 4, 4)]

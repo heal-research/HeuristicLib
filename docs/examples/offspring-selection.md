@@ -66,7 +66,7 @@ Your own operators work as they do in every other algorithm. This mutator swaps 
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/OffspringSelectionDocumentationSpecs.cs#osga-swap{csharp}
 
-One generation calls each operator once per batch, and counters, timers and traces see every call:
+Selection, crossover, refinement and evaluation run once per batch. Mutation runs only for batches that have offspring to mutate, and with `CompareBeforeMutation`, refinement and evaluation run a second time for those. Counters, timers and traces see every call:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/OffspringSelectionDocumentationSpecs.cs#osga-external{csharp}
 

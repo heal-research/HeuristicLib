@@ -54,11 +54,11 @@ public sealed record LinearComparisonFactor(double Start, double End, int? Gener
             return End;
 
         var count = Generations ?? generationCount ?? throw new ArgumentNullException(nameof(generationCount), "A linear comparison factor without its own number of generations needs the algorithm's.");
-        var last = count - 1;
-        if (last <= 0 || generation >= last)
+        // Comparing before subtracting keeps int.MinValue from wrapping around to a long ramp.
+        if (count <= 1 || generation >= count - 1)
             return End;
 
         // The ends are returned as given, because interpolating an infinite end is NaN at the other one.
-        return generation <= 0 ? Start : double.Lerp(Start, End, generation / (double)last);
+        return generation <= 0 ? Start : double.Lerp(Start, End, generation / (double)(count - 1));
     }
 }

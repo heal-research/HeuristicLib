@@ -35,16 +35,16 @@ public class OffspringSelectionSpecs
     }
 
     [Fact]
-    public async Task ExternalImmutableScheduleWorksWithoutAControlInterface()
+    public void ExternalImmutableScheduleWorksWithoutAControlInterface()
     {
+        // Without required successes, every generation fills up at a pressure of one and the run lasts all generations.
         var problem = new TravelingSalesmanProblem();
         var algorithm = OffspringSelectionGeneticAlgorithm.For(problem,
-            populationSize: 10, maximumGenerations: 3, maximumSelectionPressure: 2,
+            populationSize: 10, maximumGenerations: 3, successRatio: 0,
             comparisonFactor: new StepFactor());
-        var final = await algorithm.CreateRun(problem, RandomNumberGenerator.Create(7))
-            .CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
-        final.Population.EvaluatedCandidates.Count.ShouldBe(10);
-        final.ComparisonFactor.ShouldBeOneOf(0.5, 1.0);
+        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(7), ct: TestContext.Current.CancellationToken).ToList();
+
+        states.Skip(1).Select(state => state.ComparisonFactor).ShouldBe([0.25, 0.75]);
     }
 
     [Fact]
@@ -75,6 +75,6 @@ public class OffspringSelectionSpecs
 
     private sealed record StepFactor : ComparisonFactor
     {
-        public override double GetValue(int generation, int? generationCount) => generation == 0 ? 0.5 : 1;
+        public override double GetValue(int generation, int? generationCount) => generation == 0 ? 0.25 : 0.75;
     }
 }
