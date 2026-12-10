@@ -82,8 +82,8 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// </summary>
     /// <remarks>
     /// An offspring's age is one more than <c>weight * older + (1 - weight) * younger</c>. Values outside the expected
-    /// range follow the same formula, so the inherited age then lies beyond one of the parents' ages. A weight that is not
-    /// finite gives offspring an age that is not a number, and such offspring never move to the next layer.
+    /// range follow the same formula, so the inherited age then lies beyond one of the parents' ages. Validation rejects a
+    /// weight that is not finite, which gives no age.
     /// </remarks>
     public double AgeInheritance { get; init; } = AlpsGeneticAlgorithmDefaults.AgeInheritance;
 
@@ -189,6 +189,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
     {
         base.Validate(context);
         context.Require(LayerSize > 0, LayerSizeParameter, "must be positive");
+        context.Require(double.IsFinite(AgeInheritance), AgeInheritanceParameter, "must be finite");
         if (Elites > 0)
             context.RequireTotalOrder(ElitesParameter);
         if (NumberOfLayers > 1)
@@ -273,7 +274,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
             if (previousLayers.Count > numberOfLayers)
                 throw new InvalidOperationException($"The state that {nameof(AlpsGeneticAlgorithm)} continues from has {previousLayers.Count} layers, but its {nameof(NumberOfLayers)} allows {numberOfLayers}.");
 
-            var generation = previousState is null ? 0 : previousState.Generation + 1;
+            var generation = previousState is null ? 0 : checked(previousState.Generation + 1);
             var opensLayer = previousLayers.IsEmpty || (previousLayers.Count < numberOfLayers && generation >= GetAgeLimit(previousLayers.Count - 1));
             var seedsBottomLayer = previousLayers.IsEmpty || previousLayers[0].EvaluatedCandidates.IsEmpty || generation % ageGap == 0;
 
@@ -295,6 +296,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
         private List<EvaluatedCandidate<AgedCandidate<TCandidate>>> Seed(int generation, IRandomNumberGenerator random)
         {
             var created = creator.Create(layerSize, random.Fork(nameof(Creator)));
+            RequireOneCandidatePerBirthGeneration(nameof(Creator), created.Count, layerSize);
             return Evaluate(created, [.. Enumerable.Repeat((double)generation, layerSize)], random);
         }
 
@@ -312,17 +314,19 @@ public record AlpsGeneticAlgorithm<TCandidate>
 
             var parents = selector.Select(pool, offspringCount * 2, random.Fork(nameof(Selector))).ToParents();
             var offspring = crossover.Cross([.. parents.Select(pair => Parents.From(pair.Parent1.Candidate, pair.Parent2.Candidate))], random.Fork(nameof(Crossover)));
+            RequireOneCandidatePerBirthGeneration(nameof(Crossover), offspring.Count, parents.Length);
             offspring = mutationRouter.Route(offspring, random.Fork(nameof(Mutator)), (selected, batch, batchRandom) =>
                 selected is null ? batch : selected.Mutate(batch, batchRandom));
             members.AddRange(Evaluate(offspring, [.. parents.Select(InheritBirthGeneration)], random));
             return members;
         }
 
-        // The weighted age of the parents in the previous generation, plus the generation that passed since.
+        // The weighted age of the parents in the previous generation, plus the generation that passed since. Written from
+        // the older parent, so that parents born together and the default weight of one give an exact birth generation.
         private double InheritBirthGeneration(Parents<AgedCandidate<TCandidate>> parents)
         {
             var (older, younger) = (Math.Min(parents.Parent1.BirthGeneration, parents.Parent2.BirthGeneration), Math.Max(parents.Parent1.BirthGeneration, parents.Parent2.BirthGeneration));
-            return (ageInheritance * older) + ((1 - ageInheritance) * younger);
+            return older + ((1 - ageInheritance) * (younger - older));
         }
 
         private List<EvaluatedCandidate<AgedCandidate<TCandidate>>> Evaluate(IReadOnlyList<TCandidate> candidates, IReadOnlyList<double> birthGenerations, IRandomNumberGenerator random)
@@ -330,13 +334,19 @@ public record AlpsGeneticAlgorithm<TCandidate>
             if (refiner is not null)
             {
                 candidates = refiner.Refine(candidates, random.Fork(nameof(Refiner)));
-                if (candidates.Count != birthGenerations.Count)
-                    throw new InvalidOperationException($"The {nameof(Refiner)} of {nameof(AlpsGeneticAlgorithm)} returned {candidates.Count} candidates for {birthGenerations.Count}, so their birth generations are unknown.");
+                RequireOneCandidatePerBirthGeneration(nameof(Refiner), candidates.Count, birthGenerations.Count);
             }
 
-            var objectiveVectors = evaluator.Evaluate(candidates, random.Fork(nameof(Evaluator)));
-            return [.. candidates.Zip(birthGenerations, objectiveVectors)
-                .Select(entry => EvaluatedCandidate.From(new AgedCandidate<TCandidate>(entry.First, entry.Second), entry.Third))];
+            var evaluated = candidates.ToEvaluated(evaluator.Evaluate(candidates, random.Fork(nameof(Evaluator))));
+            return [.. evaluated.Zip(birthGenerations, (member, birthGeneration) =>
+                EvaluatedCandidate.From(new AgedCandidate<TCandidate>(member.Candidate, birthGeneration), member.ObjectiveVector))];
+        }
+
+        // A candidate's birth generation follows from its position, so each operator returns one candidate for each it receives.
+        private static void RequireOneCandidatePerBirthGeneration(string slot, int count, int expected)
+        {
+            if (count != expected)
+                throw new InvalidOperationException($"The {slot} of {nameof(AlpsGeneticAlgorithm)} returned {count} candidates for {expected}, so their birth generations are unknown.");
         }
 
         // From the oldest layer down, so that no member moves twice.

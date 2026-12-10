@@ -61,6 +61,16 @@ public class EvolutionaryConfigurationChecksTests
         (Alps with { Elites = 1, NumberOfLayers = 2 }).Validate(MultiObjectiveProblem).Diagnostics.Select(diagnostic => diagnostic.Path).ShouldBe(["Elites", "NumberOfLayers"]);
     }
 
+    // A weight that is not finite gives no inherited age.
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void Alps_RejectsAnAgeInheritanceThatIsNotFinite(double ageInheritance)
+    {
+        (Alps with { AgeInheritance = ageInheritance }).Validate(SingleObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("AgeInheritance");
+    }
+
     // The selector is checked over aged candidates whose search space holds the problem's, here of length 3.
     [Fact]
     public void AlpsSelector_IsCheckedOverTheAgedSearchSpace()

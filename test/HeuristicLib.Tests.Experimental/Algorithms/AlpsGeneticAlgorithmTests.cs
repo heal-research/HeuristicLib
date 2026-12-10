@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Operators.Creators;
+using HEAL.HeuristicLib.Operators.Evaluators;
 using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Operators.Refiners;
 using HEAL.HeuristicLib.Operators.Selectors;
@@ -65,15 +66,14 @@ public sealed class AlpsGeneticAlgorithmTests
     }
 
     // The problem's candidates are equal, so only the birth generations tell the parents apart. The pairs are young and
-    // young, young and old, old and young, and old and old. The weights 1, 0 and 0.5 are in the expected range, -1 and 2
-    // lie beyond it and follow the same formula, and a weight that is not a number gives no age.
+    // young, young and old, old and young, and old and old. The weights 1, 0 and 0.5 are in the expected range, and -1 and
+    // 2 lie beyond it and follow the same formula.
     [Theory]
     [InlineData(1, new[] { 4, 9, 9, 9.0 })]
     [InlineData(0, new[] { 4, 4, 4, 9.0 })]
     [InlineData(0.5, new[] { 4, 6.5, 6.5, 9 })]
     [InlineData(-1, new[] { 4, -1, -1, 9.0 })]
     [InlineData(2, new[] { 4, 14, 14, 9.0 })]
-    [InlineData(double.NaN, new[] { double.NaN, double.NaN, double.NaN, double.NaN })]
     public void Offspring_AreOneGenerationOlderThanTheirParents_WeightedByTheAgeInheritance(double ageInheritance, double[] expectedAges)
     {
         var algorithm = Copying with
@@ -87,6 +87,18 @@ public sealed class AlpsGeneticAlgorithmTests
         var next = Next(algorithm, generation: 10, [(5, 3), (5, 8)]);
 
         Ages(next, 0).ShouldBe(expectedAges);
+    }
+
+    // Each offspring has a parent born in generation 6 twice, so at generation 10 it is exactly at the age limit of 4 and
+    // stays. A weight of 0.3 rounds when it blends two equal birth generations as 0.3 * 6 + 0.7 * 6.
+    [Fact]
+    public void AnOffspringOfParentsOfEqualAge_StaysAtTheAgeLimit()
+    {
+        var algorithm = Copying with { AgeGap = 4, AgingScheme = AgingScheme.Linear, NumberOfLayers = 2, AgeInheritance = 0.3 };
+
+        var next = Next(algorithm, generation: 9, [(5, 3), (6, 3)], [(1, 20), (2, 20)]);
+
+        Members(next, 0).ShouldBe([(5, 4), (6, 4)]);
     }
 
     // The birth generation travels with the candidate, so a selector may return copies.
@@ -278,12 +290,36 @@ public sealed class AlpsGeneticAlgorithmTests
         state.AgedPopulation.EvaluatedCandidates.Select(member => state.GetAge(member.Candidate)).ShouldBe([0, 0, 3, 3]);
     }
 
-    [Fact]
-    public void ARefinerThatChangesTheNumberOfCandidates_FailsTheRun()
+    // A candidate's birth generation follows from its position, so an operator has to return one candidate for each it
+    // receives. The mutator's router checks that already.
+    [Theory]
+    [InlineData("Creator")]
+    [InlineData("Crossover")]
+    [InlineData("Refiner")]
+    public void AnOperatorThatDropsACandidate_FailsTheRun(string slot)
     {
-        var exception = Should.Throw<InvalidOperationException>(() => Run(Copying with { Refiner = new DroppingRefiner(), MaximumGenerations = 1 }));
+        var algorithm = slot switch
+        {
+            "Creator" => Copying with { Creator = new DroppingCreator() },
+            "Crossover" => Copying with { Crossover = new DroppingCrossover() },
+            _ => Copying with { Refiner = new DroppingRefiner() }
+        };
 
-        exception.Message.ShouldContain("Refiner");
+        var exception = Should.Throw<InvalidOperationException>(() => Run(algorithm with { MaximumGenerations = 2 }));
+
+        exception.Message.ShouldContain(slot);
+    }
+
+    [Fact]
+    public void AnEvaluatorThatDropsAnObjectiveVector_FailsTheRun()
+    {
+        Should.Throw<ArgumentException>(() => Run(Copying with { Evaluator = new DroppingEvaluator(), MaximumGenerations = 1 }));
+    }
+
+    [Fact]
+    public void ARunFromTheLastGenerationAnIntegerHolds_Fails()
+    {
+        Should.Throw<OverflowException>(() => Next(Copying, State(int.MaxValue, [(1, 0), (2, 0)])));
     }
 
     [Fact]
@@ -440,9 +476,24 @@ public sealed class AlpsGeneticAlgorithmTests
             [.. Enumerable.Range(0, count).Select(_ => EvaluatedCandidate.From(population[0].Candidate with { }, population[0].ObjectiveVector))];
     }
 
+    private sealed record DroppingCreator : StatelessCreator<int>
+    {
+        public override IReadOnlyList<int> Create(int count, IRandomNumberGenerator random) => [.. Enumerable.Range(1, count - 1)];
+    }
+
+    private sealed record DroppingCrossover : StatelessCrossover<int>
+    {
+        public override IReadOnlyList<int> Cross(IReadOnlyList<Parents<int>> parents, IRandomNumberGenerator random) => [.. parents.Skip(1).Select(pair => pair.Parent1)];
+    }
+
     private sealed record DroppingRefiner : StatelessRefiner<int>
     {
         public override IReadOnlyList<int> Refine(IReadOnlyList<int> candidates, IRandomNumberGenerator random) => [.. candidates.Skip(1)];
+    }
+
+    private sealed record DroppingEvaluator : StatelessEvaluator<int>
+    {
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random) => [.. candidates.Skip(1).Select(candidate => new ObjectiveVector(candidate))];
     }
 
     private sealed record NoiseMutator : SingleCandidateMutator<RealVector>

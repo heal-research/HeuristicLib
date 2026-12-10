@@ -57,11 +57,11 @@ public class AlpsSpecs
     public async Task AnAgingSchemeOfYourOwn_IsARecord()
     {
         var problem = new TravelingSalesmanProblem();
-        var algorithm = AlpsGeneticAlgorithm.For(problem, layerSize: 10, ageGap: 5, agingScheme: new TriplingScheme(), maximumGenerations: 16);
+        var algorithm = AlpsGeneticAlgorithm.For(problem, layerSize: 10, ageGap: 5, agingScheme: new TriplingScheme(), maximumGenerations: 21);
 
         var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), ct: TestContext.Current.CancellationToken);
 
-        // The second layer opens after 5 generations and the third after 15.
+        // The second layer opens after 5 generations and the third after 15. The default scheme opens a fourth after 20.
         state.Layers.Count.ShouldBe(3);
     }
 
