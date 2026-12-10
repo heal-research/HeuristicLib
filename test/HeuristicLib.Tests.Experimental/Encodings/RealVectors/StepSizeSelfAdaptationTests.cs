@@ -69,6 +69,16 @@ public class StepSizeSelfAdaptationTests
         children.ShouldAllBe(child => searchSpace.Contains(child));
     }
 
+    [Fact]
+    public void LogNormalMutator_StopsWhenItsRunIsCanceled()
+    {
+        var searchSpace = StepSizeSelfAdaptation.ForVectors().SearchSpace(new BoundedRealVectorSearchSpace(3, -1, 1));
+        var mutator = ResolutionScope.Create(new CancellationToken(canceled: true)).Resolve<SelfAdaptiveVector, SelfAdaptiveVectorSpace, IProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>>(
+            new LogNormalSelfAdaptiveMutator(), new UnevaluatedProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>(searchSpace));
+
+        Should.Throw<OperationCanceledException>(() => mutator.Mutate([new SelfAdaptiveVector([0.5, 0, -0.5], [1, 1, 1])], RandomNumberGenerator.Create(0)));
+    }
+
     // A step size that grows past the largest finite number stays at it, so no draw of zero multiplies an infinite step size.
     [Fact]
     public void LogNormalMutator_KeepsTheLargestStepSizesFinite()

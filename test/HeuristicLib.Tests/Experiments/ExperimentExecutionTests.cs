@@ -120,7 +120,8 @@ public class ExperimentExecutionTests
     public async Task DisposingConcurrentStream_CancelsActiveTrialsAndLeavesPendingTrialsUnstarted()
     {
         var probe = new ExecutionProbe();
-        var algorithm = new ProbeAlgorithm(1, probe, HoldAfterYieldMilliseconds: 1_000);
+        // Holds until disposing cancels it, so that no active trial can finish and let a pending one start.
+        var algorithm = new ProbeAlgorithm(1, probe, HoldAfterYieldMilliseconds: 600_000);
         var run = algorithm.Repeat(4).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
 
         await using (var enumerator = run.Stream(ExecutionConcurrency.Concurrent(2), cancellationToken: TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken))

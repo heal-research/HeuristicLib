@@ -1,10 +1,12 @@
 using System.Runtime.CompilerServices;
+using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Operators.Evaluators;
 using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Operators.Refiners;
 using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.Experiments.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
@@ -252,6 +254,17 @@ public class CancellationTests
         }, scope));
 
         processed.ShouldBe(1, role);
+    }
+
+    [Fact]
+    public void GaussianMutator_StopsWhenItsRunIsCanceled()
+    {
+        var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));
+        var mutator = ResolutionScope.Create(new CancellationToken(canceled: true))
+            .For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem)
+            .Resolve(new GaussianMutator(1.0, 0.1));
+
+        Should.Throw<OperationCanceledException>(() => mutator.Mutate([new RealVector(0.5, 0.5)], RandomNumberGenerator.Create(42)));
     }
 
     // For work that blocks until the test continues. A blocked pool thread can hold that continuation back in its own

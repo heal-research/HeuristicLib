@@ -67,18 +67,22 @@ public record GaussianMutator
 
     protected override IMutationExecutor<RealVector> CreateExecutor<TRunSearchState>(ResolutionScope<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, TRunSearchState> scope)
     {
-        return new Executor(Positions, MutationStrength, scope.ResolveOptional(MutationStrengthAdaptation), searchSpace: scope.SearchSpace);
+        return new Executor(Positions, MutationStrength, scope.ResolveOptional(MutationStrengthAdaptation), searchSpace: scope.SearchSpace, scope.CancellationToken);
     }
 
-    private sealed class Executor(CountOrFraction positions, double mutationStrength, IAdaptation? adaptation, BoundedRealVectorSearchSpace searchSpace)
+    private sealed class Executor(CountOrFraction positions, double mutationStrength, IAdaptation? adaptation, BoundedRealVectorSearchSpace searchSpace, CancellationToken cancellationToken)
         : MutationExecutor<RealVector>
     {
-        public override IReadOnlyList<RealVector> Mutate(IReadOnlyList<RealVector> parents, IRandomNumberGenerator random) =>
-            BatchExecution.Sequential(
+        public override IReadOnlyList<RealVector> Mutate(IReadOnlyList<RealVector> parents, IRandomNumberGenerator random)
+        {
+            return BatchExecution.Execute(
                 parents,
                 (searchSpace, positions, mutationStrength: adaptation?.Apply(mutationStrength) ?? mutationStrength),
                 static (parent, itemRandom, parameters) => GaussianMutator.Mutate(parent, itemRandom, parameters.searchSpace, parameters.positions, parameters.mutationStrength),
-                random);
+                random,
+                ExecutionConcurrency.Sequential(),
+                cancellationToken);
+        }
     }
 
     public static RealVector Mutate(RealVector candidate, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace, CountOrFraction positions, double mutationStrength)
