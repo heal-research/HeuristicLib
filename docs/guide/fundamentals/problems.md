@@ -89,6 +89,8 @@ The batch checks for [cancellation](/guide/execution/running-algorithms#cancel) 
 
 Pass the token on or call `ThrowIfCancellationRequested()` regularly. A problem that evaluates on another problem should pass the token on as well.
 
+When evaluation dominates the run time, set `MaxDegreeOfParallelism` on a problem derived from `SingleSolutionProblem` to evaluate the candidates of a batch in parallel. [Run batches in parallel](/guide/execution/running-algorithms#run-batches-in-parallel) explains when that pays off.
+
 ## Checklist
 
 Before choosing an algorithm, verify that:

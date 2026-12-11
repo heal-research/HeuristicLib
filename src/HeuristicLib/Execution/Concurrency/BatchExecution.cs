@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Random;
 
@@ -10,9 +9,13 @@ namespace HEAL.HeuristicLib.Execution;
 /// </summary>
 /// <remarks>
 /// The maximum degree of parallelism means what it means for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>:
-/// -1 lets <see cref="System.Threading.Tasks.Parallel"/> decide, a positive value caps the items processed at once, and
-/// other values throw an <see cref="ArgumentOutOfRangeException"/>. With 1 the batch runs sequentially, in order on the
-/// calling thread.
+/// a positive value caps the items processed at once, -1 lets the runtime decide and processes up to one item per
+/// processor at once, and other values throw an <see cref="ArgumentOutOfRangeException"/>. With 1 the batch runs
+/// sequentially, in order on the calling thread.
+/// <para>
+/// A concurrent batch hands out one item at a time to whichever worker is free, so items of uneven cost, such as
+/// expression trees of different sizes, spread across the workers.
+/// </para>
 /// <para>
 /// Failures follow the Task Parallel Library. A sequential batch stops at the first failing item and throws its
 /// original exception. A concurrent batch throws an <see cref="AggregateException"/> whose inner exceptions are the
@@ -97,23 +100,40 @@ public static class BatchExecution
         where TBatch : struct, IBatch<TOut>
     {
         var result = new TOut[count];
-        Fill(batch, random, result, 0, count, loopState: null, cancellationToken);
+        for (int index = 0; index < count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            result[index] = batch.Produce(index, random.Fork(index));
+        }
+
         return result;
     }
 
-    // Separate from RunSequentially so that the sequential path does not allocate the lambda's closure.
+    // Separate from RunSequentially so that the sequential path does not allocate the lambda's closure. Each worker claims
+    // the next unclaimed item until none is left. Handing out single items balances items of uneven cost, and claiming
+    // them with an atomic increment rather than through a partitioner's lock keeps the cost per item small.
     private static TOut[] RunConcurrently<TBatch, TOut>(int count, TBatch batch, IRandomNumberGenerator random, int maxDegreeOfParallelism, CancellationToken cancellationToken)
         where TBatch : struct, IBatch<TOut>
     {
         if (count == 0)
             return [];
 
-        var partitions = Partitioner.Create(0, count);
-        var options = new ParallelOptions { MaxDegreeOfParallelism = maxDegreeOfParallelism, CancellationToken = cancellationToken };
+        var workerCount = Math.Min(maxDegreeOfParallelism == -1 ? Environment.ProcessorCount : maxDegreeOfParallelism, count);
+        var options = new ParallelOptions { MaxDegreeOfParallelism = workerCount, CancellationToken = cancellationToken };
         var result = new TOut[count];
+        var lastClaimedIndex = -1;
         try
         {
-            System.Threading.Tasks.Parallel.ForEach(partitions, options, (range, loopState) => Fill(batch, random, result, range.Item1, range.Item2, loopState, cancellationToken));
+            System.Threading.Tasks.Parallel.For(0, workerCount, options, (_, loopState) =>
+            {
+                // The loop state stops the worker once another item has failed, so that no further item starts.
+                int index;
+                while ((index = Interlocked.Increment(ref lastClaimedIndex)) < count && !loopState.ShouldExitCurrentIteration)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    result[index] = batch.Produce(index, random.Fork(index));
+                }
+            });
         }
         catch (AggregateException exception) when (cancellationToken.IsCancellationRequested && exception.InnerExceptions.All(static inner => inner is OperationCanceledException))
         {
@@ -122,20 +142,6 @@ public static class BatchExecution
         }
 
         return result;
-    }
-
-    // A concurrent batch passes its loop state, so that no further item starts once another item has failed.
-    private static void Fill<TBatch, TOut>(TBatch batch, IRandomNumberGenerator random, TOut[] result, int start, int end, ParallelLoopState? loopState, CancellationToken cancellationToken)
-        where TBatch : struct, IBatch<TOut>
-    {
-        for (int i = start; i < end; i++)
-        {
-            if (loopState is not null && loopState.ShouldExitCurrentIteration)
-                return;
-
-            cancellationToken.ThrowIfCancellationRequested();
-            result[i] = batch.Produce(i, random.Fork(i));
-        }
     }
 
     // Produces item index of one batch. Each input shape implements it as a struct, so the batch is never boxed. For a

@@ -127,6 +127,21 @@ var random = RandomNumberGenerator.Create(seed: 123);
 
 The algorithm forks that source deterministically for its work. [Randomness](/guide/execution/randomness) shows how to draw values, fork independent streams and reproduce reported results.
 
+## Run batches in parallel
+
+Problems that evaluate one candidate at a time, such as `SymbolicRegressionProblem` and other problems derived from `SingleSolutionProblem`, have a `MaxDegreeOfParallelism` property. So do operators that process a batch item by item, such as the single-candidate creators, crossovers, mutators, refiners and evaluators. The property means what `ParallelOptions.MaxDegreeOfParallelism` means in .NET. The default, 1, processes the items in order on the calling thread, without any scheduling cost. A larger value caps how many items run at once, and -1 runs up to one item per processor core. Each item forks its random number generator from its batch position, so the setting changes how long a batch takes but not its result.
+
+Run in parallel where the run time goes, which is usually evaluation and refinement:
+
+- When evaluating a candidate takes long, as for a simulation or a symbolic regression problem with many training rows, set `MaxDegreeOfParallelism` on the problem. The ordinary evaluator passes the whole batch to it.
+- When refinement dominates, as [numeric parameter fitting](/guide/domains/symbolic-regression#numeric-parameter-fitting) often does, set it on the refiner.
+
+Leave cheap operators at 1. Most creators, crossovers and mutators take so little time per item that handing items to other threads gains little and, for small batches, costs time.
+
+A parallel batch hands out one item at a time to whichever worker is free. Items of uneven cost, such as expression trees of different sizes, therefore spread across the workers, and a slow item holds up no other item.
+
+An [experiment](/guide/execution/experiments#control-concurrency) can also run its trials in parallel. Trials and batch items share the same processor cores, so usually run only one of the two in parallel and leave the other at 1. Parallel trials never wait for each other, while a parallel batch waits for its slowest item before the algorithm continues. Prefer parallel trials when an experiment has at least as many trials as cores. Run batches in parallel when a single run must finish sooner, such as one long run or an experiment with fewer trials than cores.
+
 ## Explicit runs for control and analysis
 
 Create a run object when you need to retain execution control, attach analyzers or inspect results owned by one execution:

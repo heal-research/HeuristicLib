@@ -88,8 +88,11 @@ public class BatchExecutionTests
         results.ShouldBe([6, 2, 4]);
     }
 
-    [Fact]
-    public void Concurrent_DoesNotExceedTheMaxDegreeOfParallelism()
+    // -1 processes up to one item per processor at once.
+    [Theory]
+    [InlineData(2)]
+    [InlineData(-1)]
+    public void Concurrent_DoesNotExceedTheMaxDegreeOfParallelism(int maxDegreeOfParallelism)
     {
         var active = 0;
         var maximumActive = 0;
@@ -101,15 +104,15 @@ public class BatchExecutionTests
             Thread.SpinWait(2000);
             Interlocked.Decrement(ref active);
             return currentActive;
-        }, RandomNumberGenerator.Create(42), maxDegreeOfParallelism: 2);
+        }, RandomNumberGenerator.Create(42), maxDegreeOfParallelism);
 
-        maximumActive.ShouldBeLessThanOrEqualTo(2);
+        maximumActive.ShouldBeLessThanOrEqualTo(maxDegreeOfParallelism == -1 ? Environment.ProcessorCount : maxDegreeOfParallelism);
     }
 
     [Fact]
     public void Concurrent_RunsOperationsConcurrently()
     {
-        // Exactly two operations, so the range partitioner cannot place both on the same worker,
+        // Two items that each wait for the other to start, so they finish in time only when two workers run them at once,
         // and a generous rendezvous timeout so slow thread pool injection on CI does not fail the test.
         var active = 0;
         var maximumActive = 0;
@@ -128,6 +131,26 @@ public class BatchExecutionTests
         }, RandomNumberGenerator.Create(42), maxDegreeOfParallelism: 2);
 
         maximumActive.ShouldBe(2);
+    }
+
+    // A free worker takes the next item, so a slow item holds up no other: the first item here waits for all the others.
+    [Fact]
+    public void Concurrent_ASlowItemHoldsUpNoOtherItem()
+    {
+        var items = Enumerable.Range(0, 200).ToArray();
+        using var othersDone = new CountdownEvent(items.Length - 1);
+        var othersFinishedFirst = false;
+
+        _ = BatchExecution.Parallel(items, (item, _) =>
+        {
+            if (item == 0)
+                othersFinishedFirst = othersDone.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            else
+                othersDone.Signal();
+            return item;
+        }, RandomNumberGenerator.Create(42), maxDegreeOfParallelism: 2);
+
+        othersFinishedFirst.ShouldBeTrue();
     }
 
     [Theory]
