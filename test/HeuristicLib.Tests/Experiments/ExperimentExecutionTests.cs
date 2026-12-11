@@ -32,26 +32,27 @@ public class ExperimentExecutionTests
 
         probe.SetupCount.ShouldBe(6);
         probe.ExecutionCount.ShouldBe(6);
-        probe.MaximumActiveExecutions.ShouldBe(2);
+        probe.MaximumActiveExecutions.ShouldBeLessThanOrEqualTo(2);
     }
 
     // -1 runs one trial per processor, as Parallel.ForEachAsync does, and a cap of the trial count runs all at once.
     [Theory]
+    [InlineData(2)]
     [InlineData(4)]
     [InlineData(-1)]
-    public async Task AMaximumDegreeOfParallelism_LimitsTheTrialsActiveAtOnce(int maxDegreeOfParallelism)
+    public async Task AMaximumDegreeOfParallelism_SetsHowManyTrialsAreActiveAtOnce(int maxDegreeOfParallelism)
     {
-        var probe = new ExecutionProbe();
-        var experiment = CreateExperiment(
-            new ProbeAlgorithm(1, probe, DelayMilliseconds: 30),
-            new ProbeAlgorithm(2, probe, DelayMilliseconds: 30),
-            new ProbeAlgorithm(3, probe, DelayMilliseconds: 30),
-            new ProbeAlgorithm(4, probe, DelayMilliseconds: 30));
-        var run = ExperimentTestSupport.CreateRun(experiment);
+        var gate = new StepGate();
+        var run = ExperimentTestSupport.CreateRun(new SteppingAlgorithm(2, gate.BeforeStep).Repeat(4));
+        var expected = maxDegreeOfParallelism == -1 ? Math.Min(4, Environment.ProcessorCount) : maxDegreeOfParallelism;
 
-        _ = await run.CompleteAsync(maxDegreeOfParallelism);
+        // The gate holds every active trial, so no worker is left to start another one.
+        var completion = run.CompleteAsync(maxDegreeOfParallelism);
+        await gate.WaitUntilHoldingAsync(expected, TestContext.Current.CancellationToken);
 
-        probe.MaximumActiveExecutions.ShouldBe(maxDegreeOfParallelism == -1 ? Math.Min(4, Environment.ProcessorCount) : 4);
+        run.Trials.Count(trial => trial.Run.LifecycleState == RunLifecycleState.Running).ShouldBe(expected);
+        gate.Open();
+        _ = await completion;
     }
 
     [Theory]
@@ -233,6 +234,40 @@ public class ExperimentExecutionTests
     }
 
     [Fact]
+    public async Task StartTrials_CanceledAfterAPause_KeepsTheOutcomesOfTrialsThatEndedBefore()
+    {
+        var testToken = TestContext.Current.CancellationToken;
+        var gate = new StepGate();
+        var experiment = Experiment.Create([
+            new SteppingAlgorithm(3, gate.BeforeStep).AsParameterGrid(),
+            new SteppingAlgorithm(1).AsParameterGrid(),
+            new SteppingAlgorithm(2, _ => throw new InvalidOperationException("Step failed.")).AsParameterGrid()]);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(testToken);
+        var run = ExperimentTestSupport.CreateRun(experiment, cancellationToken: cancellation.Token);
+
+        // Only the first trial pauses. The others end.
+        var states = run.Stream().GetAsyncEnumerator(testToken);
+        (await states.MoveNextAsync()).ShouldBeTrue();
+        await gate.WaitUntilHoldingAsync(1, testToken);
+        run.Trials[0].Run.RequestPause();
+        gate.Release(1);
+        var remainingStates = 0;
+        while (await states.MoveNextAsync())
+            remainingStates++;
+        remainingStates.ShouldBe(3);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+
+        var tasks = run.StartTrials();
+        await gate.WaitUntilHoldingAsync(1, testToken);
+        await cancellation.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => tasks[0]);
+        MetaAlgorithmTestHelpers.StateCandidate((await tasks[1]).State).ShouldBe(1);
+        (await Should.ThrowAsync<ExperimentTrialException>(() => tasks[2])).ParameterCandidateIndex.ShouldBe(2);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+    }
+
+    [Fact]
     public async Task StartTrials_CancellationSettlesPendingTasksWhenCleanupThrows()
     {
         var enteredWait = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -259,7 +294,6 @@ public class ExperimentExecutionTests
         await cancellation.CancelAsync();
         finishMove.SetResult();
         await Should.ThrowAsync<OperationCanceledException>(() => Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(5), testToken));
-        await run.ExecutionCompletion.WaitAsync(testToken);
 
         tasks.ShouldAllBe(task => task.IsCanceled);
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);

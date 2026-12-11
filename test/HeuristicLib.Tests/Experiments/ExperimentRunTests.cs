@@ -109,7 +109,6 @@ public class ExperimentRunTests
         Should.Throw<InvalidOperationException>(() => run.StartTrials());
         gate.SetResult();
         await Task.WhenAll(tasks);
-        await run.ExecutionCompletion;
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
         run.Trials.ShouldAllBe(trial => trial.Run.LifecycleState == RunLifecycleState.Completed);
     }

@@ -28,9 +28,6 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     // Kept across executions: a failed trial does not run again, and the experiment reports it when it ends.
     private readonly Exception?[] trialFailures;
 
-    // Completes once the lifecycle has left Running after StartTrials, so CompleteAsync can join the transition.
-    internal Task ExecutionCompletion { get; private set; } = Task.CompletedTask;
-
     /// <summary>The experiment defining this run's parameter candidates, repetitions and stream setting.</summary>
     public Experiment<TCandidate, TAlgorithm, TSearchState> Experiment { get; }
 
@@ -149,10 +146,10 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     /// After <see cref="RequestPause"/>, no further trial starts, and each active trial ends after the state of the
     /// iteration in progress. The stream ends normally once their states are delivered, and the experiment is
     /// <see cref="RunLifecycleState.Paused"/>. Ending enumeration early pauses the experiment too, once the active trials
-    /// have finished their iterations, and a token passed to <c>WithCancellation</c> ends it with an
-    /// <see cref="OperationCanceledException"/>. Before each state, a canceled run token takes precedence over that token,
-    /// and both over a pause request. A trial paused through its own run leaves the experiment paused once the other
-    /// trials have ended.
+    /// have finished their iterations, and a token passed to <c>WithCancellation</c> does the same and then throws an
+    /// <see cref="OperationCanceledException"/>. Both drop the states not read yet, and the trials continue after them.
+    /// Before each state, a canceled run token takes precedence over that token, and both over a pause request. A trial
+    /// paused through its own run leaves the experiment paused once the other trials have ended.
     /// </para>
     /// <para>
     /// A new stream, <see cref="StartTrials"/> or <see cref="CompleteAsync"/> resumes a paused experiment: it continues
@@ -184,8 +181,8 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     /// Builds the executors of all trials, then returns before the trials finish, because they run on the thread pool.
     /// Every trial runs to its end: <see cref="RequestPause"/> has no effect, and a trial paused through its own run
     /// continues. A failed trial's task throws its <see cref="ExperimentTrialException"/>. Canceling the run's token
-    /// cancels the tasks of the trials that have not ended. A paused experiment continues, and a completed experiment
-    /// returns its final states again.
+    /// cancels the tasks of the trials that have not ended. The experiment has ended once all tasks have. A paused
+    /// experiment continues, and a completed experiment returns its final states again.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxDegreeOfParallelism"/> is 0 or less than -1.</exception>
     /// <exception cref="InvalidOperationException">
@@ -200,7 +197,6 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
             return [.. Trials.Select(trial => RequireFinalState(trial, Task.FromResult(new TrialExecutionResult(trial.Run.LastState))))];
 
         var scheduledExecution = ScheduleTrials(trials, maxDegreeOfParallelism, null);
-        ExecutionCompletion = TrackCompletion(scheduledExecution.WorkersCompletion);
         return [.. scheduledExecution.TrialCompletions.Select((completion, index) => RequireFinalState(Trials[index], completion))];
     }
 
@@ -230,10 +226,6 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
                 throw new AggregateException(failures);
 
             throw;
-        }
-        finally
-        {
-            await ExecutionCompletion;
         }
     }
 
@@ -388,9 +380,12 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
 
         var channel = Channel.CreateUnbounded<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)>(
             new UnboundedChannelOptions { SingleReader = true, SingleWriter = maxDegreeOfParallelism == 1 });
+        // Trials run ahead of the consumer, so its token pauses them at once, not only when it asks for the next state.
+        var stopOnCancellation = enumerationCancellation.Register(RequestStop);
         var scheduledExecution = ScheduleTrials(trials, maxDegreeOfParallelism, channel.Writer);
         var ended = false;
-        var failed = false;
+        // Set with the exception that ends the stream, so that a token canceled after it cannot make the two differ.
+        RunLifecycleState? stoppedState = null;
         try
         {
             while (await NextAsync() is { } entry)
@@ -400,18 +395,15 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         }
         finally
         {
+            // Before the experiment can start again, which a late cancellation must not pause.
+            await stopOnCancellation.DisposeAsync();
             if (!ended)
             {
                 // The consumer left, a token ended the stream or the workers failed. The active trials pause after their
                 // current iteration, and no further trial starts.
                 RequestStop();
                 await scheduledExecution.WorkersCompletion;
-                var stoppedState = RunLifecycleState.Paused;
-                if (cancellationToken.IsCancellationRequested)
-                    stoppedState = RunLifecycleState.Canceled;
-                else if (failed)
-                    stoppedState = RunLifecycleState.Failed;
-                TransitionFromRunning(stoppedState);
+                TransitionFromRunning(stoppedState ?? (cancellationToken.IsCancellationRequested ? RunLifecycleState.Canceled : RunLifecycleState.Paused));
             }
         }
 
@@ -428,7 +420,16 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
             {
                 // The strongest request decides, so that the end of the stream matches the experiment's state.
                 cancellationToken.ThrowIfCancellationRequested();
-                enumerationCancellation.ThrowIfCancellationRequested();
+                if (enumerationCancellation.IsCancellationRequested)
+                {
+                    // The active trials finish their iteration first. The run's token can still abort them meanwhile.
+                    RequestStop();
+                    await scheduledExecution.WorkersCompletion;
+                    cancellationToken.ThrowIfCancellationRequested();
+                    stoppedState = RunLifecycleState.Paused;
+                    enumerationCancellation.ThrowIfCancellationRequested();
+                }
+
                 if (reader.TryRead(out var entry))
                     return entry;
                 if (completed)
@@ -445,7 +446,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
                 }
                 catch
                 {
-                    failed = true;
+                    stoppedState = RunLifecycleState.Failed;
                     throw;
                 }
             }
@@ -465,9 +466,22 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         var completionSources = Enumerable.Range(0, trials.Length)
             .Select(_ => new TaskCompletionSource<TrialExecutionResult>(TaskCreationOptions.RunContinuationsAsynchronously))
             .ToImmutableArray();
+        var outstandingTrials = trials.Count(static trial => trial is StreamedTrial);
+        if (outstandingTrials == 0)
+            EndWithoutStream();
+
+        // Trials that ended before keep their outcome, also when the token is canceled now.
+        foreach (var trial in trials)
+        {
+            if (trial is FailedTrial failedTrial)
+                completionSources[trial.TrialIndex].SetException(failedTrial.Exception);
+            else if (trial is EndedTrial)
+                completionSources[trial.TrialIndex].SetResult(new TrialExecutionResult(Trials[trial.TrialIndex].Run.LastState));
+        }
+
         var nextTrialIndex = -1;
         // -1 runs one trial per processor, as Parallel.ForEachAsync does, since every worker keeps its trial's work going.
-        var workerCount = maxDegreeOfParallelism == 1 ? 1 : Math.Min(maxDegreeOfParallelism == -1 ? Environment.ProcessorCount : maxDegreeOfParallelism, trials.Length);
+        var workerCount = Math.Min(maxDegreeOfParallelism == -1 ? Environment.ProcessorCount : maxDegreeOfParallelism, trials.Length);
         // On the pool, so that no trial work runs on the caller's thread. Each worker checks the token itself.
         var workers = Enumerable.Range(0, workerCount).Select(_ => Task.Run(ExecuteTrials, CancellationToken.None)).ToArray();
         var workersCompletion = FinishWorkers(workers, completionSources, progressWriter);
@@ -483,33 +497,42 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
                 if (trialIndex >= trials.Length)
                     return;
 
-                var completionSource = completionSources[trialIndex];
-                switch (trials[trialIndex])
-                {
-                    case FailedTrial failedTrial:
-                        completionSource.SetException(failedTrial.Exception);
-                        break;
-                    case EndedTrial:
-                        completionSource.SetResult(new TrialExecutionResult(Trials[trialIndex].Run.LastState));
-                        break;
-                    case StreamedTrial streamedTrial:
-                        try
-                        {
-                            completionSource.SetResult(await ExecuteTrial(streamedTrial, progressWriter));
-                        }
-                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                        {
-                            completionSource.TrySetCanceled(cancellationToken);
-                            return;
-                        }
-                        catch (Exception exception)
-                        {
-                            completionSource.TrySetException(exception);
-                        }
+                if (trials[trialIndex] is not StreamedTrial streamedTrial)
+                    continue;
 
-                        break;
+                var completionSource = completionSources[trialIndex];
+                try
+                {
+                    var result = await ExecuteTrial(streamedTrial, progressWriter);
+                    TrialEnded();
+                    completionSource.SetResult(result);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    TrialEnded();
+                    completionSource.SetCanceled(cancellationToken);
+                    return;
+                }
+                catch (Exception exception)
+                {
+                    TrialEnded();
+                    completionSource.SetException(exception);
                 }
             }
+        }
+
+        void TrialEnded()
+        {
+            if (Interlocked.Decrement(ref outstandingTrials) == 0)
+                EndWithoutStream();
+        }
+
+        // A stream ends the experiment itself, once its states are read. Otherwise the experiment ends before the last
+        // trial's task does, so that a caller who awaited the tasks finds it ended.
+        void EndWithoutStream()
+        {
+            if (progressWriter is null)
+                TransitionFromRunning(EndState());
         }
     }
 
@@ -581,6 +604,10 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
             workerFailure = exception;
         }
 
+        // Canceled before every trial started. A stream ends the experiment itself.
+        if (progressWriter is null)
+            TransitionFromRunning(EndState());
+
         foreach (var completionSource in completionSources)
         {
             if (cancellationToken.IsCancellationRequested)
@@ -603,12 +630,6 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         }
 
         progressWriter?.TryComplete(workerFailure);
-    }
-
-    private async Task TrackCompletion(Task workersCompletion)
-    {
-        await workersCompletion;
-        TransitionFromRunning(EndState());
     }
 
     // An experiment ends once each of its trials has completed or failed. Until then a canceled token cancels it, and

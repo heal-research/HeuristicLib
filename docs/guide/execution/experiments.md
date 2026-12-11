@@ -138,7 +138,7 @@ An experiment run pauses and cancels like an [algorithm run](/guide/execution/ru
 
 The token passed to `CreateRun` reaches every trial. Canceling it abandons the active iterations and leaves those trials and the experiment `Canceled`. `RunToCompletion` and the other one-call methods pass their token to the run they create. They offer no pause, so create the run yourself to pause it.
 
-Leaving the loop waits for the active iterations to finish. Cancel the token to end an iteration that never finishes. A token passed to `WithCancellation` pauses the experiment the same way and then throws. When several requests apply, they take effect in the same order as for [an algorithm run](/guide/execution/running-algorithms#several-requests-at-once).
+Leaving the loop waits for the active iterations to finish. Cancel the token to end an iteration that never finishes. A token passed to `WithCancellation` pauses the experiment the same way and then throws. Trials run ahead of your loop, so both drop the states you have not read yet, and the trials continue after them. Use `RequestPause` to receive every state. When several requests apply, they take effect in the same order as for [an algorithm run](/guide/execution/running-algorithms#several-requests-at-once).
 
 `StartTrials` and `Complete` offer no pause. A request while they run has no effect, just as a request while no stream is active. A pause requested on a trial's own run keeps that trial paused under `Stream`, and the experiment pauses once the other trials end. Under `StartTrials` and `Complete` the trial continues.
 

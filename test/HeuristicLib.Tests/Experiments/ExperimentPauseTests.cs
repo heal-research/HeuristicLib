@@ -80,6 +80,52 @@ public class ExperimentPauseTests
         (await run.CompleteAsync()).Select(result => MetaAlgorithmTestHelpers.StateCandidate(result.State)).ShouldBe([3, 3]);
     }
 
+    // Trials run ahead of the consumer, so the token has to pause them without waiting for the next state to be requested.
+    [Fact]
+    public async Task WithCancellation_PausesTheTrialsWhileTheConsumerStillHandlesAState()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var gate = new StepGate();
+        var run = ExperimentTestSupport.CreateRun(new SteppingAlgorithm(3, gate.BeforeStep).Repeat(2));
+        using var reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+
+        await Should.ThrowAsync<OperationCanceledException>(async () =>
+        {
+            await foreach (var _ in run.Stream().WithCancellation(reading.Token))
+            {
+                await gate.WaitUntilHoldingAsync(1, cancellationToken);
+                await reading.CancelAsync();
+                gate.Open();
+                while (run.Trials[0].Run.LifecycleState == RunLifecycleState.Running)
+                    await Task.Delay(1, cancellationToken);
+            }
+        });
+
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Paused, RunLifecycleState.Ready]);
+    }
+
+    [Fact]
+    public async Task TheRunToken_CanceledWhileWithCancellationPausesTheTrials_IsTheOneThrown()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var runCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var gate = new StepGate();
+        var run = ExperimentTestSupport.CreateRun(new SteppingAlgorithm(3, gate.BeforeStep).Repeat(2), cancellationToken: runCancellation.Token);
+        await using var states = run.Stream().GetAsyncEnumerator(reading.Token);
+        (await states.MoveNextAsync()).ShouldBeTrue();
+        await gate.WaitUntilHoldingAsync(1, cancellationToken);
+
+        // The canceled reading token waits for the held iteration, which only the run's token can end.
+        await reading.CancelAsync();
+        var next = states.MoveNextAsync().AsTask();
+        await runCancellation.CancelAsync();
+
+        var thrown = await Should.ThrowAsync<OperationCanceledException>(() => next);
+        thrown.CancellationToken.ShouldBe(runCancellation.Token);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+    }
+
     [Fact]
     public async Task TheRunToken_TakesPrecedenceOverTheWithCancellationToken()
     {
