@@ -392,6 +392,29 @@ public class OffspringSelectionGeneticAlgorithmTests
         Should.Throw<OperationCanceledException>(() => states.MoveNext());
     }
 
+    // No offspring succeeds and nothing limits the pressure, so the first generation never fills. None of the operators
+    // reads the token, so only the algorithm can stop before the next batch.
+    [Fact]
+    public void CancelingTheRunEndsAGenerationThatNeverFills()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var algorithm = Algorithm([10, 20], [30]) with { MaximumSelectionPressure = null, Evaluator = new TokenIgnoringEvaluator() };
+        var evaluations = 0;
+        var run = algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42), [algorithm.Evaluator.Invocations.Observing(_ =>
+        {
+            // The initial population, then two batches. A further call would loop forever without the check.
+            if (++evaluations == 3)
+                cancellation.Cancel();
+            else if (evaluations > 3)
+                throw new InvalidOperationException("A batch started after the run was canceled.");
+        })]);
+
+        Should.Throw<OperationCanceledException>(() => run.Complete(cancellationToken: cancellation.Token));
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+        evaluations.ShouldBe(3);
+    }
+
     [Fact]
     public void DerivedRampUsesReproductiveGenerationsAndIncludesBothEndpoints()
     {
@@ -768,6 +791,13 @@ public class OffspringSelectionGeneticAlgorithmTests
         {
             return candidates.Select(x => new ObjectiveVector(x)).ToArray();
         }
+    }
+
+    // Unlike the problem evaluator, it never reads the run's token.
+    private sealed record TokenIgnoringEvaluator : StatelessEvaluator<double>
+    {
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<double> candidates, IRandomNumberGenerator random) =>
+            candidates.Select(x => new ObjectiveVector(x)).ToArray();
     }
 
     private sealed record EmptyEvaluator : StatelessEvaluator<double>
