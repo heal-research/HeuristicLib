@@ -12,23 +12,26 @@ namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Algorithms;
 
 public class AlpsSpecs
 {
-    [Fact]
-    public void EveryConstructionForm_GivesTheSameConfiguration()
+    [Theory]
+    [InlineData(5)]
+    [InlineData(null)]
+    public void EveryConstructionForm_GivesTheSameConfiguration(int? numberOfLayers)
     {
         var problem = new TravelingSalesmanProblem();
 
-        var recommended = AlpsGeneticAlgorithm.For(problem, numberOfLayers: 5, ageGap: 10);
-        var fromSearchSpace = AlpsGeneticAlgorithm.For(problem.SearchSpace, recommended.Creator, recommended.Crossover, recommended.Mutator, numberOfLayers: 5, ageGap: 10);
-        var created = AlpsGeneticAlgorithm.Create(recommended.Creator, recommended.Crossover, recommended.Mutator, numberOfLayers: 5, ageGap: 10);
+        var recommended = AlpsGeneticAlgorithm.For(problem, numberOfLayers: numberOfLayers, ageGap: 10);
+        var fromSearchSpace = AlpsGeneticAlgorithm.For(problem.SearchSpace, recommended.Creator, recommended.Crossover, recommended.Mutator, numberOfLayers: numberOfLayers, ageGap: 10);
+        var created = AlpsGeneticAlgorithm.Create(recommended.Creator, recommended.Crossover, recommended.Mutator, numberOfLayers: numberOfLayers, ageGap: 10);
         var constructed = new AlpsGeneticAlgorithm<Permutation>
         {
             Creator = recommended.Creator,
             Crossover = recommended.Crossover,
             Mutator = recommended.Mutator,
-            NumberOfLayers = 5,
+            NumberOfLayers = numberOfLayers,
             AgeGap = 10
         };
 
+        recommended.NumberOfLayers.ShouldBe(numberOfLayers);
         recommended.ShouldBe(fromSearchSpace);
         recommended.ShouldBe(created);
         recommended.ShouldBe(constructed);

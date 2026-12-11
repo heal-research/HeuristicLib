@@ -174,7 +174,7 @@ The search state shows the layers from youngest to oldest, and `AgedPopulation` 
 
 - `LayerSize` is the size of each layer. With all five layers open, this run evaluates about 250 candidates per generation, so compare it with other algorithms by evaluations.
 - `AgeGap` is the number of generations before the bottom layer starts over. It also scales the age limits.
-- Layers open during the run, the last one here after 90 generations. A run that ends before that does not use them all.
+- `NumberOfLayers` caps how many layers can open and defaults to 10. Set it to `null` to let the aging schedule open layers throughout the run. In this example, the fifth layer opens after 90 generations.
 - `Elites` keeps the best members of each layer. When the bottom layer starts over, it loses its best members too. Their offspring in the next layer carry on what they found.
 - `MatingPoolRange` sets how many younger layers each layer selects parents from, and `AgeInheritance` moves an offspring's age from its older toward its younger parent's.
 - Each layer calls its operators at most once per generation, so they see the candidates of one layer at a time. The selector sees the layer's mating pool, which can include younger layers. A reseeded layer only calls the creator, refiner and evaluator. The terminator and interceptor see the whole state once per generation.

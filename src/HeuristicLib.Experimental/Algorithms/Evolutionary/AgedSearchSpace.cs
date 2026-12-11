@@ -7,7 +7,7 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// An <see cref="AlpsGeneticAlgorithm{TCandidate}"/> resolves its selector over this search space, because the selector
 /// sees its aged candidates. It states no invariants, since no operator changes aged candidates.
 /// </remarks>
-public sealed record AgedSearchSpace<TCandidate>(ISearchSpace<TCandidate> SearchSpace) : ISearchSpace<AgedCandidate<TCandidate>>
+internal sealed record AgedSearchSpace<TCandidate>(ISearchSpace<TCandidate> SearchSpace) : ISearchSpace<AgedCandidate<TCandidate>>
 {
     public bool Contains(AgedCandidate<TCandidate> candidate)
     {

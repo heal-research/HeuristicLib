@@ -6,6 +6,8 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// <remarks><inheritdoc cref="GeneticAlgorithmDefaults" path="/remarks/node()"/></remarks>
 public static class AlpsGeneticAlgorithmDefaults
 {
+    private const double SelectionPressure = 4;
+
     public const int LayerSize = GeneticAlgorithmDefaults.PopulationSize;
 
     public const int NumberOfLayers = 10;
@@ -24,8 +26,6 @@ public static class AlpsGeneticAlgorithmDefaults
     public const double MutationRate = GeneticAlgorithmDefaults.MutationRate;
 
     public const int Elites = GeneticAlgorithmDefaults.Elites;
-
-    public const double SelectionPressure = 4;
 
     /// <summary>A stronger selector than the genetic algorithm's, because reseeding keeps supplying new candidates.</summary>
     public static IOperator<Selection, AgedCandidate<TCandidate>> Selector<TCandidate>()

@@ -52,6 +52,15 @@ public sealed class AlpsGeneticAlgorithmTests
         states[^1].Layers.Count.ShouldBe(5);
     }
 
+    [Fact]
+    public void WithNoLayerLimit_OpensLayersBeyondTheDefaultCap()
+    {
+        var states = Run(Copying with { AgeGap = 2, AgingScheme = AgingScheme.Linear, NumberOfLayers = null, MaximumGenerations = 21 });
+
+        states[19].Layers.Count.ShouldBe(10);
+        states[20].Layers.Count.ShouldBe(11);
+    }
+
     // A layer without members selects among those of the layer below, also when its mating pool holds no younger layer.
     [Theory]
     [InlineData(1)]

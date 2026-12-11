@@ -51,13 +51,12 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// <remarks>Validation rejects zero or less, which leaves no population to evolve.</remarks>
     public int LayerSize { get; init; } = AlpsGeneticAlgorithmDefaults.LayerSize;
 
-    /// <summary>Gets the number of layers the run can open. The expected value is at least two.</summary>
+    /// <summary>Gets the number of layers the run can open, or <see langword="null"/> to set no limit.</summary>
     /// <remarks>
-    /// Values below one act as one. Layers open one after another during the run, so a large value such as
-    /// <see cref="int.MaxValue"/> lets the run add layers for as long as it lasts. A run from a state with more layers
-    /// fails.
+    /// Layers open one after another during the run according to <see cref="AgingScheme"/> and <see cref="AgeGap"/>.
+    /// Values below one act as one. A run from a state with more layers than the configured limit fails.
     /// </remarks>
-    public int NumberOfLayers { get; init; } = AlpsGeneticAlgorithmDefaults.NumberOfLayers;
+    public int? NumberOfLayers { get; init; } = AlpsGeneticAlgorithmDefaults.NumberOfLayers;
 
     /// <summary>
     /// Gets the number of generations between two reseedings of the bottom layer, which also scales the age limits of
@@ -131,7 +130,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
     public static Parameter<AlpsGeneticAlgorithm<TCandidate>, int> LayerSizeParameter { get; } =
         new(nameof(LayerSize), static algorithm => algorithm.LayerSize, static (algorithm, value) => algorithm with { LayerSize = value });
 
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, int> NumberOfLayersParameter { get; } =
+    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, int?> NumberOfLayersParameter { get; } =
         new(nameof(NumberOfLayers), static algorithm => algorithm.NumberOfLayers, static (algorithm, value) => algorithm with { NumberOfLayers = value });
 
     public static Parameter<AlpsGeneticAlgorithm<TCandidate>, int> AgeGapParameter { get; } =
@@ -192,7 +191,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
         context.Require(double.IsFinite(AgeInheritance), AgeInheritanceParameter, "must be finite");
         if (Elites > 0)
             context.RequireTotalOrder(ElitesParameter);
-        if (NumberOfLayers > 1)
+        if (NumberOfLayers is null or > 1)
             context.RequireTotalOrder(NumberOfLayersParameter);
     }
 
@@ -220,8 +219,9 @@ public record AlpsGeneticAlgorithm<TCandidate>
         var selector = agedScope.Resolve(Selector);
         var refiner = scope.ResolveOptional(Refiner);
         var terminator = scope.ResolveOptional(Terminator);
+        int? numberOfLayers = NumberOfLayers is int limit ? Math.Max(limit, 1) : null;
         return new Executor(interceptor, evaluator, creator, crossover, mutator, selector, refiner, terminator,
-            LayerSize, Math.Max(NumberOfLayers, 1), Math.Max(AgeGap, 1), AgingScheme, Math.Max(MatingPoolRange, 0), AgeInheritance,
+            LayerSize, numberOfLayers, Math.Max(AgeGap, 1), AgingScheme, Math.Max(MatingPoolRange, 0), AgeInheritance,
             Math.Clamp(Elites, 0, LayerSize), MaximumGenerations, MutationRate, scope.Problem.Objective);
     }
 
@@ -244,7 +244,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
         IRefinementExecutor<TCandidate>? refiner,
         ITerminationExecutor<AlpsState<TCandidate>>? terminator,
         int layerSize,
-        int numberOfLayers,
+        int? numberOfLayers,
         int ageGap,
         AgingScheme agingScheme,
         int matingPoolRange,
@@ -271,11 +271,12 @@ public record AlpsGeneticAlgorithm<TCandidate>
         {
             // The first step is a generation without previous layers. It opens the bottom layer and seeds it.
             var previousLayers = previousState?.Layers ?? [];
-            if (previousLayers.Count > numberOfLayers)
-                throw new InvalidOperationException($"The state that {nameof(AlpsGeneticAlgorithm)} continues from has {previousLayers.Count} layers, but its {nameof(NumberOfLayers)} allows {numberOfLayers}.");
+            if (numberOfLayers is int limit && previousLayers.Count > limit)
+                throw new InvalidOperationException($"The state that {nameof(AlpsGeneticAlgorithm)} continues from has {previousLayers.Count} layers, but its {nameof(NumberOfLayers)} allows {limit}.");
 
             var generation = previousState is null ? 0 : checked(previousState.Generation + 1);
-            var opensLayer = previousLayers.IsEmpty || (previousLayers.Count < numberOfLayers && generation >= GetAgeLimit(previousLayers.Count - 1));
+            var canOpenLayer = numberOfLayers is null || previousLayers.Count < numberOfLayers.Value;
+            var opensLayer = previousLayers.IsEmpty || (canOpenLayer && generation >= GetAgeLimit(previousLayers.Count - 1));
             var seedsBottomLayer = previousLayers.IsEmpty || previousLayers[0].EvaluatedCandidates.IsEmpty || generation % ageGap == 0;
 
             var layers = new List<EvaluatedCandidate<AgedCandidate<TCandidate>>>[previousLayers.Count + (opensLayer ? 1 : 0)];
@@ -396,7 +397,7 @@ public static class AlpsGeneticAlgorithm
         IOperator<Termination, TCandidate>? terminator = null,
         IOperator<Interception<AlpsState<TCandidate>>, TCandidate>? interceptor = null,
         int layerSize = AlpsGeneticAlgorithmDefaults.LayerSize,
-        int numberOfLayers = AlpsGeneticAlgorithmDefaults.NumberOfLayers,
+        int? numberOfLayers = AlpsGeneticAlgorithmDefaults.NumberOfLayers,
         int ageGap = AlpsGeneticAlgorithmDefaults.AgeGap,
         AgingScheme? agingScheme = null,
         int matingPoolRange = AlpsGeneticAlgorithmDefaults.MatingPoolRange,
@@ -441,7 +442,7 @@ public static class AlpsGeneticAlgorithm
         IOperator<Termination, TCandidate>? terminator = null,
         IOperator<Interception<AlpsState<TCandidate>>, TCandidate>? interceptor = null,
         int layerSize = AlpsGeneticAlgorithmDefaults.LayerSize,
-        int numberOfLayers = AlpsGeneticAlgorithmDefaults.NumberOfLayers,
+        int? numberOfLayers = AlpsGeneticAlgorithmDefaults.NumberOfLayers,
         int ageGap = AlpsGeneticAlgorithmDefaults.AgeGap,
         AgingScheme? agingScheme = null,
         int matingPoolRange = AlpsGeneticAlgorithmDefaults.MatingPoolRange,
@@ -478,7 +479,7 @@ public static class AlpsGeneticAlgorithm
         IOperator<Termination, TCandidate>? terminator = null,
         IOperator<Interception<AlpsState<TCandidate>>, TCandidate>? interceptor = null,
         int layerSize = AlpsGeneticAlgorithmDefaults.LayerSize,
-        int numberOfLayers = AlpsGeneticAlgorithmDefaults.NumberOfLayers,
+        int? numberOfLayers = AlpsGeneticAlgorithmDefaults.NumberOfLayers,
         int ageGap = AlpsGeneticAlgorithmDefaults.AgeGap,
         AgingScheme? agingScheme = null,
         int matingPoolRange = AlpsGeneticAlgorithmDefaults.MatingPoolRange,

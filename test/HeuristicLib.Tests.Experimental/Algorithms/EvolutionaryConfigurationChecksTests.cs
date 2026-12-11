@@ -2,6 +2,7 @@ using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators.Selectors;
 using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Tests.Algorithms;
 
@@ -58,6 +59,7 @@ public class EvolutionaryConfigurationChecksTests
 
         (Alps with { Elites = 1, NumberOfLayers = 1 }).Validate(MultiObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Elites");
         (Alps with { Elites = 0, NumberOfLayers = 2 }).Validate(MultiObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("NumberOfLayers");
+        (Alps with { Elites = 0, NumberOfLayers = null }).Validate(MultiObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("NumberOfLayers");
         (Alps with { Elites = 1, NumberOfLayers = 2 }).Validate(MultiObjectiveProblem).Diagnostics.Select(diagnostic => diagnostic.Path).ShouldBe(["Elites", "NumberOfLayers"]);
     }
 
@@ -73,25 +75,31 @@ public class EvolutionaryConfigurationChecksTests
 
     // The selector is checked over aged candidates whose search space holds the problem's, here of length 3.
     [Fact]
-    public void AlpsSelector_IsCheckedOverTheAgedSearchSpace()
+    public void AlpsSelector_UsesThePublicAgedSearchSpaceInterface()
     {
-        (Alps with { Selector = new LengthSelector(Length: 3) }).Validate(SingleObjectiveProblem).Diagnostics.ShouldBeEmpty();
+        var algorithm = Alps with { Selector = new LengthSelector(Length: 3), MaximumGenerations = 2 };
+
+        algorithm.Validate(SingleObjectiveProblem).Diagnostics.ShouldBeEmpty();
+        algorithm.RunToCompletion(SingleObjectiveProblem, RandomNumberGenerator.Create(seed: 42)).Population.Candidates.ShouldHaveSingleItem();
 
         (Alps with { Selector = new LengthSelector(Length: 2) }).Validate(SingleObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Selector");
     }
 
     // Requires the problem's real vectors to have the given length.
-    private sealed record LengthSelector(int Length) : StatelessSelector<AgedCandidate<RealVector>, AgedSearchSpace<RealVector>>
+    private sealed record LengthSelector(int Length) : StatelessSelector<AgedCandidate<RealVector>, ISearchSpace<AgedCandidate<RealVector>>>
     {
         protected override void Validate(ValidationContext context)
         {
             base.Validate(context);
-            context.Require(context.SearchSpace is AgedSearchSpace<RealVector> { SearchSpace: BoundedRealVectorSearchSpace space } && space.Length == Length,
-                $"needs real vectors of length {Length}");
+            var origin = new AgedCandidate<RealVector>(RealVector.Create(Enumerable.Repeat(0.0, Length)), BirthGeneration: 0);
+            context.Require(context.SearchSpace is ISearchSpace<AgedCandidate<RealVector>> space && space.Contains(origin), $"needs to contain the origin of dimension {Length}");
         }
 
         public override IReadOnlyList<EvaluatedCandidate<AgedCandidate<RealVector>>> Select(IReadOnlyList<EvaluatedCandidate<AgedCandidate<RealVector>>> population,
-            ObjectiveDirections objective, int count, IRandomNumberGenerator random, AgedSearchSpace<RealVector> searchSpace) =>
-            [.. Enumerable.Range(0, count).Select(index => population[index % population.Count])];
+            ObjectiveDirections objective, int count, IRandomNumberGenerator random, ISearchSpace<AgedCandidate<RealVector>> searchSpace)
+        {
+            population.ShouldAllBe(member => searchSpace.Contains(member.Candidate));
+            return [.. Enumerable.Range(0, count).Select(index => population[index % population.Count])];
+        }
     }
 }
