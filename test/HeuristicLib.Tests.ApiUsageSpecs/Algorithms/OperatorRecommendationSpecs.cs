@@ -301,6 +301,6 @@ public class OperatorRecommendationSpecs
             return true;
         }
 
-        public override ObjectiveVector Evaluate(RealVector candidate, IRandomNumberGenerator random) => 0.0;
+        public override ObjectiveVector Evaluate(RealVector candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default) => 0.0;
     }
 }

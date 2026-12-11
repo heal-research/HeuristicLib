@@ -104,7 +104,7 @@ public class RunningAlgorithmsDocumentationSpecs
 
         Should.Throw<OperationCanceledException>(() =>
             problem.Evaluate(new RealVector(0.5, 0.5), RandomNumberGenerator.Create(seed: 1), new CancellationToken(canceled: true)));
-        problem.Evaluate(new RealVector(0.5, 0.5), RandomNumberGenerator.Create(seed: 1))[0].ShouldBe(1.0);
+        problem.Evaluate(new RealVector(0.5, 0.5), RandomNumberGenerator.Create(seed: 1), TestContext.Current.CancellationToken)[0].ShouldBe(1.0);
     }
 
     [Fact]
@@ -187,12 +187,7 @@ public class RunningAlgorithmsDocumentationSpecs
     private sealed class WingProblem(FlowSimulator simulator)
         : RealVectorProblem<WingProblem>(SingleObjective.Minimize, new BoundedRealVectorSearchSpace(2, 0, 1))
     {
-        public override ObjectiveVector Evaluate(RealVector wing, IRandomNumberGenerator random)
-        {
-            return Evaluate(wing, random, CancellationToken.None);
-        }
-
-        public override ObjectiveVector Evaluate(RealVector wing, IRandomNumberGenerator random, CancellationToken cancellationToken)
+        public override ObjectiveVector Evaluate(RealVector wing, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
         {
             return simulator.ComputeDrag(wing, cancellationToken);
         }

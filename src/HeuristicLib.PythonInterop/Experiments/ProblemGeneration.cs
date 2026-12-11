@@ -87,7 +87,7 @@ public class ProblemGeneration
     public class PythonProblem(CustomFunc cfunc, int dimensions, double min, double max, bool[] maximization)
         : RealVectorProblem<PythonProblem>(MultiObjective.Create(maximization), new BoundedRealVectorSearchSpace(dimensions, min, max))
     {
-        public override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random) => cfunc(solution);
+        public override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default) => cfunc(solution);
     }
 
     public static MultiObjectiveTestFunctionProblem CreateZdt(int number, int dim)
@@ -111,13 +111,16 @@ public class ProblemGeneration
     {
         private readonly TravelingSalesmanProblem[] tsps = tsps.ToArray();
 
-        public override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random) => tsps.Select(x => EvaluateSolutionFromRealVector(x, solution, random)[0]).ToArray();
+        public override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
+        {
+            return tsps.Select(problem => EvaluateSolutionFromRealVector(problem, solution, random, cancellationToken)[0]).ToArray();
+        }
 
-        private static ObjectiveVector EvaluateSolutionFromRealVector(TravelingSalesmanProblem problem, RealVector solution, IRandomNumberGenerator random)
+        private static ObjectiveVector EvaluateSolutionFromRealVector(TravelingSalesmanProblem problem, RealVector solution, IRandomNumberGenerator random, CancellationToken cancellationToken)
         {
             var p = new Permutation(Enumerable.Range(0, problem.ProblemData.NumberOfCities).OrderBy(x => solution[x]));
 
-            return problem.Evaluate(p, random);
+            return problem.Evaluate(p, random, cancellationToken);
         }
     }
 }

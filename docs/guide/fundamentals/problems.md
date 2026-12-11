@@ -61,7 +61,8 @@ A problem evaluating one candidate at a time derives from `SingleSolutionProblem
 ```csharp
 public abstract class SingleSolutionProblem<TSelf, TCandidate, TSearchSpace>
 {
-    public abstract ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random);
+    public abstract ObjectiveVector Evaluate(
+        TCandidate candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default);
 }
 ```
 
@@ -82,7 +83,7 @@ Evaluation should be safe to call more than once. Parallel algorithms and experi
 
 ## Slow evaluations
 
-[Canceling a run](/guide/execution/running-algorithms#cancel) takes effect between two candidates. If evaluating one candidate takes long, such as a simulation, also override the overload that receives the run's cancellation token:
+The batch checks for [cancellation](/guide/execution/running-algorithms#cancel) between candidates and passes the run's token to each `Evaluate` call. A long evaluation, such as a simulation, can use that token to stop during the call.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#slow-problem{csharp}
 

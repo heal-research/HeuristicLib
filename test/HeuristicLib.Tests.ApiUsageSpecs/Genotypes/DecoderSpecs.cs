@@ -34,7 +34,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
         var tour = RandomKeys.Instance.Decode(best.Candidate, problem.SearchSpace);
         output.WriteLine($"best tour length {best.ObjectiveVector[0]}");
         problem.SearchSpace.Contains(tour).ShouldBeTrue();
-        problem.Evaluate(tour, RandomNumberGenerator.Create(0))[0].ShouldBe(best.ObjectiveVector[0]);
+        problem.Evaluate(tour, RandomNumberGenerator.Create(0), TestContext.Current.CancellationToken)[0].ShouldBe(best.ObjectiveVector[0]);
     }
 
     // The wrapped algorithm evaluates genotypes, so its analyzers see genotypes: a self-adaptive candidate with its step

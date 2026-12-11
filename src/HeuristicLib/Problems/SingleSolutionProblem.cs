@@ -26,12 +26,10 @@ public abstract class SingleSolutionProblem<TSelf, TCandidate, TSearchSpace> : P
             cancellationToken);
     }
 
-    public abstract ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random);
-
-    /// <summary>Evaluates one candidate and can be canceled.</summary>
+    /// <summary>Evaluates one candidate.</summary>
     /// <remarks>
-    /// Override this when evaluating one candidate takes long, such as a simulation, and pass the token on or check it
-    /// regularly with <see cref="CancellationToken.ThrowIfCancellationRequested"/>. By default it evaluates without the token.
+    /// Pass the token on to nested evaluations. For long evaluations, pass it on to work that supports cancellation or
+    /// check it regularly with <see cref="CancellationToken.ThrowIfCancellationRequested"/>.
     /// </remarks>
-    public virtual ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random, CancellationToken cancellationToken) => Evaluate(candidate, random);
+    public abstract ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default);
 }

@@ -29,5 +29,5 @@ public class FuncProblem<TCandidate, TSearchSpace> : SingleSolutionProblem<FuncP
 
     private Func<TCandidate, ObjectiveVector> EvaluateFunc { get; }
 
-    public override ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random) => EvaluateFunc(candidate);
+    public override ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default) => EvaluateFunc(candidate);
 }

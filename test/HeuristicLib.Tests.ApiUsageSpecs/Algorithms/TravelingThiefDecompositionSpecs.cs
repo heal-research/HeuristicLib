@@ -61,14 +61,14 @@ public sealed class TravelingThiefDecompositionSpecs
     {
         public TourProblem() : base(SingleObjective.Maximize, new PermutationSearchSpace(3)) { }
         public BoolVector Packing { get; set; } = [false, false];
-        public override ObjectiveVector Evaluate(Permutation candidate, IRandomNumberGenerator random) => new(TravelingThiefProblem.Score(candidate, Packing));
+        public override ObjectiveVector Evaluate(Permutation candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default) => new(TravelingThiefProblem.Score(candidate, Packing));
     }
 
     private sealed class PackingProblem : SingleSolutionProblem<PackingProblem, BoolVector, BoolVectorSearchSpace>
     {
         public PackingProblem() : base(SingleObjective.Maximize, new BoolVectorSearchSpace(2)) { }
         public Permutation Tour { get; set; } = [0, 1, 2];
-        public override ObjectiveVector Evaluate(BoolVector candidate, IRandomNumberGenerator random) => new(TravelingThiefProblem.Score(Tour, candidate));
+        public override ObjectiveVector Evaluate(BoolVector candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default) => new(TravelingThiefProblem.Score(Tour, candidate));
     }
 
     // The typed construction hook supplies the problem. Invocation needs only random, initial state and cancellation.

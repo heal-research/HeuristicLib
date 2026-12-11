@@ -23,12 +23,7 @@ public sealed class TunableProblem<TConfiguration>
         this.score = score;
     }
 
-    public override ObjectiveVector Evaluate(CompositeCandidate<RealVector, IntegerVector> candidate, IRandomNumberGenerator random)
-    {
-        return Evaluate(candidate, random, CancellationToken.None);
-    }
-
-    public override ObjectiveVector Evaluate(CompositeCandidate<RealVector, IntegerVector> candidate, IRandomNumberGenerator random, CancellationToken cancellationToken)
+    public override ObjectiveVector Evaluate(CompositeCandidate<RealVector, IntegerVector> candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         return score(tunable.Decode(candidate), random, cancellationToken);
     }

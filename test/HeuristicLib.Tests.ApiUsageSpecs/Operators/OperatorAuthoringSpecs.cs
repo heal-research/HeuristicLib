@@ -266,7 +266,7 @@ public class OperatorAuthoringSpecs
         var objectiveVectors = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem).Evaluate(
             [candidate], RandomNumberGenerator.Create(7));
 
-        objectiveVectors[0].ShouldBe(problem.Evaluate(RealVector.Repeat(0.5, 3), RandomNumberGenerator.Create(7)));
+        objectiveVectors[0].ShouldBe(problem.Evaluate(RealVector.Repeat(0.5, 3), RandomNumberGenerator.Create(7), TestContext.Current.CancellationToken));
         candidate.ShouldBe(RealVector.Repeat(1.0, 3));
     }
 

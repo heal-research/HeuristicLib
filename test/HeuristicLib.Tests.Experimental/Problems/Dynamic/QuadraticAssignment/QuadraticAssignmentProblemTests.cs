@@ -45,7 +45,7 @@ public class QuadraticAssignmentProblemTests
         // identity assignment: facility i -> location i
         Permutation sol = [0, 1, 2, 3];
 
-        var cost = problem.Evaluate(sol, rng)[0]; // adapt cast if ObjectiveVector differs
+        var cost = problem.Evaluate(sol, rng, TestContext.Current.CancellationToken)[0]; // adapt cast if ObjectiveVector differs
 
         // Compute expected manually for the default matrices you used
         // expected = sum_i sum_j F[i,j] * D[i,j]
@@ -66,7 +66,7 @@ public class QuadraticAssignmentProblemTests
         var dyn = new InterpolatedQuadraticAssignmentProblem(a, b, rng, 0.0, 0.1, true);
         var sol = new Permutation(Enumerable.Range(0, a.Size).ToArray());
         var costDyn = dyn.Evaluate([sol], TestRandoms.NoRandom)[0];
-        var costA = new QuadraticAssignmentProblem(a).Evaluate(sol, TestRandoms.NoRandom);
+        var costA = new QuadraticAssignmentProblem(a).Evaluate(sol, TestRandoms.NoRandom, TestContext.Current.CancellationToken);
         costDyn.ShouldBe(costA);
     }
 
@@ -81,7 +81,7 @@ public class QuadraticAssignmentProblemTests
         dyn.UpdateOnce();
         var sol = new Permutation(Enumerable.Range(0, a.Size).ToArray());
         var costDyn = dyn.Evaluate([sol], TestRandoms.NoRandom)[0];
-        var costB = new QuadraticAssignmentProblem(b).Evaluate(sol, TestRandoms.NoRandom);
+        var costB = new QuadraticAssignmentProblem(b).Evaluate(sol, TestRandoms.NoRandom, TestContext.Current.CancellationToken);
         costDyn.ShouldBe(costB);
     }
 
@@ -118,7 +118,7 @@ public class QuadraticAssignmentProblemTests
 
         var sol = new Permutation(Enumerable.Range(0, baseData.Size).ToArray());
         var c1 = dyn.Evaluate([sol], TestRandoms.NoRandom)[0];
-        var c2 = stat.Evaluate(sol, TestRandoms.NoRandom);
+        var c2 = stat.Evaluate(sol, TestRandoms.NoRandom, TestContext.Current.CancellationToken);
 
         c1.ShouldBe(c2);
 

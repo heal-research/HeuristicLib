@@ -292,10 +292,10 @@ public class CancellationTests
 
         public Task Waiting => waiting.Task;
 
-        public override ObjectiveVector Evaluate(int candidate, IRandomNumberGenerator random) => throw new InvalidOperationException("The run did not pass its token.");
-
-        public override ObjectiveVector Evaluate(int candidate, IRandomNumberGenerator random, CancellationToken cancellationToken)
+        public override ObjectiveVector Evaluate(int candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
         {
+            if (!cancellationToken.CanBeCanceled)
+                throw new InvalidOperationException("The run did not pass its token.");
             if (++Evaluations >= WaitFromEvaluation)
             {
                 waiting.TrySetResult();

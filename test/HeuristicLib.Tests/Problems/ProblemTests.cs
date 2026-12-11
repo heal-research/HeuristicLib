@@ -34,7 +34,7 @@ public class FuncProblemTests
           objective: objective);
 
         // Act
-        var result = problem.Evaluate(4, rng);
+        var result = problem.Evaluate(4, rng, TestContext.Current.CancellationToken);
 
         // Assert
         result.ShouldBe((ObjectiveVector)10.0);
@@ -60,7 +60,7 @@ public class FuncProblemTests
           objective: objective);
 
         // Act
-        var result = problem.Evaluate(42, rng);
+        var result = problem.Evaluate(42, rng, TestContext.Current.CancellationToken);
 
         // Assert
         receivedSolution.ShouldBe(42);
@@ -85,8 +85,8 @@ public class FuncProblemTests
           encoding: searchSpace,
           objective: objective);
 
-        problem.Evaluate(1, rng);
-        problem.Evaluate(2, rng);
+        problem.Evaluate(1, rng, TestContext.Current.CancellationToken);
+        problem.Evaluate(2, rng, TestContext.Current.CancellationToken);
 
         calls.ShouldBe(2);
     }

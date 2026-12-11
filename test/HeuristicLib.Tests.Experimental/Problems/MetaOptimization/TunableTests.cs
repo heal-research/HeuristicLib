@@ -228,7 +228,7 @@ public class TunableTests
             .AsProblem(SingleObjective.Maximize, (mutator, random, _) => new ObjectiveVector(mutator.MutationStrength, mutator.Positions == 2 ? 1.0 : 0.0, random.NextDouble()));
         var candidate = new CompositeCandidate<RealVector, IntegerVector>(new RealVector([0.4]), new IntegerVector([2]));
 
-        var score = problem.Evaluate(candidate, RandomNumberGenerator.Create(1));
+        var score = problem.Evaluate(candidate, RandomNumberGenerator.Create(1), TestContext.Current.CancellationToken);
 
         score.ShouldBe(new ObjectiveVector(0.4, 1.0, RandomNumberGenerator.Create(1).NextDouble()));
         problem.Objective.ShouldBe(SingleObjective.Maximize);
@@ -282,7 +282,7 @@ public class TunableTests
     {
         public int Evaluations { get; private set; }
 
-        public override ObjectiveVector Evaluate(RealVector candidate, IRandomNumberGenerator random)
+        public override ObjectiveVector Evaluate(RealVector candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
         {
             Evaluations++;
             cancellation.Cancel();

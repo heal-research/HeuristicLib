@@ -66,8 +66,8 @@ public class ExtendedSymbolicRegressionProblem(
 
     public required SymbolicRegressionProblem InnerProblem { get; init; }
 
-    public override ObjectiveVector Evaluate(ExpressionTree solution, IRandomNumberGenerator random) =>
-        individualPythonCallback(solution, InnerProblem.Evaluate(solution));
+    public override ObjectiveVector Evaluate(ExpressionTree solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
+        individualPythonCallback(solution, InnerProblem.Evaluate(solution, random, cancellationToken));
 
     public static Population<ExpressionTree> RunDefault(
         string file,

@@ -139,7 +139,7 @@ public sealed class AuxiliaryProblemDesignSpecs(ITestOutputHelper output)
         var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(6), ct: TestContext.Current.CancellationToken);
 
         var best = state.Population.EvaluatedCandidates.MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
-        output.WriteLine($"best paced tour {best.ObjectiveVector[0]}, tour length {problem.Tours.Evaluate(best.Candidate.Part1, RandomNumberGenerator.Create(0))[0]}");
+        output.WriteLine($"best paced tour {best.ObjectiveVector[0]}, tour length {problem.Tours.Evaluate(best.Candidate.Part1, RandomNumberGenerator.Create(0), TestContext.Current.CancellationToken)[0]}");
         state.Population.Candidates.ShouldAllBe(candidate => problem.SearchSpace.Contains(candidate));
     }
 
