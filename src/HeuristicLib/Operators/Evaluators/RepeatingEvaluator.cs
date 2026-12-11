@@ -19,7 +19,8 @@ public sealed record RepeatingEvaluator<TCandidate>
 
     public IObjectiveVectorAggregator Aggregator { get; init; } = ObjectiveVectorAggregation.Mean;
 
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
 
     public static Parameter<RepeatingEvaluator<TCandidate>, int> RepetitionsParameter { get; } =
         new(nameof(Repetitions), static evaluator => evaluator.Repetitions, static (evaluator, value) => evaluator with { Repetitions = value });
@@ -27,10 +28,10 @@ public sealed record RepeatingEvaluator<TCandidate>
     public static Parameter<RepeatingEvaluator<TCandidate>, IObjectiveVectorAggregator> AggregatorParameter { get; } =
         new(nameof(Aggregator), static evaluator => evaluator.Aggregator, static (evaluator, value) => evaluator with { Aggregator = value });
 
-    public static Parameter<RepeatingEvaluator<TCandidate>, ExecutionConcurrency> ConcurrencyParameter { get; } =
-        new(nameof(Concurrency), static evaluator => evaluator.Concurrency, static (evaluator, value) => evaluator with { Concurrency = value });
+    public static Parameter<RepeatingEvaluator<TCandidate>, int> MaxDegreeOfParallelismParameter { get; } =
+        new(nameof(MaxDegreeOfParallelism), static evaluator => evaluator.MaxDegreeOfParallelism, static (evaluator, value) => evaluator with { MaxDegreeOfParallelism = value });
 
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [RepetitionsParameter, AggregatorParameter, ConcurrencyParameter];
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [RepetitionsParameter, AggregatorParameter, MaxDegreeOfParallelismParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
@@ -38,6 +39,7 @@ public sealed record RepeatingEvaluator<TCandidate>
     {
         base.Validate(context);
         context.Require(Repetitions > 0, RepetitionsParameter, "must be positive");
+        context.Require(BatchExecution.IsValidMaxDegreeOfParallelism(MaxDegreeOfParallelism), MaxDegreeOfParallelismParameter, "must be positive or -1");
         if (Aggregator.RequiresTotalOrder)
             context.RequireTotalOrder(AggregatorParameter);
     }
@@ -52,10 +54,10 @@ public sealed record RepeatingEvaluator<TCandidate>
         ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)
     {
         var childEvaluator = scope.Resolve(ChildOperator);
-        return new Executor(childEvaluator, Repetitions, Aggregator, Concurrency, scope.Problem, scope.CancellationToken);
+        return new Executor(childEvaluator, Repetitions, Aggregator, MaxDegreeOfParallelism, scope.Problem, scope.CancellationToken);
     }
 
-    private sealed class Executor(IEvaluationExecutor<TCandidate> childEvaluator, int repetitions, IObjectiveVectorAggregator aggregator, ExecutionConcurrency concurrency, IProblem problem, CancellationToken cancellationToken)
+    private sealed class Executor(IEvaluationExecutor<TCandidate> childEvaluator, int repetitions, IObjectiveVectorAggregator aggregator, int maxDegreeOfParallelism, IProblem problem, CancellationToken cancellationToken)
         : EvaluationExecutor<TCandidate>
     {
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
@@ -65,7 +67,7 @@ public sealed record RepeatingEvaluator<TCandidate>
                 (childEvaluator, candidates),
                 static (itemRandom, state) => state.childEvaluator.Evaluate(state.candidates, itemRandom),
                 random,
-                concurrency,
+                maxDegreeOfParallelism,
                 cancellationToken);
 
             return Enumerable.Range(0, candidates.Count)
@@ -175,10 +177,10 @@ public static class RepeatingEvaluatorExtensions
         public RepeatingEvaluator<TCandidate> AsRepeated(int repetitions, IObjectiveVectorAggregator aggregator) =>
             new(evaluator, repetitions) { Aggregator = aggregator };
 
-        public RepeatingEvaluator<TCandidate> AsRepeated(int repetitions, ExecutionConcurrency concurrency) =>
-            new(evaluator, repetitions) { Concurrency = concurrency };
+        public RepeatingEvaluator<TCandidate> AsRepeated(int repetitions, int maxDegreeOfParallelism) =>
+            new(evaluator, repetitions) { MaxDegreeOfParallelism = maxDegreeOfParallelism };
 
-        public RepeatingEvaluator<TCandidate> AsRepeated(int repetitions, IObjectiveVectorAggregator aggregator, ExecutionConcurrency concurrency) =>
-            new(evaluator, repetitions) { Aggregator = aggregator, Concurrency = concurrency };
+        public RepeatingEvaluator<TCandidate> AsRepeated(int repetitions, IObjectiveVectorAggregator aggregator, int maxDegreeOfParallelism) =>
+            new(evaluator, repetitions) { Aggregator = aggregator, MaxDegreeOfParallelism = maxDegreeOfParallelism };
     }
 }

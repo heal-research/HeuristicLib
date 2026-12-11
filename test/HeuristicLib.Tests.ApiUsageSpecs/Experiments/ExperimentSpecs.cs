@@ -115,7 +115,7 @@ public class ExperimentSpecs
         var experiment = Experiment.Create([.. cases.Select(value => value.Algorithm.AsParameterGrid())], repetitions: 2);
         var run = experiment.CreateRun(problem, RandomNumberGenerator.Create(17), cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(ExecutionConcurrency.Concurrent(2));
+        await run.CompleteAsync(maxDegreeOfParallelism: 2);
 
         run.Trials.Length.ShouldBe(4);
         foreach (var trial in run.Trials)
@@ -135,7 +135,7 @@ public class ExperimentSpecs
         var problem = CreateRastriginProblem(dimension: 4);
         var experiment = CreateSimpleHillClimber(problem).TerminatedAfterIterations(6).Repeat(3);
         var run = experiment.CreateRun(problem, RandomNumberGenerator.Create(789), cancellationToken: TestContext.Current.CancellationToken);
-        var trialTasks = run.StartTrials(ExecutionConcurrency.Concurrent(2));
+        var trialTasks = run.StartTrials(maxDegreeOfParallelism: 2);
         var completedRepetitions = new List<int>();
 
         await foreach (var completedTask in Task.WhenEach(trialTasks))
@@ -155,10 +155,10 @@ public class ExperimentSpecs
         var algorithm = CreateSimpleHillClimber(problem).TerminatedAfterIterations(2);
 
         var streamedEntries = algorithm.Repeat(2)
-            .RunStreaming(problem, RandomNumberGenerator.Create(234), ExecutionConcurrency.Sequential(), cancellationToken: TestContext.Current.CancellationToken)
+            .RunStreaming(problem, RandomNumberGenerator.Create(234), maxDegreeOfParallelism: 1, cancellationToken: TestContext.Current.CancellationToken)
             .ToList();
         var experiment = Experiment.Create(algorithm.AsParameterGrid(), repetitions: 2);
-        var completedTrials = experiment.RunToCompletion(problem, RandomNumberGenerator.Create(234), ExecutionConcurrency.Sequential(), cancellationToken: TestContext.Current.CancellationToken);
+        var completedTrials = experiment.RunToCompletion(problem, RandomNumberGenerator.Create(234), maxDegreeOfParallelism: 1, cancellationToken: TestContext.Current.CancellationToken);
         var repeated = algorithm.Repeat(3).RunToCompletion(problem, RandomNumberGenerator.Create(234), cancellationToken: TestContext.Current.CancellationToken);
 
         var grid = CreateSimpleHillClimber(problem).AsParameterGrid()

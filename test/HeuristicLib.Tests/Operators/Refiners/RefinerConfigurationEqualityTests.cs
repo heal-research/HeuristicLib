@@ -57,10 +57,10 @@ public class RefinerConfigurationEqualityTests
     }
 
     [Fact]
-    public void SingleCandidateRefiner_WithDifferentConcurrency_IsNotEqual()
+    public void SingleCandidateRefiner_WithDifferentMaxDegreeOfParallelism_IsNotEqual()
     {
         var left = new AddOffsetRefiner(1);
-        var right = left with { Concurrency = ExecutionConcurrency.Concurrent() };
+        var right = left with { MaxDegreeOfParallelism = -1 };
 
         left.ShouldNotBe(right);
     }

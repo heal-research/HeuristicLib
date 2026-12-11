@@ -2,6 +2,20 @@ namespace HEAL.HeuristicLib.Tests.ExecutionModel;
 
 public class BatchExecutionTests
 {
+    // Valid values are -1 and positive ones, as for ParallelOptions.MaxDegreeOfParallelism.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-2)]
+    public void AnInvalidMaxDegreeOfParallelism_IsRejectedBeforeAnyItemRuns(int maxDegreeOfParallelism)
+    {
+        var started = 0;
+
+        Should.Throw<ArgumentOutOfRangeException>(() => BatchExecution.Execute(3, _ => ++started, RandomNumberGenerator.Create(42), maxDegreeOfParallelism))
+            .ParamName.ShouldBe("maxDegreeOfParallelism");
+
+        started.ShouldBe(0);
+    }
+
     [Fact]
     public void CanceledSequentialBatch_StartsNoFurtherItem()
     {
@@ -13,7 +27,7 @@ public class BatchExecutionTests
             if (++started == 2)
                 cancellation.Cancel();
             return started;
-        }, RandomNumberGenerator.Create(42), ExecutionConcurrency.Sequential(), cancellation.Token));
+        }, RandomNumberGenerator.Create(42), maxDegreeOfParallelism: 1, cancellation.Token));
 
         started.ShouldBe(2);
     }
@@ -32,7 +46,7 @@ public class BatchExecutionTests
         {
             cancellation.Cancel();
             throw new OperationCanceledException(itemToken);
-        }, RandomNumberGenerator.Create(42), ExecutionConcurrency.Concurrent(), cancellation.Token));
+        }, RandomNumberGenerator.Create(42), maxDegreeOfParallelism: -1, cancellation.Token));
 
         thrown.ShouldBeAssignableTo<OperationCanceledException>()!.CancellationToken.ShouldBe(cancellation.Token);
     }
@@ -46,7 +60,7 @@ public class BatchExecutionTests
         {
             cancellation.Cancel();
             throw new InvalidOperationException("Item failed.");
-        }, RandomNumberGenerator.Create(42), ExecutionConcurrency.Concurrent(), cancellation.Token));
+        }, RandomNumberGenerator.Create(42), maxDegreeOfParallelism: -1, cancellation.Token));
 
         thrown.InnerExceptions.ShouldContain(exception => exception is InvalidOperationException);
     }
@@ -75,7 +89,7 @@ public class BatchExecutionTests
     }
 
     [Fact]
-    public void Concurrent_DoesNotExceedMaximumConcurrency()
+    public void Concurrent_DoesNotExceedTheMaxDegreeOfParallelism()
     {
         var active = 0;
         var maximumActive = 0;
@@ -87,7 +101,7 @@ public class BatchExecutionTests
             Thread.SpinWait(2000);
             Interlocked.Decrement(ref active);
             return currentActive;
-        }, RandomNumberGenerator.Create(42), maximumConcurrency: 2);
+        }, RandomNumberGenerator.Create(42), maxDegreeOfParallelism: 2);
 
         maximumActive.ShouldBeLessThanOrEqualTo(2);
     }
@@ -111,7 +125,7 @@ public class BatchExecutionTests
 
             Interlocked.Decrement(ref active);
             return currentActive;
-        }, RandomNumberGenerator.Create(42), maximumConcurrency: 2);
+        }, RandomNumberGenerator.Create(42), maxDegreeOfParallelism: 2);
 
         maximumActive.ShouldBe(2);
     }
@@ -120,13 +134,13 @@ public class BatchExecutionTests
     [InlineData(3, null)]
     [InlineData(20, 1)]
     [InlineData(20, 4)]
-    public void CountOverloads_UseTheForkForEachBatchPosition(int count, int? maximumConcurrency)
+    public void CountOverloads_UseTheForkForEachBatchPosition(int count, int? maxDegreeOfParallelism)
     {
         var random = RandomNumberGenerator.Create(42);
         var expected = Enumerable.Range(0, count).Select(index => random.Fork((ulong)index).NextInt(int.MaxValue)).ToArray();
 
         var sequential = BatchExecution.Sequential(count, item => item.NextInt(int.MaxValue), RandomNumberGenerator.Create(42));
-        var parallel = maximumConcurrency is int limit
+        var parallel = maxDegreeOfParallelism is int limit
             ? BatchExecution.Parallel(count, item => item.NextInt(int.MaxValue), RandomNumberGenerator.Create(42), limit)
             : BatchExecution.Parallel(count, item => item.NextInt(int.MaxValue), RandomNumberGenerator.Create(42));
 
@@ -154,15 +168,15 @@ public class BatchExecutionTests
         Func<IRandomNumberGenerator, long, long> operation = (item, scale) => item.NextInt(int.MaxValue) * scale;
 
         BatchExecution.Sequential(count, factor, operation, RandomNumberGenerator.Create(42)).ShouldBe(expected);
-        BatchExecution.Execute(count, factor, operation, RandomNumberGenerator.Create(42), ExecutionConcurrency.Sequential()).ShouldBe(expected);
+        BatchExecution.Execute(count, factor, operation, RandomNumberGenerator.Create(42), maxDegreeOfParallelism: 1).ShouldBe(expected);
         BatchExecution.Parallel(count, factor, operation, RandomNumberGenerator.Create(42)).ShouldBe(expected);
-        BatchExecution.Parallel(count, factor, operation, RandomNumberGenerator.Create(42), maximumConcurrency: 2).ShouldBe(expected);
+        BatchExecution.Parallel(count, factor, operation, RandomNumberGenerator.Create(42), maxDegreeOfParallelism: 2).ShouldBe(expected);
     }
 
     [Theory]
     [InlineData(1)]
     [InlineData(4)]
-    public void StateCarryingOverloads_UseTheForkForEachBatchPosition(int maximumConcurrency)
+    public void StateCarryingOverloads_UseTheForkForEachBatchPosition(int maxDegreeOfParallelism)
     {
         var inputs = new[] { 3, 1, 2 };
         const long factor = 3;
@@ -170,9 +184,9 @@ public class BatchExecutionTests
         var expected = inputs.Select((value, index) => value + (random.Fork((ulong)index).NextInt(int.MaxValue) * factor)).ToArray();
 
         var sequential = BatchExecution.Execute(inputs, factor, (value, item, scale) => value + (item.NextInt(int.MaxValue) * scale),
-            RandomNumberGenerator.Create(42), ExecutionConcurrency.Sequential());
+            RandomNumberGenerator.Create(42), maxDegreeOfParallelism: 1);
         var concurrent = BatchExecution.Execute(inputs, factor, (value, item, scale) => value + (item.NextInt(int.MaxValue) * scale),
-            RandomNumberGenerator.Create(42), ExecutionConcurrency.Concurrent(maximumConcurrency));
+            RandomNumberGenerator.Create(42), maxDegreeOfParallelism);
 
         sequential.ShouldBe(expected);
         concurrent.ShouldBe(expected);

@@ -103,7 +103,7 @@ public sealed record LogNormalSelfAdaptiveMutator : Mutator<SelfAdaptiveVector, 
         public override IReadOnlyList<SelfAdaptiveVector> Mutate(IReadOnlyList<SelfAdaptiveVector> parents, IRandomNumberGenerator random)
         {
             return BatchExecution.Execute(parents, searchSpace, static (parent, itemRandom, space) => LogNormalSelfAdaptiveMutator.Mutate(parent, itemRandom, space),
-                random, ExecutionConcurrency.Sequential(), cancellationToken);
+                random, 1, cancellationToken);
         }
     }
 }

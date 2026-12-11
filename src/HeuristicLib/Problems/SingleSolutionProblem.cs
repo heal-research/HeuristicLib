@@ -9,7 +9,8 @@ public abstract class SingleSolutionProblem<TSelf, TCandidate, TSearchSpace> : P
     where TSelf : Problem<TSelf, TCandidate, TSearchSpace>
     where TSearchSpace : class, ISearchSpace<TCandidate>
 {
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
 
     protected SingleSolutionProblem(ObjectiveDirections objective, TSearchSpace searchSpace) : base(objective, searchSpace) { }
 
@@ -22,7 +23,7 @@ public abstract class SingleSolutionProblem<TSelf, TCandidate, TSearchSpace> : P
             (problem: this, cancellationToken),
             static (candidate, itemRandom, state) => state.problem.Evaluate(candidate, itemRandom, state.cancellationToken),
             random,
-            Concurrency,
+            MaxDegreeOfParallelism,
             cancellationToken);
     }
 

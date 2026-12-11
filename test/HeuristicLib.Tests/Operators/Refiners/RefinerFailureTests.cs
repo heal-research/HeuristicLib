@@ -23,7 +23,7 @@ public class RefinerFailureTests
     [Fact]
     public void WhenOneCandidateFails_ConcurrentBatchingReportsTheFailureAsAnAggregate()
     {
-        var refiner = new FailingOnValueRefiner(2) { Concurrency = ExecutionConcurrency.Concurrent(2) };
+        var refiner = new FailingOnValueRefiner(2) { MaxDegreeOfParallelism = 2 };
 
         var exception = Should.Throw<AggregateException>(() => refiner.Refine([1, 2, 3], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance));
 

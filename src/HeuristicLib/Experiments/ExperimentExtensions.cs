@@ -120,37 +120,37 @@ public static class ExperimentExtensions
         /// <summary>Creates a fresh run and streams states from its trials.</summary>
         /// <remarks>The token aborts the run, as for <c>CreateRun</c>. Create the run yourself to pause and resume it.</remarks>
         public ExecutionStream<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)> RunStreaming(
-            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, ExecutionConcurrency? concurrency = null, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
+            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, int maxDegreeOfParallelism = 1, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
         {
             var run = experiment.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);
-            return run.Stream(concurrency, initialState);
+            return run.Stream(maxDegreeOfParallelism, initialState);
         }
 
         /// <summary>Creates a fresh run and starts its trials, returning one task per trial in trial order.</summary>
         /// <remarks>The token aborts the run, as for <c>CreateRun</c>.</remarks>
         public ImmutableArray<Task<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)>> RunAsTasks(
-            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, ExecutionConcurrency? concurrency = null, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
+            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, int maxDegreeOfParallelism = 1, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
         {
             var run = experiment.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);
-            return run.StartTrials(concurrency, initialState);
+            return run.StartTrials(maxDegreeOfParallelism, initialState);
         }
 
         /// <summary>Creates a fresh run and asynchronously collects the final state of each trial in trial order.</summary>
         /// <remarks>The token aborts the run, as for <c>CreateRun</c>.</remarks>
         public Task<ImmutableArray<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)>> RunToCompletionAsync(
-            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, ExecutionConcurrency? concurrency = null, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
+            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, int maxDegreeOfParallelism = 1, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
         {
             var run = experiment.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);
-            return run.CompleteAsync(concurrency, initialState);
+            return run.CompleteAsync(maxDegreeOfParallelism, initialState);
         }
 
         /// <summary>Creates a fresh run and blocks until it has collected the final state of each trial in trial order.</summary>
         /// <remarks>The token aborts the run, as for <c>CreateRun</c>.</remarks>
         public ImmutableArray<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)> RunToCompletion(
-            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, ExecutionConcurrency? concurrency = null, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
+            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, int maxDegreeOfParallelism = 1, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
         {
             var run = experiment.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);
-            return run.Complete(concurrency, initialState);
+            return run.Complete(maxDegreeOfParallelism, initialState);
         }
     }
 
@@ -189,37 +189,37 @@ public static class ExperimentExtensions
         /// <summary>Creates a fresh run bound to the problem interface and streams states from its trials.</summary>
         /// <remarks>The token aborts the run, as for <c>CreateRun</c>. Create the run yourself to pause and resume it.</remarks>
         public ExecutionStream<(ExperimentTrial<TCandidate, TSearchSpace, IProblem<TCandidate, TSearchSpace>, TSearchState, TAlgorithm> Trial, TSearchState State)> RunStreaming(
-            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, ExecutionConcurrency? concurrency = null, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
+            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, int maxDegreeOfParallelism = 1, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
         {
             var run = experiment.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);
-            return run.Stream(concurrency, initialState);
+            return run.Stream(maxDegreeOfParallelism, initialState);
         }
 
         /// <summary>Creates a fresh run bound to the problem interface and starts its trials, returning one task per trial in trial order.</summary>
         /// <remarks>The token aborts the run, as for <c>CreateRun</c>.</remarks>
         public ImmutableArray<Task<(ExperimentTrial<TCandidate, TSearchSpace, IProblem<TCandidate, TSearchSpace>, TSearchState, TAlgorithm> Trial, TSearchState State)>> RunAsTasks(
-            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, ExecutionConcurrency? concurrency = null, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
+            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, int maxDegreeOfParallelism = 1, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
         {
             var run = experiment.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);
-            return run.StartTrials(concurrency, initialState);
+            return run.StartTrials(maxDegreeOfParallelism, initialState);
         }
 
         /// <summary>Creates a fresh run bound to the problem interface and asynchronously collects the final state of each trial in trial order.</summary>
         /// <remarks>The token aborts the run, as for <c>CreateRun</c>.</remarks>
         public Task<ImmutableArray<(ExperimentTrial<TCandidate, TSearchSpace, IProblem<TCandidate, TSearchSpace>, TSearchState, TAlgorithm> Trial, TSearchState State)>> RunToCompletionAsync(
-            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, ExecutionConcurrency? concurrency = null, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
+            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, int maxDegreeOfParallelism = 1, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
         {
             var run = experiment.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);
-            return run.CompleteAsync(concurrency, initialState);
+            return run.CompleteAsync(maxDegreeOfParallelism, initialState);
         }
 
         /// <summary>Creates a fresh run bound to the problem interface and blocks until it has collected the final state of each trial in trial order.</summary>
         /// <remarks>The token aborts the run, as for <c>CreateRun</c>.</remarks>
         public ImmutableArray<(ExperimentTrial<TCandidate, TSearchSpace, IProblem<TCandidate, TSearchSpace>, TSearchState, TAlgorithm> Trial, TSearchState State)> RunToCompletion(
-            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, ExecutionConcurrency? concurrency = null, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
+            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, int maxDegreeOfParallelism = 1, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
         {
             var run = experiment.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);
-            return run.Complete(concurrency, initialState);
+            return run.Complete(maxDegreeOfParallelism, initialState);
         }
     }
 }

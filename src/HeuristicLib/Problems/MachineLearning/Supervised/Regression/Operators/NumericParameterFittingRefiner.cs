@@ -69,7 +69,8 @@ public sealed record NumericParameterFittingRefiner
     /// </remarks>
     public RegressionData? FittingData { get; init; }
 
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
 
     public static Parameter<NumericParameterFittingRefiner, int> MaximumIterationsParameter { get; } =
         new(nameof(MaximumIterations), static refiner => refiner.MaximumIterations, static (refiner, value) => refiner with { MaximumIterations = value });
@@ -77,10 +78,10 @@ public sealed record NumericParameterFittingRefiner
     public static Parameter<NumericParameterFittingRefiner, RegressionData?> FittingDataParameter { get; } =
         new(nameof(FittingData), static refiner => refiner.FittingData, static (refiner, value) => refiner with { FittingData = value });
 
-    public static Parameter<NumericParameterFittingRefiner, ExecutionConcurrency> ConcurrencyParameter { get; } =
-        new(nameof(Concurrency), static refiner => refiner.Concurrency, static (refiner, value) => refiner with { Concurrency = value });
+    public static Parameter<NumericParameterFittingRefiner, int> MaxDegreeOfParallelismParameter { get; } =
+        new(nameof(MaxDegreeOfParallelism), static refiner => refiner.MaxDegreeOfParallelism, static (refiner, value) => refiner with { MaxDegreeOfParallelism = value });
 
-    public static IReadOnlyList<IParameter> Parameters { get; } = [MaximumIterationsParameter, FittingDataParameter, ConcurrencyParameter];
+    public static IReadOnlyList<IParameter> Parameters { get; } = [MaximumIterationsParameter, FittingDataParameter, MaxDegreeOfParallelismParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
@@ -88,6 +89,7 @@ public sealed record NumericParameterFittingRefiner
     {
         base.Validate(context);
         context.Require(MaximumIterations >= 0, MaximumIterationsParameter, "must not be negative");
+        context.Require(BatchExecution.IsValidMaxDegreeOfParallelism(MaxDegreeOfParallelism), MaxDegreeOfParallelismParameter, "must be positive or -1");
         if (FittingData is null)
         {
             // The problem has checked its training data against the search space's variables, but not its rows.
@@ -139,7 +141,7 @@ public sealed record NumericParameterFittingRefiner
             (refiner: this, searchSpace, problem, cancellationToken),
             static (candidate, itemRandom, state) => state.refiner.RefineCandidate(candidate, itemRandom, state.searchSpace, state.problem, state.cancellationToken),
             random,
-            Concurrency,
+            MaxDegreeOfParallelism,
             cancellationToken);
     }
 

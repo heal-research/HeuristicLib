@@ -55,7 +55,7 @@ public class RepeatingEvaluatorTests
     {
         var problem = CreateProblem();
         var sequential = new RandomEvaluator().AsRepeated(32);
-        var concurrent = sequential with { Concurrency = ExecutionConcurrency.Concurrent(4) };
+        var concurrent = sequential with { MaxDegreeOfParallelism = 4 };
 
         var sequentialResult = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(sequential, problem)
             .Evaluate([1, 2], RandomNumberGenerator.Create(42));

@@ -124,11 +124,11 @@ By default, all parameter candidates start from the same random stream for a giv
 
 ## Control concurrency
 
-Create an explicit run when you want to process trials as they finish. Import `HEAL.HeuristicLib.Execution` for `ExecutionConcurrency`.
+Create an explicit run when you want to process trials as they finish.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-concurrency{csharp}
 
-`ExecutionConcurrency` states how much independent work may overlap, such as the trials of an experiment or the candidates of an operator batch. `Sequential()` finishes each item in input order before it starts the next. `Concurrent()` allows all items to overlap, and `Concurrent(max)` caps how many are active at once without guaranteeing any order. None of them reserves or creates dedicated threads. They only limit overlap, and the runtime decides which threads run the work. Limit concurrency when evaluation is CPU heavy or uses a constrained external resource.
+`maxDegreeOfParallelism` caps how many trials run at once, with the meaning of `ParallelOptions.MaxDegreeOfParallelism` in .NET. The default, 1, finishes each trial before it starts the next, in trial order. A larger value caps how many trials are active at once, without guaranteeing any order. -1 lets the runtime decide, and an experiment then runs one trial per processor core, as `Parallel.ForEachAsync` and scikit-learn's `n_jobs=-1` do. Other values throw an `ArgumentOutOfRangeException`. Operators that process a batch item by item have a `MaxDegreeOfParallelism` property with the same meaning, where -1 leaves the choice to `Parallel.ForEach`. None of these settings reserves or creates dedicated threads. They only limit overlap, and the runtime decides which threads run the work. Limit it when evaluation is CPU heavy or uses a constrained external resource.
 
 ## Pause or cancel an experiment
 

@@ -10,14 +10,21 @@ public abstract record SingleCandidateCreator<TCandidate, TSearchSpace, TProblem
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : class, IProblem<TCandidate, TSearchSpace>
 {
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
 
-    public static Parameter<SingleCandidateCreator<TCandidate, TSearchSpace, TProblem>, ExecutionConcurrency> ConcurrencyParameter { get; } =
-        new(nameof(Concurrency), static creator => creator.Concurrency, static (creator, value) => creator with { Concurrency = value });
+    public static Parameter<SingleCandidateCreator<TCandidate, TSearchSpace, TProblem>, int> MaxDegreeOfParallelismParameter { get; } =
+        new(nameof(MaxDegreeOfParallelism), static creator => creator.MaxDegreeOfParallelism, static (creator, value) => creator with { MaxDegreeOfParallelism = value });
 
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ConcurrencyParameter];
+    public static IReadOnlyList<IParameter> Parameters { get; } = [MaxDegreeOfParallelismParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(BatchExecution.IsValidMaxDegreeOfParallelism(MaxDegreeOfParallelism), MaxDegreeOfParallelismParameter, "must be positive or -1");
+    }
 
     public abstract TCandidate CreateCandidate(IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem);
 
@@ -33,7 +40,7 @@ public abstract record SingleCandidateCreator<TCandidate, TSearchSpace, TProblem
             (creator: this, searchSpace, problem),
             static (itemRandom, state) => state.creator.CreateCandidate(itemRandom, state.searchSpace, state.problem),
             random,
-            Concurrency,
+            MaxDegreeOfParallelism,
             cancellationToken);
     }
 
@@ -47,14 +54,21 @@ public abstract record SingleCandidateCreator<TCandidate, TSearchSpace>
     : StatelessCreator<TCandidate, TSearchSpace>
     where TSearchSpace : class, ISearchSpace<TCandidate>
 {
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
 
-    public static Parameter<SingleCandidateCreator<TCandidate, TSearchSpace>, ExecutionConcurrency> ConcurrencyParameter { get; } =
-        new(nameof(Concurrency), static creator => creator.Concurrency, static (creator, value) => creator with { Concurrency = value });
+    public static Parameter<SingleCandidateCreator<TCandidate, TSearchSpace>, int> MaxDegreeOfParallelismParameter { get; } =
+        new(nameof(MaxDegreeOfParallelism), static creator => creator.MaxDegreeOfParallelism, static (creator, value) => creator with { MaxDegreeOfParallelism = value });
 
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ConcurrencyParameter];
+    public static IReadOnlyList<IParameter> Parameters { get; } = [MaxDegreeOfParallelismParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(BatchExecution.IsValidMaxDegreeOfParallelism(MaxDegreeOfParallelism), MaxDegreeOfParallelismParameter, "must be positive or -1");
+    }
 
     public abstract TCandidate CreateCandidate(IRandomNumberGenerator random, TSearchSpace searchSpace);
 
@@ -70,7 +84,7 @@ public abstract record SingleCandidateCreator<TCandidate, TSearchSpace>
             (creator: this, searchSpace),
             static (itemRandom, state) => state.creator.CreateCandidate(itemRandom, state.searchSpace),
             random,
-            Concurrency,
+            MaxDegreeOfParallelism,
             cancellationToken);
     }
 
@@ -83,14 +97,21 @@ public abstract record SingleCandidateCreator<TCandidate, TSearchSpace>
 public abstract record SingleCandidateCreator<TCandidate>
     : StatelessCreator<TCandidate>
 {
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
 
-    public static Parameter<SingleCandidateCreator<TCandidate>, ExecutionConcurrency> ConcurrencyParameter { get; } =
-        new(nameof(Concurrency), static creator => creator.Concurrency, static (creator, value) => creator with { Concurrency = value });
+    public static Parameter<SingleCandidateCreator<TCandidate>, int> MaxDegreeOfParallelismParameter { get; } =
+        new(nameof(MaxDegreeOfParallelism), static creator => creator.MaxDegreeOfParallelism, static (creator, value) => creator with { MaxDegreeOfParallelism = value });
 
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ConcurrencyParameter];
+    public static IReadOnlyList<IParameter> Parameters { get; } = [MaxDegreeOfParallelismParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(BatchExecution.IsValidMaxDegreeOfParallelism(MaxDegreeOfParallelism), MaxDegreeOfParallelismParameter, "must be positive or -1");
+    }
 
     public abstract TCandidate CreateCandidate(IRandomNumberGenerator random);
 
@@ -106,7 +127,7 @@ public abstract record SingleCandidateCreator<TCandidate>
             this,
             static (itemRandom, creator) => creator.CreateCandidate(itemRandom),
             random,
-            Concurrency,
+            MaxDegreeOfParallelism,
             cancellationToken);
     }
 

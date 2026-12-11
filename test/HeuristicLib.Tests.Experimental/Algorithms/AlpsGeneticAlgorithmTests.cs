@@ -396,8 +396,8 @@ public sealed class AlpsGeneticAlgorithmTests
     public void EqualSeeds_GiveEqualRuns_WhateverTheConcurrency()
     {
         var problem = RastriginLike(SingleObjective.Minimize);
-        var sequential = Searching(layerSize: 8) with { Mutator = new NoiseMutator { Concurrency = ExecutionConcurrency.Sequential() } };
-        var concurrent = sequential with { Mutator = new NoiseMutator { Concurrency = ExecutionConcurrency.Concurrent(4) } };
+        var sequential = Searching(layerSize: 8) with { Mutator = new NoiseMutator { MaxDegreeOfParallelism = 1 } };
+        var concurrent = sequential with { Mutator = new NoiseMutator { MaxDegreeOfParallelism = 4 } };
 
         var states = RunWith(sequential, seed: 5);
 

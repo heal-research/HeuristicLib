@@ -368,10 +368,10 @@ public class OperatorAuthoringSpecs
     }
 
     [Fact]
-    public void SingleCandidateEvaluator_UsesGeneralExecutionConcurrency()
+    public void SingleCandidateEvaluator_UsesTheMaxDegreeOfParallelism()
     {
         var problem = CreateRastriginProblem(dimension: 3);
-        var evaluator = new ConcurrentFirstValueEvaluator { Concurrency = ExecutionConcurrency.Concurrent(2) };
+        var evaluator = new ConcurrentFirstValueEvaluator { MaxDegreeOfParallelism = 2 };
         var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem);
 
         var objectives = executor.Evaluate(

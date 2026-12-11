@@ -80,7 +80,7 @@ public record GaussianMutator
                 (searchSpace, positions, mutationStrength: adaptation?.Apply(mutationStrength) ?? mutationStrength),
                 static (parent, itemRandom, parameters) => GaussianMutator.Mutate(parent, itemRandom, parameters.searchSpace, parameters.positions, parameters.mutationStrength),
                 random,
-                ExecutionConcurrency.Sequential(),
+                1,
                 cancellationToken);
         }
     }

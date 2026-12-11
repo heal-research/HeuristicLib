@@ -54,7 +54,7 @@ public abstract class SingleSolutionBoundedProblem<TSelf, TCandidate, TSearchSpa
     { }
 
     public IReadOnlyList<ObjectiveVector> Bound(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
-        BatchExecution.Execute(candidates, Bound, random, Concurrency);
+        BatchExecution.Execute(candidates, Bound, random, MaxDegreeOfParallelism);
 
     public abstract ObjectiveVector Bound(TCandidate candidate, IRandomNumberGenerator random);
 }
@@ -69,10 +69,10 @@ public abstract class SingleSolutionPartialProblem<TSelf, TCandidate, TSearchSpa
     { }
 
     public IReadOnlyList<bool> IsTerminal(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
-        BatchExecution.Execute(candidates, IsTerminal, random, Concurrency);
+        BatchExecution.Execute(candidates, IsTerminal, random, MaxDegreeOfParallelism);
 
     public IReadOnlyList<ObjectiveVector?> EvaluatePartial(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
-        BatchExecution.Execute(candidates, EvaluatePartial, random, Concurrency);
+        BatchExecution.Execute(candidates, EvaluatePartial, random, MaxDegreeOfParallelism);
 
     public abstract bool IsTerminal(TCandidate candidate, IRandomNumberGenerator random);
 
@@ -89,7 +89,7 @@ public abstract class SingleSolutionPartialBoundedProblem<TSelf, TCandidate, TSe
     { }
 
     public IReadOnlyList<ObjectiveVector> Bound(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
-        BatchExecution.Execute(candidates, Bound, random, Concurrency);
+        BatchExecution.Execute(candidates, Bound, random, MaxDegreeOfParallelism);
 
     public abstract ObjectiveVector Bound(TCandidate candidate, IRandomNumberGenerator random);
 }

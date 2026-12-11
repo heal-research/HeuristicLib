@@ -10,14 +10,21 @@ public abstract record SingleCandidateRefiner<TCandidate, TSearchSpace, TProblem
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : class, IProblem<TCandidate, TSearchSpace>
 {
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
 
-    public static Parameter<SingleCandidateRefiner<TCandidate, TSearchSpace, TProblem>, ExecutionConcurrency> ConcurrencyParameter { get; } =
-        new(nameof(Concurrency), static refiner => refiner.Concurrency, static (refiner, value) => refiner with { Concurrency = value });
+    public static Parameter<SingleCandidateRefiner<TCandidate, TSearchSpace, TProblem>, int> MaxDegreeOfParallelismParameter { get; } =
+        new(nameof(MaxDegreeOfParallelism), static refiner => refiner.MaxDegreeOfParallelism, static (refiner, value) => refiner with { MaxDegreeOfParallelism = value });
 
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ConcurrencyParameter];
+    public static IReadOnlyList<IParameter> Parameters { get; } = [MaxDegreeOfParallelismParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(BatchExecution.IsValidMaxDegreeOfParallelism(MaxDegreeOfParallelism), MaxDegreeOfParallelismParameter, "must be positive or -1");
+    }
 
     public abstract TCandidate RefineCandidate(TCandidate candidate, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem);
 
@@ -33,7 +40,7 @@ public abstract record SingleCandidateRefiner<TCandidate, TSearchSpace, TProblem
             (refiner: this, searchSpace, problem),
             static (candidate, itemRandom, state) => state.refiner.RefineCandidate(candidate, itemRandom, state.searchSpace, state.problem),
             random,
-            Concurrency,
+            MaxDegreeOfParallelism,
             cancellationToken);
     }
 
@@ -47,14 +54,21 @@ public abstract record SingleCandidateRefiner<TCandidate, TSearchSpace>
     : StatelessRefiner<TCandidate, TSearchSpace>
     where TSearchSpace : class, ISearchSpace<TCandidate>
 {
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
 
-    public static Parameter<SingleCandidateRefiner<TCandidate, TSearchSpace>, ExecutionConcurrency> ConcurrencyParameter { get; } =
-        new(nameof(Concurrency), static refiner => refiner.Concurrency, static (refiner, value) => refiner with { Concurrency = value });
+    public static Parameter<SingleCandidateRefiner<TCandidate, TSearchSpace>, int> MaxDegreeOfParallelismParameter { get; } =
+        new(nameof(MaxDegreeOfParallelism), static refiner => refiner.MaxDegreeOfParallelism, static (refiner, value) => refiner with { MaxDegreeOfParallelism = value });
 
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ConcurrencyParameter];
+    public static IReadOnlyList<IParameter> Parameters { get; } = [MaxDegreeOfParallelismParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(BatchExecution.IsValidMaxDegreeOfParallelism(MaxDegreeOfParallelism), MaxDegreeOfParallelismParameter, "must be positive or -1");
+    }
 
     public abstract TCandidate RefineCandidate(TCandidate candidate, IRandomNumberGenerator random, TSearchSpace searchSpace);
 
@@ -70,7 +84,7 @@ public abstract record SingleCandidateRefiner<TCandidate, TSearchSpace>
             (refiner: this, searchSpace),
             static (candidate, itemRandom, state) => state.refiner.RefineCandidate(candidate, itemRandom, state.searchSpace),
             random,
-            Concurrency,
+            MaxDegreeOfParallelism,
             cancellationToken);
     }
 
@@ -83,14 +97,21 @@ public abstract record SingleCandidateRefiner<TCandidate, TSearchSpace>
 public abstract record SingleCandidateRefiner<TCandidate>
     : StatelessRefiner<TCandidate>
 {
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
 
-    public static Parameter<SingleCandidateRefiner<TCandidate>, ExecutionConcurrency> ConcurrencyParameter { get; } =
-        new(nameof(Concurrency), static refiner => refiner.Concurrency, static (refiner, value) => refiner with { Concurrency = value });
+    public static Parameter<SingleCandidateRefiner<TCandidate>, int> MaxDegreeOfParallelismParameter { get; } =
+        new(nameof(MaxDegreeOfParallelism), static refiner => refiner.MaxDegreeOfParallelism, static (refiner, value) => refiner with { MaxDegreeOfParallelism = value });
 
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ConcurrencyParameter];
+    public static IReadOnlyList<IParameter> Parameters { get; } = [MaxDegreeOfParallelismParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(BatchExecution.IsValidMaxDegreeOfParallelism(MaxDegreeOfParallelism), MaxDegreeOfParallelismParameter, "must be positive or -1");
+    }
 
     public abstract TCandidate RefineCandidate(TCandidate candidate, IRandomNumberGenerator random);
 
@@ -106,7 +127,7 @@ public abstract record SingleCandidateRefiner<TCandidate>
             this,
             static (candidate, itemRandom, refiner) => refiner.RefineCandidate(candidate, itemRandom),
             random,
-            Concurrency,
+            MaxDegreeOfParallelism,
             cancellationToken);
     }
 

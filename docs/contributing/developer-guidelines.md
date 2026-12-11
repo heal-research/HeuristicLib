@@ -284,7 +284,7 @@ Stateless leaf bases hide executor construction. There is no automatic disposal 
 
 ### § 4.15 Keep single-candidate batching explicit and deterministic
 
-A single-candidate base seals the batch operation and exposes `ExecutionConcurrency Concurrency`. Fork each item RNG from its batch position so concurrency does not change results. `SingleCandidateMutator` is the reference.
+A single-candidate base seals the batch operation and exposes `int MaxDegreeOfParallelism`. Fork each item RNG from its batch position so the degree of parallelism does not change results. `SingleCandidateMutator` is the reference.
 
 ### § 4.16 Keep operator scaffolding out of the build
 

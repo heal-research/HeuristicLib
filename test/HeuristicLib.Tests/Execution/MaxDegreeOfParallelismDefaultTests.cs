@@ -3,14 +3,14 @@ using HEAL.HeuristicLib.Tests.TestSupport.SpecialTestEncoding;
 
 namespace HEAL.HeuristicLib.Tests.ExecutionModel;
 
-public class ExecutionConcurrencyDefaultTests
+public class MaxDegreeOfParallelismDefaultTests
 {
     [Fact]
     public void SingleCandidateEvaluator_DefaultsToSequentialExecution()
     {
         var evaluator = new DummyEvaluator<SpecialGenotype, SpecialSearchSpace, SpecialProblem>();
 
-        evaluator.Concurrency.ShouldBe(ExecutionConcurrency.Sequential());
+        evaluator.MaxDegreeOfParallelism.ShouldBe(1);
     }
 
     [Fact]
@@ -18,6 +18,6 @@ public class ExecutionConcurrencyDefaultTests
     {
         var problem = new SpecialProblem(0.0);
 
-        problem.Concurrency.ShouldBe(ExecutionConcurrency.Sequential());
+        problem.MaxDegreeOfParallelism.ShouldBe(1);
     }
 }

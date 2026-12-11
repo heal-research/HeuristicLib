@@ -10,14 +10,21 @@ public abstract record SingleCandidateCrossover<TCandidate, TSearchSpace, TProbl
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : class, IProblem<TCandidate, TSearchSpace>
 {
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
 
-    public static Parameter<SingleCandidateCrossover<TCandidate, TSearchSpace, TProblem>, ExecutionConcurrency> ConcurrencyParameter { get; } =
-        new(nameof(Concurrency), static crossover => crossover.Concurrency, static (crossover, value) => crossover with { Concurrency = value });
+    public static Parameter<SingleCandidateCrossover<TCandidate, TSearchSpace, TProblem>, int> MaxDegreeOfParallelismParameter { get; } =
+        new(nameof(MaxDegreeOfParallelism), static crossover => crossover.MaxDegreeOfParallelism, static (crossover, value) => crossover with { MaxDegreeOfParallelism = value });
 
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ConcurrencyParameter];
+    public static IReadOnlyList<IParameter> Parameters { get; } = [MaxDegreeOfParallelismParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(BatchExecution.IsValidMaxDegreeOfParallelism(MaxDegreeOfParallelism), MaxDegreeOfParallelismParameter, "must be positive or -1");
+    }
 
     public abstract TCandidate CrossParents(Parents<TCandidate> parents, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem);
 
@@ -33,7 +40,7 @@ public abstract record SingleCandidateCrossover<TCandidate, TSearchSpace, TProbl
             (crossover: this, searchSpace, problem),
             static (parentGroup, itemRandom, state) => state.crossover.CrossParents(parentGroup, itemRandom, state.searchSpace, state.problem),
             random,
-            Concurrency,
+            MaxDegreeOfParallelism,
             cancellationToken);
     }
 
@@ -47,14 +54,21 @@ public abstract record SingleCandidateCrossover<TCandidate, TSearchSpace>
     : StatelessCrossover<TCandidate, TSearchSpace>
     where TSearchSpace : class, ISearchSpace<TCandidate>
 {
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
 
-    public static Parameter<SingleCandidateCrossover<TCandidate, TSearchSpace>, ExecutionConcurrency> ConcurrencyParameter { get; } =
-        new(nameof(Concurrency), static crossover => crossover.Concurrency, static (crossover, value) => crossover with { Concurrency = value });
+    public static Parameter<SingleCandidateCrossover<TCandidate, TSearchSpace>, int> MaxDegreeOfParallelismParameter { get; } =
+        new(nameof(MaxDegreeOfParallelism), static crossover => crossover.MaxDegreeOfParallelism, static (crossover, value) => crossover with { MaxDegreeOfParallelism = value });
 
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ConcurrencyParameter];
+    public static IReadOnlyList<IParameter> Parameters { get; } = [MaxDegreeOfParallelismParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(BatchExecution.IsValidMaxDegreeOfParallelism(MaxDegreeOfParallelism), MaxDegreeOfParallelismParameter, "must be positive or -1");
+    }
 
     public abstract TCandidate CrossParents(Parents<TCandidate> parents, IRandomNumberGenerator random, TSearchSpace searchSpace);
 
@@ -70,7 +84,7 @@ public abstract record SingleCandidateCrossover<TCandidate, TSearchSpace>
             (crossover: this, searchSpace),
             static (parentGroup, itemRandom, state) => state.crossover.CrossParents(parentGroup, itemRandom, state.searchSpace),
             random,
-            Concurrency,
+            MaxDegreeOfParallelism,
             cancellationToken);
     }
 
@@ -83,14 +97,21 @@ public abstract record SingleCandidateCrossover<TCandidate, TSearchSpace>
 public abstract record SingleCandidateCrossover<TCandidate>
     : StatelessCrossover<TCandidate>
 {
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
 
-    public static Parameter<SingleCandidateCrossover<TCandidate>, ExecutionConcurrency> ConcurrencyParameter { get; } =
-        new(nameof(Concurrency), static crossover => crossover.Concurrency, static (crossover, value) => crossover with { Concurrency = value });
+    public static Parameter<SingleCandidateCrossover<TCandidate>, int> MaxDegreeOfParallelismParameter { get; } =
+        new(nameof(MaxDegreeOfParallelism), static crossover => crossover.MaxDegreeOfParallelism, static (crossover, value) => crossover with { MaxDegreeOfParallelism = value });
 
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ConcurrencyParameter];
+    public static IReadOnlyList<IParameter> Parameters { get; } = [MaxDegreeOfParallelismParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(BatchExecution.IsValidMaxDegreeOfParallelism(MaxDegreeOfParallelism), MaxDegreeOfParallelismParameter, "must be positive or -1");
+    }
 
     public abstract TCandidate CrossParents(Parents<TCandidate> parents, IRandomNumberGenerator random);
 
@@ -106,7 +127,7 @@ public abstract record SingleCandidateCrossover<TCandidate>
             this,
             static (parentGroup, itemRandom, crossover) => crossover.CrossParents(parentGroup, itemRandom),
             random,
-            Concurrency,
+            MaxDegreeOfParallelism,
             cancellationToken);
     }
 

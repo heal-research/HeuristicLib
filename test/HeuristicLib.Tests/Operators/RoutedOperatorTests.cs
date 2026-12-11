@@ -586,8 +586,8 @@ public class RoutedOperatorTests
     [InlineData("refinement")]
     public void PerItemRouting_ConcurrentChildrenPreserveSeededResultsAndDraws(string role)
     {
-        var sequential = DrawingRouting(role, ExecutionConcurrency.Sequential());
-        var concurrent = DrawingRouting(role, ExecutionConcurrency.Concurrent(4));
+        var sequential = DrawingRouting(role, maxDegreeOfParallelism: 1);
+        var concurrent = DrawingRouting(role, maxDegreeOfParallelism: 4);
         concurrent.Results.ShouldBe(sequential.Results);
         concurrent.NextDraw.ShouldBe(sequential.NextDraw);
     }
@@ -599,18 +599,18 @@ public class RoutedOperatorTests
     [InlineData("refinement")]
     public void PerItemRouting_PreservesDegenerateWeightSemanticsAndDraws(string role)
     {
-        var uniform = DrawingRouting(role, ExecutionConcurrency.Sequential(), [1, 1]);
+        var uniform = DrawingRouting(role, maxDegreeOfParallelism: 1, [1, 1]);
         foreach (double[] weights in new double[][] { [double.NaN, double.NegativeInfinity], [double.PositiveInfinity, double.PositiveInfinity] })
         {
-            var actual = DrawingRouting(role, ExecutionConcurrency.Sequential(), weights);
+            var actual = DrawingRouting(role, maxDegreeOfParallelism: 1, weights);
             actual.Results.ShouldBe(uniform.Results);
             actual.NextDraw.ShouldBe(uniform.NextDraw);
         }
 
-        var certain = DrawingRouting(role, ExecutionConcurrency.Sequential(), [0, 1]);
+        var certain = DrawingRouting(role, maxDegreeOfParallelism: 1, [0, 1]);
         foreach (double[] weights in new double[][] { [-1, double.PositiveInfinity], [double.NaN, 2], [double.NegativeInfinity, 1] })
         {
-            var actual = DrawingRouting(role, ExecutionConcurrency.Sequential(), weights);
+            var actual = DrawingRouting(role, maxDegreeOfParallelism: 1, weights);
             actual.Results.ShouldBe(certain.Results);
             actual.NextDraw.ShouldBe(certain.NextDraw);
         }
@@ -633,7 +633,7 @@ public class RoutedOperatorTests
         };
     }
 
-    private static (IReadOnlyList<int> Results, int NextDraw) DrawingRouting(string role, ExecutionConcurrency concurrency, IReadOnlyList<double>? suppliedWeights = null)
+    private static (IReadOnlyList<int> Results, int NextDraw) DrawingRouting(string role, int maxDegreeOfParallelism, IReadOnlyList<double>? suppliedWeights = null)
     {
         var scope = ResolutionScope.Create().For<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(RoutingProblem);
         var random = RandomNumberGenerator.Create(42);
@@ -641,10 +641,10 @@ public class RoutedOperatorTests
         IReadOnlyList<double> weights = suppliedWeights ?? [1, 3];
         IReadOnlyList<int> result = role switch
         {
-            "creation" => scope.Resolve(ChoosePerItem.Create([new DrawingCreator(100) { Concurrency = concurrency }, new DrawingCreator(200) { Concurrency = concurrency }], weights)).Create(32, random),
-            "crossover" => scope.Resolve(ChoosePerItem.Create([new DrawingCrossover(100) { Concurrency = concurrency }, new DrawingCrossover(200) { Concurrency = concurrency }], weights)).Cross(inputs.Select(x => Parents.From(x, x)).ToArray(), random),
-            "mutation" => scope.Resolve(ChoosePerItem.Create([new DrawingMutator(100) { Concurrency = concurrency }, new DrawingMutator(200) { Concurrency = concurrency }], weights)).Mutate(inputs, random),
-            "refinement" => scope.Resolve(ChoosePerItem.Create([new DrawingRefiner(100) { Concurrency = concurrency }, new DrawingRefiner(200) { Concurrency = concurrency }], weights)).Refine(inputs, random),
+            "creation" => scope.Resolve(ChoosePerItem.Create([new DrawingCreator(100) { MaxDegreeOfParallelism = maxDegreeOfParallelism }, new DrawingCreator(200) { MaxDegreeOfParallelism = maxDegreeOfParallelism }], weights)).Create(32, random),
+            "crossover" => scope.Resolve(ChoosePerItem.Create([new DrawingCrossover(100) { MaxDegreeOfParallelism = maxDegreeOfParallelism }, new DrawingCrossover(200) { MaxDegreeOfParallelism = maxDegreeOfParallelism }], weights)).Cross(inputs.Select(x => Parents.From(x, x)).ToArray(), random),
+            "mutation" => scope.Resolve(ChoosePerItem.Create([new DrawingMutator(100) { MaxDegreeOfParallelism = maxDegreeOfParallelism }, new DrawingMutator(200) { MaxDegreeOfParallelism = maxDegreeOfParallelism }], weights)).Mutate(inputs, random),
+            "refinement" => scope.Resolve(ChoosePerItem.Create([new DrawingRefiner(100) { MaxDegreeOfParallelism = maxDegreeOfParallelism }, new DrawingRefiner(200) { MaxDegreeOfParallelism = maxDegreeOfParallelism }], weights)).Refine(inputs, random),
             _ => throw new ArgumentOutOfRangeException(nameof(role))
         };
         return (result, random.NextInt(int.MaxValue));

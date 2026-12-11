@@ -19,12 +19,28 @@ public class ExperimentRunTests
         run.Trials.ShouldAllBe(trial => ReferenceEquals(trial.Algorithm, algorithm) && ReferenceEquals(trial.Problem, problem));
     }
 
+    // Valid values are -1 and positive ones, as for ParallelOptions.MaxDegreeOfParallelism.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-2)]
+    public async Task AnInvalidMaxDegreeOfParallelism_IsRejectedBeforeTheExperimentStarts(int maxDegreeOfParallelism)
+    {
+        var run = CreateRun();
+
+        Should.Throw<ArgumentOutOfRangeException>(() => run.Stream(maxDegreeOfParallelism)).ParamName.ShouldBe("maxDegreeOfParallelism");
+        Should.Throw<ArgumentOutOfRangeException>(() => run.StartTrials(maxDegreeOfParallelism));
+        await Should.ThrowAsync<ArgumentOutOfRangeException>(() => run.CompleteAsync(maxDegreeOfParallelism));
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Ready);
+        run.Trials.ShouldAllBe(trial => trial.Run.LifecycleState == RunLifecycleState.Ready);
+    }
+
     [Fact]
     public async Task AStreamThatIsNeverRead_LeavesTheExperimentAndItsTrialsReady()
     {
         var run = CreateRun();
 
-        _ = run.Stream(ExecutionConcurrency.Concurrent(2));
+        _ = run.Stream(maxDegreeOfParallelism: 2);
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Ready);
         run.Trials.ShouldAllBe(trial => trial.Run.LifecycleState == RunLifecycleState.Ready);

@@ -378,7 +378,7 @@ public class OffspringSelectionGeneticAlgorithmTests
     {
         var algorithm = Algorithm([10, 20], [1, 2]) with { Evaluator = new RandomizedEvaluator() };
         var sequential = Run(algorithm);
-        var concurrent = Run(algorithm with { Evaluator = new RandomizedEvaluator { Concurrency = ExecutionConcurrency.Concurrent(2) } });
+        var concurrent = Run(algorithm with { Evaluator = new RandomizedEvaluator { MaxDegreeOfParallelism = 2 } });
         sequential.ShouldBe(concurrent);
     }
 

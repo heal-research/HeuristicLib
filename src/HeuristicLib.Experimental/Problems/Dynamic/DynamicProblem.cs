@@ -37,7 +37,8 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
         EnvironmentRandom = environmentRandom;
     }
 
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
 
     public IEpochSchedule EpochSchedule { get; }
 
@@ -67,7 +68,7 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
             (problem: this, cancellationToken),
             static (candidate, itemRandom, state) => state.problem.EvaluateInBatch(candidate, itemRandom, state.cancellationToken),
             random,
-            Concurrency,
+            MaxDegreeOfParallelism,
             cancellationToken);
     }
 

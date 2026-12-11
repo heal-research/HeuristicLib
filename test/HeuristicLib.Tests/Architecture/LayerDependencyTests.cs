@@ -61,8 +61,6 @@ public sealed class LayerDependencyTests
             ("Execution.AlgorithmRun`4", "Execution/Runs/"),
             ("Execution.ExecutionStream`1", "Execution/Runs/"),
             ("Execution.RunLifecycleState", "Execution/Runs/"),
-            ("Execution.ExecutionConcurrency", "Execution/Concurrency/"),
-            ("Execution.ExecutionConcurrencyKind", "Execution/Concurrency/"),
             ("Execution.BatchExecution", "Execution/Concurrency/"),
             ("Execution.ISubstitution", "Execution/"),
             ("Execution.RunResults", "Execution/Results/"),
@@ -257,7 +255,7 @@ public sealed class LayerDependencyTests
         var repositoryRoot = FindRepositoryRoot();
         var (compilation, _) = CreateMainCompilation(repositoryRoot);
         var probe = CSharpSyntaxTree.ParseText(
-            "namespace HEAL.HeuristicLib.Random; internal class DomainProbe { private HEAL.HeuristicLib.Operators.IOperator? candidateOperator; private HEAL.HeuristicLib.Execution.ExecutionConcurrency? concurrency; private HEAL.HeuristicLib.Problems.IProblem? problem; }",
+            "namespace HEAL.HeuristicLib.Random; internal class DomainProbe { private HEAL.HeuristicLib.Operators.IOperator? candidateOperator; private string batchExecution = nameof(HEAL.HeuristicLib.Execution.BatchExecution); private HEAL.HeuristicLib.Problems.IProblem? problem; }",
             SourceParseOptions,
             Path.Combine(repositoryRoot, MainRoot, "Random", "DomainProbe.cs"),
             cancellationToken: TestContext.Current.CancellationToken);
@@ -363,7 +361,7 @@ public sealed class LayerDependencyTests
                 "OperatorContractVerification" or "SearchSpaceCompatibility"),
             _ when InNamespace(ns, "Objectives") || InNamespace(ns, "Random") || InNamespace(ns, "Collections") ||
                    InNamespace(ns, "Numerics") => true,
-            "HEAL.HeuristicLib.Execution" => type.Name is "ExecutionConcurrency" or "ExecutionConcurrencyKind" or "BatchExecution",
+            "HEAL.HeuristicLib.Execution" => type.Name is "BatchExecution",
             "HEAL.HeuristicLib.Problems" => type.Name is "IProblem" or "IStochasticProblem" or "Problem" or "SingleSolutionProblem",
             _ => false,
         };

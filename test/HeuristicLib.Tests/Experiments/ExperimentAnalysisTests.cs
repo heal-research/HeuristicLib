@@ -14,14 +14,14 @@ public class ExperimentAnalysisTests
     [Theory]
     [InlineData(1)]
     [InlineData(3)]
-    public async Task RepeatedTrialsKeepIndependentResultsOfOneDefinition(int concurrency)
+    public async Task RepeatedTrialsKeepIndependentResultsOfOneDefinition(int maxDegreeOfParallelism)
     {
         var algorithm = new CountingExecutionAlgorithm(1, new CountingResolutionEvaluator());
         var calls = new Counter();
         var run = algorithm.Repeat(3).CreateRun(
             MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), [algorithm.Evaluator.Invocations.Counting(calls)], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(ExecutionConcurrency.Concurrent(concurrency));
+        await run.CompleteAsync(maxDegreeOfParallelism);
 
         run.Trials.Select(trial => trial.Repetition).ShouldBe([0, 1, 2]);
         run.Trials.ShouldAllBe(trial => trial.Run.Result(calls).CurrentCount == 1);
@@ -65,7 +65,7 @@ public class ExperimentAnalysisTests
         foreach (var trial in run.Trials)
             Should.Throw<InvalidOperationException>(() => trial.Algorithm.CreateRun(trial.Problem, RandomNumberGenerator.Create(42)).Result(best));
 
-        await run.CompleteAsync(ExecutionConcurrency.Concurrent(2));
+        await run.CompleteAsync(maxDegreeOfParallelism: 2);
 
         run.Trials.ShouldAllBe(trial => trial.Run.Result(best).Count > 0);
         run.Trials.Select(trial => trial.Run.Result(best)).Distinct(ReferenceEqualityComparer.Instance).Count().ShouldBe(8);

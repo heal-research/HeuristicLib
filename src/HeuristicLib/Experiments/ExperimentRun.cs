@@ -138,7 +138,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     }
 
     /// <summary>Starts or resumes the trials and streams their states as they are produced.</summary>
-    /// <param name="concurrency">How many trials may run at once. Trials run one after another by default.</param>
+    /// <param name="maxDegreeOfParallelism">How many trials may run at once: 1, the default, runs them one after another, and -1 runs one trial per processor.</param>
     /// <param name="initialState">An optional starting state for every trial, permitted only before the experiment first starts.</param>
     /// <remarks>
     /// Builds the executors of all trials before the stream is read, so setup errors and a cancellation of the run's
@@ -161,22 +161,24 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     /// completed experiment returns an empty stream.
     /// </para>
     /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxDegreeOfParallelism"/> is 0 or less than -1.</exception>
     /// <exception cref="InvalidOperationException">
     /// An execution is active, the experiment is canceled or failed, a resumed experiment receives an initial state, or
     /// a trial was started directly before the experiment started.
     /// </exception>
     public ExecutionStream<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)> Stream(
-        ExecutionConcurrency? concurrency = null, TSearchState? initialState = null)
+        int maxDegreeOfParallelism = 1, TSearchState? initialState = null)
     {
+        BatchExecution.ThrowIfInvalidMaxDegreeOfParallelism(maxDegreeOfParallelism);
         if (!Prepare(initialState))
             return new(AsyncEnumerable.Empty<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)>());
 
         // The run's own token reaches the trials. A consumer's token arrives through GetAsyncEnumerator.
-        return new(StreamTrials(concurrency ?? ExecutionConcurrency.Sequential(), initialState, CancellationToken.None));
+        return new(StreamTrials(maxDegreeOfParallelism, initialState, CancellationToken.None));
     }
 
     /// <summary>Starts or resumes the trials and returns one task per trial in trial order, each with its trial's final state.</summary>
-    /// <param name="concurrency">How many trials may run at once. Trials run one after another by default.</param>
+    /// <param name="maxDegreeOfParallelism">How many trials may run at once: 1, the default, runs them one after another, and -1 runs one trial per processor.</param>
     /// <param name="initialState">An optional starting state for every trial, permitted only before the experiment first starts.</param>
     /// <remarks>
     /// Builds the executors of all trials, then returns before the trials finish, because they run on the thread pool.
@@ -185,23 +187,25 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     /// cancels the tasks of the trials that have not ended. A paused experiment continues, and a completed experiment
     /// returns its final states again.
     /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxDegreeOfParallelism"/> is 0 or less than -1.</exception>
     /// <exception cref="InvalidOperationException">
     /// An execution is active, the experiment is canceled or failed, a resumed experiment receives an initial state, or
     /// a trial was started directly before the experiment started.
     /// </exception>
     public ImmutableArray<Task<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)>> StartTrials(
-        ExecutionConcurrency? concurrency = null, TSearchState? initialState = null)
+        int maxDegreeOfParallelism = 1, TSearchState? initialState = null)
     {
+        BatchExecution.ThrowIfInvalidMaxDegreeOfParallelism(maxDegreeOfParallelism);
         if (!Prepare(initialState) || Begin(initialState, streaming: false) is not { } trials)
             return [.. Trials.Select(trial => RequireFinalState(trial, Task.FromResult(new TrialExecutionResult(trial.Run.LastState))))];
 
-        var scheduledExecution = ScheduleTrials(trials, concurrency ?? ExecutionConcurrency.Sequential(), null);
+        var scheduledExecution = ScheduleTrials(trials, maxDegreeOfParallelism, null);
         ExecutionCompletion = TrackCompletion(scheduledExecution.WorkersCompletion);
         return [.. scheduledExecution.TrialCompletions.Select((completion, index) => RequireFinalState(Trials[index], completion))];
     }
 
     /// <summary>Runs or resumes the trials to their end and returns their final states in trial order.</summary>
-    /// <param name="concurrency">How many trials may run at once. Trials run one after another by default.</param>
+    /// <param name="maxDegreeOfParallelism">How many trials may run at once: 1, the default, runs them one after another, and -1 runs one trial per processor.</param>
     /// <param name="initialState">An optional starting state for every trial, permitted only before the experiment first starts.</param>
     /// <remarks>
     /// Every trial runs to its end, as with <see cref="StartTrials"/>. Trial failures are thrown together as an
@@ -210,9 +214,9 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     /// states again.
     /// </remarks>
     public async Task<ImmutableArray<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)>> CompleteAsync(
-        ExecutionConcurrency? concurrency = null, TSearchState? initialState = null)
+        int maxDegreeOfParallelism = 1, TSearchState? initialState = null)
     {
-        var trialTasks = StartTrials(concurrency, initialState);
+        var trialTasks = StartTrials(maxDegreeOfParallelism, initialState);
         try
         {
             return [.. await Task.WhenAll(trialTasks)];
@@ -235,8 +239,8 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
 
     /// <summary>Blocks while <see cref="CompleteAsync"/> runs the trials to their end.</summary>
     public ImmutableArray<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)> Complete(
-        ExecutionConcurrency? concurrency = null, TSearchState? initialState = null) =>
-        CompleteAsync(concurrency, initialState).GetAwaiter().GetResult();
+        int maxDegreeOfParallelism = 1, TSearchState? initialState = null) =>
+        CompleteAsync(maxDegreeOfParallelism, initialState).GetAwaiter().GetResult();
 
     /// <summary>Asks the active stream to start no further trial and to end each active trial after the state of the iteration in progress.</summary>
     /// <remarks>
@@ -375,7 +379,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     }
 
     private async IAsyncEnumerable<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)> StreamTrials(
-        ExecutionConcurrency concurrency, TSearchState? initialState, [EnumeratorCancellation] CancellationToken enumerationCancellation = default)
+        int maxDegreeOfParallelism, TSearchState? initialState, [EnumeratorCancellation] CancellationToken enumerationCancellation = default)
     {
         // Reserved only now, so that a stream that is never read leaves the experiment as it was. A trial started directly
         // after this fails when its worker reads it.
@@ -383,8 +387,8 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
             yield break;
 
         var channel = Channel.CreateUnbounded<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)>(
-            new UnboundedChannelOptions { SingleReader = true, SingleWriter = concurrency.MaximumConcurrency == 1 });
-        var scheduledExecution = ScheduleTrials(trials, concurrency, channel.Writer);
+            new UnboundedChannelOptions { SingleReader = true, SingleWriter = maxDegreeOfParallelism == 1 });
+        var scheduledExecution = ScheduleTrials(trials, maxDegreeOfParallelism, channel.Writer);
         var ended = false;
         var failed = false;
         try
@@ -455,14 +459,15 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
             pauseRequested = true;
     }
 
-    private ScheduledExecution ScheduleTrials(ImmutableArray<ScheduledTrial> trials, ExecutionConcurrency concurrency,
+    private ScheduledExecution ScheduleTrials(ImmutableArray<ScheduledTrial> trials, int maxDegreeOfParallelism,
         ChannelWriter<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)>? progressWriter)
     {
         var completionSources = Enumerable.Range(0, trials.Length)
             .Select(_ => new TaskCompletionSource<TrialExecutionResult>(TaskCreationOptions.RunContinuationsAsynchronously))
             .ToImmutableArray();
         var nextTrialIndex = -1;
-        var workerCount = concurrency.Kind == ExecutionConcurrencyKind.Sequential ? 1 : Math.Min(concurrency.MaximumConcurrency, trials.Length);
+        // -1 runs one trial per processor, as Parallel.ForEachAsync does, since every worker keeps its trial's work going.
+        var workerCount = maxDegreeOfParallelism == 1 ? 1 : Math.Min(maxDegreeOfParallelism == -1 ? Environment.ProcessorCount : maxDegreeOfParallelism, trials.Length);
         // On the pool, so that no trial work runs on the caller's thread. Each worker checks the token itself.
         var workers = Enumerable.Range(0, workerCount).Select(_ => Task.Run(ExecuteTrials, CancellationToken.None)).ToArray();
         var workersCompletion = FinishWorkers(workers, completionSources, progressWriter);

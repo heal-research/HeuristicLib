@@ -13,7 +13,7 @@ public class ExperimentExecutionTests
         var experiment = CreateExperiment(new ProbeAlgorithm(10), new ProbeAlgorithm(20), new ProbeAlgorithm(30));
         var run = ExperimentTestSupport.CreateRun(experiment);
 
-        var entries = await run.Stream(ExecutionConcurrency.Sequential())
+        var entries = await run.Stream(maxDegreeOfParallelism: 1)
             .ToListAsync(TestContext.Current.CancellationToken);
 
         entries.Select(entry => entry.Trial.ParameterCandidateIndex).ShouldBe([0, 1, 2]);
@@ -28,15 +28,18 @@ public class ExperimentExecutionTests
         var experiment = algorithm.Repeat(6);
         var run = experiment.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
-        _ = await run.CompleteAsync(ExecutionConcurrency.Concurrent(2));
+        _ = await run.CompleteAsync(maxDegreeOfParallelism: 2);
 
         probe.SetupCount.ShouldBe(6);
         probe.ExecutionCount.ShouldBe(6);
         probe.MaximumActiveExecutions.ShouldBe(2);
     }
 
-    [Fact]
-    public async Task UnboundedConcurrency_AllowsAllTrialsToBecomeActive()
+    // -1 runs one trial per processor, as Parallel.ForEachAsync does, and a cap of the trial count runs all at once.
+    [Theory]
+    [InlineData(4)]
+    [InlineData(-1)]
+    public async Task AMaximumDegreeOfParallelism_LimitsTheTrialsActiveAtOnce(int maxDegreeOfParallelism)
     {
         var probe = new ExecutionProbe();
         var experiment = CreateExperiment(
@@ -46,15 +49,15 @@ public class ExperimentExecutionTests
             new ProbeAlgorithm(4, probe, DelayMilliseconds: 30));
         var run = ExperimentTestSupport.CreateRun(experiment);
 
-        _ = await run.CompleteAsync(ExecutionConcurrency.Concurrent());
+        _ = await run.CompleteAsync(maxDegreeOfParallelism);
 
-        probe.MaximumActiveExecutions.ShouldBe(4);
+        probe.MaximumActiveExecutions.ShouldBe(maxDegreeOfParallelism == -1 ? Math.Min(4, Environment.ProcessorCount) : 4);
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task RandomAssignments_DoNotDependOnExecutionConcurrency(bool shareRandomStreams)
+    public async Task RandomAssignments_DoNotDependOnTheDegreeOfParallelism(bool shareRandomStreams)
     {
         var probe = new ExecutionProbe();
         var algorithm = new ProbeAlgorithm(0, probe, DelayMilliseconds: 30, UseRandomValue: true);
@@ -66,9 +69,9 @@ public class ExperimentExecutionTests
         var sequentialRun = experiment.CreateRun(problems, RandomNumberGenerator.Create(123), cancellationToken: TestContext.Current.CancellationToken);
         var concurrentRun = experiment.CreateRun(problems, RandomNumberGenerator.Create(123), cancellationToken: TestContext.Current.CancellationToken);
 
-        var sequential = await sequentialRun.CompleteAsync(ExecutionConcurrency.Sequential());
+        var sequential = await sequentialRun.CompleteAsync(maxDegreeOfParallelism: 1);
         probe.MaximumActiveExecutions.ShouldBe(1);
-        var concurrent = await concurrentRun.CompleteAsync(ExecutionConcurrency.Concurrent(2));
+        var concurrent = await concurrentRun.CompleteAsync(maxDegreeOfParallelism: 2);
 
         probe.MaximumActiveExecutions.ShouldBe(2);
         sequential.Length.ShouldBe(18);
@@ -88,7 +91,7 @@ public class ExperimentExecutionTests
         var run = ExperimentTestSupport.CreateRun(experiment, cancellationToken: cancellation.Token);
 
         // Cancel only once every trial is active, however long the trials take to start.
-        var completion = run.CompleteAsync(ExecutionConcurrency.Concurrent());
+        var completion = run.CompleteAsync(maxDegreeOfParallelism: 3);
         await probe.WaitForExecutionsAsync(3, TestContext.Current.CancellationToken);
         await cancellation.CancelAsync();
 
@@ -112,7 +115,7 @@ public class ExperimentExecutionTests
         cancellation.CancelAfter(TimeSpan.FromMilliseconds(30));
 
         await Should.ThrowAsync<OperationCanceledException>(() =>
-            run.CompleteAsync(ExecutionConcurrency.Concurrent(2)));
+            run.CompleteAsync(maxDegreeOfParallelism: 2));
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
     }
 
@@ -122,7 +125,7 @@ public class ExperimentExecutionTests
         var gate = new StepGate();
         var run = new SteppingAlgorithm(3, gate.BeforeStep).Repeat(4).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
-        var enumerator = run.Stream(ExecutionConcurrency.Concurrent(2)).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        var enumerator = run.Stream(maxDegreeOfParallelism: 2).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await enumerator.MoveNextAsync()).ShouldBeTrue();
         await gate.WaitUntilHoldingAsync(2, TestContext.Current.CancellationToken);
         // Leaving waits for the active trials to finish their iterations.
@@ -133,7 +136,7 @@ public class ExperimentExecutionTests
         run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
         run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Paused, RunLifecycleState.Paused, RunLifecycleState.Ready, RunLifecycleState.Ready]);
         gate.Open();
-        var results = await run.CompleteAsync(ExecutionConcurrency.Concurrent(2));
+        var results = await run.CompleteAsync(maxDegreeOfParallelism: 2);
         results.Select(result => MetaAlgorithmTestHelpers.StateCandidate(result.State)).ShouldBe([3, 3, 3, 3]);
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
     }
@@ -213,7 +216,7 @@ public class ExperimentExecutionTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var run = algorithm.Repeat(4).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
 
-        var trialTasks = run.StartTrials(ExecutionConcurrency.Concurrent(2));
+        var trialTasks = run.StartTrials(maxDegreeOfParallelism: 2);
         while (probe.ExecutionCount < 2)
         {
             await Task.Delay(1, TestContext.Current.CancellationToken);
@@ -265,16 +268,14 @@ public class ExperimentExecutionTests
     }
 
     [Fact]
-    public async Task ConcurrentWithOne_LimitsActiveTrialsWithoutChangingCategory()
+    public async Task AMaximumDegreeOfParallelismOfOne_RunsOneTrialAtATime()
     {
         var probe = new ExecutionProbe();
         var algorithm = new ProbeAlgorithm(1, probe, DelayMilliseconds: 10);
         var run = algorithm.Repeat(3).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
-        var concurrency = ExecutionConcurrency.Concurrent(1);
 
-        _ = await run.CompleteAsync(concurrency);
+        _ = await run.CompleteAsync(maxDegreeOfParallelism: 1);
 
-        concurrency.Kind.ShouldBe(ExecutionConcurrencyKind.Concurrent);
         probe.ExecutionCount.ShouldBe(3);
         probe.MaximumActiveExecutions.ShouldBe(1);
     }
@@ -290,7 +291,7 @@ public class ExperimentExecutionTests
         var run = ExperimentTestSupport.CreateRun(experiment);
 
         var exception = await Should.ThrowAsync<AggregateException>(() =>
-            run.CompleteAsync(ExecutionConcurrency.Concurrent(2)));
+            run.CompleteAsync(maxDegreeOfParallelism: 2));
 
         exception.InnerExceptions.Cast<ExperimentTrialException>().Select(failure => failure.ParameterCandidateIndex).ShouldBe([0, 2]);
         run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
@@ -310,7 +311,7 @@ public class ExperimentExecutionTests
         var run = ExperimentTestSupport.CreateRun(experiment);
 
         var exception = await Should.ThrowAsync<AggregateException>(async () =>
-            _ = await run.Stream(ExecutionConcurrency.Concurrent(2))
+            _ = await run.Stream(maxDegreeOfParallelism: 2)
                 .ToListAsync(TestContext.Current.CancellationToken));
 
         exception.InnerExceptions.Cast<ExperimentTrialException>().Select(failure => failure.ParameterCandidateIndex).ShouldBe([0, 2]);
@@ -328,7 +329,7 @@ public class ExperimentExecutionTests
             new ProbeAlgorithm(2, probe, FailDuringSetup: true));
         var run = ExperimentTestSupport.CreateRun(experiment);
 
-        var trialTasks = run.StartTrials(ExecutionConcurrency.Concurrent(2));
+        var trialTasks = run.StartTrials(maxDegreeOfParallelism: 2);
 
         _ = await Should.ThrowAsync<ExperimentTrialException>(() => Task.WhenAll(trialTasks));
 
@@ -352,7 +353,7 @@ public class ExperimentExecutionTests
             new ProbeAlgorithm(3, probe, DelayMilliseconds: 10));
         var run = ExperimentTestSupport.CreateRun(experiment);
 
-        var trialTasks = run.StartTrials(ExecutionConcurrency.Sequential());
+        var trialTasks = run.StartTrials(maxDegreeOfParallelism: 1);
         _ = await Task.WhenAll(trialTasks);
 
         probe.MaximumActiveExecutions.ShouldBe(1);
@@ -366,7 +367,7 @@ public class ExperimentExecutionTests
         var run = ExperimentTestSupport.CreateRun(experiment);
 
         var exception = await Should.ThrowAsync<AggregateException>(() =>
-            run.CompleteAsync(ExecutionConcurrency.Sequential()));
+            run.CompleteAsync(maxDegreeOfParallelism: 1));
 
         var trialException = exception.InnerExceptions.Single().ShouldBeOfType<ExperimentTrialException>();
         trialException.ParameterCandidateIndex.ShouldBe(0);
@@ -379,7 +380,7 @@ public class ExperimentExecutionTests
         var experiment = CreateExperiment(new ProbeAlgorithm(0, YieldState: false), new ProbeAlgorithm(1));
         var run = ExperimentTestSupport.CreateRun(experiment);
 
-        var entries = await run.Stream(ExecutionConcurrency.Sequential())
+        var entries = await run.Stream(maxDegreeOfParallelism: 1)
             .ToListAsync(TestContext.Current.CancellationToken);
 
         entries.Select(entry => entry.Trial.ParameterCandidateIndex).ShouldBe([1]);
@@ -396,7 +397,7 @@ public class ExperimentExecutionTests
         var run = ExperimentTestSupport.CreateRun(experiment);
 
         var exception = await Should.ThrowAsync<AggregateException>(() =>
-            run.CompleteAsync(ExecutionConcurrency.Concurrent()));
+            run.CompleteAsync(maxDegreeOfParallelism: -1));
 
         exception.InnerExceptions.Cast<ExperimentTrialException>().Select(failure => failure.ParameterCandidateIndex).ShouldBe([0, 1]);
     }

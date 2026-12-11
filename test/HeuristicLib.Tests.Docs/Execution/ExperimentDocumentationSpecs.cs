@@ -146,7 +146,7 @@ public class ExperimentDocumentationSpecs
 
         #region experiment-concurrency
         var run = experiment.CreateRun(problem, RandomNumberGenerator.Create(seed: 789), cancellationToken: cancellationToken);
-        var tasks = run.StartTrials(ExecutionConcurrency.Concurrent(4));
+        var tasks = run.StartTrials(maxDegreeOfParallelism: 4);
 
         await foreach (var completedTask in Task.WhenEach(tasks))
         {
@@ -169,8 +169,9 @@ public class ExperimentDocumentationSpecs
         var shownStates = 0;
         IReadOnlyList<PopulationState<RealVector>>? finalStates = null;
         // The button is clicked when the first state arrives.
-        void ShowProgress<TTrial>(TTrial trial, PopulationState<RealVector> state)
+        void ShowProgress(int repetition, PopulationState<RealVector> state)
         {
+            Console.WriteLine($"repetition {repetition}: best {Best(state):F4}");
             if (++shownStates == 1)
                 pauseButton.Click();
         }
@@ -181,19 +182,19 @@ public class ExperimentDocumentationSpecs
         var run = experiment.CreateRun(problem, RandomNumberGenerator.Create(seed: 789), cancellationToken: cancellationToken);
         pauseButton.Clicked += run.RequestPause;
 
-        await foreach (var (trial, state) in run.Stream(ExecutionConcurrency.Concurrent(2)))
-            ShowProgress(trial, state);
+        await foreach (var (trial, state) in run.Stream(maxDegreeOfParallelism: 2))
+            ShowProgress(trial.Repetition, state);
 
         if (run.LifecycleState == RunLifecycleState.Paused)
         {
             // Continues the paused trials, then starts the others.
-            var results = await run.CompleteAsync(ExecutionConcurrency.Concurrent(2));
+            var results = await run.CompleteAsync(maxDegreeOfParallelism: 2);
             ShowResults(results);
         }
         #endregion experiment-pause
 
         // Pausing loses no state and does not change the results.
-        var withoutPause = await experiment.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 789), ExecutionConcurrency.Concurrent(2), cancellationToken: cancellationToken);
+        var withoutPause = await experiment.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 789), maxDegreeOfParallelism: 2, cancellationToken: cancellationToken);
         finalStates.ShouldNotBeNull().Select(Best).ShouldBe(withoutPause.Select(result => Best(result.State)));
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
     }

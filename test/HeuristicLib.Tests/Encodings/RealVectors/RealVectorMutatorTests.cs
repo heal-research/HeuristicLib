@@ -245,7 +245,7 @@ public class RealVectorMutatorTests
     public void NonUniformSchedule_IsDeterministicAcrossConcurrencyModes()
     {
         var sequential = new NonUniformMutator(5);
-        var parallel = sequential with { Concurrency = ExecutionConcurrency.Concurrent(2) };
+        var parallel = sequential with { MaxDegreeOfParallelism = 2 };
         var executor = CreateScope().Resolve(sequential);
         var concurrentExecutor = CreateScope().Resolve(parallel);
         for (var iteration = 0; iteration < 6; iteration++)
