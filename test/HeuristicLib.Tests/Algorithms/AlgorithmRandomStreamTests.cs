@@ -41,6 +41,37 @@ public sealed class AlgorithmRandomStreamTests
         recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (2 * 5) + (3 * 2));
     }
 
+    // Comparing before mutation adds a second refinement and evaluation to every batch.
+    [Theory]
+    [InlineData(false, 5)]
+    [InlineData(true, 7)]
+    public void OffspringSelectionGeneticAlgorithm_GivesEveryOperatorCallOfEveryBatchItsOwnStream(bool compareBeforeMutation, int callsPerBatch)
+    {
+        var algorithm = new OffspringSelectionGeneticAlgorithm<RealVector>
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Selector = recorder.Record(new RandomSelector<RealVector>()),
+            Crossover = recorder.Record(new SinglePointCrossover()),
+            Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
+            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
+            Terminator = recorder.Record(new NeverTerminator<RealVector>()),
+            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, OffspringSelectionState<RealVector>>()),
+            PopulationSize = 4,
+            OffspringBatchSize = 2,
+            SuccessRatio = 0,
+            MutationRate = 1,
+            MaximumGenerations = 3,
+            CompareBeforeMutation = compareBeforeMutation
+        };
+
+        Run(algorithm, new TestFunctionProblem(new SphereFunction(3)));
+
+        // Initialization: create, refine, evaluate. Each of the two generations fills the population with two batches:
+        // select, cross, mutate, refine, evaluate. Each of the three iterations: intercept, terminate.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (2 * 2 * callsPerBatch) + (3 * 2));
+    }
+
     [Fact]
     public void Nsga2_GivesEveryOperatorCallItsOwnStream()
     {
