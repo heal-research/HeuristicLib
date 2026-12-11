@@ -20,6 +20,15 @@ public class FuncProblemTests
         problem.SearchSpace.ShouldBe(searchSpace);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-2)]
+    public void AnInvalidMaxDegreeOfParallelism_IsRejectedWhenTheProblemIsCreated(int maxDegreeOfParallelism)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => new FuncProblem<int, DummySearchSpace<int>>((int x) => (double)x, DummySearchSpace<int>.Instance, SingleObjective.Minimize) { MaxDegreeOfParallelism = maxDegreeOfParallelism })
+            .ActualValue.ShouldBe(maxDegreeOfParallelism);
+    }
+
     [Fact]
     public void Create_ShouldReturnProblem_ThatUsesProvidedEvaluateFunction()
     {

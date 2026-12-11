@@ -18,6 +18,15 @@ public class DynamicProblemTests
         problem.CurrentEpoch.ShouldBe(1);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-2)]
+    public void AnInvalidMaxDegreeOfParallelism_IsRejectedWhenTheProblemIsCreated(int maxDegreeOfParallelism)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => new CancelableProblem(() => { }) { MaxDegreeOfParallelism = maxDegreeOfParallelism })
+            .ActualValue.ShouldBe(maxDegreeOfParallelism);
+    }
+
     private sealed class CancelableProblem(Action evaluating) : DynamicProblem<CancelableProblem, int, UnrestrictedSearchSpace<int>>(
         SingleObjective.Minimize, UnrestrictedSearchSpace<int>.Instance, RandomNumberGenerator.Create(0), new EvaluationCountSchedule(10))
     {

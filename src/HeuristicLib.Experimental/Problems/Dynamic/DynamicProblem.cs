@@ -38,7 +38,17 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
     }
 
     /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
-    public int MaxDegreeOfParallelism { get; init; } = 1;
+    /// <exception cref="ArgumentOutOfRangeException">The value is 0 or less than -1.</exception>
+    public int MaxDegreeOfParallelism
+    {
+        get;
+        init
+        {
+            if (value is 0 or < -1)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The maximum degree of parallelism must be positive or -1.");
+            field = value;
+        }
+    } = 1;
 
     public IEpochSchedule EpochSchedule { get; }
 

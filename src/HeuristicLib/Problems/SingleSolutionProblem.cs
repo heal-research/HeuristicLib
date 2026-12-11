@@ -10,7 +10,16 @@ public abstract class SingleSolutionProblem<TSelf, TCandidate, TSearchSpace> : P
     where TSearchSpace : class, ISearchSpace<TCandidate>
 {
     /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
-    public int MaxDegreeOfParallelism { get; init; } = 1;
+    /// <exception cref="ArgumentOutOfRangeException">The value is 0 or less than -1.</exception>
+    public int MaxDegreeOfParallelism
+    {
+        get;
+        init
+        {
+            BatchExecution.ThrowIfInvalidMaxDegreeOfParallelism(value);
+            field = value;
+        }
+    } = 1;
 
     protected SingleSolutionProblem(ObjectiveDirections objective, TSearchSpace searchSpace) : base(objective, searchSpace) { }
 
