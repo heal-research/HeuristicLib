@@ -71,7 +71,7 @@ public static class PopulationSimilarityExtensions
 public static class PopulationSimilarityTraces
 {
     extension<TCandidate, TSearchState>(ObservationSource<AlgorithmObservation<TCandidate, TSearchState>> iterations)
-        where TSearchState : PopulationState<TCandidate>
+        where TSearchState : class, IPopulationState<TCandidate>
     {
         /// <summary>
         /// Traces the pairwise similarity of the population each iteration yields, matrix included.

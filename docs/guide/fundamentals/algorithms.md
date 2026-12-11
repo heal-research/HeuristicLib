@@ -152,6 +152,33 @@ Any algorithm with a creator and a mutator can be built this way. Whether it fin
 
 To adapt the step sizes of one part of a [composite candidate](/guide/fundamentals/search-spaces#composite-search-spaces), pass that part to `StepSizeSelfAdaptation.For(component)`, such as `Part2` of the composite search space type. Then place the mutator on the part and its step sizes with `new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted).KeepOthers()`, which leaves the other parts unchanged. To mutate another part as well, such as an order, pass both slots to `CompositeMutator.Create` and call `KeepOthers()` on the result. The slot of the order is `new SwapMutator().AppliedAtRate(0.5).On(stepSizes.ObjectParameters.Then(orderComponent))`. The rate leaves the order of some children unchanged. If every child gets a new order, the step sizes stop adapting once the order is good. [Candidate model](/reference/candidate-model#strategy-parameters-and-self-adaptation) explains the concepts. To change one mutation strength for the whole run by feedback instead, see [Adaptable parameters](/guide/fundamentals/operator-composition#adaptable-parameters).
 
+## Keep exploring with age layers {#age-layers}
+
+A genetic algorithm can converge on a mediocre solution, because good candidates displace new ones before those can improve. The age-layered population structure (ALPS) splits the population into layers by age. Young candidates compete only with each other, and the bottom layer regularly starts over with random candidates.
+
+::: warning Experimental
+`AlpsGeneticAlgorithm` is in the Experimental package, whose API may change between prereleases. Add it with `dotnet add package HEAL.HeuristicLib.Experimental --prerelease`.
+:::
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/AlpsDocumentationSpecs.cs#alps-imports{csharp}
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/AlpsDocumentationSpecs.cs#alps-run{csharp}
+
+A candidate's age counts the generations its genetic material has been in the population. A random candidate starts at zero, and an offspring is one generation older than its older parent. Each layer selects parents from its own members and from the next younger layer. A candidate that gets too old for its layer moves up, where it competes for a place. With the default `AgingScheme.Polynomial` and an age gap of 10, the age limits here are 10, 20, 40 and 90 generations. The last layer has no limit and holds the best candidate of this run.
+
+The layers hold `AgedCandidate<T>` records, which pair the problem's candidate with the generation its genetic material entered the population. The state's `Population` gives the real vectors of all layers without their birth generations, so `best.Candidate` above is a real vector, and population traces and terminators such as `TargetTerminator` work as for a genetic algorithm. Every operator works on real vectors too, except the selector. It sees the aged candidates, so that each parent brings its birth generation along, and a selector of your own is written for them, such as `new TournamentSelector<AgedCandidate<RealVector>>(3)`.
+
+The search state shows the layers from youngest to oldest, and `AgedPopulation` holds the aged candidates of all of them. `GetAge` gives a candidate's age in the state:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/AlpsDocumentationSpecs.cs#alps-layers{csharp}
+
+- `LayerSize` is the size of each layer. With all five layers open, this run evaluates about 250 candidates per generation, so compare it with other algorithms by evaluations.
+- `AgeGap` is the number of generations before the bottom layer starts over. It also scales the age limits.
+- `NumberOfLayers` caps how many layers can open and defaults to 10. Set it to `null` to let the aging schedule open layers throughout the run. In this example, the fifth layer opens after 90 generations.
+- `Elites` keeps the best members of each layer. When the bottom layer starts over, it loses its best members too. Their offspring in the next layer carry on what they found.
+- `MatingPoolRange` sets how many younger layers each layer selects parents from, and `AgeInheritance` moves an offspring's age from its older toward its younger parent's.
+- Each layer calls its operators at most once per generation, so they see the candidates of one layer at a time. The selector sees the layer's mating pool, which can include younger layers. A reseeded layer only calls the creator, refiner and evaluator. The terminator and interceptor see the whole state once per generation.
+
 ## Compare algorithms fairly
 
 - Use the same problem instances and seed schedule.

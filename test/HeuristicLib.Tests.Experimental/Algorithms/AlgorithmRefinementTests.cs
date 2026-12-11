@@ -170,7 +170,7 @@ public class AlgorithmRefinementTests
         refiner.BatchCount.ShouldBe(Generations);
     }
 
-    // ALPS carries its elites from the previous layer population, which never passes the production path again.
+    // ALPS carries its elites over and creates offspring only for the places they leave.
     [Fact]
     public void AlpsGeneticAlgorithm_DoesNotRefineCarriedElites()
     {
@@ -180,7 +180,7 @@ public class AlgorithmRefinementTests
         (CreateAlps(problem) with { Refiner = refiner, Elites = 2 })
             .RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
 
-        refiner.RefinedCount.ShouldBe(PopulationSize * Generations);
+        refiner.RefinedCount.ShouldBe(PopulationSize + ((PopulationSize - 2) * (Generations - 1)));
     }
 
     // The plus strategy carries the parents into the next generation, so only the children are produced and refined.
@@ -255,12 +255,12 @@ public class AlgorithmRefinementTests
         yield return ("nsga2", refiner => ObjectiveVectorsOf((CreateNsga2(problem) with { Refiner = refiner })
             .RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).Population));
         yield return ("alps", refiner => ObjectiveVectorsOf((CreateAlps(problem) with { Refiner = refiner })
-            .RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).Population.Single()));
+            .RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).Population));
         yield return ("open ended", refiner => ObjectiveVectorsOf((CreateOpenEnded(problem) with { Refiner = refiner })
             .RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).Population));
     }
 
-    private static IReadOnlyList<ObjectiveVector> ObjectiveVectorsOf(Population<RealVector> population) =>
+    private static IReadOnlyList<ObjectiveVector> ObjectiveVectorsOf<TCandidate>(Population<TCandidate> population) =>
         [.. population.EvaluatedCandidates.Select(candidate => candidate.ObjectiveVector)];
 
     private const int PopulationSize = 5;
@@ -347,12 +347,12 @@ public class AlgorithmRefinementTests
     private static AlpsGeneticAlgorithm<RealVector> CreateAlps(TestFunctionProblem problem) =>
         new()
         {
-            PopulationSize = PopulationSize,
+            LayerSize = PopulationSize,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
             Crossover = new SinglePointCrossover(),
             Mutator = new GaussianMutator(0.1, 0.1),
             MutationRate = 0.5,
-            Selector = RandomSelector.For(problem),
+            Selector = new RandomSelector<AgedCandidate<RealVector>>(),
             MaximumGenerations = Generations
         };
 

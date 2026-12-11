@@ -17,7 +17,7 @@ public sealed class GenealogyAnalyzer<TCandidate, TSearchState> : Analyzer<Genea
     IObservationReceiver<CrossoverObservation<TCandidate>>,
     IObservationReceiver<MutationObservation<TCandidate>>,
     IObservationReceiver<AlgorithmObservation<TCandidate, TSearchState>>
-    where TSearchState : PopulationState<TCandidate>
+    where TSearchState : class, IPopulationState<TCandidate>
     where TCandidate : notnull
 {
     private readonly bool saveSpace;
@@ -121,7 +121,7 @@ public static class GenealogyAnalysisTraces
             bool saveSpace = false,
             IComparer<ObjectiveVector>? objectiveComparer = null)
             where T : notnull
-            where TR : PopulationState<T> =>
+            where TR : class, IPopulationState<T> =>
             new(
                 crossover is null ? null : (IReadOnlyList<IOperator<Crossover, T>>)[crossover],
                 mutator is null ? null : (IReadOnlyList<IOperator<Mutation, T>>)[mutator],

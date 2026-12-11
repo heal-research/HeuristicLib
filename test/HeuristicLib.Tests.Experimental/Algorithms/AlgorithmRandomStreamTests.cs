@@ -20,22 +20,23 @@ public sealed class AlgorithmRandomStreamTests
         var algorithm = new AlpsGeneticAlgorithm<RealVector>
         {
             Creator = recorder.Record(new UniformDistributedCreator()),
-            Selector = recorder.Record(new RandomSelector<RealVector>()),
+            Selector = recorder.Record(new RandomSelector<AgedCandidate<RealVector>>()),
             Crossover = recorder.Record(new SinglePointCrossover()),
             Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
             Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
             Interceptor = recorder.Record(new IdentityInterceptor<RealVector, AlpsState<RealVector>>()),
-            PopulationSize = 4,
+            LayerSize = 4,
+            AgeGap = 1,
             MutationRate = 1,
             MaximumGenerations = 3
         };
 
         Run(algorithm);
 
-        // Initialization: create, refine, evaluate. Each of the two generations: select, cross, mutate, refine, evaluate.
-        // Each of the three iterations: intercept.
-        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (2 * 5) + 3);
+        // Every generation reseeds the bottom layer and opens a layer. Reseeding calls create, refine and evaluate, and each
+        // other layer calls select, cross, mutate, refine and evaluate. Each of the three iterations: intercept.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (3 + 5) + (3 + 5 + 5) + 3);
     }
 
     [Fact]
