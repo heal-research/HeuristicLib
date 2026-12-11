@@ -249,12 +249,12 @@ public class BuiltInConfigurationChecksTests
         return SearchConfigurationValidation.Validate(configuration, problem, execution);
     }
 
-    // A consumer's schedule that needs the generation count states so, and is checked like the built-in ramp.
+    // A consumer's schedule that needs the offspring generation limit states so, and is checked like the built-in ramp.
     private sealed record HalfwayFactor : ComparisonFactor
     {
         public override bool RequiresGenerationLimit => true;
 
-        public override double GetValue(int generation, int? generationCount) => 2 * generation < generationCount ? 0 : 1;
+        public override double GetValue(int generation, int? maximumOffspringGenerations) => 2 * generation < maximumOffspringGenerations ? 0 : 1;
     }
 
     // A consumer's aggregator that ranks by the problem's order states so, and is checked like the built-in ones.

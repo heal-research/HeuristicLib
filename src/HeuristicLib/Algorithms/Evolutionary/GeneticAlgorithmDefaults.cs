@@ -12,6 +12,8 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// </remarks>
 public static class GeneticAlgorithmDefaults
 {
+    private const int TournamentSize = 2;
+
     public const int PopulationSize = 100;
 
     /// <summary>
@@ -23,8 +25,6 @@ public static class GeneticAlgorithmDefaults
     public const double MutationRate = 0.1;
 
     public const int Elites = 1;
-
-    public const int TournamentSize = 2;
 
     public static IOperator<Selection, TCandidate> Selector<TCandidate>() =>
         new TournamentSelector<TCandidate>(TournamentSize);

@@ -15,16 +15,15 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// </remarks>
 public abstract record ComparisonFactor
 {
-    /// <summary>Whether <see cref="GetValue"/> needs the generation count, so that an algorithm without a generation limit cannot use this factor.</summary>
+    /// <summary>Whether <see cref="GetValue"/> requires an offspring generation limit.</summary>
     public virtual bool RequiresGenerationLimit => false;
 
     /// <summary>Returns the factor for one generation of offspring.</summary>
     /// <param name="generation">The zero-based index of the generation. The initial population is not counted.</param>
-    /// <param name="generationCount">
-    /// The number of generations of offspring the algorithm is limited to, which excludes the initial population, or null
-    /// without a limit.
+    /// <param name="maximumOffspringGenerations">
+    /// The maximum number of offspring generations, excluding the initial population, or <c>null</c> without a limit.
     /// </param>
-    public abstract double GetValue(int generation, int? generationCount);
+    public abstract double GetValue(int generation, int? maximumOffspringGenerations);
 
     public static implicit operator ComparisonFactor(double value) => new FixedComparisonFactor(value);
 }
@@ -33,7 +32,7 @@ public abstract record ComparisonFactor
 /// <param name="Value">The factor of every generation.</param>
 public sealed record FixedComparisonFactor(double Value) : ComparisonFactor
 {
-    public override double GetValue(int generation, int? generationCount) => Value;
+    public override double GetValue(int generation, int? maximumOffspringGenerations) => Value;
 }
 
 /// <summary>Changes the factor in equal steps from the first to the last generation and then keeps the end value.</summary>
@@ -48,12 +47,13 @@ public sealed record LinearComparisonFactor(double Start, double End, int? Gener
     // Equal ends leave nothing to schedule.
     public override bool RequiresGenerationLimit => Generations is null && !Start.Equals(End);
 
-    public override double GetValue(int generation, int? generationCount)
+    public override double GetValue(int generation, int? maximumOffspringGenerations)
     {
         if (Start.Equals(End))
             return End;
 
-        var count = Generations ?? generationCount ?? throw new ArgumentNullException(nameof(generationCount), "A linear comparison factor without its own number of generations needs the algorithm's.");
+        var count = Generations ?? maximumOffspringGenerations ??
+            throw new ArgumentNullException(nameof(maximumOffspringGenerations), "A linear comparison factor without its own number of generations needs the algorithm's.");
         // Comparing before subtracting keeps int.MinValue from wrapping around to a long ramp.
         if (count <= 1 || generation >= count - 1)
             return End;

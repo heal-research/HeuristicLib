@@ -40,7 +40,7 @@ public class OffspringSelectionSpecs
         // Without required successes, every generation fills up at a pressure of one and the run lasts all generations.
         var problem = new TravelingSalesmanProblem();
         var algorithm = OffspringSelectionGeneticAlgorithm.For(problem,
-            populationSize: 10, maximumGenerations: 3, successRatio: 0,
+            populationSize: 10, maximumGenerations: 3, successRatio: 0, maximumSelectionPressure: null,
             comparisonFactor: new StepFactor());
         var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(7), ct: TestContext.Current.CancellationToken).ToList();
 
@@ -75,6 +75,6 @@ public class OffspringSelectionSpecs
 
     private sealed record StepFactor : ComparisonFactor
     {
-        public override double GetValue(int generation, int? generationCount) => generation == 0 ? 0.25 : 0.75;
+        public override double GetValue(int generation, int? maximumOffspringGenerations) => generation == 0 ? 0.25 : 0.75;
     }
 }

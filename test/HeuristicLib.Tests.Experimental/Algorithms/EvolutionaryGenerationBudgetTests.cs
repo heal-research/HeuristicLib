@@ -61,8 +61,8 @@ public class EvolutionaryGenerationBudgetTests
           ct: TestContext.Current.CancellationToken).ToList();
 
         states.Count.ShouldBe(3);
-        states.All(state => state.Population.Single().EvaluatedCandidates.Count == 6).ShouldBeTrue();
-        states.Select(state => state.Ages.Single().Distinct().Single()).ShouldBe([0, 1, 2]);
+        states.All(state => state.Population.EvaluatedCandidates.Count == 6).ShouldBeTrue();
+        states.Select(state => state.Generation).ShouldBe([0, 1, 2]);
     }
 
     [Fact]
@@ -150,12 +150,12 @@ public class EvolutionaryGenerationBudgetTests
     {
         return new AlpsGeneticAlgorithm<RealVector>
         {
-            PopulationSize = 6,
+            LayerSize = 6,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
             Crossover = new SinglePointCrossover(),
             Mutator = new GaussianMutator(0.1, 0.1),
             MutationRate = 0.5,
-            Selector = RandomSelector.For(problem),
+            Selector = new RandomSelector<AgedCandidate<RealVector>>(),
             Elites = 0
         };
     }

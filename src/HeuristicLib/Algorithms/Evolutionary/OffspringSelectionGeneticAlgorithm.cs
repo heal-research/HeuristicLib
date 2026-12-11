@@ -73,15 +73,15 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
 
     /// <summary>
     /// Gets the selection pressure from which a generation accepts every further offspring. The run ends after that
-    /// generation. The expected value is above one.
+    /// generation. Use <see langword="null"/> to disable the pressure limit. The expected numeric value is above one.
     /// </summary>
     /// <remarks>
     /// The selection pressure is the number of offspring compared so far per population member. The limit applies from
     /// the first whole offspring at or above it, and filling the remaining places adds at most one offspring per member.
-    /// A nonpositive value accepts every offspring from the start. No number of offspring reaches positive infinity or
-    /// <c>NaN</c>, so a generation then continues until it has enough successes, even if there are none to find.
+    /// A nonpositive value accepts every offspring from the start. Positive infinity and <c>NaN</c> also leave the limit
+    /// unreachable. With no reachable pressure limit, a generation can continue indefinitely if too few offspring succeed.
     /// </remarks>
-    public double MaximumSelectionPressure { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure;
+    public double? MaximumSelectionPressure { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure;
 
     /// <summary>Gets the number of offspring created and evaluated together. The expected value is positive.</summary>
     /// <remarks>
@@ -140,7 +140,7 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
     public static Parameter<OffspringSelectionGeneticAlgorithm<TCandidate>, ComparisonFactor> ComparisonFactorParameter { get; } =
         new(nameof(ComparisonFactor), static algorithm => algorithm.ComparisonFactor, static (algorithm, value) => algorithm with { ComparisonFactor = value });
 
-    public static Parameter<OffspringSelectionGeneticAlgorithm<TCandidate>, double> MaximumSelectionPressureParameter { get; } =
+    public static Parameter<OffspringSelectionGeneticAlgorithm<TCandidate>, double?> MaximumSelectionPressureParameter { get; } =
         new(nameof(MaximumSelectionPressure), static algorithm => algorithm.MaximumSelectionPressure, static (algorithm, value) => algorithm with { MaximumSelectionPressure = value });
 
     public static Parameter<OffspringSelectionGeneticAlgorithm<TCandidate>, int> OffspringBatchSizeParameter { get; } =
@@ -206,7 +206,7 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
         double mutationRate,
         int requiredSuccesses,
         ComparisonFactor comparisonFactor,
-        double maximumSelectionPressure,
+        double? maximumSelectionPressure,
         int batchSize,
         bool compareBeforeMutation,
         ObjectiveDirection direction)
@@ -323,7 +323,8 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
         private double GetFactor(int generation) => comparisonFactor.GetValue(generation, maximumGenerations - 1);
 
         // Computed like the state's selection pressure, because 1.1 * 100 lies above the 110 attempts that report 1.1.
-        private bool IsLimitReached(long attempts) => attempts / (double)populationSize >= maximumSelectionPressure;
+        private bool IsLimitReached(long attempts) =>
+            maximumSelectionPressure is { } limit && attempts / (double)populationSize >= limit;
 
         private bool IsSuccessful(EvaluatedCandidate<TCandidate> offspring, EvaluatedCandidate<TCandidate> parent1, EvaluatedCandidate<TCandidate> parent2, double factor)
         {
@@ -413,7 +414,7 @@ public static class OffspringSelectionGeneticAlgorithm
         int elites = OffspringSelectionGeneticAlgorithmDefaults.Elites,
         double successRatio = OffspringSelectionGeneticAlgorithmDefaults.SuccessRatio,
         ComparisonFactor? comparisonFactor = null,
-        double maximumSelectionPressure = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure,
+        double? maximumSelectionPressure = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure,
         int offspringBatchSize = OffspringSelectionGeneticAlgorithmDefaults.OffspringBatchSize,
         bool compareBeforeMutation = OffspringSelectionGeneticAlgorithmDefaults.CompareBeforeMutation)
         where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
@@ -477,7 +478,7 @@ public static class OffspringSelectionGeneticAlgorithm
         int elites = OffspringSelectionGeneticAlgorithmDefaults.Elites,
         double successRatio = OffspringSelectionGeneticAlgorithmDefaults.SuccessRatio,
         ComparisonFactor? comparisonFactor = null,
-        double maximumSelectionPressure = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure,
+        double? maximumSelectionPressure = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure,
         int offspringBatchSize = OffspringSelectionGeneticAlgorithmDefaults.OffspringBatchSize,
         bool compareBeforeMutation = OffspringSelectionGeneticAlgorithmDefaults.CompareBeforeMutation)
     {
@@ -532,7 +533,7 @@ public static class OffspringSelectionGeneticAlgorithm
         int elites = OffspringSelectionGeneticAlgorithmDefaults.Elites,
         double successRatio = OffspringSelectionGeneticAlgorithmDefaults.SuccessRatio,
         ComparisonFactor? comparisonFactor = null,
-        double maximumSelectionPressure = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure,
+        double? maximumSelectionPressure = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure,
         int offspringBatchSize = OffspringSelectionGeneticAlgorithmDefaults.OffspringBatchSize,
         bool compareBeforeMutation = OffspringSelectionGeneticAlgorithmDefaults.CompareBeforeMutation)
     {

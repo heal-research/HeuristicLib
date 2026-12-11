@@ -434,7 +434,7 @@ public class OffspringSelectionGeneticAlgorithmTests
         ComparisonFactor fraction = 0.5;
 
         integer.ShouldBe(new FixedComparisonFactor(1));
-        fraction.GetValue(generation: 7, generationCount: null).ShouldBe(0.5);
+        fraction.GetValue(generation: 7, maximumOffspringGenerations: null).ShouldBe(0.5);
     }
 
     // generations: the end value for generations <= 1; otherwise equal steps from the first to the last, then the end value
@@ -448,8 +448,8 @@ public class OffspringSelectionGeneticAlgorithmTests
     [InlineData(3, 3, 0.7)]
     public void ALinearFactorReachesItsEndInTheLastGeneration(int generations, int generation, double expected)
     {
-        new LinearComparisonFactor(0.1, 0.7, generations).GetValue(generation, generationCount: null).ShouldBe(expected);
-        new LinearComparisonFactor(0.1, 0.7).GetValue(generation, generationCount: generations).ShouldBe(expected);
+        new LinearComparisonFactor(0.1, 0.7, generations).GetValue(generation, maximumOffspringGenerations: null).ShouldBe(expected);
+        new LinearComparisonFactor(0.1, 0.7).GetValue(generation, maximumOffspringGenerations: generations).ShouldBe(expected);
     }
 
     [Fact]
@@ -466,8 +466,8 @@ public class OffspringSelectionGeneticAlgorithmTests
         new LinearComparisonFactor(0, 1, Generations: 5).RequiresGenerationLimit.ShouldBeFalse();
         new LinearComparisonFactor(0.5, 0.5).RequiresGenerationLimit.ShouldBeFalse();
         new FixedComparisonFactor(1).RequiresGenerationLimit.ShouldBeFalse();
-        new LinearComparisonFactor(0.5, 0.5).GetValue(generation: 3, generationCount: null).ShouldBe(0.5);
-        Should.Throw<ArgumentNullException>(() => new LinearComparisonFactor(0, 1).GetValue(generation: 0, generationCount: null));
+        new LinearComparisonFactor(0.5, 0.5).GetValue(generation: 3, maximumOffspringGenerations: null).ShouldBe(0.5);
+        Should.Throw<ArgumentNullException>(() => new LinearComparisonFactor(0, 1).GetValue(generation: 0, maximumOffspringGenerations: null));
     }
 
     // Parents 10 and 20: a factor of 1.5 asks for 5, a factor of -0.5 for 25.
@@ -634,11 +634,12 @@ public class OffspringSelectionGeneticAlgorithmTests
         result.SelectionPressureLimitReached.ShouldBeTrue();
     }
 
-    // No number of attempts reaches either limit.
+    // Pressure: null, positive infinity and NaN never trigger the limit.
     [Theory]
+    [InlineData(null)]
     [InlineData(double.PositiveInfinity)]
     [InlineData(double.NaN)]
-    public void AnUnreachableSelectionPressureKeepsCreatingOffspring(double pressure)
+    public void AnUnreachableSelectionPressureKeepsCreatingOffspring(double? pressure)
     {
         var algorithm = Algorithm([10, 20], [.. Enumerable.Repeat(30.0, 998), 1, 2]) with { MaximumSelectionPressure = pressure };
         var result = Run(algorithm)[^1];

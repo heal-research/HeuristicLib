@@ -32,7 +32,7 @@ A batch is always evaluated completely, even if the population fills up partway 
 
 ## When the run ends
 
-The selection pressure of a generation is its number of attempts per population member. A generation that reaches `MaximumSelectionPressure` fills its remaining places with the next offspring, successful or not, and the run ends after it. With a population of 30 and a maximum of 10, every offspring after the 300th is accepted. Filling the population adds at most one offspring per member, so the final pressure can exceed the maximum by a little more than one. `MaximumGenerations` and a `Terminator` end the run as in a genetic algorithm.
+The selection pressure of a generation is its number of attempts per population member. A generation that reaches `MaximumSelectionPressure` fills its remaining places with the next offspring, successful or not, and the run ends after it. With a population of 30 and a maximum of 10, every offspring after the 300th is accepted. Filling the population adds at most one offspring per member, so the final pressure can exceed the maximum by a little more than one. Set `MaximumSelectionPressure` to `null` to disable the pressure cap. With no cap, a generation can continue indefinitely if too few offspring succeed. `MaximumGenerations` and a `Terminator` end the run as in a genetic algorithm.
 
 Each state reports its generation:
 
@@ -56,9 +56,9 @@ A number sets a fixed factor. The original paper raises the factor from 0 to 1 d
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/OffspringSelectionDocumentationSpecs.cs#osga-factors{csharp}
 
-A linear factor changes over all generations of offspring and reaches its end value in the last one, unless you give it its own number of generations. Without either limit, validation reports the configuration before the run starts. A run that starts from an earlier OSGA state continues the schedule at that state's generation.
+A linear factor uses `MaximumGenerations` minus one as its schedule length because the initial population occupies one slot. Set `Generations` on the factor to give it its own schedule length. The ramp reaches its end value in the last scheduled offspring generation if the run gets that far. When the start and end values differ, validation requires either `Generations` or `MaximumGenerations`. A run that starts from an earlier OSGA state continues the schedule at that state's generation.
 
-For another schedule, derive a record from `ComparisonFactor` and implement `GetValue`. Override `RequiresGenerationLimit` if the schedule needs to know how many generations the run has.
+For another schedule, derive a record from `ComparisonFactor` and implement `GetValue`. Override `RequiresGenerationLimit` if the schedule needs the configured limit on offspring generations.
 
 ## Observe and limit the work
 
@@ -77,7 +77,7 @@ Budgets and cancellation take effect between generations. A generation that has 
 The algorithm follows [HeuristicLab's OSGA](https://github.com/heal-research/HeuristicLab/blob/c57538bf4bf4e944e75bcac0468c33ec5a27d4bf/HeuristicLab.Algorithms.OffspringSelectionGeneticAlgorithm/3.3/OffspringSelectionGeneticAlgorithmMainOperator.cs) with these differences:
 
 - The default comparison factor is fixed at 1. HeuristicLab's rises from 0 towards 1 over the run.
-- A `LinearComparisonFactor` reaches its end value in the last generation. HeuristicLab's rising factor stops one step short of it.
+- A `LinearComparisonFactor` reaches its end value at the end of its schedule. HeuristicLab's rising factor stops one step short of it.
 - An offspring with a finite objective value beats an infinitely bad parent. In HeuristicLab, offspring of a parent with a `NaN` or infinite value never succeed.
 - Evaluating elites again and filling the population with parents are not available.
 
