@@ -449,7 +449,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         private IEnumerator<TSearchState> CreateEnumerator(TProblem problem, TSearchState? initialState, CancellationToken ct)
         {
             var executor = ParentRegistry.CreateChildScope().Resolve<TCandidate, TSearchSpace, TProblem, TSearchState>(tracked, problem);
-            return executor.RunStreaming(random.Fork(startedRuns++), initialState, ct).GetEnumerator();
+            return executor.RunStreamingAsync(random.Fork(startedRuns++), initialState, ct).ToBlockingEnumerable(ct).GetEnumerator();
         }
     }
 

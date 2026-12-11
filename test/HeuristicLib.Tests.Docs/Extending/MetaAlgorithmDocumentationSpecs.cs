@@ -75,8 +75,8 @@ public sealed class MetaAlgorithmDocumentationSpecs
 
         var first = scope.Resolve(explore);
         var second = scope.Resolve(exploit);
-        var firstState = await first.RunToCompletionAsync(RandomNumberGenerator.Create(seed: 42), ct: TestContext.Current.CancellationToken);
-        var secondState = await second.RunToCompletionAsync(RandomNumberGenerator.Create(seed: 42), ct: TestContext.Current.CancellationToken);
+        var firstState = await first.RunStreamingAsync(RandomNumberGenerator.Create(seed: 42), ct: TestContext.Current.CancellationToken).LastAsync(TestContext.Current.CancellationToken);
+        var secondState = await second.RunStreamingAsync(RandomNumberGenerator.Create(seed: 42), ct: TestContext.Current.CancellationToken).LastAsync(TestContext.Current.CancellationToken);
 
         // The stages are different configurations, but both hold the creator by reference, so its one executor continues.
         second.ShouldNotBeSameAs(first);

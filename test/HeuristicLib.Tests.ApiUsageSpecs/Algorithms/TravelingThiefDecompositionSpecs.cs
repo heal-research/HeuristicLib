@@ -123,11 +123,10 @@ public sealed class TravelingThiefDecompositionSpecs
                 for (var turn = 0; turn < 3; turn++)
                 {
                     var turnRandom = random.Fork(turn);
-                    packingProblem.Tour = tours.RunToCompletion(turnRandom.Fork(nameof(Tours)), ct: ct).EvaluatedCandidate.Candidate;
-                    tourProblem.Packing = packings.RunToCompletion(turnRandom.Fork(nameof(Packings)), ct: ct).EvaluatedCandidate.Candidate;
+                    packingProblem.Tour = (await tours.RunStreamingAsync(turnRandom.Fork(nameof(Tours)), ct: ct).LastAsync(ct)).EvaluatedCandidate.Candidate;
+                    tourProblem.Packing = (await packings.RunStreamingAsync(turnRandom.Fork(nameof(Packings)), ct: ct).LastAsync(ct)).EvaluatedCandidate.Candidate;
                     yield return new ThiefState(packingProblem.Tour, tourProblem.Packing);
                 }
-                await Task.CompletedTask;
             }
         }
     }

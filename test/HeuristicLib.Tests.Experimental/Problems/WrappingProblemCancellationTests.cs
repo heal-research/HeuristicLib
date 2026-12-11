@@ -61,7 +61,7 @@ public class WrappingProblemCancellationTests
             {
                 var executor = ResolutionScope.Create(ct)
                     .Resolve<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(configuration, inner);
-                return executor.RunToCompletion(random, ct: ct).Population.EvaluatedCandidates[0].ObjectiveVector;
+                return executor.RunStreamingAsync(random, ct: ct).ToBlockingEnumerable(ct).Last().Population.EvaluatedCandidates[0].ObjectiveVector;
             });
 
         _ = problem.Evaluate([new CompositeCandidate<RealVector, IntegerVector>(new RealVector([]), new IntegerVector(2))], RandomNumberGenerator.Create(42), cancellation.Token);

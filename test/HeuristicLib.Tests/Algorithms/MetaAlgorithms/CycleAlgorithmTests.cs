@@ -134,7 +134,7 @@ public class CycleAlgorithmTests
         _ = scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(evaluator, problem);
         var cycleExecutor = scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(cycle, problem);
 
-        var states = cycleExecutor.RunStreaming(RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+        var states = cycleExecutor.RunStreamingAsync(RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToBlockingEnumerable(TestContext.Current.CancellationToken).ToList();
 
         states.Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([1, 2]);
         algorithm.ExecutionCount.ShouldBe(expectedAlgorithmExecutions);
@@ -159,8 +159,8 @@ public class CycleAlgorithmTests
         var concrete = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(cycle, problem);
         concrete.ShouldBeSameAs(general);
 
-        general.RunStreaming(RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).Count().ShouldBe(2);
-        concrete.RunStreaming(RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).Count().ShouldBe(2);
+        general.RunStreamingAsync(RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToBlockingEnumerable(TestContext.Current.CancellationToken).Count().ShouldBe(2);
+        concrete.RunStreamingAsync(RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToBlockingEnumerable(TestContext.Current.CancellationToken).Count().ShouldBe(2);
 
         algorithm.ExecutionCount.ShouldBe(expectedAlgorithmExecutions);
     }

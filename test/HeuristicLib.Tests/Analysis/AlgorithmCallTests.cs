@@ -54,7 +54,7 @@ public sealed class AlgorithmCallTests
 
         var executor = Resolve(ResolutionScope.Create(), ObservingCalls(algorithm, events));
 
-        await Should.ThrowAsync<OperationCanceledException>(() => executor.RunToCompletionAsync(RandomNumberGenerator.Create(1), ct: new CancellationToken(tokenCanceled)));
+        await Should.ThrowAsync<OperationCanceledException>(async () => await executor.RunStreamingAsync(RandomNumberGenerator.Create(1), ct: new CancellationToken(tokenCanceled)).LastAsync(TestContext.Current.CancellationToken));
 
         events.Select(call => call.Event).ShouldBe([AlgorithmCallEvent.Started, expected]);
     }

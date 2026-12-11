@@ -183,28 +183,6 @@ public static class AlgorithmExtensions
         }
     }
 
-    extension<TSearchState>(
-        IAlgorithmExecutor<TSearchState> algorithmExecutor)
-        where TSearchState : class, ISearchState
-    {
-        public async Task<TSearchState> RunToCompletionAsync(IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken ct = default)
-        {
-            var stream = algorithmExecutor.RunStreamingAsync(random, initialState, ct);
-            return await stream.LastAsync(ct);
-        }
-
-        public IEnumerable<TSearchState> RunStreaming(IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken ct = default)
-        {
-            var stream = algorithmExecutor.RunStreamingAsync(random, initialState, ct);
-            return stream.ToBlockingEnumerable(ct);
-        }
-
-        public TSearchState RunToCompletion(IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken ct = default)
-        {
-            return algorithmExecutor.RunToCompletionAsync(random, initialState, ct).GetAwaiter().GetResult();
-        }
-    }
-
     internal static AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchState> CreateRunWithSubstitutions<TCandidate, TSearchSpace, TProblem, TSearchState>(
         IAlgorithm<TCandidate, TSearchState> algorithm, TProblem problem, IRandomNumberGenerator random, IReadOnlyList<ISubstitution>? substitutions, bool validate,
         CancellationToken cancellationToken)
