@@ -10,6 +10,7 @@ public abstract class AlgorithmRun
     private readonly Lock sync = new();
     private readonly ResolutionScope scope;
     private readonly IConfigurationNode configuration;
+    private bool pauseRequested;
 
     public RunLifecycleState LifecycleState { get; private set; } = RunLifecycleState.Ready;
 
@@ -17,6 +18,32 @@ public abstract class AlgorithmRun
     {
         this.scope = scope;
         this.configuration = configuration;
+    }
+
+    /// <summary>Asks the active stream to end after the state of the iteration in progress.</summary>
+    /// <remarks>
+    /// The iteration in progress finishes, and its state is delivered. The stream then ends normally and the run is
+    /// <see cref="RunLifecycleState.Paused"/>, so <c>Complete</c> returns that state, and a new stream resumes the run. The
+    /// request is checked between states, so it cannot end an iteration that never finishes; cancel the run's token for
+    /// that. A canceled token takes precedence over the request. A request while no stream is active has no effect. Can be
+    /// called from any thread.
+    /// </remarks>
+    public void RequestPause()
+    {
+        lock (sync)
+        {
+            if (LifecycleState == RunLifecycleState.Running)
+                pauseRequested = true;
+        }
+    }
+
+    private protected bool PauseRequested
+    {
+        get
+        {
+            lock (sync)
+                return pauseRequested;
+        }
     }
 
     /// <summary>Returns this run's result of the configuration, such as the accumulator of a counter.</summary>
@@ -73,6 +100,7 @@ public abstract class AlgorithmRun
                 return null;
 
             LifecycleState = RunLifecycleState.Running;
+            pauseRequested = false;
             return scope;
         }
     }
@@ -120,16 +148,16 @@ public abstract class AlgorithmRun
     }
 }
 
+
 public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchState> : AlgorithmRun
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : class, IProblem<TCandidate, TSearchSpace>
     where TSearchState : class, ISearchState
 {
-    // The executors keep this source's token for the whole run, while every stream brings a token of its own. The source
-    // holds no timer, so it needs no disposal.
-    private readonly CancellationTokenSource cancellation;
+    private readonly CancellationToken cancellationToken;
     private IAlgorithmExecutor<TSearchState>? executor;
     private IAsyncEnumerator<TSearchState>? execution;
+    private TSearchState? lastState;
 
     public IAlgorithm<TCandidate, TSearchState> Algorithm { get; }
 
@@ -138,23 +166,25 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
     public IRandomNumberGenerator Random { get; }
 
     /// <summary>Creates a ready run without placing substitutions or validating configuration contracts.</summary>
+    /// <param name="algorithm">The algorithm to run.</param>
+    /// <param name="problem">The problem to run it on.</param>
+    /// <param name="random">The run's random source.</param>
+    /// <param name="cancellationToken">
+    /// Aborts the run, also in the middle of an iteration. Operators and problems receive this token. Reading the run
+    /// then throws an <see cref="OperationCanceledException"/> that carries it, and the run cannot continue.
+    /// </param>
     /// <remarks>The executor graph is resolved on first start. Use <c>algorithm.CreateRun(...)</c> for validation and substitution placement.</remarks>
-    public AlgorithmRun(IAlgorithm<TCandidate, TSearchState> algorithm, TProblem problem, IRandomNumberGenerator random)
-        : this(algorithm, problem, random, TimeProvider.System)
+    public AlgorithmRun(IAlgorithm<TCandidate, TSearchState> algorithm, TProblem problem, IRandomNumberGenerator random,
+        CancellationToken cancellationToken = default)
+        : this(algorithm, problem, random, TimeProvider.System, cancellationToken)
     {
     }
 
     internal AlgorithmRun(IAlgorithm<TCandidate, TSearchState> algorithm, TProblem problem, IRandomNumberGenerator random,
-        TimeProvider timeProvider)
-        : this(algorithm, problem, random, timeProvider, new CancellationTokenSource())
+        TimeProvider timeProvider, CancellationToken cancellationToken = default)
+        : base(ResolutionScope.Create(timeProvider, cancellationToken), algorithm)
     {
-    }
-
-    private AlgorithmRun(IAlgorithm<TCandidate, TSearchState> algorithm, TProblem problem, IRandomNumberGenerator random,
-        TimeProvider timeProvider, CancellationTokenSource cancellation)
-        : base(ResolutionScope.Create(timeProvider, cancellation.Token), algorithm)
-    {
-        this.cancellation = cancellation;
+        this.cancellationToken = cancellationToken;
         Algorithm = algorithm;
         Problem = problem;
         Random = random;
@@ -162,43 +192,42 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
 
     /// <summary>Starts or resumes the retained execution with a single-consumer stream.</summary>
     /// <param name="initialState">An optional starting state, permitted only before execution first starts.</param>
-    /// <param name="cancellationToken">
-    /// Cancels the run, also in the middle of an iteration. The stream throws an <see cref="OperationCanceledException"/>
-    /// that carries this token, and the run cannot continue. Canceling the token after this stream has ended has no effect.
-    /// </param>
     /// <remarks>
-    /// The first call builds the executors, so setup errors are thrown here. The stream reserves the run when it is first
-    /// read, and a stream that is never read leaves the run as it was. Ending enumeration early pauses the run unless the
-    /// token is canceled, and a new stream resumes it. Completion, cancellation and failure are terminal; results remain
-    /// readable. A completed run returns an empty stream.
+    /// The first call builds the executors, so setup errors and a cancellation of the run's token are thrown here. The
+    /// stream reserves the run when it is first read, and a stream that is never read leaves the run as it was. After
+    /// <see cref="AlgorithmRun.RequestPause"/>, the stream ends normally once the iteration in progress has delivered its
+    /// state. Ending enumeration early pauses the run too, and a token passed to <c>WithCancellation</c> ends it with an
+    /// <see cref="OperationCanceledException"/> before the next iteration starts. Before each iteration, a canceled run
+    /// token takes precedence over that token, and both over a pause request. A new stream resumes a paused run.
+    /// Completion, cancellation of the run's token and failure are terminal; results remain readable. A completed run
+    /// returns an empty stream.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// A stream is active, the run is canceled or failed, or a resumed run receives an initial state. Reading the stream
     /// throws it too when another stream has reserved the run in the meantime.
     /// </exception>
-    public ExecutionStream<TSearchState> Stream(TSearchState? initialState = null, CancellationToken cancellationToken = default) =>
-        CreateStream(initialState, cancellationToken, unstarted: false);
+    public ExecutionStream<TSearchState> Stream(TSearchState? initialState = null) => CreateStream(initialState, unstarted: false);
 
     // An experiment's trial must not have been started directly. Reading this stream throws then instead of resuming it.
-    internal ExecutionStream<TSearchState> StreamTrial(TSearchState? initialState, CancellationToken cancellationToken) =>
-        CreateStream(initialState, cancellationToken, unstarted: true);
+    internal ExecutionStream<TSearchState> StreamTrial(TSearchState? initialState) => CreateStream(initialState, unstarted: true);
 
-    private ExecutionStream<TSearchState> CreateStream(TSearchState? initialState, CancellationToken cancellationToken, bool unstarted)
+    private ExecutionStream<TSearchState> CreateStream(TSearchState? initialState, bool unstarted)
     {
         if (!CanStart())
             return unstarted ? throw Finished() : new(AsyncEnumerable.Empty<TSearchState>());
         if (initialState is not null && execution is not null)
             throw new InvalidOperationException("An initial state can only be supplied when a run starts.");
         if (executor is null)
-            Prepare(cancellationToken);
+            Prepare();
 
-        return new(Track(initialState, unstarted, cancellationToken), cancellationToken);
+        // The run's own token reaches the operators. A consumer's token arrives through GetAsyncEnumerator.
+        return new(Track(initialState, unstarted, CancellationToken.None));
     }
 
     private static InvalidOperationException Finished() => new("This run has already completed.");
 
     // Builds the executors once. The run is reserved meanwhile, so that no other stream builds them too.
-    private void Prepare(CancellationToken cancellationToken)
+    private void Prepare()
     {
         var scope = BeginExecutionSegment();
         if (scope is null)
@@ -213,40 +242,38 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
             return;
         }
 
-        CancellationTokenRegistration link = default;
         try
         {
-            link = CancelWith(cancellationToken);
             executor = scope.Resolve<TCandidate, TSearchSpace, TProblem, TSearchState>(Algorithm, Problem);
-            // Unlinked before the check, so that a cancellation the link passed on is thrown here. The executors keep the
-            // run's token, which stays canceled.
-            link.Unregister();
             cancellationToken.ThrowIfCancellationRequested();
         }
         catch (Exception exception)
         {
-            var callerCanceled = cancellationToken.IsCancellationRequested;
-            ExecutionEnded(exception, callerCanceled);
-            if (callerCanceled)
-                CallerCancellation.ThrowWithCallerToken(exception, cancellationToken);
+            if (ExecutionEnded(exception))
+                ThrowWithRunToken(exception);
             throw;
-        }
-        finally
-        {
-            link.Unregister();
         }
 
         ExecutionPrepared();
     }
 
-    /// <summary>Consumes a new execution stream to its last state, resuming a paused run if necessary.</summary>
-    /// <remarks>The token cancels the run as for <see cref="Stream"/>, and no state is returned then. An execution yielding no state has no last state.</remarks>
-    public async Task<TSearchState> CompleteAsync(TSearchState? initialState = null, CancellationToken cancellationToken = default) =>
-        await Stream(initialState, cancellationToken).LastAsync(cancellationToken);
+    /// <summary>Consumes a new execution stream and returns the run's last state, resuming a paused run if necessary.</summary>
+    /// <remarks>
+    /// After <see cref="AlgorithmRun.RequestPause"/>, returns the state of the iteration that was in progress, and the run is
+    /// <see cref="RunLifecycleState.Paused"/>; <see cref="AlgorithmRun.LifecycleState"/> tells it from a final state. When
+    /// no state is left to compute, such as on a completed run or after a pause during the last iteration, returns the last
+    /// state the run yielded before. Canceling the run's token throws an <see cref="OperationCanceledException"/>, and no
+    /// state is returned. A run that never yields a state has no last state.
+    /// </remarks>
+    public async Task<TSearchState> CompleteAsync(TSearchState? initialState = null)
+    {
+        var state = await Stream(initialState).LastOrDefaultAsync(CancellationToken.None);
+        return state ?? lastState ?? throw new InvalidOperationException("The algorithm did not yield a search state.");
+    }
 
     /// <summary>Blocks while <see cref="CompleteAsync"/> consumes execution to its last state.</summary>
-    public TSearchState Complete(TSearchState? initialState = null, CancellationToken cancellationToken = default) =>
-        CompleteAsync(initialState, cancellationToken).GetAwaiter().GetResult();
+    public TSearchState Complete(TSearchState? initialState = null) =>
+        CompleteAsync(initialState).GetAwaiter().GetResult();
 
     private async ValueTask DisposeIteratorAsync()
     {
@@ -256,31 +283,30 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
             await currentExecution.DisposeAsync();
     }
 
-    // Cancels the run's token with the caller's one until unregistered, so that a token outliving its stream has no effect.
-    // Disposing the registration instead would wait for a running callback, which may itself wait for this run's cleanup.
-    private CancellationTokenRegistration CancelWith(CancellationToken cancellationToken) =>
-        cancellationToken.UnsafeRegister(static source => ((CancellationTokenSource)source!).Cancel(), cancellation);
-
-    // An operator can throw a cancellation of its own, such as a request timeout. That is a failure like any other. The
-    // caller's token counts too, because an operator that holds it can throw before the run's token is canceled.
-    private void ExecutionEnded(Exception exception, bool callerCanceled)
+    // Ends the run after an exception and returns whether it was canceled. An operator can throw a cancellation of its
+    // own, such as a request timeout. That is a failure like any other.
+    private bool ExecutionEnded(Exception exception)
     {
-        if (exception is OperationCanceledException && (callerCanceled || cancellation.IsCancellationRequested))
+        if (exception is OperationCanceledException && cancellationToken.IsCancellationRequested)
         {
             ExecutionCanceled();
-            // A link may be gone before it passed the cancellation on. Awaiting it could block on a callback that waits for this run.
-            _ = cancellation.CancelAsync();
+            return true;
         }
-        else
-        {
-            ExecutionFailed();
-        }
+
+        ExecutionFailed();
+        return false;
+    }
+
+    // An operator can observe the run's token through a token linked to it. The caller sees the run's own token.
+    private void ThrowWithRunToken(Exception exception)
+    {
+        if (exception is OperationCanceledException canceled && canceled.CancellationToken != cancellationToken)
+            throw new OperationCanceledException(canceled.Message, canceled, cancellationToken);
     }
 
     private async IAsyncEnumerable<TSearchState> Track(
         TSearchState? initialState,
         bool unstarted,
-        CancellationToken streamCancellation,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken enumerationCancellation = default)
     {
         // Reserved only now, so that a stream that is never read leaves the run as it was.
@@ -301,24 +327,23 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
         }
 
         var results = scope.Results;
-        CancellationTokenRegistration streamLink = default;
-        CancellationTokenRegistration enumerationLink = default;
+        var delivered = false;
         try
         {
-            streamLink = CancelWith(streamCancellation);
-            enumerationLink = CancelWith(enumerationCancellation);
-            IAsyncEnumerator<TSearchState>? iterator = null;
-
             while (true)
             {
+                // The strongest request decides, so that the end of the stream matches the run's state. Only the run's
+                // token reaches the operators, so the enumeration's token ends the stream between states.
+                cancellationToken.ThrowIfCancellationRequested();
+                enumerationCancellation.ThrowIfCancellationRequested();
+                // Checked after a state, so that every stream delivers at least one.
+                if (delivered && PauseRequested)
+                    yield break;
+
                 TSearchState state;
                 try
                 {
-                    // The caller's tokens first: a link may not have passed their cancellation on yet.
-                    streamCancellation.ThrowIfCancellationRequested();
-                    enumerationCancellation.ThrowIfCancellationRequested();
-                    cancellation.Token.ThrowIfCancellationRequested();
-                    iterator ??= execution ??= executor!.RunStreamingAsync(Random, initialState, cancellation.Token).GetAsyncEnumerator(cancellation.Token);
+                    var iterator = execution ??= executor!.RunStreamingAsync(Random, initialState, cancellationToken).GetAsyncEnumerator(cancellationToken);
 
                     bool hasNext;
                     results.EnterCall();
@@ -332,48 +357,36 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
                     }
 
                     if (!hasNext)
+                    {
+                        await DisposeIteratorAsync();
                         break;
+                    }
                     state = iterator.Current;
                 }
                 catch (Exception exception)
                 {
                     // Classified once: a cancellation during the cleanup does not turn a failure into one.
-                    var callerCanceled = CallerCanceled();
-                    ExecutionEnded(exception, callerCanceled);
+                    var canceled = ExecutionEnded(exception);
                     await DisposeIteratorAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-                    if (callerCanceled)
-                        CallerCancellation.ThrowWithCallerToken(exception, streamCancellation, enumerationCancellation);
+                    if (canceled)
+                        ThrowWithRunToken(exception);
                     throw;
                 }
 
+                lastState = state;
+                delivered = true;
                 yield return state;
             }
 
-            try
-            {
-                await DisposeIteratorAsync();
-            }
-            catch (Exception exception)
-            {
-                var callerCanceled = CallerCanceled();
-                ExecutionEnded(exception, callerCanceled);
-                if (callerCanceled)
-                    CallerCancellation.ThrowWithCallerToken(exception, streamCancellation, enumerationCancellation);
-                throw;
-            }
             ExecutionCompleted();
         }
         finally
         {
-            streamLink.Unregister();
-            enumerationLink.Unregister();
-
-            // A consumer that sees the canceled token may leave the loop itself. That cancels the run too.
-            if (CallerCanceled())
+            // Also reached when the run's token is seen between states, or when a consumer that sees it leaves the loop
+            // itself. The run cannot continue then.
+            if (cancellationToken.IsCancellationRequested)
             {
                 ExecutionCanceled();
-                // The links may be gone before they passed the cancellation on. Awaiting it could block the cleanup.
-                _ = cancellation.CancelAsync();
                 await DisposeIteratorAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
             else
@@ -381,7 +394,5 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
                 ExecutionPaused();
             }
         }
-
-        bool CallerCanceled() => streamCancellation.IsCancellationRequested || enumerationCancellation.IsCancellationRequested;
     }
 }

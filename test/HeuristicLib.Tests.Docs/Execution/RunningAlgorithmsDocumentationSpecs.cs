@@ -1,6 +1,7 @@
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Refiners;
@@ -40,30 +41,38 @@ public class RunningAlgorithmsDocumentationSpecs
     }
 
     [Fact]
-    public async Task APausedRunResumes()
+    public async Task APausedRunReturnsTheStateInProgressAndResumes()
     {
         var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));
-        var algorithm = CreateAlgorithm();
-        var states = 0;
-        bool PauseRequested() => ++states == 2;
+        var pauseButton = new PauseButton();
+        var shown = new List<PopulationState<RealVector>>();
+        void Show(PopulationState<RealVector> state) => shown.Add(state);
+        IAlgorithm<RealVector, PopulationState<RealVector>> plain = CreateAlgorithm();
+        var generations = 0;
+        // The button is clicked while the second generation is produced.
+        var algorithm = plain.Substitute(plain.Iterations.Observing(_ =>
+        {
+            if (++generations == 2)
+                pauseButton.Click();
+        }));
 
         #region pause-run
         var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1));
-        await foreach (var state in run.Stream())
-        {
-            if (PauseRequested())
-            {
-                break;
-            }
-        }
+        pauseButton.Clicked += run.RequestPause;
 
-        var finalState = await run.CompleteAsync();
+        var state = await run.CompleteAsync();
+        if (run.LifecycleState == RunLifecycleState.Paused)
+        {
+            Show(state); // The state of the iteration that was in progress.
+            state = await run.CompleteAsync(); // Continues where the run paused.
+        }
         #endregion pause-run
 
-        // Pausing does not change the result.
-        var withoutPause = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 1), ct: TestContext.Current.CancellationToken);
-        Best(finalState).ShouldBe(Best(withoutPause));
-        states.ShouldBe(2);
+        // Pausing loses no state and does not change the result.
+        var withoutPause = await plain.RunStreaming(problem, RandomNumberGenerator.Create(seed: 1), ct: TestContext.Current.CancellationToken).ToListAsync(TestContext.Current.CancellationToken);
+        shown.Select(Best).ShouldBe([Best(withoutPause[1])]);
+        Best(state).ShouldBe(Best(withoutPause[^1]));
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
     }
 
     [Fact]
@@ -76,11 +85,11 @@ public class RunningAlgorithmsDocumentationSpecs
         void ShowProgress(PopulationState<RealVector> state) => cancellation.Cancel();
 
         #region cancel-run
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1));
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: cancellationToken);
         PopulationState<RealVector>? lastState = null;
         try
         {
-            await foreach (var state in run.Stream(cancellationToken: cancellationToken))
+            await foreach (var state in run.Stream())
             {
                 lastState = state;
                 ShowProgress(state);
@@ -117,6 +126,13 @@ public class RunningAlgorithmsDocumentationSpecs
         refiner.Refine([new RealVector(4, 8)], RandomNumberGenerator.Create(seed: 1)).ShouldBe([new RealVector(1, 2)]);
         cancellation.Cancel();
         Should.Throw<OperationCanceledException>(() => refiner.Refine([new RealVector(4, 8)], RandomNumberGenerator.Create(seed: 1)));
+    }
+
+    private sealed class PauseButton
+    {
+        public event Action? Clicked;
+
+        public void Click() => Clicked?.Invoke();
     }
 
     private static double Best(PopulationState<RealVector> state) => state.Population.EvaluatedCandidates.Min(candidate => candidate.ObjectiveVector[0]);

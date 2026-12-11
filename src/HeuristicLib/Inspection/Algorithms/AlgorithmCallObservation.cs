@@ -26,8 +26,8 @@ public enum AlgorithmCallEvent
 /// <summary>The start or the end of one call of an algorithm's executor, such as one turn of a cycle.</summary>
 /// <remarks>
 /// Every call that starts reports <see cref="AlgorithmCallEvent.Started"/> when its caller asks for its first state, and
-/// one end event, also when it yields no state. A run paused by disposing its stream reports no end, because the run
-/// keeps the call to resume it. <see cref="Iterations"/> counts the states the call has yielded so far and
+/// one end event, also when it yields no state. A paused run reports no end, because the run keeps the call to resume
+/// it. <see cref="Iterations"/> counts the states the call has yielded so far and
 /// <see cref="State"/> is the last of them, or null while it has yielded none. The search space and problem are read at
 /// the candidate's interfaces, so an observation fits every run of the algorithm.
 /// </remarks>

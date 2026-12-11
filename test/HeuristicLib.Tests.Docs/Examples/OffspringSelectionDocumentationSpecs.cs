@@ -25,8 +25,8 @@ public sealed class OffspringSelectionDocumentationSpecs
             maximumSelectionPressure: 10, offspringBatchSize: 10);
 
         var pressure = algorithm.Iterations.Trace(observation => observation.State.SelectionPressure);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [pressure]);
-        var final = await run.CompleteAsync(cancellationToken: cancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [pressure], cancellationToken: cancellationToken);
+        var final = await run.CompleteAsync();
         #endregion osga-ordinary
 
         final.Population.EvaluatedCandidates.Count.ShouldBe(30);
@@ -52,8 +52,8 @@ public sealed class OffspringSelectionDocumentationSpecs
         var mutations = invocations.Trace(observation => observation.Offspring.Count);
         var budgeted = algorithm.LimitedToCandidates(algorithm.Evaluator, 100);
         var run = budgeted.CreateRun(problem, RandomNumberGenerator.Create(seed: 42),
-            [mutations, invocations.Counting(calls), invocations.Timing(duration)]);
-        var final = await run.CompleteAsync(cancellationToken: cancellationToken);
+            [mutations, invocations.Counting(calls), invocations.Timing(duration)], cancellationToken: cancellationToken);
+        var final = await run.CompleteAsync();
         var mutationCalls = run.Result(calls).CurrentCount;
         var mutationTime = run.Result(duration).CurrentDuration;
         Console.WriteLine($"Mutation: {mutationCalls} calls in {mutationTime.TotalMilliseconds:F2} ms");

@@ -49,8 +49,8 @@ public class GenealogyGraphTests
 
         var analysis = ga.Iterations.TracePopulationCandidates();
 
-        var run = ga.CreateRun(problem, RandomNumberGenerator.Create(AlgorithmRandomSeed), [analysis]);
-        var res = run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = ga.CreateRun(problem, RandomNumberGenerator.Create(AlgorithmRandomSeed), [analysis], cancellationToken: TestContext.Current.CancellationToken);
+        var res = run.Complete();
         var ares = run.Result(analysis).Snapshot();
 
         ares.Count.ShouldBe(6);
@@ -88,8 +88,8 @@ public class GenealogyGraphTests
         var genealogyAnalysis =
             Analyzer.Genealogy(algorithm.Crossover, algorithm.Mutator, algorithm);
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(AlgorithmRandomSeed), [evalQualities, qualities, genealogyAnalysis]);
-        var res = run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(AlgorithmRandomSeed), [evalQualities, qualities, genealogyAnalysis], cancellationToken: TestContext.Current.CancellationToken);
+        var res = run.Complete();
 
         var qres = run.Result(qualities).Snapshot();
         var eres = run.Result(evalQualities).ToArray();
@@ -118,8 +118,8 @@ public class GenealogyGraphTests
         var genealogy =
             new GenealogyAnalyzer<SymbolicExpressionTree, SingleSolutionState<SymbolicExpressionTree>>(
                 mutators: [algorithm.Mutator], algorithms: [algorithm]);
-        var run = algorithm.TerminatedAfterIterations(8).CreateRun(problem, RandomNumberGenerator.Create(AlgorithmRandomSeed), [genealogy]);
-        var res = run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.TerminatedAfterIterations(8).CreateRun(problem, RandomNumberGenerator.Create(AlgorithmRandomSeed), [genealogy], cancellationToken: TestContext.Current.CancellationToken);
+        var res = run.Complete();
         var gres = run.Result(genealogy);
         res.Population.EvaluatedCandidates.ShouldHaveSingleItem();
         problem.SearchSpace.Contains(res.Population.EvaluatedCandidates.Single().Candidate).ShouldBeTrue();
@@ -153,8 +153,8 @@ public class GenealogyGraphTests
         var genealogy = Analyzer.Genealogy(algorithm.Crossover, algorithm.Mutator, algorithm);
         var qualities = algorithm.Iterations.TracePopulationCandidates();
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(AlgorithmRandomSeed), [genealogy, qualities]);
-        var res = run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(AlgorithmRandomSeed), [genealogy, qualities], cancellationToken: TestContext.Current.CancellationToken);
+        var res = run.Complete();
         var gres = run.Result(genealogy);
         var qres = run.Result(qualities).Snapshot();
 

@@ -448,8 +448,8 @@ public class PractitionerUsageSpecs
         var observedAlgorithm = baseAlgorithm with { Mutator = baseAlgorithm.Mutator.Counted(counter) };
         var algorithm = observedAlgorithm.TerminatedBy(AfterOperatorCountTerminator.For(problem, counter, maximumCount: 2));
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(987), [baseAlgorithm.Crossover.Invocations.Counting(counter)]);
-        var states = run.Stream(cancellationToken: TestContext.Current.CancellationToken)
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(987), [baseAlgorithm.Crossover.Invocations.Counting(counter)], cancellationToken: TestContext.Current.CancellationToken);
+        var states = run.Stream()
               .ToList();
 
         states.Count.ShouldBe(2);

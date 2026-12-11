@@ -25,6 +25,11 @@ public static class AlgorithmExtensions
         /// <see langword="false"/> to skip the check when deliberately running a configuration whose declared
         /// contracts do not hold.
         /// </param>
+        /// <param name="cancellationToken">
+        /// Aborts the run, also in the middle of an iteration. Operators and problems receive this token, and reading the run
+        /// then throws an <see cref="OperationCanceledException"/> that carries it. Pause a run with
+        /// <see cref="AlgorithmRun.RequestPause"/> instead.
+        /// </param>
         /// <returns>A run in <see cref="RunLifecycleState.Ready"/>; execution starts when a stream is first read.</returns>
         /// <remarks>
         /// The run uses the resulting configuration graph. Its nodes follow the ordinary configuration persistence rules.
@@ -35,10 +40,11 @@ public static class AlgorithmExtensions
         /// A substitution cannot be applied, validation fails, or a supplied result-producing definition is provably absent.
         /// </exception>
         public AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchState> CreateRun<TProblem, TSearchSpace>(
-            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, IReadOnlyList<ISubstitution>? substitutions = null, bool validate = true)
+            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, IReadOnlyList<ISubstitution>? substitutions = null, bool validate = true,
+            CancellationToken cancellationToken = default)
             where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
             where TSearchSpace : class, ISearchSpace<TCandidate> =>
-            CreateRunWithSubstitutions<TCandidate, TSearchSpace, TProblem, TSearchState>(algorithm, (TProblem)problem, random, substitutions, validate);
+            CreateRunWithSubstitutions<TCandidate, TSearchSpace, TProblem, TSearchState>(algorithm, (TProblem)problem, random, substitutions, validate, cancellationToken);
 
         /// <summary>Creates a fresh run and starts a single-consumer stream; stopping consumption pauses that run.</summary>
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
@@ -52,8 +58,8 @@ public static class AlgorithmExtensions
             where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
             where TSearchSpace : class, ISearchSpace<TCandidate>
         {
-            var run = algorithm.CreateRun(problem, random, validate: validate);
-            return run.Stream(initialState, ct);
+            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: ct);
+            return run.Stream(initialState);
         }
 
         /// <summary>Creates a fresh run and asynchronously consumes it to its last yielded state.</summary>
@@ -68,8 +74,8 @@ public static class AlgorithmExtensions
             where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
             where TSearchSpace : class, ISearchSpace<TCandidate>
         {
-            var run = algorithm.CreateRun(problem, random, validate: validate);
-            return await run.CompleteAsync(initialState, ct);
+            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: ct);
+            return await run.CompleteAsync(initialState);
         }
 
         /// <summary>Creates a fresh run and blocks until execution ends, returning its last yielded state.</summary>
@@ -84,8 +90,8 @@ public static class AlgorithmExtensions
             where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
             where TSearchSpace : class, ISearchSpace<TCandidate>
         {
-            var run = algorithm.CreateRun(problem, random, validate: validate);
-            return run.Complete(initialState, ct);
+            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: ct);
+            return run.Complete(initialState);
         }
     }
 
@@ -111,6 +117,11 @@ public static class AlgorithmExtensions
         /// <see langword="false"/> to skip the check when deliberately running a configuration whose declared
         /// contracts do not hold.
         /// </param>
+        /// <param name="cancellationToken">
+        /// Aborts the run, also in the middle of an iteration. Operators and problems receive this token, and reading the run
+        /// then throws an <see cref="OperationCanceledException"/> that carries it. Pause a run with
+        /// <see cref="AlgorithmRun.RequestPause"/> instead.
+        /// </param>
         /// <returns>A run in <see cref="RunLifecycleState.Ready"/>; execution starts when a stream is first read.</returns>
         /// <remarks>
         /// The run uses the resulting configuration graph. Its nodes follow the ordinary configuration persistence rules.
@@ -121,9 +132,10 @@ public static class AlgorithmExtensions
         /// A substitution cannot be applied, validation fails, or a supplied result-producing definition is provably absent.
         /// </exception>
         public AlgorithmRun<TCandidate, TSearchSpace, IProblem<TCandidate, TSearchSpace>, TSearchState> CreateRun<TSearchSpace>(
-            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, IReadOnlyList<ISubstitution>? substitutions = null, bool validate = true)
+            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, IReadOnlyList<ISubstitution>? substitutions = null, bool validate = true,
+            CancellationToken cancellationToken = default)
             where TSearchSpace : class, ISearchSpace<TCandidate> =>
-            CreateRunWithSubstitutions<TCandidate, TSearchSpace, IProblem<TCandidate, TSearchSpace>, TSearchState>(algorithm, problem, random, substitutions, validate);
+            CreateRunWithSubstitutions<TCandidate, TSearchSpace, IProblem<TCandidate, TSearchSpace>, TSearchState>(algorithm, problem, random, substitutions, validate, cancellationToken);
 
         /// <summary>Creates a fresh run and starts a single-consumer stream; stopping consumption pauses that run.</summary>
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
@@ -136,8 +148,8 @@ public static class AlgorithmExtensions
             IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken ct = default, bool validate = true)
             where TSearchSpace : class, ISearchSpace<TCandidate>
         {
-            var run = algorithm.CreateRun(problem, random, validate: validate);
-            return run.Stream(initialState, ct);
+            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: ct);
+            return run.Stream(initialState);
         }
 
         /// <summary>Creates a fresh run and asynchronously consumes it to its last yielded state.</summary>
@@ -151,8 +163,8 @@ public static class AlgorithmExtensions
             IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken ct = default, bool validate = true)
             where TSearchSpace : class, ISearchSpace<TCandidate>
         {
-            var run = algorithm.CreateRun(problem, random, validate: validate);
-            return await run.CompleteAsync(initialState, ct);
+            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: ct);
+            return await run.CompleteAsync(initialState);
         }
 
         /// <summary>Creates a fresh run and blocks until execution ends, returning its last yielded state.</summary>
@@ -166,8 +178,8 @@ public static class AlgorithmExtensions
             IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken ct = default, bool validate = true)
             where TSearchSpace : class, ISearchSpace<TCandidate>
         {
-            var run = algorithm.CreateRun(problem, random, validate: validate);
-            return run.Complete(initialState, ct);
+            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: ct);
+            return run.Complete(initialState);
         }
     }
 
@@ -194,7 +206,8 @@ public static class AlgorithmExtensions
     }
 
     internal static AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchState> CreateRunWithSubstitutions<TCandidate, TSearchSpace, TProblem, TSearchState>(
-        IAlgorithm<TCandidate, TSearchState> algorithm, TProblem problem, IRandomNumberGenerator random, IReadOnlyList<ISubstitution>? substitutions, bool validate)
+        IAlgorithm<TCandidate, TSearchState> algorithm, TProblem problem, IRandomNumberGenerator random, IReadOnlyList<ISubstitution>? substitutions, bool validate,
+        CancellationToken cancellationToken)
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : class, IProblem<TCandidate, TSearchSpace>
         where TSearchState : class, ISearchState
@@ -202,7 +215,7 @@ public static class AlgorithmExtensions
         var algorithmWithSubstitutions = ApplySubstitutions(algorithm, substitutions);
         if (validate)
             ValidateConfiguration<TCandidate, TSearchSpace, TProblem, TSearchState>(algorithmWithSubstitutions, problem);
-        return CreateRunAndCheckRequiredNodes<TCandidate, TSearchSpace, TProblem, TSearchState>(algorithmWithSubstitutions, problem, random, substitutions);
+        return CreateRunAndCheckRequiredNodes<TCandidate, TSearchSpace, TProblem, TSearchState>(algorithmWithSubstitutions, problem, random, substitutions, cancellationToken);
     }
 
     internal static IAlgorithm<TCandidate, TSearchState> ApplySubstitutions<TCandidate, TSearchState>(
@@ -224,12 +237,13 @@ public static class AlgorithmExtensions
     }
 
     internal static AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchState> CreateRunAndCheckRequiredNodes<TCandidate, TSearchSpace, TProblem, TSearchState>(
-        IAlgorithm<TCandidate, TSearchState> algorithm, TProblem problem, IRandomNumberGenerator random, IReadOnlyList<ISubstitution>? substitutions)
+        IAlgorithm<TCandidate, TSearchState> algorithm, TProblem problem, IRandomNumberGenerator random, IReadOnlyList<ISubstitution>? substitutions,
+        CancellationToken cancellationToken)
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : class, IProblem<TCandidate, TSearchSpace>
         where TSearchState : class, ISearchState
     {
-        var run = new AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchState>(algorithm, problem, random);
+        var run = new AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchState>(algorithm, problem, random, cancellationToken);
         foreach (var substitution in substitutions ?? [])
             if (substitution is IConfigurationNode node)
                 run.RequireHeld(node);

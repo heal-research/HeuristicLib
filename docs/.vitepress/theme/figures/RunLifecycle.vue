@@ -14,7 +14,7 @@ const arrow = `url(#${id}-arrow)`;
             class="hl-dg"
             viewBox="-24 -8 712 256"
             role="img"
-            aria-label="AlgorithmRun states. Ready moves to Running when a stream is first read. Running moves to Paused when the consumer leaves the stream, and reading a new stream resumes it. Running ends in Completed when the algorithm stops, in Failed on an exception, and in Canceled when the token is canceled."
+            aria-label="AlgorithmRun states. Ready moves to Running when a stream is first read. Running moves to Paused when a pause is requested or the consumer leaves the stream, and reading a new stream resumes it. Running ends in Completed when the algorithm stops, in Failed on an exception, and in Canceled when the run's token is canceled."
         >
             <ArrowMarkers :id="id" />
             <g class="shadow">
@@ -38,8 +38,8 @@ const arrow = `url(#${id}-arrow)`;
             <text class="el" x="170" y="106" text-anchor="middle">first read</text>
             <path class="edge" d="M262 136 L 262 187" :marker-end="arrow" />
             <path class="edge" d="M300 188 L 300 137" :marker-end="arrow" />
-            <text class="el" x="254" y="166" text-anchor="end">consumer leaves</text>
-            <text class="el" x="254" y="180" text-anchor="end">the stream</text>
+            <text class="el" x="254" y="166" text-anchor="end">pause requested or</text>
+            <text class="el" x="254" y="180" text-anchor="end">consumer leaves</text>
             <text class="el" x="308" y="166">reading a new</text>
             <text class="el" x="308" y="180">stream resumes</text>
 
@@ -48,7 +48,7 @@ const arrow = `url(#${id}-arrow)`;
             <path class="edge" d="M344 123 C 420 123, 430 195.5, 505 195.5" :marker-end="arrow" />
             <text class="el" x="456" y="50" text-anchor="middle">algorithm stops</text>
             <text class="el" x="452" y="108" text-anchor="middle">exception</text>
-            <text class="el" x="456" y="184" text-anchor="middle">token canceled</text>
+            <text class="el" x="444" y="184" text-anchor="middle">run's token canceled</text>
             <text class="s" x="583.5" y="236" text-anchor="middle">terminal: cannot resume</text>
         </svg>
         <template #caption><slot /></template>

@@ -31,8 +31,8 @@ public class AdaptationDocumentationSpecs
         };
         #endregion adaptation-wiring
 
-        var run = (strategy with { MaximumGenerations = 3 }).CreateRun(problem, RandomNumberGenerator.Create(42));
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = (strategy with { MaximumGenerations = 3 }).CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         Assert.Equal(0.1, gaussian.MutationStrength);
         Assert.True(run.Result(duration).CurrentDuration >= TimeSpan.Zero);

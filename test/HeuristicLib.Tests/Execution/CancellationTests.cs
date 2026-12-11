@@ -16,13 +16,13 @@ namespace HEAL.HeuristicLib.Tests.ExecutionInfrastructure;
 public class CancellationTests
 {
     [Fact]
-    public async Task CancelingTheToken_EndsARunningEvaluation()
+    public async Task CancelingTheRunsToken_EndsARunningEvaluation()
     {
         var problem = new WaitingProblem { WaitFromEvaluation = 1 };
-        var run = CreateAlgorithm().CreateRun(problem, RandomNumberGenerator.Create(42));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var run = CreateAlgorithm().CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
 
-        var completion = RunOnItsOwnThread(() => run.Complete(cancellationToken: cancellation.Token));
+        var completion = RunOnItsOwnThread(() => run.Complete());
         await problem.Waiting.WaitAsync(TestContext.Current.CancellationToken);
         await cancellation.CancelAsync();
 
@@ -32,42 +32,40 @@ public class CancellationTests
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
     }
 
-    // Executors keep the run's token, so it has to follow the token of whichever stream is active.
+    // A paused run keeps its token, so canceling it ends the run as soon as it resumes.
     [Fact]
-    public async Task AResumedRun_FollowsTheTokenOfItsNewStream()
+    public async Task CancelingThePausedRunsToken_EndsTheRunWhenItResumes()
     {
-        var problem = new WaitingProblem { WaitFromEvaluation = 3 };
-        var run = CreateAlgorithm().CreateRun(problem, RandomNumberGenerator.Create(42));
-        using var first = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        using var second = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        await using (var states = run.Stream(cancellationToken: first.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken))
+        var problem = new WaitingProblem { WaitFromEvaluation = int.MaxValue };
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var run = CreateAlgorithm().CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
+        await using (var states = run.Stream().GetAsyncEnumerator(TestContext.Current.CancellationToken))
             (await states.MoveNextAsync()).ShouldBeTrue();
-        await first.CancelAsync();
+        var evaluations = problem.Evaluations;
         run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
 
-        var completion = RunOnItsOwnThread(() => run.Complete(cancellationToken: second.Token));
-        await problem.Waiting.WaitAsync(TestContext.Current.CancellationToken);
-        await second.CancelAsync();
+        await cancellation.CancelAsync();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => completion);
-        problem.Evaluations.ShouldBe(3);
+        var thrown = Should.Throw<OperationCanceledException>(() => run.Complete());
+        thrown.CancellationToken.ShouldBe(cancellation.Token);
+        problem.Evaluations.ShouldBe(evaluations);
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
     }
 
     [Fact]
-    public async Task LeavingTheStreamAfterCancelingItsToken_CancelsTheRunInsteadOfPausingIt()
+    public async Task LeavingTheStreamAfterCancelingTheRunsToken_CancelsTheRunInsteadOfPausingIt()
     {
-        var run = CreateAlgorithm().CreateRun(new WaitingProblem { WaitFromEvaluation = 3 }, RandomNumberGenerator.Create(42));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var run = CreateAlgorithm().CreateRun(new WaitingProblem { WaitFromEvaluation = 3 }, RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
 
-        await foreach (var _ in run.Stream(cancellationToken: cancellation.Token))
+        await foreach (var _ in run.Stream())
         {
             await cancellation.CancelAsync();
             break;
         }
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
-        Should.Throw<InvalidOperationException>(() => run.Stream(cancellationToken: TestContext.Current.CancellationToken));
+        Should.Throw<InvalidOperationException>(() => run.Stream());
     }
 
     [Fact]
@@ -83,11 +81,11 @@ public class CancellationTests
                 cleanedUpDuringCallback = cleanedUp.Wait(TimeSpan.FromSeconds(10), CancellationToken.None);
             },
             CleanedUp: _ => cleanedUp.Set());
-        var run = algorithm.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
         Task canceling;
 
-        await using (var states = run.Stream(cancellationToken: cancellation.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken))
+        await using (var states = run.Stream().GetAsyncEnumerator(TestContext.Current.CancellationToken))
         {
             (await states.MoveNextAsync()).ShouldBeTrue();
             canceling = RunOnItsOwnThread(cancellation.Cancel);
@@ -99,104 +97,29 @@ public class CancellationTests
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
     }
 
-    // Leaving right after the cancellation can come before the run has heard of it. The callback registered last runs
-    // first, so it keeps the run from hearing of it until the consumer has left.
+    // The executors hold the run's own token from the moment they are built.
     [Fact]
-    public async Task LeavingTheStreamAfterCancelingItsToken_CancelsTheTokenOfTheExecutors()
-    {
-        using var callbackStarted = new ManualResetEventSlim();
-        using var left = new ManualResetEventSlim();
-        var canceledBeforeCleanup = false;
-        var algorithm = new CallbackAlgorithm(
-            Canceled: static () => { },
-            CleanedUp: executorToken => canceledBeforeCleanup = executorToken.IsCancellationRequested);
-        var run = algorithm.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
-        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        Task canceling;
-
-        await using (var states = run.Stream(cancellationToken: cancellation.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken))
-        {
-            (await states.MoveNextAsync()).ShouldBeTrue();
-            cancellation.Token.Register(() =>
-            {
-                callbackStarted.Set();
-                left.Wait(TimeSpan.FromSeconds(10), CancellationToken.None);
-            });
-            canceling = RunOnItsOwnThread(cancellation.Cancel);
-            callbackStarted.Wait(TestContext.Current.CancellationToken);
-        }
-        left.Set();
-        await canceling;
-
-        canceledBeforeCleanup.ShouldBeTrue();
-        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
-    }
-
-    // The callback registered last holds the canceling thread, so the run has not heard of the cancellation yet.
-    [Fact]
-    public async Task CancelingTheToken_EndsTheStreamBeforeTheRunHearsOfIt()
-    {
-        var problem = new WaitingProblem { WaitFromEvaluation = int.MaxValue };
-        var run = CreateAlgorithm().CreateRun(problem, RandomNumberGenerator.Create(42));
-        using var cancellation = new CancellationTokenSource();
-        using var released = new ManualResetEventSlim();
-        await using var states = run.Stream(cancellationToken: cancellation.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken);
-        (await states.MoveNextAsync()).ShouldBeTrue();
-        var evaluations = problem.Evaluations;
-        cancellation.Token.Register(() => released.Wait(TimeSpan.FromSeconds(10), CancellationToken.None));
-        var canceling = RunOnItsOwnThread(cancellation.Cancel);
-        OperationCanceledException thrown;
-
-        try
-        {
-            SpinWait.SpinUntil(() => cancellation.IsCancellationRequested, TimeSpan.FromSeconds(10)).ShouldBeTrue();
-            thrown = await Should.ThrowAsync<OperationCanceledException>(async () => await states.MoveNextAsync());
-        }
-        finally
-        {
-            released.Set();
-            await canceling;
-        }
-
-        thrown.CancellationToken.ShouldBe(cancellation.Token);
-        problem.Evaluations.ShouldBe(evaluations);
-        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
-    }
-
-    // As above, but while the executors are built: the run's link to the token is gone before it could pass it on.
-    [Fact]
-    public async Task CancelingTheTokenDuringSetup_CancelsTheTokenOfTheExecutors()
+    public void CancelingTheRunsTokenDuringSetup_CancelsTheRun()
     {
         using var cancellation = new CancellationTokenSource();
-        using var released = new ManualResetEventSlim();
         var executorToken = CancellationToken.None;
-        var canceling = Task.CompletedTask;
         var algorithm = new SetupAlgorithm(token =>
         {
             executorToken = token;
-            cancellation.Token.Register(() => released.Wait(TimeSpan.FromSeconds(10), CancellationToken.None));
-            canceling = RunOnItsOwnThread(cancellation.Cancel);
-            SpinWait.SpinUntil(() => cancellation.IsCancellationRequested, TimeSpan.FromSeconds(10)).ShouldBeTrue();
+            cancellation.Cancel();
         });
-        var run = algorithm.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        var run = algorithm.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
 
-        try
-        {
-            Should.Throw<OperationCanceledException>(() => run.Stream(cancellationToken: cancellation.Token));
-            executorToken.IsCancellationRequested.ShouldBeTrue();
-        }
-        finally
-        {
-            released.Set();
-            await canceling;
-        }
+        var thrown = Should.Throw<OperationCanceledException>(() => run.Stream());
 
+        executorToken.ShouldBe(cancellation.Token);
+        thrown.CancellationToken.ShouldBe(cancellation.Token);
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
     }
 
-    // An operator's own cancellation, such as a timeout, is a failure. The caller canceling during its cleanup keeps it one.
+    // An operator's own cancellation, such as a timeout, is a failure. The run's token canceled during its cleanup keeps it one.
     [Fact]
-    public async Task CancelingTheTokenWhileAFailureIsCleanedUp_LeavesItAFailure()
+    public async Task CancelingTheRunsTokenWhileAFailureIsCleanedUp_LeavesItAFailure()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var failure = new OperationCanceledException("The request timed out.");
@@ -207,8 +130,8 @@ public class CancellationTests
                 return ValueTask.CompletedTask;
             },
             MoveAfterFirstYield: _ => ValueTask.FromException<bool>(failure));
-        var run = algorithm.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
-        await using var states = run.Stream(cancellationToken: cancellation.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
+        await using var states = run.Stream().GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await states.MoveNextAsync()).ShouldBeTrue();
 
         var thrown = await Record.ExceptionAsync(async () => _ = await states.MoveNextAsync());

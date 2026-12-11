@@ -269,9 +269,9 @@ public class TunableTests
         var run = HillClimber.Create(
             problem.SearchSpace.CombineCreators(new HeuristicLib.Encodings.RealVectors.UniformDistributedCreator(), new HeuristicLib.Encodings.IntegerVectors.UniformDistributedCreator()),
             problem.SearchSpace.CombineMutators(Polynomial, new HeuristicLib.Encodings.IntegerVectors.UniformMutator()))
-            .CreateRun(problem, RandomNumberGenerator.Create(1));
+            .CreateRun(problem, RandomNumberGenerator.Create(1), cancellationToken: cancellation.Token);
 
-        Should.Throw<OperationCanceledException>(() => run.Complete(cancellationToken: cancellation.Token));
+        Should.Throw<OperationCanceledException>(() => run.Complete());
 
         scored.Evaluations.ShouldBe(1);
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);

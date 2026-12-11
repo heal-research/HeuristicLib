@@ -47,8 +47,8 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
         var algorithm = SelfAdaptiveSphereStrategy(stepSizes).Decoded(stepSizes);
         var bestSoFar = Analyzer.BestSoFar<SelfAdaptiveCandidate<RealVector, RealVector>>();
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [bestSoFar]);
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [bestSoFar], cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(bestSoFar).Count.ShouldBeGreaterThan(0);
     }
@@ -64,8 +64,8 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
             .Decoded(stepSizes);
         var bestSoFar = Analyzer.BestSoFar<RealVector>();
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [bestSoFar]);
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [bestSoFar], cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(bestSoFar).Count.ShouldBeGreaterThan(0);
     }

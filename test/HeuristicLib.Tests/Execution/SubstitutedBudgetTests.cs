@@ -102,8 +102,8 @@ public class SubstitutedBudgetTests
         var counted = NewCaller("A", 3, 1, retried, box)
             .Counting(retried, out var onRetry)
             .Counting(flaky, out var onFlaky);
-        var run = counted.CreateRun(Problem, Rng);
-        run.Complete(cancellationToken: Ct);
+        var run = counted.CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         box.Calls.ShouldBe(4);
         run.Result(onFlaky).CurrentCount.ShouldBe(3);
@@ -129,7 +129,7 @@ public class SubstitutedBudgetTests
 
         var limited = ga.LimitedToCandidates(terminator, 1);
 
-        Should.Throw<InvalidOperationException>(() => limited.CreateRun(problem, RandomNumberGenerator.Create(1)).Complete(cancellationToken: Ct))
+        Should.Throw<InvalidOperationException>(() => limited.CreateRun(problem, RandomNumberGenerator.Create(1)).Complete())
             .Message.ShouldContain("Counting candidates");
     }
 
@@ -233,8 +233,8 @@ public class SubstitutedBudgetTests
         var user = new BothUser(both, both, box);
 
         var counted = user.Counting((IOperator<Mutation, int>)both, out var mutations);
-        var run = counted.CreateRun(Problem, Rng);
-        run.Complete(cancellationToken: Ct);
+        var run = counted.CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         box.Builds.ShouldBe(1);
         box.Calls.ShouldBe(2);
@@ -251,8 +251,8 @@ public class SubstitutedBudgetTests
         var cycle = (CycleAlgorithm.Create<int, PopulationState<int>>(user) with { MaximumCycles = 3 }).Sharing(both);
 
         var counted = cycle.Counting((IOperator<Mutation, int>)both, out var mutations);
-        var run = counted.CreateRun(Problem, Rng);
-        run.Complete(cancellationToken: Ct);
+        var run = counted.CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         box.Builds.ShouldBe(1);
         box.Calls.ShouldBe(6);
@@ -268,9 +268,9 @@ public class SubstitutedBudgetTests
         var cycle = Cycle(NewCaller("A", 3, 1, m, box), NewCaller("B", 2, 1, m, box));
 
         var counted = cycle.Counting(m, out var calls);
-        var run = counted.CreateRun(Problem, Rng);
+        var run = counted.CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
         var readBeforeTheRun = run.Result(calls);
-        run.Complete(cancellationToken: Ct);
+        run.Complete();
 
         box.Builds.ShouldBe(4);
         readBeforeTheRun.CurrentCount.ShouldBe(10);
@@ -283,10 +283,10 @@ public class SubstitutedBudgetTests
         var (box, m) = NewMutator();
         var counted = NewCaller("A", 3, 1, m, box).Counting(m, out var calls);
 
-        var first = counted.CreateRun(Problem, Rng);
-        first.Complete(cancellationToken: Ct);
-        var second = counted.CreateRun(Problem, Rng);
-        second.Complete(cancellationToken: Ct);
+        var first = counted.CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        first.Complete();
+        var second = counted.CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        second.Complete();
 
         first.Result(calls).CurrentCount.ShouldBe(3);
         second.Result(calls).CurrentCount.ShouldBe(3);
@@ -298,9 +298,9 @@ public class SubstitutedBudgetTests
     {
         var box = new Recording();
         IOperator<Evaluation, int> failing = new M(box) { FailFirstCall = true };
-        var run = NewCaller("A", 1, 1, failing, box).Counting(failing, out var calls).CreateRun(Problem, Rng);
+        var run = NewCaller("A", 1, 1, failing, box).Counting(failing, out var calls).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
 
-        Should.Throw<RetryableOperationException>(() => run.Complete(cancellationToken: Ct));
+        Should.Throw<RetryableOperationException>(() => run.Complete());
 
         run.Result(calls).CurrentCount.ShouldBe(0);
     }
@@ -314,8 +314,8 @@ public class SubstitutedBudgetTests
         IOperator<Evaluation, int> flaky = new M(box) { FailFirstCall = true };
         var limited = NewCaller("A", 1, 3, flaky.Retry(2), box).LimitedToInvocations(flaky, 2);
 
-        var run = limited.CreateRun(Problem, Rng);
-        run.Complete(cancellationToken: Ct);
+        var run = limited.CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         box.Yields.ShouldBe("A1 A2");
         box.Calls.ShouldBe(3);
@@ -332,7 +332,7 @@ public class SubstitutedBudgetTests
 
         var run = new AlgorithmRun<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(
             limited, Problem, Rng, new SecondPerReadingClock());
-        run.Complete(cancellationToken: Ct);
+        run.Complete();
 
         box.Yields.ShouldBe("A1");
         box.Calls.ShouldBe(2);
@@ -383,8 +383,8 @@ public class SubstitutedBudgetTests
         var a = NewCaller("A", 2, 2, m, box) with { Second = second };
 
         var counted = a.LimitedToInvocations(m, 100).Counting(second, out var seconds);
-        var run = counted.CreateRun(Problem, Rng);
-        run.Complete(cancellationToken: Ct);
+        var run = counted.CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(seconds).CurrentCount.ShouldBe(4);
     }
@@ -419,9 +419,9 @@ public class SubstitutedBudgetTests
         var (box, m) = NewMutator();
         var limited = NewCaller("A", 3, 5, m, box).LimitedToInvocations(m, 5);
 
-        var run = limited.CreateRun(Problem, Rng);
+        var run = limited.CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
         var count = run.Result(limited.Counter);
-        run.Complete(cancellationToken: Ct);
+        run.Complete();
 
         count.CurrentCount.ShouldBe(6);
     }
@@ -450,10 +450,10 @@ public class SubstitutedBudgetTests
         var counted = NewCaller("A", 3, 1, m, box).Counting(m, out var calls);
         var copy = counted with { States = 2 };
 
-        var first = counted.CreateRun(Problem, Rng);
-        var second = copy.CreateRun(Problem, Rng);
-        first.Complete(cancellationToken: Ct);
-        second.Complete(cancellationToken: Ct);
+        var first = counted.CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        var second = copy.CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        first.Complete();
+        second.Complete();
 
         first.Result(calls).CurrentCount.ShouldBe(3);
         second.Result(calls).CurrentCount.ShouldBe(6);

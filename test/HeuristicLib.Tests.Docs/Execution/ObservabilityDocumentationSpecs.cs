@@ -200,8 +200,8 @@ public sealed class ObservabilityDocumentationSpecs
 
         #region observability-quick-start
         var quality = algorithm.Iterations.TracePopulationCandidates();
-        var run = algorithm.CreateRun(problem, random, [quality]);
-        await run.CompleteAsync(cancellationToken: cancellationToken);
+        var run = algorithm.CreateRun(problem, random, [quality], cancellationToken: cancellationToken);
+        await run.CompleteAsync();
 
         var best = run.Result(quality).RequireLatestValue().Best;
         #endregion observability-quick-start
@@ -227,8 +227,8 @@ public sealed class ObservabilityDocumentationSpecs
             best,
             population,
             algorithm.Evaluator.Invocations.CountingCandidates(evaluations)
-        ]);
-        await run.CompleteAsync(cancellationToken: cancellationToken);
+        ], cancellationToken: cancellationToken);
+        await run.CompleteAsync();
         #endregion observability-boundary-and-clock
 
         #region observability-snapshot
@@ -262,6 +262,7 @@ public sealed class ObservabilityDocumentationSpecs
     public async Task RetentionDecidesWhichObservationsAreStored()
     {
         var algorithm = CreateAlgorithm(maximumGenerations: 20);
+        var cancellationToken = TestContext.Current.CancellationToken;
 
         #region observability-retention
         var iterations = new Counter();
@@ -278,10 +279,10 @@ public sealed class ObservabilityDocumentationSpecs
             bestAtEveryEvaluation,
             algorithm.Iterations.Counting(iterations),
             algorithm.Evaluator.Invocations.CountingCandidates(evaluations)
-        ]);
+        ], cancellationToken: cancellationToken);
         #endregion observability-retention
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(quality).By(iterations.Clock).Select(point => point.Time).ShouldBe([10L, 20L]);
         run.Result(bestAtEveryEvaluation).Count.ShouldBe(20);
@@ -297,8 +298,8 @@ public sealed class ObservabilityDocumentationSpecs
             (state, observation) => state.Add(observation.Candidates));
         #endregion observability-accumulating-analyzer
 
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(seed: 42), [summary]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(seed: 42), [summary], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(summary).Value.Candidates.Count.ShouldBe(12);
     }
@@ -315,8 +316,8 @@ public sealed class ObservabilityDocumentationSpecs
         var mutationsPerIteration =
             new MutationsPerIterationAnalyzer<RealVector, PopulationState<RealVector>>(
                 algorithm.Mutator, algorithm);
-        var run = algorithm.CreateRun(problem, random, [mutationsPerIteration]);
-        await run.CompleteAsync(cancellationToken: cancellationToken);
+        var run = algorithm.CreateRun(problem, random, [mutationsPerIteration], cancellationToken: cancellationToken);
+        await run.CompleteAsync();
 
         var counts = run.Result(mutationsPerIteration).Snapshot();
         #endregion observability-mixed-analyzer-usage
@@ -344,8 +345,8 @@ public sealed class ObservabilityDocumentationSpecs
             (best, observation) => best.Update(observation.ObjectiveVectors, observation.Problem.Objective));
         #endregion observability-best-so-far
 
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(seed: 42), [size, offspring, quality, bestSoFar]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(seed: 42), [size, offspring, quality, bestSoFar], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(size).Snapshot().Values.ShouldBe([4, 4, 4]);
         run.Result(offspring).SampleCount.ShouldBe(2);
@@ -370,8 +371,8 @@ public sealed class ObservabilityDocumentationSpecs
             retention: TraceRetention.OnChange());
         #endregion observability-combined-trace
 
-        var run = firstAlgorithm.Then(secondAlgorithm).CreateRun(Problem, RandomNumberGenerator.Create(seed: 42), [combined]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = firstAlgorithm.Then(secondAlgorithm).CreateRun(Problem, RandomNumberGenerator.Create(seed: 42), [combined], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(combined).SampleCount.ShouldBeGreaterThan(0);
     }
@@ -405,8 +406,8 @@ public sealed class ObservabilityDocumentationSpecs
         var iteration = exploitation.Iterations.Trace(observation => observation.Iteration, [calls.Clock]);
         var turns = Analyzer.Trace(new[] { exploration.Calls, exploitation.Calls }, call => call.Event);
         var run = cycle.CreateRun(problem, random,
-            [iteration, turns, exploitation.Calls.Counting(calls)]);
-        await run.CompleteAsync(cancellationToken: cancellationToken);
+            [iteration, turns, exploitation.Calls.Counting(calls)], cancellationToken: cancellationToken);
+        await run.CompleteAsync();
         #endregion observability-cycle
 
         run.Result(iteration).By(calls.Clock).Select(point => (point.Time, point.Value)).ShouldBe([(1L, 1L), (1L, 2L), (2L, 1L), (2L, 2L)]);
@@ -434,8 +435,8 @@ public sealed class ObservabilityDocumentationSpecs
             observation,
             algorithm.Mutator.Invocations.Counting(counting),
             algorithm.Mutator.Invocations.Timing(timing)
-        ]);
-        await run.CompleteAsync(cancellationToken: cancellationToken);
+        ], cancellationToken: cancellationToken);
+        await run.CompleteAsync();
         #endregion observability-analyzers
 
         run.Result(counting).CurrentCount.ShouldBe(2L);
@@ -455,9 +456,9 @@ public sealed class ObservabilityDocumentationSpecs
         var limited = algorithm.TerminatedBy(
             new AfterOperatorCountTerminator<RealVector>(mutations, 2));
         var run = limited.CreateRun(problem, random,
-            [algorithm.Mutator.Invocations.Counting(mutations)]);
+            [algorithm.Mutator.Invocations.Counting(mutations)], cancellationToken: cancellationToken);
 
-        await run.CompleteAsync(cancellationToken: cancellationToken);
+        await run.CompleteAsync();
         var measuredCount = run.Result(mutations).CurrentCount;
         #endregion observability-shared-accounting
 
@@ -475,8 +476,8 @@ public sealed class ObservabilityDocumentationSpecs
             mutator.Counted(counter, OperatorCountMetric.Candidates));
         #endregion observability-type-selection
 
-        var run = algorithm.Substitute(counting).CreateRun(Problem, RandomNumberGenerator.Create(seed: 42));
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.Substitute(counting).CreateRun(Problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(counter).CurrentCount.ShouldBe(8L);
 

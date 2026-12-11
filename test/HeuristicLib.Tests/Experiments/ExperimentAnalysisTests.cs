@@ -36,11 +36,11 @@ public class ExperimentAnalysisTests
         var run = algorithm.Substitute(algorithm.Evaluator.Invocations.Counting(calls)).Repeat(2).CreateRun(
             MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
 
-        await run.Trials[0].Run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.Trials[0].Run.CompleteAsync();
         run.Trials[0].Run.Result(calls).CurrentCount.ShouldBe(1);
         run.Trials[1].Run.Result(calls).CurrentCount.ShouldBe(0);
 
-        await run.Trials[1].Run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.Trials[1].Run.CompleteAsync();
         run.Trials[1].Run.Result(calls).CurrentCount.ShouldBe(1);
     }
 

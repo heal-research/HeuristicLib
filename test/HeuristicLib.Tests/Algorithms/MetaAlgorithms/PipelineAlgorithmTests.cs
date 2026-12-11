@@ -56,9 +56,9 @@ public class PipelineAlgorithmTests
         var evaluator = new ForwardingEvaluator();
         var pipeline = new AdditiveStepAlgorithm(1) { Evaluator = evaluator }.Then(new AdditiveStepAlgorithm(10) { Evaluator = evaluator }, new AdditiveStepAlgorithm(100) { Evaluator = evaluator });
         var analysis = new EvaluationCountAnalysis(evaluator);
-        var run = pipeline.CreateRun(problem, RandomNumberGenerator.Create(0), [analysis]);
+        var run = pipeline.CreateRun(problem, RandomNumberGenerator.Create(0), [analysis], cancellationToken: TestContext.Current.CancellationToken);
 
-        var states = run.Stream(cancellationToken: TestContext.Current.CancellationToken).ToList();
+        var states = run.Stream().ToList();
 
         states.Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([1, 11, 111]);
         analysis.AnalysisResult.Count.ShouldBe(3);

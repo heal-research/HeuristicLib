@@ -154,8 +154,8 @@ public sealed class ConfigurationDocumentationSpecs
         #region configuration-substitute-for-one-run
         var evaluations = new Counter();
         var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42),
-            [algorithm.Evaluator.Invocations.Counting(evaluations)]);
-        await run.CompleteAsync(cancellationToken: cancellationToken);
+            [algorithm.Evaluator.Invocations.Counting(evaluations)], cancellationToken: cancellationToken);
+        await run.CompleteAsync();
 
         var evaluationCalls = run.Result(evaluations).CurrentCount;
         #endregion configuration-substitute-for-one-run
@@ -181,12 +181,12 @@ public sealed class ConfigurationDocumentationSpecs
         var cycle = CycleAlgorithm.Create(inner) with { MaximumCycles = 3 };
 
         var separate = new Counter();
-        var separateRun = cycle.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [inner.Iterations.Counting(separate)]);
-        await separateRun.CompleteAsync(cancellationToken: cancellationToken);
+        var separateRun = cycle.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [inner.Iterations.Counting(separate)], cancellationToken: cancellationToken);
+        await separateRun.CompleteAsync();
 
         var kept = new Counter();
-        var keptRun = cycle.Sharing(terminator).CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [inner.Iterations.Counting(kept)]);
-        await keptRun.CompleteAsync(cancellationToken: cancellationToken);
+        var keptRun = cycle.Sharing(terminator).CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [inner.Iterations.Counting(kept)], cancellationToken: cancellationToken);
+        await keptRun.CompleteAsync();
 
         Console.WriteLine($"iterations without Sharing: {separateRun.Result(separate).CurrentCount}");
         Console.WriteLine($"iterations with Sharing:    {keptRun.Result(kept).CurrentCount}");

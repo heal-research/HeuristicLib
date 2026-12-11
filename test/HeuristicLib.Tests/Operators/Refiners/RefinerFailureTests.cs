@@ -59,9 +59,9 @@ public class RefinerFailureTests
     {
         var problem = CreateProblem();
         var algorithm = CreateAlgorithm(problem) with { Refiner = new FailingAfterBatchesRefiner(2) };
-        var run = algorithm.Counting(algorithm.Refiner, out var counter).CreateRun(problem, RandomNumberGenerator.Create(42));
+        var run = algorithm.Counting(algorithm.Refiner, out var counter).CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
-        Should.Throw<InvalidOperationException>(() => run.Complete(cancellationToken: TestContext.Current.CancellationToken));
+        Should.Throw<InvalidOperationException>(() => run.Complete());
 
         // The two completed batches are counted; the failing one is not, because the counter increments on success.
         run.Result(counter).CurrentCount.ShouldBe(2);

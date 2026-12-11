@@ -33,9 +33,9 @@ public sealed class AlpsGeneticAlgorithmTests
     {
         var creations = new Counter();
         var algorithm = Copying with { AgeGap = 7, MaximumGenerations = 22 };
-        var run = algorithm.Substitute(algorithm.Creator.Invocations.Counting(creations)).CreateRun(Problem, RandomNumberGenerator.Create(1));
+        var run = algorithm.Substitute(algorithm.Creator.Invocations.Counting(creations)).CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
 
-        var states = run.Stream(cancellationToken: TestContext.Current.CancellationToken).ToList();
+        var states = run.Stream().ToList();
 
         Generations(states, state => Ages(state, 0).All(age => age is 0)).ShouldBe([0, 7, 14, 21]);
         run.Result(creations).CurrentCount.ShouldBe(4);
@@ -158,8 +158,8 @@ public sealed class AlpsGeneticAlgorithmTests
         var pools = algorithm.Selector.Invocations.Trace(observation => string.Join(' ', observation.Population.Select(member => member.Candidate.Candidate)));
         var state = State(generation: 31, [(1, 1), (2, 1)], [(3, 15), (4, 15)], [(5, 99), (6, 99)]);
 
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [pools]);
-        run.Stream(state, TestContext.Current.CancellationToken).ToList();
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [pools], cancellationToken: TestContext.Current.CancellationToken);
+        run.Stream(state).ToList();
 
         run.Result(pools).Snapshot().Select(entry => entry.Value).ShouldBe(expectedPools);
     }
@@ -176,8 +176,8 @@ public sealed class AlpsGeneticAlgorithmTests
         var pools = algorithm.Selector.Invocations.Trace(observation => string.Join(' ', observation.Population.Select(member => member.Candidate.Candidate)));
         var state = State(generation: 31, [(1, 1), (2, 1)], [(3, 15), (4, 15)], []);
 
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [pools]);
-        run.Stream(state, TestContext.Current.CancellationToken).ToList();
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [pools], cancellationToken: TestContext.Current.CancellationToken);
+        run.Stream(state).ToList();
 
         run.Result(pools).Snapshot()[^1].Value.ShouldBe(expectedPool);
     }
@@ -252,9 +252,9 @@ public sealed class AlpsGeneticAlgorithmTests
         var algorithm = Copying with { LayerSize = 5, Elites = 2, AgeGap = 3, MaximumGenerations = 4 };
         var run = algorithm.Substitute(algorithm.Evaluator.Invocations.Counting(batches), algorithm.Evaluator.Invocations.CountingCandidates(candidates),
                 algorithm.Selector.Invocations.Counting(selections))
-            .CreateRun(Problem, RandomNumberGenerator.Create(1));
+            .CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Stream(cancellationToken: TestContext.Current.CancellationToken).ToList().Count.ShouldBe(4);
+        run.Stream().ToList().Count.ShouldBe(4);
 
         run.Result(batches).CurrentCount.ShouldBe(1 + 1 + 1 + 2);
         run.Result(candidates).CurrentCount.ShouldBe(5 + 3 + 3 + (5 + 5));

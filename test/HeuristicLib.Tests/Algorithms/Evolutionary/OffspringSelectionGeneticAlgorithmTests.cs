@@ -19,8 +19,8 @@ public class OffspringSelectionGeneticAlgorithmTests
         var algorithm = Algorithm([10, 20], [30, 5, 40, 6]);
         var calls = new List<int>();
         var run = algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42),
-            [algorithm.Evaluator.Invocations.Observing(call => calls.Add(call.Candidates.Count))]);
-        var result = run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+            [algorithm.Evaluator.Invocations.Observing(call => calls.Add(call.Candidates.Count))], cancellationToken: TestContext.Current.CancellationToken);
+        var result = run.Complete();
 
         result.Population.Candidates.ShouldBe([5.0, 6.0]);
         result.AttemptedOffspring.ShouldBe(4);
@@ -112,8 +112,8 @@ public class OffspringSelectionGeneticAlgorithmTests
         };
         var evaluated = new Counter();
         var run = algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(MixedMutationSeed),
-            [algorithm.Evaluator.Invocations.CountingCandidates(evaluated)]);
-        var result = run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+            [algorithm.Evaluator.Invocations.CountingCandidates(evaluated)], cancellationToken: TestContext.Current.CancellationToken);
+        var result = run.Complete();
 
         result.Population.Candidates.ShouldBe([105.0, 30.0]);
         result.Population.EvaluatedCandidates.Select(x => x.ObjectiveVector[0]).ShouldBe([105.0, 30.0]);
@@ -127,8 +127,8 @@ public class OffspringSelectionGeneticAlgorithmTests
         var algorithm = Algorithm([10, 20], [5]) with { Selector = new BestSelector<double>(), OffspringBatchSize = 100 };
         var batches = new List<int>();
         var run = algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42),
-            [algorithm.Crossover.Invocations.Observing(call => batches.Add(call.Offspring.Count))]);
-        var result = run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+            [algorithm.Crossover.Invocations.Observing(call => batches.Add(call.Offspring.Count))], cancellationToken: TestContext.Current.CancellationToken);
+        var result = run.Complete();
 
         result.Population.Candidates.ShouldBe([5.0, 5.0]);
         batches.ShouldBe([1, 1]);
@@ -139,8 +139,8 @@ public class OffspringSelectionGeneticAlgorithmTests
     {
         var algorithm = Algorithm([10, 20], [5]) with { Selector = new BestSelector<double>(), OffspringBatchSize = int.MaxValue };
         var requested = new List<int>();
-        algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42), [algorithm.Selector.Invocations.Observing(call => requested.Add(call.Count))])
-            .Complete(cancellationToken: TestContext.Current.CancellationToken);
+        algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42), [algorithm.Selector.Invocations.Observing(call => requested.Add(call.Count))], cancellationToken: TestContext.Current.CancellationToken)
+            .Complete();
 
         requested.ShouldBe([int.MaxValue - 1, int.MaxValue - 1]);
     }
@@ -172,8 +172,8 @@ public class OffspringSelectionGeneticAlgorithmTests
         var refinements = new Counter();
         var evaluated = new Counter();
         var run = algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42),
-            [algorithm.Refiner.Invocations.Counting(refinements), algorithm.Evaluator.Invocations.CountingCandidates(evaluated)]);
-        var result = run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+            [algorithm.Refiner.Invocations.Counting(refinements), algorithm.Evaluator.Invocations.CountingCandidates(evaluated)], cancellationToken: TestContext.Current.CancellationToken);
+        var result = run.Complete();
 
         // The refiner turns the crossover result 15 into 5, which beats both parents.
         result.SuccessfulOffspring.ShouldBe(2);
@@ -206,8 +206,8 @@ public class OffspringSelectionGeneticAlgorithmTests
         };
         var counts = new List<int>();
         var run = algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42),
-            [algorithm.Crossover.Invocations.Observing(call => counts.Add(call.Offspring.Count))]);
-        var result = run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+            [algorithm.Crossover.Invocations.Observing(call => counts.Add(call.Offspring.Count))], cancellationToken: TestContext.Current.CancellationToken);
+        var result = run.Complete();
         result.Population.Candidates.ShouldBe([80.0, 90.0]);
         result.AttemptedOffspring.ShouldBe(7);
         result.SuccessfulOffspring.ShouldBe(0);
@@ -302,8 +302,8 @@ public class OffspringSelectionGeneticAlgorithmTests
 
         var creationCalls = new Counter();
         var run = algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42),
-            [algorithm.Creator.Invocations.Counting(creationCalls)]);
-        var states = run.Stream(initialState: snapshot, cancellationToken: TestContext.Current.CancellationToken).ToList();
+            [algorithm.Creator.Invocations.Counting(creationCalls)], cancellationToken: TestContext.Current.CancellationToken);
+        var states = run.Stream(initialState: snapshot).ToList();
 
         run.Result(creationCalls).CurrentCount.ShouldBe(0);
         states.Select(state => state.Generation).ShouldBe([3, 4, 5, 6]);
@@ -321,15 +321,15 @@ public class OffspringSelectionGeneticAlgorithmTests
             SuccessRatio = 0,
             ComparisonFactor = new LinearComparisonFactor(0, 1)
         };
-        var run = algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42));
-        await using (var first = run.Stream(cancellationToken: TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken))
+        var run = algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+        await using (var first = run.Stream().GetAsyncEnumerator(TestContext.Current.CancellationToken))
         {
             (await first.MoveNextAsync()).ShouldBeTrue();
             (await first.MoveNextAsync()).ShouldBeTrue();
             first.Current.ComparisonFactor.ShouldBe(0);
         }
         run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
-        var remaining = run.Stream(cancellationToken: TestContext.Current.CancellationToken).ToList();
+        var remaining = run.Stream().ToList();
         remaining.Select(x => x.ComparisonFactor).ShouldBe([0.5, 1.0]);
         remaining[^1].Population.Candidates.ShouldBe([5.0, 6.0]);
     }
@@ -366,8 +366,8 @@ public class OffspringSelectionGeneticAlgorithmTests
         Inspect(algorithm.Refiner.Invocations, 4);
         Inspect(algorithm.Evaluator.Invocations, 5);
         Inspect(algorithm.Terminator.Invocations, 6);
-        var run = algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42), substitutions);
-        var result = run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42), substitutions, cancellationToken: TestContext.Current.CancellationToken);
+        var result = run.Complete();
         result.Generation.ShouldBe(1);
         counters.Select(x => run.Result(x).CurrentCount).ShouldBe([1, 2, 2, 2, 3, 3, 2]);
         observations.ShouldBe([1, 2, 2, 2, 3, 3, 2]);
@@ -407,9 +407,9 @@ public class OffspringSelectionGeneticAlgorithmTests
                 cancellation.Cancel();
             else if (evaluations > 3)
                 throw new InvalidOperationException("A batch started after the run was canceled.");
-        })]);
+        })], cancellationToken: cancellation.Token);
 
-        Should.Throw<OperationCanceledException>(() => run.Complete(cancellationToken: cancellation.Token));
+        Should.Throw<OperationCanceledException>(() => run.Complete());
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
         evaluations.ShouldBe(3);
@@ -604,8 +604,8 @@ public class OffspringSelectionGeneticAlgorithmTests
         };
         var count = new Counter();
         var run = algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42),
-            [algorithm.Evaluator.Invocations.CountingCandidates(count)]);
-        var result = run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+            [algorithm.Evaluator.Invocations.CountingCandidates(count)], cancellationToken: TestContext.Current.CancellationToken);
+        var result = run.Complete();
         result.Population.Candidates.ShouldBe([10.0, 40.0]);
         run.Result(count).CurrentCount.ShouldBe(4);
     }
@@ -681,8 +681,8 @@ public class OffspringSelectionGeneticAlgorithmTests
     {
         var algorithm = Algorithm([10, 20], [1]) with { OffspringBatchSize = batchSize };
         var batches = new List<int>();
-        algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42), [algorithm.Crossover.Invocations.Observing(call => batches.Add(call.Offspring.Count))])
-            .Complete(cancellationToken: TestContext.Current.CancellationToken);
+        algorithm.CreateRun(new ScalarProblem(), RandomNumberGenerator.Create(42), [algorithm.Crossover.Invocations.Observing(call => batches.Add(call.Offspring.Count))], cancellationToken: TestContext.Current.CancellationToken)
+            .Complete();
 
         batches.ShouldAllBe(count => count == expected);
     }

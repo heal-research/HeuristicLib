@@ -49,8 +49,8 @@ public class AlpsSpecs
             .ToValueArray());
         var oldestAge = algorithm.Iterations.Trace(observation => observation.State.AgedPopulation.EvaluatedCandidates.Max(member => observation.State.GetAge(member.Candidate)));
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [bestOfEachLayer, oldestAge]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [bestOfEachLayer, oldestAge], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(bestOfEachLayer).Snapshot().Count.ShouldBe(20);
         run.Result(oldestAge).Snapshot()[0].Value.ShouldBe(0);
@@ -93,8 +93,8 @@ public class AlpsSpecs
             terminator: StagnationTerminator.For(problem, stagnationThreshold: 5));
         var quality = algorithm.Iterations.TracePopulationQuality();
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality]);
-        var state = await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality], cancellationToken: TestContext.Current.CancellationToken);
+        var state = await run.CompleteAsync();
 
         var best = state.AgedPopulation.EvaluatedCandidates.Min(member => member.ObjectiveVector[0]);
         run.Result(quality).Snapshot()[^1].Value.Best[0].ShouldBe(best);

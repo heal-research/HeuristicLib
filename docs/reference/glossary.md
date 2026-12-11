@@ -399,7 +399,7 @@ See also: Algorithm, Cancellation, Meta-algorithm, Pause, Run, Search state, Ter
 
 Status: `Canonical`
 
-A run is paused when its consumer stops asking for the next search state and leaves the stream. The same run can continue later, exactly where it left off.
+A run is paused when a pause is requested or its consumer stops asking for the next search state and leaves the stream. The iteration in progress finishes first, and its state is delivered. The same run can continue later, exactly where it left off.
 
 See also: Cancellation, Run, Termination.
 
@@ -407,7 +407,7 @@ See also: Cancellation, Run, Termination.
 
 Status: `Canonical`
 
-Cancellation is the abandoning of a run in the middle of its work because the cancellation token passed to it was canceled.
+Cancellation is the abandoning of a run in the middle of its work because the cancellation token passed when it was created was canceled.
 
 A canceled run throws and cannot continue. Distinguish it from termination, which ends a run with a valid last search state. A terminator that listens to a cancellation token terminates the run.
 

@@ -173,7 +173,7 @@ public class PreflightValidationSpecs
             Mutator = new FlipOneBitMutator()
         };
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1), validate: false);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1), validate: false, cancellationToken: TestContext.Current.CancellationToken);
 
         run.ShouldNotBeNull();
     }

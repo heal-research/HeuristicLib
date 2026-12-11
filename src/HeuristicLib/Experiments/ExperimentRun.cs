@@ -20,6 +20,9 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     // Kept across streams, because a trial whose setup failed cannot be prepared again.
     private readonly Exception?[] setupFailures;
 
+    // Every trial run holds this source's token, which the caller's tokens cancel. It holds no timer, so it needs no disposal.
+    private readonly CancellationTokenSource trialCancellation = new();
+
     // Completes once the lifecycle has left Running after StartTrials, so CompleteAsync can join the transition.
     internal Task ExecutionCompletion { get; private set; } = Task.CompletedTask;
 
@@ -103,7 +106,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
                     try
                     {
                         run = AlgorithmExtensions.CreateRunAndCheckRequiredNodes<TCandidate, TSearchSpace, TProblem, TSearchState>(
-                            algorithmsWithSubstitutions[parameterCandidateIndex], problem, trialRandom, substitutions);
+                            algorithmsWithSubstitutions[parameterCandidateIndex], problem, trialRandom, substitutions, trialCancellation.Token);
                     }
                     catch (Exception exception)
                     {
@@ -135,8 +138,9 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     {
         var execution = PrepareCombinedExecution(initialState, cancellationToken);
         StartExecution();
-        var scheduledExecution = ScheduleTrials(execution, concurrency ?? ExecutionConcurrency.Sequential(), null, cancellationToken);
-        ExecutionCompletion = TrackCompletion(scheduledExecution.TrialCompletions, scheduledExecution.WorkersCompletion, cancellationToken);
+        var link = CancelTrialsWith(cancellationToken);
+        var scheduledExecution = ScheduleTrials(execution, concurrency ?? ExecutionConcurrency.Sequential(), null, trialCancellation.Token);
+        ExecutionCompletion = TrackCompletion(scheduledExecution.TrialCompletions, scheduledExecution.WorkersCompletion, cancellationToken, link);
         return scheduledExecution.TrialCompletions.Select((completion, index) => RequireFinalState(Trials[index], completion)).ToImmutableArray();
     }
 
@@ -146,26 +150,37 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         // Reserved only now, so that a stream that is never read leaves the experiment as it was. A trial started directly
         // after this fails when its worker reads it.
         StartExecution();
-        // The caller's own tokens are marked canceled before any token linked to them, so they decide how the run ends.
-        using var stopSource = CancellationTokenSource.CreateLinkedTokenSource(streamCancellation, enumerationCancellation);
+        // The caller's own tokens are marked canceled before they cancel the trials, so they decide how the run ends.
+        var streamLink = CancelTrialsWith(streamCancellation);
+        var enumerationLink = CancelTrialsWith(enumerationCancellation);
+        var stopToken = trialCancellation.Token;
         var channel = Channel.CreateUnbounded<ExperimentStreamEntry<ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, TSearchState>>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = concurrency.MaximumConcurrency == 1 });
-        var scheduledExecution = ScheduleTrials(execution, concurrency, channel.Writer, stopSource.Token);
+        var scheduledExecution = ScheduleTrials(execution, concurrency, channel.Writer, stopToken);
         try
         {
-            await using var enumerator = channel.Reader.ReadAllAsync(stopSource.Token).GetAsyncEnumerator(stopSource.Token);
+            await using var enumerator = channel.Reader.ReadAllAsync(stopToken).GetAsyncEnumerator(stopToken);
             while (true)
             {
                 ExperimentStreamEntry<ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, TSearchState> entry;
                 try
                 {
                     if (!await enumerator.MoveNextAsync())
+                    {
+                        await scheduledExecution.WorkersCompletion;
+                        streamCancellation.ThrowIfCancellationRequested();
+                        enumerationCancellation.ThrowIfCancellationRequested();
+                        ThrowTrialFailures(scheduledExecution.TrialCompletions);
+                        TransitionFromRunning(RunLifecycleState.Completed);
                         break;
+                    }
                     entry = enumerator.Current;
                 }
                 catch (OperationCanceledException exception) when (CallerCanceled())
                 {
                     TransitionFromRunning(RunLifecycleState.Canceled);
-                    CallerCancellation.ThrowWithCallerToken(exception, streamCancellation, enumerationCancellation);
+                    var callerToken = streamCancellation.IsCancellationRequested ? streamCancellation : enumerationCancellation;
+                    if (exception.CancellationToken != callerToken)
+                        throw new OperationCanceledException(exception.Message, exception, callerToken);
                     throw;
                 }
                 catch
@@ -176,34 +191,17 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
 
                 yield return entry;
             }
-
-            try
-            {
-                await scheduledExecution.WorkersCompletion;
-                streamCancellation.ThrowIfCancellationRequested();
-                enumerationCancellation.ThrowIfCancellationRequested();
-                ThrowTrialFailures(scheduledExecution.TrialCompletions);
-                TransitionFromRunning(RunLifecycleState.Completed);
-            }
-            catch (OperationCanceledException exception) when (CallerCanceled())
-            {
-                TransitionFromRunning(RunLifecycleState.Canceled);
-                CallerCancellation.ThrowWithCallerToken(exception, streamCancellation, enumerationCancellation);
-                throw;
-            }
-            catch
-            {
-                TransitionFromRunning(RunLifecycleState.Failed);
-                throw;
-            }
         }
         finally
         {
+            streamLink.Unregister();
+            enumerationLink.Unregister();
+
             // A consumer that sees the canceled token may leave the loop itself. That cancels the experiment too.
             var endState = CallerCanceled() ? RunLifecycleState.Canceled : RunLifecycleState.Stopped;
             try
             {
-                await stopSource.CancelAsync();
+                await trialCancellation.CancelAsync();
             }
             finally
             {
@@ -214,6 +212,11 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
 
         bool CallerCanceled() => streamCancellation.IsCancellationRequested || enumerationCancellation.IsCancellationRequested;
     }
+
+    // Cancels the trials with the caller's token until unregistered. Disposing the registration instead would wait for a
+    // running callback, which may itself wait for this experiment's cleanup.
+    private CancellationTokenRegistration CancelTrialsWith(CancellationToken cancellationToken) =>
+        cancellationToken.UnsafeRegister(static source => ((CancellationTokenSource)source!).Cancel(), trialCancellation);
 
     private ScheduledExecution ScheduleTrials(PreparedCombinedExecution execution, ExecutionConcurrency concurrency, ChannelWriter<ExperimentStreamEntry<ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, TSearchState>>? progressWriter, CancellationToken cancellationToken)
     {
@@ -269,7 +272,8 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         var producedState = false;
         try
         {
-            await foreach (var state in preparedTrial.Stream.WithCancellation(cancellationToken))
+            // The trial run holds the experiment's token, which aborts it.
+            await foreach (var state in preparedTrial.Stream)
             {
                 producedState = true;
                 finalState = state;
@@ -373,9 +377,10 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     }
 
     private async Task TrackCompletion(ImmutableArray<Task<TrialExecutionResult>> trialCompletions,
-        Task workersCompletion, CancellationToken cancellationToken)
+        Task workersCompletion, CancellationToken cancellationToken, CancellationTokenRegistration link)
     {
         await workersCompletion.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        link.Unregister();
         // A token canceled after every trial completed has no effect, as their results are returned then.
         if (trialCompletions.All(completion => completion.IsCompletedSuccessfully))
             TransitionFromRunning(RunLifecycleState.Completed);
@@ -391,6 +396,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     private PreparedCombinedExecution PrepareCombinedExecution(TSearchState? initialState, CancellationToken cancellationToken)
     {
         StartExecution();
+        var link = CancelTrialsWith(cancellationToken);
         try
         {
             var preparedTrials = ImmutableArray.CreateBuilder<PreparedTrial>(Trials.Length);
@@ -407,7 +413,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
                 try
                 {
                     preparedTrials.Add(new PreparedTrialStream(trialIndex,
-                        trial.Run.StreamTrial(initialState, cancellationToken)));
+                        trial.Run.StreamTrial(initialState)));
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -433,6 +439,10 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         {
             TransitionFromRunning(RunLifecycleState.Failed);
             throw;
+        }
+        finally
+        {
+            link.Unregister();
         }
     }
 

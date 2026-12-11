@@ -57,7 +57,7 @@ public class ExperimentRunTests
         var run = CreateRun();
         var cancellationToken = TestContext.Current.CancellationToken;
         var stream = run.Stream(cancellationToken: cancellationToken);
-        _ = await run.Trials[0].Run.CompleteAsync(cancellationToken: cancellationToken);
+        _ = await run.Trials[0].Run.CompleteAsync();
 
         await Should.ThrowAsync<InvalidOperationException>(async () => _ = await stream.ToListAsync(cancellationToken));
 
@@ -99,11 +99,11 @@ public class ExperimentRunTests
     {
         var run = CreateRun();
 
-        _ = run.Trials[0].Run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        _ = run.Trials[0].Run.Complete();
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Ready);
         Should.Throw<InvalidOperationException>(() => run.Stream(cancellationToken: TestContext.Current.CancellationToken));
-        _ = run.Trials[1].Run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        _ = run.Trials[1].Run.Complete();
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public class ExperimentRunTests
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var experiment = run.Stream(cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken);
         (await experiment.MoveNextAsync()).ShouldBeTrue();
-        await using (var trial = run.Trials[1].Run.Stream(cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken))
+        await using (var trial = run.Trials[1].Run.Stream().GetAsyncEnumerator(cancellationToken))
         {
             (await trial.MoveNextAsync()).ShouldBeTrue();
         }

@@ -9,13 +9,13 @@ public enum RunLifecycleState
     /// <summary>An execution entry point has started.</summary>
     Running,
 
-    /// <summary>The consumer stopped asking for states and left the stream. The run can continue.</summary>
+    /// <summary>A pause was requested, or the consumer stopped asking for states and left the stream. The run can continue.</summary>
     Paused,
 
     /// <summary>The execution stream ended successfully, also when a terminator stopped it.</summary>
     Completed,
 
-    /// <summary>The cancellation token was canceled, and the run cannot continue.</summary>
+    /// <summary>The run's cancellation token was canceled, and the run cannot continue.</summary>
     Canceled,
 
     /// <summary>Executor construction or execution failed.</summary>

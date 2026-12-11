@@ -173,10 +173,10 @@ public class NumericParameterFittingSpecs
             Refiner = new NumericParameterFittingRefiner().CheckedForImprovement()
         };
 
-        var sharedRun = sharing.CreateRun(problem, RandomNumberGenerator.Create(42), [sharedEvaluator.Invocations.CountingCandidates(sharedCounter)]);
-        sharedRun.Complete(cancellationToken: TestContext.Current.CancellationToken);
-        var ownRun = notSharing.CreateRun(problem, RandomNumberGenerator.Create(42), [algorithmEvaluator.Invocations.CountingCandidates(ownCounter)]);
-        ownRun.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var sharedRun = sharing.CreateRun(problem, RandomNumberGenerator.Create(42), [sharedEvaluator.Invocations.CountingCandidates(sharedCounter)], cancellationToken: TestContext.Current.CancellationToken);
+        sharedRun.Complete();
+        var ownRun = notSharing.CreateRun(problem, RandomNumberGenerator.Create(42), [algorithmEvaluator.Invocations.CountingCandidates(ownCounter)], cancellationToken: TestContext.Current.CancellationToken);
+        ownRun.Complete();
 
         // The shared counter saw the algorithm's evaluations plus the two comparison evaluations per refined candidate.
         // The private one saw only the algorithm's, over the very same search.

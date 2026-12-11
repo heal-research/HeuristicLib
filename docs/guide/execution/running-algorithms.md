@@ -55,11 +55,11 @@ External wrappers are useful when an experiment must impose the same budget acro
 
 There are three ways to end a run early. Only a paused run can continue.
 
-|            | How                                      | Current iteration | Run state   | Continue                           |
-| ---------- | ---------------------------------------- | ----------------- | ----------- | ---------------------------------- |
-| **Stop**   | A terminator or a budget ends the search | Finishes          | `Completed` | No, the search is finished         |
-| **Pause**  | You stop asking for the next state       | Finishes          | `Paused`    | Yes, call `Stream` on the same run |
-| **Cancel** | You cancel the token passed to the run   | Is abandoned      | `Canceled`  | No, the run throws                 |
+|            | How                                                       | Current iteration | Run state   | Continue                                         |
+| ---------- | --------------------------------------------------------- | ----------------- | ----------- | ------------------------------------------------ |
+| **Stop**   | A terminator or a budget ends the search                  | Finishes          | `Completed` | No, the search is finished                       |
+| **Pause**  | You call `RequestPause` or stop asking for the next state | Finishes          | `Paused`    | Yes, call `Stream` or `Complete` on the same run |
+| **Cancel** | You cancel the token passed to `CreateRun`                | Is abandoned      | `Canceled`  | No, the run throws                               |
 
 ### Stop
 
@@ -67,7 +67,7 @@ A terminator decides after each state whether the search is finished. `Cancellat
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#stop-run{csharp}
 
-Streaming a stopped run again returns an empty stream. You can pass its last state to another run, but that is essentially a new run of the algorithm:
+Streaming a stopped run again returns an empty stream, and `Complete` returns its last state again. You can pass that state to another run, but that is essentially a new run of the algorithm:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#start-from-last-state{csharp}
 
@@ -77,13 +77,17 @@ A cancellation token exists only in the running process and cannot be saved. Add
 
 ### Pause
 
-A run computes a state only when you ask for it. Leaving the loop over its stream pauses the run. Keep the run, and the next stream continues exactly where the last one ended:
+Call `RequestPause` on the run, for example from a pause button on another thread. The run finishes the iteration in progress and delivers its state: a stream ends after that state, and `Complete` returns it. `LifecycleState` tells a paused run from a finished one. Keep the run, and the next `Stream` or `Complete` continues exactly where the last one ended:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#pause-run{csharp}
 
+A run computes a state only when you ask for it, so leaving the loop over its stream pauses the run too. The run checks a pause request between states, so a pause cannot end an iteration that never finishes. Cancel the run for that. A request while no stream is active has no effect.
+
+`RunToCompletion` and `RunStreaming` create a run you never see, so they offer no pause. Create the run yourself to pause it.
+
 ### Cancel
 
-Cancel the token passed to the run, for example when the application shuts down or one evaluation hangs. Operators and problems receive this token and can end in the middle of their work. The run then throws an `OperationCanceledException` that carries your token:
+Cancel the token passed to `CreateRun`, for example when the application shuts down or one evaluation hangs. `RunToCompletion` and `RunStreaming` pass their token to the run they create. Operators and problems receive this token and can end in the middle of their work. The run then throws an `OperationCanceledException` that carries your token:
 
 - When you **stream**, the states you already received stay valid. Asking for the next one throws.
 - When you **run to completion**, the call throws and returns no state, so an unfinished result is never mistaken for a finished one.
@@ -97,6 +101,21 @@ Cancellation can leave executors in any state, so the run refuses to continue. I
 Cancellation is cooperative, as everywhere in .NET. Batches check the token between candidates. A single evaluation that ignores the token runs to its end, see [Slow evaluations](/guide/fundamentals/problems#slow-evaluations).
 
 A token with a timeout cancels too. Use a [budget](#stopping-budgets) to limit a run and still get its result.
+
+### Several requests at once
+
+A pause button and an application shutdown can act during the same iteration. Before the run starts its next iteration, it checks the requests in this order, and the first one that applies decides. So the way a stream ends always matches `LifecycleState`:
+
+| Order | Request                                             | The stream             | Run state   |
+| ----- | --------------------------------------------------- | ---------------------- | ----------- |
+| 1     | The token passed to `CreateRun` was canceled        | Throws with that token | `Canceled`  |
+| 2     | The token passed to `WithCancellation` was canceled | Throws with that token | `Paused`    |
+| 3     | `RequestPause` was called                           | Ends                   | `Paused`    |
+| 4     | None of these, and the algorithm has no next state  | Ends                   | `Completed` |
+
+A request never takes back a state. An iteration that finishes before it notices a cancellation delivers its state to the stream, and the cancellation takes effect before the next iteration. `Complete` throws then.
+
+The algorithm reports that it has no next state only when the run asks for one, after all requests are checked. A pause during the last iteration therefore leaves the run `Paused` at its last state. Continuing it computes nothing more and completes the run, and `Complete` returns that last state again.
 
 ## Reproducibility
 
@@ -133,7 +152,7 @@ Private execution data, such as a cache, belongs to an executor, not to the run.
 
 An explicit `AlgorithmRun` is returned in `Ready` without constructing the executor graph. Its `LifecycleState` is `Ready`, `Running`, `Paused`, `Completed`, `Canceled` or `Failed`. The run accepts no further analyzers after `CreateRun` returns. The first call to `Stream` builds the executors, so setup errors are thrown there. A stream reserves the run when you first read it, and a stream you never read leaves the run as it was. Consume each returned stream only once. Requesting or reading another stream while one is being read throws without changing the active execution.
 
-Ending enumeration early, including disposing the stream, leaves the run `Paused`. Call `Stream` again on the same run to resume its retained iterator, executors and run-bound results. The root algorithm is resolved only on the first start. Resuming continues the retained iterator. Supply an initial state only on that first start. Each stream can bring its own cancellation token. Canceling it after its stream has ended has no effect. If it is canceled before you leave the loop, the run is `Canceled` and not `Paused`.
+A pause request or ending enumeration early, including disposing the stream, leaves the run `Paused`. Call `Stream` or `Complete` again on the same run to resume its retained iterator, executors and run-bound results. The root algorithm is resolved only on the first start. Resuming continues the retained iterator. Supply an initial state only on that first start. `Stream` and `Complete` take no token. A token passed to `WithCancellation` ends that loop with an `OperationCanceledException` before the next iteration starts and leaves the run `Paused`. Only the token passed to `CreateRun` reaches the operators. If it is canceled before you leave the loop, the run is `Canceled` and not `Paused`, see [Several requests at once](#several-requests-at-once).
 
 <RunLifecycle>
 
@@ -141,7 +160,7 @@ Ending enumeration early, including disposing the stream, leaves the run `Paused
 
 </RunLifecycle>
 
-Natural completion sets `Completed` after iterator cleanup succeeds. If the executor throws while it is built, during iteration or during that cleanup, the run disposes the iterator and propagates the exception. It sets `Canceled` for an `OperationCanceledException` after the token was canceled and `Failed` otherwise. A timeout inside an evaluation is therefore a failure. A failed or canceled run cannot resume. A construction failure also ends its resolution scope tree.
+Natural completion sets `Completed` after iterator cleanup succeeds. If the executor throws while it is built, during iteration or during that cleanup, the run disposes the iterator and propagates the exception. It sets `Canceled` for an `OperationCanceledException` after the run's token was canceled and `Failed` otherwise. A timeout inside an evaluation is therefore a failure. A failed or canceled run cannot resume. A construction failure also ends its resolution scope tree.
 
 A canceled run stays `Canceled` even if cleaning up its iterator throws. [Experiment runs](/guide/execution/experiments#run-lifecycle) do not support pause and resume.
 

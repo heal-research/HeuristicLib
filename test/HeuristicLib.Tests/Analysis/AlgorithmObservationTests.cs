@@ -18,8 +18,8 @@ public class AlgorithmObservationTests
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 4);
         var observed = algorithm.Iterations.Trace(observation => observation.State.Population.EvaluatedCandidates.Count);
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [observed]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [observed], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(observed).SampleCount.ShouldBe(4);
         run.Result(observed).Snapshot().ShouldAllBe(sample => sample.Value == PopulationSize);
@@ -35,8 +35,8 @@ public class AlgorithmObservationTests
         };
         var observed = algorithm.Iterations.Trace(observation => observation.State.Population.EvaluatedCandidates.Count);
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [observed]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [observed], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(observed).SampleCount.ShouldBe(4);
         run.Result(observed).Snapshot().ShouldAllBe(sample => sample.Value == 5);
@@ -57,8 +57,8 @@ public class AlgorithmObservationTests
                 return observation.Iteration;
             });
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [observed]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [observed], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         previousStates.Count.ShouldBe(3);
         previousStates[0].ShouldBeNull();
@@ -73,8 +73,8 @@ public class AlgorithmObservationTests
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 4);
         var analysis = algorithm.Iterations.TracePopulationCandidates();
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [analysis]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [analysis], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(analysis).SampleCount.ShouldBe(4);
     }
@@ -87,8 +87,8 @@ public class AlgorithmObservationTests
         var first = algorithm.Iterations.TracePopulationCandidates();
         var second = algorithm.Iterations.TracePopulationCandidates();
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [first, second]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [first, second], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(first).SampleCount.ShouldBe(3);
         run.Result(second).SampleCount.ShouldBe(3);
@@ -104,8 +104,8 @@ public class AlgorithmObservationTests
         var atInterceptor = interceptor.Invocations.Trace(
             static observation => observation.State.Population.EvaluatedCandidates.BestMedianWorst(observation.Problem.Objective));
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [atIterationEnd, atInterceptor]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [atIterationEnd, atInterceptor], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(atIterationEnd).SampleCount.ShouldBe(3);
         run.Result(atInterceptor).SampleCount.ShouldBe(3);
@@ -132,10 +132,10 @@ public class AlgorithmObservationTests
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 4);
         var iterations = new Counter();
         var quality = algorithm.Iterations.TracePopulationCandidates([iterations.Clock]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, algorithm.Iterations.Counting(iterations)]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, algorithm.Iterations.Counting(iterations)], cancellationToken: TestContext.Current.CancellationToken);
         var observedIterations = 0;
 
-        await foreach (var state in run.Stream(cancellationToken: TestContext.Current.CancellationToken))
+        await foreach (var state in run.Stream())
         {
             observedIterations++;
             run.Result(quality).SampleCount.ShouldBe(observedIterations);
@@ -156,9 +156,9 @@ public class AlgorithmObservationTests
         var quality = algorithm.Iterations.Trace(
             static observation => observation.State.Population.EvaluatedCandidates.Select(candidate => candidate.ObjectiveVector).BestMedianWorst(observation.Problem.Objective),
             [iterations.Clock]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, algorithm.Iterations.Counting(iterations)]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, algorithm.Iterations.Counting(iterations)], cancellationToken: TestContext.Current.CancellationToken);
 
-        await using var enumerator = run.Stream(cancellationToken: TestContext.Current.CancellationToken)
+        await using var enumerator = run.Stream()
                                         .GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
         (await enumerator.MoveNextAsync()).ShouldBeTrue();
@@ -179,9 +179,9 @@ public class AlgorithmObservationTests
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 3);
         var iterations = new Counter();
         var quality = algorithm.Iterations.TracePopulationCandidates([iterations.Clock]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, algorithm.Iterations.Counting(iterations)]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, algorithm.Iterations.Counting(iterations)], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         var byIteration = run.Result(quality).By(iterations.Clock);
         byIteration.Select(point => point.Time).ShouldBe([1L, 2L, 3L]);
@@ -196,9 +196,9 @@ public class AlgorithmObservationTests
         var evaluations = new Counter();
         var elapsed = Clock.Elapsed;
         var quality = algorithm.Iterations.TracePopulationCandidates([iterations.Clock, evaluations.Clock, elapsed]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, algorithm.Iterations.Counting(iterations), algorithm.Evaluator.Invocations.CountingCandidates(evaluations)]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, algorithm.Iterations.Counting(iterations), algorithm.Evaluator.Invocations.CountingCandidates(evaluations)], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(quality).By(iterations.Clock).Select(point => point.Time).ShouldBe([1L, 2L, 3L]);
 
@@ -244,9 +244,9 @@ public class AlgorithmObservationTests
 
         var iterations = new Counter();
         var iteration = inner.Iterations.Trace(observation => observation.Iteration, [iterations.Clock]);
-        var run = cycle.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [iteration, inner.Iterations.Counting(iterations)]);
+        var run = cycle.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [iteration, inner.Iterations.Counting(iterations)], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(iteration).By(iterations.Clock).ShouldBe([new(1, 1), new(2, 2), new(3, 3), new(4, 1), new(5, 2), new(6, 3)]);
     }
