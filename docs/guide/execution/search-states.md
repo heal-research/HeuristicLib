@@ -33,6 +33,8 @@ The counter in this example belongs to the consumer. The state contains search d
 
 The flat stretch between generations 10 and 40 is worth noticing. The best objective does not move for thirty generations and then improves, which is normal for a population based search: the population is still changing while its best member is not. Watching only the best value hides that, which is what the analyzers in [Analysis of algorithm runs](/guide/execution/observability-and-analysis) are for.
 
+Some algorithms keep their population in a state of their own, such as the layers of `AlpsState<T>`. Such a state implements `IPopulationState<TCandidate>`, which gives all its candidates as one population. Population traces such as `TracePopulationQuality` and terminators such as `TargetTerminator` and `StagnationTerminator` read that interface, so they work with every state that has a population.
+
 ## Single candidate states
 
 Local search algorithms can yield a state centered on one evaluated candidate rather than a population. Consume the concrete state type produced by the selected algorithm and inspect its candidate and objective vector.

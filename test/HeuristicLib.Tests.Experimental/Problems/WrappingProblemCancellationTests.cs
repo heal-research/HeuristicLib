@@ -7,7 +7,6 @@ using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.MetaOptimization;
 using HEAL.HeuristicLib.SearchSpaces;
 using IntegerVector = HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector;
-using IntegerVectorSearchSpace = HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVectorSearchSpace;
 using PairSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace, HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace>;
 
 namespace HEAL.HeuristicLib.Tests.Experimental.Problems;
@@ -42,7 +41,7 @@ public class WrappingProblemCancellationTests
     }
 
     [Fact]
-    public void MetaOptimizationProblem_PassesTheTokenToTheInnerRun()
+    public void TunableProblem_PassesTheTokenToTheInnerExecutor()
     {
         using var cancellation = new CancellationTokenSource();
         var inner = new TokenRecordingProblem<RealVector, BoundedRealVectorSearchSpace>(new BoundedRealVectorSearchSpace(2, 0, 1));
@@ -56,12 +55,16 @@ public class WrappingProblemCancellationTests
             Elites = 1,
             MaximumGenerations = 1
         };
-        var parameters = new CompositeSearchSpace<RealVector, BoundedRealVectorSearchSpace, IntegerVector, IntegerVectorSearchSpace>(
-            new BoundedRealVectorSearchSpace(1, 0, 1), new IntegerVectorSearchSpace(1, 0, 1));
-        var problem = new MetaOptimizationProblem<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(
-            inner, parameters, _ => algorithm);
+        var problem = algorithm.AsTunable()
+            .VaryBy("PopulationSize", ParameterRange.Between(2, 3))
+            .AsProblem(inner.Objective, (configuration, random, ct) =>
+            {
+                var executor = ResolutionScope.Create(ct)
+                    .Resolve<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(configuration, inner);
+                return executor.RunToCompletion(random, ct: ct).Population.EvaluatedCandidates[0].ObjectiveVector;
+            });
 
-        _ = problem.Evaluate([new CompositeCandidate<RealVector, IntegerVector>(new RealVector(0.5), new IntegerVector(1))], RandomNumberGenerator.Create(42), cancellation.Token);
+        _ = problem.Evaluate([new CompositeCandidate<RealVector, IntegerVector>(new RealVector([]), new IntegerVector(2))], RandomNumberGenerator.Create(42), cancellation.Token);
 
         inner.Token.ShouldBe(cancellation.Token);
     }

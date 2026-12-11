@@ -173,7 +173,7 @@ The complete application is in [`python-samples/PythonInteractiveDemonstrator`](
 
 | Area                      | Available components                                                                     |
 | ------------------------- | ---------------------------------------------------------------------------------------- |
-| Algorithms                | Genetic algorithm, evolution strategy, NSGA-II and hill climbing                         |
+| Algorithms                | Genetic algorithm, offspring selection, evolution strategy, NSGA-II and hill climbing    |
 | Candidate representations | Real, integer, Boolean and permutation vectors plus symbolic expression trees            |
 | Operators                 | Creation, crossover, mutation, selection, replacement, refinement and composition        |
 | Execution                 | Streamed states, cancellation, deterministic random streams and configurable concurrency |

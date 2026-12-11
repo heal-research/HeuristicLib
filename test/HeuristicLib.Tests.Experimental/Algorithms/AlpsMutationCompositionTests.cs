@@ -33,8 +33,7 @@ public sealed class AlpsMutationCompositionTests
         actual.Length.ShouldBe(expected.Length);
         for (var i = 0; i < actual.Length; i++)
         {
-            actual[i].Population.Single().EvaluatedCandidates.ShouldBe(expected[i].Population.Single().EvaluatedCandidates);
-            actual[i].Ages.Single().ShouldBe(expected[i].Ages.Single());
+            actual[i].Layers.ShouldBe(expected[i].Layers);
         }
     }
 
@@ -54,7 +53,7 @@ public sealed class AlpsMutationCompositionTests
 
         var states = await States(scope, counted);
         offered.ShouldBe([algorithm.Mutator]);
-        var mutated = states[1].Population.Single().EvaluatedCandidates.Count(candidate => candidate.Candidate == 99);
+        var mutated = states[1].Population.EvaluatedCandidates.Count(member => member.Candidate == 99);
         mutated.ShouldBeInRange(1, 15);
         count.CurrentCount.ShouldBe(mutated);
     }
@@ -80,8 +79,8 @@ public sealed class AlpsMutationCompositionTests
         Creator = new ConstantCreator(),
         Crossover = SelectFirstParentCrossover<int>.Instance,
         Mutator = new StepMutator(),
-        Selector = new RandomSelector<int>(),
-        PopulationSize = 16,
+        Selector = new RandomSelector<AgedCandidate<int>>(),
+        LayerSize = 16,
         MaximumGenerations = 5,
         Elites = 0,
         MutationRate = rate

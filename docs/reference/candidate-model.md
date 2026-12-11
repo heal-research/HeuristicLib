@@ -8,11 +8,11 @@ The types for composite candidates, decoders and self-adaptation are in the Expe
 
 Two questions tell the data of a run apart. Do operators change the value? Does the problem evaluate it?
 
-| Kind                | Example                                          | Changed by operators | Evaluated by the problem | Lives in                                        |
-| ------------------- | ------------------------------------------------ | -------------------- | ------------------------ | ----------------------------------------------- |
-| Problem variables   | The tour and the packing of a traveling thief    | Yes                  | Yes                      | The problem's candidate                         |
-| Strategy parameters | The mutation step sizes of an evolution strategy | Yes                  | No                       | The algorithm's candidate, beside the problem's |
-| Bookkeeping         | The age of a population member                   | No                   | No                       | The algorithm's search state                    |
+| Kind                | Example                                          | Changed by operators | Evaluated by the problem | Lives in                                                      |
+| ------------------- | ------------------------------------------------ | -------------------- | ------------------------ | ------------------------------------------------------------- |
+| Problem variables   | The tour and the packing of a traveling thief    | Yes                  | Yes                      | The problem's candidate                                       |
+| Strategy parameters | The mutation step sizes of an evolution strategy | Yes                  | No                       | The algorithm's candidate, beside the problem's               |
+| Bookkeeping         | The age of a population member                   | No                   | No                       | The algorithm's search state, or its candidate when inherited |
 
 The sections below explain each kind and how operators reach it.
 
@@ -133,10 +133,12 @@ Self-adaptation differs from [adaptation](/reference/glossary#adaptation). A sel
 
 ## Bookkeeping
 
-**Bookkeeping** is what an algorithm keeps per population member and no operator changes, such as age, birth generation, rank, crowding distance or lineage. Nothing searches, evaluates or constrains it, so it has no search space. It lives in the algorithm's search state, not in the candidate. It comes in two sorts:
+**Bookkeeping** is what an algorithm keeps per population member and no operator changes, such as age, birth generation, rank, crowding distance or lineage. Nothing searches, evaluates or constrains it. It comes in two sorts, which live in different places:
 
-- **Derived** bookkeeping follows from the current population and its objective vectors, such as rank and crowding distance.
-- **Inherited** bookkeeping follows from the parents' bookkeeping, such as age, where an offspring's age is one more than its oldest parent's (Hornby, 2006). It needs **provenance**, the knowledge of which members produced each offspring.
+- **Derived** bookkeeping follows from the current population and its objective vectors, such as rank and crowding distance. It changes whenever the population does, so it lives in the algorithm's search state or is computed when needed.
+- **Inherited** bookkeeping follows from the parents' bookkeeping, such as the birth generation, where an offspring's genetic material is as old as its oldest parent's (Hornby, 2006). It needs **provenance**, the knowledge of which members produced each offspring. So it travels with the candidate, in a record of the algorithm that pairs it with the problem's candidate. It then follows a member through selection and crossover with no extra mechanism. The algorithm sets it, and the problem's operators never see it.
+
+`AlpsGeneticAlgorithm<T>` holds `AgedCandidate<T>` records, which pair the problem's candidate with its birth generation. Its selector works on the aged candidates, so each parent brings its birth generation along. Every other operator works on the problem's candidates, and the terminator and interceptor read the whole search state. A candidate's age is the generation of the search state minus its birth generation, so it grows by one every generation while the candidate stays the same.
 
 ## References
 

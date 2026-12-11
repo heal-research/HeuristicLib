@@ -106,6 +106,17 @@ public sealed class SphereAlgorithmContractTests
         };
 }
 
+public sealed class OffspringSelectionAlgorithmContractTests
+    : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, OffspringSelectionState<RealVector>>
+{
+    public static TheoryData<string> Names => new() { "OffspringSelectionGeneticAlgorithm" };
+    protected override TestFunctionProblem Problem { get; } = new(new SphereFunction(3));
+    protected override int? PopulationSize => 6;
+    protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(OffspringSelectionState<RealVector> state) => state.Population.EvaluatedCandidates;
+    protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, OffspringSelectionState<RealVector>>>> Implementations =>
+        new Dictionary<string, Func<IAlgorithm<RealVector, OffspringSelectionState<RealVector>>>> { ["OffspringSelectionGeneticAlgorithm"] = () => AlgorithmTrial.OffspringSelection(Problem.SearchSpace) };
+}
+
 public sealed class Nsga2AlgorithmContractTests
     : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, MultiObjectiveTestFunctionProblem, PopulationState<RealVector>>
 {
@@ -140,6 +151,20 @@ internal static class AlgorithmTrial
             PopulationSize = 6,
             MaximumGenerations = 5,
             Elites = 1,
+            MutationRate = 1
+        };
+    }
+
+    internal static OffspringSelectionGeneticAlgorithm<RealVector> OffspringSelection(BoundedRealVectorSearchSpace space)
+    {
+        return new()
+        {
+            Creator = new UniformDistributedCreator(space),
+            Crossover = new SinglePointCrossover(),
+            Mutator = new GaussianMutator(1.0, 0.1),
+            PopulationSize = 6,
+            OffspringBatchSize = 4,
+            MaximumGenerations = 5,
             MutationRate = 1
         };
     }

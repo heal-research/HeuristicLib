@@ -9,7 +9,7 @@ using HEAL.HeuristicLib.SearchSpaces;
 namespace HEAL.HeuristicLib.Operators;
 
 public sealed record TargetTerminator<TCandidate>
-    : StatelessTerminator<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, PopulationState<TCandidate>>
+    : StatelessTerminator<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, IPopulationState<TCandidate>>
 {
     public ObjectiveVector Target { get; init; }
 
@@ -31,7 +31,7 @@ public sealed record TargetTerminator<TCandidate>
         Target = target;
     }
 
-    public override bool IsTerminalState(PopulationState<TCandidate> state, IRandomNumberGenerator random, ISearchSpace<TCandidate> searchSpace, IProblem<TCandidate, ISearchSpace<TCandidate>> problem) =>
+    public override bool IsTerminalState(IPopulationState<TCandidate> state, IRandomNumberGenerator random, ISearchSpace<TCandidate> searchSpace, IProblem<TCandidate, ISearchSpace<TCandidate>> problem) =>
         TargetTerminator.IsTerminalState(state, problem, Target);
 }
 
@@ -39,7 +39,7 @@ public static class TargetTerminator
 {
     public static TargetTerminator<TCandidate> For<TCandidate>(IProblem<TCandidate, ISearchSpace<TCandidate>> problem, ObjectiveVector target) => new(target);
 
-    public static bool IsTerminalState<TCandidate>(PopulationState<TCandidate> state, IProblem<TCandidate, ISearchSpace<TCandidate>> problem, ObjectiveVector target)
+    public static bool IsTerminalState<TCandidate>(IPopulationState<TCandidate> state, IProblem<TCandidate, ISearchSpace<TCandidate>> problem, ObjectiveVector target)
     {
         return state.Population.EvaluatedCandidates.Any(x => !target.Dominates(x.ObjectiveVector, problem.Objective));
     }

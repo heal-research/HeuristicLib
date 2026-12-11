@@ -98,6 +98,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     items: [
                         { text: "Compare algorithms", link: "/examples/compare-algorithms" },
                         { text: "Traveling salesperson", link: "/examples/traveling-salesperson" },
+                        { text: "Offspring selection", link: "/examples/offspring-selection" },
                         { text: "Symbolic regression", link: "/examples/symbolic-regression" },
                         { text: "Custom problems", link: "/examples/custom-problem" },
                         { text: "Multiobjective optimization", link: "/examples/multi-objective" },

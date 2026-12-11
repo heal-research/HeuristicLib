@@ -33,12 +33,15 @@ public class MetaOptimizationTests
                 new PolynomialMutator { Positions = 1 }))
             .VaryBy("Selector.TournamentSize", ParameterRange.Between(2, 8))
             .VaryBy("MutationRate", ParameterRange.Between(0.0, 1.0));
-        var metaSpace = tunable.SearchSpace;
-        var metaProblem = problem.AsMetaProblem<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>(metaSpace, x =>
+        var metaProblem = tunable.AsProblem(problem.Objective, (algorithm, random, ct) =>
         {
-            var alg = tunable.Decode(x);
-            return alg with { MaximumGenerations = 1000 / alg.PopulationSize }; // now with fancy cross dependent parameters
+            // The generation limit depends on the population size, so the score sets it instead of a varied parameter.
+            var limited = algorithm with { MaximumGenerations = 1000 / algorithm.PopulationSize };
+            return limited.RunToCompletion(problem, random, ct: ct).Population.EvaluatedCandidates
+                .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!
+                .ObjectiveVector;
         });
+        var metaSpace = metaProblem.SearchSpace;
 
         //build meta alg
         var hc = HillClimber.Create(

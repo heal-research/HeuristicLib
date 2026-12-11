@@ -12,6 +12,10 @@ Start with a complete optimization task. Each example provides a runnable config
 
 [Solve a TSPLIB instance](/examples/traveling-salesperson) with permutation crossover and mutation. The example loads `berlin52` and records a quality curve.
 
+### Offspring selection
+
+[Keep only offspring that improve on their parents](/examples/offspring-selection) and record how many attempts each generation takes.
+
 ### Symbolic regression
 
 [Train a symbolic regression model](/examples/symbolic-regression) from generated observations. The result is an expression tree that can be inspected and compiled.

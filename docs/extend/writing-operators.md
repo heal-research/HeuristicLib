@@ -65,7 +65,7 @@ Each role base comes in three arities. Name only the types the operation reads:
 
 The arity changes what the author declares, not where the operator fits. **A slot names only the operation and the candidate.** `AdjacentSwapMutator` fills any `IOperator<Mutation, Permutation>` slot, and so does a mutator written for one specific problem. A run with other types refuses that one before it starts, see [Operator type compatibility](/guide/fundamentals/invariants-and-validation#the-other-question-was-it-written-for-this-run-at-all).
 
-Interceptor and Terminator keep `TSearchState` at every arity, because they transform or inspect a search state. `Terminator<TCandidate>` serves conditions that read no input at all, such as elapsed time or cancellation.
+Interceptor and Terminator keep `TSearchState` at every arity, because they transform or inspect a search state. `Terminator<TCandidate>` serves conditions that read no input at all, such as elapsed time or cancellation. A terminator that only reads the population declares `IPopulationState<TCandidate>` as its state, as `TargetTerminator` does, so it works with every algorithm whose state has a population.
 
 ## Keep private execution data in an executor
 
