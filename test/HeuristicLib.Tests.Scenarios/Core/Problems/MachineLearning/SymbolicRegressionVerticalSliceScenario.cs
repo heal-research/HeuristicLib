@@ -38,7 +38,7 @@ public sealed class SymbolicRegressionVerticalSliceScenario(ITestOutputHelper ou
         var finalState = await algorithm.RunToCompletionAsync(
             problem,
             RandomNumberGenerator.Create(42),
-            ct: TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         var best = finalState.Population.EvaluatedCandidates
             .OrderBy(solution => solution.ObjectiveVector[0])

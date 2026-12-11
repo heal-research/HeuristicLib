@@ -149,7 +149,7 @@ public static class InteractiveSymbolicRegression
         var random = RandomNumberGenerator.Create(seed >= 0 ? seed : System.Random.Shared.Next());
 
         return (algorithm with { Evaluator = new VisualizationCallbackEvaluator(populationCallback) })
-            .RunToCompletion(problem, random, ct: ct)
+            .RunToCompletion(problem, random, cancellationToken: ct)
             .Population;
     }
 }

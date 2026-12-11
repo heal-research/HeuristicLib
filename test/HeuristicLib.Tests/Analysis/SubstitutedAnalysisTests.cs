@@ -525,7 +525,7 @@ public class SubstitutedAnalysisTests
 
     private static List<string> States(IAlgorithm<RealVector, PopulationState<RealVector>> algorithm, TestFunctionProblem problem)
     {
-        var stream = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: Ct);
+        var stream = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: Ct);
         return [.. Enumerable.Select(stream,
             static state => string.Join(";", state.Population.EvaluatedCandidates.Select(static member => $"{member.Candidate}|{member.ObjectiveVector}")))];
     }

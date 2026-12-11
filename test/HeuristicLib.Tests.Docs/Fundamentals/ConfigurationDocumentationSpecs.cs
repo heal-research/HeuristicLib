@@ -100,7 +100,7 @@ public sealed class ConfigurationDocumentationSpecs
 
         #region configuration-substitute-by-reference
         var finer = algorithm.Substitute(mutator, gaussian => gaussian with { MutationStrength = 0.05 });
-        var finalState = finer.RunToCompletion(problem, RandomNumberGenerator.Create(seed: 42), ct: cancellationToken);
+        var finalState = finer.RunToCompletion(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
         #endregion configuration-substitute-by-reference
 
         ((GaussianMutator)finer.Mutator).MutationStrength.ShouldBe(0.05);

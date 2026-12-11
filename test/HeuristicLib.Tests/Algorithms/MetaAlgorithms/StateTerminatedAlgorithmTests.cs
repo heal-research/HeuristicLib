@@ -39,14 +39,14 @@ public class StateTerminatedAlgorithmTests
         var terminator = new DrawingTerminator(terminatorDraws.Add, () => terminatorDraws.Count >= 3);
 
         var states = new DrawingIterativeAlgorithm(iterationDraws.Add).TerminatedBy(terminator)
-            .RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+            .RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList();
         var repeatedDraws = new List<double>();
         var repeated = new DrawingTerminator(repeatedDraws.Add, () => repeatedDraws.Count >= 3);
         _ = new DrawingIterativeAlgorithm(_ => { }).TerminatedBy(repeated)
-            .RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+            .RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList();
         var undrawnIterationDraws = new List<double>();
         _ = new DrawingIterativeAlgorithm(undrawnIterationDraws.Add).TerminatedAfterIterations(3)
-            .RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+            .RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([1, 2, 3]);
         terminatorDraws.Distinct().Count().ShouldBe(3);
@@ -66,7 +66,7 @@ public class StateTerminatedAlgorithmTests
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
         var algorithm = new DrawingIterativeAlgorithm(static _ => { }).TerminatedAfterIterations(maximumIterations);
         IEnumerable<PopulationState<int>> states = algorithm.RunStreaming(
-            problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+            problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         states.Take(expectedStates + 1).Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe(Enumerable.Range(1, expectedStates));
     }
@@ -78,7 +78,7 @@ public class StateTerminatedAlgorithmTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        Should.Throw<OperationCanceledException>(() => new AdditiveStepAlgorithm(1).RunStreaming(problem, RandomNumberGenerator.Create(42), ct: cts.Token).ToList());
+        Should.Throw<OperationCanceledException>(() => new AdditiveStepAlgorithm(1).RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: cts.Token).ToList());
     }
 
     [Theory]
@@ -95,7 +95,7 @@ public class StateTerminatedAlgorithmTests
             cts.Cancel();
 
         IEnumerable<PopulationState<int>> states = algorithm.RunStreaming(
-            problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+            problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         states.Take(2).Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([1]);
     }

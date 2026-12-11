@@ -62,7 +62,7 @@ public class AlpsSpecs
         var problem = new TravelingSalesmanProblem();
         var algorithm = AlpsGeneticAlgorithm.For(problem, layerSize: 10, ageGap: 5, agingScheme: new TriplingScheme(), maximumGenerations: 21);
 
-        var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), ct: TestContext.Current.CancellationToken);
+        var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: TestContext.Current.CancellationToken);
 
         // The second layer opens after 5 generations and the third after 15. The default scheme opens a fourth after 20.
         state.Layers.Count.ShouldBe(3);
@@ -78,7 +78,7 @@ public class AlpsSpecs
             selector: new TournamentSelector<AgedCandidate<Permutation>>(tournamentSize: 3),
             terminator: new OldestAgeTerminator(MaximumAge: 12));
 
-        var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), ct: TestContext.Current.CancellationToken);
+        var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: TestContext.Current.CancellationToken);
 
         state.AgedPopulation.EvaluatedCandidates.Max(member => state.GetAge(member.Candidate)).ShouldBe(12);
         state.Population.Candidates.ShouldAllBe(candidate => problem.SearchSpace.Contains(candidate));

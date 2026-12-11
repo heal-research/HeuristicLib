@@ -106,7 +106,7 @@ public class PreflightValidationSpecs
         report.IsValid.ShouldBeTrue();
         report.Diagnostics.ShouldBeEmpty();
 
-        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
         result.Population.EvaluatedCandidates.ShouldNotBeEmpty();
     }
 

@@ -121,7 +121,7 @@ public sealed class CustomProblemDocumentationSpecs
                 maximumGenerations: 500,
                 mutationRate: 0.4);
             var finalState = await algorithm.RunToCompletionAsync(
-                problem, RandomNumberGenerator.Create(seed: seed), ct: TestContext.Current.CancellationToken);
+                problem, RandomNumberGenerator.Create(seed: seed), cancellationToken: TestContext.Current.CancellationToken);
             profits.Add((int)finalState.Population.EvaluatedCandidates
                 .Where(candidate => workshop.IsFeasible(candidate.Candidate))
                 .Max(candidate => workshop.Profit(candidate.Candidate)));

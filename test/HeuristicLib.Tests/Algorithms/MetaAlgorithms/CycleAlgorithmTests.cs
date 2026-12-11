@@ -27,7 +27,7 @@ public class CycleAlgorithmTests
             MaximumCycles = maximumCycles
         };
 
-        cycle.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ShouldBeEmpty();
+        cycle.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ShouldBeEmpty();
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public class CycleAlgorithmTests
         };
 
         Should.Throw<InvalidOperationException>(() =>
-                cycle.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList())
+                cycle.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList())
             .Message.ShouldContain("Algorithms: must not be empty");
     }
 
@@ -54,7 +54,7 @@ public class CycleAlgorithmTests
             MaximumCycles = 3
         };
 
-        var states = cycle.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+        var states = cycle.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.ShouldBeEmpty();
         algorithm.ExecutionCount.ShouldBe(3);
@@ -67,7 +67,7 @@ public class CycleAlgorithmTests
         var firstAlgorithm = new NoProgressAlgorithm();
         var cycle = firstAlgorithm.CycleWith(new AdditiveStepAlgorithm(1), maximumCycles: 2);
 
-        var states = cycle.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+        var states = cycle.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([1, 2]);
     }
@@ -82,7 +82,7 @@ public class CycleAlgorithmTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        Should.Throw<OperationCanceledException>(() => cycle.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: cts.Token).ToList());
+        Should.Throw<OperationCanceledException>(() => cycle.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: cts.Token).ToList());
 
         algorithm.ExecutionCount.ShouldBe(0);
     }
@@ -93,7 +93,7 @@ public class CycleAlgorithmTests
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
         var cycle = new AdditiveStepAlgorithm(1).CycleWith(new AdditiveStepAlgorithm(10), maximumCycles: 2);
 
-        var states = cycle.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+        var states = cycle.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([1, 11, 12, 22]);
         states.Select(MetaAlgorithmTestHelpers.StateObjective).ShouldBe([1.0, 11.0, 12.0, 22.0]);
@@ -113,7 +113,7 @@ public class CycleAlgorithmTests
         };
 
         var states = cycle.TerminatedAfterIterations(8)
-            .RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken)
+            .RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken)
             .ToList();
 
         states.Count.ShouldBe(8);

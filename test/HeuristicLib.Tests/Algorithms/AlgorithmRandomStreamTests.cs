@@ -159,8 +159,8 @@ public sealed class AlgorithmRandomStreamTests
     }
 
     private static void Run<TState>(IAlgorithm<RealVector, TState> algorithm, TestFunctionProblem problem) where TState : class, ISearchState =>
-        algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
     private static void Run<TState>(IAlgorithm<RealVector, TState> algorithm, MultiObjectiveTestFunctionProblem problem) where TState : class, ISearchState =>
-        algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 }

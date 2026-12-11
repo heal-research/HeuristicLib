@@ -29,7 +29,7 @@ Use `RunToCompletionAsync` when the final state is enough:
 var finalState = await algorithm.RunToCompletionAsync(
     problem,
     random,
-    ct: cancellationToken);
+    cancellationToken: cancellationToken);
 ```
 
 Use `RunToCompletion` for synchronous completion. Both completion methods return the final search state without requiring you to retain a run object.
@@ -37,7 +37,7 @@ Use `RunToCompletion` for synchronous completion. Both completion methods return
 Use `RunStreaming` when the caller needs progress:
 
 ```csharp
-await foreach (var state in algorithm.RunStreaming(problem, random, ct: cancellationToken))
+await foreach (var state in algorithm.RunStreaming(problem, random, cancellationToken: cancellationToken))
 {
     RenderProgress(state);
 }

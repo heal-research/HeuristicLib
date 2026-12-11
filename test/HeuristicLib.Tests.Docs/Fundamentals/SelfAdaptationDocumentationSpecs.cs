@@ -28,7 +28,7 @@ public class SelfAdaptationDocumentationSpecs
         #region self-adaptation-evolution-strategy
         var evolutionStrategy = EvolutionStrategy.SelfAdaptive(initialStepSize: 1.0, maximumGenerations: 100);
 
-        var state = await evolutionStrategy.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), ct: cancellationToken);
+        var state = await evolutionStrategy.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
         var best = state.Population.EvaluatedCandidates
             .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
 
@@ -73,7 +73,7 @@ public class SelfAdaptationDocumentationSpecs
 
         async Task<double> BestOf(IAlgorithm<RealVector, PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>>> algorithm)
         {
-            var result = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), ct: cancellationToken);
+            var result = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
             return result.Population.EvaluatedCandidates.Min(candidate => candidate.ObjectiveVector[0]);
         }
     }

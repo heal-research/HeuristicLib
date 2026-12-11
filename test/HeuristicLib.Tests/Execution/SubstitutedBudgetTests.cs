@@ -479,7 +479,7 @@ public class SubstitutedBudgetTests
     private static List<string> States<TSearchState>(IAlgorithm<RealVector, TSearchState> algorithm, TestFunctionProblem problem)
         where TSearchState : PopulationState<RealVector>
     {
-        var stream = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: Ct);
+        var stream = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: Ct);
         return [.. Enumerable.Select(stream,
             static state => string.Join(";", state.Population.EvaluatedCandidates.Select(static member => $"{member.Candidate}|{member.ObjectiveVector}")))];
     }

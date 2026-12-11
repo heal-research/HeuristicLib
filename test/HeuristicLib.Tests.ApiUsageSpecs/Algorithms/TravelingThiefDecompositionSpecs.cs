@@ -27,7 +27,7 @@ public sealed class TravelingThiefDecompositionSpecs
             new BestOf<BoolVector, BoolVectorSearchSpace, PackingProblem>(
                 [[false, false], [true, false], [false, true], [true, true]]));
 
-        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(1), ct: TestContext.Current.CancellationToken).ToArray();
+        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken).ToArray();
 
         states.Length.ShouldBe(3);
         states.ShouldAllBe(state => problem.SearchSpace.Contains(new ThiefCandidate(state.Tour, state.Packing)));

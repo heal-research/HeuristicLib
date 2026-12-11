@@ -28,7 +28,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
                 maximumGenerations: 60)
             .Decoded(RandomKeys.Instance);
 
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(3), ct: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(3), cancellationToken: TestContext.Current.CancellationToken);
 
         var best = Best(state.Population, problem.Objective);
         var tour = RandomKeys.Instance.Decode(best.Candidate, problem.SearchSpace);
@@ -85,7 +85,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
                 maximumGenerations: 10)
             .Decoded(RandomKeys.Instance);
 
-        algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(2), ct: TestContext.Current.CancellationToken);
+        algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(2), cancellationToken: TestContext.Current.CancellationToken);
 
         output.WriteLine($"problem evaluations: {problem.Evaluations}");
         problem.Evaluations.ShouldBeLessThanOrEqualTo(24);
@@ -104,7 +104,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
 
         Should.Throw<InvalidOperationException>(() =>
         {
-            algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(1), ct: TestContext.Current.CancellationToken);
+            algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
         }).Message.ShouldContain("decoder");
     }
 
@@ -125,7 +125,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
                 maximumGenerations: 60)
             .Decoded(selfAdaptiveKeys);
 
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(4), ct: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(4), cancellationToken: TestContext.Current.CancellationToken);
 
         var best = Best(state.Population, problem.Objective);
         var tour = selfAdaptiveKeys.Decode(best.Candidate, problem.SearchSpace);

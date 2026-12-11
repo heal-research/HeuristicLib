@@ -74,7 +74,7 @@ public class NumericParameterFittingSpecs
                 .CheckedForImprovement(evaluator)
         };
 
-        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         result.Population.EvaluatedCandidates.ShouldNotBeEmpty();
     }
@@ -91,7 +91,7 @@ public class NumericParameterFittingSpecs
             Refiner = new NumericParameterFittingRefiner().AppliedAtRate(0.25)
         };
 
-        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         result.Population.EvaluatedCandidates.ShouldNotBeEmpty();
     }
@@ -109,7 +109,7 @@ public class NumericParameterFittingSpecs
             Refiner = new NumericParameterFittingRefiner { FittingData = everySecondRow }
         };
 
-        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         result.Population.EvaluatedCandidates.ShouldNotBeEmpty();
     }
@@ -118,7 +118,7 @@ public class NumericParameterFittingSpecs
         GeneticAlgorithm<ExpressionTree> algorithm,
         SymbolicRegressionProblem problem)
     {
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
         return state.Population.EvaluatedCandidates.Min(candidate => candidate.ObjectiveVector[0]);
     }
 

@@ -69,7 +69,7 @@ public class RunningAlgorithmsDocumentationSpecs
         #endregion pause-run
 
         // Pausing loses no state and does not change the result.
-        var withoutPause = await plain.RunStreaming(problem, RandomNumberGenerator.Create(seed: 1), ct: TestContext.Current.CancellationToken).ToListAsync(TestContext.Current.CancellationToken);
+        var withoutPause = await plain.RunStreaming(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: TestContext.Current.CancellationToken).ToListAsync(TestContext.Current.CancellationToken);
         shown.Select(Best).ShouldBe([Best(withoutPause[1])]);
         Best(state).ShouldBe(Best(withoutPause[^1]));
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);

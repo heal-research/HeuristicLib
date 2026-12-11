@@ -87,7 +87,7 @@ public class EncodingOperatorSpecs
             selector: betterParentFirst,
             populationSize: 20,
             maximumGenerations: 5);
-        var finalState = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        var finalState = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         finalState.Population.EvaluatedCandidates.All(solution => space.Contains(solution.Candidate)).ShouldBeTrue();
     }

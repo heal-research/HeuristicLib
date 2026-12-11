@@ -97,14 +97,14 @@ public sealed class MetaAlgorithmDocumentationSpecs
             PopulationSize = 4,
             MaximumGenerations = 2
         };
-        IEnumerable<PopulationState<RealVector>> innerStates = inner.RunStreaming(problem, RandomNumberGenerator.Create(seed: 42), ct: TestContext.Current.CancellationToken);
+        IEnumerable<PopulationState<RealVector>> innerStates = inner.RunStreaming(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: TestContext.Current.CancellationToken);
         var statesPerCycle = innerStates.Count();
 
         int StatesOf(int? maximumCycles, int limit)
         {
             IEnumerable<PopulationState<RealVector>> states =
                 (CycleAlgorithm.Create(inner) with { MaximumCycles = maximumCycles })
-                .RunStreaming(problem, RandomNumberGenerator.Create(seed: 42), ct: TestContext.Current.CancellationToken);
+                .RunStreaming(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: TestContext.Current.CancellationToken);
             return states.Take(limit).Count();
         }
 

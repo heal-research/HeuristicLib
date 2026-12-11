@@ -98,7 +98,7 @@ public sealed class EvaluatorAuthoringDocumentationSpecs
             maximumGenerations: 3);
 
         var finalState = await algorithm.RunToCompletionAsync(
-            problem, RandomNumberGenerator.Create(seed: 42), ct: TestContext.Current.CancellationToken);
+            problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: TestContext.Current.CancellationToken);
 
         var evaluatedCandidates = finalState.Population.EvaluatedCandidates;
         var clampingEvaluator = new ClampingEvaluator();

@@ -365,7 +365,7 @@ public sealed class AlpsGeneticAlgorithmTests
         var objective = direction == ObjectiveDirection.Minimize ? SingleObjective.Minimize : SingleObjective.Maximize;
         var problem = RastriginLike(objective);
 
-        var states = Searching(layerSize).RunStreaming(problem, RandomNumberGenerator.Create(3), ct: TestContext.Current.CancellationToken).ToList();
+        var states = Searching(layerSize).RunStreaming(problem, RandomNumberGenerator.Create(3), cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         // Reseeding can replace the best member of the bottom layer, but every other layer keeps its best or passes it on.
         var order = objective.GetRequiredTotalOrder();
@@ -406,7 +406,7 @@ public sealed class AlpsGeneticAlgorithmTests
         RunWith(sequential, seed: 6).ShouldNotBe(states);
 
         List<AlpsState<RealVector>> RunWith(AlpsGeneticAlgorithm<RealVector> algorithm, int seed) =>
-            algorithm.RunStreaming(problem, RandomNumberGenerator.Create(seed), ct: TestContext.Current.CancellationToken).ToList();
+            algorithm.RunStreaming(problem, RandomNumberGenerator.Create(seed), cancellationToken: TestContext.Current.CancellationToken).ToList();
     }
 
     private static AlpsGeneticAlgorithm<RealVector> Searching(int layerSize) => new()

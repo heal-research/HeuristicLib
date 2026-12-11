@@ -36,7 +36,7 @@ public class RefinerFailureTests
         var problem = CreateProblem();
         var algorithm = CreateAlgorithm(problem) with { Refiner = new FailingRefiner() };
 
-        Should.Throw<InvalidOperationException>(() => algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken));
+        Should.Throw<InvalidOperationException>(() => algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public class RefinerFailureTests
 
         Should.Throw<InvalidOperationException>(() =>
         {
-            foreach (var _ in algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken))
+            foreach (var _ in algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken))
             {
                 // The failure happens while producing the first state.
             }

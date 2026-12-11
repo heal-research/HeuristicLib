@@ -50,15 +50,15 @@ public static class AlgorithmExtensions
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
         /// <param name="random">The new run's random source.</param>
         /// <param name="initialState">An optional starting state.</param>
-        /// <param name="ct">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
+        /// <param name="cancellationToken">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
         /// <remarks>Keep an explicit run to resume execution or read analysis results.</remarks>
         public ExecutionStream<TSearchState> RunStreaming<TProblem, TSearchSpace>(
-            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken ct = default, bool validate = true)
+            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
             where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
             where TSearchSpace : class, ISearchSpace<TCandidate>
         {
-            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: ct);
+            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);
             return run.Stream(initialState);
         }
 
@@ -66,15 +66,15 @@ public static class AlgorithmExtensions
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
         /// <param name="random">The new run's random source.</param>
         /// <param name="initialState">An optional starting state.</param>
-        /// <param name="ct">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
+        /// <param name="cancellationToken">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
         /// <remarks>Keep an explicit run to read analysis results. Execution yielding no state has no last state.</remarks>
         public async Task<TSearchState> RunToCompletionAsync<TProblem, TSearchSpace>(
-            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken ct = default, bool validate = true)
+            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
             where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
             where TSearchSpace : class, ISearchSpace<TCandidate>
         {
-            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: ct);
+            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);
             return await run.CompleteAsync(initialState);
         }
 
@@ -82,15 +82,15 @@ public static class AlgorithmExtensions
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
         /// <param name="random">The new run's random source.</param>
         /// <param name="initialState">An optional starting state.</param>
-        /// <param name="ct">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
+        /// <param name="cancellationToken">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
         /// <remarks>Keep an explicit run to read analysis results. Execution yielding no state has no last state.</remarks>
         public TSearchState RunToCompletion<TProblem, TSearchSpace>(
-            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken ct = default, bool validate = true)
+            Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
             where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
             where TSearchSpace : class, ISearchSpace<TCandidate>
         {
-            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: ct);
+            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);
             return run.Complete(initialState);
         }
     }
@@ -141,14 +141,14 @@ public static class AlgorithmExtensions
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
         /// <param name="random">The new run's random source.</param>
         /// <param name="initialState">An optional starting state.</param>
-        /// <param name="ct">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
+        /// <param name="cancellationToken">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
         /// <remarks>Keep an explicit run to resume execution or read analysis results.</remarks>
         public ExecutionStream<TSearchState> RunStreaming<TSearchSpace>(
-            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken ct = default, bool validate = true)
+            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
             where TSearchSpace : class, ISearchSpace<TCandidate>
         {
-            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: ct);
+            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);
             return run.Stream(initialState);
         }
 
@@ -156,14 +156,14 @@ public static class AlgorithmExtensions
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
         /// <param name="random">The new run's random source.</param>
         /// <param name="initialState">An optional starting state.</param>
-        /// <param name="ct">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
+        /// <param name="cancellationToken">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
         /// <remarks>Keep an explicit run to read analysis results. Execution yielding no state has no last state.</remarks>
         public async Task<TSearchState> RunToCompletionAsync<TSearchSpace>(
-            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken ct = default, bool validate = true)
+            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
             where TSearchSpace : class, ISearchSpace<TCandidate>
         {
-            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: ct);
+            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);
             return await run.CompleteAsync(initialState);
         }
 
@@ -171,14 +171,14 @@ public static class AlgorithmExtensions
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
         /// <param name="random">The new run's random source.</param>
         /// <param name="initialState">An optional starting state.</param>
-        /// <param name="ct">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
+        /// <param name="cancellationToken">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
         /// <remarks>Keep an explicit run to read analysis results. Execution yielding no state has no last state.</remarks>
         public TSearchState RunToCompletion<TSearchSpace>(
-            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken ct = default, bool validate = true)
+            IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
             where TSearchSpace : class, ISearchSpace<TCandidate>
         {
-            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: ct);
+            var run = algorithm.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);
             return run.Complete(initialState);
         }
     }

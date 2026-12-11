@@ -22,7 +22,7 @@ public sealed class SelfAdaptationSpecs
         var problem = new TestFunctionProblem(new SphereFunction(5));
         var algorithm = EvolutionStrategy.SelfAdaptive(initialStepSize: 1.0, maximumGenerations: 150);
 
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(11), ct: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(11), cancellationToken: TestContext.Current.CancellationToken);
 
         var best = Best(state.Population, problem.Objective);
         best.ObjectiveVector[0].ShouldBeLessThan(1e-4);
@@ -51,7 +51,7 @@ public sealed class SelfAdaptationSpecs
                 maximumGenerations: 150)
             .Decoded(stepSizes);
 
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(11), ct: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(11), cancellationToken: TestContext.Current.CancellationToken);
 
         var best = Best(state.Population, problem.Objective);
         best.ObjectiveVector[0].ShouldBeLessThan(1e-4);
@@ -75,7 +75,7 @@ public sealed class SelfAdaptationSpecs
                 maximumGenerations: 150)
             .Decoded(stepSize);
 
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(11), ct: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(11), cancellationToken: TestContext.Current.CancellationToken);
 
         var best = Best(state.Population, problem.Objective);
         best.ObjectiveVector[0].ShouldBeLessThan(1e-4);
@@ -131,7 +131,7 @@ public sealed class SelfAdaptationSpecs
                 maximumGenerations: 150)
             .Decoded(stepSizes);
 
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(11), ct: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(11), cancellationToken: TestContext.Current.CancellationToken);
 
         var best = Best(state.Population, problem.Objective);
         best.Candidate.StrategyParameters.ShouldAllBe(stepSize => stepSize < 0.5);

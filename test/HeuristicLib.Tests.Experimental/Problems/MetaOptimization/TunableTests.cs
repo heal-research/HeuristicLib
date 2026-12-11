@@ -252,7 +252,7 @@ public class TunableTests
             batchSize: 4);
 
         var best = tuner.TerminatedAfterIterations(5)
-            .RunToCompletion(problem, RandomNumberGenerator.Create(1), ct: TestContext.Current.CancellationToken)
+            .RunToCompletion(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken)
             .EvaluatedCandidate;
 
         problem.SearchSpace.Contains(best.Candidate).ShouldBeTrue();
@@ -265,7 +265,7 @@ public class TunableTests
         var scored = new CancelingProblem(cancellation);
         var problem = Ga().AsTunable()
             .VaryBy("Mutator.MutationStrength", ParameterRange.Between(0.01, 0.5))
-            .AsProblem(SingleObjective.Minimize, (algorithm, random, ct) => algorithm.RunToCompletion(scored, random, ct: ct).Population.EvaluatedCandidates[0].ObjectiveVector);
+            .AsProblem(SingleObjective.Minimize, (algorithm, random, ct) => algorithm.RunToCompletion(scored, random, cancellationToken: ct).Population.EvaluatedCandidates[0].ObjectiveVector);
         var run = HillClimber.Create(
             problem.SearchSpace.CombineCreators(new HeuristicLib.Encodings.RealVectors.UniformDistributedCreator(), new HeuristicLib.Encodings.IntegerVectors.UniformDistributedCreator()),
             problem.SearchSpace.CombineMutators(Polynomial, new HeuristicLib.Encodings.IntegerVectors.UniformMutator()))

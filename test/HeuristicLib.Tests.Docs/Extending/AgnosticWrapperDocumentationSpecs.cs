@@ -109,7 +109,7 @@ public sealed class AgnosticWrapperDocumentationSpecs
         };
 
         var finalState = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42),
-            ct: cancellationToken);
+            cancellationToken: cancellationToken);
         #endregion agnostic-wrapper-run
 
         finalState.Population.EvaluatedCandidates.ShouldNotBeEmpty();

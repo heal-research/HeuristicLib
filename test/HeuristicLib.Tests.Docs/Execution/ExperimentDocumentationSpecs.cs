@@ -218,7 +218,7 @@ public class ExperimentDocumentationSpecs
             .VaryBy("Elites", ParameterRange.Between(0, 5));
 
         var tuningProblem = tunable.AsProblem(problem.Objective, (ga, random, ct) =>
-            BestOf(ga.RunToCompletion(problem, random, ct: ct)));
+            BestOf(ga.RunToCompletion(problem, random, cancellationToken: ct)));
         #endregion experiment-tunable
 
         #region experiment-tunable-run
@@ -229,7 +229,7 @@ public class ExperimentDocumentationSpecs
         tuner = tuner with { Evaluator = tuner.Evaluator.AsRepeated(5, ObjectiveVectorAggregation.Median) };
 
         var tuningResult = await tuner.TerminatedAfterIterations(10)
-            .RunToCompletionAsync(tuningProblem, RandomNumberGenerator.Create(seed: 42), ct: cancellationToken);
+            .RunToCompletionAsync(tuningProblem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
         var tuned = tunable.Decode(tuningResult.EvaluatedCandidate.Candidate);
         #endregion experiment-tunable-run
 
@@ -263,10 +263,10 @@ public class ExperimentDocumentationSpecs
             .VaryBy("Positions", ParameterRange.Between(1, 4));
 
         var mutatorProblem = tunableMutator.AsProblem(problem.Objective, (mutator, random, ct) =>
-            BestOf((algorithm with { Mutator = mutator }).RunToCompletion(problem, random, ct: ct)));
+            BestOf((algorithm with { Mutator = mutator }).RunToCompletion(problem, random, cancellationToken: ct)));
 
         var mutatorResult = await tuner.TerminatedAfterIterations(10)
-            .RunToCompletionAsync(mutatorProblem, RandomNumberGenerator.Create(seed: 42), ct: cancellationToken);
+            .RunToCompletionAsync(mutatorProblem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
         GaussianMutator tunedMutator = tunableMutator.Decode(mutatorResult.EvaluatedCandidate.Candidate);
         #endregion experiment-tunable-operator
 
