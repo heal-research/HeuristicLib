@@ -128,7 +128,7 @@ public static class ExperimentExtensions
 
         /// <summary>Creates a fresh run and starts its trials, returning one task per trial in trial order.</summary>
         /// <remarks>The token aborts the run, as for <c>CreateRun</c>.</remarks>
-        public ImmutableArray<Task<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)>> RunTrials(
+        public ImmutableArray<Task<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)>> RunAsTasks(
             Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, ExecutionConcurrency? concurrency = null, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
         {
             var run = experiment.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);
@@ -197,7 +197,7 @@ public static class ExperimentExtensions
 
         /// <summary>Creates a fresh run bound to the problem interface and starts its trials, returning one task per trial in trial order.</summary>
         /// <remarks>The token aborts the run, as for <c>CreateRun</c>.</remarks>
-        public ImmutableArray<Task<(ExperimentTrial<TCandidate, TSearchSpace, IProblem<TCandidate, TSearchSpace>, TSearchState, TAlgorithm> Trial, TSearchState State)>> RunTrials(
+        public ImmutableArray<Task<(ExperimentTrial<TCandidate, TSearchSpace, IProblem<TCandidate, TSearchSpace>, TSearchState, TAlgorithm> Trial, TSearchState State)>> RunAsTasks(
             IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, ExecutionConcurrency? concurrency = null, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
         {
             var run = experiment.CreateRun(problem, random, validate: validate, cancellationToken: cancellationToken);

@@ -619,7 +619,7 @@ This was applied across the library after `With*` was found covering three diffe
 genuinely modified its receiver while reading exactly like the other two.
 
 A configuration that is not yet a run names its execution methods with `Run`: algorithms and experiments offer
-`RunStreaming`, `RunToCompletion` and `RunToCompletionAsync`, and experiments also offer `RunTrials`. Each is exactly
+`RunStreaming`, `RunToCompletion` and `RunToCompletionAsync`, and experiments also offer `RunAsTasks`, which returns one task per trial. Each is exactly
 `CreateRun(…)` followed by the run's method. A run uses the bare verb: `Stream`, `Complete`, `CompleteAsync`, and
 `StartTrials`, which returns before the trials finish.
 
