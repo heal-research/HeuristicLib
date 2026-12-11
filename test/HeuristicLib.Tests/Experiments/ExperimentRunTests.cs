@@ -13,7 +13,7 @@ public class ExperimentRunTests
     {
         var algorithm = new AdditiveStepAlgorithm(1);
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
-        var run = algorithm.Repeat(2).CreateRun(problem, RandomNumberGenerator.Create(42));
+        var run = algorithm.Repeat(2).CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         run.Trials.Select(trial => (trial.ProblemPosition, trial.ParameterCandidateIndex, trial.Repetition)).ShouldBe([(0, 0, 0), (0, 0, 1)]);
         run.Trials.ShouldAllBe(trial => ReferenceEquals(trial.Algorithm, algorithm) && ReferenceEquals(trial.Problem, problem));
@@ -24,11 +24,11 @@ public class ExperimentRunTests
     {
         var run = CreateRun();
 
-        _ = run.Stream(ExecutionConcurrency.Concurrent(2), cancellationToken: TestContext.Current.CancellationToken);
+        _ = run.Stream(ExecutionConcurrency.Concurrent(2));
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Ready);
         run.Trials.ShouldAllBe(trial => trial.Run.LifecycleState == RunLifecycleState.Ready);
-        (await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken)).Length.ShouldBe(run.Trials.Length);
+        (await run.CompleteAsync()).Length.ShouldBe(run.Trials.Length);
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
     }
 
@@ -40,10 +40,10 @@ public class ExperimentRunTests
             new ProbeAlgorithm(0, probe, FailDuringSetup: true).AsParameterGrid(),
             new ProbeAlgorithm(1, probe).AsParameterGrid()]));
         var cancellationToken = TestContext.Current.CancellationToken;
-        _ = run.Stream(cancellationToken: cancellationToken);
+        _ = run.Stream();
 
         var exception = await Should.ThrowAsync<AggregateException>(async () =>
-            _ = await run.Stream(cancellationToken: cancellationToken).ToListAsync(cancellationToken));
+            _ = await run.Stream().ToListAsync(cancellationToken));
 
         exception.InnerExceptions.Cast<ExperimentTrialException>().Select(failure => failure.ParameterCandidateIndex).ShouldBe([0]);
         probe.SetupCount.ShouldBe(2);
@@ -56,7 +56,7 @@ public class ExperimentRunTests
     {
         var run = CreateRun();
         var cancellationToken = TestContext.Current.CancellationToken;
-        var stream = run.Stream(cancellationToken: cancellationToken);
+        var stream = run.Stream();
         _ = await run.Trials[0].Run.CompleteAsync();
 
         await Should.ThrowAsync<InvalidOperationException>(async () => _ = await stream.ToListAsync(cancellationToken));
@@ -70,27 +70,31 @@ public class ExperimentRunTests
         var evaluator = new CountingResolutionEvaluator();
         var algorithm = new CountingExecutionAlgorithm(1, evaluator);
         var experiment = algorithm.Repeat(2);
-        var run = experiment.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        var run = experiment.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         algorithm.ExecutionCount.ShouldBe(0);
         evaluator.ExecutionCount.ShouldBe(0);
 
-        _ = run.Stream(cancellationToken: TestContext.Current.CancellationToken);
+        _ = run.Stream();
 
         algorithm.ExecutionCount.ShouldBe(2);
         evaluator.ExecutionCount.ShouldBe(2);
     }
 
     [Fact]
-    public async Task StartTrials_StartsAndConsumesTheExperimentRun()
+    public async Task StartTrials_ReservesTheExperimentUntilItsTrialsEnd()
     {
-        var run = CreateRun();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var run = new GatedAlgorithm(gate.Task).Repeat(2).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
-        var tasks = run.StartTrials(cancellationToken: TestContext.Current.CancellationToken);
+        var tasks = run.StartTrials();
 
-        run.LifecycleState.ShouldNotBe(RunLifecycleState.Ready);
-        Should.Throw<InvalidOperationException>(() => run.StartTrials(cancellationToken: TestContext.Current.CancellationToken));
+        run.LifecycleState.ShouldBe(RunLifecycleState.Running);
+        Should.Throw<InvalidOperationException>(() => run.StartTrials());
+        gate.SetResult();
         await Task.WhenAll(tasks);
+        await run.ExecutionCompletion;
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
         run.Trials.ShouldAllBe(trial => trial.Run.LifecycleState == RunLifecycleState.Completed);
     }
 
@@ -102,21 +106,21 @@ public class ExperimentRunTests
         _ = run.Trials[0].Run.Complete();
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Ready);
-        Should.Throw<InvalidOperationException>(() => run.Stream(cancellationToken: TestContext.Current.CancellationToken));
+        Should.Throw<InvalidOperationException>(() => run.Stream());
         _ = run.Trials[1].Run.Complete();
     }
 
     [Fact]
-    public void CombinedExecution_WithCancelledToken_ConsumesRun()
+    public void Stream_OfARunWhoseTokenIsCanceled_ThrowsAndCancelsTheExperiment()
     {
-        var run = CreateRun();
         using var cancellation = new CancellationTokenSource();
+        var run = CreateRun(cancellation.Token);
         cancellation.Cancel();
 
-        Should.Throw<OperationCanceledException>(() => run.Stream(cancellationToken: cancellation.Token));
+        Should.Throw<OperationCanceledException>(() => run.Stream()).CancellationToken.ShouldBe(cancellation.Token);
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
-        Should.Throw<InvalidOperationException>(() => run.Stream(cancellationToken: TestContext.Current.CancellationToken));
+        Should.Throw<InvalidOperationException>(() => run.Stream());
     }
 
     [Fact]
@@ -124,19 +128,19 @@ public class ExperimentRunTests
     {
         var run = CreateRun();
 
-        _ = await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        _ = await run.CompleteAsync();
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
         run.Trials.ShouldAllBe(trial => trial.Run.LifecycleState == RunLifecycleState.Completed);
     }
 
     [Fact]
-    public async Task LeavingTheStreamAfterCancelingItsToken_ReportsCanceledLifecycle()
+    public async Task LeavingTheStreamAfterCancelingTheRunToken_ReportsCanceledLifecycle()
     {
-        var run = new ProbeAlgorithm(1, HoldAfterYieldMilliseconds: 1_000).Repeat(2).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var run = new ProbeAlgorithm(1, HoldAfterYieldMilliseconds: 1_000).Repeat(2).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
 
-        await foreach (var _ in run.Stream(cancellationToken: cancellation.Token))
+        await foreach (var _ in run.Stream())
         {
             await cancellation.CancelAsync();
             break;
@@ -149,24 +153,23 @@ public class ExperimentRunTests
     public void CancelingDuringPreparation_LeavesNoTrialRunning()
     {
         using var cancellation = new CancellationTokenSource();
-        var run = new PreparationAlgorithm(cancellation.Cancel).Repeat(2).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        var run = new PreparationAlgorithm(cancellation.Cancel).Repeat(2).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
 
-        Should.Throw<OperationCanceledException>(() => run.Stream(cancellationToken: cancellation.Token));
+        Should.Throw<OperationCanceledException>(() => run.Stream());
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
         run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Canceled, RunLifecycleState.Ready]);
     }
 
-    // The token passed to the stream reaches the trial before the experiment's own token linked to it. Here the trial's
-    // callback holds back the experiment's token until the stream has ended, and the next trial must not start meanwhile.
+    // The trial's callback holds the canceling thread until the stream has ended, and the next trial must not start meanwhile.
     [Fact]
-    public async Task CancelingTheStreamToken_CancelsTheExperimentAlsoWhenTheTrialHearsOfItFirst()
+    public async Task CancelingTheRunToken_StartsNoFurtherTrialWhileTheCancellationIsInProgress()
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var released = new ManualResetEventSlim();
-        var run = new HoldingAlgorithm(started, released).Repeat(2).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
         using var cancellation = new CancellationTokenSource();
-        var consuming = run.Stream(cancellationToken: cancellation.Token).ToListAsync(TestContext.Current.CancellationToken).AsTask();
+        var run = new HoldingAlgorithm(started, released).Repeat(2).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
+        var consuming = run.Stream().ToListAsync(TestContext.Current.CancellationToken).AsTask();
         await started.Task.WaitAsync(TestContext.Current.CancellationToken);
         // The callbacks block, so cancel on a thread outside the pool.
         var canceling = Task.Factory.StartNew(cancellation.Cancel, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -188,12 +191,12 @@ public class ExperimentRunTests
     }
 
     [Fact]
-    public async Task ATrialPausedDirectlyWhileTheExperimentRuns_FailsInsteadOfResuming()
+    public async Task ATrialStartedDirectlyWhileTheExperimentRuns_FailsInsteadOfResuming()
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var run = new GatedAlgorithm(gate.Task).Repeat(2).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var experiment = run.Stream(cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken);
+        var run = new GatedAlgorithm(gate.Task).Repeat(2).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: cancellationToken);
+        await using var experiment = run.Stream().GetAsyncEnumerator(cancellationToken);
         (await experiment.MoveNextAsync()).ShouldBeTrue();
         await using (var trial = run.Trials[1].Run.Stream().GetAsyncEnumerator(cancellationToken))
         {
@@ -218,9 +221,9 @@ public class ExperimentRunTests
     public async Task CancelingTheTokenAfterTheLastState_LeavesTheExperimentCompleted()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        var run = new EndingAlgorithm(cancellation.Cancel).Repeat(1).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        var run = new EndingAlgorithm(cancellation.Cancel).Repeat(1).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
 
-        var results = await run.CompleteAsync(cancellationToken: cancellation.Token);
+        var results = await run.CompleteAsync();
 
         results.Length.ShouldBe(1);
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
@@ -303,20 +306,67 @@ public class ExperimentRunTests
     }
 
     [Fact]
-    public async Task DisposingStreamEarly_ReportsStoppedLifecycle()
+    public async Task DisposingStreamEarly_PausesTheExperiment()
     {
         var run = CreateRun();
 
-        await using (var stream = run.Stream(cancellationToken: TestContext.Current.CancellationToken)
-            .GetAsyncEnumerator(TestContext.Current.CancellationToken))
+        await using (var stream = run.Stream().GetAsyncEnumerator(TestContext.Current.CancellationToken))
             (await stream.MoveNextAsync()).ShouldBeTrue();
 
-        run.LifecycleState.ShouldBe(RunLifecycleState.Stopped);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+        (await run.CompleteAsync()).Length.ShouldBe(run.Trials.Length);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+    }
+
+    [Fact]
+    public async Task ACompletedExperiment_StreamsNothingAndReturnsItsFinalStatesAgain()
+    {
+        var run = CreateRun();
+        var results = await run.CompleteAsync();
+
+        (await run.Stream().ToListAsync(TestContext.Current.CancellationToken)).ShouldBeEmpty();
+        var again = await run.CompleteAsync();
+        var tasks = run.StartTrials();
+
+        again.ShouldBe(results);
+        (await Task.WhenAll(tasks)).ShouldBe(results);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+    }
+
+    // The trials receive the token passed to CreateRun itself, so only the caller can cancel what they observe.
+    [Fact]
+    public async Task TrialsReceiveTheTokenPassedToCreateRun()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var received = new List<CancellationToken>();
+        var run = new TokenRecordingAlgorithm(received.Add).Repeat(2).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
+
+        _ = await run.Stream().ToListAsync(TestContext.Current.CancellationToken);
+
+        received.ShouldBe([cancellation.Token, cancellation.Token]);
+        cancellation.IsCancellationRequested.ShouldBeFalse();
+    }
+
+    // Records the token it runs with and yields one state.
+    private sealed record TokenRecordingAlgorithm(Action<CancellationToken> Record) : Algorithm<TokenRecordingAlgorithm, int, PopulationState<int>>
+    {
+        protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope) =>
+            new Executor(Record);
+
+        private sealed class Executor(Action<CancellationToken> record) : AlgorithmExecutor<PopulationState<int>>
+        {
+            public override async IAsyncEnumerable<PopulationState<int>> RunStreamingAsync(IRandomNumberGenerator random, PopulationState<int>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
+            {
+                record(ct);
+                await Task.CompletedTask;
+                yield return ExperimentTestSupport.CreateState(1);
+            }
+        }
     }
 
     private static Experiment<int, AdditiveStepAlgorithm, PopulationState<int>> CreateExperiment() =>
         new AdditiveStepAlgorithm(1).Repeat(2);
 
-    private static ExperimentRun<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>, AdditiveStepAlgorithm> CreateRun() =>
-        CreateExperiment().CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+    private static ExperimentRun<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>, AdditiveStepAlgorithm> CreateRun(CancellationToken? cancellationToken = null) =>
+        CreateExperiment().CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: cancellationToken ?? TestContext.Current.CancellationToken);
 }

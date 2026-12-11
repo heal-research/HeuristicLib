@@ -19,8 +19,5 @@ public enum RunLifecycleState
     Canceled,
 
     /// <summary>Executor construction or execution failed.</summary>
-    Failed,
-
-    /// <summary>The consumer ended an experiment's stream early. Unlike a paused run, the experiment cannot continue.</summary>
-    Stopped
+    Failed
 }

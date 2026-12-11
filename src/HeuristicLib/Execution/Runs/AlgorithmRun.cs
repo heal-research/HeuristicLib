@@ -165,6 +165,9 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
 
     public IRandomNumberGenerator Random { get; }
 
+    // The last state the run yielded, which an experiment reports for a trial that has ended.
+    internal TSearchState? LastState => lastState;
+
     /// <summary>Creates a ready run without placing substitutions or validating configuration contracts.</summary>
     /// <param name="algorithm">The algorithm to run.</param>
     /// <param name="problem">The problem to run it on.</param>

@@ -13,7 +13,7 @@ public class ExperimentExecutionTests
         var experiment = CreateExperiment(new ProbeAlgorithm(10), new ProbeAlgorithm(20), new ProbeAlgorithm(30));
         var run = ExperimentTestSupport.CreateRun(experiment);
 
-        var entries = await run.Stream(ExecutionConcurrency.Sequential(), cancellationToken: TestContext.Current.CancellationToken)
+        var entries = await run.Stream(ExecutionConcurrency.Sequential())
             .ToListAsync(TestContext.Current.CancellationToken);
 
         entries.Select(entry => entry.Trial.ParameterCandidateIndex).ShouldBe([0, 1, 2]);
@@ -26,9 +26,9 @@ public class ExperimentExecutionTests
         var probe = new ExecutionProbe();
         var algorithm = new ProbeAlgorithm(1, probe, DelayMilliseconds: 30);
         var experiment = algorithm.Repeat(6);
-        var run = experiment.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        var run = experiment.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
-        _ = await run.CompleteAsync(ExecutionConcurrency.Concurrent(2), cancellationToken: TestContext.Current.CancellationToken);
+        _ = await run.CompleteAsync(ExecutionConcurrency.Concurrent(2));
 
         probe.SetupCount.ShouldBe(6);
         probe.ExecutionCount.ShouldBe(6);
@@ -46,7 +46,7 @@ public class ExperimentExecutionTests
             new ProbeAlgorithm(4, probe, DelayMilliseconds: 30));
         var run = ExperimentTestSupport.CreateRun(experiment);
 
-        _ = await run.CompleteAsync(ExecutionConcurrency.Concurrent(), cancellationToken: TestContext.Current.CancellationToken);
+        _ = await run.CompleteAsync(ExecutionConcurrency.Concurrent());
 
         probe.MaximumActiveExecutions.ShouldBe(4);
     }
@@ -63,12 +63,12 @@ public class ExperimentExecutionTests
         var experiment = Experiment.Create(grid, repetitions: 3) with
         { ShareRandomStreamsAcrossParameterCandidates = shareRandomStreams };
         var problems = new[] { MetaAlgorithmTestHelpers.CreateIntegerProblem(), MetaAlgorithmTestHelpers.CreateIntegerProblem(), MetaAlgorithmTestHelpers.CreateIntegerProblem() };
-        var sequentialRun = experiment.CreateRun(problems, RandomNumberGenerator.Create(123));
-        var concurrentRun = experiment.CreateRun(problems, RandomNumberGenerator.Create(123));
+        var sequentialRun = experiment.CreateRun(problems, RandomNumberGenerator.Create(123), cancellationToken: TestContext.Current.CancellationToken);
+        var concurrentRun = experiment.CreateRun(problems, RandomNumberGenerator.Create(123), cancellationToken: TestContext.Current.CancellationToken);
 
-        var sequential = await sequentialRun.CompleteAsync(ExecutionConcurrency.Sequential(), cancellationToken: TestContext.Current.CancellationToken);
+        var sequential = await sequentialRun.CompleteAsync(ExecutionConcurrency.Sequential());
         probe.MaximumActiveExecutions.ShouldBe(1);
-        var concurrent = await concurrentRun.CompleteAsync(ExecutionConcurrency.Concurrent(2), cancellationToken: TestContext.Current.CancellationToken);
+        var concurrent = await concurrentRun.CompleteAsync(ExecutionConcurrency.Concurrent(2));
 
         probe.MaximumActiveExecutions.ShouldBe(2);
         sequential.Length.ShouldBe(18);
@@ -84,11 +84,11 @@ public class ExperimentExecutionTests
             new ProbeAlgorithm(1, probe, DelayMilliseconds: 1_000),
             new ProbeAlgorithm(2, probe, DelayMilliseconds: 1_000),
             new ProbeAlgorithm(3, probe, DelayMilliseconds: 1_000));
-        var run = ExperimentTestSupport.CreateRun(experiment);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var run = ExperimentTestSupport.CreateRun(experiment, cancellationToken: cancellation.Token);
 
         // Cancel only once every trial is active, however long the trials take to start.
-        var completion = run.CompleteAsync(ExecutionConcurrency.Concurrent(), cancellationToken: cancellation.Token);
+        var completion = run.CompleteAsync(ExecutionConcurrency.Concurrent());
         await probe.WaitForExecutionsAsync(3, TestContext.Current.CancellationToken);
         await cancellation.CancelAsync();
 
@@ -107,37 +107,39 @@ public class ExperimentExecutionTests
             new ProbeAlgorithm(1, FailDuringExecution: true),
             new ProbeAlgorithm(2, DelayMilliseconds: 1_000),
             new ProbeAlgorithm(3, DelayMilliseconds: 1_000));
-        var run = ExperimentTestSupport.CreateRun(experiment);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var run = ExperimentTestSupport.CreateRun(experiment, cancellationToken: cancellation.Token);
         cancellation.CancelAfter(TimeSpan.FromMilliseconds(30));
 
         await Should.ThrowAsync<OperationCanceledException>(() =>
-            run.CompleteAsync(ExecutionConcurrency.Concurrent(2), cancellationToken: cancellation.Token));
+            run.CompleteAsync(ExecutionConcurrency.Concurrent(2)));
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
     }
 
     [Fact]
-    public async Task DisposingConcurrentStream_CancelsActiveTrialsAndLeavesPendingTrialsUnstarted()
+    public async Task DisposingConcurrentStream_PausesActiveTrialsAndLeavesPendingTrialsUnstarted()
     {
-        var probe = new ExecutionProbe();
-        // Holds until disposing cancels it, so that no active trial can finish and let a pending one start.
-        var algorithm = new ProbeAlgorithm(1, probe, HoldAfterYieldMilliseconds: 600_000);
-        var run = algorithm.Repeat(4).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        var gate = new StepGate();
+        var run = new SteppingAlgorithm(3, gate.BeforeStep).Repeat(4).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
-        await using (var enumerator = run.Stream(ExecutionConcurrency.Concurrent(2), cancellationToken: TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken))
-        {
-            (await enumerator.MoveNextAsync()).ShouldBeTrue();
-            await probe.WaitForExecutionsAsync(2, TestContext.Current.CancellationToken);
-        }
+        var enumerator = run.Stream(ExecutionConcurrency.Concurrent(2)).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        (await enumerator.MoveNextAsync()).ShouldBeTrue();
+        await gate.WaitUntilHoldingAsync(2, TestContext.Current.CancellationToken);
+        // Leaving waits for the active trials to finish their iterations.
+        var disposal = enumerator.DisposeAsync().AsTask();
+        gate.Release(2);
+        await disposal;
 
-        probe.ExecutionCount.ShouldBe(2);
-        probe.ActiveExecutions.ShouldBe(0);
-        run.LifecycleState.ShouldBe(RunLifecycleState.Stopped);
-        Should.Throw<InvalidOperationException>(() => run.Stream(cancellationToken: TestContext.Current.CancellationToken));
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Paused, RunLifecycleState.Paused, RunLifecycleState.Ready, RunLifecycleState.Ready]);
+        gate.Open();
+        var results = await run.CompleteAsync(ExecutionConcurrency.Concurrent(2));
+        results.Select(result => MetaAlgorithmTestHelpers.StateCandidate(result.State)).ShouldBe([3, 3, 3, 3]);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
     }
 
     [Fact]
-    public async Task DisposingStream_CancelsATrialWaitingOnItsToken()
+    public async Task DisposingStream_WaitsForTheActiveIterationUntilTheRunTokenEndsIt()
     {
         var enteredWait = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var disposalCount = 0;
@@ -153,29 +155,20 @@ public class ExperimentExecutionTests
                 await Task.Delay(Timeout.InfiniteTimeSpan, token);
                 return false;
             });
-        var run = ExperimentTestSupport.CreateRun(algorithm.Repeat(2));
         var testToken = TestContext.Current.CancellationToken;
-        using var callerCancellation = CancellationTokenSource.CreateLinkedTokenSource(testToken);
-        var stream = run.Stream(cancellationToken: callerCancellation.Token).GetAsyncEnumerator(testToken);
+        using var runCancellation = CancellationTokenSource.CreateLinkedTokenSource(testToken);
+        var run = ExperimentTestSupport.CreateRun(algorithm.Repeat(2), cancellationToken: runCancellation.Token);
+        var stream = run.Stream().GetAsyncEnumerator(testToken);
         (await stream.MoveNextAsync()).ShouldBeTrue();
         await enteredWait.Task.WaitAsync(testToken);
 
         var disposal = stream.DisposeAsync().AsTask();
-        try
-        {
-            await disposal.WaitAsync(TimeSpan.FromSeconds(5), testToken);
-        }
-        finally
-        {
-            if (!disposal.IsCompleted)
-            {
-                await callerCancellation.CancelAsync();
-                await disposal.WaitAsync(TimeSpan.FromSeconds(5), testToken);
-            }
-        }
+        await Task.Delay(100, testToken);
+        disposal.IsCompleted.ShouldBeFalse();
+        await runCancellation.CancelAsync();
+        await disposal.WaitAsync(TimeSpan.FromSeconds(5), testToken);
 
-        callerCancellation.IsCancellationRequested.ShouldBeFalse();
-        run.LifecycleState.ShouldBe(RunLifecycleState.Stopped);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
         run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Canceled, RunLifecycleState.Ready]);
         disposalCount.ShouldBe(1);
     }
@@ -186,9 +179,9 @@ public class ExperimentExecutionTests
         using var released = new ManualResetEventSlim();
         var releasedInTime = false;
         var run = new BlockingAlgorithm(() => releasedInTime = released.Wait(TimeSpan.FromSeconds(10), CancellationToken.None))
-            .Repeat(1).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+            .Repeat(1).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
-        var tasks = run.StartTrials(cancellationToken: TestContext.Current.CancellationToken);
+        var tasks = run.StartTrials();
         released.Set();
         await tasks.Single();
 
@@ -217,10 +210,10 @@ public class ExperimentExecutionTests
     {
         var probe = new ExecutionProbe();
         var algorithm = new ProbeAlgorithm(1, probe, DelayMilliseconds: 1_000);
-        var run = algorithm.Repeat(4).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var run = algorithm.Repeat(4).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
 
-        var trialTasks = run.StartTrials(ExecutionConcurrency.Concurrent(2), cancellationToken: cancellation.Token);
+        var trialTasks = run.StartTrials(ExecutionConcurrency.Concurrent(2));
         while (probe.ExecutionCount < 2)
         {
             await Task.Delay(1, TestContext.Current.CancellationToken);
@@ -229,7 +222,9 @@ public class ExperimentExecutionTests
         await cancellation.CancelAsync();
         await Should.ThrowAsync<OperationCanceledException>(() => Task.WhenAll(trialTasks));
 
-        trialTasks.ShouldAllBe(task => task.IsCompleted);
+        trialTasks.ShouldAllBe(task => task.IsCanceled);
+        foreach (var task in trialTasks)
+            (await Should.ThrowAsync<OperationCanceledException>(() => task)).CancellationToken.ShouldBe(cancellation.Token);
         probe.ExecutionCount.ShouldBe(2);
         probe.ActiveExecutions.ShouldBe(0);
     }
@@ -252,10 +247,10 @@ public class ExperimentExecutionTests
                 await finishMove.Task;
                 return true;
             });
-        var run = ExperimentTestSupport.CreateRun(algorithm.Repeat(2));
         var testToken = TestContext.Current.CancellationToken;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(testToken);
-        var tasks = run.StartTrials(cancellationToken: cancellation.Token);
+        var run = ExperimentTestSupport.CreateRun(algorithm.Repeat(2), cancellationToken: cancellation.Token);
+        var tasks = run.StartTrials();
         await enteredWait.Task.WaitAsync(testToken);
 
         await cancellation.CancelAsync();
@@ -274,10 +269,10 @@ public class ExperimentExecutionTests
     {
         var probe = new ExecutionProbe();
         var algorithm = new ProbeAlgorithm(1, probe, DelayMilliseconds: 10);
-        var run = algorithm.Repeat(3).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+        var run = algorithm.Repeat(3).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
         var concurrency = ExecutionConcurrency.Concurrent(1);
 
-        _ = await run.CompleteAsync(concurrency, cancellationToken: TestContext.Current.CancellationToken);
+        _ = await run.CompleteAsync(concurrency);
 
         concurrency.Kind.ShouldBe(ExecutionConcurrencyKind.Concurrent);
         probe.ExecutionCount.ShouldBe(3);
@@ -295,7 +290,7 @@ public class ExperimentExecutionTests
         var run = ExperimentTestSupport.CreateRun(experiment);
 
         var exception = await Should.ThrowAsync<AggregateException>(() =>
-            run.CompleteAsync(ExecutionConcurrency.Concurrent(2), cancellationToken: TestContext.Current.CancellationToken));
+            run.CompleteAsync(ExecutionConcurrency.Concurrent(2)));
 
         exception.InnerExceptions.Cast<ExperimentTrialException>().Select(failure => failure.ParameterCandidateIndex).ShouldBe([0, 2]);
         run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
@@ -315,7 +310,7 @@ public class ExperimentExecutionTests
         var run = ExperimentTestSupport.CreateRun(experiment);
 
         var exception = await Should.ThrowAsync<AggregateException>(async () =>
-            _ = await run.Stream(ExecutionConcurrency.Concurrent(2), cancellationToken: TestContext.Current.CancellationToken)
+            _ = await run.Stream(ExecutionConcurrency.Concurrent(2))
                 .ToListAsync(TestContext.Current.CancellationToken));
 
         exception.InnerExceptions.Cast<ExperimentTrialException>().Select(failure => failure.ParameterCandidateIndex).ShouldBe([0, 2]);
@@ -333,7 +328,7 @@ public class ExperimentExecutionTests
             new ProbeAlgorithm(2, probe, FailDuringSetup: true));
         var run = ExperimentTestSupport.CreateRun(experiment);
 
-        var trialTasks = run.StartTrials(ExecutionConcurrency.Concurrent(2), cancellationToken: TestContext.Current.CancellationToken);
+        var trialTasks = run.StartTrials(ExecutionConcurrency.Concurrent(2));
 
         _ = await Should.ThrowAsync<ExperimentTrialException>(() => Task.WhenAll(trialTasks));
 
@@ -357,7 +352,7 @@ public class ExperimentExecutionTests
             new ProbeAlgorithm(3, probe, DelayMilliseconds: 10));
         var run = ExperimentTestSupport.CreateRun(experiment);
 
-        var trialTasks = run.StartTrials(ExecutionConcurrency.Sequential(), cancellationToken: TestContext.Current.CancellationToken);
+        var trialTasks = run.StartTrials(ExecutionConcurrency.Sequential());
         _ = await Task.WhenAll(trialTasks);
 
         probe.MaximumActiveExecutions.ShouldBe(1);
@@ -371,7 +366,7 @@ public class ExperimentExecutionTests
         var run = ExperimentTestSupport.CreateRun(experiment);
 
         var exception = await Should.ThrowAsync<AggregateException>(() =>
-            run.CompleteAsync(ExecutionConcurrency.Sequential(), cancellationToken: TestContext.Current.CancellationToken));
+            run.CompleteAsync(ExecutionConcurrency.Sequential()));
 
         var trialException = exception.InnerExceptions.Single().ShouldBeOfType<ExperimentTrialException>();
         trialException.ParameterCandidateIndex.ShouldBe(0);
@@ -384,7 +379,7 @@ public class ExperimentExecutionTests
         var experiment = CreateExperiment(new ProbeAlgorithm(0, YieldState: false), new ProbeAlgorithm(1));
         var run = ExperimentTestSupport.CreateRun(experiment);
 
-        var entries = await run.Stream(ExecutionConcurrency.Sequential(), cancellationToken: TestContext.Current.CancellationToken)
+        var entries = await run.Stream(ExecutionConcurrency.Sequential())
             .ToListAsync(TestContext.Current.CancellationToken);
 
         entries.Select(entry => entry.Trial.ParameterCandidateIndex).ShouldBe([1]);
@@ -401,7 +396,7 @@ public class ExperimentExecutionTests
         var run = ExperimentTestSupport.CreateRun(experiment);
 
         var exception = await Should.ThrowAsync<AggregateException>(() =>
-            run.CompleteAsync(ExecutionConcurrency.Concurrent(), cancellationToken: TestContext.Current.CancellationToken));
+            run.CompleteAsync(ExecutionConcurrency.Concurrent()));
 
         exception.InnerExceptions.Cast<ExperimentTrialException>().Select(failure => failure.ParameterCandidateIndex).ShouldBe([0, 1]);
     }

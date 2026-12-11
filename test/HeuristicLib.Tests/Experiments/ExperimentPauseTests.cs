@@ -1,0 +1,208 @@
+using HEAL.HeuristicLib.Experiments;
+using HEAL.HeuristicLib.Tests.Experiments.TestSupport;
+using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
+
+namespace HEAL.HeuristicLib.Tests.Experiments;
+
+public class ExperimentPauseTests
+{
+    [Fact]
+    public async Task RequestPause_EndsTheStreamOnceTheActiveTrialDeliversItsState_AndANewStreamResumes()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var gate = new StepGate();
+        var run = ExperimentTestSupport.CreateRun(new SteppingAlgorithm(3, gate.BeforeStep).Repeat(2));
+        var entries = new List<(int Repetition, int Candidate)>();
+
+        await foreach (var (trial, state) in run.Stream())
+        {
+            entries.Add((trial.Repetition, MetaAlgorithmTestHelpers.StateCandidate(state)));
+            if (entries.Count == 1)
+            {
+                await gate.WaitUntilHoldingAsync(1, cancellationToken);
+                run.RequestPause();
+                gate.Release(1);
+            }
+        }
+
+        entries.ShouldBe([(0, 1), (0, 2)]);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Paused, RunLifecycleState.Ready]);
+
+        gate.Open();
+        var resumed = (await run.Stream().ToListAsync(cancellationToken)).Select(entry => (entry.Trial.Repetition, MetaAlgorithmTestHelpers.StateCandidate(entry.State)));
+
+        resumed.ShouldBe([(0, 3), (1, 1), (1, 2), (1, 3)]);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+    }
+
+    [Fact]
+    public async Task RequestPause_WhileNoStreamIsActive_HasNoEffect()
+    {
+        var run = ExperimentTestSupport.CreateRun(new SteppingAlgorithm(2).Repeat(2));
+
+        run.RequestPause();
+        var entries = await run.Stream().ToListAsync(TestContext.Current.CancellationToken);
+
+        entries.Count.ShouldBe(4);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+    }
+
+    // The canceled token ends the stream before the next state, and it takes precedence over the pause request, which
+    // makes the trial stop after its current iteration. The state the trial finishes meanwhile is not streamed, and the
+    // trial continues from it.
+    [Fact]
+    public async Task WithCancellation_PausesTheExperimentAndThrowsWithItsTokenAlsoAfterAPauseRequest()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var gate = new StepGate();
+        var run = ExperimentTestSupport.CreateRun(new SteppingAlgorithm(3, gate.BeforeStep).Repeat(2));
+        using var reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var candidates = new List<int>();
+
+        var thrown = await Should.ThrowAsync<OperationCanceledException>(async () =>
+        {
+            await foreach (var (_, state) in run.Stream().WithCancellation(reading.Token))
+            {
+                candidates.Add(MetaAlgorithmTestHelpers.StateCandidate(state));
+                await gate.WaitUntilHoldingAsync(1, cancellationToken);
+                await reading.CancelAsync();
+                run.RequestPause();
+                gate.Release(1);
+            }
+        });
+
+        thrown.CancellationToken.ShouldBe(reading.Token);
+        candidates.ShouldBe([1]);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Paused, RunLifecycleState.Ready]);
+        gate.Open();
+        (await run.CompleteAsync()).Select(result => MetaAlgorithmTestHelpers.StateCandidate(result.State)).ShouldBe([3, 3]);
+    }
+
+    [Fact]
+    public async Task TheRunToken_TakesPrecedenceOverTheWithCancellationToken()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var runCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var gate = new StepGate();
+        var run = ExperimentTestSupport.CreateRun(new SteppingAlgorithm(3, gate.BeforeStep).Repeat(2), cancellationToken: runCancellation.Token);
+
+        var thrown = await Should.ThrowAsync<OperationCanceledException>(async () =>
+        {
+            await foreach (var _ in run.Stream().WithCancellation(reading.Token))
+            {
+                await reading.CancelAsync();
+                await runCancellation.CancelAsync();
+            }
+        });
+
+        thrown.CancellationToken.ShouldBe(runCancellation.Token);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Canceled, RunLifecycleState.Ready]);
+    }
+
+    [Fact]
+    public async Task ATrialPausedThroughItsRun_LeavesTheStreamedExperimentPausedOnceTheOthersEnd()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var gate = new StepGate();
+        var run = ExperimentTestSupport.CreateRun(new SteppingAlgorithm(3, gate.BeforeStep).Repeat(2));
+        var entries = new List<(int Repetition, int Candidate)>();
+
+        await foreach (var (trial, state) in run.Stream())
+        {
+            entries.Add((trial.Repetition, MetaAlgorithmTestHelpers.StateCandidate(state)));
+            if (entries.Count == 1)
+            {
+                await gate.WaitUntilHoldingAsync(1, cancellationToken);
+                run.Trials[0].Run.RequestPause();
+                gate.Open();
+            }
+        }
+
+        entries.ShouldBe([(0, 1), (0, 2), (1, 1), (1, 2), (1, 3)]);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Paused, RunLifecycleState.Completed]);
+        var resumed = (await run.Stream().ToListAsync(cancellationToken)).Select(entry => (entry.Trial.Repetition, MetaAlgorithmTestHelpers.StateCandidate(entry.State)));
+        resumed.ShouldBe([(0, 3)]);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+    }
+
+    [Fact]
+    public async Task ATrialPausedThroughItsRun_ContinuesWhileCompleteAsyncRunsIt()
+    {
+        var gate = new StepGate();
+        var run = ExperimentTestSupport.CreateRun(new SteppingAlgorithm(3, gate.BeforeStep).Repeat(1));
+
+        var completion = run.CompleteAsync();
+        await gate.WaitUntilHoldingAsync(1, TestContext.Current.CancellationToken);
+        run.Trials[0].Run.RequestPause();
+        gate.Open();
+        var results = await completion;
+
+        results.Select(result => MetaAlgorithmTestHelpers.StateCandidate(result.State)).ShouldBe([3]);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+        run.Trials[0].Run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+    }
+
+    [Fact]
+    public async Task RequestPause_HasNoEffectWhileCompleteAsyncRunsTheTrials()
+    {
+        var gate = new StepGate();
+        var run = ExperimentTestSupport.CreateRun(new SteppingAlgorithm(3, gate.BeforeStep).Repeat(2));
+
+        var completion = run.CompleteAsync();
+        await gate.WaitUntilHoldingAsync(1, TestContext.Current.CancellationToken);
+        run.RequestPause();
+        gate.Open();
+        var results = await completion;
+
+        results.Select(result => MetaAlgorithmTestHelpers.StateCandidate(result.State)).ShouldBe([3, 3]);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+    }
+
+    [Fact]
+    public async Task AResumedExperiment_RejectsAnInitialStateAndStartsItsRemainingTrialsFromTheFirstOne()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var gate = new StepGate();
+        var run = ExperimentTestSupport.CreateRun(new SteppingAlgorithm(2, gate.BeforeStep).Repeat(2));
+
+        var stream = run.Stream(initialState: ExperimentTestSupport.CreateState(10)).GetAsyncEnumerator(cancellationToken);
+        (await stream.MoveNextAsync()).ShouldBeTrue();
+        MetaAlgorithmTestHelpers.StateCandidate(stream.Current.State).ShouldBe(11);
+        await gate.WaitUntilHoldingAsync(1, cancellationToken);
+        var disposal = stream.DisposeAsync().AsTask();
+        gate.Release(1);
+        await disposal;
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+        Should.Throw<InvalidOperationException>(() => run.Stream(initialState: ExperimentTestSupport.CreateState(20)));
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+        gate.Open();
+        var results = await run.CompleteAsync();
+
+        results.Select(result => MetaAlgorithmTestHelpers.StateCandidate(result.State)).ShouldBe([12, 12]);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+    }
+
+    [Fact]
+    public async Task ATrialFailure_IsReportedWhenTheResumedExperimentEnds()
+    {
+        var experiment = Experiment.Create([
+            new ProbeAlgorithm(0, FailDuringExecution: true).AsParameterGrid(),
+            new ProbeAlgorithm(1).AsParameterGrid(),
+            new ProbeAlgorithm(2).AsParameterGrid()]);
+        var run = ExperimentTestSupport.CreateRun(experiment);
+
+        await foreach (var _ in run.Stream())
+            break;
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+        var exception = await Should.ThrowAsync<AggregateException>(() => run.CompleteAsync());
+        exception.InnerExceptions.Cast<ExperimentTrialException>().Select(failure => failure.ParameterCandidateIndex).ShouldBe([0]);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
+    }
+}

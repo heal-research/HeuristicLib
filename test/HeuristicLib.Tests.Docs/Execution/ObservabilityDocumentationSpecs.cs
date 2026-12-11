@@ -138,8 +138,9 @@ public sealed class ObservabilityDocumentationSpecs
         var quality = algorithm.Iterations.TracePopulationQuality(
             clocks: [evaluations.Clock]);
         var run = algorithm.Repeat(2).CreateRun(problem, random,
-            [quality, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)]);
-        await run.CompleteAsync(cancellationToken: cancellationToken);
+            [quality, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)],
+            cancellationToken: cancellationToken);
+        await run.CompleteAsync();
         var analyses = run.Trials.Select(trial => trial.Run.Result(quality)).ToList();
         #endregion observability-experiment-setup
 
@@ -161,8 +162,9 @@ public sealed class ObservabilityDocumentationSpecs
         var grid = ga.AsParameterGrid()
             .VaryBy(GeneticAlgorithm<RealVector>.PopulationSizeParameter, [4, 8])
             .VaryBy("MutationRate", [0.1, 0.3]);
-        var run = Experiment.Create(grid, repetitions: 5).CreateRun(problem, random, [best]);
-        await run.CompleteAsync(cancellationToken: cancellationToken);
+        var run = Experiment.Create(grid, repetitions: 5).CreateRun(problem, random, [best],
+            cancellationToken: cancellationToken);
+        await run.CompleteAsync();
 
         // Read every trial at one evaluation budget, so a larger population gets no extra evaluations.
         // 16 completes four batches of 4 and two batches of 8, so every trial reaches it exactly.

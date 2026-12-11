@@ -19,9 +19,9 @@ public class ExperimentAnalysisTests
         var algorithm = new CountingExecutionAlgorithm(1, new CountingResolutionEvaluator());
         var calls = new Counter();
         var run = algorithm.Repeat(3).CreateRun(
-            MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), [algorithm.Evaluator.Invocations.Counting(calls)]);
+            MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), [algorithm.Evaluator.Invocations.Counting(calls)], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(ExecutionConcurrency.Concurrent(concurrency), cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync(ExecutionConcurrency.Concurrent(concurrency));
 
         run.Trials.Select(trial => trial.Repetition).ShouldBe([0, 1, 2]);
         run.Trials.ShouldAllBe(trial => trial.Run.Result(calls).CurrentCount == 1);
@@ -54,7 +54,8 @@ public class ExperimentAnalysisTests
         var grid = algorithm.AsParameterGrid().VaryBy(AdditiveStepAlgorithm.EvaluatorParameter, [first, second]);
         var experiment = Experiment.Create(grid, repetitions: 2);
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
-        var run = experiment.CreateRun([problem, MetaAlgorithmTestHelpers.CreateIntegerProblem()], RandomNumberGenerator.Create(42), [best]);
+        var run = experiment.CreateRun([problem, MetaAlgorithmTestHelpers.CreateIntegerProblem()], RandomNumberGenerator.Create(42), [best],
+            cancellationToken: TestContext.Current.CancellationToken);
 
         run.Trials[0].Algorithm.Evaluator.ShouldBeSameAs(first);
         run.Trials[2].Algorithm.Evaluator.ShouldBeSameAs(second);
@@ -64,7 +65,7 @@ public class ExperimentAnalysisTests
         foreach (var trial in run.Trials)
             Should.Throw<InvalidOperationException>(() => trial.Algorithm.CreateRun(trial.Problem, RandomNumberGenerator.Create(42)).Result(best));
 
-        await run.CompleteAsync(ExecutionConcurrency.Concurrent(2), cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync(ExecutionConcurrency.Concurrent(2));
 
         run.Trials.ShouldAllBe(trial => trial.Run.Result(best).Count > 0);
         run.Trials.Select(trial => trial.Run.Result(best)).Distinct(ReferenceEqualityComparer.Instance).Count().ShouldBe(8);

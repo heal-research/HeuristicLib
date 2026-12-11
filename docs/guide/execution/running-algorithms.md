@@ -162,7 +162,7 @@ A pause request or ending enumeration early, including disposing the stream, lea
 
 Natural completion sets `Completed` after iterator cleanup succeeds. If the executor throws while it is built, during iteration or during that cleanup, the run disposes the iterator and propagates the exception. It sets `Canceled` for an `OperationCanceledException` after the run's token was canceled and `Failed` otherwise. A timeout inside an evaluation is therefore a failure. A failed or canceled run cannot resume. A construction failure also ends its resolution scope tree.
 
-A canceled run stays `Canceled` even if cleaning up its iterator throws. [Experiment runs](/guide/execution/experiments#run-lifecycle) do not support pause and resume.
+A canceled run stays `Canceled` even if cleaning up its iterator throws. [Experiment runs](/guide/execution/experiments#pause-or-cancel-an-experiment) pause, resume and cancel the same way.
 
 ## Next steps
 

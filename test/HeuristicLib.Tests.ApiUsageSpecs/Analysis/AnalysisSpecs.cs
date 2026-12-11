@@ -98,9 +98,9 @@ public class AnalysisSpecs
         var evaluations = new Counter();
         var quality = algorithm.Iterations.TracePopulationQuality(clocks: [evaluations.Clock]);
         IAlgorithm<RealVector, PopulationState<RealVector>> receiver = algorithm;
-        var run = receiver.Substitute(quality, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)).Repeat(2).CreateRun(problem, RandomNumberGenerator.Create(42));
+        var run = receiver.Substitute(quality, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)).Repeat(2).CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Trials[0].Run.Result(quality).ShouldNotBeSameAs(run.Trials[1].Run.Result(quality));
         run.Trials.ShouldAllBe(trial => trial.Run.Result(quality).SampleCount == 4);

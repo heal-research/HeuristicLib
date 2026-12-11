@@ -174,10 +174,6 @@ public class InferenceConstructionSpecs
         var populationState = PopulationState.From(population);
         var fluentPopulationState = population.ToPopulationState();
         var bestMedianWorst = BestMedianWorstEntry.From(evaluatedCandidate, evaluatedCandidate, evaluatedCandidate);
-        var problem = new TestFunctionProblem(new RastriginFunction(dimension: 3));
-        var run = CreateAlgorithm(problem).Repeat(1).CreateRun(problem, RandomNumberGenerator.Create(42));
-        var trial = run.Trials[0];
-        var streamEntry = ExperimentStreamEntry.From(trial, populationState);
 
         parents.Parent1.ShouldBeSameAs(first);
         fluentParents.Parent2.ShouldBeSameAs(second);
@@ -186,7 +182,6 @@ public class InferenceConstructionSpecs
         populationState.Population.ShouldBeSameAs(population);
         fluentPopulationState.Population.ShouldBeSameAs(population);
         bestMedianWorst.Best.ShouldBeSameAs(evaluatedCandidate);
-        streamEntry.Trial.ShouldBeSameAs(trial);
     }
 
     private static GeneticAlgorithm<RealVector> CreateAlgorithm(TestFunctionProblem problem)

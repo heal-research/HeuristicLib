@@ -145,8 +145,8 @@ public class ExperimentDocumentationSpecs
         var cancellationToken = TestContext.Current.CancellationToken;
 
         #region experiment-concurrency
-        var run = experiment.CreateRun(problem, RandomNumberGenerator.Create(seed: 789));
-        var tasks = run.StartTrials(ExecutionConcurrency.Concurrent(4), cancellationToken: cancellationToken);
+        var run = experiment.CreateRun(problem, RandomNumberGenerator.Create(seed: 789), cancellationToken: cancellationToken);
+        var tasks = run.StartTrials(ExecutionConcurrency.Concurrent(4));
 
         await foreach (var completedTask in Task.WhenEach(tasks))
         {
@@ -157,6 +157,45 @@ public class ExperimentDocumentationSpecs
 
         tasks.Length.ShouldBe(4);
         tasks.ShouldAllBe(task => task.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task APausedExperimentContinuesWithTheSameResults()
+    {
+        var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
+        var experiment = CreateAlgorithm().Repeat(4);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var pauseButton = new PauseButton();
+        var shownStates = 0;
+        IReadOnlyList<PopulationState<RealVector>>? finalStates = null;
+        // The button is clicked when the first state arrives.
+        void ShowProgress<TTrial>(TTrial trial, PopulationState<RealVector> state)
+        {
+            if (++shownStates == 1)
+                pauseButton.Click();
+        }
+        void ShowResults<TTrial>(IReadOnlyList<(TTrial Trial, PopulationState<RealVector> State)> results) =>
+            finalStates = [.. results.Select(result => result.State)];
+
+        #region experiment-pause
+        var run = experiment.CreateRun(problem, RandomNumberGenerator.Create(seed: 789), cancellationToken: cancellationToken);
+        pauseButton.Clicked += run.RequestPause;
+
+        await foreach (var (trial, state) in run.Stream(ExecutionConcurrency.Concurrent(2)))
+            ShowProgress(trial, state);
+
+        if (run.LifecycleState == RunLifecycleState.Paused)
+        {
+            // Continues the paused trials, then starts the others.
+            var results = await run.CompleteAsync(ExecutionConcurrency.Concurrent(2));
+            ShowResults(results);
+        }
+        #endregion experiment-pause
+
+        // Pausing loses no state and does not change the results.
+        var withoutPause = await experiment.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 789), ExecutionConcurrency.Concurrent(2), cancellationToken: cancellationToken);
+        finalStates.ShouldNotBeNull().Select(Best).ShouldBe(withoutPause.Select(result => Best(result.State)));
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
     }
 
     [Fact]
@@ -233,6 +272,15 @@ public class ExperimentDocumentationSpecs
 
         (await MedianOf(algorithm with { Mutator = tunedMutator })).ShouldBeLessThan(before);
     }
+
+    private sealed class PauseButton
+    {
+        public event Action? Clicked;
+
+        public void Click() => Clicked?.Invoke();
+    }
+
+    private static double Best(PopulationState<RealVector> state) => state.Population.EvaluatedCandidates.Min(candidate => candidate.ObjectiveVector[0]);
 
     private static GeneticAlgorithm<RealVector> CreateAlgorithm()
     {

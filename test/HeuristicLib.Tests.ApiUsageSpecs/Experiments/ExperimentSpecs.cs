@@ -55,8 +55,8 @@ public class ExperimentSpecs
         var gridRun = Experiment.Create(gridA).CreateRun([rastrigin10, rastrigin20], RandomNumberGenerator.Create(42), [best]);
         gridRun.Trials.Length.ShouldBe(8);
 
-        var run = experiment.CreateRun([rastrigin10, rastrigin20], RandomNumberGenerator.Create(42), [best]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = experiment.CreateRun([rastrigin10, rastrigin20], RandomNumberGenerator.Create(42), [best], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         foreach (var trial in run.Trials)
         {
@@ -113,9 +113,9 @@ public class ExperimentSpecs
             return (Algorithm: configured, Trace: observations, Evaluator: evaluator);
         }).ToArray();
         var experiment = Experiment.Create([.. cases.Select(value => value.Algorithm.AsParameterGrid())], repetitions: 2);
-        var run = experiment.CreateRun(problem, RandomNumberGenerator.Create(17));
+        var run = experiment.CreateRun(problem, RandomNumberGenerator.Create(17), cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(ExecutionConcurrency.Concurrent(2), cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync(ExecutionConcurrency.Concurrent(2));
 
         run.Trials.Length.ShouldBe(4);
         foreach (var trial in run.Trials)
@@ -134,8 +134,8 @@ public class ExperimentSpecs
     {
         var problem = CreateRastriginProblem(dimension: 4);
         var experiment = CreateSimpleHillClimber(problem).TerminatedAfterIterations(6).Repeat(3);
-        var run = experiment.CreateRun(problem, RandomNumberGenerator.Create(789));
-        var trialTasks = run.StartTrials(ExecutionConcurrency.Concurrent(2), cancellationToken: TestContext.Current.CancellationToken);
+        var run = experiment.CreateRun(problem, RandomNumberGenerator.Create(789), cancellationToken: TestContext.Current.CancellationToken);
+        var trialTasks = run.StartTrials(ExecutionConcurrency.Concurrent(2));
         var completedRepetitions = new List<int>();
 
         await foreach (var completedTask in Task.WhenEach(trialTasks))
