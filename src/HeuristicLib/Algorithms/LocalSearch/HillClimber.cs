@@ -27,6 +27,11 @@ public record HillClimber<TCandidate>
     public required IOperator<Creation, TCandidate> Creator { get; init; }
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = HillClimberDefaults.Evaluator<TCandidate>();
+
+    /// <summary>When due, reevaluate the incumbent before examining neighbors. Null disables reevaluation.</summary>
+    /// <remarks>If no neighbor improves it, the refreshed incumbent is the final published state.</remarks>
+    public ITrigger? Reevaluation { get; init; }
+
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
 
     /// <summary>
@@ -69,6 +74,9 @@ public record HillClimber<TCandidate>
     public static Parameter<HillClimber<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
         new(nameof(Evaluator), static climber => climber.Evaluator, static (climber, value) => climber with { Evaluator = value });
 
+    public static Parameter<HillClimber<TCandidate>, ITrigger?> ReevaluationParameter { get; } =
+        new(nameof(Reevaluation), static climber => climber.Reevaluation, static (climber, value) => climber with { Reevaluation = value });
+
     public static Parameter<HillClimber<TCandidate>, IOperator<Refinement, TCandidate>?> RefinerParameter { get; } =
         new(nameof(Refiner), static climber => climber.Refiner, static (climber, value) => climber with { Refiner = value });
 
@@ -81,7 +89,7 @@ public record HillClimber<TCandidate>
     public static Parameter<HillClimber<TCandidate>, int> BatchSizeParameter { get; } =
         new(nameof(BatchSize), static climber => climber.BatchSize, static (climber, value) => climber with { BatchSize = value });
 
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [CreatorParameter, MutatorParameter, EvaluatorParameter, RefinerParameter, DirectionParameter, MaxNeighborsParameter, BatchSizeParameter];
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [CreatorParameter, MutatorParameter, EvaluatorParameter, ReevaluationParameter, RefinerParameter, DirectionParameter, MaxNeighborsParameter, BatchSizeParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
@@ -90,15 +98,17 @@ public record HillClimber<TCandidate>
     {
         var interceptor = scope.ResolveOptional(Interceptor);
         var evaluator = scope.Resolve(Evaluator);
+        var reevaluation = Reevaluation is null ? null : scope.CreateChildScope().Resolve(Reevaluation);
         var creator = scope.Resolve(Creator);
         var mutator = scope.Resolve(Mutator);
         var refiner = scope.ResolveOptional(Refiner);
-        return new Executor(interceptor, evaluator, creator, mutator, refiner, Direction, MaxNeighbors, Math.Max(BatchSize, 1), scope.Problem);
+        return new Executor(interceptor, evaluator, reevaluation, creator, mutator, refiner, Direction, MaxNeighbors, Math.Max(BatchSize, 1), scope.Problem);
     }
 
     private sealed class Executor(
         IInterceptionExecutor<SingleSolutionState<TCandidate>>? interceptor,
         IEvaluationExecutor<TCandidate> evaluator,
+        ITriggerExecutor? reevaluation,
         ICreationExecutor<TCandidate> creator,
         IMutationExecutor<TCandidate> mutator,
         IRefinementExecutor<TCandidate>? refiner,
@@ -107,6 +117,11 @@ public record HillClimber<TCandidate>
         int batchSize, IProblem problem)
         : IterativeAlgorithmExecutor<SingleSolutionState<TCandidate>>(interceptor)
     {
+        private bool stopAfterReevaluation;
+
+        protected override bool IsTerminalState(SingleSolutionState<TCandidate> state, int yieldedStateCount, SingleSolutionState<TCandidate>? previousState, IRandomNumberGenerator random) =>
+            stopAfterReevaluation;
+
         protected override SingleSolutionState<TCandidate> ExecuteStep(SingleSolutionState<TCandidate>? previousState, IRandomNumberGenerator random) =>
             TryExecuteStep(previousState, random, out var nextState)
                 ? nextState
@@ -114,19 +129,35 @@ public record HillClimber<TCandidate>
 
         protected override bool TryExecuteStep(SingleSolutionState<TCandidate>? previousState, IRandomNumberGenerator random, [NotNullWhen(true)] out SingleSolutionState<TCandidate>? nextState)
         {
+            stopAfterReevaluation = false;
             if (previousState is null)
             {
                 nextState = CreateInitialState(random);
                 return true;
             }
 
-            if (!TryFindImprovement(previousState.EvaluatedCandidate, random, out var improvement))
+            var incumbent = previousState.EvaluatedCandidate;
+            var reevaluated = reevaluation?.IsDue() == true;
+            if (reevaluated)
+            {
+                var score = evaluator.Evaluate([incumbent.Candidate], random.Fork(nameof(Reevaluation)))[0];
+                incumbent = incumbent.Candidate.ToEvaluated(score);
+            }
+
+            if (TryFindImprovement(incumbent, random, out var improvement))
+            {
+                nextState = ToState(improvement);
+                return true;
+            }
+
+            if (!reevaluated)
             {
                 nextState = null;
                 return false;
             }
 
-            nextState = ToState(improvement);
+            stopAfterReevaluation = true;
+            nextState = ToState(incumbent);
             return true;
         }
 
@@ -202,7 +233,8 @@ public static class HillClimber
         IOperator<Interception<SingleSolutionState<TCandidate>>, TCandidate>? interceptor = null,
         LocalSearchDirection direction = HillClimberDefaults.Direction,
         int maxNeighbors = HillClimberDefaults.MaxNeighbors,
-        int batchSize = HillClimberDefaults.BatchSize)
+        int batchSize = HillClimberDefaults.BatchSize,
+        ITrigger? reevaluation = null)
         where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
         where TSearchSpace : class, ISearchSpace<TCandidate>
     {
@@ -217,6 +249,7 @@ public static class HillClimber
             Creator = creator!,
             Mutator = mutator!,
             Evaluator = evaluator ?? HillClimberDefaults.Evaluator<TCandidate>(),
+            Reevaluation = reevaluation,
             Refiner = refiner,
             Interceptor = interceptor,
             Direction = direction,
@@ -242,7 +275,8 @@ public static class HillClimber
         IOperator<Interception<SingleSolutionState<TCandidate>>, TCandidate>? interceptor = null,
         LocalSearchDirection direction = HillClimberDefaults.Direction,
         int maxNeighbors = HillClimberDefaults.MaxNeighbors,
-        int batchSize = HillClimberDefaults.BatchSize)
+        int batchSize = HillClimberDefaults.BatchSize,
+        ITrigger? reevaluation = null)
     {
         var recommendations = new OperatorRecommendationResolution(problem: null, searchSpace);
         creator = recommendations.GetOrRecommend(nameof(creator), creator);
@@ -254,6 +288,7 @@ public static class HillClimber
             Creator = creator!,
             Mutator = mutator!,
             Evaluator = evaluator ?? HillClimberDefaults.Evaluator<TCandidate>(),
+            Reevaluation = reevaluation,
             Refiner = refiner,
             Interceptor = interceptor,
             Direction = direction,
@@ -274,12 +309,14 @@ public static class HillClimber
         IOperator<Interception<SingleSolutionState<TCandidate>>, TCandidate>? interceptor = null,
         LocalSearchDirection direction = HillClimberDefaults.Direction,
         int maxNeighbors = HillClimberDefaults.MaxNeighbors,
-        int batchSize = HillClimberDefaults.BatchSize) =>
+        int batchSize = HillClimberDefaults.BatchSize,
+        ITrigger? reevaluation = null) =>
         new()
         {
             Creator = creator,
             Mutator = mutator,
             Evaluator = evaluator ?? HillClimberDefaults.Evaluator<TCandidate>(),
+            Reevaluation = reevaluation,
             Refiner = refiner,
             Interceptor = interceptor,
             Direction = direction,

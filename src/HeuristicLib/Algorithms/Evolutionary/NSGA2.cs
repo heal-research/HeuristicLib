@@ -22,6 +22,9 @@ public record NSGA2<TCandidate>
     public IOperator<Replacement, TCandidate> Replacer { get; init; } = NSGA2Defaults.Replacer<TCandidate>();
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = NSGA2Defaults.Evaluator<TCandidate>();
 
+    /// <summary>When due, reevaluate retained candidates before using them in this step. Null disables reevaluation.</summary>
+    public ITrigger? Reevaluation { get; init; }
+
     /// <summary>
     /// Gets the probability that an offspring is mutated. The expected value is in <c>[0, 1]</c>.
     /// </summary>
@@ -55,6 +58,9 @@ public record NSGA2<TCandidate>
     public static Parameter<NSGA2<TCandidate>, IOperator<Replacement, TCandidate>> ReplacerParameter { get; } =
         new(nameof(Replacer), static a2 => a2.Replacer, static (a2, value) => a2 with { Replacer = value });
 
+    public static Parameter<NSGA2<TCandidate>, ITrigger?> ReevaluationParameter { get; } =
+        new(nameof(Reevaluation), static algorithm => algorithm.Reevaluation, static (algorithm, value) => algorithm with { Reevaluation = value });
+
     public static Parameter<NSGA2<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
         new(nameof(Evaluator), static a2 => a2.Evaluator, static (a2, value) => a2 with { Evaluator = value });
 
@@ -67,7 +73,7 @@ public record NSGA2<TCandidate>
     public static Parameter<NSGA2<TCandidate>, int?> MaximumGenerationsParameter { get; } =
         new(nameof(MaximumGenerations), static a2 => a2.MaximumGenerations, static (a2, value) => a2 with { MaximumGenerations = value });
 
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PopulationSizeParameter, CreatorParameter, CrossoverParameter, MutatorParameter, SelectorParameter, ReplacerParameter, EvaluatorParameter, MutationRateParameter, RefinerParameter, MaximumGenerationsParameter];
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [PopulationSizeParameter, CreatorParameter, CrossoverParameter, MutatorParameter, SelectorParameter, ReplacerParameter, EvaluatorParameter, ReevaluationParameter, MutationRateParameter, RefinerParameter, MaximumGenerationsParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
@@ -82,19 +88,21 @@ public record NSGA2<TCandidate>
     {
         var interceptor = scope.ResolveOptional(Interceptor);
         var evaluator = scope.Resolve(Evaluator);
+        var reevaluation = Reevaluation is null ? null : scope.CreateChildScope().Resolve(Reevaluation);
         var creator = scope.Resolve(Creator);
         var crossover = scope.Resolve(Crossover);
         var mutator = scope.Resolve(Mutator);
         var selector = scope.Resolve(Selector);
         var replacer = scope.Resolve(Replacer);
         var refiner = scope.ResolveOptional(Refiner);
-        return new Executor(interceptor, evaluator, creator, crossover, mutator, selector, replacer, refiner,
+        return new Executor(interceptor, evaluator, reevaluation, creator, crossover, mutator, selector, replacer, refiner,
             PopulationSize, MaximumGenerations, MutationRate);
     }
 
     private sealed class Executor(
         IInterceptionExecutor<PopulationState<TCandidate>>? interceptor,
         IEvaluationExecutor<TCandidate> evaluator,
+        ITriggerExecutor? reevaluation,
         ICreationExecutor<TCandidate> creator,
         ICrossoverExecutor<TCandidate> crossover,
         IMutationExecutor<TCandidate> mutator,
@@ -125,7 +133,14 @@ public record NSGA2<TCandidate>
                 return Population.From(initialPopulation).ToPopulationState();
             }
 
-            var parents = selector.Select(previousState.Population.EvaluatedCandidates, populationSize * 2, random.Fork(nameof(Selector))).ToParents();
+            IReadOnlyList<EvaluatedCandidate<TCandidate>> oldPopulation = previousState.Population.EvaluatedCandidates;
+            if (reevaluation?.IsDue() == true)
+            {
+                var candidates = previousState.Population.Candidates;
+                oldPopulation = candidates.ToEvaluated(evaluator.Evaluate(candidates, random.Fork(nameof(Reevaluation))));
+            }
+
+            var parents = selector.Select(oldPopulation, populationSize * 2, random.Fork(nameof(Selector))).ToParents();
             var children = crossover.Cross(parents, random.Fork(nameof(Crossover)));
             var mutants = mutationRouter.Route(children, random.Fork(nameof(Mutator)), (selected, batch, batchRandom) =>
                 selected is null ? batch : selected.Mutate(batch, batchRandom));
@@ -135,7 +150,7 @@ public record NSGA2<TCandidate>
             }
 
             var newPopulation = mutants.ToEvaluated(evaluator.Evaluate(mutants, random.Fork(nameof(Evaluator))));
-            var nextPopulation = replacer.Replace(previousState.Population.EvaluatedCandidates, newPopulation, populationSize, random.Fork(nameof(Replacer)));
+            var nextPopulation = replacer.Replace(oldPopulation, newPopulation, populationSize, random.Fork(nameof(Replacer)));
 
             return Population.From(nextPopulation).ToPopulationState();
         }
@@ -168,7 +183,8 @@ public static class NSGA2
         IOperator<Interception<PopulationState<TCandidate>>, TCandidate>? interceptor = null,
         int populationSize = NSGA2Defaults.PopulationSize,
         int? maximumGenerations = NSGA2Defaults.MaximumGenerations,
-        double mutationRate = NSGA2Defaults.MutationRate)
+        double mutationRate = NSGA2Defaults.MutationRate,
+        ITrigger? reevaluation = null)
         where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
         where TSearchSpace : class, ISearchSpace<TCandidate>
     {
@@ -187,6 +203,7 @@ public static class NSGA2
             Selector = selector ?? NSGA2Defaults.Selector<TCandidate>(),
             Replacer = replacer ?? NSGA2Defaults.Replacer<TCandidate>(),
             Evaluator = evaluator ?? NSGA2Defaults.Evaluator<TCandidate>(),
+            Reevaluation = reevaluation,
             Refiner = refiner,
             Interceptor = interceptor,
             PopulationSize = populationSize,
@@ -216,7 +233,8 @@ public static class NSGA2
         IOperator<Interception<PopulationState<TCandidate>>, TCandidate>? interceptor = null,
         int populationSize = NSGA2Defaults.PopulationSize,
         int? maximumGenerations = NSGA2Defaults.MaximumGenerations,
-        double mutationRate = NSGA2Defaults.MutationRate)
+        double mutationRate = NSGA2Defaults.MutationRate,
+        ITrigger? reevaluation = null)
     {
         var recommendations = new OperatorRecommendationResolution(problem: null, searchSpace);
         creator = recommendations.GetOrRecommend(nameof(creator), creator);
@@ -232,6 +250,7 @@ public static class NSGA2
             Selector = selector ?? NSGA2Defaults.Selector<TCandidate>(),
             Replacer = replacer ?? NSGA2Defaults.Replacer<TCandidate>(),
             Evaluator = evaluator ?? NSGA2Defaults.Evaluator<TCandidate>(),
+            Reevaluation = reevaluation,
             Refiner = refiner,
             Interceptor = interceptor,
             PopulationSize = populationSize,
@@ -255,7 +274,8 @@ public static class NSGA2
         IOperator<Interception<PopulationState<TCandidate>>, TCandidate>? interceptor = null,
         int populationSize = NSGA2Defaults.PopulationSize,
         int? maximumGenerations = NSGA2Defaults.MaximumGenerations,
-        double mutationRate = NSGA2Defaults.MutationRate) =>
+        double mutationRate = NSGA2Defaults.MutationRate,
+        ITrigger? reevaluation = null) =>
         new()
         {
             Creator = creator,
@@ -264,6 +284,7 @@ public static class NSGA2
             Selector = selector ?? NSGA2Defaults.Selector<TCandidate>(),
             Replacer = replacer ?? NSGA2Defaults.Replacer<TCandidate>(),
             Evaluator = evaluator ?? NSGA2Defaults.Evaluator<TCandidate>(),
+            Reevaluation = reevaluation,
             Refiner = refiner,
             Interceptor = interceptor,
             PopulationSize = populationSize,

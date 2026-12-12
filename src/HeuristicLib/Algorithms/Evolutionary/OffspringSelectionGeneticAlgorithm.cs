@@ -33,6 +33,9 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
     public IOperator<Termination, TCandidate>? Terminator { get; init; }
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.Evaluator<TCandidate>();
+
+    /// <summary>When due, evaluate the retained population once before selection. Null disables reevaluation.</summary>
+    public ITrigger? Reevaluation { get; init; }
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
 
     /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.MaximumGenerations"/>
@@ -116,6 +119,9 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
     public static Parameter<OffspringSelectionGeneticAlgorithm<TCandidate>, IOperator<Termination, TCandidate>?> TerminatorParameter { get; } =
         new(nameof(Terminator), static algorithm => algorithm.Terminator, static (algorithm, value) => algorithm with { Terminator = value });
 
+    public static Parameter<OffspringSelectionGeneticAlgorithm<TCandidate>, ITrigger?> ReevaluationParameter { get; } =
+        new(nameof(Reevaluation), static algorithm => algorithm.Reevaluation, static (algorithm, value) => algorithm with { Reevaluation = value });
+
     public static Parameter<OffspringSelectionGeneticAlgorithm<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
         new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
 
@@ -149,7 +155,7 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
     public static Parameter<OffspringSelectionGeneticAlgorithm<TCandidate>, bool> CompareBeforeMutationParameter { get; } =
         new(nameof(CompareBeforeMutation), static algorithm => algorithm.CompareBeforeMutation, static (algorithm, value) => algorithm with { CompareBeforeMutation = value });
 
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PopulationSizeParameter, CreatorParameter, CrossoverParameter, MutatorParameter, TerminatorParameter, EvaluatorParameter, RefinerParameter, MaximumGenerationsParameter, ElitesParameter, MutationRateParameter, SelectorParameter, SuccessRatioParameter, ComparisonFactorParameter, MaximumSelectionPressureParameter, OffspringBatchSizeParameter, CompareBeforeMutationParameter];
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [PopulationSizeParameter, CreatorParameter, CrossoverParameter, MutatorParameter, TerminatorParameter, EvaluatorParameter, ReevaluationParameter, RefinerParameter, MaximumGenerationsParameter, ElitesParameter, MutationRateParameter, SelectorParameter, SuccessRatioParameter, ComparisonFactorParameter, MaximumSelectionPressureParameter, OffspringBatchSizeParameter, CompareBeforeMutationParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
@@ -167,6 +173,7 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
     {
         var interceptor = scope.ResolveOptional(Interceptor);
         var evaluator = scope.Resolve(Evaluator);
+        var reevaluation = Reevaluation is null ? null : scope.CreateChildScope().Resolve(Reevaluation);
         var creator = scope.Resolve(Creator);
         var crossover = scope.Resolve(Crossover);
         var mutator = scope.Resolve(Mutator);
@@ -174,7 +181,7 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
         var terminator = scope.ResolveOptional(Terminator);
         var refiner = scope.ResolveOptional(Refiner);
 
-        return new Executor(interceptor, evaluator, creator, crossover, mutator, selector, terminator, refiner,
+        return new Executor(interceptor, evaluator, reevaluation, creator, crossover, mutator, selector, terminator, refiner,
             PopulationSize, MaximumGenerations, Elites, MutationRate, GetRequiredSuccesses(), ComparisonFactor, MaximumSelectionPressure,
             Math.Clamp(OffspringBatchSize, 1, int.MaxValue / 2), CompareBeforeMutation, scope.Problem.Objective.Directions[0], scope.CancellationToken);
     }
@@ -194,6 +201,7 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
     private sealed class Executor(
         IInterceptionExecutor<OffspringSelectionState<TCandidate>>? interceptor,
         IEvaluationExecutor<TCandidate> evaluator,
+        ITriggerExecutor? reevaluation,
         ICreationExecutor<TCandidate> creator,
         ICrossoverExecutor<TCandidate> crossover,
         IMutationExecutor<TCandidate> mutator,
@@ -243,7 +251,13 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
                 };
             }
 
-            var oldPopulation = previousState.Population.EvaluatedCandidates;
+            IReadOnlyList<EvaluatedCandidate<TCandidate>> oldPopulation = previousState.Population.EvaluatedCandidates;
+            if (reevaluation?.IsDue() == true)
+            {
+                var candidates = previousState.Population.Candidates;
+                oldPopulation = candidates.ToEvaluated(evaluator.Evaluate(candidates, random.Fork(nameof(Reevaluation))));
+            }
+
             var factor = GetFactor(previousState.Generation);
             var accepted = new List<EvaluatedCandidate<TCandidate>>(populationSize);
             var unsuccessfulPlaces = populationSize - requiredSuccesses;
@@ -419,7 +433,8 @@ public static class OffspringSelectionGeneticAlgorithm
         ComparisonFactor? comparisonFactor = null,
         double? maximumSelectionPressure = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure,
         int offspringBatchSize = OffspringSelectionGeneticAlgorithmDefaults.OffspringBatchSize,
-        bool compareBeforeMutation = OffspringSelectionGeneticAlgorithmDefaults.CompareBeforeMutation)
+        bool compareBeforeMutation = OffspringSelectionGeneticAlgorithmDefaults.CompareBeforeMutation,
+        ITrigger? reevaluation = null)
         where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
         where TSearchSpace : class, ISearchSpace<TCandidate>
     {
@@ -437,6 +452,7 @@ public static class OffspringSelectionGeneticAlgorithm
             Mutator = mutator!,
             Selector = selector ?? OffspringSelectionGeneticAlgorithmDefaults.Selector<TCandidate>(),
             Evaluator = evaluator ?? OffspringSelectionGeneticAlgorithmDefaults.Evaluator<TCandidate>(),
+            Reevaluation = reevaluation,
             Refiner = refiner,
             Terminator = terminator,
             Interceptor = interceptor,
@@ -483,7 +499,8 @@ public static class OffspringSelectionGeneticAlgorithm
         ComparisonFactor? comparisonFactor = null,
         double? maximumSelectionPressure = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure,
         int offspringBatchSize = OffspringSelectionGeneticAlgorithmDefaults.OffspringBatchSize,
-        bool compareBeforeMutation = OffspringSelectionGeneticAlgorithmDefaults.CompareBeforeMutation)
+        bool compareBeforeMutation = OffspringSelectionGeneticAlgorithmDefaults.CompareBeforeMutation,
+        ITrigger? reevaluation = null)
     {
         var recommendations = new OperatorRecommendationResolution(problem: null, searchSpace);
         creator = recommendations.GetOrRecommend(nameof(creator), creator);
@@ -498,6 +515,7 @@ public static class OffspringSelectionGeneticAlgorithm
             Mutator = mutator!,
             Selector = selector ?? OffspringSelectionGeneticAlgorithmDefaults.Selector<TCandidate>(),
             Evaluator = evaluator ?? OffspringSelectionGeneticAlgorithmDefaults.Evaluator<TCandidate>(),
+            Reevaluation = reevaluation,
             Refiner = refiner,
             Terminator = terminator,
             Interceptor = interceptor,
@@ -538,7 +556,8 @@ public static class OffspringSelectionGeneticAlgorithm
         ComparisonFactor? comparisonFactor = null,
         double? maximumSelectionPressure = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure,
         int offspringBatchSize = OffspringSelectionGeneticAlgorithmDefaults.OffspringBatchSize,
-        bool compareBeforeMutation = OffspringSelectionGeneticAlgorithmDefaults.CompareBeforeMutation)
+        bool compareBeforeMutation = OffspringSelectionGeneticAlgorithmDefaults.CompareBeforeMutation,
+        ITrigger? reevaluation = null)
     {
         return new()
         {
@@ -547,6 +566,7 @@ public static class OffspringSelectionGeneticAlgorithm
             Mutator = mutator,
             Selector = selector ?? OffspringSelectionGeneticAlgorithmDefaults.Selector<TCandidate>(),
             Evaluator = evaluator ?? OffspringSelectionGeneticAlgorithmDefaults.Evaluator<TCandidate>(),
+            Reevaluation = reevaluation,
             Refiner = refiner,
             Terminator = terminator,
             Interceptor = interceptor,

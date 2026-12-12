@@ -100,6 +100,9 @@ public record AlpsGeneticAlgorithm<TCandidate>
 
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = AlpsGeneticAlgorithmDefaults.Evaluator<TCandidate>();
 
+    /// <summary>When due, evaluate the retained population once before selection. Null disables reevaluation.</summary>
+    public ITrigger? Reevaluation { get; init; }
+
     /// <summary>
     /// Gets the number of best members each layer keeps from its own members. The expected value is nonnegative and below
     /// <see cref="LayerSize"/>.
@@ -161,6 +164,9 @@ public record AlpsGeneticAlgorithm<TCandidate>
             ChildSearchSpace = AgedSearchSpaceOf
         };
 
+    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, ITrigger?> ReevaluationParameter { get; } =
+        new(nameof(Reevaluation), static algorithm => algorithm.Reevaluation, static (algorithm, value) => algorithm with { Reevaluation = value });
+
     public static Parameter<AlpsGeneticAlgorithm<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
         new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
 
@@ -179,7 +185,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
     public static Parameter<AlpsGeneticAlgorithm<TCandidate>, double> MutationRateParameter { get; } =
         new(nameof(MutationRate), static algorithm => algorithm.MutationRate, static (algorithm, value) => algorithm with { MutationRate = value });
 
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [LayerSizeParameter, NumberOfLayersParameter, AgeGapParameter, AgingSchemeParameter, MatingPoolRangeParameter, AgeInheritanceParameter, CreatorParameter, CrossoverParameter, MutatorParameter, SelectorParameter, EvaluatorParameter, ElitesParameter, RefinerParameter, TerminatorParameter, MaximumGenerationsParameter, MutationRateParameter];
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [LayerSizeParameter, NumberOfLayersParameter, AgeGapParameter, AgingSchemeParameter, MatingPoolRangeParameter, AgeInheritanceParameter, CreatorParameter, CrossoverParameter, MutatorParameter, SelectorParameter, EvaluatorParameter, ReevaluationParameter, ElitesParameter, RefinerParameter, TerminatorParameter, MaximumGenerationsParameter, MutationRateParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
@@ -213,6 +219,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
         var agedScope = scope.For<AgedCandidate<TCandidate>, AgedSearchSpace<TCandidate>, IProblem<AgedCandidate<TCandidate>, AgedSearchSpace<TCandidate>>, AlpsState<TCandidate>>(agedProblem);
         var interceptor = scope.ResolveOptional(Interceptor);
         var evaluator = scope.Resolve(Evaluator);
+        var reevaluation = Reevaluation is null ? null : scope.CreateChildScope().Resolve(Reevaluation);
         var creator = scope.Resolve(Creator);
         var crossover = scope.Resolve(Crossover);
         var mutator = scope.Resolve(Mutator);
@@ -220,7 +227,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
         var refiner = scope.ResolveOptional(Refiner);
         var terminator = scope.ResolveOptional(Terminator);
         int? numberOfLayers = NumberOfLayers is int limit ? Math.Max(limit, 1) : null;
-        return new Executor(interceptor, evaluator, creator, crossover, mutator, selector, refiner, terminator,
+        return new Executor(interceptor, evaluator, reevaluation, creator, crossover, mutator, selector, refiner, terminator,
             LayerSize, numberOfLayers, Math.Max(AgeGap, 1), AgingScheme, Math.Max(MatingPoolRange, 0), AgeInheritance,
             Math.Clamp(Elites, 0, LayerSize), MaximumGenerations, MutationRate, scope.Problem.Objective);
     }
@@ -237,6 +244,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
     private sealed class Executor(
         IInterceptionExecutor<AlpsState<TCandidate>>? interceptor,
         IEvaluationExecutor<TCandidate> evaluator,
+        ITriggerExecutor? reevaluation,
         ICreationExecutor<TCandidate> creator,
         ICrossoverExecutor<TCandidate> crossover,
         IMutationExecutor<TCandidate> mutator,
@@ -274,6 +282,9 @@ public record AlpsGeneticAlgorithm<TCandidate>
             if (numberOfLayers is int limit && previousLayers.Count > limit)
                 throw new InvalidOperationException($"The state that {nameof(AlpsGeneticAlgorithm)} continues from has {previousLayers.Count} layers, but its {nameof(NumberOfLayers)} allows {limit}.");
 
+            if (previousState is not null && reevaluation?.IsDue() == true)
+                previousLayers = Reevaluate(previousLayers, random.Fork(nameof(Reevaluation)));
+
             var generation = previousState is null ? 0 : checked(previousState.Generation + 1);
             var canOpenLayer = numberOfLayers is null || previousLayers.Count < numberOfLayers.Value;
             var opensLayer = previousLayers.IsEmpty || (canOpenLayer && generation >= GetAgeLimit(previousLayers.Count - 1));
@@ -292,6 +303,23 @@ public record AlpsGeneticAlgorithm<TCandidate>
                 Layers = [.. layers.Select(members => Population.From(members))],
                 Generation = generation
             };
+        }
+
+        private ValueArray<Population<AgedCandidate<TCandidate>>> Reevaluate(ValueArray<Population<AgedCandidate<TCandidate>>> layers, IRandomNumberGenerator random)
+        {
+            // Refresh each member once before it can enter multiple mating pools. Keep its birth generation.
+            var refreshed = layers.ToArray();
+            for (var layer = 0; layer < layers.Count; layer++)
+            {
+                var members = layers[layer].Candidates;
+                if (members.IsEmpty)
+                    continue;
+
+                var scores = evaluator.Evaluate([.. members.Select(member => member.Candidate)], random.Fork(layer));
+                refreshed[layer] = Population.From(members.ToEvaluated(scores));
+            }
+
+            return [.. refreshed];
         }
 
         private List<EvaluatedCandidate<AgedCandidate<TCandidate>>> Seed(int generation, IRandomNumberGenerator random)
@@ -404,7 +432,8 @@ public static class AlpsGeneticAlgorithm
         double ageInheritance = AlpsGeneticAlgorithmDefaults.AgeInheritance,
         int? maximumGenerations = AlpsGeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = AlpsGeneticAlgorithmDefaults.MutationRate,
-        int elites = AlpsGeneticAlgorithmDefaults.Elites)
+        int elites = AlpsGeneticAlgorithmDefaults.Elites,
+        ITrigger? reevaluation = null)
         where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
         where TSearchSpace : class, ISearchSpace<TCandidate>
     {
@@ -415,7 +444,7 @@ public static class AlpsGeneticAlgorithm
         recommendations.ThrowIfIncomplete(nameof(AlpsGeneticAlgorithm));
 
         return Create(creator!, crossover!, mutator!, selector, evaluator, refiner, terminator, interceptor,
-            layerSize, numberOfLayers, ageGap, agingScheme, matingPoolRange, ageInheritance, maximumGenerations, mutationRate, elites);
+            layerSize, numberOfLayers, ageGap, agingScheme, matingPoolRange, ageInheritance, maximumGenerations, mutationRate, elites, reevaluation);
     }
 
     /// <summary>
@@ -449,7 +478,8 @@ public static class AlpsGeneticAlgorithm
         double ageInheritance = AlpsGeneticAlgorithmDefaults.AgeInheritance,
         int? maximumGenerations = AlpsGeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = AlpsGeneticAlgorithmDefaults.MutationRate,
-        int elites = AlpsGeneticAlgorithmDefaults.Elites)
+        int elites = AlpsGeneticAlgorithmDefaults.Elites,
+        ITrigger? reevaluation = null)
     {
         var recommendations = new OperatorRecommendationResolution(problem: null, searchSpace);
         creator = recommendations.GetOrRecommend(nameof(creator), creator);
@@ -458,7 +488,7 @@ public static class AlpsGeneticAlgorithm
         recommendations.ThrowIfIncomplete(nameof(AlpsGeneticAlgorithm));
 
         return Create(creator!, crossover!, mutator!, selector, evaluator, refiner, terminator, interceptor,
-            layerSize, numberOfLayers, ageGap, agingScheme, matingPoolRange, ageInheritance, maximumGenerations, mutationRate, elites);
+            layerSize, numberOfLayers, ageGap, agingScheme, matingPoolRange, ageInheritance, maximumGenerations, mutationRate, elites, reevaluation);
     }
 
     /// <summary>
@@ -486,7 +516,8 @@ public static class AlpsGeneticAlgorithm
         double ageInheritance = AlpsGeneticAlgorithmDefaults.AgeInheritance,
         int? maximumGenerations = AlpsGeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = AlpsGeneticAlgorithmDefaults.MutationRate,
-        int elites = AlpsGeneticAlgorithmDefaults.Elites)
+        int elites = AlpsGeneticAlgorithmDefaults.Elites,
+        ITrigger? reevaluation = null)
     {
         return new()
         {
@@ -495,6 +526,7 @@ public static class AlpsGeneticAlgorithm
             Mutator = mutator,
             Selector = selector ?? AlpsGeneticAlgorithmDefaults.Selector<TCandidate>(),
             Evaluator = evaluator ?? AlpsGeneticAlgorithmDefaults.Evaluator<TCandidate>(),
+            Reevaluation = reevaluation,
             Refiner = refiner,
             Terminator = terminator,
             Interceptor = interceptor,
