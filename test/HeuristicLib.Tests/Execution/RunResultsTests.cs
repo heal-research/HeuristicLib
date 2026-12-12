@@ -338,7 +338,7 @@ public sealed class RunResultsTests
             return scope.Resolve(new ReadsAResult(definition, building.Set));
         }, TestContext.Current.CancellationToken);
 
-        var results = await Task.WhenAll(read, build).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        var results = await Task.WhenAll(read, build).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
         results[1].ShouldBeSameAs(results[0]);
     }

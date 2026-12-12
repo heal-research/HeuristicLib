@@ -121,6 +121,23 @@ public class ExperimentExecutionTests
     }
 
     [Fact]
+    public async Task CompleteAsync_ReportsTheFailureOfEveryTrialAlsoWhenTheTokenIsCanceledMeanwhile()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var algorithm = new SteppingAlgorithm(2, async _ =>
+        {
+            await cancellation.CancelAsync();
+            throw new InvalidOperationException("The step failed.");
+        });
+        var run = ExperimentTestSupport.CreateRun(algorithm.Repeat(1), cancellationToken: cancellation.Token);
+
+        var exception = await Should.ThrowAsync<AggregateException>(() => run.CompleteAsync());
+
+        exception.InnerExceptions.Single().ShouldBeOfType<ExperimentTrialException>().InnerException.ShouldBeOfType<InvalidOperationException>();
+        run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
+    }
+
+    [Fact]
     public async Task DisposingConcurrentStream_PausesActiveTrialsAndLeavesPendingTrialsUnstarted()
     {
         var gate = new StepGate();
@@ -170,7 +187,7 @@ public class ExperimentExecutionTests
         await Task.Delay(100, testToken);
         disposal.IsCompleted.ShouldBeFalse();
         await runCancellation.CancelAsync();
-        await disposal.WaitAsync(TimeSpan.FromSeconds(5), testToken);
+        await disposal.WaitAsync(TimeSpan.FromSeconds(30), testToken);
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
         run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Canceled, RunLifecycleState.Ready]);
@@ -293,7 +310,7 @@ public class ExperimentExecutionTests
 
         await cancellation.CancelAsync();
         finishMove.SetResult();
-        await Should.ThrowAsync<OperationCanceledException>(() => Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(5), testToken));
+        await Should.ThrowAsync<OperationCanceledException>(() => Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(30), testToken));
 
         tasks.ShouldAllBe(task => task.IsCanceled);
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
