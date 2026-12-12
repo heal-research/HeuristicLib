@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Encodings.BoolVectors;
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
 using HEAL.HeuristicLib.Encodings.Vectors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.RealVectors;
@@ -177,6 +178,27 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         return FromOwnedArray(result);
     }
 
+    /// <summary>Computes the product of a matrix and a column vector. A vector with one element is not broadcast.</summary>
+    /// <exception cref="ArgumentException">The vector does not have one element for each column of the matrix.</exception>
+    public static RealVector Multiply(RealMatrix matrix, RealVector vector)
+    {
+        if (vector.Count != matrix.Columns)
+            throw new ArgumentException($"A matrix with {matrix.Columns} columns cannot be multiplied by a vector with {vector.Count} elements.", nameof(vector));
+
+        var values = vector.Elements.AsSpan();
+        var result = new double[matrix.Rows];
+        for (var i = 0; i < result.Length; i++)
+        {
+            var row = matrix.GetRow(i);
+            var sum = 0.0;
+            for (var j = 0; j < row.Length; j++)
+                sum += row[j] * values[j];
+            result[i] = sum;
+        }
+
+        return FromOwnedArray(result);
+    }
+
     public static RealVector Divide(RealVector a, RealVector b)
     {
         var length = BroadcastLength(a, b);
@@ -194,6 +216,7 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
     public static RealVector operator +(RealVector a, RealVector b) => Add(a, b);
     public static RealVector operator -(RealVector a, RealVector b) => Subtract(a, b);
     public static RealVector operator *(RealVector a, RealVector b) => Multiply(a, b);
+    public static RealVector operator *(RealMatrix matrix, RealVector vector) => Multiply(matrix, vector);
     public static RealVector operator /(RealVector a, RealVector b) => Divide(a, b);
 
     public static RealVector Sqrt(RealVector vector) => new(vector.Select(Math.Sqrt));

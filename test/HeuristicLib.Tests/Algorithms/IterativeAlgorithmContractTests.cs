@@ -128,6 +128,17 @@ public sealed class Nsga2AlgorithmContractTests
         new Dictionary<string, Func<IAlgorithm<RealVector, PopulationState<RealVector>>>> { ["NSGA2"] = () => AlgorithmTrial.Nsga2(Problem.SearchSpace) };
 }
 
+public sealed class CMAEvolutionStrategyContractTests
+    : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CMAEvolutionStrategyState>
+{
+    public static TheoryData<string> Names => new() { "CMAEvolutionStrategy" };
+    protected override TestFunctionProblem Problem { get; } = new(new SphereFunction(3));
+    protected override int? PopulationSize => 6;
+    protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(CMAEvolutionStrategyState state) => state.Population.EvaluatedCandidates;
+    protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, CMAEvolutionStrategyState>>> Implementations =>
+        new Dictionary<string, Func<IAlgorithm<RealVector, CMAEvolutionStrategyState>>> { ["CMAEvolutionStrategy"] = () => new CMAEvolutionStrategy { PopulationSize = 6, MaximumGenerations = 5 } };
+}
+
 public sealed class HillClimberAlgorithmContractTests
     : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>
 {

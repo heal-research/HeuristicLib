@@ -129,7 +129,7 @@ This has four consequences:
 
 In a composite problem the strategy parameters may belong to one component only, such as step sizes for the real-valued part of a mixed candidate. A virtual component then pairs that part with the strategy parameters, so the self-adaptive mutator for the part's type works on it.
 
-Self-adaptation differs from [adaptation](/reference/glossary#adaptation). A self-adapted parameter belongs to each candidate and survives when its candidate is selected. An adapted parameter belongs to the run and changes by feedback, such as the success rule of `EvolutionStrategy<T>.MutationStrengthAdaptation` (Eiben, Hinterding and Michalewicz, 1999).
+Self-adaptation differs from [adaptation](/reference/glossary#adaptation). A self-adapted parameter belongs to each candidate and survives when its candidate is selected. An adapted parameter belongs to the run and changes by feedback, such as the success rule of `EvolutionStrategy<T>.MutationStrengthAdaptation` (Eiben, Hinterding and Michalewicz, 1999). The step size and covariance matrix of [`CMAEvolutionStrategy`](/guide/fundamentals/algorithms#cma-es) are adapted too. They belong to the run and live in its search state.
 
 ## Bookkeeping
 

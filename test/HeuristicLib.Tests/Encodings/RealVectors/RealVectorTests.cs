@@ -1,6 +1,7 @@
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Encodings.Vectors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Tests.TestSupport;
 
 namespace HEAL.HeuristicLib.Tests.Genotypes.Vectors;
@@ -290,6 +291,25 @@ public sealed class RealVectorTests
         var result = RealVector.Multiply(a, b);
 
         result.ToArray().ShouldBe(new[] { 20.0, 60.0, 120.0 });
+    }
+
+    [Fact]
+    public void Multiply_MatrixAndVector_SumsEachRowTimesTheVector()
+    {
+        var matrix = new RealMatrix(new double[,] { { 1, 2, 3 }, { 4, 5, 6 } });
+
+        (matrix * new RealVector(1, 10, 100)).ShouldBe(new RealVector(321, 654));
+        (new RealMatrix(new double[2, 0]) * new RealVector()).ShouldBe(new RealVector(0, 0));
+    }
+
+    // Unlike the elementwise operations, the product does not broadcast a vector with one element.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void Multiply_MatrixAndVectorOfAnotherLength_Throws(int length)
+    {
+        Should.Throw<ArgumentException>(() => RealVector.Multiply(new RealMatrix(new double[2, 3]), RealVector.Repeat(1, length)));
     }
 
     [Fact]
