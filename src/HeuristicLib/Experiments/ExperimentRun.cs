@@ -25,6 +25,9 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     // The initial state of the execution that started the experiment, for the trials that start in a later one.
     private TSearchState? startState;
 
+    // The trials this experiment started itself. Any other trial must still be ready when its turn comes.
+    private readonly bool[] startedTrials;
+
     // Kept across executions: a failed trial does not run again, and the experiment reports it when it ends.
     private readonly Exception?[] trialFailures;
 
@@ -132,14 +135,15 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
 
         Trials = trials.MoveToImmutable();
         trialFailures = new Exception?[Trials.Length];
+        startedTrials = new bool[Trials.Length];
     }
 
     /// <summary>Starts or resumes the trials and streams their states as they are produced.</summary>
     /// <param name="maxDegreeOfParallelism">How many trials may run at once: 1, the default, runs them one after another, and -1 runs one trial per processor.</param>
     /// <param name="initialState">An optional starting state for every trial, permitted only before the experiment first starts.</param>
     /// <remarks>
-    /// Builds the executors of all trials before the stream is read, and throws here when the run's token is canceled. A
-    /// trial whose setup fails is reported as a failed trial. The stream reserves the experiment when it is first read,
+    /// The first call builds the executors of all trials, and throws here when the run's token is canceled. A trial
+    /// whose setup fails is reported as a failed trial. The stream reserves the experiment when it is first read,
     /// and a stream that is never read leaves the experiment and its trials as they were. Trials run on the thread pool
     /// and do not wait for the stream to be read.
     /// <para>
@@ -178,11 +182,11 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     /// <param name="maxDegreeOfParallelism">How many trials may run at once: 1, the default, runs them one after another, and -1 runs one trial per processor.</param>
     /// <param name="initialState">An optional starting state for every trial, permitted only before the experiment first starts.</param>
     /// <remarks>
-    /// Builds the executors of all trials, then returns before the trials finish, because they run on the thread pool.
-    /// Every trial runs to its end: <see cref="RequestPause"/> has no effect, and a trial paused through its own run
-    /// continues. A failed trial's task throws its <see cref="ExperimentTrialException"/>. Canceling the run's token
-    /// cancels the tasks of the trials that have not ended. The experiment has ended once all tasks have. A paused
-    /// experiment continues, and a completed experiment returns its final states again.
+    /// Returns before the trials finish, because they run on the thread pool. The first call builds the executors of all
+    /// trials beforehand. Every trial runs to its end: <see cref="RequestPause"/> has no effect, and a trial paused
+    /// through its own run continues. A failed trial's task throws its <see cref="ExperimentTrialException"/>. Canceling
+    /// the run's token cancels the tasks of the trials that have not ended. The experiment has ended once all tasks have.
+    /// A paused experiment continues, and a completed experiment returns its final states again.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxDegreeOfParallelism"/> is 0 or less than -1.</exception>
     /// <exception cref="InvalidOperationException">
@@ -262,16 +266,17 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     }
 
     // Builds the executors of the trials that have not started, so that their setup errors surface before execution.
-    // The experiment is reserved meanwhile and keeps its lifecycle state afterwards. False for a completed experiment.
+    // The experiment is reserved meanwhile and ready again afterwards. A paused experiment has built them already. False
+    // for a completed experiment.
     private bool Prepare(TSearchState? initialState)
     {
-        RunLifecycleState previousState;
         lock (sync)
         {
             if (lifecycleState == RunLifecycleState.Completed)
                 return false;
             EnsureCanStart(initialState);
-            previousState = lifecycleState;
+            if (lifecycleState == RunLifecycleState.Paused)
+                return true;
             lifecycleState = RunLifecycleState.Running;
         }
 
@@ -310,7 +315,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
             throw;
         }
 
-        TransitionFromRunning(previousState);
+        TransitionFromRunning(RunLifecycleState.Ready);
         return true;
     }
 
@@ -339,7 +344,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
                 continue;
             }
 
-            if (trial.Run.LifecycleState == RunLifecycleState.Completed)
+            if (startedTrials[trialIndex] && trial.Run.LifecycleState == RunLifecycleState.Completed)
             {
                 trials.Add(new EndedTrial(trialIndex));
                 continue;
@@ -347,8 +352,8 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
 
             try
             {
-                // A trial that has not started must not be started directly meanwhile. A paused one continues.
-                trials.Add(new StreamedTrial(trialIndex, trial.Run.LifecycleState == RunLifecycleState.Ready ? trial.Run.StreamTrial(startState) : trial.Run.Stream()));
+                // Continues a trial the experiment started. Any other must not have been started directly meanwhile.
+                trials.Add(new StreamedTrial(trialIndex, startedTrials[trialIndex] ? trial.Run.Stream() : trial.Run.StreamTrial(startState)));
             }
             catch (Exception exception)
             {
@@ -405,12 +410,12 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
                 // current iteration, and no further trial starts.
                 RequestStop();
                 await scheduledExecution.WorkersCompletion;
-                TransitionFromRunning(stoppedState ?? (cancellationToken.IsCancellationRequested ? RunLifecycleState.Canceled : RunLifecycleState.Paused));
+                await EndExecution(stoppedState ?? (cancellationToken.IsCancellationRequested ? RunLifecycleState.Canceled : RunLifecycleState.Paused));
             }
         }
 
         var endState = EndState();
-        TransitionFromRunning(endState);
+        await EndExecution(endState);
         // Canceled after the last check in NextAsync.
         if (endState == RunLifecycleState.Canceled)
             cancellationToken.ThrowIfCancellationRequested();
@@ -546,6 +551,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     {
         var trial = Trials[streamedTrial.TrialIndex];
         var stream = streamedTrial.Stream;
+        startedTrials[streamedTrial.TrialIndex] = true;
         try
         {
             while (true)
@@ -611,7 +617,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
 
         // Canceled before every trial started. A stream ends the experiment itself.
         if (progressWriter is null)
-            TransitionFromRunning(EndState());
+            await EndExecution(EndState());
 
         foreach (var completionSource in completionSources)
         {
@@ -635,6 +641,19 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         }
 
         progressWriter?.TryComplete(workerFailure);
+    }
+
+    // A canceled experiment cannot continue, so its paused trials end with it. Each sees the canceled token before its
+    // next iteration and disposes its iterator.
+    private async Task EndExecution(RunLifecycleState endState)
+    {
+        if (endState == RunLifecycleState.Canceled)
+        {
+            foreach (var trial in Trials.Where(trial => trial.Run.LifecycleState == RunLifecycleState.Paused))
+                await ((Task)trial.Run.CompleteAsync()).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        TransitionFromRunning(endState);
     }
 
     // An experiment ends once each of its trials has completed or failed. Until then a canceled token cancels it, and

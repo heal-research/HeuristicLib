@@ -136,7 +136,7 @@ An experiment run pauses and cancels like an [algorithm run](/guide/execution/ru
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-pause{csharp}
 
-The token passed to `CreateRun` reaches every trial. Canceling it abandons the active iterations and leaves those trials and the experiment `Canceled`. `RunToCompletion` and the other one-call methods pass their token to the run they create. They offer no pause, so create the run yourself to pause it.
+The token passed to `CreateRun` reaches every trial. Canceling it abandons the active iterations and leaves those trials, any paused ones and the experiment `Canceled`. `RunToCompletion` and the other one-call methods pass their token to the run they create. They offer no pause, so create the run yourself to pause it.
 
 Leaving the loop waits for the active iterations to finish. Cancel the token to end an iteration that never finishes. A token passed to `WithCancellation` pauses the experiment the same way and then throws. Trials run ahead of your loop, so both drop the states you have not read yet, and the trials continue after them. Use `RequestPause` to receive every state. When several requests apply, they take effect in the same order as for [an algorithm run](/guide/execution/running-algorithms#several-requests-at-once).
 
@@ -144,7 +144,7 @@ Leaving the loop waits for the active iterations to finish. Cancel the token to 
 
 ## Run lifecycle
 
-An experiment run is returned in `Ready` with one independent algorithm run per trial. Its `LifecycleState` is `Ready`, `Running`, `Paused`, `Completed`, `Canceled` or `Failed`, as for an algorithm run. Starting a trial run directly prevents scheduling through the experiment, also after you requested its stream.
+An experiment run is returned in `Ready` with one independent algorithm run per trial. Its `LifecycleState` is `Ready`, `Running`, `Paused`, `Completed`, `Canceled` or `Failed`, as for an algorithm run. Starting a trial run directly prevents scheduling through the experiment, also after you requested its stream or paused it.
 
 `CreateRun` decodes the parameter candidates and applies the supplied substitutions once per parameter candidate. It validates the resulting configurations on each problem and checks that each trial's run can hold the supplied analyzers. A decoding failure throws `InvalidOperationException` with the parameter candidate index. A substitution, validation or analysis check failure identifies the problem, parameter candidate and repetition in `ExperimentTrialException`. When several trials share the failed operation, the exception identifies the first affected trial. Pass `validate: false` to `CreateRun`, `RunStreaming`, `RunAsTasks`, `RunToCompletionAsync` or `RunToCompletion` to skip configuration validation. Executors are constructed when execution starts.
 

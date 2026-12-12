@@ -234,6 +234,92 @@ public class ExperimentPauseTests
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancelingThePausedExperimentsToken_EndsItsPausedTrialsWhenItResumes(bool streamed)
+    {
+        var disposalCount = 0;
+        var algorithm = new DisposalTrackingAlgorithm(Dispose: () =>
+        {
+            disposalCount++;
+            return ValueTask.CompletedTask;
+        }, MoveAfterFirstYield: _ => ValueTask.FromResult(true));
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var run = ExperimentTestSupport.CreateRun(algorithm.Repeat(2), cancellationToken: cancellation.Token);
+        await foreach (var _ in run.Stream())
+            break;
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Paused, RunLifecycleState.Ready]);
+        disposalCount.ShouldBe(0);
+
+        await cancellation.CancelAsync();
+        var thrown = await Should.ThrowAsync<OperationCanceledException>(async () =>
+        {
+            if (streamed)
+                await run.Stream().ToListAsync(TestContext.Current.CancellationToken);
+            else
+                await run.CompleteAsync();
+        });
+
+        thrown.CancellationToken.ShouldBe(cancellation.Token);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Canceled, RunLifecycleState.Ready]);
+        disposalCount.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancelingTheToken_AlsoEndsAPausedTrialThatHasNotContinuedYet(bool streamed)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var gate = new StepGate();
+        var run = ExperimentTestSupport.CreateRun(new SteppingAlgorithm(4, gate.BeforeStep).Repeat(2), cancellationToken: cancellation.Token);
+        var pausing = run.Stream(maxDegreeOfParallelism: 2).ToListAsync(cancellationToken).AsTask();
+        await gate.WaitUntilHoldingAsync(2, cancellationToken);
+        run.RequestPause();
+        gate.Release(2);
+        await pausing;
+        run.Trials.ShouldAllBe(trial => trial.Run.LifecycleState == RunLifecycleState.Paused);
+
+        // The first trial holds the only worker, so the second one has not continued when the token is canceled.
+        var resumed = streamed ? run.Stream().ToListAsync(cancellationToken).AsTask() : (Task)run.CompleteAsync();
+        await gate.WaitUntilHoldingAsync(1, cancellationToken);
+        await cancellation.CancelAsync();
+        await Should.ThrowAsync<OperationCanceledException>(() => resumed);
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+        run.Trials.ShouldAllBe(trial => trial.Run.LifecycleState == RunLifecycleState.Canceled);
+    }
+
+    // A trial started directly did not get the experiment's initial state.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ATrialStartedDirectlyWhileTheExperimentIsPaused_FailsInsteadOfResuming(bool completed)
+    {
+        var gate = new StepGate();
+        var run = ExperimentTestSupport.CreateRun(new SteppingAlgorithm(3, gate.BeforeStep).Repeat(2));
+        var pausing = run.Stream(initialState: ExperimentTestSupport.CreateState(10)).ToListAsync(TestContext.Current.CancellationToken).AsTask();
+        await gate.WaitUntilHoldingAsync(1, TestContext.Current.CancellationToken);
+        run.RequestPause();
+        gate.Open();
+        await pausing;
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Paused, RunLifecycleState.Ready]);
+        await foreach (var _ in run.Trials[1].Run.Stream())
+        {
+            if (!completed)
+                break;
+        }
+
+        var exception = await Should.ThrowAsync<AggregateException>(() => run.CompleteAsync());
+
+        exception.InnerExceptions.Cast<ExperimentTrialException>().Select(failure => failure.Repetition).ShouldBe([1]);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
+        run.Trials[0].Run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+    }
+
     [Fact]
     public async Task ATrialFailure_IsReportedWhenTheResumedExperimentEnds()
     {
