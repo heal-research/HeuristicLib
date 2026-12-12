@@ -2,6 +2,8 @@
 
 Design a cylindrical container that holds more while using less material. Use NSGA-II to find several tradeoffs, then [choose the cheapest design that meets a volume requirement](#choose-a-design).
 
+[Follow NSGA-II through survivor selection](/guide/algorithms/nsga-ii) to see how it keeps different tradeoffs in the population.
+
 ## Why not just combine the objectives
 
 A score such as `volume - 0.5 * material` turns the problem into a single-objective one. The weight then picks the answer, and you choose it before seeing the tradeoffs. A weighted sum also cannot reach designs on a concave part of the curve at any weight.

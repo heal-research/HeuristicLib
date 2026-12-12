@@ -147,4 +147,6 @@ You can pass `sphereProblem` to a compatible algorithm just like the built-in be
 
 ## Next steps
 
-[Using HeuristicLib](./using) walks through a production plan, from deciding what to optimize to comparing two search strategies. If you already have a working search, [Advanced concepts](./advanced) shows how to change and measure it.
+- [Change the problem](./using) and see what makes a workshop schedule feasible.
+- [Download a cookbook recipe](/examples/cookbook) to pause the search, record improvements or compare settings in this project.
+- [Follow a score](./architecture-tour) to see what the search measures when it reuses a result.

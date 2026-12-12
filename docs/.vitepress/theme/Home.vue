@@ -60,7 +60,7 @@ import ExampleGallery from "./ExampleGallery.vue";
                         </p>
                     </div>
                     <div>
-                        <a :href="withBase('/guide/advanced.html#why-did-the-result-change')">Inspect a run</a>
+                        <a :href="withBase('/guide/architecture-tour.html')">Inspect a run</a>
                         <p>Track the best score and count how often the search asks for a score it already knows.</p>
                     </div>
                     <div>

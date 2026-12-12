@@ -15,19 +15,24 @@ const trail = computed(() => {
         link: withBase(section.link),
         title: section.text,
         group: group?.text === "Start" || (hasOverview && first === path) ? null : group?.text,
-        overview: hasOverview ? withBase(first + ".html") : null,
+        overview: path.startsWith("/guide/algorithms/")
+            ? withBase("/guide/fundamentals/algorithms.html#choose-a-starting-point")
+            : hasOverview
+              ? withBase(first + ".html")
+              : null,
     };
 });
 </script>
 
 <template>
-    <div v-if="trail" class="trail">
+    <nav v-if="trail" class="trail" aria-label="Breadcrumb">
         <a :href="trail.link">{{ trail.title }}</a>
-        <template v-if="trail.group"
-            ><span aria-hidden="true">/</span><a v-if="trail.overview" :href="trail.overview">{{ trail.group }}</a
-            ><template v-else>{{ trail.group }}</template></template
-        >
-    </div>
+        <template v-if="trail.group">
+            <span aria-hidden="true">/</span>
+            <a v-if="trail.overview" :href="trail.overview">{{ trail.group }}</a>
+            <span v-else>{{ trail.group }}</span>
+        </template>
+    </nav>
 </template>
 
 <style scoped>

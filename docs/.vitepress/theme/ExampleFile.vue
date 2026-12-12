@@ -2,13 +2,16 @@
 import { onMounted, onBeforeUnmount, ref } from "vue";
 
 // Use only the marked code blocks. The same test regions supply the walkthrough and download.
-const props = defineProps<{ name: string }>();
+const props = defineProps<{ name: string; setupId?: string; title?: string }>();
 const source = ref<HTMLElement>();
 const href = ref("");
 onMounted(() => {
     const language = props.name.endsWith(".py") ? "python" : "csharp";
-    const blocks = source.value!.querySelectorAll(".language-" + language + " pre code");
-    const text = Array.from(blocks, (block) => block.textContent?.trimEnd()).join("\n\n");
+    const selector = ".language-" + language + " pre code";
+    const setup = props.setupId ? document.getElementById(props.setupId) : null;
+    if (props.setupId && !setup) return;
+    const blocks = [...(setup?.querySelectorAll(selector) ?? []), ...source.value!.querySelectorAll(selector)];
+    const text = blocks.map((block) => block.textContent?.trimEnd()).join("\n\n");
     if (text) href.value = URL.createObjectURL(new Blob([text + "\n"], { type: "text/plain;charset=utf-8" }));
 });
 onBeforeUnmount(() => {
@@ -28,7 +31,7 @@ onBeforeUnmount(() => {
                     stroke-linejoin="round"
                 />
             </svg>
-            Download {{ name }}
+            Download {{ title ?? name }}
         </a>
         <slot />
     </div>

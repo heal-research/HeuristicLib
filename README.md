@@ -65,17 +65,19 @@ With seed `1`, the best objective is `0.00000013`. The known minimum is zero. [S
 
 [![One reusable algorithm configuration resolves to separate executors for two runs. Each run keeps its own cache and results.](docs/public/run-graphs.svg)](https://heuristiclib.github.io/guide/#configurations-and-executors)
 
-- [Reuse your settings](https://heuristiclib.github.io/guide/#configurations-and-executors) across independent runs.
+- [Follow a score through the search](https://heuristiclib.github.io/guide/architecture-tour.html) to see why four requests can mean three evaluations.
 - [Try a smaller population](https://heuristiclib.github.io/guide/#change-one-part-of-the-search) while keeping the original configuration for comparison.
-- [Record a quality curve](https://heuristiclib.github.io/guide/getting-started.html#record-a-quality-curve) to see when the search finds a better solution.
+- [Download a complete C# recipe](https://heuristiclib.github.io/examples/cookbook.html) to record improvements, resume a run or compare settings.
 
 ## Worked examples
 
 | Goal                                                                                             | What you will inspect                                                    |
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| [Try two route mutations](https://heuristiclib.github.io/guide/operator-playground.html)         | How swapping and reversing stops change a round trip                     |
 | [Plan a tour through Berlin](https://heuristiclib.github.io/examples/traveling-salesperson.html) | The route at four generations and a curve of tour lengths                |
 | [Fit an expression](https://heuristiclib.github.io/examples/symbolic-regression.html)            | An evolved tree, its predictions and its error                           |
 | [Balance material use and volume](https://heuristiclib.github.io/examples/multi-objective.html)  | A Pareto front and the cheapest design that meets a capacity requirement |
+| [Plan workshop production](https://heuristiclib.github.io/guide/using.html)                      | How capacity limits change the score of a production plan                |
 | [Compare two algorithms](https://heuristiclib.github.io/examples/compare-algorithms.html)        | Results over twenty seeds under the same evaluation budget               |
 
 ### Interactive symbolic regression

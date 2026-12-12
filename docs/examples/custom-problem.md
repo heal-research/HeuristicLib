@@ -99,7 +99,7 @@ Profit: 1270
 
 <CapacityBars>
 
-Machine hours of the plan. Tables take most of both machines. Assembly is full, and cutting has 18 hours spare.
+The winning plan leaves 18 cutting hours unused. Move a slider to test another plan or select **Data** to see how many hours each product uses. The vertical marks show the capacity limits.
 
 </CapacityBars>
 

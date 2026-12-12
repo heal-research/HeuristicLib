@@ -2,6 +2,8 @@
 
 How hard is it to improve on the current population? An offspring selection genetic algorithm (OSGA) tests each offspring against its own parents. It keeps trying until enough offspring succeed or the pressure limit takes effect.
 
+[Test a single child against its parents](/guide/algorithms/offspring-selection) before measuring the cost of a full generation.
+
 ## Configure and run
 
 Start with a [console project](/guide/getting-started#create-the-project) and replace `Program.cs` with these two blocks. The built-in traveling salesperson problem has a single objective, the tour length.

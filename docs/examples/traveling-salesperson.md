@@ -2,6 +2,8 @@
 
 Find a short round trip through all 52 cities of `berlin52`. The genetic algorithm searches permutations, so each city occurs exactly once. Compare the [recorded tours and quality curve](#read-the-quality-curve) to see how much distance the search saves.
 
+Try the [operator playground](/guide/operator-playground) to see how swapping two stops or reversing a segment changes the length of a round trip.
+
 ## Prepare the project
 
 ```console

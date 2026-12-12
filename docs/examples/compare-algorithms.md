@@ -58,6 +58,7 @@ A baseline such as the hill climber shows whether a population is worth its cost
 
 ## Next steps
 
+- Follow the [hill climber’s choice of neighbor](/guide/algorithms/hill-climber) and the [genetic algorithm’s choice of parents](/guide/algorithms/genetic-algorithm).
 - [Algorithms](/guide/fundamentals/algorithms#compare-algorithms-fairly) lists the rules of a fair comparison.
 - [Experiments](/guide/execution/experiments) varies the settings of one algorithm over a parameter grid.
 - [Analysis of algorithm runs](/guide/execution/observability-and-analysis) reads runs at other clocks, such as elapsed time.

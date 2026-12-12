@@ -4,6 +4,7 @@ Look up a component by its role in the search. For a worked example, start with 
 
 ## Configure a search
 
+- [Algorithm walkthroughs](/guide/fundamentals/algorithms#choose-a-starting-point) explain the decisions made by each of the six core algorithms.
 - [Algorithms and defaults](/reference/algorithms) lists the operators each algorithm needs and the settings it supplies.
 - [Candidate model](/reference/candidate-model) explains how a candidate stores its parts and how an operator accesses them.
 - [Operators by encoding](/reference/operators) groups creators, crossovers, mutators and other operators by the candidate type they accept.

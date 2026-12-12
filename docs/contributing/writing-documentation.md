@@ -42,6 +42,8 @@ The suite compiles and runs that code, and the build fails when a path or region
 
 Wrap the code blocks that form one complete source file in `<ExampleFile name="Program.cs">` and `</ExampleFile>`. Leave a blank line between the tags and the Markdown. The download joins the C# blocks in reading order. A name ending in `.py` selects Python blocks. Explanations and console output stay on the page.
 
+When several programs share a setup, wrap those blocks in a `div` with a unique ID. Pass that ID as `setup-id` on each `ExampleFile` and give the download a descriptive `title`. The [cookbook](/examples/cookbook) uses this pattern so each recipe runs on its own.
+
 Use one wrapper per file, as in [Custom problems](/examples/custom-problem). Keep optional variants outside the wrapper. Try the downloaded files in a clean project to catch missing imports, setup hidden in the test fixture or references to a test's cancellation token.
 
 ## Add a figure
