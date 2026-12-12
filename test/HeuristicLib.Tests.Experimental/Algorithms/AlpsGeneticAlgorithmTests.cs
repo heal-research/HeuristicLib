@@ -27,6 +27,25 @@ public sealed class AlpsGeneticAlgorithmTests
         Elites = 0
     };
 
+    [Fact]
+    public void ReevaluationRefreshesEachLayerSeparatelyAndPreservesBirthGenerations()
+    {
+        var algorithm = Copying with { AgeGap = 10, Elites = 2, NumberOfLayers = 2, MaximumGenerations = 1, Reevaluation = Trigger.EveryIteration() };
+        var initial = State(12, [(1, 2), (2, 1)], [(3, 11), (4, 10)]);
+        var problem = FuncProblem.Create(static (int candidate) => -candidate, UnrestrictedSearchSpace<int>.Instance, SingleObjective.Minimize);
+        var calls = new List<int[]>();
+        var observed = algorithm.Substitute(algorithm.Evaluator.Invocations.Observing(call => calls.Add([.. call.Candidates])));
+        var result = observed.RunToCompletion(problem, RandomNumberGenerator.Create(1), initialState: initial, cancellationToken: TestContext.Current.CancellationToken);
+
+        calls.Count.ShouldBe(2);
+        calls[0].ShouldBe([1, 2]);
+        calls[1].ShouldBe([3, 4]);
+        Members(result, 0).ShouldBe([(2, 2.0), (1, 3.0)]);
+        Members(result, 1).ShouldBe([(4, 11.0), (3, 12.0)]);
+        result.Population.EvaluatedCandidates.Select(member => member.ObjectiveVector[0]).ShouldBe([-2.0, -1.0, -4.0, -3.0]);
+        Members(initial, 0).ShouldBe([(1, 2.0), (2, 1.0)]);
+    }
+
     // The example of Hornby (2006): an age gap of 7 creates new candidates at generations 0, 7, 14 and 21.
     [Fact]
     public void BottomLayer_IsReseededEveryAgeGap()

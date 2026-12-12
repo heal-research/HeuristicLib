@@ -37,13 +37,15 @@ public static class SelfAdaptiveEvolutionStrategy
         /// <param name="numberOfChildren">The number of children per generation, λ.</param>
         /// <param name="strategy">Whether parents compete with their children, which the comma strategy avoids so that outdated step sizes die out.</param>
         /// <param name="maximumGenerations">The generation limit, or <see langword="null"/> for no limit.</param>
+        /// <param name="reevaluation">When to reevaluate the parents while retaining their step sizes.</param>
         public static DecodingAlgorithm<RealVector, BoundedRealVectorSearchSpace, SelfAdaptiveCandidate<RealVector, RealVector>, SelfAdaptiveSearchSpace<RealVector, BoundedRealVectorSearchSpace, RealVector, BoundedRealVectorSearchSpace>, PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>>> SelfAdaptive(
             double initialStepSize,
             bool stepSizePerPosition = true,
             int populationSize = 15,
             int numberOfChildren = 100,
             EvolutionStrategyType strategy = EvolutionStrategyType.Comma,
-            int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations)
+            int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations,
+            ITrigger? reevaluation = null)
         {
             var stepSizes = StepSizeSelfAdaptation.ForVectors(stepSizePerPosition);
             return EvolutionStrategy.Create(
@@ -57,7 +59,8 @@ public static class SelfAdaptiveEvolutionStrategy
                     populationSize: populationSize,
                     numberOfChildren: numberOfChildren,
                     strategy: strategy,
-                    maximumGenerations: maximumGenerations)
+                    maximumGenerations: maximumGenerations,
+                    reevaluation: reevaluation)
                 .Decoded(stepSizes);
         }
     }

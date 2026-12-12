@@ -76,6 +76,20 @@ The settings it shares with the genetic algorithm have the same defaults.
 
 A `MaximumGenerations` of `null` lets a run end on its terminator alone. Defaults are starting points, not tuned values. Record the values you rely on when a result must stay reproducible.
 
+## Reevaluate retained candidates
+
+GA, offspring selection GA, Evolution Strategy, NSGA-II and Hill Climber accept an optional `reevaluation` trigger. Experimental ALPS, the open-ended relevant alleles preserving GA and the self-adaptive Evolution Strategy support it too. By default they keep the scores of retained candidates. Use `Trigger.EveryIteration()` or `Trigger.EveryNthIteration(10)` to request fresh evaluations before using retained candidates. Creating the initial population does not count. A supplied initial state is trusted and the ordinary trigger check applies before its first step.
+
+For a dynamic problem, use `reevaluation: Trigger.OnChange(Clock.FromEpoch(problem))`. The trigger reads the clock at executor construction and compares successive readings once per generation. An external version clock works the same way. Each consumer tracks its own previous reading in a child scope unless the trigger is explicitly shared.
+
+When the trigger fires, the configured evaluator scores retained candidates before selection. Selection, adaptation and replacement use the refreshed scores. Offspring selection reuses them across all batches. Earlier published states keep their original scores.
+
+Hill Climber reevaluates the incumbent before examining neighbors. If no neighbor improves on the refreshed score, the run publishes the reevaluated incumbent once and stops, even when its score stayed the same. Without reevaluation, a step with no improvement produces no new state.
+
+ALPS checks the trigger once per generation and calls the evaluator separately for each nonempty layer before forming any mating pools. Reevaluation preserves birth generations and layer membership and skips refinement. With batch-based environmental updates, layers can therefore see different environments.
+
+A cache can return an old score. Choose a cache that invalidates entries when the environment changes, such as `CachedPerEpoch()`. Reevaluation does not freeze the environment or retry when it changes mid-step. For changes between generations, pair `UpdatePolicy.AfterEachIteration` with `ApplyingIterationUpdates()`.
+
 ## Operator recommendations
 
 | Source                     | Creator                    | Crossover                    | Mutator            |

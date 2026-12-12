@@ -8,6 +8,21 @@ namespace HEAL.HeuristicLib.Tests.Experimental.Encodings.RealVectors;
 public class SelfAdaptiveEvolutionStrategyTests
 {
     [Fact]
+    public void SelfAdaptiveReevaluatesParentsWithTheirOriginalStepSizes()
+    {
+        var problem = new TestFunctionProblem(new SphereFunction(3));
+        var algorithm = EvolutionStrategy.SelfAdaptive(initialStepSize: 0.5, maximumGenerations: 2, reevaluation: Trigger.EveryIteration());
+        var strategy = algorithm.Algorithm.ShouldBeOfType<EvolutionStrategy<SelfAdaptiveCandidate<RealVector, RealVector>>>();
+        var batches = new List<SelfAdaptiveCandidate<RealVector, RealVector>[]>();
+        var observed = algorithm.Substitute(strategy.Evaluator.Invocations.Observing(call => batches.Add([.. call.Candidates])));
+
+        observed.RunToCompletion(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
+
+        batches.Count.ShouldBe(3);
+        batches[1].ShouldBe(batches[0]);
+    }
+
+    [Fact]
     public void SelfAdaptive_IsACommaStrategyOverCandidatesWithAStepSizePerPosition()
     {
         var algorithm = EvolutionStrategy.SelfAdaptive(initialStepSize: 1.0);

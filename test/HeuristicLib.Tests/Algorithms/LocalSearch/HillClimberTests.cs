@@ -12,6 +12,38 @@ namespace HEAL.HeuristicLib.Tests.Algorithms.LocalSearch;
 public class HillClimberTests
 {
     [Theory]
+    [InlineData(0)]
+    [InlineData(10)]
+    public void NoImprovementPublishesTheReevaluatedIncumbentOnceAndStops(int oldScore)
+    {
+        var evaluated = new ConcurrentQueue<int>();
+        var initial = SingleSolutionState.From(0, new ObjectiveVector(oldScore));
+        var algorithm = HillClimber.Create(new ConstantCreator(0), new OffsetMutator(1),
+            maxNeighbors: 2, batchSize: 2, reevaluation: Trigger.EveryIteration());
+
+        var states = algorithm.RunStreaming(RecordingProblem(evaluated), RandomNumberGenerator.Create(42), initial,
+            TestContext.Current.CancellationToken).AsEnumerable().Take(2).ToList();
+
+        var final = states.ShouldHaveSingleItem();
+        final.EvaluatedCandidate.Candidate.ShouldBe(0);
+        final.EvaluatedCandidate.ObjectiveVector[0].ShouldBe(0);
+        initial.EvaluatedCandidate.ObjectiveVector[0].ShouldBe(oldScore);
+        evaluated.ShouldBe([0, 1, 1]);
+    }
+
+    [Fact]
+    public void ImprovementUsesTheRefreshedScoreAndContinuesSearching()
+    {
+        var initial = SingleSolutionState.From(2, new ObjectiveVector(0));
+        var algorithm = CreateHillClimber(initialValue: 2, mutationOffset: -1) with { Reevaluation = Trigger.EveryIteration() };
+
+        var states = algorithm.RunStreaming(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42),
+            initial, TestContext.Current.CancellationToken).AsEnumerable().Take(2).ToList();
+
+        states.Select(StateCandidate).ShouldBe([1, 0]);
+    }
+
+    [Theory]
     [InlineData(false, 1)]
     [InlineData(true, 0)]
     public void RunStreaming_AtALocalOptimum_YieldsOnlyANewlyCreatedState(bool supplyInitialState, int expectedStates)

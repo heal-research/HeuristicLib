@@ -62,6 +62,9 @@ public record EvolutionStrategy<TCandidate>
     public ScaleAdaptation? MutationStrengthAdaptation { get; init; }
     public IOperator<Crossover, TCandidate>? Crossover { get; init; }
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = EvolutionStrategyDefaults.Evaluator<TCandidate>();
+
+    /// <summary>When due, reevaluate retained candidates before using them in this step. Null disables reevaluation.</summary>
+    public ITrigger? Reevaluation { get; init; }
     public IOperator<Selection, TCandidate> Selector { get; init; } = EvolutionStrategyDefaults.Selector<TCandidate>();
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
     /// <summary>
@@ -91,6 +94,9 @@ public record EvolutionStrategy<TCandidate>
     public static Parameter<EvolutionStrategy<TCandidate>, IOperator<Crossover, TCandidate>?> CrossoverParameter { get; } =
         new(nameof(Crossover), static algorithm => algorithm.Crossover, static (algorithm, value) => algorithm with { Crossover = value });
 
+    public static Parameter<EvolutionStrategy<TCandidate>, ITrigger?> ReevaluationParameter { get; } =
+        new(nameof(Reevaluation), static algorithm => algorithm.Reevaluation, static (algorithm, value) => algorithm with { Reevaluation = value });
+
     public static Parameter<EvolutionStrategy<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
         new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
 
@@ -103,7 +109,7 @@ public record EvolutionStrategy<TCandidate>
     public static Parameter<EvolutionStrategy<TCandidate>, int?> MaximumGenerationsParameter { get; } =
         new(nameof(MaximumGenerations), static algorithm => algorithm.MaximumGenerations, static (algorithm, value) => algorithm with { MaximumGenerations = value });
 
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PopulationSizeParameter, NumberOfChildrenParameter, StrategyParameter, CreatorParameter, MutatorParameter, MutationStrengthAdaptationParameter, CrossoverParameter, EvaluatorParameter, SelectorParameter, RefinerParameter, MaximumGenerationsParameter];
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [PopulationSizeParameter, NumberOfChildrenParameter, StrategyParameter, CreatorParameter, MutatorParameter, MutationStrengthAdaptationParameter, CrossoverParameter, EvaluatorParameter, ReevaluationParameter, SelectorParameter, RefinerParameter, MaximumGenerationsParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
@@ -120,19 +126,21 @@ public record EvolutionStrategy<TCandidate>
     {
         var interceptor = scope.ResolveOptional(Interceptor);
         var evaluator = scope.Resolve(Evaluator);
+        var reevaluation = Reevaluation is null ? null : scope.CreateChildScope().Resolve(Reevaluation);
         var creator = scope.Resolve(Creator);
         var mutator = scope.Resolve(Mutator);
         var adaptation = scope.ResolveOptional(MutationStrengthAdaptation);
         var selector = scope.Resolve(Selector);
         var crossover = scope.ResolveOptional(Crossover);
         var refiner = scope.ResolveOptional(Refiner);
-        return new Executor(interceptor, evaluator, creator, mutator, adaptation, selector, crossover, refiner,
+        return new Executor(interceptor, evaluator, reevaluation, creator, mutator, adaptation, selector, crossover, refiner,
             PopulationSize, NumberOfChildren, Strategy, MaximumGenerations, scope.Problem);
     }
 
     private sealed class Executor(
         IInterceptionExecutor<PopulationState<TCandidate>>? interceptor,
         IEvaluationExecutor<TCandidate> evaluator,
+        ITriggerExecutor? reevaluation,
         ICreationExecutor<TCandidate> creator,
         IMutationExecutor<TCandidate> mutator,
         AdaptedScale? adaptation,
@@ -162,18 +170,25 @@ public record EvolutionStrategy<TCandidate>
                 return Population.From(initialPopulation.ToEvaluated(objectiveVectors)).ToPopulationState();
             }
 
+            IReadOnlyList<EvaluatedCandidate<TCandidate>> oldPopulation = previousState.Population.EvaluatedCandidates;
+            if (reevaluation?.IsDue() == true)
+            {
+                var candidates = previousState.Population.Candidates;
+                oldPopulation = candidates.ToEvaluated(evaluator.Evaluate(candidates, random.Fork(nameof(Reevaluation))));
+            }
+
             IReadOnlyList<TCandidate> parents;
             IReadOnlyList<ObjectiveVector> parentQualities;
 
             if (crossover is null)
             {
-                var parentSolutions = selector.Select(previousState.Population.EvaluatedCandidates, numberOfChildren, random.Fork(nameof(Selector)));
+                var parentSolutions = selector.Select(oldPopulation, numberOfChildren, random.Fork(nameof(Selector)));
                 parents = parentSolutions.Select(x => x.Candidate).ToArray();
                 parentQualities = parentSolutions.Select(x => x.ObjectiveVector).ToArray();
             }
             else
             {
-                var parentSolutions = selector.Select(previousState.Population.EvaluatedCandidates, numberOfChildren * 2, random.Fork(nameof(Selector)));
+                var parentSolutions = selector.Select(oldPopulation, numberOfChildren * 2, random.Fork(nameof(Selector)));
                 parents = crossover.Cross(parentSolutions.ToParents(), random.Fork(nameof(Crossover)));
                 parentQualities = parentSolutions.Where((_, i) => i % 2 == 0).Select(x => x.ObjectiveVector).ToArray();
             }
@@ -206,7 +221,7 @@ public record EvolutionStrategy<TCandidate>
             var newPopulation = strategy switch
             {
                 EvolutionStrategyType.Comma => BestSelector.Select(evaluatedChildren, problem.Objective, populationSize),
-                EvolutionStrategyType.Plus => PlusSelectionReplacer.Replace(previousState.Population.EvaluatedCandidates, evaluatedChildren, problem.Objective, populationSize),
+                EvolutionStrategyType.Plus => PlusSelectionReplacer.Replace(oldPopulation, evaluatedChildren, problem.Objective, populationSize),
                 _ => throw new InvalidOperationException($"Unknown strategy {strategy}")
             };
 
@@ -240,7 +255,8 @@ public static class EvolutionStrategy
         int populationSize = EvolutionStrategyDefaults.PopulationSize,
         int numberOfChildren = EvolutionStrategyDefaults.NumberOfChildren,
         EvolutionStrategyType strategy = EvolutionStrategyDefaults.Strategy,
-        int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations)
+        int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations,
+        ITrigger? reevaluation = null)
         where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
         where TSearchSpace : class, ISearchSpace<TCandidate>
     {
@@ -257,6 +273,7 @@ public static class EvolutionStrategy
             Crossover = crossover,
             Selector = selector ?? EvolutionStrategyDefaults.Selector<TCandidate>(),
             Evaluator = evaluator ?? EvolutionStrategyDefaults.Evaluator<TCandidate>(),
+            Reevaluation = reevaluation,
             Refiner = refiner,
             Interceptor = interceptor,
             PopulationSize = populationSize,
@@ -288,7 +305,8 @@ public static class EvolutionStrategy
         int populationSize = EvolutionStrategyDefaults.PopulationSize,
         int numberOfChildren = EvolutionStrategyDefaults.NumberOfChildren,
         EvolutionStrategyType strategy = EvolutionStrategyDefaults.Strategy,
-        int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations)
+        int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations,
+        ITrigger? reevaluation = null)
     {
         var recommendations = new OperatorRecommendationResolution(problem: null, searchSpace);
         creator = recommendations.GetOrRecommend(nameof(creator), creator);
@@ -302,6 +320,7 @@ public static class EvolutionStrategy
             Crossover = crossover,
             Selector = selector ?? EvolutionStrategyDefaults.Selector<TCandidate>(),
             Evaluator = evaluator ?? EvolutionStrategyDefaults.Evaluator<TCandidate>(),
+            Reevaluation = reevaluation,
             Refiner = refiner,
             Interceptor = interceptor,
             PopulationSize = populationSize,
@@ -326,7 +345,8 @@ public static class EvolutionStrategy
         int populationSize = EvolutionStrategyDefaults.PopulationSize,
         int numberOfChildren = EvolutionStrategyDefaults.NumberOfChildren,
         EvolutionStrategyType strategy = EvolutionStrategyDefaults.Strategy,
-        int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations) =>
+        int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations,
+        ITrigger? reevaluation = null) =>
         new()
         {
             Creator = creator,
@@ -334,6 +354,7 @@ public static class EvolutionStrategy
             Crossover = crossover,
             Selector = selector ?? EvolutionStrategyDefaults.Selector<TCandidate>(),
             Evaluator = evaluator ?? EvolutionStrategyDefaults.Evaluator<TCandidate>(),
+            Reevaluation = reevaluation,
             Refiner = refiner,
             Interceptor = interceptor,
             PopulationSize = populationSize,
