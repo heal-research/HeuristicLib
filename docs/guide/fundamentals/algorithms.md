@@ -4,13 +4,14 @@ An algorithm controls how a search begins, how one state becomes the next and wh
 
 ## Choose a starting point
 
-| Algorithm                            | Use it when                                                                |
-| ------------------------------------ | -------------------------------------------------------------------------- |
-| `HillClimber`                        | A meaningful local mutation exists and a fast baseline is useful           |
-| `GeneticAlgorithm`                   | A population and recombination can explore a broad search space            |
-| `OffspringSelectionGeneticAlgorithm` | Offspring should have to improve on their own parents before they are kept |
-| `EvolutionStrategy`                  | You are optimizing real valued candidates through mutation and selection   |
-| `NSGA2`                              | The problem has competing objectives and you want a diverse Pareto front   |
+| Algorithm                            | Use it when                                                                             |
+| ------------------------------------ | --------------------------------------------------------------------------------------- |
+| `HillClimber`                        | A meaningful local mutation exists and a fast baseline is useful                        |
+| `GeneticAlgorithm`                   | A population and recombination can explore a broad search space                         |
+| `OffspringSelectionGeneticAlgorithm` | Offspring should have to improve on their own parents before they are kept              |
+| `EvolutionStrategy`                  | You are optimizing real valued candidates through mutation and selection                |
+| `CMAEvolutionStrategy`               | You are optimizing real vectors whose variables depend on each other or differ in scale |
+| `NSGA2`                              | The problem has competing objectives and you want a diverse Pareto front                |
 
 `NSGA2` differs from the others in what it returns. It approximates a set of tradeoffs rather than one best candidate, and it needs a selector and replacer that understand dominance. See [Multiobjective optimization](/examples/multi-objective).
 
@@ -31,6 +32,8 @@ HeuristicLib offers three ways to construct a standard algorithm. They create th
 All three forms use the algorithm's public defaults class for omitted optional settings. Direct construction and `Create(...)` never choose required variation operators for you. `For(...)` is the only form that asks a problem first, then its search space, for recommendations.
 
 The constructor is the direct record API. `Create(...)` and `For(...)` are type inference conveniences over it. After construction, every form supports the same property access and `with` expressions.
+
+`CMAEvolutionStrategy` needs no operators and has no generic arguments, so you construct it directly. It has no `Create(...)` or `For(...)`.
 
 All three forms work with any problem. `For(...)` chooses each required operator from an explicit argument, a problem recommendation or a search space recommendation, in that order. If any required parameters remain missing, it throws `InvalidOperationException` during construction and names every missing parameter.
 
@@ -116,6 +119,52 @@ await foreach (var state in algorithm.RunStreaming(problem, random))
 ```
 
 Each call starts a fresh run. See [Algorithm runs](/guide/execution/running-algorithms) for cancellation, budgets and reproducibility.
+
+## Let the search learn how variables depend on each other {#cma-es}
+
+Changing one variable at a time fails when variables depend on each other, because only certain combined changes improve a candidate. The covariance matrix adaptation evolution strategy (**CMA-ES**) samples its candidates from a normal distribution. After each generation it moves that distribution toward the best samples and adapts its size and shape. This makes it a strong first choice for real vectors with up to about a hundred variables.
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/CMAEvolutionStrategyDocumentationSpecs.cs#cma-es-imports{csharp}
+
+In this problem the two variables must change together. A step across that direction costs a million times more than a step along it:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/CMAEvolutionStrategyDocumentationSpecs.cs#cma-es-problem{csharp}
+
+`CMAEvolutionStrategy` runs without any settings:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/CMAEvolutionStrategyDocumentationSpecs.cs#cma-es-run{csharp}
+
+The run converges to the optimum at (1, 2) and ends by itself after fewer than 300 generations of six candidates.
+
+### Choose where it starts
+
+By default, the first generation is sampled around a random vector, with a standard deviation of 30% of the distance between the bounds of each variable. When you already know a good vector, start there with smaller steps:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/CMAEvolutionStrategyDocumentationSpecs.cs#cma-es-start{csharp}
+
+`InitialStepSizes` takes one value for all variables or one for each. The optimum should lie within about three of these steps from the start. A variable without two finite bounds has no default, so it needs a value. The default creator needs finite bounds too, so replace it as shown.
+
+### Choose the population size
+
+The default population is small and converges fast, to the nearest good optimum. If runs with different seeds end in different optima, increase `PopulationSize`, for example by doubling it. A larger population also copes better with noise. Difficult problems need more than the default of 1000 generations from about 20 variables on.
+
+### Know when it ends
+
+The run ends by itself when continuing is pointless. `StopReason` of the last state tells why:
+
+| Reason               | Meaning                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------ |
+| `Converged`          | The standard deviation of every variable fell below 1e-12 of its initial value                   |
+| `EqualBest`          | The best candidates of many generations in a row had equal quality, as on a constant function    |
+| `PrecisionExhausted` | A step has become too small to change the mean in double precision                               |
+| `IllConditioned`     | The condition number of the covariance matrix exceeded 1e14, or the matrix became unusable       |
+| `Diverged`           | The samples spread 10,000 times wider than at the start, so the initial steps were far too small |
+
+The reason is `null` when something else ended the run, such as `MaximumGenerations` or a budget. None of the reasons proves that the optimum is global. The algorithm does not restart.
+
+### Know what the state holds
+
+Every evaluated candidate lies within the bounds, and an optimum on a bound needs no special treatment. The population holds the latest samples only, so use an [analyzer](/guide/execution/observability-and-analysis) to keep the best candidate of the whole run. `Distribution` holds everything the algorithm has learned. Pass the last state as `initialState` to continue the search in another run.
 
 ## Let the search find its step sizes {#self-adaptation}
 

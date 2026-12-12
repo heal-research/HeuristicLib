@@ -171,15 +171,15 @@ The complete application is in [`python-samples/PythonInteractiveDemonstrator`](
 
 ## What is included
 
-| Area                      | Available components                                                                     |
-| ------------------------- | ---------------------------------------------------------------------------------------- |
-| Algorithms                | Genetic algorithm, offspring selection, evolution strategy, NSGA-II and hill climbing    |
-| Candidate representations | Real, integer, Boolean and permutation vectors plus symbolic expression trees            |
-| Operators                 | Creation, crossover, mutation, selection, replacement, refinement and composition        |
-| Execution                 | Streamed states, cancellation, deterministic random streams and configurable concurrency |
-| Experiments               | Repetitions, typed parameter grids, concurrent trials and analyzers                      |
-| Analysis                  | Quality progress, evaluation counts, duration and run observability                      |
-| Problems                  | Numerical test functions, traveling salesperson and symbolic regression                  |
+| Area                      | Available components                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| Algorithms                | Genetic algorithm, offspring selection, evolution strategy, CMA-ES, NSGA-II and hill climbing |
+| Candidate representations | Real, integer, Boolean and permutation vectors plus symbolic expression trees                 |
+| Operators                 | Creation, crossover, mutation, selection, replacement, refinement and composition             |
+| Execution                 | Streamed states, cancellation, deterministic random streams and configurable concurrency      |
+| Experiments               | Repetitions, typed parameter grids, concurrent trials and analyzers                           |
+| Analysis                  | Quality progress, evaluation counts, duration and run observability                           |
+| Problems                  | Numerical test functions, traveling salesperson and symbolic regression                       |
 
 Research algorithms such as ALPS and the open ended relevant alleles preserving genetic algorithm are in `HEAL.HeuristicLib.Experimental`. The Experimental package also owns genealogy workflows and population level or Pareto history analyzers. Static Quadratic Assignment is part of the main package, while its dynamic variants remain Experimental. Add an explicit package reference when an example or application uses an Experimental feature:
 

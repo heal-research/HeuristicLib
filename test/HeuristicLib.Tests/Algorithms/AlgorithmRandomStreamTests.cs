@@ -122,6 +122,23 @@ public sealed class AlgorithmRandomStreamTests
     }
 
     [Fact]
+    public void CMAEvolutionStrategy_GivesEveryOperatorCallItsOwnStream()
+    {
+        var algorithm = new CMAEvolutionStrategy
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
+            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, CMAEvolutionStrategyState>()),
+            MaximumGenerations = 3
+        };
+
+        Run(algorithm, new TestFunctionProblem(new SphereFunction(3)));
+
+        // Initialization: create. Each of the three generations: evaluate, intercept.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 1 + (3 * 2));
+    }
+
+    [Fact]
     public void HillClimber_GivesEveryOperatorCallOfEveryBatchItsOwnStream()
     {
         var algorithm = new HillClimber<RealVector>

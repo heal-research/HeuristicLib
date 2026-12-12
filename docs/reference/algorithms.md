@@ -9,10 +9,11 @@ The algorithms of the core package, the operators each one requires and the valu
 | `GeneticAlgorithm<T>`                   | `PopulationState<T>`         | `Creator`, `Crossover`, `Mutator` | `Selector`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor`                              |
 | `OffspringSelectionGeneticAlgorithm<T>` | `OffspringSelectionState<T>` | `Creator`, `Crossover`, `Mutator` | `Selector`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor`                              |
 | `EvolutionStrategy<T>`                  | `PopulationState<T>`         | `Creator`, `Mutator`              | `Crossover`, `Selector`, `Evaluator`, `Refiner`, `MutationStrengthAdaptation`, `Interceptor` |
+| `CMAEvolutionStrategy`                  | `CMAEvolutionStrategyState`  | none                              | `Creator`, `Evaluator`, `Interceptor`                                                        |
 | `NSGA2<T>`                              | `PopulationState<T>`         | `Creator`, `Crossover`, `Mutator` | `Selector`, `Replacer`, `Evaluator`, `Refiner`, `Interceptor`                                |
 | `HillClimber<T>`                        | `SingleSolutionState<T>`     | `Creator`, `Mutator`              | `Evaluator`, `Refiner`, `Interceptor`                                                        |
 
-`For(problem, ...)` and `For(searchSpace, ...)` fill missing required operators from [recommendations](#operator-recommendations). Optional operators are never filled from recommendations.
+`For(problem, ...)` and `For(searchSpace, ...)` fill missing required operators from [recommendations](#operator-recommendations). Optional operators are never filled from recommendations. `CMAEvolutionStrategy` optimizes real vectors only. It requires no operators, so it has neither `Create(...)` nor `For(...)`.
 
 ## Defaults
 
@@ -53,6 +54,18 @@ The settings it shares with the genetic algorithm have the same defaults.
 | `MaximumGenerations` | 1000               |
 | `Selector`           | `RandomSelector`   |
 | `Evaluator`          | `ProblemEvaluator` |
+
+### `CMAEvolutionStrategyDefaults`
+
+| Setting              | Default                                                   |
+| -------------------- | --------------------------------------------------------- |
+| `PopulationSize`     | 4 + ⌊3 ln n⌋ for n variables, such as 10 for 10 variables |
+| `InitialStepSizes`   | 30% of the distance between the bounds of each variable   |
+| `MaximumGenerations` | 1000                                                      |
+| `Creator`            | `UniformDistributedCreator`                               |
+| `Evaluator`          | `ProblemEvaluator`                                        |
+
+The learning rates and recombination weights are not settings. They follow from the number of variables and the population size, as in Hansen (2016), [The CMA Evolution Strategy: A Tutorial](https://arxiv.org/abs/1604.00772), Table 1.
 
 ### `NSGA2Defaults`
 

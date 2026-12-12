@@ -14,6 +14,7 @@ namespace HEAL.HeuristicLib.Tests.Execution;
 public class BuiltInConfigurationChecksTests
 {
     private static readonly BoundedRealVectorSearchSpace RealSpace = new(2, -1, 1);
+    private static readonly BoundedRealVectorSearchSpace HalfBoundedSpace = new(2, -1, double.PositiveInfinity);
     private static readonly IntegerVectorSearchSpace IntegerSpace = new(2, -1, 1);
 
     // Addition is the only operation, so a full tree of depth 3 has 7 nodes.
@@ -37,6 +38,7 @@ public class BuiltInConfigurationChecksTests
     private static readonly OffspringSelectionGeneticAlgorithm<RealVector> OffspringSelection = new() { Creator = new UniformRealCreator(), Crossover = SelectFirstParentCrossover<RealVector>.Instance, Mutator = Mutator };
     private static readonly NSGA2<RealVector> Nsga = new() { Creator = new UniformRealCreator(), Crossover = SelectFirstParentCrossover<RealVector>.Instance, Mutator = Mutator };
     private static readonly EvolutionStrategy<RealVector> Strategy = new() { Creator = new UniformRealCreator(), Mutator = Mutator, Selector = Selector };
+    private static readonly CMAEvolutionStrategy Cma = new() { Creator = new NormalRealCreator(0.0, 1.0) };
     private static readonly HillClimber<RealVector> Climber = new() { Creator = new UniformRealCreator(), Mutator = Mutator };
 
     // Name, rejected configuration, parameter it is reported for and accepted neighbor.
@@ -49,6 +51,12 @@ public class BuiltInConfigurationChecksTests
         ["NSGA-II population"] = Over(Nsga with { PopulationSize = 0 }, "PopulationSize", Nsga with { PopulationSize = 1 }),
         ["ES population"] = Over(Strategy with { PopulationSize = 0 }, "PopulationSize", Strategy with { PopulationSize = 1 }),
         ["ES children"] = Over(Strategy with { NumberOfChildren = 0 }, "NumberOfChildren", Strategy with { NumberOfChildren = 1 }),
+        ["CMA-ES population"] = Over(Cma with { PopulationSize = 1 }, "PopulationSize", Cma with { PopulationSize = 2 }),
+        ["CMA-ES step size of zero"] = Over(Cma with { InitialStepSizes = 0.0 }, "InitialStepSizes", Cma with { InitialStepSizes = double.Epsilon }),
+        ["CMA-ES infinite step size"] = Over(Cma with { InitialStepSizes = double.PositiveInfinity }, "InitialStepSizes", Cma with { InitialStepSizes = double.MaxValue }),
+        ["CMA-ES undefined step size"] = Over(Cma with { InitialStepSizes = new RealVector(1, double.NaN) }, "InitialStepSizes", Cma with { InitialStepSizes = new RealVector(1, -1) }),
+        ["CMA-ES number of step sizes"] = Over(Cma with { InitialStepSizes = new RealVector(1, 1, 1) }, "InitialStepSizes", Cma with { InitialStepSizes = new RealVector(1, 1) }),
+        ["CMA-ES step size without two bounds"] = Over(Cma, "InitialStepSizes", Cma with { InitialStepSizes = 1.0 }, HalfBoundedSpace),
         ["Cycle stages"] = Over(new CycleAlgorithm<RealVector, PopulationState<RealVector>>([]), "Algorithms", CycleAlgorithm.Create(Genetic)),
         ["Pipeline stages"] = Over(new PipelineAlgorithm<RealVector, PopulationState<RealVector>>([]), "Algorithms", PipelineAlgorithm.Create(Genetic)),
         ["Repetitions"] = Over(Evaluator.AsRepeated(0), "Repetitions", Evaluator.AsRepeated(1)),
@@ -88,6 +96,7 @@ public class BuiltInConfigurationChecksTests
         ["NSGA-II"] = (Nsga, null),
         ["Comma strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Comma }, ""),
         ["Plus strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Plus }, ""),
+        ["CMA-ES"] = (Cma, ""),
         ["Hill climber"] = (Climber, null),
         ["Tournament of two"] = (new TournamentSelector<RealVector>(2), null),
         ["Elite selector without elites"] = (Selector.CombinedWithElites(0), null),
@@ -244,6 +253,7 @@ public class BuiltInConfigurationChecksTests
         {
             HillClimber<RealVector> => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, SingleSolutionState<RealVector>>(),
             OffspringSelectionGeneticAlgorithm<RealVector> => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, OffspringSelectionState<RealVector>>(),
+            CMAEvolutionStrategy => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, CMAEvolutionStrategyState>(),
             _ => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>()
         };
         return SearchConfigurationValidation.Validate(configuration, problem, execution);
