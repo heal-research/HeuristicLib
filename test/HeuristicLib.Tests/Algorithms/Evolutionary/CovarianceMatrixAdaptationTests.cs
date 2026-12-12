@@ -83,6 +83,17 @@ public class CovarianceMatrixAdaptationTests
         (CovarianceMatrixAdaptation.Decompose(distribution) is not null).ShouldBe(expected);
     }
 
+    [Fact]
+    public void Update_StopsWhenItsRunIsCanceled()
+    {
+        var distribution = CovarianceMatrixAdaptation.CreateInitial(new RealVector(0, 0), new RealVector(1, 1));
+        var eigensystem = CovarianceMatrixAdaptation.Decompose(distribution)!;
+        var random = RandomNumberGenerator.Create(42);
+        var samples = Enumerable.Range(0, 4).Select(_ => CovarianceMatrixAdaptation.Draw(eigensystem, random)).ToArray();
+
+        Should.Throw<OperationCanceledException>(() => new CovarianceMatrixAdaptation(2, 4).Update(distribution, samples, new CancellationToken(canceled: true)));
+    }
+
     private static double[] Rates(CovarianceMatrixAdaptation adaptation)
     {
         return [adaptation.EffectiveParents, adaptation.StepSizePathRate, adaptation.StepSizeDamping, adaptation.CovariancePathRate, adaptation.RankOneRate, adaptation.RankMuRate];

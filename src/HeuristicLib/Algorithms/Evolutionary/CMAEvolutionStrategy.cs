@@ -117,7 +117,7 @@ public record CMAEvolutionStrategy
         var searchSpace = scope.SearchSpace;
         var populationSize = PopulationSize ?? CMAEvolutionStrategyDefaults.PopulationSize(searchSpace.Length);
         var scales = new RealVector(Enumerable.Range(0, searchSpace.Length).Select(i => GetInitialStepSize(i, searchSpace)));
-        return new Executor(interceptor, evaluator, creator, searchSpace, scales, populationSize, MaximumGenerations, scope.Problem.Objective.GetRequiredTotalOrder());
+        return new Executor(interceptor, evaluator, creator, searchSpace, scales, populationSize, MaximumGenerations, scope.Problem.Objective.GetRequiredTotalOrder(), scope.CancellationToken);
     }
 
     private double GetInitialStepSize(int variable, BoundedRealVectorSearchSpace searchSpace)
@@ -140,7 +140,8 @@ public record CMAEvolutionStrategy
         RealVector scales,
         int populationSize,
         int? maximumGenerations,
-        IComparer<ObjectiveVector> comparer)
+        IComparer<ObjectiveVector> comparer,
+        CancellationToken cancellationToken)
         : IterativeAlgorithmExecutor<CMAEvolutionStrategyState>(interceptor)
     {
         private readonly CovarianceMatrixAdaptation adaptation = new(searchSpace.Length, populationSize);
@@ -166,13 +167,16 @@ public record CMAEvolutionStrategy
             var samplingRandom = random.Fork("Sampling");
             var samples = new CovarianceMatrixAdaptation.Sample[populationSize];
             for (var i = 0; i < samples.Length; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 samples[i] = CovarianceMatrixAdaptation.Draw(eigensystem, samplingRandom);
+            }
 
             var candidates = samples.Select(sample => bounds.Map(sample.X)).ToArray();
             var evaluated = candidates.ToEvaluated(evaluator.Evaluate(candidates, random.Fork(nameof(Evaluator))));
             var ranking = Enumerable.Range(0, samples.Length).OrderBy(i => evaluated[i].ObjectiveVector, comparer).ToArray();
 
-            var learned = adaptation.Update(distribution, [.. ranking.Select(i => samples[i])]);
+            var learned = adaptation.Update(distribution, [.. ranking.Select(i => samples[i])], cancellationToken);
             learned = learned with { Mean = bounds.Recenter(learned.Mean) };
             var previousBest = previousState?.Population.EvaluatedCandidates.Select(candidate => candidate.ObjectiveVector).Min(comparer);
             var generationsWithEqualBest = previousBest is not null && comparer.Compare(previousBest, evaluated[ranking[0]].ObjectiveVector) == 0

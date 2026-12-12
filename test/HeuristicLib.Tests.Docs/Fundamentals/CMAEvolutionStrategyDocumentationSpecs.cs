@@ -27,7 +27,7 @@ public class CMAEvolutionStrategyDocumentationSpecs
         #region cma-es-run
         var algorithm = new CMAEvolutionStrategy();
 
-        var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), ct: cancellationToken);
+        var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
 
         RealVector solution = state.Distribution.GetMeanCandidate(problem.SearchSpace);
         CMAStopReason? reason = state.StopReason;
@@ -46,7 +46,7 @@ public class CMAEvolutionStrategyDocumentationSpecs
         };
         #endregion cma-es-start
 
-        var refined = await fromKnownVector.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), ct: cancellationToken);
+        var refined = await fromKnownVector.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
         refined.Distribution.GetMeanCandidate(problem.SearchSpace).ShouldBe([1.0, 2.0], 1e-6);
     }
 }

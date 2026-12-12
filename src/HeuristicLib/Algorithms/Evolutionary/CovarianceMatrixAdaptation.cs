@@ -107,7 +107,7 @@ internal sealed class CovarianceMatrixAdaptation
     }
 
     /// <summary>Learns from the samples of one generation, ordered from best to worst. Equations 41 to 47.</summary>
-    public CMADistribution Update(CMADistribution distribution, IReadOnlyList<Sample> ranked)
+    public CMADistribution Update(CMADistribution distribution, IReadOnlyList<Sample> ranked, CancellationToken cancellationToken)
     {
         var generation = distribution.Generation + 1;
         var meanStep = new double[dimension];
@@ -136,7 +136,7 @@ internal sealed class CovarianceMatrixAdaptation
         {
             Mean = RealVector.FromOwnedArray(mean),
             StepSize = distribution.StepSize * Math.Exp(StepSizePathRate / StepSizeDamping * ((pathLength / expectedPathLength) - 1)),
-            Covariance = UpdateCovariance(distribution.Covariance, covariancePath, isStalled, ranked),
+            Covariance = UpdateCovariance(distribution.Covariance, covariancePath, isStalled, ranked, cancellationToken),
             StepSizePath = stepSizePath,
             CovariancePath = covariancePath,
             Generation = generation
@@ -188,7 +188,7 @@ internal sealed class CovarianceMatrixAdaptation
         return RealVector.FromOwnedArray(updated);
     }
 
-    private RealMatrix UpdateCovariance(RealMatrix covariance, RealVector covariancePath, bool isStalled, IReadOnlyList<Sample> ranked)
+    private RealMatrix UpdateCovariance(RealMatrix covariance, RealVector covariancePath, bool isStalled, IReadOnlyList<Sample> ranked, CancellationToken cancellationToken)
     {
         // A stalled path misses variance, which the old matrix then keeps.
         var stallCorrection = isStalled ? RankOneRate * CovariancePathRate * (2 - CovariancePathRate) : 0;
@@ -206,6 +206,8 @@ internal sealed class CovarianceMatrixAdaptation
         var updated = new double[dimension * dimension];
         for (var i = 0; i < dimension; i++)
         {
+            // For many variables and samples, this is the longest part of a generation.
+            cancellationToken.ThrowIfCancellationRequested();
             for (var j = 0; j <= i; j++)
             {
                 var value = (decay * covariance[i, j]) + (RankOneRate * covariancePath[i] * covariancePath[j]);

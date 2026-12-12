@@ -26,9 +26,9 @@ public class CMAEvolutionStrategySpecs
             .TerminatedBy(new TargetTerminator<RealVector>(1e-6))
             .LimitedToCandidates(algorithm.Evaluator, 10_000);
         var quality = limited.Algorithm.Iterations.TracePopulationCandidates();
-        var run = limited.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality]);
+        var run = limited.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality], cancellationToken: TestContext.Current.CancellationToken);
 
-        var state = await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var state = await run.CompleteAsync();
 
         state.Population.EvaluatedCandidates.Min(candidate => candidate.ObjectiveVector[0]).ShouldBeLessThanOrEqualTo(1e-6);
         state.StopReason.ShouldBeNull();
@@ -42,7 +42,7 @@ public class CMAEvolutionStrategySpecs
         var problem = new TestFunctionProblem(new SphereFunction(dimension: 5));
         var algorithm = new CMAEvolutionStrategy { MaximumGenerations = 50 };
 
-        var saved = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 1), ct: TestContext.Current.CancellationToken);
+        var saved = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: TestContext.Current.CancellationToken);
         var continued = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 2), saved, TestContext.Current.CancellationToken);
 
         continued.Distribution.Generation.ShouldBe(100);

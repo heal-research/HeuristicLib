@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Numerics;
+using HEAL.HeuristicLib.Operators.Evaluators;
 using HEAL.HeuristicLib.Operators.Interceptors;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.TestFunctions;
@@ -328,6 +329,21 @@ public class CMAEvolutionStrategyTests
         distribution.GetMeanCandidate(new(2, -5, 5)).ShouldBe([1.0, 2.0], 1e-14);
     }
 
+    // The evaluator ignores the token, so only the algorithm can stop before it.
+    [Fact]
+    public void CancelingTheRun_EndsTheSampling()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var evaluations = 0;
+        var algorithm = new CMAEvolutionStrategy { Evaluator = new ActingEvaluator(() => evaluations++) };
+        var run = algorithm.CreateRun(new TestFunctionProblem(new SphereFunction(2)), RandomNumberGenerator.Create(42), [algorithm.Creator.Invocations.Observing(_ => cancellation.Cancel())], cancellationToken: cancellation.Token);
+
+        Should.Throw<OperationCanceledException>(() => run.Complete());
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+        evaluations.ShouldBe(0);
+    }
+
     private static double SquaredDistance(RealVector x)
     {
         return x.Sum(value => (value - 1) * (value - 1));
@@ -361,17 +377,26 @@ public class CMAEvolutionStrategyTests
 
     private static CMAEvolutionStrategyState Run(CMAEvolutionStrategy algorithm, IProblem<RealVector, BoundedRealVectorSearchSpace> problem, int seed = 42)
     {
-        return algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(seed), ct: TestContext.Current.CancellationToken);
+        return algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(seed), cancellationToken: TestContext.Current.CancellationToken);
     }
 
     private static CMAEvolutionStrategyState[] Stream(CMAEvolutionStrategy algorithm, IProblem<RealVector, BoundedRealVectorSearchSpace> problem)
     {
-        return algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToArray();
+        return algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToArray();
     }
 
     private static EvaluatedCandidate<RealVector> Best(CMAEvolutionStrategyState state)
     {
         return state.Population.EvaluatedCandidates.MinBy(candidate => candidate.ObjectiveVector[0])!;
+    }
+
+    private sealed record ActingEvaluator(Action Act) : StatelessEvaluator<RealVector>
+    {
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random)
+        {
+            Act();
+            return [.. candidates.Select(candidate => new ObjectiveVector(candidate[0]))];
+        }
     }
 
     private sealed record MoveMean(RealVector Mean) : StatelessInterceptor<RealVector, CMAEvolutionStrategyState>
