@@ -2,6 +2,8 @@
 
 Choose operators to control individual decisions in a search. A selector chooses parents, a crossover combines them and a mutator changes the offspring. The [operator catalog](/reference/operators) tells you which implementations accept your candidate type.
 
+[Try the operator playground](../operator-playground) to compare two mutations on the same route.
+
 ## Common operator roles
 
 | Role        | Input and output                         | Purpose                                    |

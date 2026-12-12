@@ -2,6 +2,8 @@
 
 Start here when you already have a working search and want to change its behavior or explain a result. A **configuration** describes the search. A **run** owns the progress and measurements of one execution.
 
+Take the [architecture tour](./architecture-tour) to see why four requests for scores can lead to just three evaluations.
+
 ## What should change?
 
 Suppose two stages of a search share the same mutator. Replacing it in just one stage would leave the other stage using the original. To change both together, select the shared mutator by identity. For a single setting such as population size, a record copy is enough.

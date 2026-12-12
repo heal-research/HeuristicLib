@@ -2,6 +2,8 @@
 
 Choose a task by its output. Each example includes runnable code and shows how to interpret the result.
 
+Already have a working optimizer? The [search cookbook](./cookbook) shows how to record improvements, resume a run and compare settings.
+
 <script setup>
 import ExampleGallery from "../.vitepress/theme/ExampleGallery.vue";
 </script>

@@ -19,6 +19,12 @@ html {
     scrollbar-gutter: stable;
 }
 
+@media (min-width: 960px) {
+    :root {
+        --vp-sidebar-width: 304px;
+    }
+}
+
 @media (min-width: 1440px) {
     :root {
         --vp-layout-max-width: clamp(1440px, calc(100vw - 20px), 1584px);

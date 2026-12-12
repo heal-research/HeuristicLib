@@ -1,0 +1,27 @@
+# Evolution strategy
+
+An evolution strategy creates a group of children by mutation and keeps the best candidates for the next generation. The decisive choice is whether parents can compete with their children.
+
+## Who can survive?
+
+<script setup>
+import SurvivorPool from "../../.vitepress/theme/figures/SurvivorPool.vue";
+</script>
+
+<SurvivorPool>
+
+Minimize a score with two parents and four children. The outlined scores survive. Switch the rule while keeping all six scores fixed.
+
+</SurvivorPool>
+
+**Plus selection** lets a strong parent survive several generations. With fixed scores, the best value cannot get worse. **Comma selection** replaces every parent, even when all children are worse. This can move the population away from an early favorite. Record the [best score seen during the run](/examples/cookbook#record-improvements) if you need to recover it later.
+
+## Set the two sizes
+
+`PopulationSize` is the number of survivors. `NumberOfChildren` controls how many new candidates compete. The [defaults](/reference/algorithms#evolutionstrategydefaults) keep 15 survivors and produce 100 children using plus selection.
+
+For comma selection, create more children than there are places. With equal sizes every child survives, so the scores cannot influence survival. Try doubling the child count while holding the evaluation budget fixed. Each generation will cost more, leaving fewer opportunities to update the population.
+
+## Choose the next experiment
+
+Choose a creator and a mutator for your candidate type. Crossover is optional. If a single fixed mutation strength makes progress early but overshoots near the optimum, try [self-adaptation](../fundamentals/algorithms#self-adaptation) in the Experimental package. If variables need to move together, compare [CMA-ES](./cma-es).

@@ -4,14 +4,16 @@ Choose an algorithm by the kind of progress you want to make. A hill climber imp
 
 ## Choose a starting point
 
-| Algorithm                            | Use it when                                                                             |
-| ------------------------------------ | --------------------------------------------------------------------------------------- |
-| `HillClimber`                        | A meaningful local mutation exists and a fast baseline is useful                        |
-| `GeneticAlgorithm`                   | A population and recombination can explore a broad search space                         |
-| `OffspringSelectionGeneticAlgorithm` | Offspring should have to improve on their own parents before they are kept              |
-| `EvolutionStrategy`                  | You are optimizing real valued candidates through mutation and selection                |
-| `CMAEvolutionStrategy`               | You are optimizing real vectors whose variables depend on each other or differ in scale |
-| `NSGA2`                              | The problem has competing objectives and you want a diverse Pareto front                |
+Select an algorithm to follow one decision through a worked example.
+
+| Algorithm                                                                 | Use it when                                                                             |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [`HillClimber`](../algorithms/hill-climber)                               | A meaningful local mutation exists and a fast baseline is useful                        |
+| [`GeneticAlgorithm`](../algorithms/genetic-algorithm)                     | A population and recombination can explore a broad search space                         |
+| [`OffspringSelectionGeneticAlgorithm`](../algorithms/offspring-selection) | Offspring should have to improve on their own parents before they are kept              |
+| [`EvolutionStrategy`](../algorithms/evolution-strategy)                   | You are optimizing real valued candidates through mutation and selection                |
+| [`CMAEvolutionStrategy`](../algorithms/cma-es)                            | You are optimizing real vectors whose variables depend on each other or differ in scale |
+| [`NSGA2`](../algorithms/nsga-ii)                                          | The problem has competing objectives and you want a diverse Pareto front                |
 
 `NSGA2` differs from the others in what it returns. It approximates a set of tradeoffs rather than one best candidate, and it needs a selector and replacer that understand dominance. See [Multiobjective optimization](/examples/multi-objective).
 

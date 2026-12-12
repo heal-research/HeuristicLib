@@ -87,6 +87,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                         { text: "Search spaces", link: "/guide/fundamentals/search-spaces" },
                         { text: "Objectives and candidates", link: "/guide/fundamentals/objectives" },
                         { text: "Operators", link: "/guide/fundamentals/operators" },
+                        { text: "Operator playground", link: "/guide/operator-playground" },
                         { text: "Algorithms", link: "/guide/fundamentals/algorithms" },
                         { text: "Run, stream or pause", link: "/guide/execution/running-algorithms" },
                         { text: "Search states", link: "/guide/execution/search-states" },
@@ -98,6 +99,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     text: "Advanced concepts",
                     items: [
                         { text: "Change and inspect a search", link: "/guide/advanced" },
+                        { text: "Architecture tour", link: "/guide/architecture-tour" },
                         { text: "Configurations and substitution", link: "/guide/fundamentals/configurations" },
                         { text: "Operator composition", link: "/guide/fundamentals/operator-composition" },
                         { text: "Validation and invariants", link: "/guide/fundamentals/invariants-and-validation" },
@@ -107,6 +109,18 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                 {
                     text: "Extending HeuristicLib",
                     items: [{ text: "Choose an extension point", link: "/extend/" }],
+                },
+                {
+                    text: "Algorithm walkthroughs",
+                    collapsed: true,
+                    items: [
+                        { text: "Hill climber", link: "/guide/algorithms/hill-climber" },
+                        { text: "Genetic algorithm", link: "/guide/algorithms/genetic-algorithm" },
+                        { text: "Offspring selection", link: "/guide/algorithms/offspring-selection" },
+                        { text: "Evolution strategy", link: "/guide/algorithms/evolution-strategy" },
+                        { text: "CMA-ES", link: "/guide/algorithms/cma-es" },
+                        { text: "NSGA-II", link: "/guide/algorithms/nsga-ii" },
+                    ],
                 },
                 {
                     text: "Domains",
@@ -124,7 +138,10 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
             "/examples/": [
                 {
                     text: "Start",
-                    items: [{ text: "Overview", link: "/examples/" }],
+                    items: [
+                        { text: "Overview", link: "/examples/" },
+                        { text: "Search cookbook", link: "/examples/cookbook" },
+                    ],
                 },
                 {
                     text: "Solve a problem",
