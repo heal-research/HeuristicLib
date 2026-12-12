@@ -109,10 +109,10 @@ public class AutoEcPaperScenarioTests
             ModelObservationInterval = 10
         };
 
-        var run = racing.CreateRun(problem, RandomNumberGenerator.Create(123));
+        var run = racing.CreateRun(problem, RandomNumberGenerator.Create(123), cancellationToken: TestContext.Current.CancellationToken);
 
         var finalState = await RunUntilEpochChanges(
-            run.Stream(cancellationToken: TestContext.Current.CancellationToken),
+            run.Stream(),
             problem, targetEpochChanges, TestContext.Current.CancellationToken);
         finalState.Population.EvaluatedCandidates.Count.ShouldBeGreaterThan(0);
         finalState.Population.EvaluatedCandidates.ShouldAllBe(candidate =>
@@ -158,10 +158,10 @@ public class AutoEcPaperScenarioTests
             ModelObservationInterval = 10
         };
 
-        var run = racing.CreateRun(problem, RandomNumberGenerator.Create(123));
+        var run = racing.CreateRun(problem, RandomNumberGenerator.Create(123), cancellationToken: TestContext.Current.CancellationToken);
 
         var finalState = await RunUntilEpochChanges(
-            run.Stream(cancellationToken: TestContext.Current.CancellationToken),
+            run.Stream(),
             problem, targetEpochChanges, TestContext.Current.CancellationToken);
         finalState.Population.EvaluatedCandidates.Count.ShouldBeGreaterThan(0);
         finalState.Population.EvaluatedCandidates.ShouldAllBe(candidate =>

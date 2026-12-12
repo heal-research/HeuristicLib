@@ -15,7 +15,7 @@ namespace HEAL.HeuristicLib.PythonInterop;
 /// Evaluator that calls a Python callback after each population evaluation for visualization.
 /// </summary>
 public sealed record VisualizationCallbackEvaluator(Func<ExpressionTree[], ObjectiveVector[], double[][]> PopulationCallback)
-    : StatelessEvaluator<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>
+    : Evaluator<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>
 {
     public static Parameter<VisualizationCallbackEvaluator, Func<ExpressionTree[], ObjectiveVector[], double[][]>> PopulationCallbackParameter { get; } =
         new(nameof(PopulationCallback), static evaluator => evaluator.PopulationCallback, static (evaluator, value) => evaluator with { PopulationCallback = value });
@@ -24,12 +24,18 @@ public sealed record VisualizationCallbackEvaluator(Func<ExpressionTree[], Objec
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<ExpressionTree> candidates, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, SymbolicRegressionProblem problem)
-    {
-        var objectives = problem.Evaluate(candidates, random);
-        var callbackObjectives = PopulationCallback(candidates.ToArray(), objectives.ToArray());
+    protected override IEvaluationExecutor<ExpressionTree> CreateExecutor<TRunSearchState>(ResolutionScope<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem, TRunSearchState> scope) =>
+        new Executor(PopulationCallback, scope.Problem, scope.CancellationToken);
 
-        return callbackObjectives.Select(objective => (ObjectiveVector)objective).ToArray();
+    private sealed class Executor(Func<ExpressionTree[], ObjectiveVector[], double[][]> callback, SymbolicRegressionProblem problem, CancellationToken cancellationToken) : EvaluationExecutor<ExpressionTree>
+    {
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<ExpressionTree> candidates, IRandomNumberGenerator random)
+        {
+            var objectives = problem.Evaluate(candidates, random, cancellationToken);
+            var callbackObjectives = callback(candidates.ToArray(), objectives.ToArray());
+
+            return callbackObjectives.Select(objective => (ObjectiveVector)objective).ToArray();
+        }
     }
 }
 
@@ -143,7 +149,7 @@ public static class InteractiveSymbolicRegression
         var random = RandomNumberGenerator.Create(seed >= 0 ? seed : System.Random.Shared.Next());
 
         return (algorithm with { Evaluator = new VisualizationCallbackEvaluator(populationCallback) })
-            .RunToCompletion(problem, random, ct: ct)
+            .RunToCompletion(problem, random, cancellationToken: ct)
             .Population;
     }
 }

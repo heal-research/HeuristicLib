@@ -106,7 +106,7 @@ A custom algorithm should:
 
 1. Yield a state after each meaningful step.
 2. Accept the supplied random source and fork it under a stable key for [every operator call](#random-streams).
-3. Check cancellation through the inherited run loop.
+3. Check cancellation through the inherited run loop. Operators receive the run's token on their own. A long computation inside a step checks `scope.CancellationToken`.
 4. Keep simultaneous runs independent.
 5. Work with interceptors when it derives from `IterativeAlgorithm`.
 

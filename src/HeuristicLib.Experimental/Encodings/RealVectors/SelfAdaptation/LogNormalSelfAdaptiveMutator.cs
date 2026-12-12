@@ -44,7 +44,7 @@ public sealed record LogNormalSelfAdaptiveMutator : Mutator<SelfAdaptiveVector, 
     protected override IMutationExecutor<SelfAdaptiveVector> CreateExecutor<TSearchState>(
         ResolutionScope<SelfAdaptiveVector, SelfAdaptiveVectorSpace, IProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>, TSearchState> scope)
     {
-        return new Executor(scope.SearchSpace);
+        return new Executor(scope.SearchSpace, scope.CancellationToken);
     }
 
     /// <summary>
@@ -98,11 +98,12 @@ public sealed record LogNormalSelfAdaptiveMutator : Mutator<SelfAdaptiveVector, 
         return new SelfAdaptiveVector(RealVector.Clamp(RealVector.FromOwnedArray(mutatedObjectParameters), objectParameterSpace.Minimum, objectParameterSpace.Maximum), clampedStepSizes);
     }
 
-    private sealed class Executor(SelfAdaptiveVectorSpace searchSpace) : MutationExecutor<SelfAdaptiveVector>
+    private sealed class Executor(SelfAdaptiveVectorSpace searchSpace, CancellationToken cancellationToken) : MutationExecutor<SelfAdaptiveVector>
     {
         public override IReadOnlyList<SelfAdaptiveVector> Mutate(IReadOnlyList<SelfAdaptiveVector> parents, IRandomNumberGenerator random)
         {
-            return BatchExecution.Sequential(parents, searchSpace, static (parent, itemRandom, space) => LogNormalSelfAdaptiveMutator.Mutate(parent, itemRandom, space), random);
+            return BatchExecution.Execute(parents, searchSpace, static (parent, itemRandom, space) => LogNormalSelfAdaptiveMutator.Mutate(parent, itemRandom, space),
+                random, 1, cancellationToken);
         }
     }
 }

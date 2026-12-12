@@ -106,6 +106,62 @@ internal sealed record DisposalTrackingAlgorithm(Func<ValueTask> Dispose, Func<C
     }
 }
 
+// Yields one state per step, counting on from the initial state's candidate. Before each step after the first, it awaits
+// BeforeStep, which lets a test hold a trial between two states.
+internal sealed record SteppingAlgorithm(int Steps, Func<CancellationToken, Task>? BeforeStep = null)
+    : Algorithm<SteppingAlgorithm, int, PopulationState<int>>
+{
+    protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(
+        ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope) => new Executor(Steps, BeforeStep);
+
+    private sealed class Executor(int steps, Func<CancellationToken, Task>? beforeStep) : AlgorithmExecutor<PopulationState<int>>
+    {
+        public override async IAsyncEnumerable<PopulationState<int>> RunStreamingAsync(
+            IRandomNumberGenerator random, PopulationState<int>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
+        {
+            var candidate = initialState is null ? 0 : MetaAlgorithmTestHelpers.StateCandidate(initialState);
+            for (var step = 0; step < steps; step++)
+            {
+                if (step > 0 && beforeStep is not null)
+                    await beforeStep(ct);
+                ct.ThrowIfCancellationRequested();
+                yield return ExperimentTestSupport.CreateState(++candidate);
+            }
+        }
+    }
+}
+
+// Holds trials between two states until the test releases their next steps.
+internal sealed class StepGate
+{
+    private readonly SemaphoreSlim released = new(0);
+    private readonly SemaphoreSlim holding = new(0);
+    private volatile bool open;
+
+    public async Task BeforeStep(CancellationToken cancellationToken)
+    {
+        holding.Release();
+        if (!open)
+            await released.WaitAsync(cancellationToken);
+    }
+
+    public void Release(int steps) => released.Release(steps);
+
+    // Releases the held steps and every step that follows.
+    public void Open()
+    {
+        open = true;
+        released.Release(1_000);
+    }
+
+    /// <summary>Completes once the given number of steps have been held, counting those held earlier.</summary>
+    public async Task WaitUntilHoldingAsync(int count, CancellationToken cancellationToken)
+    {
+        for (var step = 0; step < count; step++)
+            await holding.WaitAsync(cancellationToken);
+    }
+}
+
 internal sealed class ExecutionProbe
 {
     private int activeExecutions;
@@ -164,9 +220,11 @@ internal static class ExperimentTestSupport
 {
     public static ExperimentRun<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>, TAlgorithm> CreateRun<TAlgorithm>(
         Experiment<int, TAlgorithm, PopulationState<int>> experiment,
-        int seed = 42)
+        int seed = 42,
+        CancellationToken? cancellationToken = null)
         where TAlgorithm : class, IAlgorithm<int, PopulationState<int>> =>
-        experiment.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(seed));
+        experiment.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(seed),
+            cancellationToken: cancellationToken ?? TestContext.Current.CancellationToken);
 
     public static GeneticAlgorithm<RealVector> CreateGeneticAlgorithm()
     {

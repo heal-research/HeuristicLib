@@ -41,7 +41,8 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
     /// </summary>
     public CountOrFraction Positions { get; init; } = 1;
 
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
 
     public static Parameter<NonUniformMutator, int> MaximumIterationsParameter { get; } =
         new(nameof(MaximumIterations), static configuration => configuration.MaximumIterations, static (configuration, value) => configuration with { MaximumIterations = value });
@@ -52,12 +53,18 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
     public static Parameter<NonUniformMutator, CountOrFraction> PositionsParameter { get; } =
         new(nameof(Positions), static configuration => configuration.Positions, static (configuration, value) => configuration with { Positions = value });
 
-    public static Parameter<NonUniformMutator, ExecutionConcurrency> ConcurrencyParameter { get; } =
-        new(nameof(Concurrency), static configuration => configuration.Concurrency, static (configuration, value) => configuration with { Concurrency = value });
+    public static Parameter<NonUniformMutator, int> MaxDegreeOfParallelismParameter { get; } =
+        new(nameof(MaxDegreeOfParallelism), static configuration => configuration.MaxDegreeOfParallelism, static (configuration, value) => configuration with { MaxDegreeOfParallelism = value });
 
-    public static IReadOnlyList<IParameter> Parameters { get; } = [MaximumIterationsParameter, IterationDependencyParameter, PositionsParameter, ConcurrencyParameter];
+    public static IReadOnlyList<IParameter> Parameters { get; } = [MaximumIterationsParameter, IterationDependencyParameter, PositionsParameter, MaxDegreeOfParallelismParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(BatchExecution.IsValidMaxDegreeOfParallelism(MaxDegreeOfParallelism), MaxDegreeOfParallelismParameter, "must be positive or -1");
+    }
 
     public ValueArray<ICandidateInvariant<RealVector>> Requires => [new RealVectorBounds([-double.MaxValue], [double.MaxValue])];
 
@@ -70,15 +77,16 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
     protected override IMutationExecutor<RealVector> CreateExecutor<TRunSearchState>(
         ResolutionScope<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, TRunSearchState> scope)
     {
-        return new Executor(MaximumIterations, IterationDependency, Positions, Concurrency, scope.SearchSpace);
+        return new Executor(MaximumIterations, IterationDependency, Positions, MaxDegreeOfParallelism, scope.SearchSpace, scope.CancellationToken);
     }
 
     private sealed class Executor(
         int maximumIterations,
         double iterationDependency,
         CountOrFraction positions,
-        ExecutionConcurrency concurrency,
-        BoundedRealVectorSearchSpace searchSpace)
+        int maxDegreeOfParallelism,
+        BoundedRealVectorSearchSpace searchSpace,
+        CancellationToken cancellationToken)
         : MutationExecutor<RealVector>
     {
         private int iteration;
@@ -93,7 +101,7 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
                 (searchSpace, iteration: Volatile.Read(ref iteration), maximumIterations, iterationDependency, positions),
                 static (parent, itemRandom, state) => MutateValidated(parent, itemRandom,
                     state.searchSpace.Minimum, state.searchSpace.Maximum, state.iteration, state.maximumIterations, state.iterationDependency, state.positions),
-                random, concurrency);
+                random, maxDegreeOfParallelism, cancellationToken);
             AdvanceIteration();
             return result;
         }

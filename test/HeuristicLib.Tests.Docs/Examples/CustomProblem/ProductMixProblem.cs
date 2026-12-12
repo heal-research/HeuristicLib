@@ -13,7 +13,7 @@ public sealed class ProductMixProblem(ProductionPlan plan)
         SingleObjective.Maximize,
         new IntegerVectorSearchSpace(plan.Products.Length, 0, plan.MaximumBatchSize))
 {
-    public override ObjectiveVector Evaluate(IntegerVector candidate, IRandomNumberGenerator random)
+    public override ObjectiveVector Evaluate(IntegerVector candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         var quantities = candidate.ToArray();
         var (cutting, assembly) = plan.Usage(quantities);

@@ -46,7 +46,7 @@ public sealed class OperatorAuthoringDocumentationSpecs
         #endregion adjacent-swap-usage
 
         var finalState = await (algorithm with { PopulationSize = 10, MaximumGenerations = 5 })
-            .RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), ct: TestContext.Current.CancellationToken);
+            .RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: TestContext.Current.CancellationToken);
         finalState.Population.EvaluatedCandidates
             .ShouldAllBe(evaluated => evaluated.Candidate.Order().SequenceEqual(Enumerable.Range(0, 6)));
     }

@@ -16,7 +16,7 @@ public sealed class AlgorithmOracleTests
         IIterativeAlgorithm<RealVector, PopulationState<RealVector>> algorithm = name == "GeneticAlgorithm"
             ? AlgorithmTrial.Genetic(problem.SearchSpace)
             : AlgorithmTrial.Strategy(problem.SearchSpace, EvolutionStrategyType.Plus);
-        var best = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).AsEnumerable()
+        var best = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).AsEnumerable()
             .Select(state => state.Population.EvaluatedCandidates.Min(member => member.ObjectiveVector[0])).ToArray();
         best.Length.ShouldBeGreaterThan(1);
         foreach (var (previous, next) in best.Zip(best.Skip(1)))
@@ -31,7 +31,7 @@ public sealed class AlgorithmOracleTests
     {
         var problem = new TestFunctionProblem(new SphereFunction(3));
         var algorithm = (AlgorithmTrial.Climber(problem.SearchSpace) with { Direction = direction }).TerminatedAfterIterations(5);
-        var values = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).AsEnumerable()
+        var values = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).AsEnumerable()
             .Select(state => state.EvaluatedCandidate.ObjectiveVector[0]).ToArray();
         values.Length.ShouldBeGreaterThan(1);
         foreach (var (previous, next) in values.Zip(values.Skip(1)))
@@ -48,9 +48,9 @@ public sealed class AlgorithmOracleTests
         var minimize = new FuncProblem<RealVector, BoundedRealVectorSearchSpace>(sphere.Evaluate, space, SingleObjective.Minimize);
         var maximize = new FuncProblem<RealVector, BoundedRealVectorSearchSpace>(x => -sphere.Evaluate(x), space, SingleObjective.Maximize);
         RealVector[][] Visit(FuncProblem<RealVector, BoundedRealVectorSearchSpace> problem) => name == "GeneticAlgorithm"
-            ? AlgorithmTrial.Genetic(space).RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).AsEnumerable()
+            ? AlgorithmTrial.Genetic(space).RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).AsEnumerable()
                 .Select(state => state.Population.Candidates.ToArray()).ToArray()
-            : AlgorithmTrial.Climber(space).TerminatedAfterIterations(5).RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).AsEnumerable()
+            : AlgorithmTrial.Climber(space).TerminatedAfterIterations(5).RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).AsEnumerable()
                 .Select(state => new[] { state.EvaluatedCandidate.Candidate }).ToArray();
         var first = Visit(minimize);
         var second = Visit(maximize);
@@ -73,7 +73,7 @@ public sealed class AlgorithmOracleTests
         double best;
         if (name == "HillClimber")
             best = (AlgorithmTrial.Climber(problem.SearchSpace) with { Mutator = new GaussianMutator(1.0, 1), MaxNeighbors = 128, BatchSize = 128, Direction = LocalSearchDirection.BestImprovement }).TerminatedAfterIterations(100)
-                .RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).EvaluatedCandidate.ObjectiveVector[0];
+                .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).EvaluatedCandidate.ObjectiveVector[0];
         else
         {
             var strategy = EvolutionStrategyType.Plus;
@@ -82,7 +82,7 @@ public sealed class AlgorithmOracleTests
                 : AlgorithmTrial.Strategy(problem.SearchSpace, strategy)
                     with
                 { PopulationSize = 16, NumberOfChildren = 24, MaximumGenerations = 100 };
-            best = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken)
+            best = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken)
                 .Population.EvaluatedCandidates.Min(member => member.ObjectiveVector[0]);
         }
         best.ShouldBeLessThan(threshold);
@@ -93,7 +93,7 @@ public sealed class AlgorithmOracleTests
     {
         var problem = new MultiObjectiveTestFunctionProblem(new Zdt1(5));
         var algorithm = AlgorithmTrial.Nsga2(problem.SearchSpace) with { PopulationSize = 24, MaximumGenerations = 60 };
-        var population = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).Population.EvaluatedCandidates;
+        var population = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Population.EvaluatedCandidates;
         // Independently filter nondominated points. This does not trust NSGA2's replacement/front bookkeeping.
         var front = population.Where(point => !population.Any(other =>
             other.ObjectiveVector[0] <= point.ObjectiveVector[0] && other.ObjectiveVector[1] <= point.ObjectiveVector[1]

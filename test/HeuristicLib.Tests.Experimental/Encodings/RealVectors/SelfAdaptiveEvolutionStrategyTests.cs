@@ -76,7 +76,7 @@ public class SelfAdaptiveEvolutionStrategyTests
             (RealVector point) => point.Select((value, position) => Math.Pow(scales[position] * (value - 1), 2)).Sum(),
             new BoundedRealVectorSearchSpace(4, -5, 5),
             SingleObjective.Minimize);
-        return algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(seed), ct: TestContext.Current.CancellationToken);
+        return algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(seed), cancellationToken: TestContext.Current.CancellationToken);
     }
 
     private static double BestQuality(PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>> state)

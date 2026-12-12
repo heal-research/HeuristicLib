@@ -98,10 +98,10 @@ public class CrossoverConfigurationEqualityTests
     }
 
     [Fact]
-    public void SingleCandidateCrossover_WithDifferentConcurrency_IsNotEqual()
+    public void SingleCandidateCrossover_WithDifferentMaxDegreeOfParallelism_IsNotEqual()
     {
         var left = new OffsetCrossover(1);
-        var right = left with { Concurrency = ExecutionConcurrency.Concurrent(2) };
+        var right = left with { MaxDegreeOfParallelism = 2 };
 
         left.ShouldNotBe(right);
     }

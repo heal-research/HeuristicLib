@@ -24,9 +24,9 @@ public class CustomAnalyzerSpecs
         var external = new ExternalClock();
         IReadOnlyList<IClock> clocks = [iterations.Clock, external, Clock.Elapsed];
         var analyzer = new MixedClockAnalyzer<AlgorithmObservation<RealVector, PopulationState<RealVector>>>(algorithm.Iterations, clocks);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [analyzer, algorithm.Iterations.Counting(iterations)]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [analyzer, algorithm.Iterations.Counting(iterations)], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         var rows = run.Result(analyzer).Rows;
         rows.Count.ShouldBe(3);
@@ -47,9 +47,9 @@ public class CustomAnalyzerSpecs
         var best = Analyzer.BestSoFar(algorithm.Evaluator, clocks: [evaluations.Clock, Clock.Elapsed]);
         var run = algorithm.Substitute(best, algorithm.Evaluator.Invocations.CountingCandidates(evaluations))
             .TerminatedBy(AfterOperatorCountTerminator.For(problem, evaluations, 48))
-            .CreateRun(problem, RandomNumberGenerator.Create(42));
+            .CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         var curve = run.Result(best).Select(point => new TracePoint<long, ObjectiveVector>(point.At(evaluations.Clock), point.Value)).ToArray();
         run.Result(evaluations).CurrentCount.ShouldBe(48);
@@ -66,9 +66,9 @@ public class CustomAnalyzerSpecs
         var mutations = new Counter();
         var offspring = algorithm.Mutator.Invocations.Trace(observation => observation.Offspring.Count, [mutations.Clock]);
         var placed = algorithm with { Mutator = algorithm.Mutator.Counted(mutations).Observed(offspring) };
-        var run = placed.CreateRun(problem, RandomNumberGenerator.Create(42));
+        var run = placed.CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(offspring).By(mutations.Clock).Select(point => point.Time).ShouldBeInOrder();
         run.Result(mutations).CurrentCount.ShouldBe(run.Result(offspring).SampleCount);
@@ -90,8 +90,8 @@ public class CustomAnalyzerSpecs
         IAlgorithm<RealVector, PopulationState<RealVector>> configured = attached
             ? algorithm.Substitute(sizes, algorithm.Mutator.Invocations.Counting(mutations))
             : (algorithm with { Mutator = algorithm.Mutator.Observed(sizes) }).Substitute(algorithm.Mutator.Invocations.Counting(mutations));
-        var run = configured.CreateRun(problem, RandomNumberGenerator.Create(42));
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = configured.CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(mutations).CurrentCount.ShouldBeGreaterThan(0);
         run.Result(sizes).Value.Values.Sum().ShouldBe((int)run.Result(mutations).CurrentCount);
@@ -104,9 +104,9 @@ public class CustomAnalyzerSpecs
         var algorithm = CreateAlgorithm(problem) with { MaximumGenerations = 3 };
         var clock = new ExternalClock();
         var trace = algorithm.Iterations.Trace(observation => observation.Iteration, [clock]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [trace]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [trace], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         clock.Bindings.ShouldBe(1);
         run.Result(trace).Snapshot().Select(entry => entry.At(clock)).ShouldBe([1, 2, 3]);
@@ -124,9 +124,9 @@ public class CustomAnalyzerSpecs
         var equal = new ReadCountClock();
         var single = algorithm.Iterations.Trace(observation => observation.Iteration, [first]);
         var duplicate = algorithm.Iterations.Trace(observation => observation.Iteration, [first, equal]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [single, duplicate]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [single, duplicate], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(single).By(new ReadCountClock()).Select(point => point.Time).ShouldBe([2, 4, 6]);
         run.Result(duplicate).Snapshot().Select(entry => entry.At(equal)).ShouldBe([1, 3, 5]);

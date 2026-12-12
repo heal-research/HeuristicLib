@@ -31,7 +31,7 @@ When no role fits, [define a new operation](/extend/defining-operations).
 
 Every role has both paths. The stateless bases derive from the unprefixed role base. An explicit executor derives from the unprefixed base directly.
 
-Some roles add a single-candidate base for operations that treat each item of a batch independently: `SingleCandidateMutator<...>`, `SingleCandidateCrossover<...>`, `SingleCandidateCreator<...>`, `SingleCandidateRefiner<...>` and `SingleCandidateEvaluator<...>`. Implement the method for one item, such as `MutateCandidate` or `CrossParents`. The inherited batch operation handles batching and forks a random number generator per item. Set `Concurrency` to run the items concurrently. Each generator is forked from the item's batch position, so the result does not depend on the setting. Only failures surface differently, as in the Task Parallel Library: a sequential batch throws the failing item's exception, while a concurrent batch wraps the item failures in an `AggregateException`.
+Some roles add a single-candidate base for operations that treat each item of a batch independently: `SingleCandidateMutator<...>`, `SingleCandidateCrossover<...>`, `SingleCandidateCreator<...>`, `SingleCandidateRefiner<...>` and `SingleCandidateEvaluator<...>`. Implement the method for one item, such as `MutateCandidate` or `CrossParents`. The inherited batch operation handles batching and forks a random number generator per item. Set `MaxDegreeOfParallelism` to run the items concurrently. It means what `ParallelOptions.MaxDegreeOfParallelism` means: 1, the default, runs the items one after another, a larger value caps how many run at once, and -1 runs up to one item per processor core at once. A concurrent batch hands out one item at a time to whichever worker is free, so items of uneven cost spread across the workers. [Run batches in parallel](/guide/execution/running-algorithms#run-batches-in-parallel) explains when users should turn it on. Each generator is forked from the item's batch position, so the result does not depend on the setting. Only failures surface differently, as in the Task Parallel Library: a sequential batch throws the failing item's exception, while a concurrent batch wraps the item failures in an `AggregateException`.
 
 ## Implement a stateless operator
 
@@ -84,6 +84,16 @@ An operator with an explicit executor overrides `CreateExecutor`. The hook recei
 The child is declared as a parameter, so validation and substitution reach it. Each construction starts with fresh fields. Resolving the same configuration and problem again in one scope reuses the executor. To share fields such as a cache, users share the configuration with `Sharing`, see [Sharing executors](/guide/fundamentals/configurations#sharing-executors). Make data that is shared on its own a separate node. Executors are never disposed, so the caller owns any dependency that needs cleanup.
 
 Your operator is observed through `Invocations`, such as `mutator.Invocations`, like a built-in one. See [Analysis of algorithm runs](/guide/execution/observability-and-analysis).
+
+## Support cancellation
+
+Canceling a run's token [cancels the run](/guide/execution/running-algorithms#cancel), also in the middle of an iteration. Single-candidate operators need no code for this, because their base checks the token between candidates.
+
+If the work on one candidate takes long, write an executor and pass it `scope.CancellationToken`:
+
+<<< ../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#cancelable-refiner{csharp}
+
+Call `ThrowIfCancellationRequested()` regularly and do not return early instead. The caller could not tell an unfinished result from a finished one. The executor is not used again after a cancellation, so it does not have to restore its fields.
 
 ## Read crossover parents in order
 

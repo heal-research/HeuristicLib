@@ -55,7 +55,7 @@ public sealed class ComponentProblem<TCompositeCandidate, TCompositeSearchSpace,
     public ComponentProblem<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> InContext(TCompositeCandidate context) => new(CompositeProblem, Component, hasContext: true, context);
 
     /// <exception cref="InvalidOperationException">No context fixes the collaborators.</exception>
-    public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TComponent> candidates, IRandomNumberGenerator random)
+    public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TComponent> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         if (!HasContext)
         {
@@ -63,6 +63,6 @@ public sealed class ComponentProblem<TCompositeCandidate, TCompositeSearchSpace,
                 $"The component {Component.Name} has no quality of its own. Evaluate it {nameof(InContext)} a composite candidate that fixes its collaborators.");
         }
 
-        return CompositeProblem.Evaluate([.. candidates.Select(candidate => Component.With(Context, candidate))], random);
+        return CompositeProblem.Evaluate([.. candidates.Select(candidate => Component.With(Context, candidate))], random, cancellationToken);
     }
 }

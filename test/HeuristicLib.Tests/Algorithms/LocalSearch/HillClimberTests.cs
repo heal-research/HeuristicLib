@@ -41,7 +41,7 @@ public class HillClimberTests
         };
 
         // Every neighbor is worse, so the step examines all batches and the run ends at the initial state.
-        algorithm.RunStreaming(RecordingProblem(evaluated), RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+        algorithm.RunStreaming(RecordingProblem(evaluated), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         var neighbors = evaluated.Skip(1).ToArray();
         neighbors.Length.ShouldBe(4);
@@ -67,7 +67,7 @@ public class HillClimberTests
         };
 
         // Every neighbor is worse, so the step examines all batches and the run ends at the initial state.
-        algorithm.RunStreaming(RecordingProblem(evaluated), RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+        algorithm.RunStreaming(RecordingProblem(evaluated), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         evaluated.Count.ShouldBe(1 + maxNeighbors);
     }
@@ -87,7 +87,7 @@ public class HillClimberTests
 
         // The batch's neighbors are -1 and -2. Both improve, so the first neighbor improves but the second is the best.
         var states = algorithm.TerminatedAfterIterations(2)
-            .RunStreaming(RecordingProblem(evaluated), RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken)
+            .RunStreaming(RecordingProblem(evaluated), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken)
             .ToList();
 
         evaluated.Count.ShouldBe(1 + 2, "The step stops after the first improving batch.");
@@ -110,7 +110,7 @@ public class HillClimberTests
         // Every neighbor improves on the initial candidate, so a later batch can improve on it without beating an
         // earlier batch.
         var states = algorithm.TerminatedAfterIterations(2)
-            .RunStreaming(RecordingProblem(evaluated), RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken)
+            .RunStreaming(RecordingProblem(evaluated), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken)
             .ToList();
 
         states.Count.ShouldBe(2);
@@ -136,7 +136,7 @@ public class HillClimberTests
             MultiObjective.Minimize(2));
         var algorithm = new HillClimber<int> { Creator = new ConstantCreator(0), Mutator = new PositionStepMutator(), MaxNeighbors = 4, BatchSize = 4 };
 
-        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.Select(StateCandidate).ShouldBe([0, -4]);
     }
@@ -158,7 +158,7 @@ public class HillClimberTests
         RealVector[] Climb(HillClimber<RealVector> algorithm)
         {
             IEnumerable<SingleSolutionState<RealVector>> states = algorithm.TerminatedAfterIterations(4)
-                .RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+                .RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
             return states.Select(state => state.EvaluatedCandidate.Candidate).ToArray();
         }
     }

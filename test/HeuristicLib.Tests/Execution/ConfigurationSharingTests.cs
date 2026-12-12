@@ -160,7 +160,7 @@ public class ConfigurationSharingTests
         var cycle = Cycle(NewCaller("A", 3, 1, cached, box), NewCaller("B", 2, 1, cached, box)).Sharing(cached);
         var counter = new Counter();
 
-        var run = cycle.CreateRun(Problem, Rng, [m.Invocations.Counting(counter)]);
+        var run = cycle.CreateRun(Problem, Rng, [m.Invocations.Counting(counter)], cancellationToken: TestContext.Current.CancellationToken);
         run.Complete();
 
         run.Result(counter).CurrentCount.ShouldBe(1); // the inner evaluator is reached once: candidate 1 is cached for every later call

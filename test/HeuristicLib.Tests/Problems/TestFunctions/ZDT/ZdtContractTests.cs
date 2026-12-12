@@ -221,7 +221,7 @@ public sealed class BinaryZdtContractTests : ZdtContractTests<Zdt5>
         int headOnes, int[] tailOnes, double first, double second)
     {
         var point = CreatePoint(headOnes, tailOnes);
-        var result = new Zdt5(point.Count).Evaluate(point, DummyRandomNumberGenerator.Instance);
+        var result = new Zdt5(point.Count).Evaluate(point, DummyRandomNumberGenerator.Instance, TestContext.Current.CancellationToken);
 
         result.Count.ShouldBe(2);
         result[0].ShouldBe(first, 1e-12);

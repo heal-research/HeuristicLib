@@ -1,6 +1,7 @@
 using HEAL.HeuristicLib.Encodings.Composite;
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.MetaOptimization;
 
 namespace HEAL.HeuristicLib.Tests.Experimental.Problems.MetaOptimization;
@@ -224,10 +225,10 @@ public class TunableTests
         var problem = Gaussian.AsTunable()
             .VaryBy("MutationStrength", ParameterRange.Between(0.01, 0.5))
             .VaryBy("Positions", ParameterRange.Between(1, 3))
-            .AsProblem(SingleObjective.Maximize, (mutator, random) => new ObjectiveVector(mutator.MutationStrength, mutator.Positions == 2 ? 1.0 : 0.0, random.NextDouble()));
+            .AsProblem(SingleObjective.Maximize, (mutator, random, _) => new ObjectiveVector(mutator.MutationStrength, mutator.Positions == 2 ? 1.0 : 0.0, random.NextDouble()));
         var candidate = new CompositeCandidate<RealVector, IntegerVector>(new RealVector([0.4]), new IntegerVector([2]));
 
-        var score = problem.Evaluate(candidate, RandomNumberGenerator.Create(1));
+        var score = problem.Evaluate(candidate, RandomNumberGenerator.Create(1), TestContext.Current.CancellationToken);
 
         score.ShouldBe(new ObjectiveVector(0.4, 1.0, RandomNumberGenerator.Create(1).NextDouble()));
         problem.Objective.ShouldBe(SingleObjective.Maximize);
@@ -244,17 +245,49 @@ public class TunableTests
             tunable = tunable.VaryBy("Mutator.MutationStrength", ParameterRange.Between(0.01, 0.5));
         if (size)
             tunable = tunable.VaryBy("PopulationSize", ParameterRange.Between(1, 100));
-        var problem = tunable.AsProblem(SingleObjective.Minimize, (algorithm, _) => algorithm.PopulationSize + ((GaussianMutator)algorithm.Mutator).MutationStrength);
+        var problem = tunable.AsProblem(SingleObjective.Minimize, (algorithm, _, _) => algorithm.PopulationSize + ((GaussianMutator)algorithm.Mutator).MutationStrength);
         var tuner = HillClimber.Create(
             problem.SearchSpace.CombineCreators(new HeuristicLib.Encodings.RealVectors.UniformDistributedCreator(), new HeuristicLib.Encodings.IntegerVectors.UniformDistributedCreator()),
             problem.SearchSpace.CombineMutators(Polynomial, new HeuristicLib.Encodings.IntegerVectors.UniformMutator()),
             batchSize: 4);
 
         var best = tuner.TerminatedAfterIterations(5)
-            .RunToCompletion(problem, RandomNumberGenerator.Create(1), ct: TestContext.Current.CancellationToken)
+            .RunToCompletion(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken)
             .EvaluatedCandidate;
 
         problem.SearchSpace.Contains(best.Candidate).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void AsProblem_CancelingTheSearchCancelsTheRunItScores()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var scored = new CancelingProblem(cancellation);
+        var problem = Ga().AsTunable()
+            .VaryBy("Mutator.MutationStrength", ParameterRange.Between(0.01, 0.5))
+            .AsProblem(SingleObjective.Minimize, (algorithm, random, ct) => algorithm.RunToCompletion(scored, random, cancellationToken: ct).Population.EvaluatedCandidates[0].ObjectiveVector);
+        var run = HillClimber.Create(
+            problem.SearchSpace.CombineCreators(new HeuristicLib.Encodings.RealVectors.UniformDistributedCreator(), new HeuristicLib.Encodings.IntegerVectors.UniformDistributedCreator()),
+            problem.SearchSpace.CombineMutators(Polynomial, new HeuristicLib.Encodings.IntegerVectors.UniformMutator()))
+            .CreateRun(problem, RandomNumberGenerator.Create(1), cancellationToken: cancellation.Token);
+
+        Should.Throw<OperationCanceledException>(() => run.Complete());
+
+        scored.Evaluations.ShouldBe(1);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+    }
+
+    // Cancels the search from inside the run being scored.
+    private sealed class CancelingProblem(CancellationTokenSource cancellation) : RealVectorProblem<CancelingProblem>(SingleObjective.Minimize, new BoundedRealVectorSearchSpace(2, 0, 1))
+    {
+        public int Evaluations { get; private set; }
+
+        public override ObjectiveVector Evaluate(RealVector candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
+        {
+            Evaluations++;
+            cancellation.Cancel();
+            return 0.0;
+        }
     }
 
     [Fact]

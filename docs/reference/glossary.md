@@ -391,7 +391,27 @@ Termination is the stopping of a run or algorithm stream after a produced search
 
 Distinguish algorithm-owned termination from external early stopping. Algorithm-owned termination is part of the algorithm's own search process. External early stopping is applied around an algorithm or meta-algorithm stream, such as a wrapper that stops after a maximum number of yielded states, elapsed time, or observed operator work.
 
-See also: Algorithm, Meta-algorithm, Run, Search state, Terminator.
+A terminated run is complete and yields no further states, whichever criterion ended it. Passing its last search state to another run starts a new run.
+
+See also: Algorithm, Cancellation, Meta-algorithm, Pause, Run, Search state, Terminator.
+
+### Pause
+
+Status: `Canonical`
+
+A run is paused when a pause is requested or its consumer stops asking for the next search state and leaves the stream. The iteration in progress finishes first, and its state is delivered. The same run can continue later, exactly where it left off.
+
+See also: Cancellation, Run, Termination.
+
+### Cancellation
+
+Status: `Canonical`
+
+Cancellation is the abandoning of a run in the middle of its work because the cancellation token passed when it was created was canceled.
+
+A canceled run throws and cannot continue. Distinguish it from termination, which ends a run with a valid last search state. A terminator that listens to a cancellation token terminates the run.
+
+See also: Pause, Run, Termination.
 
 ### Adaptation
 

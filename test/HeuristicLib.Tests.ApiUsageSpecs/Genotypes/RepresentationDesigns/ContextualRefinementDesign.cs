@@ -128,7 +128,7 @@ public sealed class ContextualRefinementDesignSpecs
             Refiner = new IteratedRefiner<BoolVector>(ImprovementCheckingRefiner.Create(new FlipOneBitRefiner()), iterations: 10).OnInContext(ThiefSpace.Part2)
         };
 
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(9), ct: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(9), cancellationToken: TestContext.Current.CancellationToken);
 
         state.Population.Candidates.ShouldAllBe(candidate => problem.SearchSpace.Contains(candidate));
     }

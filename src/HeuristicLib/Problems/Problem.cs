@@ -20,7 +20,9 @@ public abstract class Problem<TSelf, TCandidate, TSearchSpace> : IProblem<TCandi
     }
 
     public ObjectiveDirections Objective { get; }
-    public abstract IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random);
+
+    /// <inheritdoc />
+    public abstract IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default);
 
     public TSearchSpace SearchSpace { get; }
 }

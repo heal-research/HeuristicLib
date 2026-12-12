@@ -50,9 +50,9 @@ public class DynamicAnalysisTests
         var epoch = Clock.FromEpoch(problem);
         var bestPerEpoch = algorithm.Evaluator.Invocations.Trace(o => o.Candidates.ToEvaluated(o.ObjectiveVectors).Best(o.Problem.Objective), [epoch]);
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0), [bestPerEpoch]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0), [bestPerEpoch], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         // One entry per firing, each tagged with the environment version its batch was evaluated against.
         run.Result(bestPerEpoch).By(epoch).Select(point => (point.Value.Candidate, point.Time))
@@ -71,9 +71,9 @@ public class DynamicAnalysisTests
         var epoch = Clock.FromEpoch(problem);
         var work = Analyzer.TraceEpochWork(algorithm.Evaluator, evaluations.Clock, epoch);
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0), [work, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0), [work, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         // Under a batch policy an epoch ending mid-batch leaves the rest of that batch scored by the old environment:
         // 7 runs after the boundary at 3, and 1 after the boundary at 10.
@@ -91,9 +91,9 @@ public class DynamicAnalysisTests
             [4]
         ]);
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0));
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0), cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         problem.Updates.ShouldBe(2);
         problem.CurrentEpoch.ShouldBe(2);
@@ -109,9 +109,9 @@ public class DynamicAnalysisTests
             [4]
         ]);
 
-        var run = algorithm.ApplyingIterationUpdates().CreateRun(problem, RandomNumberGenerator.Create(0));
+        var run = algorithm.ApplyingIterationUpdates().CreateRun(problem, RandomNumberGenerator.Create(0), cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         problem.Updates.ShouldBe(2);
         problem.CurrentEpoch.ShouldBe(2);
@@ -124,7 +124,7 @@ public class DynamicAnalysisTests
     {
         var problem = new IntegerDynamicProblem(epochLength: 100, UpdatePolicy.AfterEachIteration);
         var algorithm = new BatchEvaluationAlgorithm([[1], [2]]).ApplyingIterationUpdates();
-        using var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(0), ct: TestContext.Current.CancellationToken).GetEnumerator();
+        using var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(0), cancellationToken: TestContext.Current.CancellationToken).GetEnumerator();
 
         states.MoveNext().ShouldBeTrue();
         problem.RequestUpdate();
@@ -140,7 +140,7 @@ public class DynamicAnalysisTests
     {
         var problem = new IntegerDynamicProblem(epochLength: 100, UpdatePolicy.AfterEachIteration);
         var algorithm = new BatchEvaluationAlgorithm([[1], [2]]).ApplyingIterationUpdates();
-        using (var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(0), ct: TestContext.Current.CancellationToken).GetEnumerator())
+        using (var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(0), cancellationToken: TestContext.Current.CancellationToken).GetEnumerator())
         {
             states.MoveNext().ShouldBeTrue();
             problem.RequestUpdate();
@@ -168,9 +168,9 @@ public class DynamicAnalysisTests
         var problem = new IntegerDynamicProblem(epochLength: 2, UpdatePolicy.AfterEachIteration);
         var algorithm = new BatchEvaluationAlgorithm([[5, 3], [10, 1]]);
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0));
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0), cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         problem.Updates.ShouldBe(0);
     }
@@ -181,9 +181,9 @@ public class DynamicAnalysisTests
         var problem = new IntegerDynamicProblem(epochLength: 2, UpdatePolicy.AfterEachEvaluation);
         var algorithm = new BatchEvaluationAlgorithm([[5, 3, 7]]);
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0));
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0), cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         // The update falls due mid-batch and is applied before the candidate that follows it, so the batch is scored
         // by two environments. This is the default policy.
@@ -198,9 +198,9 @@ public class DynamicAnalysisTests
         // updates land before the batch.
         var problem = new IntegerDynamicProblem(new OwedEpochsSchedule(owed: 2));
         var algorithm = new BatchEvaluationAlgorithm([[5, 3]]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0));
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0), cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         problem.Updates.ShouldBe(2);
         problem.ScoredAgainst.ShouldBe([2, 2]);
@@ -259,9 +259,9 @@ public class DynamicAnalysisTests
                 [algorithm.Evaluator],
                 predictionEpochMultiplier: 2);
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0), [analysis]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0), [analysis], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         // The epoch in progress when the run ends never changed, so its best is not a best before a change.
         run.Result(analysis).BestBeforeChange.Select(entry => (entry.Candidate, entry.ObjectiveValue, entry.Epoch))
@@ -275,8 +275,8 @@ public class DynamicAnalysisTests
         var algorithm = new BatchEvaluationAlgorithm([[5, 3], [10, 1], [4]]);
         var analysis = new BestBeforeChangePerformanceAnalyzer<int, IntegerSearchSpace, IntegerDynamicProblem>([algorithm.Evaluator], predictionEpochMultiplier: 2);
 
-        var run = algorithm.Substitute(analysis.Expand()).CreateRun(new IntegerDynamicProblem(epochLength: 2), RandomNumberGenerator.Create(0));
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.Substitute(analysis.Expand()).CreateRun(new IntegerDynamicProblem(epochLength: 2), RandomNumberGenerator.Create(0), cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(analysis).BestBeforeChange.Select(entry => (entry.Candidate, entry.ObjectiveValue, entry.Epoch)).ShouldBe([(3, 3.0, 0), (1, 1.0, 1)]);
         run.Result(analysis).Performance.ShouldBe(2.0);
@@ -288,11 +288,11 @@ public class DynamicAnalysisTests
         var algorithm = new BatchEvaluationAlgorithm([[5, 3], [10, 1], [4]]);
         var analysis = new BestBeforeChangePerformanceAnalyzer<int, IntegerSearchSpace, IntegerDynamicProblem>([algorithm.Evaluator]);
         var configured = algorithm.Substitute(analysis);
-        var first = configured.CreateRun(new IntegerDynamicProblem(epochLength: 2), RandomNumberGenerator.Create(1));
-        var second = configured.CreateRun(new IntegerDynamicProblem(epochLength: 100), RandomNumberGenerator.Create(2));
+        var first = configured.CreateRun(new IntegerDynamicProblem(epochLength: 2), RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
+        var second = configured.CreateRun(new IntegerDynamicProblem(epochLength: 100), RandomNumberGenerator.Create(2), cancellationToken: TestContext.Current.CancellationToken);
 
-        await Task.WhenAll(first.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken),
-            second.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken));
+        await Task.WhenAll(first.CompleteAsync(),
+            second.CompleteAsync());
 
         first.Result(analysis).BestBeforeChange.Select(entry => entry.Epoch).ShouldBe([0, 1]);
         second.Result(analysis).BestBeforeChange.ShouldBeEmpty();

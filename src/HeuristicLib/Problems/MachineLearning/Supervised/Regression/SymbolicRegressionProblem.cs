@@ -93,7 +93,7 @@ public sealed class SymbolicRegressionProblem
         return new ObjectiveVector(values);
     }
 
-    public override ObjectiveVector Evaluate(ExpressionTree expression, IRandomNumberGenerator random) =>
+    public override ObjectiveVector Evaluate(ExpressionTree expression, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
         Evaluate(expression);
 
     private static void ValidateVariables(RegressionData trainingData, ExpressionTreeSearchSpace searchSpace)

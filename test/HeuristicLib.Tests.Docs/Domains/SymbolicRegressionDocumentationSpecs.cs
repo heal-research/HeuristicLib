@@ -52,7 +52,7 @@ public sealed class SymbolicRegressionDocumentationSpecs
         };
 
         var finalState = await algorithm.RunToCompletionAsync(
-            problem, RandomNumberGenerator.Create(seed: 123), ct: TestContext.Current.CancellationToken);
+            problem, RandomNumberGenerator.Create(seed: 123), cancellationToken: TestContext.Current.CancellationToken);
 
         var best = finalState.Population.EvaluatedCandidates.MinBy(candidate => candidate.ObjectiveVector[0])!;
         var predictions = best.Candidate.Evaluate(data.Inputs);

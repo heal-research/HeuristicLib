@@ -266,7 +266,7 @@ public class OperatorAuthoringSpecs
         var objectiveVectors = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem).Evaluate(
             [candidate], RandomNumberGenerator.Create(7));
 
-        objectiveVectors[0].ShouldBe(problem.Evaluate(RealVector.Repeat(0.5, 3), RandomNumberGenerator.Create(7)));
+        objectiveVectors[0].ShouldBe(problem.Evaluate(RealVector.Repeat(0.5, 3), RandomNumberGenerator.Create(7), TestContext.Current.CancellationToken));
         candidate.ShouldBe(RealVector.Repeat(1.0, 3));
     }
 
@@ -286,7 +286,7 @@ public class OperatorAuthoringSpecs
         var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(123),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         finalState.EvaluatedCandidate.Candidate.ShouldBe(RealVector.Repeat(0.0, problem.TestFunction.Dimension));
     }
@@ -368,10 +368,10 @@ public class OperatorAuthoringSpecs
     }
 
     [Fact]
-    public void SingleCandidateEvaluator_UsesGeneralExecutionConcurrency()
+    public void SingleCandidateEvaluator_UsesTheMaxDegreeOfParallelism()
     {
         var problem = CreateRastriginProblem(dimension: 3);
-        var evaluator = new ConcurrentFirstValueEvaluator { Concurrency = ExecutionConcurrency.Concurrent(2) };
+        var evaluator = new ConcurrentFirstValueEvaluator { MaxDegreeOfParallelism = 2 };
         var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem);
 
         var objectives = executor.Evaluate(
@@ -763,7 +763,7 @@ public class OperatorAuthoringSpecs
         var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(456),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         problem.SearchSpace.Contains(finalState.EvaluatedCandidate.Candidate).ShouldBeTrue();
     }

@@ -109,7 +109,7 @@ public sealed class GettingStartedDocumentationSpecs
             maximumGenerations: 500,
             mutationRate: 0.2);
         var finalState = await algorithm.RunToCompletionAsync(
-            problem, RandomNumberGenerator.Create(seed: 1), ct: TestContext.Current.CancellationToken);
+            problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: TestContext.Current.CancellationToken);
         var finalBest = finalState.Population.EvaluatedCandidates
             .Min(candidate => candidate.ObjectiveVector[0]);
         var printed = new List<double>();
@@ -175,7 +175,7 @@ public sealed class GettingStartedDocumentationSpecs
         var median = new List<double>();
         var worst = new List<double>();
         await foreach (var state in algorithm.RunStreaming(
-                           problem, RandomNumberGenerator.Create(seed: 1), ct: TestContext.Current.CancellationToken))
+                           problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: TestContext.Current.CancellationToken))
         {
             var values = state.Population.EvaluatedCandidates
                 .Select(candidate => candidate.ObjectiveVector[0])

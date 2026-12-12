@@ -106,7 +106,7 @@ public class PreflightValidationSpecs
         report.IsValid.ShouldBeTrue();
         report.Diagnostics.ShouldBeEmpty();
 
-        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
         result.Population.EvaluatedCandidates.ShouldNotBeEmpty();
     }
 
@@ -173,7 +173,7 @@ public class PreflightValidationSpecs
             Mutator = new FlipOneBitMutator()
         };
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1), validate: false);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1), validate: false, cancellationToken: TestContext.Current.CancellationToken);
 
         run.ShouldNotBeNull();
     }

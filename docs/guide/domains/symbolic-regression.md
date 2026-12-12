@@ -244,6 +244,13 @@ refined and how many iterations each fit gets:
 Refiner = new NumericParameterFittingRefiner().AppliedAtRate(0.25)
 ```
 
+Fits are independent, so the refiner can run them in parallel. Set
+`MaxDegreeOfParallelism = -1` on it to fit up to one candidate per processor core
+at once. The same property on the problem evaluates candidates in parallel.
+Each candidate goes to the next free worker, so trees of very different sizes
+still spread evenly. [Run batches in parallel](/guide/execution/running-algorithms#run-batches-in-parallel)
+explains when parallel work pays off.
+
 `FittingData` restricts fitting to a subset of rows. Wrapping with
 `.CheckedForImprovement()` keeps a fit only when it actually improved the candidate.
 Refiner composition, evaluation accounting, and the cost measurements behind these

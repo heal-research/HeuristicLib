@@ -40,8 +40,8 @@ public sealed class SharedCacheDocumentationSpecs
         var requests = new Counter();
         var solves = new Counter();
         var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42),
-            [cache.Invocations.CountingCandidates(requests), problemEvaluator.Invocations.CountingCandidates(solves)]);
-        await run.CompleteAsync(cancellationToken: cancellationToken);
+            [cache.Invocations.CountingCandidates(requests), problemEvaluator.Invocations.CountingCandidates(solves)], cancellationToken: cancellationToken);
+        await run.CompleteAsync();
 
         var evaluationRequests = run.Result(requests).CurrentCount;
         var problemEvaluations = run.Result(solves).CurrentCount;
@@ -75,8 +75,8 @@ public sealed class SharedCacheDocumentationSpecs
         var solves = new Counter();
 
         var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42),
-            [cache.Invocations.CountingCandidates(requests), problemEvaluator.Invocations.CountingCandidates(solves)]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+            [cache.Invocations.CountingCandidates(requests), problemEvaluator.Invocations.CountingCandidates(solves)], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         // The algorithm's cache receives four requests, and the check's cache four distinct candidates of its own.
         run.Result(requests).CurrentCount.ShouldBe(4);

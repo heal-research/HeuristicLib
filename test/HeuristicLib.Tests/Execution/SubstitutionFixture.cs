@@ -15,7 +15,7 @@ internal static class SubstitutionFixture
 
     internal static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    internal static void Run(IAlgorithm<int, PopulationState<int>> algorithm) => algorithm.CreateRun(Problem, Rng).Complete(cancellationToken: Ct);
+    internal static void Run(IAlgorithm<int, PopulationState<int>> algorithm) => algorithm.CreateRun(Problem, Rng, cancellationToken: Ct).Complete();
 
     internal static CycleAlgorithm<int, PopulationState<int>> Cycle(
         IAlgorithm<int, PopulationState<int>> first, IAlgorithm<int, PopulationState<int>> second) =>

@@ -34,10 +34,10 @@ public class EvaluatorConfigurationEqualityTests
     }
 
     [Fact]
-    public void SingleCandidateEvaluator_WithDifferentConcurrency_IsNotEqual()
+    public void SingleCandidateEvaluator_WithDifferentMaxDegreeOfParallelism_IsNotEqual()
     {
         var left = new OffsetEvaluator(1);
-        var right = left with { Concurrency = ExecutionConcurrency.Concurrent(2) };
+        var right = left with { MaxDegreeOfParallelism = 2 };
 
         left.ShouldNotBe(right);
     }

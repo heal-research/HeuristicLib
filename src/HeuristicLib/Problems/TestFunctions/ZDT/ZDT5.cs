@@ -24,7 +24,7 @@ public class Zdt5 : SingleSolutionProblem<Zdt5, BoolVector, BoolVectorSearchSpac
         numberOfVariables = (n - 30) / 5 + 1;
     }
 
-    public override ObjectiveVector Evaluate(BoolVector solution, IRandomNumberGenerator random)
+    public override ObjectiveVector Evaluate(BoolVector solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         var g = G(solution);
         var f1 = F1(solution);

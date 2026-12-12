@@ -79,13 +79,13 @@ public sealed class AttachedAndExplicitPlacementTests
         var evaluations = new Counter();
         var best = Analyzer.BestSoFar(algorithm.Evaluator, [evaluations.Clock], TraceRetention.EveryNth(2));
 
-        var attached = algorithm.CreateRun(problem, RandomNumberGenerator.Create(7), [best, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)]);
-        await attached.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var attached = algorithm.CreateRun(problem, RandomNumberGenerator.Create(7), [best, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)], cancellationToken: TestContext.Current.CancellationToken);
+        await attached.CompleteAsync();
         var placed = (algorithm with
         {
             Evaluator = algorithm.Evaluator.Counted(evaluations, OperatorCountMetric.Candidates).Counted(best.Evaluations, OperatorCountMetric.Candidates).Observed(best)
-        }).CreateRun(problem, RandomNumberGenerator.Create(7));
-        await placed.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        }).CreateRun(problem, RandomNumberGenerator.Create(7), cancellationToken: TestContext.Current.CancellationToken);
+        await placed.CompleteAsync();
 
         var attachedTrace = attached.Result(best).Select(point => new TracePoint<long, ObjectiveVector>(point.At(evaluations.Clock), point.Value)).ToList();
         attachedTrace.Count.ShouldBe(2);
@@ -112,9 +112,9 @@ public sealed class AttachedAndExplicitPlacementTests
             var observed = inner.Observed(states);
             cycle = (CycleAlgorithm.Create<int, PopulationState<int>>(observed) with { MaximumCycles = 3 }).Sharing(observed);
         }
-        var run = cycle.CreateRun(IntegerProblem, RandomNumberGenerator.Create(1));
+        var run = cycle.CreateRun(IntegerProblem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         inner.ExecutionCount.ShouldBe(1);
         run.Result(states).Snapshot().Values.ShouldBe([1, 2, 3]);
@@ -159,9 +159,9 @@ public sealed class AttachedAndExplicitPlacementTests
         };
         var algorithm = (CycleAlgorithm.Create(placed) with { MaximumCycles = 20 })
             .TerminatedBy(new AfterOperatorCountTerminator<int>(best.Evaluations, 3));
-        var run = algorithm.CreateRun(IntegerProblem, RandomNumberGenerator.Create(1), attached ? [best] : null);
+        var run = algorithm.CreateRun(IntegerProblem, RandomNumberGenerator.Create(1), attached ? [best] : null, cancellationToken: TestContext.Current.CancellationToken);
 
-        var state = run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var state = run.Complete();
 
         state.Population.EvaluatedCandidates.Single().Candidate.ShouldBe(-3);
         run.Result(best.Evaluations).CurrentCount.ShouldBe(3);
@@ -186,10 +186,10 @@ public sealed class AttachedAndExplicitPlacementTests
             ? receiver.Substitute(best, everyOther)
             : (algorithm with { Evaluator = algorithm.Evaluator.Observed(best) }).Observed(everyOther);
 
-        var first = configured.CreateRun(problem, RandomNumberGenerator.Create(3));
-        await first.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var second = configured.CreateRun(problem, RandomNumberGenerator.Create(3));
-        await second.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var first = configured.CreateRun(problem, RandomNumberGenerator.Create(3), cancellationToken: TestContext.Current.CancellationToken);
+        await first.CompleteAsync();
+        var second = configured.CreateRun(problem, RandomNumberGenerator.Create(3), cancellationToken: TestContext.Current.CancellationToken);
+        await second.CompleteAsync();
 
         second.Result(best).ShouldNotBeSameAs(first.Result(best));
         second.Result(best).Select(point => point.Value).ToList().ShouldBe(first.Result(best).Select(point => point.Value).ToList());
@@ -265,9 +265,9 @@ public sealed class AttachedAndExplicitPlacementTests
         var resolutions = new CountAccumulator();
         IAlgorithm<int, PopulationState<int>> cycle = CycleAlgorithm.Create(inner) with { MaximumCycles = 2 };
         var run = cycle.Substitute((IAlgorithm<int, PopulationState<int>> algorithm) => new ResolutionCounting(algorithm, resolutions))
-            .CreateRun(IntegerProblem, RandomNumberGenerator.Create(1));
+            .CreateRun(IntegerProblem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         // The cycle and its two turns.
         resolutions.CurrentCount.ShouldBe(3);
@@ -285,7 +285,7 @@ public sealed class AttachedAndExplicitPlacementTests
             .Substitute(Logging("first"), Logging("second"))
             .Substitute(Logging("outer"));
 
-        algorithm.CreateRun(IntegerProblem, RandomNumberGenerator.Create(1)).Complete(cancellationToken: TestContext.Current.CancellationToken);
+        algorithm.CreateRun(IntegerProblem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken).Complete();
 
         log.ShouldBe(["outer", "second", "first"]);
     }

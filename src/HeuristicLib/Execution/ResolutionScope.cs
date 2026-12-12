@@ -32,13 +32,14 @@ public partial class ResolutionScope
     }
 
     /// <summary>Creates the root of a new scope tree, with the results of a new run.</summary>
-    public static ResolutionScope Create() => Create(TimeProvider.System);
+    /// <param name="cancellationToken">Cancels the executors built in the tree, as <see cref="CancellationToken"/> describes.</param>
+    public static ResolutionScope Create(CancellationToken cancellationToken = default) => Create(TimeProvider.System, cancellationToken);
 
     // AlgorithmRun uses this provider for elapsed time; direct scope execution does not start measurement.
-    internal static ResolutionScope Create(TimeProvider timeProvider)
+    internal static ResolutionScope Create(TimeProvider timeProvider, CancellationToken cancellationToken = default)
     {
         var results = new RunResults(timeProvider);
-        var root = new ResolutionScope(new Node(new Tree(results), null));
+        var root = new ResolutionScope(new Node(new Tree(results, cancellationToken), null));
         results.Root = root;
         return root;
     }
@@ -49,6 +50,15 @@ public partial class ResolutionScope
     /// of one tree has the same results.
     /// </remarks>
     public RunResults Results => node.Tree.Results;
+
+    /// <summary>Cancels the run this scope tree belongs to.</summary>
+    /// <remarks>
+    /// An executor with long-running work reads the token when it is built, keeps it and calls
+    /// <see cref="CancellationToken.ThrowIfCancellationRequested"/> while it works. It never returns early instead, because
+    /// its caller could not tell an unfinished result from a finished one. A canceled executor needs no valid state
+    /// afterwards. Every scope of one tree has the same token.
+    /// </remarks>
+    public CancellationToken CancellationToken => node.Tree.CancellationToken;
 
     /// <summary>Makes child scopes use this scope's execution node of each given configuration instead of building their own.</summary>
     /// <remarks>
@@ -228,8 +238,8 @@ public partial class ResolutionScope
         }
     }
 
-    // What all scopes of one root share: the construction lock, the run's results and whether construction failed.
-    private sealed class Tree(RunResults results)
+    // What all scopes of one root share: the construction lock, the run's results and token, and whether construction failed.
+    private sealed class Tree(RunResults results, CancellationToken cancellationToken)
     {
         // The configurations under construction. Only the thread holding the lock changes it.
         private readonly HashSet<IConfigurationNode> constructing = new(ReferenceEqualityComparer.Instance);
@@ -237,6 +247,7 @@ public partial class ResolutionScope
 
         public Lock Sync => Results.Sync;
         public RunResults Results { get; } = results;
+        public CancellationToken CancellationToken { get; } = cancellationToken;
         public bool Failed => failure is not null;
 
         public void ThrowIfFailed()

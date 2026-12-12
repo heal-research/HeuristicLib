@@ -23,9 +23,9 @@ public class CycleAlgorithmAnalysisTests
             encoding: DummySearchSpace<int>.Instance,
             objective: SingleObjective.Minimize);
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0), [analysis1, analysis2]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(0), [analysis1, analysis2], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         analysis1.Result.ObjectiveValues.ShouldBe([1.0]);
         analysis2.Result.ObjectiveValues.ShouldBe([1.0]);

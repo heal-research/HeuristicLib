@@ -201,7 +201,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
                 while (problem.CurrentEpoch == epoch)
                 {
                     var lowest = entries.MinBy(x => x.UsedCount);
-                    _ = lowest!.MakeMove(problem, CancellationToken.None);
+                    _ = lowest!.MakeMove(problem, scope.CancellationToken);
                     if (CanTerminateRace(entries))
                         break;
                 }
@@ -248,7 +248,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             using var entry = CreateEntry(incumbent!, incumbentAlgorithm, previousState, random.Fork("Contender").Fork(0));
             var epoch = problem.CurrentEpoch;
             while (problem.CurrentEpoch == epoch)
-                _ = entry.MakeMove(problem, CancellationToken.None);
+                _ = entry.MakeMove(problem, scope.CancellationToken);
 
             incumbentAlgorithm = entry.Algorithm;
             completedEpochs++;
@@ -323,7 +323,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         private Entry CreateEntry(MetaOptimizationGenotype candidate, TAlgorithm? sourceAlgorithm, TSearchState? initialState, IRandomNumberGenerator random)
         {
             var algorithm = algorithmBuilder(candidate, sourceAlgorithm);
-            return new Entry(algorithm, evaluatorSelector(algorithm), candidate, problem, random, initialState, CancellationToken.None, scope, modelObservationInterval, objectiveValueSelector);
+            return new Entry(algorithm, evaluatorSelector(algorithm), candidate, problem, random, initialState, scope.CancellationToken, scope, modelObservationInterval, objectiveValueSelector);
         }
 
         private MetaOptimizationGenotype CreateChallenger(MetaOptimizationGenotype currentIncumbent, IRandomNumberGenerator random) =>
@@ -449,7 +449,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         private IEnumerator<TSearchState> CreateEnumerator(TProblem problem, TSearchState? initialState, CancellationToken ct)
         {
             var executor = ParentRegistry.CreateChildScope().Resolve<TCandidate, TSearchSpace, TProblem, TSearchState>(tracked, problem);
-            return executor.RunStreaming(random.Fork(startedRuns++), initialState, ct).GetEnumerator();
+            return executor.RunStreamingAsync(random.Fork(startedRuns++), initialState, ct).ToBlockingEnumerable(ct).GetEnumerator();
         }
     }
 

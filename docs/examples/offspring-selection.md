@@ -70,7 +70,9 @@ Selection, crossover, refinement and evaluation run once per batch. Mutation run
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/OffspringSelectionDocumentationSpecs.cs#osga-external{csharp}
 
-Budgets and cancellation take effect between generations. A generation that has started runs to its end, so a run can exceed an evaluation budget by up to one generation's evaluations. These include the unused offspring of the last batch and, with `CompareBeforeMutation`, the second evaluation of mutated offspring.
+Budgets take effect between generations. A generation that has started runs to its end, so a run can exceed an evaluation budget by up to one generation's evaluations. These include the unused offspring of the last batch and, with `CompareBeforeMutation`, the second evaluation of mutated offspring.
+
+[Canceling a run](/guide/execution/running-algorithms#cancel) also takes effect before each batch, so it ends a generation that never fills its population. The unfinished generation is discarded.
 
 ## Differences from HeuristicLab
 

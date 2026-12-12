@@ -112,6 +112,14 @@ Named wrappers, created through `operator.Named(name)` or `algorithm.Named(name)
 
 The configuration states the order of wrappers: a wrapper written inside another is closer to the executor, and [Configurations](/guide/fundamentals/configurations#what-substitute-guarantees) states how substitutions order theirs. A wrapper is an ordinary configuration, so building it changes nothing for the other configurations of its scope, and a shared wrapper has one executor whose private data every request in its sharing scope uses. Data that must accumulate across scopes or runs belongs to an object the wrapper receives, such as a `CountAccumulator`, or to a run result. Run results follow the run lifetime, so reusing a counter across trials creates independent accumulators.
 
+## Cancellation
+
+`scope.CancellationToken` cancels the run. Like the problem, it belongs to the run and not to a single call, so an executor reads it when it is built and operation methods have no token parameter. Every scope of a tree has the same token. Wrappers have nothing to forward.
+
+`IAlgorithmExecutor.RunStreamingAsync` keeps its token parameter, as async streams do in .NET. A run passes its own token there. A narrower token passed to one child algorithm ends that child between its states and does not reach its operators.
+
+A problem object can serve several runs at once, so it receives the token with each call, as the last parameter of `Evaluate`. The parameter is optional, because a problem can also be evaluated outside a run.
+
 ## Deferred construction
 
 Cycle resolves fresh children for every turn while forwarding search state. Sharing a child configuration on the Cycle, `cycle.Sharing(child)`, keeps one executor for that child across turns, including its private fields and children. A separately resolved Cycle has its own shared executors.

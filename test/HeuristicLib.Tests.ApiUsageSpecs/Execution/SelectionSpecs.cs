@@ -60,8 +60,8 @@ public class SelectionSpecs
             ? new MutationCounter(mutations)
             : Substitution.Of((IOperator<Mutation, RealVector> mutator) => mutator.Counted(mutations));
 
-        var run = algorithm.Substitute(counting).CreateRun(problem, RandomNumberGenerator.Create(seed: 42));
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.Substitute(counting).CreateRun(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(mutations).CurrentCount.ShouldBeGreaterThan(0);
     }
@@ -168,8 +168,8 @@ public class SelectionSpecs
         var temperatures = Analyzer.Trace([Temperatures(schedule)], static temperature => temperature);
         var algorithm = new CoolingAlgorithm(schedule).Substitute(temperatures);
 
-        var run = algorithm.CreateRun(new TestFunctionProblem(new SphereFunction(1)), RandomNumberGenerator.Create(seed: 42));
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(new TestFunctionProblem(new SphereFunction(1)), RandomNumberGenerator.Create(seed: 42), cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(temperatures).Snapshot().Values.ShouldBe([100]);
     }

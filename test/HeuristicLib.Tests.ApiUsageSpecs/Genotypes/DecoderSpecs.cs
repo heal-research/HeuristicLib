@@ -28,13 +28,13 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
                 maximumGenerations: 60)
             .Decoded(RandomKeys.Instance);
 
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(3), ct: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(3), cancellationToken: TestContext.Current.CancellationToken);
 
         var best = Best(state.Population, problem.Objective);
         var tour = RandomKeys.Instance.Decode(best.Candidate, problem.SearchSpace);
         output.WriteLine($"best tour length {best.ObjectiveVector[0]}");
         problem.SearchSpace.Contains(tour).ShouldBeTrue();
-        problem.Evaluate(tour, RandomNumberGenerator.Create(0))[0].ShouldBe(best.ObjectiveVector[0]);
+        problem.Evaluate(tour, RandomNumberGenerator.Create(0), TestContext.Current.CancellationToken)[0].ShouldBe(best.ObjectiveVector[0]);
     }
 
     // The wrapped algorithm evaluates genotypes, so its analyzers see genotypes: a self-adaptive candidate with its step
@@ -47,8 +47,8 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
         var algorithm = SelfAdaptiveSphereStrategy(stepSizes).Decoded(stepSizes);
         var bestSoFar = Analyzer.BestSoFar<SelfAdaptiveCandidate<RealVector, RealVector>>();
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [bestSoFar]);
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [bestSoFar], cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(bestSoFar).Count.ShouldBeGreaterThan(0);
     }
@@ -64,8 +64,8 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
             .Decoded(stepSizes);
         var bestSoFar = Analyzer.BestSoFar<RealVector>();
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [bestSoFar]);
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [bestSoFar], cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(bestSoFar).Count.ShouldBeGreaterThan(0);
     }
@@ -85,7 +85,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
                 maximumGenerations: 10)
             .Decoded(RandomKeys.Instance);
 
-        algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(2), ct: TestContext.Current.CancellationToken);
+        algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(2), cancellationToken: TestContext.Current.CancellationToken);
 
         output.WriteLine($"problem evaluations: {problem.Evaluations}");
         problem.Evaluations.ShouldBeLessThanOrEqualTo(24);
@@ -104,7 +104,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
 
         Should.Throw<InvalidOperationException>(() =>
         {
-            algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(1), ct: TestContext.Current.CancellationToken);
+            algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
         }).Message.ShouldContain("decoder");
     }
 
@@ -125,7 +125,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
                 maximumGenerations: 60)
             .Decoded(selfAdaptiveKeys);
 
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(4), ct: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(4), cancellationToken: TestContext.Current.CancellationToken);
 
         var best = Best(state.Population, problem.Objective);
         var tour = selfAdaptiveKeys.Decode(best.Candidate, problem.SearchSpace);
@@ -183,7 +183,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
 
         public int Evaluations => evaluations;
 
-        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<Permutation> candidates, IRandomNumberGenerator random)
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<Permutation> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
         {
             Interlocked.Add(ref evaluations, candidates.Count);
             return [.. candidates.Select(candidate => new ObjectiveVector(candidate.Select((element, position) => Math.Abs(element - position)).Sum()))];

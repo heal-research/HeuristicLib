@@ -142,7 +142,7 @@ public class OperatorStaticMethodGuidelineTests
         public ISearchSpace<TCandidate> SearchSpace { get; } = searchSpace;
         public ObjectiveDirections Objective { get; } = objective;
 
-        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
+        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
     }
 

@@ -22,9 +22,9 @@ public sealed class SimpleAnalysisTests
         first.ShouldBe(second);
         first.ShouldNotBeSameAs(second);
         var trace = algorithm.Evaluator.Invocations.Trace(_ => 1, [first, second]);
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [trace, algorithm.Evaluator.Invocations.Counting(counter)]);
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [trace, algorithm.Evaluator.Invocations.Counting(counter)], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(trace).Single().At(counter.Clock).ShouldBe(1);
         run.Result(trace).By(counter.Clock).Select(point => point.Time).ShouldBe([1L]);
@@ -40,9 +40,9 @@ public sealed class SimpleAnalysisTests
         var unplaced = new Counter();
         counted.Clock.ShouldNotBe(unplaced.Clock);
         var trace = algorithm.Evaluator.Invocations.Trace(_ => 1, [counted.Clock, unplaced.Clock]);
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [trace, algorithm.Evaluator.Invocations.Counting(counted)]);
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [trace, algorithm.Evaluator.Invocations.Counting(counted)], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         var entry = run.Result(trace).Single();
         entry.At(counted.Clock).ShouldBe(1);
@@ -55,9 +55,9 @@ public sealed class SimpleAnalysisTests
         var algorithm = new AdditiveStepAlgorithm(1);
         var trace = algorithm.Evaluator.Invocations.Trace(_ => 1, [Clock.Elapsed]);
         var best = Analyzer.BestSoFar(algorithm.Evaluator, [Clock.Elapsed]);
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [trace, best]);
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [trace, best], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         var equal = new ElapsedClock();
         equal.ShouldBe(Clock.Elapsed);
@@ -100,7 +100,7 @@ public sealed class SimpleAnalysisTests
         group.Expand()[0].ShouldBeSameAs(first.Expand()[0]);
         group.Expand()[2].ShouldBeSameAs(first.Expand()[0]);
         first.Expand()[0].Expand().ShouldBeSameAs(first.Expand()[0].Expand());
-        algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [group]).Complete(cancellationToken: TestContext.Current.CancellationToken);
+        algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [group], cancellationToken: TestContext.Current.CancellationToken).Complete();
         log.ShouldBe(["first", "second"]);
     }
 
@@ -123,8 +123,8 @@ public sealed class SimpleAnalysisTests
         var count = new Counter();
         var first = algorithm.Evaluator.Invocations.Trace(_ => 1, [count.Clock]);
         var second = algorithm.Evaluator.Invocations.Trace(_ => 2, [count.Clock]);
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [first, second, algorithm.Evaluator.Invocations.CountingCandidates(count)]);
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [first, second, algorithm.Evaluator.Invocations.CountingCandidates(count)], cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
         run.Result(count).CurrentCount.ShouldBe(1);
         run.Result(first).Single().At(count.Clock).ShouldBe(1);
         run.Result(second).Single().At(count.Clock).ShouldBe(1);
@@ -142,8 +142,8 @@ public sealed class SimpleAnalysisTests
             [Analyzer.BestSoFar<Permutation>()])).Message.ShouldContain("CreateRun(problem, random, [substitution])");
         var invalid = Substitution.Of(algorithm.Evaluator, _ => new UnsupportedEvaluator());
         Should.Throw<InvalidOperationException>(() => algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [invalid]));
-        algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [invalid], validate: false).ShouldNotBeNull();
-        algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1)).ShouldNotBeNull();
+        algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [invalid], validate: false, cancellationToken: TestContext.Current.CancellationToken).ShouldNotBeNull();
+        algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken).ShouldNotBeNull();
     }
 
     [Fact]
@@ -157,8 +157,8 @@ public sealed class SimpleAnalysisTests
         message.ShouldContain("limited.Algorithm.Iterations");
         message.ShouldContain("configuration it receives");
         var current = limited.Algorithm.Iterations.Trace(_ => 1);
-        var run = limited.CreateRun(Problem, RandomNumberGenerator.Create(1), [current]);
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = limited.CreateRun(Problem, RandomNumberGenerator.Create(1), [current], cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
         run.Result(current).Single().Value.ShouldBe(1);
     }
 
@@ -168,9 +168,9 @@ public sealed class SimpleAnalysisTests
         var algorithm = new AdditiveStepAlgorithm(1);
         var children = algorithm.GetParameters().SelectMany(parameter => parameter.GetChildren(algorithm)).ToArray();
         var best = Analyzer.BestSoFar<int>();
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [best]);
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [best], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         var remaining = algorithm.GetParameters().SelectMany(parameter => parameter.GetChildren(algorithm)).ToArray();
         remaining.Length.ShouldBe(children.Length);
@@ -178,8 +178,8 @@ public sealed class SimpleAnalysisTests
             remaining[i].ShouldBeSameAs(children[i]);
         remaining.ShouldNotContain(child => ReferenceEquals(child, best));
         run.Result(best).Single().Evaluations.ShouldBe(1);
-        var plain = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1));
-        plain.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var plain = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
+        plain.Complete();
         Should.Throw<InvalidOperationException>(() => plain.Result(best)).Message.ShouldContain("does not hold");
     }
 
@@ -192,8 +192,8 @@ public sealed class SimpleAnalysisTests
         var calls = new Counter();
         var best = Analyzer.BestSoFar<int>(clocks: [count.Clock, Clock.Elapsed], retention: TraceRetention.EveryObservation());
         var cycle = (CycleAlgorithm.Create(algorithm) with { MaximumCycles = 3 }).Sharing(algorithm.Evaluator);
-        var run = cycle.CreateRun(Problem, RandomNumberGenerator.Create(1), [best, algorithm.Evaluator.Invocations.Counting(calls), evaluator.Invocations.CountingCandidates(count)]);
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = cycle.CreateRun(Problem, RandomNumberGenerator.Create(1), [best, algorithm.Evaluator.Invocations.Counting(calls), evaluator.Invocations.CountingCandidates(count)], cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
         var point = run.Result(best).Single();
         run.Result(calls).CurrentCount.ShouldBe(3);
         point.Candidate.ShouldBe(0);
@@ -262,9 +262,9 @@ public sealed class SimpleAnalysisTests
             Evaluator = new RefinementEvaluator<int>(refiner) { Evaluator = new ProblemEvaluator<int>() }
         };
         var best = Analyzer.BestSoFar<int>(retention: TraceRetention.EveryObservation());
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [best]);
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [best], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(best).Select(point => point.Candidate).ShouldBe([5, 4, 4]);
         run.Result(best).Select(point => point.Value[0]).ShouldBe([5d, 4d, 4d]);
@@ -279,9 +279,9 @@ public sealed class SimpleAnalysisTests
         var outer = new HiddenEvaluator(hidden, () => new ProblemEvaluator<int>());
         var best = Analyzer.BestSoFar<int>(retention: TraceRetention.EveryObservation());
         var run = new AdditiveStepAlgorithm(5) { Evaluator = outer }
-            .CreateRun(Problem, RandomNumberGenerator.Create(1), [best]);
+            .CreateRun(Problem, RandomNumberGenerator.Create(1), [best], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         var point = run.Result(best).Single();
         point.Candidate.ShouldBe(5);
@@ -296,9 +296,9 @@ public sealed class SimpleAnalysisTests
         var outer = new OtherCandidateEvaluator(new ProblemEvaluator<string>());
         var best = Analyzer.BestSoFar<int>(retention: TraceRetention.EveryObservation());
         var run = new AdditiveStepAlgorithm(5) { Evaluator = outer }
-            .CreateRun(Problem, RandomNumberGenerator.Create(1), [best]);
+            .CreateRun(Problem, RandomNumberGenerator.Create(1), [best], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         var point = run.Result(best).Single();
         point.Candidate.ShouldBe(5);
@@ -336,8 +336,8 @@ public sealed class SimpleAnalysisTests
         var outer = new OuterEvaluator(new Holder(evaluator));
         var algorithm = new AdditiveStepAlgorithm(1) { Evaluator = outer };
         var best = Analyzer.BestSoFar<int>(retention: TraceRetention.EveryObservation());
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [best]);
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [best], cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
         run.Result(best).Single().Evaluations.ShouldBe(1);
     }
 
@@ -351,8 +351,8 @@ public sealed class SimpleAnalysisTests
         var named = Analyzer.BestSoFar(algorithm.Evaluator, retention: TraceRetention.EveryObservation());
         var count = new Counter();
         var cycle = CycleAlgorithm.Create(algorithm, other) with { MaximumCycles = 3 };
-        var run = cycle.CreateRun(Problem, RandomNumberGenerator.Create(1), [best, named, algorithm.Evaluator.Invocations.CountingCandidates(count)]);
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = cycle.CreateRun(Problem, RandomNumberGenerator.Create(1), [best, named, algorithm.Evaluator.Invocations.CountingCandidates(count)], cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
         run.Result(best).Select(point => point.Evaluations).ShouldBe([1L, 2L, 3L, 4L, 5L, 6L]);
         run.Result(best).Select(point => point.Value[0]).ShouldBeInOrder();
         run.Result(named).Count.ShouldBe(3);
@@ -503,9 +503,9 @@ public sealed class SimpleAnalysisTests
         var best = Analyzer.BestSoFar<int>();
         var trace = algorithm.Evaluator.Invocations.Trace(observation => observation.Candidates.Count);
         var omitted = new Counter();
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [best, trace]);
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [best, trace], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         var point = run.Result(best).Single();
         point.Evaluations.ShouldBe(1);

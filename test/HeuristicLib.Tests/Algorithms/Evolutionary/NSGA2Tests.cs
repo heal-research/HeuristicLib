@@ -18,8 +18,8 @@ public class NSGA2Tests
         var problem = new MultiObjectiveTestFunctionProblem(new Zdt1(dimension: 3));
         var algorithm = AlgorithmTrial.Nsga2(problem.SearchSpace) with { MaximumGenerations = limit };
         var calls = new Counter();
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [algorithm.Evaluator.Invocations.Counting(calls)]);
-        IEnumerable<PopulationState<RealVector>> states = run.Stream(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [algorithm.Evaluator.Invocations.Counting(calls)], cancellationToken: TestContext.Current.CancellationToken);
+        IEnumerable<PopulationState<RealVector>> states = run.Stream();
 
         var generations = states.Take(expectedGenerations + 1).ToArray();
 

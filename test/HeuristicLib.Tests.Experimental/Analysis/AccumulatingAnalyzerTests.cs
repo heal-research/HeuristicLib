@@ -74,12 +74,12 @@ public class AccumulatingAnalyzerTests
         Analyzer<RankState<RealVector>> ranks = Analyzer.Rank(algorithm, algorithm.Crossover, algorithm.Mutator);
         IAlgorithm<RealVector, PopulationState<RealVector>> receiver = algorithm;
         var configured = receiver.Substitute(genealogy, ranks);
-        var first = configured.CreateRun(problem, RandomNumberGenerator.Create(1));
-        var second = configured.CreateRun(problem, RandomNumberGenerator.Create(2));
+        var first = configured.CreateRun(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
+        var second = configured.CreateRun(problem, RandomNumberGenerator.Create(2), cancellationToken: TestContext.Current.CancellationToken);
 
         await Task.WhenAll(
-            Task.Run(() => first.Complete(cancellationToken: TestContext.Current.CancellationToken), TestContext.Current.CancellationToken),
-            Task.Run(() => second.Complete(cancellationToken: TestContext.Current.CancellationToken), TestContext.Current.CancellationToken));
+            Task.Run(() => first.Complete(), TestContext.Current.CancellationToken),
+            Task.Run(() => second.Complete(), TestContext.Current.CancellationToken));
 
         foreach (var run in new[] { first, second })
         {
@@ -122,11 +122,11 @@ public class AccumulatingAnalyzerTests
             if (!row.IsEmpty)
                 expectedRanks.Add([.. row]);
         });
-        var expected = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [crossovers, mutations, generations]);
-        var actual = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [ranks]);
+        var expected = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [crossovers, mutations, generations], cancellationToken: TestContext.Current.CancellationToken);
+        var actual = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [ranks], cancellationToken: TestContext.Current.CancellationToken);
 
-        expected.Complete(cancellationToken: TestContext.Current.CancellationToken);
-        actual.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        expected.Complete();
+        actual.Complete();
 
         actual.Result(ranks).Graph.ToGraphViz().ShouldBe(graph.ToGraphViz());
         actual.Result(ranks).Ranks.Count.ShouldBe(expectedRanks.Count);
@@ -145,11 +145,11 @@ public class AccumulatingAnalyzerTests
         var explicitRank = Analyzer.Rank(algorithm, algorithm.Crossover, algorithm.Mutator);
         IAlgorithm<RealVector, PopulationState<RealVector>> receiver = algorithm;
         var explicitlyPlaced = receiver.Substitute(explicitRank.Genealogy).Observed(explicitRank);
-        var attachedRun = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [attachedRank]);
-        var explicitRun = explicitlyPlaced.CreateRun(problem, RandomNumberGenerator.Create(1));
+        var attachedRun = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [attachedRank], cancellationToken: TestContext.Current.CancellationToken);
+        var explicitRun = explicitlyPlaced.CreateRun(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
 
-        attachedRun.Complete(cancellationToken: TestContext.Current.CancellationToken);
-        explicitRun.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        attachedRun.Complete();
+        explicitRun.Complete();
 
         var attachedResult = attachedRun.Result(attachedRank);
         var explicitResult = explicitRun.Result(explicitRank);
@@ -207,7 +207,7 @@ public class AccumulatingAnalyzerTests
         public static SketchProblem Instance { get; } = new();
         public ObjectiveDirections Objective => TwoMinimized;
         public SketchSearchSpace SearchSpace => SketchSearchSpace.Instance;
-        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random) =>
+        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
             [.. candidates.Select(candidate => new ObjectiveVector(candidate, 10 - candidate))];
     }
 }

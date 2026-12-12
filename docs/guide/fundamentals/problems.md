@@ -61,7 +61,8 @@ A problem evaluating one candidate at a time derives from `SingleSolutionProblem
 ```csharp
 public abstract class SingleSolutionProblem<TSelf, TCandidate, TSearchSpace>
 {
-    public abstract ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random);
+    public abstract ObjectiveVector Evaluate(
+        TCandidate candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default);
 }
 ```
 
@@ -79,6 +80,16 @@ That is the [curiously recurring pattern](https://en.wikipedia.org/wiki/Curiousl
 [Custom problem for production planning](/examples/custom-problem) builds one end to end, including the choice of representation and how to treat candidates that violate a constraint.
 
 Evaluation should be safe to call more than once. Parallel algorithms and experiments may evaluate different candidates concurrently. If evaluation uses randomness, derive it from the run's explicit random source rather than hidden global state.
+
+## Slow evaluations
+
+The batch checks for [cancellation](/guide/execution/running-algorithms#cancel) between candidates and passes the run's token to each `Evaluate` call. A long evaluation, such as a simulation, can use that token to stop during the call.
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#slow-problem{csharp}
+
+Pass the token on or call `ThrowIfCancellationRequested()` regularly. A problem that evaluates on another problem should pass the token on as well.
+
+When evaluation dominates the run time, set `MaxDegreeOfParallelism` on a problem derived from `SingleSolutionProblem` to evaluate the candidates of a batch in parallel. [Run batches in parallel](/guide/execution/running-algorithms#run-batches-in-parallel) explains when that pays off.
 
 ## Checklist
 

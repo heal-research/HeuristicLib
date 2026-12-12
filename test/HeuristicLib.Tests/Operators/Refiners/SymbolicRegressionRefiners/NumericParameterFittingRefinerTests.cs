@@ -1,3 +1,4 @@
+using System.Collections;
 using HEAL.HeuristicLib.Problems.MachineLearning;
 using static HEAL.HeuristicLib.Encodings.SymbolicExpressions.ExpressionDraft;
 
@@ -45,8 +46,8 @@ public sealed class NumericParameterFittingRefinerTests
         Refine(new NumericParameterFittingRefiner { MaximumIterations = 0 }, problem, expression).ShouldBeSameAs(expression);
     }
 
-    // A stateless refiner seals the execution-node factory, so a negative iteration count is rejected by the role
-    // method rather than at configuration time.
+    // Calling the role method directly skips configuration validation, so the method rejects a negative iteration count
+    // itself.
     [Fact]
     public void RefineCandidate_WithNegativeIterations_Throws()
     {
@@ -232,6 +233,37 @@ public sealed class NumericParameterFittingRefinerTests
 
         Should.Throw<InvalidOperationException>(() => algorithm.CreateRun(problem, RandomNumberGenerator.Create(42)))
             .Message.ShouldContain("Refiner.FittingData: must supply the search space's variable 'x'");
+    }
+
+    [Fact]
+    public void CancelingTheToken_EndsOneFit()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var expression = (Constant(0.25) * Variable("x")).Build();
+        var refiner = ResolutionScope.Create(cancellation.Token)
+            .For<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(CreateProblem())
+            .Resolve(new NumericParameterFittingRefiner());
+
+        Should.Throw<OperationCanceledException>(() => refiner.Refine(new CancelingBatch(expression, cancellation.Cancel), RandomNumberGenerator.Create(42)));
+    }
+
+    // Cancels when its only candidate is read. The batch has checked the token by then, so only the fit can notice.
+    private sealed class CancelingBatch(ExpressionTree candidate, Action cancel) : IReadOnlyList<ExpressionTree>
+    {
+        public int Count => 1;
+
+        public ExpressionTree this[int index]
+        {
+            get
+            {
+                cancel();
+                return candidate;
+            }
+        }
+
+        public IEnumerator<ExpressionTree> GetEnumerator() => throw new NotSupportedException();
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     private static readonly double[] Inputs = [-2.0, -1.0, 0.0, 1.0, 2.0];

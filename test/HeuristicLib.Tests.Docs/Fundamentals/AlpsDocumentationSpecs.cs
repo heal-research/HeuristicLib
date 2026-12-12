@@ -26,7 +26,7 @@ public class AlpsDocumentationSpecs
             ageGap: 10,
             maximumGenerations: 200);
 
-        var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), ct: cancellationToken);
+        var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
 
         var best = state.Population.EvaluatedCandidates
             .MinBy(member => member.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;

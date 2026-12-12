@@ -24,7 +24,7 @@ public class TravelingSalesmanGeneticAlgorithmTests
                        .RunToCompletion(
                          problem,
                          RandomNumberGenerator.Create(42),
-                         ct: TestContext.Current.CancellationToken);
+                         cancellationToken: TestContext.Current.CancellationToken);
 
         result.Population.EvaluatedCandidates.Count.ShouldBe(5);
         result.Population.EvaluatedCandidates.All(solution => problem.SearchSpace.Contains(solution.Candidate)).ShouldBeTrue();

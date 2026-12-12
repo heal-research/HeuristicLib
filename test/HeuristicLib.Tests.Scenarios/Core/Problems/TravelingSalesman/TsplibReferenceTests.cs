@@ -31,7 +31,7 @@ public class TsplibReferenceTests
         var data = TsplibTspInstanceProvider.LoadData(Path.Combine("TestData", "berlin52.tsp"));
         var problem = new TravelingSalesmanProblem(data.ToCoordinatesData());
 
-        var length = problem.Evaluate(OptimalTour(), RandomNumberGenerator.Create(0));
+        var length = problem.Evaluate(OptimalTour(), RandomNumberGenerator.Create(0), TestContext.Current.CancellationToken);
 
         length[0].ShouldBe(Berlin52Optimum);
     }
@@ -42,7 +42,7 @@ public class TsplibReferenceTests
         var data = TsplibTspInstanceProvider.LoadData(Path.Combine("TestData", "berlin52.tsp"));
         var problem = new TravelingSalesmanProblem(data.ToDistanceMatrixData());
 
-        var length = problem.Evaluate(OptimalTour(), RandomNumberGenerator.Create(0));
+        var length = problem.Evaluate(OptimalTour(), RandomNumberGenerator.Create(0), TestContext.Current.CancellationToken);
 
         length[0].ShouldBe(Berlin52Optimum);
     }

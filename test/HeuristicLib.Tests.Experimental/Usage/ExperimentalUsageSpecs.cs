@@ -15,7 +15,7 @@ public sealed class ExperimentalUsageSpecs
             new double[,] { { 0, 10 }, { 20, 0 } });
         var problem = new QuadraticAssignmentProblem(data);
 
-        var objective = problem.Evaluate(new Permutation(0, 1), RandomNumberGenerator.Create(42));
+        var objective = problem.Evaluate(new Permutation(0, 1), RandomNumberGenerator.Create(42), TestContext.Current.CancellationToken);
 
         objective.ShouldBe((ObjectiveVector)50.0);
     }

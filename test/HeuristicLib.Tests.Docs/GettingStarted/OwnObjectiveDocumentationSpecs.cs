@@ -25,6 +25,6 @@ public sealed class OwnObjectiveDocumentationSpecs
         #endregion getting-started-own-objective
 
         sphereProblem.SearchSpace.ShouldBe(space);
-        sphereProblem.Evaluate(new RealVector(3.0, 4.0), RandomNumberGenerator.Create(seed: 0))[0].ShouldBe(25.0);
+        sphereProblem.Evaluate(new RealVector(3.0, 4.0), RandomNumberGenerator.Create(seed: 0), TestContext.Current.CancellationToken)[0].ShouldBe(25.0);
     }
 }

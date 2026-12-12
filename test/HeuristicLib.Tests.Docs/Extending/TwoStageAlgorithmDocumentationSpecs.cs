@@ -127,8 +127,8 @@ public sealed class TwoStageAlgorithmDocumentationSpecs
         var exploreQuality = explore.Iterations.TracePopulationQuality();
 
         var wholeRun = staged.Iterations.TracePopulationQuality();
-        var run = staged.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [exploreQuality, wholeRun]);
-        await run.CompleteAsync(cancellationToken: cancellationToken);
+        var run = staged.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [exploreQuality, wholeRun], cancellationToken: cancellationToken);
+        await run.CompleteAsync();
 
         var exploreTrace = run.Result(exploreQuality);
         var wholeTrace = run.Result(wholeRun);
@@ -149,8 +149,8 @@ public sealed class TwoStageAlgorithmDocumentationSpecs
         var exploitStarts = exploit.Iterations.Aggregate(
             static () => new List<PopulationState<RealVector>?>(), static (starts, observation) => starts.Add(observation.PreviousState));
 
-        var run = staged.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [exploreStates, exploitStarts]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = staged.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [exploreStates, exploitStarts], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(exploitStarts).Value[0].ShouldBeSameAs(run.Result(exploreStates).Value[^1]);
     }

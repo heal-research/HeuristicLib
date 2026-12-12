@@ -19,7 +19,7 @@ internal sealed class ThiefProblem(int cities, int items)
     : Problem<ThiefProblem, CompositeCandidate<Permutation, BoolVector>, CompositeSearchSpace<Permutation, PermutationSearchSpace, BoolVector, BoolVectorSearchSpace>>(
         SingleObjective.Maximize, new CompositeSearchSpace<Permutation, PermutationSearchSpace, BoolVector, BoolVectorSearchSpace>(new PermutationSearchSpace(cities), new BoolVectorSearchSpace(items)))
 {
-    public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<CompositeCandidate<Permutation, BoolVector>> candidates, IRandomNumberGenerator random)
+    public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<CompositeCandidate<Permutation, BoolVector>> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         return [.. candidates.Select(candidate => new ObjectiveVector(Score(candidate)))];
     }
@@ -41,7 +41,7 @@ internal sealed class UnevaluatedProblem<TCandidate, TSearchSpace>(TSearchSpace 
 
     public ObjectiveDirections Objective => SingleObjective.Minimize;
 
-    public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+    public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         throw new InvalidOperationException("This test does not evaluate.");
     }
@@ -53,7 +53,7 @@ internal sealed class PacedTourProblem(TravelingSalesmanProblem tours)
 {
     public TravelingSalesmanProblem Tours { get; } = tours;
 
-    public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<Mixed> candidates, IRandomNumberGenerator random)
+    public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<Mixed> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         return [.. candidates.Select(candidate => new ObjectiveVector(Tours.Evaluate(candidate.Part1, random)[0] / candidate.Part2[0]))];
     }
