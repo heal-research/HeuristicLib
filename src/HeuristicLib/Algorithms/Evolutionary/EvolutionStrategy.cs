@@ -64,6 +64,10 @@ public record EvolutionStrategy<TCandidate>
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = EvolutionStrategyDefaults.Evaluator<TCandidate>();
 
     /// <summary>When due, reevaluate retained candidates before using them in this step. Null disables reevaluation.</summary>
+    /// <remarks>
+    /// With comma selection, random parent selection and no mutation strength adaptation, no decision uses the
+    /// refreshed parent scores. Reevaluation still consumes evaluations.
+    /// </remarks>
     public ITrigger? Reevaluation { get; init; }
     public IOperator<Selection, TCandidate> Selector { get; init; } = EvolutionStrategyDefaults.Selector<TCandidate>();
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }

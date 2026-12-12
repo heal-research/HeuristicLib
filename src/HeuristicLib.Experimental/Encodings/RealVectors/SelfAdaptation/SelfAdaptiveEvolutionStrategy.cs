@@ -37,7 +37,9 @@ public static class SelfAdaptiveEvolutionStrategy
         /// <param name="numberOfChildren">The number of children per generation, λ.</param>
         /// <param name="strategy">Whether parents compete with their children, which the comma strategy avoids so that outdated step sizes die out.</param>
         /// <param name="maximumGenerations">The generation limit, or <see langword="null"/> for no limit.</param>
-        /// <param name="reevaluation">When to reevaluate the parents while retaining their step sizes.</param>
+        /// <param name="reevaluation">When to reevaluate the parents while retaining their step sizes.
+        /// Plus selection uses their refreshed scores. With the default comma strategy and random parent selection,
+        /// reevaluation costs evaluations without affecting selection.</param>
         public static DecodingAlgorithm<RealVector, BoundedRealVectorSearchSpace, SelfAdaptiveCandidate<RealVector, RealVector>, SelfAdaptiveSearchSpace<RealVector, BoundedRealVectorSearchSpace, RealVector, BoundedRealVectorSearchSpace>, PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>>> SelfAdaptive(
             double initialStepSize,
             bool stepSizePerPosition = true,

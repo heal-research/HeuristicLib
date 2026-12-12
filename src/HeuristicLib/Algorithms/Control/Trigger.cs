@@ -20,6 +20,10 @@ public static class Trigger
     public static EveryNthIterationTrigger EveryNthIteration(int interval) => new(interval);
 
     /// <summary>Compares each reading with the previous one, starting at executor construction.</summary>
+    /// <remarks>
+    /// A fresh executor cannot detect changes that occurred before its construction, even when it receives
+    /// a population from an earlier stage. Share the trigger across sequential stages to retain its last reading.
+    /// </remarks>
     public static OnChangeTrigger<T> OnChange<T>(IClock<T> clock) => new(clock);
 }
 

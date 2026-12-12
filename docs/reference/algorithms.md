@@ -82,7 +82,13 @@ GA, offspring selection GA, Evolution Strategy, NSGA-II and Hill Climber accept 
 
 For a dynamic problem, use `reevaluation: Trigger.OnChange(Clock.FromEpoch(problem))`. The trigger reads the clock at executor construction and compares successive readings once per generation. An external version clock works the same way. Each consumer tracks its own previous reading in a child scope unless the trigger is explicitly shared.
 
+Each Cycle turn or Pipeline stage normally starts with a fresh trigger. It restarts the interval count and cannot detect changes that occurred before it started. To carry the count or last reading across sequential stages, give them the same trigger instance and call `.Sharing(trigger)` on the enclosing cycle or pipeline. Independent consumers should each track changes separately because checking a shared trigger advances it for everyone.
+
 When the trigger fires, the configured evaluator scores retained candidates before selection. Selection, adaptation and replacement use the refreshed scores. Offspring selection reuses them across all batches. Earlier published states keep their original scores.
+
+Reevaluation counts toward evaluation budgets and can advance an evaluation-based epoch schedule sooner. If evaluating parents and offspring together exhausts an epoch, the trigger can fire again at the next generation.
+
+With comma selection, random parent selection and no mutation strength adaptation, Evolution Strategy makes no decisions using parent scores. Reevaluation still costs evaluations in this configuration. Plus selection uses refreshed scores when parents compete with their offspring.
 
 Hill Climber reevaluates the incumbent before examining neighbors. If no neighbor improves on the refreshed score, the run publishes the reevaluated incumbent once and stops, even when its score stayed the same. Without reevaluation, a step with no improvement produces no new state.
 
