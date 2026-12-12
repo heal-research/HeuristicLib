@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
@@ -257,6 +258,38 @@ public class AlgorithmRunTests
         }
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+    }
+
+    // The run's token is canceled at the moment the enumeration's cancellation is thrown, which is too late for this stream.
+    [Fact]
+    public async Task CancelingTheRunsTokenWhileTheEnumerationsTokenEndsTheStream_LeavesTheRunPaused()
+    {
+        using var runCancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var enumerationCancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var run = new SequenceAlgorithm().CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: runCancellation.Token);
+
+        AppDomain.CurrentDomain.FirstChanceException += CancelTheRun;
+        try
+        {
+            await using var enumerator = run.Stream().GetAsyncEnumerator(enumerationCancellation.Token);
+            (await enumerator.MoveNextAsync()).ShouldBeTrue();
+            await enumerationCancellation.CancelAsync();
+            var thrown = await Should.ThrowAsync<OperationCanceledException>(async () => await enumerator.MoveNextAsync());
+            thrown.CancellationToken.ShouldBe(enumerationCancellation.Token);
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.FirstChanceException -= CancelTheRun;
+        }
+
+        runCancellation.IsCancellationRequested.ShouldBeTrue();
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+
+        void CancelTheRun(object? sender, FirstChanceExceptionEventArgs thrown)
+        {
+            if (thrown.Exception is OperationCanceledException canceled && canceled.CancellationToken == enumerationCancellation.Token)
+                runCancellation.Cancel();
+        }
     }
 
     [Theory]

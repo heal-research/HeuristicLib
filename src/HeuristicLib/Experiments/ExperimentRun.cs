@@ -138,10 +138,10 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     /// <param name="maxDegreeOfParallelism">How many trials may run at once: 1, the default, runs them one after another, and -1 runs one trial per processor.</param>
     /// <param name="initialState">An optional starting state for every trial, permitted only before the experiment first starts.</param>
     /// <remarks>
-    /// Builds the executors of all trials before the stream is read, so setup errors and a cancellation of the run's
-    /// token are thrown here. A trial whose setup fails is reported as a failed trial. The stream reserves the experiment
-    /// when it is first read, and a stream that is never read leaves the experiment and its trials as they were. Trials
-    /// run on the thread pool and do not wait for the stream to be read.
+    /// Builds the executors of all trials before the stream is read, and throws here when the run's token is canceled. A
+    /// trial whose setup fails is reported as a failed trial. The stream reserves the experiment when it is first read,
+    /// and a stream that is never read leaves the experiment and its trials as they were. Trials run on the thread pool
+    /// and do not wait for the stream to be read.
     /// <para>
     /// After <see cref="RequestPause"/>, no further trial starts, and each active trial ends after the state of the
     /// iteration in progress. The stream ends normally once their states are delivered, and the experiment is
@@ -219,7 +219,9 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         }
         catch
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            // Without a canceled trial, every trial has ended and a cancellation came too late to count.
+            if (trialTasks.Any(task => task.IsCanceled))
+                cancellationToken.ThrowIfCancellationRequested();
 
             var failures = trialTasks.Select(task => task.Exception).OfType<AggregateException>().SelectMany(exception => exception.InnerExceptions).ToList();
             if (failures.Count > 0)
@@ -409,6 +411,9 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
 
         var endState = EndState();
         TransitionFromRunning(endState);
+        // Canceled after the last check in NextAsync.
+        if (endState == RunLifecycleState.Canceled)
+            cancellationToken.ThrowIfCancellationRequested();
         if (endState == RunLifecycleState.Failed)
             throw new AggregateException(trialFailures.OfType<Exception>());
 

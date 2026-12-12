@@ -331,6 +331,8 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
 
         var results = scope.Results;
         var delivered = false;
+        // Decided once, so that a run token canceled while the stream ends cannot make its end and the state differ.
+        var pausing = false;
         try
         {
             while (true)
@@ -338,10 +340,13 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
                 // The strongest request decides, so that the end of the stream matches the run's state. Only the run's
                 // token reaches the operators, so the enumeration's token ends the stream between states.
                 cancellationToken.ThrowIfCancellationRequested();
-                enumerationCancellation.ThrowIfCancellationRequested();
-                // Checked after a state, so that every stream delivers at least one.
-                if (delivered && PauseRequested)
+                // A pause request counts only after a state, so that every stream delivers at least one.
+                pausing = enumerationCancellation.IsCancellationRequested || (delivered && PauseRequested);
+                if (pausing)
+                {
+                    enumerationCancellation.ThrowIfCancellationRequested();
                     yield break;
+                }
 
                 TSearchState state;
                 try
@@ -387,7 +392,7 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
         {
             // Also reached when the run's token is seen between states, or when a consumer that sees it leaves the loop
             // itself. The run cannot continue then.
-            if (cancellationToken.IsCancellationRequested)
+            if (!pausing && cancellationToken.IsCancellationRequested)
             {
                 ExecutionCanceled();
                 await DisposeIteratorAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
