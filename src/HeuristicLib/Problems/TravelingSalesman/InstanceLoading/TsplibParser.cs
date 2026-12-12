@@ -1,5 +1,4 @@
 using System.Globalization;
-using static System.String;
 
 namespace HEAL.HeuristicLib.Problems.TravelingSalesman;
 
@@ -15,40 +14,25 @@ public class TsplibParser
     private const char SectionSeparator = ':';
     private static readonly char[] ItemSeparator = [' ', '\t'];
 
-    private readonly StreamReader source = null!;
+    private readonly StreamReader source;
     private int currentLineNumber;
     private TSPLIBDisplayDataTypes displayDataType;
-
     private TSPLIBEdgeWeightFormats edgeWeightFormat;
     private TslplibNodeCoordTypes nodeCoordType;
 
-    private TsplibParser()
-    {
-        Name = Empty;
-        Comment = Empty;
-        Type = TSPLIBTypes.Unknown;
-        EdgeWeightType = TSPLIBEdgeWeightTypes.Unknown;
-
-        edgeWeightFormat = TSPLIBEdgeWeightFormats.Unknown;
-        nodeCoordType = TslplibNodeCoordTypes.Unknown;
-        displayDataType = TSPLIBDisplayDataTypes.Unknown;
-    }
-
     public TsplibParser(string path)
-        : this()
     {
         source = new StreamReader(path);
     }
 
     public TsplibParser(Stream stream)
-        : this()
     {
         source = new StreamReader(stream);
     }
 
-    public string Name { get; private set; }
+    public string Name { get; private set; } = string.Empty;
     public TSPLIBTypes Type { get; private set; }
-    public string Comment { get; private set; }
+    public string Comment { get; private set; } = string.Empty;
     public int Dimension { get; private set; }
     public double? Capacity { get; private set; }
     public TSPLIBEdgeWeightTypes EdgeWeightType { get; private set; }
@@ -70,98 +54,88 @@ public class TsplibParser
 
         try
         {
-            TSPLIBSections section;
             do
             {
                 var line = NextLine();
-                section = GetSection(line, out var value);
+                var section = GetSection(line, out var value);
+                if (section == TSPLIBSections.Eof)
+                    break;
 
-                switch (section)
-                {
-                    case TSPLIBSections.Unknown:
-                        break;
-                    case TSPLIBSections.Name:
-                        ReadName(value);
-
-                        break;
-                    case TSPLIBSections.Type:
-                        ReadType(value);
-
-                        break;
-                    case TSPLIBSections.Comment:
-                        ReadComment(value);
-
-                        break;
-                    case TSPLIBSections.Dimension:
-                        ReadDimension(value);
-
-                        break;
-                    case TSPLIBSections.Capacity:
-                        ReadCapacity(value);
-
-                        break;
-                    case TSPLIBSections.EdgeWeightType:
-                        ReadEdgeWeightType(value);
-
-                        break;
-                    case TSPLIBSections.EdgeWeightFormat:
-                        ReadEdgeWeightFormat(value);
-
-                        break;
-                    case TSPLIBSections.EdgeDataFormat:
-                        ReadEdgeWeightDataFormat(value);
-
-                        break;
-                    case TSPLIBSections.NodeCoordType:
-                        ReadNodeCoordType(value);
-
-                        break;
-                    case TSPLIBSections.DisplayDataType:
-                        ReadDisplayDataType(value);
-
-                        break;
-                    case TSPLIBSections.NodeCoordSection:
-                        ReadNodeCoordsSection();
-
-                        break;
-                    case TSPLIBSections.DepotSection:
-                        ReadDepotSection();
-
-                        break;
-                    case TSPLIBSections.DemandSection:
-                        ReadDemandSection();
-
-                        break;
-                    case TSPLIBSections.EdgeDataSection:
-                        ReadEdgeDataSection();
-
-                        break;
-                    case TSPLIBSections.FixedEdgesSection:
-                        ReadFixedEdgesSection();
-
-                        break;
-                    case TSPLIBSections.DisplayDataSection:
-                        ReadDisplayDataSection();
-
-                        break;
-                    case TSPLIBSections.TourSection:
-                        ReadTourSection();
-
-                        break;
-                    case TSPLIBSections.EdgeWeightSection:
-                        ReadEdgeWeightSection();
-
-                        break;
-                    case TSPLIBSections.Eof:
-                        break;
-                    default:
-                        throw new InvalidDataException("Input file contains unknown or unsupported section (" + line + ") in line " + currentLineNumber);
-                }
-            } while (!(section == TSPLIBSections.Eof || source.EndOfStream));
+                ReadSection(section, value, line);
+            } while (!source.EndOfStream);
         }
         finally
         {
             source.Close();
+        }
+    }
+
+    private void ReadSection(TSPLIBSections section, string value, string? line)
+    {
+        switch (section)
+        {
+            case TSPLIBSections.Unknown:
+                break;
+            case TSPLIBSections.Name:
+                Name += value.Trim();
+                break;
+            case TSPLIBSections.Type:
+                Type = Enum.TryParse(value.Trim(), true, out TSPLIBTypes type) ? type : TSPLIBTypes.Unknown;
+                break;
+            case TSPLIBSections.Comment:
+                Comment += value.Trim() + Environment.NewLine;
+                break;
+            case TSPLIBSections.Dimension:
+                if (!int.TryParse(value.Trim(), out var dimension))
+                    throw new InvalidDataException($"Parsing the dimension in line {currentLineNumber} failed. It is not recognized as an integer number.");
+                Dimension = dimension;
+                break;
+            case TSPLIBSections.Capacity:
+                if (!double.TryParse(value.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out var capacity))
+                    throw new InvalidDataException($"Parsing the capacity in line {currentLineNumber} failed. It is not recognized as double value.");
+                Capacity = capacity;
+                break;
+            case TSPLIBSections.EdgeWeightType:
+                EdgeWeightType = ParseHeader<TSPLIBEdgeWeightTypes>(value, "edge weight type");
+                break;
+            case TSPLIBSections.EdgeWeightFormat:
+                edgeWeightFormat = ParseHeader<TSPLIBEdgeWeightFormats>(value, "edge weight format");
+                break;
+            case TSPLIBSections.EdgeDataFormat:
+                if (!Enum.TryParse(value.Trim().ToUpper(), out TSPLIBEdgeWeightDataFormats _))
+                    throw UnsupportedHeader("edge weight data format", value);
+                break;
+            case TSPLIBSections.NodeCoordType:
+                nodeCoordType = ParseHeader<TslplibNodeCoordTypes>(value, "node coordinates type");
+                break;
+            case TSPLIBSections.DisplayDataType:
+                displayDataType = ParseHeader<TSPLIBDisplayDataTypes>(value, "display data type");
+                break;
+            case TSPLIBSections.NodeCoordSection:
+                ReadNodeCoordsSection();
+                break;
+            case TSPLIBSections.DepotSection:
+                ReadDepotSection();
+                break;
+            case TSPLIBSections.DemandSection:
+                ReadDemandSection();
+                break;
+            case TSPLIBSections.EdgeDataSection:
+                throw new NotSupportedException("Files with an edge data section are not supported.");
+            case TSPLIBSections.FixedEdgesSection:
+                ReadFixedEdgesSection();
+                break;
+            case TSPLIBSections.DisplayDataSection:
+                ReadDisplayDataSection();
+                break;
+            case TSPLIBSections.TourSection:
+                ReadTourSection();
+                break;
+            case TSPLIBSections.EdgeWeightSection:
+                ReadEdgeWeightSection();
+                break;
+            default:
+                throw new InvalidDataException($"Input file contains unknown or unsupported section ({line}) in line {currentLineNumber}");
         }
     }
 
@@ -174,301 +148,145 @@ public class TsplibParser
 
     private static TSPLIBSections GetSection(string? line, out string value)
     {
-        value = Empty;
-
-        if (line == null)
-        {
+        value = string.Empty;
+        if (line is null)
             return TSPLIBSections.Unknown;
-        }
 
-        var sectionNameEnd = line.IndexOf(SectionSeparator);
-        if (sectionNameEnd == -1)
+        var separator = line.IndexOf(SectionSeparator);
+        if (separator >= 0)
         {
-            sectionNameEnd = line.Length;
+            value = line[(separator + 1)..];
+            line = line[..separator];
         }
 
-        var sectionName = line[..sectionNameEnd].Trim();
-        if (sectionNameEnd + 1 < line.Length)
-        {
-            value = line[(sectionNameEnd + 1)..];
-        }
-
-        return Enum.TryParse(sectionName.Replace("_", ""), true, out TSPLIBSections section) ? section : TSPLIBSections.Unknown;
+        var name = line.Trim().Replace("_", "");
+        return Enum.TryParse(name, true, out TSPLIBSections section) ? section : TSPLIBSections.Unknown;
     }
 
-    private void ReadName(string value) => Name += value.Trim();
-
-    private void ReadType(string value) => Type = Enum.TryParse(value.Trim(), true, out TSPLIBTypes t) ? t : TSPLIBTypes.Unknown;
-
-    private void ReadComment(string value) => Comment += value.Trim() + Environment.NewLine;
-
-    private void ReadCapacity(string value)
+    private T ParseHeader<T>(string value, string name) where T : struct, Enum
     {
-        if (double.TryParse(value.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture.NumberFormat, out var c))
-        {
-            Capacity = c;
-        }
-        else
-        {
-            throw new InvalidDataException("Parsing the capacity in line " + currentLineNumber + " failed. It is not recognized as double value.");
-        }
+        if (!Enum.TryParse(value.Trim(), true, out T parsed))
+            throw UnsupportedHeader(name, value);
+
+        return parsed;
     }
 
-    private void ReadDimension(string value)
+    private InvalidDataException UnsupportedHeader(string name, string value)
     {
-        if (int.TryParse(value.Trim(), out var dimension))
-        {
-            Dimension = dimension;
-        }
-        else
-        {
-            throw new InvalidDataException("Parsing the dimension in line " + currentLineNumber + " failed. It is not recognized as an integer number.");
-        }
+        return new InvalidDataException($"Input file contains an unsupported {name} ({value}) in line {currentLineNumber}.");
     }
 
-    private void ReadEdgeWeightType(string value)
+    private void RequireDimension()
     {
-        if (Enum.TryParse(value.Trim(), true, out TSPLIBEdgeWeightTypes e))
-        {
-            EdgeWeightType = e;
-        }
-        else
-        {
-            throw new InvalidDataException("Input file contains an unsupported edge weight type (" + value + ") in line " + currentLineNumber + ".");
-        }
+        if (Dimension == 0)
+            throw new InvalidDataException("Input file does not contain dimension information.");
     }
 
-    private void ReadEdgeWeightFormat(string value)
-    {
-        if (Enum.TryParse(value.Trim(), true, out TSPLIBEdgeWeightFormats e))
-        {
-            edgeWeightFormat = e;
-        }
-        else
-        {
-            throw new InvalidDataException("Input file contains an unsupported edge weight format (" + value + ") in line " + currentLineNumber + ".");
-        }
-    }
-
-    private void ReadEdgeWeightDataFormat(string value)
-    {
-        if (!Enum.TryParse(value.Trim().ToUpper(), out TSPLIBEdgeWeightDataFormats _))
-        {
-            throw new InvalidDataException("Input file contains an unsupported edge weight data format (" + value + ") in line " + currentLineNumber + ".");
-        }
-    }
-
-    private void ReadNodeCoordType(string value)
-    {
-        if (Enum.TryParse(value.Trim(), true, out TslplibNodeCoordTypes n))
-        {
-            nodeCoordType = n;
-        }
-        else
-        {
-            throw new InvalidDataException("Input file contains an unsupported node coordinates type (" + value + ") in line " + currentLineNumber + ".");
-        }
-    }
-
-    private void ReadDisplayDataType(string value)
-    {
-        if (Enum.TryParse(value.Trim(), true, out TSPLIBDisplayDataTypes d))
-        {
-            displayDataType = d;
-        }
-        else
-        {
-            throw new InvalidDataException("Input file contains an unsupported display data type (" + value + ") in line " + currentLineNumber + ".");
-        }
-    }
+    private string[] NextItems() => NextLine()!.Split(ItemSeparator, StringSplitOptions.RemoveEmptyEntries);
 
     private void ReadNodeCoordsSection()
     {
-        if (Dimension == 0)
+        RequireDimension();
+        if (nodeCoordType == TslplibNodeCoordTypes.NO_COORDS)
+            return;
+
+        var coordinates = nodeCoordType switch
         {
-            throw new InvalidDataException("Input file does not contain dimension information.");
-        }
+            // Many files omit the coordinate type for two-dimensional instances.
+            TslplibNodeCoordTypes.Unknown or TslplibNodeCoordTypes.Twod_Coords => 2,
+            TslplibNodeCoordTypes.Threed_Coords => 3,
+            _ => throw new InvalidDataException("Input files does not specify a valid node coord type.")
+        };
+        Vertices = new double[Dimension, coordinates];
+        ReadCoordinates(Vertices, "node");
+    }
 
-        switch (nodeCoordType)
-        {
-            case TslplibNodeCoordTypes.NO_COORDS:
-                return;
-            case TslplibNodeCoordTypes.Unknown: // It's a pity that there is a documented standard which is ignored in most files.
-            case TslplibNodeCoordTypes.Twod_Coords:
-                Vertices = new double[Dimension, 2];
+    private void ReadDisplayDataSection()
+    {
+        RequireDimension();
+        if (displayDataType is TSPLIBDisplayDataTypes.NO_DISPLAY or TSPLIBDisplayDataTypes.COORD_DISPLAY)
+            return;
+        if (displayDataType != TSPLIBDisplayDataTypes.TWOD_DISPLAY)
+            throw new InvalidDataException("Input files does not specify a valid display data type.");
 
-                break;
-            case TslplibNodeCoordTypes.Threed_Coords:
-                Vertices = new double[Dimension, 3];
+        DisplayVertices = new double[Dimension, 2];
+        ReadCoordinates(DisplayVertices, "display data");
+    }
 
-                break;
-            default:
-                throw new InvalidDataException("Input files does not specify a valid node coord type.");
-        }
-
+    private void ReadCoordinates(double[,] vertices, string kind)
+    {
+        var coordinates = vertices.GetLength(1);
         for (var i = 0; i < Dimension; i++)
         {
-            var line = NextLine();
-            var tokens = line!.Split(ItemSeparator, StringSplitOptions.RemoveEmptyEntries);
+            var tokens = NextItems();
+            if (tokens.Length != coordinates + 1)
+                throw new InvalidDataException($"Input file contains invalid number of {kind} coordinates in line {currentLineNumber}.");
+            if (!int.TryParse(tokens[0], out var node))
+                throw new InvalidDataException($"Input file does not specify a valid node in line {currentLineNumber}.");
 
-            if (tokens.Length != Vertices.GetLength(1) + 1)
-            {
-                throw new InvalidDataException("Input file contains invalid number of node coordinates in line " + currentLineNumber + ".");
-            }
-
-            if (int.TryParse(tokens[0], out var node))
-            {
-                for (var j = 0; j < Vertices.GetLength(1); j++)
-                {
-                    Vertices[node - 1, j] = double.Parse(tokens[j + 1], CultureInfo.InvariantCulture.NumberFormat);
-                }
-            }
-            else
-            {
-                throw new InvalidDataException("Input file does not specify a valid node in line " + currentLineNumber + ".");
-            }
+            for (var j = 0; j < coordinates; j++)
+                vertices[node - 1, j] = double.Parse(tokens[j + 1], CultureInfo.InvariantCulture);
         }
     }
 
     private void ReadDepotSection()
     {
         var depots = new List<int>();
-        do
+        while (true)
         {
-            var line = NextLine();
-            if (!int.TryParse(line, out var node))
-            {
-                throw new InvalidDataException("Input file contains an unknown depot entry at line " + currentLineNumber + ".");
-            }
-
+            if (!int.TryParse(NextLine(), out var node))
+                throw new InvalidDataException($"Input file contains an unknown depot entry at line {currentLineNumber}.");
             if (node == -1)
-            {
                 break;
-            }
 
             depots.Add(node);
-        } while (true);
+        }
 
         Depots = depots.ToArray();
     }
 
     private void ReadDemandSection()
     {
-        if (Dimension == 0)
-        {
-            throw new InvalidDataException("Input file does not contain dimension information.");
-        }
-
+        RequireDimension();
         Demands = new double[Dimension];
         for (var i = 0; i < Dimension; i++)
         {
-            var tokens = NextLine()!.Split(ItemSeparator, StringSplitOptions.RemoveEmptyEntries);
-            if (int.TryParse(tokens[0], out var node))
-            {
-                if (double.TryParse(tokens[1], NumberStyles.Any, CultureInfo.InvariantCulture.NumberFormat, out var demand))
-                {
-                    Demands[node - 1] = demand;
-                }
-                else
-                {
-                    throw new InvalidDataException("Input file contains invalid demand information in line " + currentLineNumber + ".");
-                }
-            }
-            else
-            {
-                throw new InvalidDataException("Input file contains invalid node information in line " + currentLineNumber + ".");
-            }
+            var tokens = NextItems();
+            if (!int.TryParse(tokens[0], out var node))
+                throw new InvalidDataException($"Input file contains invalid node information in line {currentLineNumber}.");
+            if (!double.TryParse(tokens[1], NumberStyles.Any, CultureInfo.InvariantCulture, out var demand))
+                throw new InvalidDataException($"Input file contains invalid demand information in line {currentLineNumber}.");
+
+            Demands[node - 1] = demand;
         }
     }
 
-    private static void ReadEdgeDataSection() => throw new NotSupportedException("Files with an edge data section are not supported.");
-
     private void ReadFixedEdgesSection()
     {
-        var edges = new List<Tuple<int, int>>();
-        var finished = false;
-        while (!finished)
+        var edges = new List<(int From, int To)>();
+        while (true)
         {
-            var line = NextLine();
-            var tokens = line!.Split(ItemSeparator, StringSplitOptions.RemoveEmptyEntries);
+            var tokens = NextItems();
             if (tokens.Length == 1)
             {
-                if (!int.TryParse(tokens[0], NumberStyles.Integer, CultureInfo.InvariantCulture.NumberFormat, out var number))
-                {
-                    throw new InvalidDataException("Input file does not end the fixed edges section with \"-1\" in line " + currentLineNumber + ".");
-                }
-
+                if (!int.TryParse(tokens[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var number))
+                    throw new InvalidDataException($"Input file does not end the fixed edges section with \"-1\" in line {currentLineNumber}.");
                 if (number != -1)
-                {
-                    throw new InvalidDataException("Input file must end the fixed edges section with a -1 in line " + currentLineNumber + ".");
-                }
-
-                finished = true;
+                    throw new InvalidDataException($"Input file must end the fixed edges section with a -1 in line {currentLineNumber}.");
+                break;
             }
-            else
-            {
-                if (tokens.Length != 2)
-                {
-                    throw new InvalidDataException("Input file contains an error in line " + currentLineNumber + ", exactly two nodes need to be given in each line.");
-                }
 
-                var node1 = int.Parse(tokens[0], CultureInfo.InvariantCulture.NumberFormat) - 1;
-                var node2 = int.Parse(tokens[1], CultureInfo.InvariantCulture.NumberFormat) - 1;
-                edges.Add(Tuple.Create(node1, node2));
-            }
+            if (tokens.Length != 2)
+                throw new InvalidDataException($"Input file contains an error in line {currentLineNumber}, exactly two nodes need to be given in each line.");
+
+            var from = int.Parse(tokens[0], CultureInfo.InvariantCulture) - 1;
+            var to = int.Parse(tokens[1], CultureInfo.InvariantCulture) - 1;
+            edges.Add((from, to));
         }
 
         FixedEdges = new int[edges.Count, 2];
         for (var i = 0; i < edges.Count; i++)
-        {
-            FixedEdges[i, 0] = edges[i].Item1;
-            FixedEdges[i, 1] = edges[i].Item2;
-        }
-    }
-
-    private void ReadDisplayDataSection()
-    {
-        if (Dimension == 0)
-        {
-            throw new InvalidDataException("Input file does not contain dimension information.");
-        }
-
-        switch (displayDataType)
-        {
-            case TSPLIBDisplayDataTypes.NO_DISPLAY:
-            case TSPLIBDisplayDataTypes.COORD_DISPLAY:
-                return;
-            case TSPLIBDisplayDataTypes.TWOD_DISPLAY:
-                DisplayVertices = new double[Dimension, 2];
-
-                break;
-            case TSPLIBDisplayDataTypes.Unknown:
-            default:
-                throw new InvalidDataException("Input files does not specify a valid display data type.");
-        }
-
-        for (var i = 0; i < Dimension; i++)
-        {
-            var line = NextLine();
-            var tokens = line!.Split(ItemSeparator, StringSplitOptions.RemoveEmptyEntries);
-
-            if (tokens.Length != DisplayVertices.GetLength(1) + 1)
-            {
-                throw new InvalidDataException("Input file contains invalid number of display data coordinates in line " + currentLineNumber + ".");
-            }
-
-            if (int.TryParse(tokens[0], out var node))
-            {
-                for (var j = 0; j < DisplayVertices.GetLength(1); j++)
-                {
-                    DisplayVertices[node - 1, j] = double.Parse(tokens[j + 1], CultureInfo.InvariantCulture.NumberFormat);
-                }
-            }
-            else
-            {
-                throw new InvalidDataException("Input file does not specify a valid node in line " + currentLineNumber + ".");
-            }
-        }
+            (FixedEdges[i, 0], FixedEdges[i, 1]) = edges[i];
     }
 
     /// <summary>
@@ -486,74 +304,46 @@ public class TsplibParser
     /// </remarks>
     private void ReadTourSection()
     {
-        if (Dimension == 0)
-        {
-            throw new InvalidDataException("Input file does not contain dimension information.");
-        }
-
+        RequireDimension();
         var tours = new List<List<int>>();
-        do
+        var finished = false;
+        while (!finished && NextLine() is { Length: > 0 } line)
         {
-            var line = NextLine();
-            if (IsNullOrEmpty(line))
-            {
-                break;
-            }
-
             var nodes = line.Split(ItemSeparator, StringSplitOptions.RemoveEmptyEntries);
             if (nodes.Length == 0)
-            {
                 break;
-            }
 
-            var finished = false;
-            foreach (var nodeString in nodes)
+            foreach (var token in nodes)
             {
-                var node = int.Parse(nodeString, CultureInfo.InvariantCulture.NumberFormat);
+                var node = int.Parse(token, CultureInfo.InvariantCulture);
                 if (node == -1)
                 {
-                    finished = tours.Count > 0 && tours[^1].Count == 0 // -1 followed by -1
+                    // An empty tour means this is the second consecutive -1, ending the section.
+                    finished = tours.Count > 0 && tours[^1].Count == 0
                         || source.BaseStream.CanSeek && source.Peek() == -1
                         || source.Peek() == 'E';
                     if (finished)
-                    {
                         break;
-                    }
 
                     tours.Add([]);
+                    continue;
                 }
-                else
-                {
-                    if (tours.Count == 0)
-                    {
-                        tours.Add([]);
-                    }
 
-                    tours[^1].Add(node - 1);
-                }
+                if (tours.Count == 0)
+                    tours.Add([]);
+                tours[^1].Add(node - 1);
             }
-
-            if (finished)
-            {
-                break;
-            }
-        } while (true);
-
-        if (tours[^1].Count == 0)
-        {
-            tours.RemoveAt(tours.Count - 1);
         }
 
-        Tour = tours.Select(x => x.ToArray()).ToArray();
+        if (tours[^1].Count == 0)
+            tours.RemoveAt(tours.Count - 1);
+
+        Tour = tours.Select(tour => tour.ToArray()).ToArray();
     }
 
     private void ReadEdgeWeightSection()
     {
-        if (Dimension == 0)
-        {
-            throw new InvalidDataException("Input file does not contain dimension information.");
-        }
-
+        RequireDimension();
         switch (edgeWeightFormat)
         {
             case TSPLIBEdgeWeightFormats.Unknown:
