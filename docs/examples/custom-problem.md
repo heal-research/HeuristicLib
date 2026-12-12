@@ -1,8 +1,10 @@
 # Custom problem for production planning
 
-The built-in problems are useful for learning, but real work starts when the objective comes from your own domain. This example builds a problem type from scratch: a workshop decides how many of each product to build this week, given limited machine hours.
+Decide how many stools, chairs, tables and shelves a workshop should build this week. Maximize profit within the available cutting and assembly hours.
 
-It shows the three decisions every custom problem forces you to make. What is a candidate, how is it evaluated, and what happens to candidates that break a constraint.
+Follow one plan from its [integer vector](#choose-a-candidate-representation) through [constraint handling](#handle-infeasible-candidates) to the [machine loads](#what-it-finds).
+
+Use a [.NET 10 console project](/guide/getting-started#create-the-project) with the core package. Save the three files below in the project directory. Replace the generated `Program.cs` with the file in [Configure and run](#configure-and-run).
 
 ## The domain
 
@@ -19,7 +21,11 @@ Cutting has 160 hours available, assembly has 140.
 
 Keep the domain data in its own type. The problem stays readable and the same data can be reused by tests, reports and a second problem formulation later.
 
+<ExampleFile name="ProductionPlan.cs">
+
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/CustomProblem/ProductionPlan.cs#custom-problem-plan{csharp}
+
+</ExampleFile>
 
 ## Choose a candidate representation
 
@@ -33,9 +39,13 @@ Derive from `SingleSolutionProblem<TSelf, TCandidate, TSearchSpace>` and impleme
 
 The first type argument is the problem's own type. That is the [curiously recurring pattern](https://en.wikipedia.org/wiki/Curiously_recurring_template_pattern): it lets the base class name the derived type in members that return or accept the problem, so a factory hands back a `ProductMixProblem` rather than something you have to cast. You write the class name twice and get nothing else to think about.
 
+<ExampleFile name="ProductMixProblem.cs">
+
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/CustomProblem/ProductMixProblem.cs#custom-problem-problem-imports{csharp}
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/CustomProblem/ProductMixProblem.cs#custom-problem-problem{csharp}
+
+</ExampleFile>
 
 Three things are worth pointing at.
 
@@ -63,9 +73,13 @@ Penalizing has one consequence you must handle at the end: a penalized candidate
 Put `ProductionPlan` and `ProductMixProblem` in their own files. If you keep everything in `Program.cs`, move all `using` directives to the top of the file and put the top-level statements below before the two type declarations, because C# does not allow top-level statements after a type.
 :::
 
+<ExampleFile name="Program.cs">
+
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/CustomProblem/CustomProblemDocumentationSpecs.cs#custom-problem-program-imports{csharp}
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/CustomProblem/CustomProblemDocumentationSpecs.cs#custom-problem-program{csharp}
+
+</ExampleFile>
 
 The reporting step filters to feasible plans and reads the profit from the domain object rather than from `ObjectiveVector`, because the objective value carries the penalty and the profit does not. Selecting on the penalized value while reporting the true value is the pattern to copy.
 

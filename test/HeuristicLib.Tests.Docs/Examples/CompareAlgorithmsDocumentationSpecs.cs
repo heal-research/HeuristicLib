@@ -8,6 +8,7 @@ using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Random;
 #endregion compare-algorithms-imports
 using System.Globalization;
+using System.Text.Json.Nodes;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Examples;
 
@@ -28,7 +29,7 @@ public sealed class CompareAlgorithmsDocumentationSpecs
             ("Rastrigin", new RastriginFunction(dimension: 10))
         ];
 
-        var rows = new List<string>();
+        var rows = new List<(string Label, double[] Qualities, double Evaluations)>();
         foreach (var (name, function) in functions)
         {
             var problem = new TestFunctionProblem(function);
@@ -52,10 +53,13 @@ public sealed class CompareAlgorithmsDocumentationSpecs
         }
 
         Console.WriteLine("configuration                best     median      worst  evaluations");
-        foreach (var row in rows)
-            Console.WriteLine(row);
+        foreach (var (label, qualities, evaluations) in rows)
+        {
+            var median = (qualities[9] + qualities[10]) / 2;
+            Console.WriteLine($"{label,-24}{qualities[0],10:G3}{median,11:G3}{qualities[^1],11:G3}{evaluations,13:F0}");
+        }
 
-        static async Task<string> Summarize<TSearchState>(
+        static async Task<(string, double[], double)> Summarize<TSearchState>(
             TestFunctionProblem problem, string label, IAlgorithm<RealVector, TSearchState> algorithm)
             where TSearchState : class, ISearchState
         {
@@ -67,15 +71,25 @@ public sealed class CompareAlgorithmsDocumentationSpecs
                 .Select(trial => trial.Run.Result(best).Last(point => point.Evaluations <= budget).Value[0])
                 .Order()
                 .ToArray();
-            var median = (qualities[9] + qualities[10]) / 2;
             var evaluations = run.Trials.Average(trial => trial.Run.Result(best.Evaluations).CurrentCount);
 
-            return $"{label,-24}{qualities[0],10:G3}{median,11:G3}{qualities[^1],11:G3}{evaluations,13:F0}";
+            return (label, qualities, evaluations);
         }
         #endregion compare-algorithms-program
 #pragma warning restore xUnit1051
 
-        rows.ShouldBe(Expected);
+        PrintedOutput.Lines().Skip(1).ShouldBe(Expected);
+        var series = new JsonArray();
+        foreach (var (label, qualities, evaluations) in rows)
+        {
+            series.Add(new JsonObject
+            {
+                ["label"] = label,
+                ["qualities"] = FigureData.Numbers(qualities),
+                ["evaluations"] = Math.Round(evaluations)
+            });
+        }
+        FigureData.Write("compare-algorithms", new JsonObject { ["budget"] = budget, ["series"] = series });
     }
 
     // The page quotes these rows.

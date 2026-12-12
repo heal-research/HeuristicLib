@@ -1,6 +1,12 @@
 # Search states
 
-A search state is a snapshot yielded by an algorithm. It lets application code observe progress without reaching into mutable algorithm internals.
+Read a search state to see what the algorithm kept at a particular step. To see the work that led to that state, observe the operators that produced it.
+
+<ConceptFlow :steps="[['Evaluate', 'Score a batch of offspring'], ['Replace', 'Decide which candidates survive'], ['Yield', 'Expose the new population']]">
+
+In a genetic algorithm, a discarded offspring can appear in an evaluation trace and never appear in a yielded population.
+
+</ConceptFlow>
 
 ## Population states
 
@@ -31,9 +37,15 @@ Generation 50: 1.1636
 
 The counter in this example belongs to the consumer. The state contains search data while the stream position tells you how many states have been observed.
 
-The flat stretch between generations 10 and 40 is worth noticing. The best objective does not move for thirty generations and then improves, which is normal for a population based search: the population is still changing while its best member is not. Watching only the best value hides that, which is what the analyzers in [Analysis of algorithm runs](/guide/execution/observability-and-analysis) are for.
+The best score stays at `2.3984` from generations 10 through 40 in the report. That alone cannot tell you whether the population has stopped changing. Compare the median or count distinct candidates with an [analyzer](/guide/execution/observability-and-analysis).
 
 Some algorithms keep their population in a state of their own, such as the layers of `AlpsState<T>`. Such a state implements `IPopulationState<TCandidate>`, which gives all its candidates as one population. Population traces such as `TracePopulationQuality` and terminators such as `TargetTerminator` and `StagnationTerminator` read that interface, so they work with every state that has a population.
+
+### What CMA-ES keeps between generations
+
+In [CMA-ES](/guide/fundamentals/algorithms#cma-es), `Population` contains only the latest samples. Read `state.Distribution.GetMeanCandidate(problem.SearchSpace)` for the center of the learned distribution. That point can differ from every sampled candidate. Use a [best-so-far analyzer](/guide/execution/observability-and-analysis#a-first-analyzer) if you need the best candidate actually evaluated.
+
+The distribution carries what the next generation needs to sample new vectors. This is why CMA-ES has no [reevaluation trigger](/reference/algorithms#reevaluate-retained-candidates) for parents.
 
 ## Single candidate states
 

@@ -1,6 +1,13 @@
 # Start contributing
 
-This section is for changing HeuristicLib itself. To use the library, start with the [guide](/guide/).
+Start here to change the library, tests or documentation. To add a component to your own application, use the [extension guide](/extend/).
+
+| What you are changing        | Where to start                                                                |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| A walkthrough or figure      | [Writing documentation](/contributing/writing-documentation)                  |
+| An operator or algorithm     | [Operator implementation](/contributing/architecture/operator-implementation) |
+| Execution or state ownership | [Architecture overview](/contributing/architecture/)                          |
+| A public API or design       | [Developer guidelines](/contributing/developer-guidelines)                    |
 
 ## Set up
 
@@ -23,6 +30,7 @@ dotnet build --configuration Release --no-restore
 | `test`                           | Unit, scenario, API usage and documentation suites               |
 | `analyzers`                      | Roslyn analyzers for the repository's API rules                  |
 | `docs`                           | This site                                                        |
+| `python-samples`                 | Python demonstrations with their own environment and validation  |
 | `samples`                        | Runnable C# applications                                         |
 
 ## Plan the change

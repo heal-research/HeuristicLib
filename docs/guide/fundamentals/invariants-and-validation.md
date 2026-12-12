@@ -1,20 +1,15 @@
 # Validation and invariants
 
-::: info What this answers
-Whether a configuration can actually be used in a run, and how that is decided before the run starts rather than
-discovered from a crash or from bad results afterwards. Three independent questions are asked: whether an operator was
-_written for_ this run's types at all, whether what it _guarantees about its output_ keeps candidates inside the
-search space, and whether its _settings_ let it run.
-:::
+Why can a mutator compile and still fail when you create a run? A slot checks the candidate type and role. Validation also checks the [run types](#the-other-question-was-it-written-for-this-run-at-all), [candidate invariants](#operator-invariants) and [settings](#settings).
 
 ## Check whether an operator fits your search space
 
-Two questions decide whether an operator can be used in a run:
+For compatibility with a problem and search space, check two things.
 
 1. **Was it written for the run's types?** An operator names the search space and problem it reads. A run over another
    space or problem cannot use it.
 2. **Does it keep candidates inside the search space?** A search space states properties its members have, and an
-   operator states which of them its output keeps. An operator that does not keep one of them would produce
+   operator states which of them its output keeps. An operator that breaks one of them can produce
    candidates outside the space.
 
 A slot of an algorithm only names the candidate type and the operation, so the compiler accepts every bool vector

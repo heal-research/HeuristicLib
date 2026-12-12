@@ -2,6 +2,8 @@
 
 The analysis building blocks of the core package. [Analysis of algorithm runs](/guide/execution/observability-and-analysis) shows how to place them and read their results.
 
+<PageLookup label="Find a source, analyzer or clock" example="Try retention or elapsed" />
+
 ## Observation sources
 
 A source names a boundary to observe. Creating one installs nothing.
@@ -55,7 +57,7 @@ To create a counter or a duration and place it in one step, call `configuration.
 
 ## Retention
 
-Retention decides which computed values a trace keeps.
+Retention decides which computed values a trace keeps. [Apply all four policies to the same observations](/guide/execution/observability-and-analysis#traces-and-retention).
 
 | Retention                           | Keeps                                                                   |
 | ----------------------------------- | ----------------------------------------------------------------------- |

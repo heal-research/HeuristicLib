@@ -22,6 +22,38 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
         lineNumbers: true,
         tableTabIndex: false,
         config(md) {
+            // Keep each value next to its column name when a wide table stacks on a phone.
+            md.core.ruler.after("inline", "responsive-tables", (state) => {
+                const lookup = state.src.includes("<PageLookup ");
+                const anchors = new Map<string, number>();
+                const label = (index: number) =>
+                    state.tokens[index].children?.map((child) => child.content).join("") ?? "";
+                let group = "";
+                let headers: string[] = [];
+                let column = 0;
+                for (const [i, token] of state.tokens.entries()) {
+                    if (lookup && token.type === "heading_open") group = label(i + 1);
+                    if (token.type === "table_open") headers = [];
+                    if (token.type === "tr_open") column = 0;
+                    if (token.type === "th_open") {
+                        headers.push(label(i + 1));
+                        token.attrSet("scope", "col");
+                    }
+                    if (token.type !== "td_open") continue;
+                    // Search results can link directly to a row, even when several algorithms share a setting.
+                    if (lookup && column === 0) {
+                        const slug = ("entry-" + group + "-" + label(i + 1))
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]+/g, "-")
+                            .replace(/-$/, "");
+                        const count = (anchors.get(slug) ?? 0) + 1;
+                        anchors.set(slug, count);
+                        state.tokens[i - 1].attrSet("id", count === 1 ? slug : slug + "-" + count);
+                    }
+                    if (headers.length >= 3) token.attrSet("data-column", headers[column]);
+                    column++;
+                }
+            });
             md.renderer.rules.table_open = (tokens, index, options, _env, renderer) =>
                 '<div class="doc-table-scroll" tabindex="0">' + renderer.renderToken(tokens, index, options);
             md.renderer.rules.table_close = (tokens, index, options, _env, renderer) =>
@@ -43,7 +75,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                 {
                     text: "Start",
                     items: [
-                        { text: "Introduction", link: "/guide/" },
+                        { text: "How HeuristicLib works", link: "/guide/" },
                         { text: "Getting started", link: "/guide/getting-started" },
                     ],
                 },
@@ -60,7 +92,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     items: [
                         { text: "Operators", link: "/guide/fundamentals/operators" },
                         { text: "Algorithms", link: "/guide/fundamentals/algorithms" },
-                        { text: "Configurations", link: "/guide/fundamentals/configurations" },
+                        { text: "Configurations and substitution", link: "/guide/fundamentals/configurations" },
                         { text: "Operator composition", link: "/guide/fundamentals/operator-composition" },
                         { text: "Validation and invariants", link: "/guide/fundamentals/invariants-and-validation" },
                     ],
@@ -68,11 +100,11 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                 {
                     text: "Run and analyze",
                     items: [
-                        { text: "Algorithm runs", link: "/guide/execution/running-algorithms" },
+                        { text: "Run, stream or pause", link: "/guide/execution/running-algorithms" },
                         { text: "Search states", link: "/guide/execution/search-states" },
                         { text: "Randomness", link: "/guide/execution/randomness" },
-                        { text: "Analysis", link: "/guide/execution/observability-and-analysis" },
-                        { text: "Experiments", link: "/guide/execution/experiments" },
+                        { text: "Analyzers and observations", link: "/guide/execution/observability-and-analysis" },
+                        { text: "Compare runs", link: "/guide/execution/experiments" },
                     ],
                 },
                 {

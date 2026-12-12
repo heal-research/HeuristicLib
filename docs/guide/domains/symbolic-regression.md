@@ -1,7 +1,6 @@
 # Symbolic regression
 
-Symbolic regression searches for an expression that predicts a target series from
-input features. HeuristicLib composes it from parts that each own one concern:
+Search for an expression that predicts a target from input features. Start with the [runnable linear fit](/examples/symbolic-regression), inspect a [tree fitted to noisy data](#running-a-search), or jump to [prediction on new data](#predictors).
 
 | Part                             | Responsibility                                                                            |
 | -------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -315,3 +314,5 @@ Series<double> predictions = regressor.Predict(testInputs);
 the compiled form. `ToBounded(lower, upper)` constrains outputs.
 `FitLinearScaling(data)` fits and retains affine scaling for later prediction. This
 carries search-time linear scaling into the final model.
+
+Next, [load HeuristicLib from Python](/guide/interop/python) to pass in your own arrays and watch the search from a script.

@@ -1,6 +1,6 @@
 # Analysis of algorithm runs
 
-An analyzer collects typed data from a run, such as a quality curve, a count of evaluations or the offspring of an operator. HeuristicLib provides observability through sources that report events such as completed operator calls and yielded search states. Attach an analyzer to turn those observations into results you can read from the run.
+Use an analyzer to answer questions about work inside the search loop. For example, how many candidates did the evaluator process before it found the best solution?
 
 ## Choose the right tool
 
@@ -28,6 +28,18 @@ Use a real-vector genetic algorithm, its problem, and a random source from your 
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-simple-best{csharp}
 
+### Follow one evaluation
+
+`CreateRun` uses [substitution](/guide/fundamentals/configurations#rewriting-a-graph-with-substitute) to place two wrappers around the evaluator before execution. The run resolves those wrappers along with the evaluator. Step through a successful call below.
+
+<ObservationFlow>
+
+The order matters. The counter updates first, so the recorded point includes the batch that produced the improvement. A batch that makes no improvement still increases the count.
+
+</ObservationFlow>
+
+The analyzer describes the measurement. Its recorder writes to **this run’s result**. Reuse `best` in a second run and the two curves stay independent. The wrappers pass the original objective vectors back to the algorithm. You can also [combine two observation sources in one analyzer](/extend/observations-and-clocks#an-analyzer-over-several-observation-types).
+
 ### Choose what to measure
 
 - **Convergence.** Read the best objective reached at several evaluation budgets. [Quality curves](/guide/getting-started#record-a-quality-curve)
@@ -38,27 +50,61 @@ See [Read run-bound results](/guide/execution/running-algorithms#read-run-bound-
 
 ## Observation sources and clocks {#choose-a-boundary-and-a-clock}
 
-Each operator offers its successful invocations as `Invocations`, and each algorithm offers its yielded states as `Iterations`. These observation sources describe a boundary. Creating one installs nothing. An evaluator's `Invocations` observes one completed evaluator invocation, including the whole batch. An algorithm's `Iterations` observes a yielded state, after its interceptors have transformed that state, and needs no placeholder interceptor. A nested algorithm is a separate observation boundary.
+### Choose a boundary
 
-Observation sources match configurations by reference, as [Configurations](/guide/fundamentals/configurations#the-configuration-graph) describes. A configuration that never participates produces no observations. Create analyzers for the actual configured objects that will execute. An operator implementing several operations offers each operation's source through that operation's typed view.
+An observation source specifies **where** to listen. Creating the source alone installs nothing.
 
-A clock gives each recorded entry its time. A `Counter` counts what its placement observes and a `Duration` accumulates the time its placement measures. `counter.Clock` and `duration.Clock` read them as trace axes. [Count, time and observe an operator](#count-time-and-observe-an-operator) covers counters and durations. Ready-made traces name their boundary: `Analyzer.BestSoFar(algorithm.Evaluator, ...)` observes the evaluator, and `algorithm.Iterations.TracePopulationQuality(...)` observes yielded states. The example records both against one evaluation counter:
+| Question                             | Source                              | One observation                                           |
+| ------------------------------------ | ----------------------------------- | --------------------------------------------------------- |
+| What did the evaluator return?       | `algorithm.Evaluator.Invocations`   | One successful call, including the whole batch            |
+| Which population reached the caller? | `algorithm.Iterations`              | One yielded state, after interceptors have transformed it |
+| Did the cache avoid work?            | The inner evaluator's `Invocations` | A call that reached the evaluator on a cache miss         |
+
+Select the [actual configuration instance](/guide/fundamentals/configurations#the-configuration-graph) that will execute. Matching uses reference identity. A nested algorithm has its own iteration source, and an operator that implements several operations exposes a source on each operation's typed view. An unused configuration produces no observations.
+
+### Put two traces on the same axis
+
+A clock specifies **when** a value was recorded. For example, a best-so-far trace updates as batches finish, while population quality changes as the algorithm yields states. To compare them, give both traces the same `evaluations.Clock` and count candidates at the evaluator.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-boundary-and-clock{csharp}
 
-Counters and durations place nothing: the caller supplies their placement in the `substitutions` list of `CreateRun` or in `Substitute`, as the example does with `CountingCandidates(evaluations)`. A later entry in one list sits closer to its target ([Configurations](/guide/fundamentals/configurations#what-substitute-guarantees)). List a counter's or duration's placement after every analyzer that reads it so the reading includes the call. Listed before them, it reads before the call. A counter or duration placed nowhere reads zero, including when a trace reads it. Several traces may share one clock: place its counting or timing wrapper once, after all those analyzers, to update it once per call before their readings. Separate trace placements add no clock wrappers, so they do not duplicate the count.
+The order in `substitutions` matters. Later wrappers sit [closer to the target](/guide/fundamentals/configurations#what-substitute-guarantees). For a successful batch of four candidates with the count at 12 before the call:
 
-`algorithm.Iterations.Counting(counter)` counts yielded states, `algorithm.Calls.Counting(counter)` counts started calls, and `source.Invocations.Counting(counter)` or `CountingCandidates(counter)` counts successful operator calls or their candidate work. `Clock.Elapsed` reads the time a run spends advancing its algorithm, including a call in progress. Executor construction before the first advance, pauses and consumer work are excluded. Deferred child construction during an advance, such as a fresh Cycle turn, is included. Direct scope execution leaves it and `scope.Results.Elapsed` at zero. Use `algorithm.Timed(duration)` for explicit measurement there. [Sharing executors](/guide/fundamentals/configurations#sharing-executors) explains how counters and durations accumulate across a cycle's turns.
+- **Analyzer first, counter last.** The count advances to 16 before the analyzer reads it.
+- **Counter first, analyzer last.** The analyzer reads 12, then the outer counter advances to 16.
+- **No counting wrapper.** A new counter stays at zero. Reading its clock installs nothing.
 
-Equal clocks identify one column of every entry, including when a clock is supplied twice. Repeated `counter.Clock` reads give equal clocks, and `new ElapsedClock()` reads the column selected with `Clock.Elapsed`. Clocks of two distinct counters identify two columns. A class clock without an equality override, such as the epoch clock, matches by reference. Keep that instance to project its column. `TraceEntry.At(clock)` and `BestSoFarPoint.At(clock)` read the column of the equal clock the analyzer was given, and `By(clock)` on a trace result or snapshot projects it for every entry. A clock the analyzer was not given throws `InvalidOperationException`.
+Place the counting or timing wrapper once, after all analyzers that need the updated reading. Pass that list to `CreateRun` or apply it ahead of time with `Substitute`.
 
-Read a trace through `run.Result(trace)`. Its `SampleCount` and `Latest` properties do not allocate. `Latest` is null before an entry is recorded. `Snapshot()` and `By(clock)` allocate stable copies without stopping collection, so a trace can also be read during execution. Take one snapshot when you want consistent projections onto several axes. The example projects it onto a single axis, the evaluation counter. A trace created with `clocks: [evaluations.Clock, Clock.Elapsed]` would also offer `snapshot.By(Clock.Elapsed)`, a second axis over the same entries:
+### Decide what counts as work
+
+| Placement                                        | Unit                                     |
+| ------------------------------------------------ | ---------------------------------------- |
+| `algorithm.Calls.Counting(counter)`              | Started algorithm calls                  |
+| `algorithm.Iterations.Counting(counter)`         | Yielded states                           |
+| `source.Invocations.Counting(counter)`           | Successful operator calls                |
+| `source.Invocations.CountingCandidates(counter)` | Candidates processed by successful calls |
+
+On a caching evaluator, count at the outer boundary for requests or at the inner boundary for cache misses. An operation without candidate work rejects `CountingCandidates` when you create the substitution. Count its calls instead.
+
+For time, use `duration.Clock` with an explicit timing wrapper or `Clock.Elapsed` for the whole run. The latter counts time spent advancing the algorithm, including a call in progress and any deferred construction during that call. It excludes initial construction, pauses and consumer work. Direct scope execution leaves both `Clock.Elapsed` and `scope.Results.Elapsed` at zero. Use `algorithm.Timed(duration)` there. See [sharing executors](/guide/fundamentals/configurations#sharing-executors) for accumulation across cycle turns.
+
+### Read a trace while a run is active
+
+Read `run.Result(trace).SampleCount` or `Latest` without allocating. Before the first entry, `Latest` is null. Use `Snapshot()` for a stable copy while collection continues. Project that snapshot with `By(clock)` to read one axis at a time.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-snapshot{csharp}
 
-A snapshot preserves its selected axes even when empty. Selected clocks are read when an entry is recorded. Clocks on independent concurrent boundaries do not promise an atomic global timestamp.
+With `clocks: [evaluations.Clock, Clock.Elapsed]`, you can also call `snapshot.By(Clock.Elapsed)` to see the same entries against elapsed time. Each projection allocates a copy. Taking one snapshot keeps the projections consistent. Even an empty snapshot remembers its selected axes. Clocks are read at recording time, so concurrent boundaries have no guarantee of a single atomic timestamp.
 
-Candidate counts describe the selected boundary. A caching evaluator's outer boundary counts requests while its inner evaluator counts cache misses. An operation without candidate work rejects `Invocations.CountingCandidates(counter)` when the substitution is created. Use `Invocations.Counting(counter)` for its calls.
+::: details How does a clock select a column?
+`TraceEntry.At(clock)` and `BestSoFarPoint.At(clock)` select the column of an equal clock. Passing the same clock twice gives one column. Two counters give separate columns.
+
+- Repeated reads of `counter.Clock` are equal. A new `ElapsedClock()` also matches `Clock.Elapsed`.
+- Keep the original instance of a class clock without an equality override, such as an epoch clock. It matches by reference.
+- An unselected clock throws `InvalidOperationException`.
+
+:::
 
 ## Traces and retention
 
@@ -66,9 +112,21 @@ Candidate counts describe the selected boundary. A caching evaluator's outer bou
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-retention{csharp}
 
-`TraceRetention.EveryObservation()` keeps each observation, so a best-so-far analyzer records one point for every non-empty evaluation batch and not only its improvements. A batch that evaluates nothing records no point. `TraceRetention.EveryNth(10)` records observations 10, 20, 30, and so on, with no extra initial or final entry. `OnChange()` records the first value and subsequent changes by equality. `LatestOnly()` replaces the preceding entry. Retention policies are immutable, and each result creates its own retention progress even when several traces or runs use one policy.
+Suppose a trace records the number of distinct candidates in each population. Switch retention policies to see which entries remain after seven observations.
 
-Retention runs after a trace's function reads an observation. It controls stored entries and never skips expensive computations, so best-so-far still sees an improvement between retained observations. `EveryNth` and `OnChange` leave stored entries alone. `LatestOnly` is the one policy that discards what the trace already held.
+<script setup>
+import TraceRetention from "../../.vitepress/theme/figures/TraceRetention.vue";
+</script>
+
+<TraceRetention>
+
+All seven observations reach the trace. `OnChange` keeps the first value and each change by equality, including increases. `EveryNth(2)` keeps only observations 2, 4 and 6. `LatestOnly` replaces its previous entry each time.
+
+</TraceRetention>
+
+Retention controls **storage**. The trace function still computes each value, so best-so-far can detect an improvement between stored entries. With `TraceRetention.EveryObservation()`, best-so-far records one point per non-empty batch, even if the best value stays the same.
+
+`EveryNth(10)` starts at observation 10 and adds no special first or last point. Only `LatestOnly` discards previously saved entries. Retention policies are immutable. Each result tracks its own progress, so you can reuse a policy across traces and runs.
 
 ### Custom traces
 

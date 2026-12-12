@@ -1,6 +1,6 @@
 # Compare algorithms
 
-Which algorithm suits a problem is an empirical question. This example compares a genetic algorithm with a hill climber on two ten-dimensional functions: Sphere, which has a single minimum, and Rastrigin, which has a local minimum at every integer coordinate. Both algorithms get the same evaluation budget and the same twenty seeds.
+How much quality do you gain by maintaining a population? Compare a genetic algorithm with a hill climber across twenty seeds. Both get a budget of 20,000 evaluations on each of two ten-dimensional functions. Sphere has one minimum. Rastrigin has many local minima near integer coordinates.
 
 ## Create the project
 
@@ -10,13 +10,15 @@ cd CompareAlgorithms
 dotnet add package HEAL.HeuristicLib --prerelease
 ```
 
-Replace `Program.cs` with these imports:
+Replace `Program.cs` with the complete file or copy both blocks in order.
+
+<ExampleFile name="Program.cs">
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/CompareAlgorithmsDocumentationSpecs.cs#compare-algorithms-imports{csharp}
 
-followed by this program:
-
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/CompareAlgorithmsDocumentationSpecs.cs#compare-algorithms-program{csharp}
+
+</ExampleFile>
 
 Run it with `dotnet run`. It prints the best, median and worst result of the twenty runs and the average number of evaluated candidates:
 
@@ -28,17 +30,27 @@ Rastrigin, GA              0.00439       2.99       4.98        20000
 Rastrigin, hill climber       42.1        103        167          751
 ```
 
+<script setup>
+import TrialComparison from "../.vitepress/theme/figures/TrialComparison.vue";
+</script>
+
+<TrialComparison>
+
+Switch between objective values and evaluations. The hill climber leaves much of its budget unused, especially on Rastrigin. The genetic algorithm (GA) uses its full allowance on both functions.
+
+</TrialComparison>
+
 ## Give every algorithm the same budget
 
-A generation of a genetic algorithm and a step of a hill climber do different amounts of work, so the example limits evaluations, not iterations. `LimitedToCandidates(evaluator, budget)` stops an algorithm once its evaluator has processed `budget` candidates. The genetic algorithm sets `maximumGenerations: null`, so the budget alone stops it. The hill climber has no stopping setting of its own. The budget is the only limit placed on it.
+A generation of a genetic algorithm and a step of a hill climber do different amounts of work, so the example limits evaluations, not iterations. `LimitedToCandidates(evaluator, budget)` stops an algorithm once its evaluator has processed `budget` candidates. The genetic algorithm sets `maximumGenerations: null`, so the budget alone stops it. The hill climber can stop earlier if none of its neighbors improves the current solution.
 
-The budget is checked after each state, so a run can finish the batch that crosses it. `Last(point => point.Evaluations <= budget)` therefore reads every run at exactly the same budget. `Analyzer.BestSoFar<RealVector>()` records the best objective over all evaluated candidates of a run, so the comparison does not depend on what each algorithm keeps in its final state.
+The budget is checked after each state, so a run can finish the batch that crosses it. `Last(point => point.Evaluations <= budget)` therefore selects the last recorded improvement at or below the common limit, even when a run ends early. `Analyzer.BestSoFar<RealVector>()` records the best objective over all evaluated candidates of a run, so the comparison does not depend on what each algorithm keeps in its final state.
 
 `Repeat(20)` with seed `999` runs each configuration twenty times on the same random streams. The evaluations column shows how much of the budget each configuration actually used.
 
 ## Read the result
 
-On Sphere both algorithms find the minimum region. The hill climber samples one batch of neighbors per step and moves to the best one if it improves. With a fixed mutation strength of `0.1`, improving neighbors become rare close to the minimum: after about 4,420 evaluations on average a whole batch fails to improve and the run ends, about three orders of magnitude short of the genetic algorithm.
+On Sphere both algorithms find the minimum region. The hill climber samples [one batch of 100 neighbors](/guide/fundamentals/algorithms#how-a-hill-climber-chooses-a-neighbor) per step and moves to the best one if it improves. With a fixed mutation strength of `0.1`, improving neighbors become rare close to the minimum: after about 4,420 evaluations on average a whole batch fails to improve and the run ends. Its median objective is about three orders of magnitude larger than the genetic algorithm’s.
 
 On Rastrigin the difference is the point of the example. The hill climber stops after about 750 evaluations in the first local minimum it reaches, with a median of `103`, and leaves the rest of its budget unused. The genetic algorithm keeps a population that can cross between minima. Its median run ends at `2.99`, a local minimum with three coordinates one unit away from the optimum, and its best run ends at `0.00439`, close to the optimum itself.
 

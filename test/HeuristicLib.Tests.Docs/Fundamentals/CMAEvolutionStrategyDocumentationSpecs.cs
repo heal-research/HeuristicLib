@@ -5,6 +5,7 @@ using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Random;
 #endregion cma-es-imports
+using System.Text.Json.Nodes;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Fundamentals;
 
@@ -37,6 +38,25 @@ public class CMAEvolutionStrategyDocumentationSpecs
         solution.ShouldBe([1.0, 2.0], 1e-6);
         reason.ShouldBe(CMAStopReason.Converged);
         state.Distribution.Generation.ShouldBeLessThan(300);
+
+        var samples = new JsonArray();
+        await foreach (var sample in algorithm.RunStreaming(problem, RandomNumberGenerator.Create(seed: 42),
+            cancellationToken: TestContext.Current.CancellationToken))
+        {
+            if (sample.Distribution.Generation is 1 or 10 or 25 or 50 or 80)
+            {
+                var population = sample.Population.EvaluatedCandidates;
+                population.Count.ShouldBe(6);
+                samples.Add(new JsonObject
+                {
+                    ["generation"] = sample.Distribution.Generation,
+                    ["x"] = FigureData.Numbers(population.Select(item => item.Candidate[0])),
+                    ["y"] = FigureData.Numbers(population.Select(item => item.Candidate[1]))
+                });
+            }
+        }
+        samples.Count.ShouldBe(5);
+        FigureData.Write("cma-es", new JsonObject { ["samples"] = samples });
 
         #region cma-es-start
         var fromKnownVector = algorithm with

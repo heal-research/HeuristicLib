@@ -2,6 +2,12 @@
 
 HeuristicLib can run inside Python through [pythonnet](https://pythonnet.github.io/). The bridge is under development. There is no HeuristicLib package on PyPI yet, so you must build the .NET assemblies from this repository before importing them.
 
+<ConceptFlow :steps="[['Publish', 'Build the .NET assemblies'], ['Load', 'Start CoreCLR through pythonnet'], ['Call', 'Pass arrays to HeuristicLib']]">
+
+Publishing puts the assemblies on disk. Loading connects one Python process to them. Repeat the load step in each new process.
+
+</ConceptFlow>
+
 ## Requirements
 
 - .NET 10 SDK or later
@@ -54,6 +60,16 @@ print(symbols)
 ```
 
 Call `load("coreclr")` before importing `clr`. Add the publish directory to `sys.path` before calling `clr.AddReference`.
+
+### If loading fails
+
+| Where it fails               | What to check                                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| `from pythonnet import load` | Use the environment where you installed pythonnet.                                             |
+| `load("coreclr")`            | Check that the .NET runtime is available and that you load it before importing `clr`.          |
+| `clr.AddReference(...)`      | Inspect `publish_dir`. Run from the repository root and check that the published DLL is there. |
+
+Once the symbol list prints, continue in the same process or prepend the setup above to your script.
 
 ## Pass Python data to .NET
 

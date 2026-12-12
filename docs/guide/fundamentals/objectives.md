@@ -1,6 +1,12 @@
 # Objectives and evaluated candidates
 
-Evaluation turns a candidate into an objective vector. HeuristicLib stores the candidate and vector together as an evaluated candidate. Selection, analysis and reporting can then reuse the evaluation.
+A score only tells you who wins when you know what the score means. A shorter tour is better, while a production plan should earn more profit. The objective supplies that direction.
+
+<ConceptFlow :steps="[['Candidate', 'A proposed tour'], ['Evaluation', 'Sum its distances'], ['Objective vector', 'One value, the tour length']]">
+
+An evaluated candidate pairs the original tour with its vector. Ranking can reuse that pair without measuring the route again.
+
+</ConceptFlow>
 
 ## Single objective
 
@@ -27,9 +33,18 @@ A multiobjective vector might contain cost, duration and emissions. One candidat
 
 A candidate **dominates** another when it is no worse on every objective and better on at least one. Candidates that are not dominated form a Pareto front. Algorithms such as NSGA-II approximate that front and preserve a diverse set of tradeoffs.
 
-Do not invent a total ordering unless your domain supplies a real preference, such as a weighted utility function. A display order is not automatically an optimization objective.
+<DominanceRegions>
 
-`MultiObjective.Create` builds directions for several objectives. Multiobjective directions define no total order: `TotalOrderComparer` is null, `HasTotalOrder` is false and `GetRequiredTotalOrder()` throws, so they cannot pick a single best candidate. Choose what the result should be instead: use `ParetoFront.ExtractFrom` to reduce a population to its nondominated members, or supply an explicit comparer, such as `LexicographicComparer`, when a report needs one ranking. [Multiobjective optimization](/examples/multi-objective) works through a complete NSGA-II run and shows how to read and use the resulting front.
+For a container, prefer less material and more volume. A design above and to the left of A improves both. A larger container that also costs more leaves a choice for the designer.
+
+</DominanceRegions>
+
+Use `MultiObjective.Create` to specify the directions. Its directions have no total order. `HasTotalOrder` is false, `TotalOrderComparer` is null and `GetRequiredTotalOrder()` throws.
+
+- To keep the tradeoffs, use `ParetoFront.ExtractFrom` to select the nondominated members.
+- To order a report, supply an explicit comparer such as `LexicographicComparer`. Keep that display choice separate from the optimization objective.
+
+[Choose a design from an NSGA-II run](/examples/multi-objective#choose-a-design) shows how a volume requirement narrows the front.
 
 ### Without a total order
 

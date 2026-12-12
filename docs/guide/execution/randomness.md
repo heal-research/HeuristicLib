@@ -1,15 +1,17 @@
 # Reproducible randomness
 
-Every HeuristicLib run receives an `IRandomNumberGenerator`. Create it from a recorded seed:
+Record a seed so you can replay a run. Create a fresh generator with that seed each time. Reusing the same generator object continues from its current position.
 
 ```csharp
 var random = RandomNumberGenerator.Create(seed: 123);
 var finalState = await algorithm.RunToCompletionAsync(problem, random);
 ```
 
-Keep the seed with the algorithm configuration, package version and problem data. The same inputs reproduce the same random sequence. Any seeds will do for repeated runs: neighboring seeds such as 1 and 2 give unrelated streams. The System profile is an exception, see [Choose an engine](#choose-an-engine).
+Keep the seed with the algorithm configuration, engine, package version and problem data. The same inputs reproduce the same random sequence. Any seeds will do for repeated runs: neighboring seeds such as 1 and 2 give unrelated streams. The System profile is an exception, see [Choose an engine](#choose-an-engine).
 
 Floating-point results can still differ in their last digits between processors, because the library computes with the widest vector instructions a processor offers. A search whose decisions hinge on such digits, such as symbolic regression with fitted constants, can then take another path on another machine. On one machine, the same inputs reproduce the same run.
+
+For repeated trials, use [experiments](/guide/execution/experiments#repeat-a-configuration). For independent work within a trial, [fork the stream](#fork-independent-streams) by the identity of the work.
 
 ## Draw values
 

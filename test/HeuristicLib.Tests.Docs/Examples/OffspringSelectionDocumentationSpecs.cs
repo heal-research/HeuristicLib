@@ -9,6 +9,7 @@ using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Problems.TravelingSalesman;
 using HEAL.HeuristicLib.Random;
 #endregion osga-imports
+using System.Text.Json.Nodes;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Examples;
 
@@ -17,20 +18,35 @@ public sealed class OffspringSelectionDocumentationSpecs
     [Fact]
     public async Task OrdinarySetupAndProgress()
     {
-        var cancellationToken = TestContext.Current.CancellationToken;
+#pragma warning disable xUnit1051 // The displayed program has no cancellation token.
         #region osga-ordinary
         var problem = new TravelingSalesmanProblem();
         var algorithm = OffspringSelectionGeneticAlgorithm.For(problem,
             populationSize: 30, maximumGenerations: 20,
             maximumSelectionPressure: 10, offspringBatchSize: 10);
 
-        var pressure = algorithm.Iterations.Trace(observation => observation.State.SelectionPressure);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [pressure], cancellationToken: cancellationToken);
+        var attempts = algorithm.Iterations.Trace(observation => observation.State.AttemptedOffspring);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [attempts]);
         var final = await run.CompleteAsync();
+        var values = run.Result(attempts).Snapshot().Values;
+        for (var generation = 1; generation < values.Length; generation++)
+        {
+            var pressure = values[generation] / (double)algorithm.PopulationSize;
+            Console.WriteLine($"Generation {generation}: {values[generation]} attempts, pressure {pressure:F2}");
+        }
         #endregion osga-ordinary
+#pragma warning restore xUnit1051
 
         final.Population.EvaluatedCandidates.Count.ShouldBe(30);
-        run.Result(pressure).SampleCount.ShouldBeGreaterThanOrEqualTo(2);
+        values.Length.ShouldBe(final.Generation + 1);
+        values.Skip(1).ShouldBe([149L, 212L, 309L]);
+        final.SelectionPressureLimitReached.ShouldBeTrue();
+        FigureData.Write("offspring-selection", new JsonObject
+        {
+            ["size"] = algorithm.PopulationSize,
+            ["limit"] = algorithm.MaximumSelectionPressure,
+            ["attempts"] = FigureData.Numbers(values.Skip(1).Select(value => (double)value))
+        });
     }
 
     [Fact]

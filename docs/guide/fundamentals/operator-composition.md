@@ -1,10 +1,16 @@
 # Operator composition
 
-Operator composition builds a new operator configuration from one or more existing operator configurations. The resulting configuration remains reusable and resolves its child executors as part of the execution graph.
+Combine existing operators when you want to change how a search step works. For example, you can choose a different mutator for each child, apply one with a fixed probability or run two in sequence.
 
-Composition policies describe how child operations are coordinated. `WrappingOperator` and `MultiOperator` are authoring infrastructure for implementing those policies and do not prescribe behavior by themselves. [Write a composition](/extend/writing-compositions) covers them.
+<CompositionTrees>
 
-The built in composition overview is:
+Four compositions as trees. The composed configuration sits on top and holds its children as parameters.
+
+</CompositionTrees>
+
+## Choose a composition
+
+Each composition is a reusable configuration. At execution time, its executor coordinates the child executors. If you need a policy of your own, [write a composition](/extend/writing-compositions) with `WrappingOperator` or `MultiOperator`.
 
 | Composition                          | Coordination semantics                                                                                        | Helpers and examples                                                                                        | Applicability                                                |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -21,12 +27,6 @@ The built in composition overview is:
 | Specialized coordination             | Applies a policy whose meaning depends on one operator contract                                               | Caching, repetition and evaluation limits, elite inclusion, mate restrictions and gender specific selection | Evaluators and selectors                                     |
 | Operator work budgets                | Stops an algorithm when the counted or timed work of selected operators reaches a limit                       | `LimitedToInvocations`, `LimitedToCandidates`, `LimitedToCount`, `LimitedToDuration`                        | Algorithms                                                   |
 | Inspection                           | Wraps a selected execution boundary to observe, count or measure calls                                        | `Observing`, source counters and source durations                                                           | Role-specific observations. Counting and timing across roles |
-
-<CompositionTrees>
-
-Four compositions as trees. The composed configuration sits on top and holds its children as parameters.
-
-</CompositionTrees>
 
 A missing helper usually means that the role does not provide the inputs needed by that policy or that the intermediate result has no single clear meaning. It does not prohibit authors from implementing a domain specific composition with explicit semantics.
 
@@ -46,21 +46,30 @@ Individual composition policies may require a stronger contract. A composition m
 
 ## Weighted alternatives
 
-`ChoosePerItem<TOperation, TCandidate>` selects a child independently for each item of a call: each requested candidate of a creation, each parent group of a crossover and each candidate of a mutation, evaluation or refinement. Items assigned to the same child are passed to that child as one call. Results are then restored to the original item order. Building its executor rejects an empty child collection, or configured weights whose count differs from the child count.
-
-This order restoration requires every selected child to return exactly one result for each assigned item, so a child creator returns the assigned count and every other child preserves its assigned batch size. Selection, replacement, termination and interception calls have no independent items. Their operations are not marked with `IItemOperation<TSelf>`, so `ChoosePerItem` does not compile for them.
-
-Weights are retained exactly as configured. Omitting weights selects uniformly across all children. Positive finite weights participate proportionally. Zero, negative finite weights, negative infinity and `NaN` mean never. Positive infinity overrides finite weights, with multiple positive-infinity children selected uniformly. If no child is selectable, selection falls back to uniform across all children. Configured weights are compiled once for repeated sampling rather than normalized or recalculated for every choice.
-
-`ChoosePerInvocation<Selection, TCandidate>` and `ChoosePerInvocation<Replacement, TCandidate>` make one weighted choice for each complete selection or replacement call. The selected child receives the complete population inputs and requested count. This preserves the meaning of a selector or replacer policy as a decision over a complete population instead of mixing fragments from several policies.
-
-`ChoosePerInvocation` makes the same per-invocation choice for any operator using `IOperator<TOperation, TCandidate>`, including mutation, evaluation and operations defined outside the library. Each call samples one child with the call's random number generator and runs on that child with the same generator, unchanged inputs and the run's search space and problem. Use it when a batch should stay with one policy, such as evaluating a complete batch with either an exact or a surrogate evaluator, and use `ChoosePerItem` when each item should choose independently. Its weights follow the rules above, and building its executor rejects an empty child collection, or configured weights whose count differs from the child count.
+Should every item choose independently, or should the whole batch follow one policy?
 
 <ChoiceGranularity>
 
 One mutation call of six candidates with two children, A and B. `ChoosePerItem` draws for each candidate and calls each chosen child once. `ChoosePerInvocation` draws once for the call.
 
 </ChoiceGranularity>
+
+**Choose per item.** `ChoosePerItem<TOperation, TCandidate>` groups items by chosen child, calls each selected child once and restores the original order. Each child must return one result per item. An item is one requested candidate for creation, one parent group for crossover, or one input candidate for mutation, evaluation and refinement. Selection, replacement, termination and interception lack an independent item contract, so they cannot use `ChoosePerItem`.
+
+**Choose per invocation.** `ChoosePerInvocation` samples once and passes the entire input and the same random generator to the chosen child. This works for every operation, including custom ones. A selector sees the whole population and requested count. A batch of evaluations can use either an exact or a surrogate evaluator.
+
+### Set the weights
+
+Both forms reject an empty child collection. Supply one weight per child or omit the weights for uniform choice. The configuration preserves the original weights and the executor prepares them once for sampling.
+
+::: details How unusual weights affect selection
+
+- Positive finite weights participate proportionally.
+- Any positive infinity restricts the choice to the positive-infinity entries, uniformly.
+- Zero, negative values, negative infinity and `NaN` exclude a child when another child is selectable.
+- If no weight is selectable, the choice is uniform across all children.
+
+:::
 
 ```csharp
 var creator = ChoosePerItem.Create(
@@ -82,13 +91,15 @@ var evaluator = ChoosePerInvocation.Create(
 
 ### Conditional application
 
-`mutator.AppliedAtRate(mutationRate)` is a weighted choice between the mutator and `NoChangeMutator`. The decision is made independently for each candidate.
+`AppliedAtRate` chooses between an operator and a fallback. Use it to spend an expensive refinement on a fraction of the population.
 
-`crossover.AppliedAtRate(crossoverRate)` is a weighted choice between the crossover and `SelectFirstParentCrossover`. The decision is made independently for each parent group. Skipping crossover therefore returns the first parent candidate.
+| Operator                                 | One decision per | When skipped                                          |
+| ---------------------------------------- | ---------------- | ----------------------------------------------------- |
+| `mutator.AppliedAtRate(mutationRate)`    | Candidate        | `NoChangeMutator` keeps the candidate                 |
+| `crossover.AppliedAtRate(crossoverRate)` | Parent group     | `SelectFirstParentCrossover` returns the first parent |
+| `refiner.AppliedAtRate(refinementRate)`  | Candidate        | `NoChangeRefiner` keeps the candidate                 |
 
-`refiner.AppliedAtRate(refinementRate)` is a weighted choice between the refiner and `NoChangeRefiner`. The decision is made independently for each candidate, which is the usual way to apply an expensive refinement to part of a population.
-
-Rate controlled composition is intended for operations that should be applied conditionally. It is distinct from transformed composition, which always invokes its transformation step.
+A [transformed creator or crossover](#transformed-creators-and-crossovers) always applies its transformation.
 
 ## Sequential composition
 

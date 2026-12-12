@@ -6,7 +6,7 @@ Use these APIs to build, edit and format expression candidates. Read [Symbolic r
 
 ## Create an expression
 
-`ExpressionTree` is the aggregate root of an immutable symbolic-expression genotype. It owns the root node and is the public entry point for edits.
+`ExpressionTree` owns the root node. An edit returns a new tree, so you can keep both the parent and the offspring.
 
 The quickest way to obtain one by hand is the infix parser. During a search, a creator such as `RampedHalfAndHalfTreeCreator` produces them instead.
 
@@ -21,6 +21,16 @@ length 6   depth 4
 ```
 
 Length counts nodes and depth counts levels, and both are what an `ExpressionTreeSearchSpace` bounds during a search.
+
+<script setup>
+import ExpressionEdit from "../../.vitepress/theme/figures/ExpressionEdit.vue";
+</script>
+
+<ExpressionEdit>
+
+The tree has six nodes on four levels. Replace the left child and only that occurrence and its parent change. The multiplication branch is shared with the original tree.
+
+</ExpressionEdit>
 
 ## Structure and identity
 
@@ -136,3 +146,5 @@ latex   (\mathrm{x0} + (2 \cdot \sin\left(\mathrm{x1}\right)))
 Each formatter targets its own language rather than translating the infix text, so `sin` becomes `Math.Sin` for C# and `math.sin` for Python. The output is fully parenthesized instead of relying on precedence rules, which keeps it correct when pasted into another language.
 
 C#, Python, and LaTeX output describes the final mathematical expression and does not preserve whether a numeric value was evolvable. Those formats are exports, not inputs to `InfixExpressionParser`. Implement `IExpressionFormatter` or derive from `ExpressionFormatter` for another target syntax.
+
+Next, [train a symbolic regression model](/guide/domains/symbolic-regression) using a search space that bounds the trees you just explored.

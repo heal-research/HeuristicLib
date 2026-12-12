@@ -1,6 +1,6 @@
 # Candidate model
 
-Look up which kinds of data a candidate holds, how operators work on a candidate made of parts, and where values belong that the problem does not evaluate. The guide shows [composite search spaces](/guide/fundamentals/search-spaces#composite-search-spaces) and [self-adaptation](/guide/fundamentals/algorithms#self-adaptation) at work.
+Decide whether a value belongs to the candidate, its search strategy or the surrounding state. A tour affects the score, a step size affects the next move and an age can determine replacement.
 
 The types for composite candidates, decoders and self-adaptation are in the Experimental package, whose API may change between prereleases.
 
@@ -14,7 +14,7 @@ Two questions tell the data of a run apart. Do operators change the value? Does 
 | Strategy parameters | The mutation step sizes of an evolution strategy | Yes                  | No                       | The algorithm's candidate, beside the problem's               |
 | Bookkeeping         | The age of a population member                   | No                   | No                       | The algorithm's search state, or its candidate when inherited |
 
-The sections below explain each kind and how operators reach it.
+For examples, see [composite search spaces](/guide/fundamentals/search-spaces#composite-search-spaces), [self-adaptation](/guide/fundamentals/algorithms#self-adaptation) and [age layers](/guide/fundamentals/algorithms#age-layers).
 
 ## Problems, search spaces and operators
 

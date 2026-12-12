@@ -1,22 +1,11 @@
 # HeuristicLib
 
-Heuristic and evolutionary optimization for modern .NET.
+Build heuristic and evolutionary searches in C# on .NET 10. Use a built-in algorithm, change individual operators and measure the result across repeatable trials.
 
-HeuristicLib is a .NET library for building, running and studying heuristic optimization algorithms. Configure a genetic algorithm, hill climber, evolution strategy or NSGA-II in plain C#. Combine typed operators with your problem, stream every search state and repeat runs with deterministic random seeds.
-
-The library is developed by the [Heuristic and Evolutionary Algorithms Laboratory](https://heal.heuristiclab.com/), the research group behind [HeuristicLab](https://github.com/heal-research/HeuristicLab) and [Operon](https://github.com/heal-research/operon).
+[First optimizer](https://heuristiclib.github.io/guide/getting-started.html) · [Visual guide](https://heuristiclib.github.io/guide/) · [Complete examples](https://heuristiclib.github.io/examples/)
 
 > [!WARNING]
 > HeuristicLib is in alpha. Public APIs can change while the design settles. Pin the package version when repeatable builds matter.
-
-## Features
-
-- Configure algorithms with C# object initializers and records.
-- Keep candidate types connected through the whole algorithm. Run validation checks search space, problem and operator compatibility.
-- Stream search states or attach analyzers for quality, diversity, genealogy and evaluation counts.
-- Reproduce a run from its root seed. Forked random streams keep parallel work independent of scheduling.
-- Repeat configurations, build typed parameter grids and process independent trials concurrently.
-- Use built in real, integer, Boolean, permutation and symbolic expression representations.
 
 ## Install
 
@@ -32,10 +21,11 @@ This program minimizes the Rastrigin benchmark function with a genetic algorithm
 
 ```csharp
 using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.Random;
 
 var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
 
@@ -49,15 +39,22 @@ var algorithm = GeneticAlgorithm.Create(
 
 var finalState = await algorithm.RunToCompletionAsync(
     problem,
-    RandomNumberGenerator.Create(seed: 123));
+    RandomNumberGenerator.Create(seed: 1));
 
 var best = finalState.Population.EvaluatedCandidates
-    .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.TotalOrderComparer)!;
+    .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
 
 Console.WriteLine($"Best objective: {best.ObjectiveVector[0]:F8}");
+Console.WriteLine($"Candidate: {string.Join(", ", best.Candidate.Select(x => x.ToString("F6")))}");
 ```
 
-[Build your first optimizer](https://heuristiclib.github.io/guide/getting-started.html) explains each part of this program.
+With seed `1`, the best objective is `0.00000013`. The known minimum is zero. [Stream the generations and record improvements](https://heuristiclib.github.io/guide/getting-started.html#watch-the-search-progress) to see how the search got there.
+
+## Explore a run
+
+- [Configure an algorithm](https://heuristiclib.github.io/guide/fundamentals/algorithms.html) with operators for real, integer, Boolean or permutation vectors, or symbolic expression trees.
+- [Inspect an evaluation](https://heuristiclib.github.io/guide/execution/observability-and-analysis.html#follow-one-evaluation) to see how an analyzer records the best objective so far.
+- [Compare configurations](https://heuristiclib.github.io/guide/execution/experiments.html) with parameter grids and independent trials.
 
 ## Related packages
 
@@ -69,6 +66,11 @@ Console.WriteLine($"Best objective: {best.ObjectiveVector[0]:F8}");
 - [Build your first optimizer](https://heuristiclib.github.io/guide/getting-started.html)
 - [Understand the core concepts](https://heuristiclib.github.io/guide/)
 - [Choose an algorithm](https://heuristiclib.github.io/guide/fundamentals/algorithms.html)
+- [Explore CMA-ES for coupled variables](https://heuristiclib.github.io/guide/fundamentals/algorithms.html#cma-es)
+- [Refresh scores when the problem changes](https://heuristiclib.github.io/guide/fundamentals/algorithms.html#reevaluation)
+- [Stop, pause or cancel a search](https://heuristiclib.github.io/guide/execution/running-algorithms.html#stop-pause-or-cancel-a-run)
 - [Run repeatable experiments](https://heuristiclib.github.io/guide/execution/experiments.html)
 - [Browse examples](https://heuristiclib.github.io/examples/)
 - [Source code and issues](https://github.com/heal-research/HeuristicLib)
+
+Developed by the [Heuristic and Evolutionary Algorithms Laboratory](https://heal.heuristiclab.com/).

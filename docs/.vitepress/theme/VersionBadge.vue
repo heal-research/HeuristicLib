@@ -22,4 +22,11 @@ const { theme } = useData();
     white-space: nowrap;
     color: var(--vp-c-text-2);
 }
+@media (max-width: 369px) {
+    .version-badge {
+        margin-left: 0;
+        padding-inline: 4px;
+        font-size: 11px;
+    }
+}
 </style>

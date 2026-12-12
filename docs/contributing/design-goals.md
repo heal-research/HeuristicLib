@@ -1,6 +1,6 @@
 # Design goals and principles
 
-This page records the durable product and architectural principles for HeuristicLib. It describes why the library is designed as it is and should outlive the current implementation.
+Use these principles to weigh design tradeoffs. Check the [requirements](/contributing/requirements) for what the library must support and the [architecture overview](/contributing/architecture/) for how the current implementation meets those goals.
 
 HeuristicLib is in early alpha. Public APIs may change when a materially stronger design is identified and backward compatibility is not yet a design goal.
 

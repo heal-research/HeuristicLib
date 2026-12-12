@@ -1,6 +1,6 @@
 # Data and machine learning
 
-Use these APIs when an optimization problem works with tabular observations, regression targets or prediction metrics. They are small domain building blocks, not a general replacement for a dataframe library.
+Fit a predictor on training rows, then measure its predictions on held-out rows. Keep the target column separate from the inputs so the predictor sees only the features it will have when you use it.
 
 The types on this page live in `HEAL.HeuristicLib.Data` for tabular values, `HEAL.HeuristicLib.MachineLearning` for predictors, metrics and scaling, and `HEAL.HeuristicLib.Numerics` for descriptive and running statistics.
 
@@ -22,11 +22,26 @@ var data = new RegressionData(
     new Series<double>("target", [5.0, 11.0]));
 ```
 
-A series and a data frame are immutable. A `DataFrame` keeps its series in insertion order, requires equally many rows in every series and addresses a series by its name. The series may differ in element type, so read one with `Get<T>(name)`. Supervised data pairs inputs with a named target and requires both to have equally many rows. It says nothing about how you use them: `RegressionData` does not mark rows as training, validation or test data, so you decide that when you split a frame and choose what to fit and what to score.
+Here the first input row `[1, 2]` goes with target `5`. The second row `[3, 4]` goes with `11`. Keep this alignment when splitting data.
+
+A `DataFrame` keeps immutable series in insertion order. Each column has a name and the same row count. Columns may have different element types, so read one with `Get<T>(name)`. The target must have the same number of rows. You decide which rows to reserve for validation or testing.
 
 ## Estimators and predictors
 
-An estimator fits a predictor from training data: `estimator.Fit(trainingData, random)` returns the predictor. The estimator is the recipe and the predictor is the fitted result, so an unfitted estimator configuration is not a predictor and offers no `Predict`. A stochastic estimator receives its randomness explicitly, as an `IRandomNumberGenerator` ([Randomness](/guide/execution/randomness)). A predictor turns an input frame into predictions in one of two ways: `Predict(inputs)` returns a series named by the predictor's `PredictionName`, and `Predict(inputs, destination)` writes the predictions into a span you supply, which the built-in regressors require to hold exactly one value per input row. An `IRegressor` is a predictor of `double`, such as the `SymbolicRegressor` that `ToRegressor` creates from an expression.
+<ConceptFlow :steps="[['Fit', 'Training inputs and targets'], ['Predict', 'Held-out inputs only'], ['Score', 'Predictions and held-out targets']]">
+
+Fit once, then apply the same predictor to new rows. The metric compares each prediction with the target from that row.
+
+</ConceptFlow>
+
+`estimator.Fit(trainingData, random)` returns a predictor. A stochastic estimator uses the supplied [random generator](/guide/execution/randomness). Call `Predict` on the fitted predictor.
+
+| Method                         | Where predictions go                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------- |
+| `Predict(inputs)`              | A new series named by `PredictionName`                                          |
+| `Predict(inputs, destination)` | A span you provide, with exactly one slot per input row for built-in regressors |
+
+An `IRegressor` predicts `double` values. For example, `ToRegressor` turns an expression into a `SymbolicRegressor`.
 
 ## Metrics
 
@@ -122,6 +137,16 @@ Least-squares linear scaling fits an affine transformation of raw predictions:
 ```text
 scaled = slope * prediction + intercept
 ```
+
+<script setup>
+import LinearScaling from "../../.vitepress/theme/figures/LinearScaling.vue";
+</script>
+
+<LinearScaling>
+
+The five dots are the targets from the [Python example](/examples/python-symbolic-regression#check-the-predictions). The line is a possible expression. Halving its predictions and adding 1.5 fits every point while leaving the tree unchanged.
+
+</LinearScaling>
 
 Use the span API when predictions are already available:
 

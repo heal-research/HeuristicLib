@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useId } from "vue";
+import { nextTick, ref, useId } from "vue";
 
 // A figure card: the body slot holds the picture, the caption slot its explanation. A figure with table data
 // offers it as a table, so every chart can be read without seeing it.
@@ -9,17 +9,45 @@ const props = defineProps<{
 }>();
 
 const open = ref(false);
+const enlarged = ref(false);
+const viewport = useId();
 const tableId = useId();
+const panel = ref<HTMLElement>();
+
+async function toggleSize() {
+    enlarged.value = !enlarged.value;
+    if (enlarged.value) {
+        await nextTick();
+        panel.value?.focus({ preventScroll: true });
+        panel.value?.scrollIntoView({ block: "nearest" });
+    }
+}
 </script>
 
 <template>
     <figure class="hl-fig">
-        <div class="hl-fig__body">
-            <slot />
+        <div
+            ref="panel"
+            :id="viewport"
+            class="hl-fig__viewport"
+            :class="{ enlarged }"
+            :tabindex="enlarged ? 0 : undefined"
+        >
+            <div class="hl-fig__body">
+                <slot />
+            </div>
         </div>
         <figcaption>
-            <span class="hl-fig__num">Figure</span>
             <span class="hl-fig__cap"><slot name="caption" /></span>
+            <button
+                type="button"
+                class="hl-fig__data"
+                :aria-controls="viewport"
+                :aria-pressed="enlarged"
+                @click="toggleSize"
+            >
+                {{ enlarged ? "Fit to width" : "Enlarge" }}
+            </button>
             <button
                 v-if="props.tableRows"
                 class="hl-fig__data"

@@ -1,6 +1,6 @@
 # Layering
 
-HeuristicLib organizes dependencies by responsibility. A higher layer may use a lower layer. Lower-layer implementations must not take on higher-layer responsibilities. Types in the same layer may collaborate. Folders and assemblies help readers find code, but neither defines a type's layer. The architecture test checks these rules against source references.
+To place a type, identify its responsibility and the dependencies it needs. A higher layer may use a lower layer. Types in the same layer may collaborate. The architecture test checks source references.
 
 ## Layers and ownership
 
@@ -28,6 +28,8 @@ Construction hooks bridge authoring contracts to resolution. A configuration's c
 Generic operator contracts, operations, the operator wrapper base and the routed-executor base `RoutingExecutor<TExecutor>`, beside `WeightedRouter<TChoice>`, live in `Operators`. `OperationInfo`, the invocation wrapper contracts and the wrapping-executor base `WrappingExecutor<TExecutor, TWrapper>` live in `Execution` as composition machinery. Executors own private mutable fields. The run result table binds result-producing configurations by reference. Inspection owns concrete metrics and observations. Neither resolution nor hosting depends on Analysis.
 
 Experimental can contain content, hosting or analysis at the corresponding layers and depend on the main library. The main library must not depend on Experimental. PythonInterop is an integration client above both libraries.
+
+Folders and assemblies help locate types. A type’s responsibility determines its layer. Lower layers must not take over higher-layer responsibilities.
 
 ## Dependency rules
 

@@ -1,6 +1,8 @@
 # Build your first optimizer
 
-This guide creates a console application that minimizes the Rastrigin benchmark function with a genetic algorithm. The example is small enough to copy but uses the same components as a real optimization task.
+Build a console app that searches for four numbers. The Rastrigin function scores each candidate vector. The closer the score gets to zero, the better.
+
+Start with the [complete program](#create-the-project), then [stream its generations](#watch-the-search-progress) and [record every improvement](#record-a-quality-curve). The homepage replay shows a two-dimensional version so you can see both coordinates at once.
 
 ::: warning Prerelease package
 HeuristicLib is under active development. Pin the package version in applications where repeatable builds matter.
@@ -19,11 +21,15 @@ cd FirstOptimizer
 dotnet add package HEAL.HeuristicLib --prerelease
 ```
 
-Replace `Program.cs` with this program:
+Download `Program.cs` into the project or replace its contents with both blocks below.
+
+<ExampleFile name="Program.cs">
 
 <<< ../../test/HeuristicLib.Tests.Docs/GettingStarted/GettingStartedDocumentationSpecs.cs#getting-started-imports{csharp}
 
 <<< ../../test/HeuristicLib.Tests.Docs/GettingStarted/GettingStartedDocumentationSpecs.cs#getting-started-program{csharp}
+
+</ExampleFile>
 
 Run it:
 
@@ -35,6 +41,8 @@ dotnet run
 Best objective: 0.00000013
 Candidate: 0.000020, 0.000010, 0.000000, -0.000013
 ```
+
+## Read the result
 
 The output on this page uses the invariant culture. Under another culture, numbers print with that culture's decimal separator.
 

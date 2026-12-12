@@ -1,6 +1,6 @@
 # Requirements
 
-This page records the high level capability baseline for HeuristicLib. It states what the library must support without defining the architecture or repeating individual system contracts.
+Check a proposed feature against the library’s [scope](#purpose-and-scope), [functional requirements](#functional-requirements) and [non-goals](#non-goals). The [design goals](/contributing/design-goals) explain the tradeoffs behind those boundaries.
 
 Use the [Glossary](/reference/glossary) for terminology, [Introduction](/guide/) for the public model and the focused topic pages for detailed behavior.
 

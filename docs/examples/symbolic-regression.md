@@ -1,10 +1,20 @@
 # Symbolic regression
 
-Symbolic regression searches for an equation that fits observed data. The search changes the structure of an expression tree while a numeric refiner fits constants inside each candidate.
+Fit a formula to generated samples in C#. Genetic programming changes the shape of an expression tree while a numeric refiner adjusts its constants.
 
 This example learns the linear function `y = 2.5x + 1.3` from generated samples.
 
+<ConceptFlow :steps="[['Structure', 'Choose a tree of operators, x and constants'], ['Fitting', 'Adjust constants for this tree'], ['Evaluation', 'Score its predictions by mean squared error']]">
+
+Two trees can have the same error. Inspect the formula as well as the score to see how the search represents the fitted line.
+
+</ConceptFlow>
+
 ## Create the training data
+
+Use a [.NET 10 console project](/guide/getting-started#create-the-project) with the core package. The download combines the code below through the first prediction report.
+
+<ExampleFile name="Program.cs">
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/SymbolicRegressionExampleDocumentationSpecs.cs#symbolic-regression-imports{csharp}
 
@@ -28,6 +38,8 @@ The creator generates trees of different shapes and depths. Crossover exchanges 
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/SymbolicRegressionExampleDocumentationSpecs.cs#symbolic-regression-run{csharp}
 
+</ExampleFile>
+
 Run it with `dotnet run`. One run printed:
 
 ```
@@ -44,7 +56,9 @@ Model: ((-3.2500224285250363 * (3.8527779485007865 * (-0.1996547610640507 * x)))
 
 The predictions reproduce the targets, and the mean squared error is zero to six decimals. The search recovered the underlying function.
 
-Your tree can differ from this one. The library computes with the widest vector instructions your processor offers, so fitted constants can differ in their last digits between processors, and the search then takes another path. Every tree it returns here still computes `2.5x + 1.3`.
+Your tree can differ from this one. The library computes with the widest vector instructions your processor offers, so fitted constants can differ in their last digits between processors, and the search then takes another path. Check the error and predictions before concluding that another run recovered the same function.
+
+### Read the fitted tree
 
 The printed tree does not look like `2.5x + 1.3`, because nothing simplifies it algebraically. This one multiplies `x` by three constants, `-3.25 * 3.853 * -0.1997`, which together give the slope `2.5`. Its intercept comes from subtracting `-1.3`. Genetic programming finds numerically correct models in structurally redundant forms, and the redundancy is normal rather than a defect.
 

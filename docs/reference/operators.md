@@ -4,6 +4,8 @@ The operators of the core package, grouped by the candidate they work on. [Opera
 
 Operators with a `Positions` setting change a subset of positions. An integer is an exact count of positions, a fraction is a per-position probability, and `1.0` means all positions. [Operators](/guide/fundamentals/operators#choose-the-positions-an-operator-changes) explains the setting.
 
+<PageLookup label="Find an operator by name, role or encoding" example="Try permutation mutator" />
+
 ## Real vectors
 
 Candidate `RealVector`, search space `BoundedRealVectorSearchSpace`.

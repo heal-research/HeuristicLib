@@ -1,6 +1,6 @@
 # Architecture overview
 
-HeuristicLib separates what to run from running it. Configurations are immutable descriptions, and a run builds executors from them that hold all mutable state. Everything else follows from that split.
+Trace a search from the graph a caller builds to the results that caller reads. Start with the [execution sequence](#from-configuration-to-result) to follow one run, or choose a responsibility below to find its contract.
 
 ## The parts
 
@@ -14,10 +14,16 @@ HeuristicLib separates what to run from running it. Configurations are immutable
 
 ## From configuration to result
 
+<ConceptFlow :steps="[['Configure', 'Declare settings and child nodes'], ['Prepare', 'Apply substitutions and validate'], ['Resolve', 'Bind executors when the stream opens'], ['Execute', 'Yield states and collect results']]">
+
+The caller can keep the input configuration. Wrappers belong to the rewritten graph. Mutable data belongs to the execution that uses it.
+
+</ConceptFlow>
+
 1. A user builds a configuration graph from algorithm and operator records. Each record declares its settings and children as parameters.
 2. `Substitute` and the substitutions passed to `CreateRun` rewrite the graph, for example to place an analyzer's observation wrapper.
 3. Validation walks the declared parameters and checks the run types, the settings and the invariants of every configuration.
-4. `AlgorithmRun` creates a root resolution scope. On the first advance the scope calls the algorithm's construction hook, which resolves its children through the scope.
+4. `AlgorithmRun` creates a root resolution scope. When the first stream opens, the scope calls the algorithm's construction hook, which resolves its children through the scope.
 5. Executors run the search. Observation wrappers report to analyzers, which write into run results owned by the root scope.
 6. The caller reads the results through `run.Result`.
 

@@ -1,24 +1,31 @@
 # Examples
 
-Start with a complete optimization task. Each example provides a runnable configuration and explains the choices that affect the result.
+Choose a task by its output. Each example includes runnable code and shows how to interpret the result.
 
-## Solve a problem
+<script setup>
+import ExampleGallery from "../.vitepress/theme/ExampleGallery.vue";
+</script>
+
+<span id="traveling-salesperson"></span>
+<span id="multiobjective-optimization"></span>
+
+<ExampleGallery />
+
+## Compare search strategies {#solve-a-problem}
 
 ### Compare algorithms
 
 [Compare a genetic algorithm with a hill climber](/examples/compare-algorithms) on a smooth and a multimodal function, at the same evaluation budget over twenty seeds. The example shows how to judge which algorithm suits a problem.
 
-### Traveling salesperson
-
-[Solve a TSPLIB instance](/examples/traveling-salesperson) with permutation crossover and mutation. The example loads `berlin52` and records a quality curve.
-
 ### Offspring selection
 
 [Keep only offspring that improve on their parents](/examples/offspring-selection) and record how many attempts each generation takes.
 
-### Symbolic regression
+## Model a problem
 
-[Train a symbolic regression model](/examples/symbolic-regression) from generated observations. The result is an expression tree that can be inspected and compiled.
+### Fit an expression in C# {#symbolic-regression}
+
+[Learn a linear equation from samples](/examples/symbolic-regression) with genetic programming. Compare the result with the [noisy quadratic fit](/guide/domains/symbolic-regression#running-a-search) shown above.
 
 <span id="go-further"></span>
 
@@ -26,14 +33,10 @@ Start with a complete optimization task. Each example provides a runnable config
 
 [Build a problem type from scratch](/examples/custom-problem) for a production planning task with domain data, integer decisions and capacity constraints. Read this one when the built-in problems stop matching your work.
 
-### Multiobjective optimization
-
-[Find a Pareto front with NSGA-II](/examples/multi-objective) for a design with two conflicting goals. The result is a set of tradeoffs rather than one answer.
-
 ## Connect from Python
 
 ### Symbolic regression from Python
 
-[Fit an expression from Python](/examples/python-symbolic-regression) through pythonnet. The example configures a run, observes each population and reads the best model without hiding the .NET boundary.
+[Fit an expression from Python](/examples/python-symbolic-regression) through pythonnet. The example configures a run, counts evaluated batches and checks the best expression against five target values.
 
 To define a new problem or write a reusable component, read [Problems](/guide/fundamentals/problems) and [Extend HeuristicLib](/extend/).

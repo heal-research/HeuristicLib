@@ -1,6 +1,8 @@
 # Writing wrappers
 
-Write a wrapper when a runtime policy should surround the executors of selected operators or algorithms. Examples include recording a domain-specific event or bridging an operation to a host application's logging system. A wrapper is a configuration node that holds the configuration it wraps as its declared child. Place it with `Substitute`, which returns a new configuration with the wrapper in place, or write it into the configuration by hand.
+Log each successful mutation without editing the mutator. The first example wraps one role. The [generic version](#wrap-every-operation) applies a policy across operations.
+
+A configured wrapper declares its wrapped configuration as a child. Place it directly in the graph or use [substitution](/guide/fundamentals/configurations#rewriting-a-graph-with-substitute) to wrap selected nodes in a copy.
 
 Library wrappers such as `Counted`, `Timed` and the observations behind `Observing` observe without changing inputs or outputs. A wrapper of your own can also change behavior. When its settings and children belong in the reusable algorithm configuration, it is an ordinary [composition](/extend/writing-compositions). This page builds on [Write an operator](/extend/writing-operators) and [Write a composition](/extend/writing-compositions).
 

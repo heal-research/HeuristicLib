@@ -1,6 +1,8 @@
 # Experiments
 
-A parameter grid (`ParameterGrid`) defines variations of an algorithm prototype. Each combination of dimension values produces an algorithm configuration called a **parameter candidate**. Create an experiment from one or more grids to run their parameter candidates on the supplied problems. The experiment controls repetitions and random stream sharing. Each trial owns an independent algorithm run.
+Run the same search with several seeds to see how much the result varies. Then change a setting and compare the distributions. A single lucky run can hide a setting that usually performs poorly.
+
+An experiment combines **configurations**, **problems** and **repetitions**. Each combination is one **trial** with its own algorithm run. A [parameter grid](#explore-a-parameter-grid) describes which configurations to try. Each combination of settings in that grid is a **parameter candidate**.
 
 ## Repeat a configuration
 
@@ -28,11 +30,29 @@ The spread is the finding. Eleven trials come within `0.01` of the optimum, whil
 
 ## Explore a parameter grid
 
-Start with `AsParameterGrid()` and add dimensions with `VaryBy`. Pass a typed parameter descriptor to vary a declared property with compile-time type checking. Pass a [parameter path](/guide/fundamentals/configurations#settings-by-path) such as `"MutationRate"` or `"Mutator.MutationStrength"`, or the same path composed from descriptors, to resolve a parameter on the prototype, including inherited parameters and those of its child configurations. Each name on the path must identify exactly one parameter, and the values must fit its type. Numbers convert when nothing is lost, so `[0, 1]` fits a real parameter. A `CountOrFraction` such as `"Mutator.Positions"` takes integers as counts and real numbers as fractions. C# makes `[1, 0.5]` a list of real numbers, where `1` is the fraction `1.0`. To mix counts and fractions, pass the descriptor or the composed path, or state the type with `VaryBy<CountOrFraction>`. A value for a nested path changes that child configuration wherever the prototype holds it. Pass a typed lambda to configure several related settings together. Every form requires at least one value and throws `ArgumentException` for an empty value list.
+In this example, **3 population sizes × 2 mutation rates × 5 repetitions = 30 trials** on one problem. Each cell in the [results](#grid-results) represents five independent runs.
+
+Start with `AsParameterGrid()` and add a dimension with `VaryBy` for each setting. Choose how to specify it.
+
+- A **typed descriptor** checks the value type at compile time.
+- A [parameter path](/guide/fundamentals/configurations#settings-by-path) such as `"MutationRate"` or `"Mutator.MutationStrength"` reaches inherited and nested settings. You can also compose the path from descriptors. Each name must identify exactly one parameter. Changing a child affects every reference to it in the prototype.
+- A **typed lambda** sets several related values together.
+
+Every dimension requires at least one value. An empty list throws `ArgumentException`.
+
+::: details How numeric values and fractions are interpreted
+Numbers convert when nothing is lost, so `[0, 1]` fits a real parameter. A `CountOrFraction` such as `"Mutator.Positions"` takes integers as counts and real numbers as fractions. C# makes `[1, 0.5]` a list of real numbers, where `1` is the fraction `1.0`. To mix counts and fractions, pass the descriptor or the composed path, or state the type with `VaryBy<CountOrFraction>`.
+:::
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-grid{csharp}
 
-The last dimension varies fastest. Dimensions are applied in the order they were added, so the lambda can derive the elite count from the population size chosen earlier. Here three populations, two mutation rates and five repetitions produce 30 trials. `trial.Settings` holds the path, descriptor and value of each descriptor and path dimension in declaration order, with a descriptor reported under its name and a path under its text, written as `Algorithms[0]` even when given as `Algorithms[00]`. Each path appears once at its first declaration and reads its descriptor and value from the resulting algorithm configuration, where a later dimension may have replaced the configuration that declares it. Vary a configuration before the settings inside it, such as `"Mutator"` before `"Mutator.MutationStrength"`. In the other order, the second dimension discards what the first one set. Lambda dimensions contribute no labels.
+The last dimension varies fastest. Dimensions are applied in the order they were added, so the lambda can derive the elite count from the population size chosen earlier.
+
+`trial.Settings` holds the path, descriptor and value of each descriptor and path dimension in declaration order, with a descriptor reported under its name and a path under its text, written as `Algorithms[0]` even when given as `Algorithms[00]`. Each path appears once at its first declaration and reads its descriptor and value from the resulting algorithm configuration, where a later dimension may have replaced the configuration that declares it.
+
+Vary a configuration before the settings inside it, such as `"Mutator"` before `"Mutator.MutationStrength"`. In the other order, the second dimension discards what the first one set. Lambda dimensions contribute no labels.
+
+### Compare the cells {#grid-results}
 
 Group by typed settings and compare the distribution within each group. `BestOf` reads the best quality in a final population as in the repetition example.
 
@@ -51,6 +71,7 @@ population  mutation   median      best
 ```
 
 <script setup>
+import BatchBudget from "../../.vitepress/theme/figures/BatchBudget.vue";
 import grid from "../../.vitepress/figures/experiments-grid";
 </script>
 
@@ -172,10 +193,24 @@ The analyzers of [Analysis of algorithm runs](/guide/execution/observability-and
 
 The example repeats each parameter candidate five times and groups the trials by `ParameterCandidateIndex`. For each trial it reads the best objective found within the same budget of 16 evaluations, because a larger population spends more evaluations per generation and would otherwise be compared on more work. It then reports the median and the range over the repetitions, so a difference between parameter candidates can be judged against the spread between seeds.
 
-The analyzer observes whole evaluated batches, so choose a budget that every compared configuration reaches at a batch boundary. Here each algorithm runs four generations, one evaluated batch each: a population of 4 reaches 16 evaluations after four batches and a population of 8 after two. With a budget of 12, the population of 4 would be read after three full batches while the population of 8 would be read after only one, since its second batch ends at 16. The point read at the budget is the last improvement retained up to it, so it may come from an earlier batch when the later ones found nothing better. The budget is small here so the example runs quickly. Choose one that matches the work you want to compare.
+### Compare at a batch boundary
+
+Each algorithm runs four generations with one evaluated batch per generation. The analyzer sees a batch only when it finishes. Choose a budget where both configurations finish a batch.
+
+<BatchBudget>
+
+The vertical line marks the budget. At 12 evaluations the smaller batches fit three times, while only one larger batch fits. Move the line to 16 to compare four small batches with two large ones.
+
+</BatchBudget>
+
+The last completed batch sets the cutoff. The most recent improvement can be earlier. The example uses a small budget to run quickly. Choose one that matches the work you want to compare.
+
+### Attach analysis to a varied configuration
 
 Grid variation creates new configurations, so a source named on the prototype matches only a parameter candidate that retains its target. A source named on the prototype root, such as `algorithm.Iterations`, matches the original in `algorithm.Repeat(n)`. A source named on the prototype or on a child the grid replaces fails placement when its target is absent. Use default selections on grids or name a child shared by the parameter candidates.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-experiment-setup{csharp}
 
 Analysis already attached to a configuration remains available when a parameter candidate keeps the observing wrapper.
+
+Continue with [data and machine learning](/guide/domains/data-and-machine-learning) to evaluate predictors or [compare algorithms](/examples/compare-algorithms) to apply the same budget across searches.

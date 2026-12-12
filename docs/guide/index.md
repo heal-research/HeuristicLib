@@ -1,114 +1,53 @@
-# Introduction
+# How HeuristicLib works
 
-HeuristicLib is a .NET library for building, running and studying heuristic optimization algorithms. It offers ready algorithms for common searches and typed building blocks for custom ones.
+HeuristicLib is a C# library for finding good solutions when there are too many possibilities to try them all. You describe what a valid solution looks like and how to score it. A search algorithm tries different solutions and uses those scores to decide what to try next.
 
-Use it when the answer is one of many candidates and checking a candidate is easier than deriving the best one. Typical tasks are scheduling, routing, parameter tuning and symbolic regression.
+To start coding, [build your first optimizer](/guide/getting-started). To see how a search works, follow a route through Berlin.
 
-## The model in one sentence
+## A shorter route through Berlin {#the-model-in-one-sentence}
 
-An **algorithm** uses **operators** to explore the **search space** of a **problem** and yields **search states** that show its progress.
+Imagine planning a round trip through 52 stops in Berlin. Visit each stop once and return to the start. The shorter the trip, the better. Here’s how the best route changed during one run of a genetic algorithm.
 
-| Concept                 | Question it answers                      | Example                                             |
-| ----------------------- | ---------------------------------------- | --------------------------------------------------- |
-| Candidate               | What does one possible answer look like? | A vector of four real numbers                       |
-| Search space            | Which candidates are valid?              | Four values between `-5.12` and `5.12`              |
-| Problem                 | How is a candidate evaluated?            | Calculate the Rastrigin function                    |
-| Objective               | Which result is better?                  | A smaller function value                            |
-| Algorithm and operators | How do we explore?                       | Genetic algorithm with crossover and mutation       |
-| Search state            | What has happened so far?                | Population and objective values after generation 12 |
+<script setup>
+import tours from "../.vitepress/figures/traveling-salesperson-tours";
+</script>
 
-<ModelDiagram>
+<TourPanels v-bind="tours">
 
-The parts stay separate. Compare algorithms on one problem, swap a mutation operator or repeat a configuration with other seeds. Each call starts a fresh run.
+Each panel shows the shortest route in that generation and its length. By generation 25, the distance had dropped from 25,193 to 12,175, less than half the starting distance.
 
-</ModelDiagram>
+</TourPanels>
+
+1. **Start with a population.** The algorithm creates 300 routes. Each is a [candidate](/guide/fundamentals/objectives). All possible orderings of the 52 stops make up the [search space](/guide/fundamentals/search-spaces).
+2. **Score each route.** The [problem](/guide/fundamentals/problems) adds up the distances, including the trip back to the start.
+3. **Make the next generation.** The [genetic algorithm](/guide/fundamentals/algorithms) favors shorter routes when choosing parents. [Operators](/guide/fundamentals/operators) combine parts of those routes or reverse a stretch of one route.
+
+After 1,000 generations, the best route measured 7,986. That’s about 6% longer than the known shortest route of 7,542.
+
+[Run the Berlin example](/examples/traveling-salesperson) to see the C# code and the distances recorded along the way.
 
 ## Configurations and executors
 
-The library works in two layers.
+You can run the same search twice with different random seeds. The **configuration** describes the algorithm and its settings. Each run has an **executor** that does the work and keeps track of its own progress.
 
-A **configuration** is immutable data that describes an algorithm and its operators. It holds settings such as a population size and child configurations such as the mutator of a genetic algorithm. It holds no executor and no result, so you can copy and reuse it freely. Changing a setting creates a modified copy. A configuration of plain settings, such as a `GaussianMutator`, compares by value and can be stored as data. A `Counter` compares by reference, and a configuration that holds a delegate cannot be persisted.
+<ConfigurationExecutors>
 
-An **executor** is built from a configuration for one run and holds all runtime state, such as counters and caches. The library builds executors for you, and each run builds its own. No library state carries over between runs. State that your own delegate captures is yours to manage.
+Switch between these two illustrative runs. Both have a limit of 200 generations. Each has its own cache so it can reuse a score if it encounters the same candidate again.
 
-A **run** owns one execution, its executors and its **run results**, such as an analyzer's trace or a counter's count.
+</ConfigurationExecutors>
 
-[Configurations](/guide/fundamentals/configurations) explains how to read, rewrite and share the configuration graph that an algorithm forms with its operators.
+### Try a different setting {#change-one-part-of-the-search}
 
-## The parts of a run
+To try the Berlin example with 100 routes per generation instead of 300, change one setting on a copy.
 
-### Candidate and search space
+```csharp
+var smaller = algorithm with { PopulationSize = 100 };
+```
 
-A candidate is one proposed solution. Its type represents the shape of the answer, such as `RealVector`, `IntegerVector`, `BoolVector` or `Permutation`.
+You can still run the original `algorithm`. To [compare the two fairly](/examples/compare-algorithms#give-every-algorithm-the-same-budget), give each the same number of route evaluations and repeat the comparison with several seeds.
 
-The search space owns validity rules for that type. A `BoundedRealVectorSearchSpace` can specify length and bounds. Operators use that information when creating or modifying candidates. Read [Search spaces](/guide/fundamentals/search-spaces) for the built-in choices.
+## Where to go next {#choose-your-path}
 
-### Problem and objective
-
-A problem combines the search space, the evaluation of a candidate and the objective.
-
-Evaluation produces an objective vector, even for a single objective. The objective says whether lower or higher values are better and how results compare. Read [Problems](/guide/fundamentals/problems) and [Objectives and candidates](/guide/fundamentals/objectives).
-
-### Algorithm and operators
-
-An algorithm owns the search process and its stopping budget. Operators perform focused steps within that process. A genetic algorithm usually needs operators to create candidates, select parents, cross parents and mutate offspring.
-
-So you can change the variation without writing another generation loop. Type parameters and validation catch incompatible combinations before a run. Read [Algorithms](/guide/fundamentals/algorithms) and [Operators](/guide/fundamentals/operators).
-
-### Search states
-
-Algorithms yield immutable snapshots of useful progress. A population based state contains evaluated candidates. Iteration counts come from observations or counters rather than from the state.
-
-You can consume every state for progress reporting and analysis or ask only for the final state. Read [Search states](/guide/execution/search-states) and [Algorithm runs](/guide/execution/running-algorithms).
-
-### Randomness is an input
-
-Stochastic algorithms receive an explicit random number generator. A recorded seed is part of an experiment configuration, just like the population size or mutation rate. It makes a surprising run reproducible. Read [Reproducible randomness](/guide/execution/randomness).
-
-## Important guarantees
-
-- Search spaces define candidate validity.
-- Problems own evaluation and objective semantics.
-- Evaluated candidates keep a candidate together with its objective vector.
-- A configuration never changes. State the library creates for a run lives in the executors and run results of that run.
-- Each call to `RunStreaming` or `RunToCompletionAsync` starts a fresh run.
-- The same configuration and seed are intended to produce the same stochastic sequence.
-- One run is evidence, not a reliable comparison of stochastic algorithms.
-
-## What is included
-
-- Population based algorithms including genetic algorithms, evolution strategies and NSGA-II
-- Local search algorithms including hill climbing
-- Search spaces for real, integer, Boolean and permutation vectors
-- Reusable creation, crossover, mutation and selection operators
-- Single objective and multiobjective evaluation
-- Repeatable experiments, parameter grids and analysis helpers
-- Specialized support for machine learning, symbolic regression and symbolic expressions
-- Source based Python integration through pythonnet
-
-HeuristicLib targets .NET 10. The package is currently prerelease software, so expect APIs to evolve between versions.
-
-## Choose your path
-
-For ordinary use, configure an algorithm and call `RunToCompletion` or `RunToCompletionAsync` with a problem and a random source. Start with [Build your first optimizer](/guide/getting-started).
-
-| Your goal                                              | Start here                                                                                                                                                             | Learn when needed                                           |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Practitioner: solve a problem with existing components | [First optimizer](/guide/getting-started) and [Algorithms](/guide/fundamentals/algorithms)                                                                             | Compatible operators and stopping budgets                   |
-| Experimenter: compose and compare configurations       | [Configurations](/guide/fundamentals/configurations), [Operator composition](/guide/fundamentals/operator-composition) and [Experiments](/guide/execution/experiments) | Repetitions, parameter grids and trial analysis             |
-| Analysis: measure progress or compare runs             | [Analysis of algorithm runs](/guide/execution/observability-and-analysis) and [Experiments](/guide/execution/experiments)                                              | Quality curves, operator measurements and trial comparisons |
-| Integrator: control execution in an application        | [Algorithm runs](/guide/execution/running-algorithms)                                                                                                                  | Streaming, cancellation and explicit runs                   |
-| Component author: add a problem, operator or algorithm | [Problems](/guide/fundamentals/problems) and [Extend HeuristicLib](/extend/)                                                                                           | The authoring contract for that component                   |
-
-Custom components run through the same entry points as built-in ones.
-
-## A typical workflow
-
-1. Describe valid candidates with a search space.
-2. Define how the problem evaluates a candidate.
-3. Choose an algorithm and compatible operators.
-4. Run with an explicit random seed.
-5. Inspect the final result or stream intermediate states.
-6. Repeat runs to compare configurations rather than trusting one stochastic result.
-
-[Build your first optimizer](/guide/getting-started) puts these steps into a complete run. [Problems](/guide/fundamentals/problems) then walks through the parts. The [glossary](/reference/glossary) defines the terms.
+- [Build your first optimizer](/guide/getting-started) in a .NET 10 console project.
+- [Watch the search progress](/guide/getting-started#watch-the-search-progress) and [record the best score so far](/guide/getting-started#record-a-quality-curve).
+- [Browse the examples](/examples/) to find a problem like yours.

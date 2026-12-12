@@ -1,3 +1,4 @@
+#region configuration-rewrite-imports
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
@@ -6,6 +7,7 @@ using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Random;
+#endregion configuration-rewrite-imports
 
 namespace HEAL.HeuristicLib.Tests.Docs.Fundamentals;
 
@@ -197,46 +199,104 @@ public sealed class ConfigurationDocumentationSpecs
     }
 
     [Fact]
-    public async Task ChangingAConfigurationUsesWithSubstituteOrCreateRun()
+    public async Task SubstitutionOrderDeterminesWhichMutatorCallsAreCounted()
     {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        #region configuration-shared-mutator
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
-        var algorithm = GeneticAlgorithm.Create(
-            new UniformDistributedCreator(),
-            new UniformArithmeticCrossover { Alpha = 0.7 },
-            new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
-            selector: TournamentSelector.For(problem, tournamentSize: 2),
-            populationSize: 200,
-            maximumGenerations: 500,
-            mutationRate: 0.2);
+        var a = new GaussianMutator(positions: 0.5, mutationStrength: 0.1);
+        var b = a with { }; // Equal settings, separate instance.
 
-#pragma warning disable xUnit1051 // The displayed program has no cancellation token.
-        #region configuration-change-workflow
-        // A setting of the algorithm itself: `with` creates a changed copy.
-        var largerPopulation = algorithm with { PopulationSize = 400 };
+        var first = GeneticAlgorithm.Create(
+            new UniformDistributedCreator(), new UniformArithmeticCrossover(), a,
+            populationSize: 20, maximumGenerations: 3, mutationRate: 1);
+        var second = first with { Mutator = a.Then(b) };
+        var cycle = CycleAlgorithm.Create(first, second) with { MaximumCycles = 1 };
+        #endregion configuration-shared-mutator
 
-        // Every GaussianMutator in the graph, wherever it sits: Substitute.
-        var finerMutation = algorithm.Substitute(
-            (GaussianMutator gaussian) => gaussian with { MutationStrength = 0.05 });
+        #region configuration-rewrite-rules
+        var swap = Substitution.Of<Mutation, RealVector>(a, _ => new PolynomialMutator());
 
-        // Instrumentation for one run only: the substitutions list of CreateRun.
-        var evaluations = new Counter();
-        var run = finerMutation.CreateRun(
-            problem,
-            RandomNumberGenerator.Create(seed: 123),
-            [finerMutation.Evaluator.Invocations.CountingCandidates(evaluations)]);
-        await run.CompleteAsync();
+        var calls = new Counter();
+        var count = Substitution.Of<IOperator<Mutation, RealVector>>(
+            op => op is GaussianMutator,
+            op => op.Counted(calls));
 
-        Console.WriteLine($"Evaluated candidates: {run.Result(evaluations).CurrentCount}");
-        #endregion configuration-change-workflow
+        var swapFirst = cycle.Substitute(swap, count);
+        var countFirst = cycle.Substitute(count, swap);
+        #endregion configuration-rewrite-rules
+
+#pragma warning disable xUnit1051 // The downloaded console program has no cancellation token.
+        #region configuration-rewrite-results
+        var swapFirstRun = swapFirst.CreateRun(problem, RandomNumberGenerator.Create(seed: 42));
+        var countFirstRun = countFirst.CreateRun(problem, RandomNumberGenerator.Create(seed: 42));
+        await swapFirstRun.CompleteAsync();
+        await countFirstRun.CompleteAsync();
+
+        Console.WriteLine($"Swap first: {swapFirstRun.Result(calls).CurrentCount}");
+        Console.WriteLine($"Count first: {countFirstRun.Result(calls).CurrentCount}");
+        #endregion configuration-rewrite-results
 #pragma warning restore xUnit1051
 
-        largerPopulation.PopulationSize.ShouldBe(400);
-        algorithm.PopulationSize.ShouldBe(200);
-        ((GaussianMutator)finerMutation.Mutator).MutationStrength.ShouldBe(0.05);
-        ((GaussianMutator)algorithm.Mutator).MutationStrength.ShouldBe(0.15);
-        finerMutation.Evaluator.ShouldBeSameAs(algorithm.Evaluator);
-        run.Algorithm.ShouldNotBeSameAs(finerMutation);
-        run.Result(evaluations).CurrentCount.ShouldBeGreaterThan(0);
+        PrintedOutput.Lines().ShouldBe(["Swap first: 3", "Count first: 8"]);
+
+        var countedOnly = cycle.Substitute(count).CreateRun(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
+        await countedOnly.CompleteAsync();
+        countedOnly.Result(calls).CurrentCount.ShouldBe(8L);
+
+        var swappedOnly = cycle.Substitute(swap);
+        var replacement = swappedOnly.Algorithms[0].ShouldBeOfType<GeneticAlgorithm<RealVector>>().Mutator;
+        var pipeline = swappedOnly.Algorithms[1].ShouldBeOfType<GeneticAlgorithm<RealVector>>().Mutator;
+        replacement.ShouldBeOfType<PolynomialMutator>();
+        pipeline.ShouldBeOfType<PipelineMutator<RealVector>>().ChildOperators[0].ShouldBeSameAs(replacement);
+        pipeline.ShouldBeOfType<PipelineMutator<RealVector>>().ChildOperators[1].ShouldBeSameAs(b);
+
+        var original = second.Mutator.ShouldBeOfType<PipelineMutator<RealVector>>();
+        first.Mutator.ShouldBeSameAs(a);
+        original.ChildOperators[0].ShouldBeSameAs(a);
+        original.ChildOperators[1].ShouldBeSameAs(b);
+
+        var swapped = swapFirst.Algorithms[0].ShouldBeOfType<GeneticAlgorithm<RealVector>>();
+        var swappedSecond = swapFirst.Algorithms[1].ShouldBeOfType<GeneticAlgorithm<RealVector>>();
+        var swappedPipeline = swappedSecond.Mutator.ShouldBeOfType<PipelineMutator<RealVector>>();
+        swapped.Mutator.ShouldBeOfType<PolynomialMutator>();
+        swappedPipeline.ChildOperators[0].ShouldBeSameAs(swapped.Mutator);
+        swappedPipeline.ChildOperators[1].ShouldBeOfType<Counted<Mutation, RealVector>>().ChildOperator.ShouldBeSameAs(b);
+        swapped.Evaluator.ShouldBeSameAs(first.Evaluator);
+
+        var counted = countFirst.Algorithms[0].ShouldBeOfType<GeneticAlgorithm<RealVector>>();
+        var countedSecond = countFirst.Algorithms[1].ShouldBeOfType<GeneticAlgorithm<RealVector>>();
+        var countedPipeline = countedSecond.Mutator.ShouldBeOfType<PipelineMutator<RealVector>>();
+        countedPipeline.ChildOperators[0].ShouldBeSameAs(counted.Mutator);
+        counted.Mutator.ShouldBeOfType<Counted<Mutation, RealVector>>().ChildOperator.ShouldBeOfType<PolynomialMutator>();
+        countedPipeline.ChildOperators[1].ShouldBeOfType<Counted<Mutation, RealVector>>().ChildOperator.ShouldBeSameAs(b);
+    }
+
+    [Theory]
+    [InlineData(0, 100)]
+    [InlineData(1, 180)]
+    [InlineData(2, 140)]
+    public async Task ReevaluationAddsAParentBatchWhenDue(int interval, long expected)
+    {
+        var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));
+        var algorithm = CreateAlgorithm(new GaussianMutator(positions: 0.5, mutationStrength: 0.1), maximumGenerations: 5);
+
+        #region reevaluate-parents
+        var refreshed = algorithm with { Reevaluation = Trigger.EveryNthIteration(2) };
+        #endregion reevaluate-parents
+
+        var selected = interval switch
+        {
+            0 => algorithm,
+            1 => algorithm with { Reevaluation = Trigger.EveryIteration() },
+            _ => refreshed
+        };
+        var evaluations = new Counter();
+        var run = selected.CreateRun(problem, RandomNumberGenerator.Create(seed: 42),
+            [selected.Evaluator.Invocations.CountingCandidates(evaluations)], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
+        run.Result(evaluations).CurrentCount.ShouldBe(expected);
     }
 
     private static GeneticAlgorithm<RealVector> CreateAlgorithm(GaussianMutator mutator, int? maximumGenerations = 100)

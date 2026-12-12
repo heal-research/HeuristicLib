@@ -1,6 +1,6 @@
 # Operators
 
-Operators are focused search steps that algorithms combine. Most users configure built-in operators. You only need to create one when your representation or domain has a useful move that the library does not provide.
+Choose operators to control individual decisions in a search. A selector chooses parents, a crossover combines them and a mutator changes the offspring. The [operator catalog](/reference/operators) tells you which implementations accept your candidate type.
 
 ## Common operator roles
 
@@ -46,10 +46,10 @@ An interceptor is always algorithm owned. It transforms each new state before th
 
 Start with the candidate representation:
 
-- Real vectors use numerical crossover and mutation.
+- Real vectors use numerical crossover and mutation. For example, [`GaussianMutator`](/reference/operators#entry-real-vectors-gaussianmutator) adds normally distributed noise to selected positions.
 - Integer vectors need changes that preserve integral values and bounds.
 - Boolean vectors use bit based variation: `RandomBoolVectorCreator`, `BitUniformCrossover` and `BitFlipMutator`. Use `BitSwapMutator` instead of `BitFlipMutator` over `FixedCardinalityBoolVectorSearchSpace`, since a single flip changes the number of set bits and leaves that space.
-- Permutations need order aware operators that preserve every element exactly once.
+- Permutations need operators that preserve each element exactly once. [`SwapMutator`](/reference/operators#entry-permutations-swapmutator) exchanges two positions.
 
 Then consider how useful solutions differ from nearby solutions. Small Gaussian changes suit local refinement in continuous spaces. Swap or inversion mutation can preserve useful subsequences in routes. Tournament pressure affects how quickly a population concentrates around good candidates.
 
@@ -74,6 +74,16 @@ Operators can also be useful outside a complete algorithm. Direct calls are help
 A selection executor takes `Select(population, count, random)`. A replacement executor takes `Replace(previousPopulation, offspringPopulation, count, random)`. Both use the objective of their bound problem. Static selector and replacer helpers that take an objective can be called directly with that objective.
 
 ### Vector and permutation variation
+
+<script setup>
+import PositionChoice from "../../.vitepress/theme/figures/PositionChoice.vue";
+</script>
+
+<PositionChoice>
+
+These are illustrative selections for three children sent to the mutator. A check marks a selected position. Resampling can still return the original value.
+
+</PositionChoice>
 
 `BitFlipMutator` flips the bits at its `Positions`. With `Positions = 1` it flips exactly one bit of a nonempty `BoolVector`. Without a setting it flips each bit with probability `1 / length`, so it may flip none or several. It does not preserve fixed cardinality.
 

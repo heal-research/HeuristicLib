@@ -13,151 +13,70 @@ Heuristic and evolutionary optimization for modern .NET
 
 </div>
 
-HeuristicLib is a .NET library for building, running and studying heuristic optimization algorithms. Configure a genetic algorithm, hill climber, evolution strategy or NSGA-II in plain C#. Combine typed operators with your problem, stream every search state and repeat runs with deterministic random seeds.
-
-<p align="center">
-  <a href="https://heal.heuristiclab.com/">
-    <img src="https://raw.githubusercontent.com/heal-research/HeuristicLib/main/docs/public/heal-logo.png" alt="Heuristic and Evolutionary Algorithms Laboratory" width="360">
-  </a>
-</p>
-
-The library is developed by the [Heuristic and Evolutionary Algorithms Laboratory](https://heal.heuristiclab.com/), the research group behind [HeuristicLab](https://github.com/heal-research/HeuristicLab) and [Operon](https://github.com/heal-research/operon). HeuristicLib is a new library with a smaller scope and an API designed for current C#.
+Use HeuristicLib to search for a short route, fit a mathematical expression or choose among competing designs. Configure a genetic algorithm, hill climber, evolution strategy or NSGA-II in C#. Each run has its own execution state, so you can reuse the same configuration across trials.
 
 > [!WARNING]
 > HeuristicLib is in alpha. Public APIs can change while the design settles. Pin the package version when repeatable builds matter.
 
-## Why HeuristicLib
+## Run your first search
 
-- Configure algorithms with C# object initializers and records.
-- Keep candidate types connected through the whole algorithm. Run validation checks search space, problem and operator compatibility.
-- Stream search states or attach analyzers for quality, diversity, genealogy and evaluation counts.
-- Reproduce a run from its root seed. Forked random streams keep parallel work independent of scheduling.
-- Repeat configurations, build typed parameter grids and process independent trials concurrently.
-- Use built in real, integer, Boolean, permutation and symbolic expression representations.
-
-## Install
-
-HeuristicLib targets .NET 10 and is available as a prerelease NuGet package.
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and create a console project.
 
 ```console
+dotnet new console --framework net10.0 --name FirstOptimizer
+cd FirstOptimizer
 dotnet add package HEAL.HeuristicLib --prerelease
 ```
 
-## Example 1: solve a TSPLIB instance and record its quality curve
-
-This example loads the named `berlin52` benchmark from a standard TSPLIB file, solves it with a genetic algorithm and records the best, median and worst tour length after every generation. You can use the [`berlin52.tsp`](https://github.com/heal-research/HeuristicLib/blob/main/test/HeuristicLib.Tests.Scenarios/TestData/berlin52.tsp) file in this repository to run it.
+Replace `Program.cs` with the following code and run `dotnet run`. The genetic algorithm searches for four numbers that minimize the Rastrigin function.
 
 ```csharp
 using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Inspection;
+using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems.TravelingSalesman;
-
-var instance = TsplibTspInstanceProvider.LoadData(
-    "berlin52.tsp",
-    bestQuality: 7542);
-var problem = new TravelingSalesmanProblem(instance.ToCoordinatesData());
-
-var algorithm = GeneticAlgorithm.For(
-    problem,
-    selector: TournamentSelector.For(problem, tournamentSize: 3),
-    populationSize: 100,
-    maximumGenerations: 500,
-    mutationRate: 0.05);
-
-var quality = algorithm.Iterations.TracePopulationCandidates();
-var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality]);
-
-await run.CompleteAsync();
-
-var qualityCurve = run.Result(quality).Snapshot().Values;
-var best = qualityCurve[^1].Best;
-
-Console.WriteLine($"Instance: {instance.Name}");
-Console.WriteLine($"Best tour length: {best.ObjectiveVector[0]:F0}");
-
-foreach (var (entry, generation) in qualityCurve.Select((entry, i) => (entry, i + 1)))
-{
-    Console.WriteLine(
-        $"{generation,3}: " +
-        $"best {entry.Best.ObjectiveVector[0],8:F0}  " +
-        $"median {entry.Median.ObjectiveVector[0],8:F0}  " +
-        $"worst {entry.Worst.ObjectiveVector[0],8:F0}");
-}
-```
-
-`GeneticAlgorithm.For(problem, ...)` asks the problem and its search space for suggested operators. Here the traveling salesperson problem supplies order crossover, while the permutation search space supplies random creation and inversion mutation. Algorithm settings come from `GeneticAlgorithmDefaults` unless the call overrides them. Defaults are starting points rather than tuned choices. Configure an operator explicitly when an experiment depends on that choice.
-
-The algorithm configuration stays reusable. Change the TSPLIB file to run another named instance. Use a `with` expression to change the crossover or mutation operator and test another search policy. Keep the problem, seed schedule and analysis settings unchanged when comparing configurations; create the trace from each modified algorithm's iterations.
-
-See [problems](https://heuristiclib.github.io/guide/fundamentals/problems.html), [operators](https://heuristiclib.github.io/guide/fundamentals/operators.html), [observability and analysis](https://heuristiclib.github.io/guide/execution/observability-and-analysis.html) and [experiments](https://heuristiclib.github.io/guide/execution/experiments.html) for the underlying APIs.
-
-## Example 2: train a symbolic regression model
-
-Symbolic regression searches for a mathematical expression instead of fitting coefficients in a fixed model form. In this example genetic programming evolves the expression structure. A numeric refiner fits constants inside each candidate with nonlinear least squares.
-
-```csharp
-using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.Data;
-using HEAL.HeuristicLib.MachineLearning;
-using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems.MachineLearning;
 
-var x = Enumerable.Range(0, 40)
-    .Select(index => (index - 20) * 0.25)
-    .ToArray();
-var y = x.Select(value => 2.5 * value + 1.3).ToArray();
-
-var trainingData = new RegressionData(
-    new DataFrame([Series<double>.FromOwnedArray("x", x)]),
-    Series<double>.FromOwnedArray("y", y));
-
-var searchSpace = new ExpressionTreeSearchSpace(
-    maximumLength: 15,
-    maximumDepth: 5,
-    operations: [Symbols.Addition, Symbols.Subtraction, Symbols.Multiplication],
-    variables: ["x"],
-    constants: [new EvolvableConstantSymbol()]);
-
-var problem = new SymbolicRegressionProblem(
-    trainingData,
-    Metrics.MSE,
-    searchSpace);
+var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
 
 var algorithm = GeneticAlgorithm.Create(
-    new RampedHalfAndHalfTreeCreator(),
-    new SubtreeCrossover(),
-    ChoosePerItem.Create(
-        new NodeReplacementMutator(),
-        new LocalPerturbationMutator(),
-        new SubtreeMutator()),
-    refiner: new NumericParameterFittingRefiner
-    {
-        MaximumIterations = 10
-    },
-    selector: TournamentSelector.For(problem, tournamentSize: 3),
-    populationSize: 100,
-    maximumGenerations: 50,
-    mutationRate: 0.25);
+    new UniformDistributedCreator(),
+    new UniformArithmeticCrossover { Alpha = 0.7 },
+    new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
+    populationSize: 200,
+    maximumGenerations: 500,
+    mutationRate: 0.2);
 
 var finalState = await algorithm.RunToCompletionAsync(
     problem,
-    RandomNumberGenerator.Create(seed: 42));
+    RandomNumberGenerator.Create(seed: 1));
 
 var best = finalState.Population.EvaluatedCandidates
-    .MinBy(candidate => candidate.ObjectiveVector[0])!;
-var compiledModel = best.Candidate.Compile(optimize: true);
-var predictions = compiledModel.Evaluate(trainingData.Inputs);
+    .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
 
-Console.WriteLine($"Model: {best.Candidate.ToInfixString()}");
-Console.WriteLine($"Training MSE: {best.ObjectiveVector[0]:G6}");
+Console.WriteLine($"Best objective: {best.ObjectiveVector[0]:F8}");
+Console.WriteLine($"Candidate: {string.Join(", ", best.Candidate.Select(x => x.ToString("F6")))}");
 ```
 
-The trained candidate is an expression tree. Inspect it, format it as infix, C#, Python or LaTeX and evaluate it on new data.
+With seed `1`, the best objective is `0.00000013`. The known minimum is zero. [Stream the generations and record improvements](https://heuristiclib.github.io/guide/getting-started.html#watch-the-search-progress) to see how the search got there.
+
+## Inside a run
+
+[![One reusable algorithm configuration resolves to separate executors for two runs. Each run keeps its own cache and results.](docs/public/run-graphs.svg)](https://heuristiclib.github.io/guide/#configurations-and-executors)
+
+- [Reuse your settings](https://heuristiclib.github.io/guide/#configurations-and-executors) across independent runs.
+- [Try a smaller population](https://heuristiclib.github.io/guide/#change-one-part-of-the-search) while keeping the original configuration for comparison.
+- [Record a quality curve](https://heuristiclib.github.io/guide/getting-started.html#record-a-quality-curve) to see when the search finds a better solution.
+
+## Worked examples
+
+| Goal                                                                                             | What you will inspect                                                    |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| [Plan a tour through Berlin](https://heuristiclib.github.io/examples/traveling-salesperson.html) | The route at four generations and a curve of tour lengths                |
+| [Fit an expression](https://heuristiclib.github.io/examples/symbolic-regression.html)            | An evolved tree, its predictions and its error                           |
+| [Balance material use and volume](https://heuristiclib.github.io/examples/multi-objective.html)  | A Pareto front and the cheapest design that meets a capacity requirement |
+| [Compare two algorithms](https://heuristiclib.github.io/examples/compare-algorithms.html)        | Results over twenty seeds under the same evaluation budget               |
 
 ### Interactive symbolic regression
 
@@ -199,15 +118,15 @@ dotnet add package HEAL.HeuristicLib.Experimental --prerelease
 
 ## Build the repository
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) or later, then run:
+Install the .NET SDK selected by [global.json](global.json) and run these commands from the repository root.
 
 ```console
 dotnet restore
 dotnet build --configuration Release --no-restore
-dotnet test --configuration Release --no-restore
+dotnet test --solution ./HEAL.HeuristicLib.slnx --configuration Release --no-restore --max-parallel-test-modules 1
 ```
 
-To work on the documentation site:
+To preview documentation changes locally, start VitePress.
 
 ```console
 npm ci
@@ -215,6 +134,16 @@ npm run docs:dev
 ```
 
 Contributor rules and validation commands are in [`AGENTS.md`](https://github.com/heal-research/HeuristicLib/blob/main/AGENTS.md). Implementation and public API conventions are in the [developer guidelines](https://heuristiclib.github.io/contributing/developer-guidelines.html).
+
+## About HEAL
+
+<p align="center">
+  <a href="https://heal.heuristiclab.com/">
+    <img src="https://raw.githubusercontent.com/heal-research/HeuristicLib/main/docs/public/heal-logo.png" alt="Heuristic and Evolutionary Algorithms Laboratory" width="360">
+  </a>
+</p>
+
+The library is developed by the [Heuristic and Evolutionary Algorithms Laboratory](https://heal.heuristiclab.com/), the research group behind [HeuristicLab](https://github.com/heal-research/HeuristicLab) and [Operon](https://github.com/heal-research/operon).
 
 ## License
 

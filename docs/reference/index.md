@@ -1,11 +1,17 @@
 # Reference
 
-Look up a term or a component. The guide explains when to use each one.
+Look up a component by its role in the search. For a worked example, start with the [first optimizer](/guide/getting-started).
 
-| Page                                             | Lists                                                      |
-| ------------------------------------------------ | ---------------------------------------------------------- |
-| [Glossary](/reference/glossary)                  | The terms used throughout the documentation                |
-| [Candidate model](/reference/candidate-model)    | What candidates hold and how operators work on their parts |
-| [Algorithms and defaults](/reference/algorithms) | Every algorithm, its required operators and its defaults   |
-| [Operators by encoding](/reference/operators)    | Every operator, grouped by the candidate it works on       |
-| [Analyzers and traces](/reference/analyzers)     | Observation sources, analyzers, clocks and retention       |
+## Configure a search
+
+- [Algorithms and defaults](/reference/algorithms) lists the operators each algorithm needs and the settings it supplies.
+- [Candidate model](/reference/candidate-model) explains how a candidate stores its parts and how an operator accesses them.
+- [Operators by encoding](/reference/operators) groups creators, crossovers, mutators and other operators by the candidate type they accept.
+
+## Inspect a run
+
+[Analyzers and traces](/reference/analyzers) lists observation sources, clocks and retention policies. To see the order in which they act, [follow an evaluation](/guide/execution/observability-and-analysis#follow-one-evaluation).
+
+## Check a term
+
+The [glossary](/reference/glossary) defines the terms used in the guide, the authoring contracts and the architecture pages.

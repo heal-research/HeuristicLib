@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 364" role="img" aria-labelledby="title description">
+  <title id="title">One configuration, two independent runs</title>
+  <desc id="description">A genetic algorithm holds a mutator and a cached evaluator. Each run resolves its own executors and owns its cache and results.</desc>
+  <style>
+    text { font-family: system-ui, sans-serif; font-size: 16px; font-weight: 550; text-anchor: middle; fill: #142f45 }
+    .root { fill: white; font-weight: 650 }
+    .note { fill: #455e70; font-size: 15px }
+    .branch { fill: none; stroke: currentColor; stroke-width: 2 }
+    .child { fill: white; stroke: currentColor; stroke-width: 1.5 }
+  </style>
+  <defs>
+    <g id="graph">
+      <path class="branch" d="M0 39V46Q0 55 -9 55H-91Q-100 55 -100 64V74 M0 46Q0 55 9 55H77Q86 55 86 64V74"/>
+      <rect x="-103" width="206" height="40" rx="9" fill="currentColor"/>
+      <text class="root" y="26">Genetic algorithm</text>
+      <rect class="child" x="-172" y="74" width="144" height="38" rx="8"/>
+      <rect class="child" x="-3" y="74" width="178" height="38" rx="8"/>
+      <text x="-100" y="99">Mutator</text>
+      <text x="86" y="99">Cached evaluator</text>
+    </g>
+  </defs>
+  <rect width="840" height="364" rx="18" fill="#f3f8fb"/>
+  <path d="M0 168H840V346Q840 364 822 364H18Q0 364 0 346Z" fill="#e2f4f1"/>
+  <path d="M420 168V364" stroke="#abd4cf"/>
+  <path d="M317 40H227Q210 40 210 57V181 M523 40H613Q630 40 630 57V181" stroke="#557995" stroke-width="2" stroke-dasharray="5 5" fill="none"/>
+  <path d="M202 177L210 185L218 177M622 177L630 185L638 177" fill="none" stroke="#557995" stroke-width="2"/>
+  <g color="#115c94">
+    <use href="#graph" x="420" y="20"/>
+  </g>
+  <text x="420" y="157" class="note">Reusable configuration</text>
+  <g color="#007369">
+    <use href="#graph" x="210" y="194"/>
+    <use href="#graph" x="630" y="194"/>
+  </g>
+  <text x="210" y="340">Run 1 · private cache and results</text>
+  <text x="630" y="340">Run 2 · private cache and results</text>
+</svg>

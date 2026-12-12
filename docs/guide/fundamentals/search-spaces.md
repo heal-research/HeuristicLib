@@ -1,6 +1,6 @@
 # Search spaces
 
-A search space describes valid candidates. Algorithms use it as a shared contract for creation, mutation and validation.
+Choose a representation by asking what a valid answer must contain. A route needs a permutation. A selection of exactly five items needs a Boolean vector with five set bits. The search space expresses those rules for every operator.
 
 ## Built-in spaces
 
@@ -14,7 +14,7 @@ A search space describes valid candidates. Algorithms use it as a shared contrac
 
 <EncodingGallery>
 
-One candidate from each built-in search space. The dots under the real vector mark each value within the bounds of the Rastrigin space, `-5.12` to `5.12`.
+Compare the shapes of five common candidates. The two Boolean vectors have the same type, but only one space fixes the number of set bits. The dots under the real vector mark each value within the bounds of the Rastrigin space, `-5.12` to `5.12`.
 
 </EncodingGallery>
 

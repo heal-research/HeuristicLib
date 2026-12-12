@@ -10,7 +10,7 @@ An **executor** does the work for one run. It holds the resolved child executors
 
 <ConfigurationExecutors>
 
-One configuration and the executors of two runs. Each run builds an executor graph that mirrors the configuration. The current generation and the cache entries live in the executors, so the runs do not share them.
+Switch between two illustrative runs. Both use the same generation limit and operators. Each run has its own progress and cache. The diagram shows three branches of the algorithm.
 
 </ConfigurationExecutors>
 
@@ -28,8 +28,9 @@ Values local to one call stay in local variables of that call.
 
 1. applies the substitutions it was given, such as analyzers, to a copy of the configuration,
 2. validates the resulting configuration graph,
-3. creates a root **resolution scope** and asks it for the algorithm's executor on the first advance,
-4. advances the executor and yields the search states.
+3. creates a root **resolution scope** for this run,
+4. resolves the algorithm's executor when the first stream opens,
+5. advances the executor as the caller requests search states.
 
 The scope calls the algorithm's `CreateExecutor`. That hook resolves each child through the scope, and each child's hook does the same. So the executor graph mirrors the configuration graph, and nothing is built for a configuration the run never asks for.
 
@@ -51,7 +52,7 @@ A scope keeps one executor per configuration and problem. Resolving the same con
 
 A meta-algorithm can resolve a child in a **child scope**, as `CycleAlgorithm` does for each turn. A child scope builds fresh executors, so each turn starts with fresh fields. A configuration listed in `Sharing` keeps one executor across child scopes. [Sharing executors](/guide/fundamentals/configurations#sharing-executors) shows it from the user's side.
 
-Every run has its own root scope. No executor and no field carries over from one run to the next.
+Every run has its own root scope. Mutable execution state stays with that run. A [stateless configuration](/contributing/architecture/execution-resolution) that needs no construction context can serve as its own executor, so two runs may use the same object without sharing any mutable fields.
 
 ## Run results belong to the run
 

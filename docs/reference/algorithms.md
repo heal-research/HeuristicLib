@@ -2,6 +2,8 @@
 
 The algorithms of the core package, the operators each one requires and the value it takes for every setting you omit. [Algorithms](/guide/fundamentals/algorithms) explains how to choose and construct one.
 
+<PageLookup label="Find an algorithm or a default" example="Try population size or HillClimber" />
+
 ## Search algorithms
 
 | Algorithm                               | Search state                 | Requires                          | Optional operators                                                                           |
@@ -32,7 +34,7 @@ Each algorithm reads its defaults from a public class, such as `GeneticAlgorithm
 
 ### `OffspringSelectionGeneticAlgorithmDefaults`
 
-The settings it shares with the genetic algorithm have the same defaults.
+For population size, generation limit, mutation rate, elites, selector and evaluator, see the [shared genetic algorithm defaults](#geneticalgorithmdefaults). The following settings control offspring selection.
 
 | Setting                    | Default    |
 | -------------------------- | ---------- |
@@ -55,7 +57,9 @@ The settings it shares with the genetic algorithm have the same defaults.
 | `Selector`           | `RandomSelector`   |
 | `Evaluator`          | `ProblemEvaluator` |
 
-### `CMAEvolutionStrategyDefaults`
+### CMA-ES · `CMAEvolutionStrategyDefaults` {#cmaevolutionstrategydefaults}
+
+[Follow six candidates through a CMA-ES run](/guide/fundamentals/algorithms#cma-es) to see how the search adapts to a narrow valley.
 
 | Setting              | Default                                                   |
 | -------------------- | --------------------------------------------------------- |
@@ -87,15 +91,32 @@ The learning rates and recombination weights are not settings. They follow from 
 | `BatchSize`    | 100                |
 | `Evaluator`    | `ProblemEvaluator` |
 
-A `MaximumGenerations` of `null` lets a run end on its terminator alone. Defaults are starting points, not tuned values. Record the values you rely on when a result must stay reproducible.
+With `BatchSize` equal to `MaxNeighbors`, both directions inspect the full neighborhood of 100 sampled candidates. [Compare the two directions with smaller batches](/guide/fundamentals/algorithms#how-a-hill-climber-chooses-a-neighbor).
 
-## Reevaluate retained candidates
+For algorithms with `MaximumGenerations`, setting it to `null` removes the generation limit. Supply a terminator or external budget if needed. Record the settings you rely on when a result must stay reproducible.
 
-GA, offspring selection GA, Evolution Strategy, NSGA-II and Hill Climber accept an optional `reevaluation` trigger. Experimental ALPS, the open-ended relevant alleles preserving GA and the self-adaptive Evolution Strategy support it too. By default they keep the scores of retained candidates. Use `Trigger.EveryIteration()` or `Trigger.EveryNthIteration(10)` to request fresh evaluations before using retained candidates. Creating the initial population does not count. A supplied initial state is trusted and the ordinary trigger check applies before its first step.
+## Reevaluation of retained candidates {#reevaluate-retained-candidates}
 
-For a dynamic problem, use `reevaluation: Trigger.OnChange(Clock.FromEpoch(problem))`. The trigger reads the clock at executor construction and compares successive readings once per generation. An external version clock works the same way. Each consumer tracks its own previous reading in a child scope unless the trigger is explicitly shared.
+[Compare evaluation costs](/guide/fundamentals/algorithms#reevaluation) for the same genetic algorithm under three different schedules.
+
+The genetic algorithm, offspring selection genetic algorithm, evolution strategy, NSGA-II and hill climber accept an optional `Reevaluation` trigger. Experimental ALPS, the open-ended relevant alleles preserving GA and the self-adaptive evolution strategy also support it.
+
+| Setting                                      | When retained candidates are scored again                      |
+| -------------------------------------------- | -------------------------------------------------------------- |
+| `null` (default)                             | Never. Keep their existing scores.                             |
+| `Trigger.EveryIteration()`                   | Before each step that uses retained candidates                 |
+| `Trigger.EveryNthIteration(10)`              | On checks 10, 20, 30 and so on                                 |
+| `Trigger.OnChange(Clock.FromEpoch(problem))` | When the environment version differs from the previous reading |
+
+Creating the initial population does not count as a check. A supplied initial state is trusted and the ordinary trigger check applies before its first step.
+
+### Trigger scope
+
+A change trigger reads its clock at executor construction and compares successive readings once per generation. An external version clock works the same way. Each consumer tracks its own previous reading in a child scope unless the trigger is explicitly shared.
 
 Each Cycle turn or Pipeline stage normally starts with a fresh trigger. It restarts the interval count and cannot detect changes that occurred before it started. To carry the count or last reading across sequential stages, give them the same trigger instance and call `.Sharing(trigger)` on the enclosing cycle or pipeline. Independent consumers should each track changes separately because checking a shared trigger advances it for everyone.
+
+### Evaluation cost and algorithm behavior
 
 When the trigger fires, the configured evaluator scores retained candidates before selection. Selection, adaptation and replacement use the refreshed scores. Offspring selection reuses them across all batches. Earlier published states keep their original scores.
 

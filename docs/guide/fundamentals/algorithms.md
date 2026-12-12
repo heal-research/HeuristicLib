@@ -1,6 +1,6 @@
 # Algorithms
 
-An algorithm controls how a search begins, how one state becomes the next and when the run stops. You configure it as a plain C# value, then run it with a problem and random number generator.
+Choose an algorithm by the kind of progress you want to make. A hill climber improves one candidate, a genetic algorithm evolves a population, and NSGA-II explores tradeoffs. Check the [required operators and defaults](/reference/algorithms) before configuring a run.
 
 ## Choose a starting point
 
@@ -17,11 +17,11 @@ An algorithm controls how a search begins, how one state becomes the next and wh
 
 `OffspringSelectionGeneticAlgorithm` creates offspring until enough of them are better than their parents, so its generations differ in cost. See [Offspring selection](/examples/offspring-selection).
 
-Start with the simplest algorithm that represents the search you need. A hill climber makes a useful baseline. A more elaborate method should earn its complexity through repeated experiments.
+Start with the simplest algorithm that represents the search you need. A [hill climber](#how-a-hill-climber-chooses-a-neighbor) makes a useful baseline. For coupled real variables, see [CMA-ES](#cma-es). For changing scores, see [reevaluation](#reevaluation). A more elaborate method should earn its complexity through repeated experiments.
 
 ## Choose a construction form
 
-HeuristicLib offers three ways to construct a standard algorithm. They create the same configuration record and none of them starts a run.
+Most built-in algorithms offer three construction forms. They create the same configuration record and none of them starts a run.
 
 | Form                               | Use it when                                                                          | What the caller supplies                                                           |
 | ---------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
@@ -29,13 +29,9 @@ HeuristicLib offers three ways to construct a standard algorithm. They create th
 | `Create(...)`                      | You chose the required operators and want their types inferred                       | Required operators, followed by any algorithm setting overrides                    |
 | `For(...)`                         | A problem or search space recommends some or all required operators                  | A problem or search space, followed by any operator or algorithm setting overrides |
 
-All three forms use the algorithm's public defaults class for omitted optional settings. Direct construction and `Create(...)` never choose required variation operators for you. `For(...)` is the only form that asks a problem first, then its search space, for recommendations.
-
-The constructor is the direct record API. `Create(...)` and `For(...)` are type inference conveniences over it. After construction, every form supports the same property access and `with` expressions.
+All three forms return a reusable record. They use the same defaults for optional settings and support `with` expressions. Only `For(...)` fills in missing required operators from [recommendations](#use-operator-recommendations). It reports any missing requirements with `InvalidOperationException` during construction.
 
 `CMAEvolutionStrategy` needs no operators and has no generic arguments, so you construct it directly. It has no `Create(...)` or `For(...)`.
-
-All three forms work with any problem. `For(...)` chooses each required operator from an explicit argument, a problem recommendation or a search space recommendation, in that order. If any required parameters remain missing, it throws `InvalidOperationException` during construction and names every missing parameter.
 
 ## Configure a genetic algorithm
 
@@ -120,9 +116,56 @@ await foreach (var state in algorithm.RunStreaming(problem, random))
 
 Each call starts a fresh run. See [Algorithm runs](/guide/execution/running-algorithms) for cancellation, budgets and reproducibility.
 
-## Let the search learn how variables depend on each other {#cma-es}
+## When to refresh scores {#reevaluation}
 
-Changing one variable at a time fails when variables depend on each other, because only certain combined changes improve a candidate. The covariance matrix adaptation evolution strategy (**CMA-ES**) samples its candidates from a normal distribution. After each generation it moves that distribution toward the best samples and adapts its size and shape. This makes it a strong first choice for real vectors with up to about a hundred variables.
+A genetic algorithm normally reuses the scores of surviving candidates. If travel times change between generations, yesterday’s fastest route might be slower today. Set a [trigger](/reference/glossary#trigger) to score the parents again before selection.
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#reevaluate-parents{csharp}
+
+<Reevaluation>
+
+A population of 20 starts with 20 evaluations. Each of four steps scores 20 new candidates. The upper row shows extra evaluations of the parents. Creating the initial population does not advance the trigger, so every second step means steps 2 and 4.
+
+</Reevaluation>
+
+These extra calls consume the evaluation budget. If the problem exposes an environment version, use `Trigger.OnChange(Clock.FromEpoch(problem))` to refresh only after a change. Check that any cache also invalidates old scores. See [reevaluation by algorithm](/reference/algorithms#reevaluate-retained-candidates) for supported algorithms, trigger sharing and exceptions.
+
+## How a hill climber chooses a neighbor
+
+A hill climber mutates its current candidate to generate neighbors. It evaluates up to `MaxNeighbors` per step in groups of `BatchSize`. If no neighbor improves on the current candidate, the search stops.
+
+- `FirstImprovement` moves to the best candidate in the first batch that contains an improvement.
+- `BestImprovement` examines every batch before choosing the best improvement.
+
+Try both rules on eight fixed scores. Each outline groups one batch. The filled cell marks the chosen neighbor and dashed outlines show batches the search skips.
+
+<script setup>
+import CmaSamples from "../../.vitepress/theme/figures/CmaSamples.vue";
+import Reevaluation from "../../.vitepress/theme/figures/Reevaluation.vue";
+import NeighborBatches from "../../.vitepress/theme/figures/NeighborBatches.vue";
+</script>
+
+<NeighborBatches>
+
+With one neighbor per batch, the first improvement is 9. With two per batch, the same batch contains 9 and 7, so the search chooses 7. A single batch of eight gives both rules the same move.
+
+</NeighborBatches>
+
+The [defaults](/reference/algorithms#entry-hillclimberdefaults-batchsize) set both limits to 100. That gives the [comparison example](/examples/compare-algorithms#read-the-result) one batch per step. The illustration holds scores fixed to isolate the decision. In a real run, changing batches can also change the [random streams](/guide/execution/randomness#streams-that-algorithms-pass-to-operators).
+
+## CMA-ES for variables that move together {#cma-es}
+
+When a good change in one variable depends on a change in another, try the **covariance matrix adaptation evolution strategy** (CMA-ES). It draws a population from a normal distribution, then uses the best candidates to adjust the center, spread and orientation of the next distribution.
+
+In this example, moving away from the line `y = x + 1` is expensive. Along that line the score improves as the candidates approach (1, 2).
+
+<CmaSamples>
+
+Each dot is one evaluated candidate. The dashed line marks `y = x + 1` and the cross marks the optimum. The first plot keeps both axes fixed from −5 to 5. The second fits the six samples at each generation. Compare generations 25 and 50 to see the population travel along the line.
+
+</CmaSamples>
+
+### Run the example
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/CMAEvolutionStrategyDocumentationSpecs.cs#cma-es-imports{csharp}
 

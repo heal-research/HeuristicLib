@@ -6,6 +6,8 @@ Use the [Glossary](/reference/glossary) for terminology and `AGENTS.md` for repo
 
 Cite a section as `§ 4` and a rule as `§ 4.2`. Rule numbers are stable. Add rules at the end of their section and do not reuse removed numbers.
 
+<PageLookup label="Jump to a rule" example="Try 4.3 or immutability" />
+
 ## Documentation roles
 
 Each steering document has one responsibility:

@@ -111,9 +111,9 @@ const readout = computed(() =>
                 <text
                     :class="node.kind === 'operation' ? 't' : 'cell-t'"
                     :x="node.x"
-                    :y="node.y + (node.kind === 'operation' ? 5.5 : 4)"
+                    :y="node.y + (node.kind === 'operation' ? 4.5 : 4)"
                     text-anchor="middle"
-                    :style="node.kind === 'operation' ? { fontSize: '16px' } : undefined"
+                    :style="node.kind === 'operation' ? { fontSize: '14px' } : undefined"
                 >
                     {{ node.label }}
                 </text>
