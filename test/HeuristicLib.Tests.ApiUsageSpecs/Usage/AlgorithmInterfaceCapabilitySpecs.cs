@@ -27,7 +27,7 @@ public class AlgorithmInterfaceCapabilitySpecs
         var finalState = await algorithm.RunToCompletionAsync(
             problem,
             RandomNumberGenerator.Create(seed: 42),
-            ct: TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         finalState.Population.EvaluatedCandidates.Count.ShouldBe(20);
     }

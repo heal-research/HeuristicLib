@@ -105,10 +105,11 @@ public sealed record Tunable<TConfiguration>
     /// <summary>Returns the problem of finding the varied values whose configuration scores best.</summary>
     /// <param name="objective">Which scores are better.</param>
     /// <param name="score">
-    /// Scores a decoded configuration, for example by running it. Take all randomness from the supplied generator. It may be
-    /// called concurrently.
+    /// Scores a decoded configuration, for example by running it. Take all randomness from the supplied generator and pass
+    /// the cancellation token on, so that canceling the search also cancels the run it is scoring. It may be called
+    /// concurrently.
     /// </param>
-    public TunableProblem<TConfiguration> AsProblem(ObjectiveDirections objective, Func<TConfiguration, IRandomNumberGenerator, ObjectiveVector> score)
+    public TunableProblem<TConfiguration> AsProblem(ObjectiveDirections objective, Func<TConfiguration, IRandomNumberGenerator, CancellationToken, ObjectiveVector> score)
     {
         return new TunableProblem<TConfiguration>(this, objective, score);
     }

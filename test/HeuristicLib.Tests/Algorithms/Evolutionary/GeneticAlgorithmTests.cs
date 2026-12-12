@@ -77,7 +77,7 @@ public class GeneticAlgorithmTests
         };
 
         algorithm.Validate(problem).IsValid.ShouldBeTrue();
-        algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken)
+        algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken)
             .Population.EvaluatedCandidates.Count.ShouldBe(4);
     }
 }

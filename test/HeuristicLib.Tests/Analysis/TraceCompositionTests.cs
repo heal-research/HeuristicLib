@@ -48,8 +48,8 @@ public class TraceCompositionTests
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 1);
         var trace = algorithm.Iterations.TracePopulationQuality();
         IAlgorithm<RealVector, PopulationState<RealVector>> receiver = algorithm;
-        var run = receiver.Substitute(trace, trace).CreateRun(problem, RandomNumberGenerator.Create(42), [trace]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = receiver.Substitute(trace, trace).CreateRun(problem, RandomNumberGenerator.Create(42), [trace], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
         run.Result(trace).SampleCount.ShouldBe(2);
     }
 
@@ -59,7 +59,7 @@ public class TraceCompositionTests
         var problem = CreateProblem();
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 1) with { Creator = new FailingCreator() };
         var trace = algorithm.Iterations.TracePopulationQuality();
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [trace]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [trace], cancellationToken: TestContext.Current.CancellationToken);
         Should.Throw<InvalidOperationException>(() => run.Stream());
         run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
         run.Result(trace).Snapshot().ShouldBeEmpty();
@@ -73,37 +73,33 @@ public class TraceCompositionTests
         var trace = algorithm.Iterations.TracePopulationQuality();
         IAlgorithm<RealVector, PopulationState<RealVector>> receiver = algorithm;
         var analyzed = receiver.Substitute(trace);
-        var run = analyzed.CreateRun(problem, RandomNumberGenerator.Create(42));
-        await using (var stream = run.Stream(cancellationToken: TestContext.Current.CancellationToken)
+        var run = analyzed.CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+        await using (var stream = run.Stream()
                                      .GetAsyncEnumerator(TestContext.Current.CancellationToken))
             (await stream.MoveNextAsync()).ShouldBeTrue();
         run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
         run.Result(trace).SampleCount.ShouldBe(1);
-        var another = analyzed.CreateRun(problem, RandomNumberGenerator.Create(43));
-        await another.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var another = analyzed.CreateRun(problem, RandomNumberGenerator.Create(43), cancellationToken: TestContext.Current.CancellationToken);
+        await another.CompleteAsync();
         another.Result(trace).SampleCount.ShouldBe(3);
         run.Result(trace).SampleCount.ShouldBe(1);
     }
 
     [Fact]
-    public async Task Cancellation_PausesTheRunAndPreservesCollectedSamples()
+    public async Task Cancellation_EndsTheRunAndPreservesCollectedSamples()
     {
         var problem = CreateProblem();
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 3);
         var trace = algorithm.Iterations.TracePopulationQuality();
         using var cancellation = new CancellationTokenSource();
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [trace]);
-        await using var stream = run.Stream(cancellationToken: cancellation.Token).GetAsyncEnumerator(cancellation.Token);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [trace], cancellationToken: cancellation.Token);
+        await using var stream = run.Stream().GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await stream.MoveNextAsync()).ShouldBeTrue();
         await cancellation.CancelAsync();
         await Should.ThrowAsync<OperationCanceledException>(async () => await stream.MoveNextAsync());
-        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
         run.Result(trace).SampleCount.ShouldBe(1);
-
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
-
-        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
-        run.Result(trace).SampleCount.ShouldBe(3);
     }
 
     private sealed record FailingCreator : Creator<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>
@@ -122,8 +118,8 @@ public class TraceCompositionTests
         var second = Analyzer.BestSoFar(algorithm.Evaluator, [evaluations.Clock]);
         var third = Analyzer.BestSoFar(algorithm.Evaluator, [evaluations.Clock]);
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [first, second, third, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [first, second, third, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(first).Select(point => new TracePoint<long, ObjectiveVector>(point.At(evaluations.Clock), point.Value)).Single().Time.ShouldBe(16);
         run.Result(second).Select(point => new TracePoint<long, ObjectiveVector>(point.At(evaluations.Clock), point.Value)).Single().Time.ShouldBe(16);
@@ -140,10 +136,10 @@ public class TraceCompositionTests
         var first = Analyzer.BestSoFar(algorithm.Evaluator, [evaluations.Clock]);
         var second = Analyzer.BestSoFar(algorithm.Evaluator, [evaluations.Clock]);
 
-        var firstRun = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [first, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)]);
-        await firstRun.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var secondRun = algorithm.CreateRun(problem, RandomNumberGenerator.Create(43), [second, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)]);
-        await secondRun.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var firstRun = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [first, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)], cancellationToken: TestContext.Current.CancellationToken);
+        await firstRun.CompleteAsync();
+        var secondRun = algorithm.CreateRun(problem, RandomNumberGenerator.Create(43), [second, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)], cancellationToken: TestContext.Current.CancellationToken);
+        await secondRun.CompleteAsync();
 
         firstRun.Result(first).Select(point => new TracePoint<long, ObjectiveVector>(point.At(evaluations.Clock), point.Value)).Single().Time.ShouldBe(16);
         secondRun.Result(second).Select(point => new TracePoint<long, ObjectiveVector>(point.At(evaluations.Clock), point.Value)).Single().Time.ShouldBe(16);
@@ -159,11 +155,11 @@ public class TraceCompositionTests
         var trace = algorithm.Iterations.TracePopulationCandidates();
         IAlgorithm<RealVector, PopulationState<RealVector>> receiver = algorithm;
         var analyzed = receiver.Substitute(trace);
-        var firstRun = analyzed.CreateRun(problem, RandomNumberGenerator.Create(42));
-        await firstRun.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var firstRun = analyzed.CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+        await firstRun.CompleteAsync();
         var first = firstRun.Result(trace).Snapshot();
-        var secondRun = analyzed.CreateRun(problem, RandomNumberGenerator.Create(43));
-        await secondRun.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var secondRun = analyzed.CreateRun(problem, RandomNumberGenerator.Create(43), cancellationToken: TestContext.Current.CancellationToken);
+        await secondRun.CompleteAsync();
         first.Count.ShouldBe(2);
         firstRun.Result(trace).SampleCount.ShouldBe(2);
         secondRun.Result(trace).SampleCount.ShouldBe(2);
@@ -178,9 +174,9 @@ public class TraceCompositionTests
         var quality = algorithm.Iterations.Trace(
             observation => observation.State.Population.EvaluatedCandidates.Select(candidate => candidate.ObjectiveVector).BestMedianWorst(observation.Problem.Objective),
             [iterations.Clock]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, algorithm.Iterations.Counting(iterations)]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, algorithm.Iterations.Counting(iterations)], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         var comparer = problem.Objective.GetRequiredTotalOrder();
         run.Result(quality).By(iterations.Clock).Select(point => point.Time).ShouldBe([1L, 2L, 3L]);
@@ -198,9 +194,9 @@ public class TraceCompositionTests
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 3);
         var firstDimension = algorithm.Iterations.Trace(
             observation => observation.State.Population.Candidates.Select(candidate => candidate[0]).MinMeanMax());
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [firstDimension]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [firstDimension], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(firstDimension).SampleCount.ShouldBe(3);
         foreach (var sample in run.Result(firstDimension).Snapshot())
@@ -219,9 +215,9 @@ public class TraceCompositionTests
         var offspring = algorithm.Crossover.Invocations.Trace(
             observation => observation.Offspring.Select(candidate => candidate[0]).MinMeanMax(),
             [iterations.Clock]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [offspring, algorithm.Iterations.Counting(iterations)]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [offspring, algorithm.Iterations.Counting(iterations)], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         // The initial population is created rather than crossed, so the crossover fires once per later generation.
         run.Result(offspring).SampleCount.ShouldBe(2);
@@ -237,9 +233,9 @@ public class TraceCompositionTests
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 2);
         var offspringCount = algorithm.Crossover.Invocations.Trace(
             observation => observation.Offspring.Count);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [offspringCount]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [offspringCount], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(offspringCount).Snapshot().ShouldHaveSingleItem().Value.ShouldBeGreaterThan(0);
     }
@@ -251,9 +247,9 @@ public class TraceCompositionTests
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 3) with { MutationRate = 1 };
         var crossed = algorithm.Crossover.Invocations.Trace(static observation => observation.Offspring.ToImmutableArray());
         var mutated = algorithm.Mutator.Invocations.Trace(static observation => observation.Offspring.ToImmutableArray());
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [crossed, mutated]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [crossed, mutated], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(crossed).SampleCount.ShouldBeGreaterThan(0);
         run.Result(crossed).Snapshot().Values.ShouldAllBe(offspring => offspring.Length > 0);
@@ -283,9 +279,9 @@ public class TraceCompositionTests
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 3);
         var first = algorithm.Iterations.TracePopulationCandidates();
         var second = algorithm.Iterations.TracePopulationCandidates();
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [first, second]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [first, second], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         first.ShouldNotBeSameAs(second);
         run.Result(first).SampleCount.ShouldBe(3);
@@ -300,9 +296,9 @@ public class TraceCompositionTests
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 3);
         var evaluations = new Counter();
         var batchSize = algorithm.Evaluator.Invocations.Trace(observation => observation.Candidates.Count, [evaluations.Clock]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [batchSize, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [batchSize, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(batchSize).SampleCount.ShouldBeGreaterThan(0);
         run.Result(batchSize).Snapshot().Values.ShouldAllBe(count => count > 0);
@@ -318,9 +314,9 @@ public class TraceCompositionTests
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 3);
         var mutated = algorithm.Mutator.Invocations.Trace(
             observation => observation.Offspring.Select(candidate => candidate[0]).MinMeanMax());
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [mutated]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [mutated], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(mutated).SampleCount.ShouldBeGreaterThan(0);
     }
@@ -335,9 +331,9 @@ public class TraceCompositionTests
         };
         var kept = algorithm.Interceptor.Invocations.Trace(
             observation => observation.State.Population.EvaluatedCandidates.Count);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [kept]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [kept], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(kept).Snapshot().Values.ShouldBe([5, 5, 5]);
     }
@@ -353,9 +349,9 @@ public class TraceCompositionTests
         var removed = algorithm.Interceptor.Invocations.Trace(
             observation => observation.UntransformedState.Population.EvaluatedCandidates.Count -
                            observation.State.Population.EvaluatedCandidates.Count);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [removed]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [removed], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(removed).SampleCount.ShouldBeGreaterThan(0);
         run.Result(removed).Snapshot().Values.ShouldAllBe(count => count == 11);
@@ -368,9 +364,9 @@ public class TraceCompositionTests
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 3);
         var first = algorithm.Evaluator.Invocations.Trace(observation => observation.Candidates.Count);
         var second = algorithm.Evaluator.Invocations.Trace(observation => observation.ObjectiveVectors.Count);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [first, second]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [first, second], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(first).SampleCount.ShouldBe(run.Result(second).SampleCount);
         run.Result(first).SampleCount.ShouldBeGreaterThan(0);
@@ -383,8 +379,8 @@ public class TraceCompositionTests
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 6);
         var every = algorithm.Iterations.Trace(observation => observation.Iteration);
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [every]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [every], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(every).SampleCount.ShouldBe(6);
     }
@@ -397,8 +393,8 @@ public class TraceCompositionTests
         var everyThird = algorithm.Iterations.Trace(observation => observation.Iteration,
             retention: TraceRetention.EveryNth(3));
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [everyThird]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [everyThird], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(everyThird).Snapshot().Values.ShouldBe([3L, 6L]);
     }
@@ -412,8 +408,8 @@ public class TraceCompositionTests
             observation => observation.State.Population.EvaluatedCandidates.Count,
             retention: TraceRetention.OnChange());
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [populationSize]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [populationSize], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         // The population size never changes, so only the first firing is kept.
         run.Result(populationSize).SampleCount.ShouldBe(1);
@@ -429,8 +425,8 @@ public class TraceCompositionTests
             clocks: [iterations.Clock],
             retention: TraceRetention.LatestOnly());
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [current, algorithm.Iterations.Counting(iterations)]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [current, algorithm.Iterations.Counting(iterations)], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         // Every firing replaced the one before it, so the trace holds the last one and its own moment.
         run.Result(current).SampleCount.ShouldBe(1);
@@ -447,8 +443,8 @@ public class TraceCompositionTests
         var best = Analyzer.BestSoFar(algorithm.Evaluator, [evaluations.Clock]);
         var batches = algorithm.Evaluator.Invocations.Trace(observation => observation.ObjectiveVectors.Min(vector => vector[0]), [evaluations.Clock]);
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [best, batches, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [best, batches, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         var comparer = problem.Objective.GetRequiredTotalOrder();
         var curve = run.Result(best).ToList();
@@ -478,8 +474,8 @@ public class TraceCompositionTests
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 3);
         var created = new CreatorCountAnalyzer(algorithm.Creator);
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [created]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [created], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         // The creator fills the initial population once, so one firing of 16 candidates.
         created.CreatedCandidates.ShouldBe(16);
@@ -494,11 +490,11 @@ public class TraceCompositionTests
         var crossoverCalls = new CrossoverCallClock(algorithm.Crossover);
         var quality = algorithm.Iterations.TracePopulationCandidates([crossoverCalls]);
 
-        var unplaced = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality]);
-        await unplaced.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var unplaced = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality], cancellationToken: TestContext.Current.CancellationToken);
+        await unplaced.CompleteAsync();
         unplaced.Result(quality).By(crossoverCalls).Select(point => point.Time).ShouldBe([0L, 0L, 0L]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, crossoverCalls]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, crossoverCalls], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         // The initial population is created rather than crossed, so the first generation is recorded at zero calls.
         run.Result(quality).By(crossoverCalls).Select(point => point.Time).ShouldBe([0L, 1L, 2L]);
@@ -586,8 +582,8 @@ public class TraceCompositionTests
         // Nothing here names an objective.
         var quality = algorithm.Iterations.TracePopulationCandidates();
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         var sample = run.Result(quality).Snapshot()[0].Value;
         if (maximize)

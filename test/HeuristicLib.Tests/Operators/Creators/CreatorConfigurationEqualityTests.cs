@@ -99,10 +99,10 @@ public class CreatorConfigurationEqualityTests
 
 
     [Fact]
-    public void SingleCandidateCreator_WithDifferentConcurrency_IsNotEqual()
+    public void SingleCandidateCreator_WithDifferentMaxDegreeOfParallelism_IsNotEqual()
     {
         var left = new ConstantCreator(1);
-        var right = left with { Concurrency = ExecutionConcurrency.Concurrent(2) };
+        var right = left with { MaxDegreeOfParallelism = 2 };
 
         left.ShouldNotBe(right);
     }

@@ -49,8 +49,8 @@ public class AlpsSpecs
             .ToValueArray());
         var oldestAge = algorithm.Iterations.Trace(observation => observation.State.AgedPopulation.EvaluatedCandidates.Max(member => observation.State.GetAge(member.Candidate)));
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [bestOfEachLayer, oldestAge]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [bestOfEachLayer, oldestAge], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(bestOfEachLayer).Snapshot().Count.ShouldBe(20);
         run.Result(oldestAge).Snapshot()[0].Value.ShouldBe(0);
@@ -62,7 +62,7 @@ public class AlpsSpecs
         var problem = new TravelingSalesmanProblem();
         var algorithm = AlpsGeneticAlgorithm.For(problem, layerSize: 10, ageGap: 5, agingScheme: new TriplingScheme(), maximumGenerations: 21);
 
-        var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), ct: TestContext.Current.CancellationToken);
+        var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: TestContext.Current.CancellationToken);
 
         // The second layer opens after 5 generations and the third after 15. The default scheme opens a fourth after 20.
         state.Layers.Count.ShouldBe(3);
@@ -78,7 +78,7 @@ public class AlpsSpecs
             selector: new TournamentSelector<AgedCandidate<Permutation>>(tournamentSize: 3),
             terminator: new OldestAgeTerminator(MaximumAge: 12));
 
-        var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), ct: TestContext.Current.CancellationToken);
+        var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: TestContext.Current.CancellationToken);
 
         state.AgedPopulation.EvaluatedCandidates.Max(member => state.GetAge(member.Candidate)).ShouldBe(12);
         state.Population.Candidates.ShouldAllBe(candidate => problem.SearchSpace.Contains(candidate));
@@ -93,8 +93,8 @@ public class AlpsSpecs
             terminator: StagnationTerminator.For(problem, stagnationThreshold: 5));
         var quality = algorithm.Iterations.TracePopulationQuality();
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality]);
-        var state = await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality], cancellationToken: TestContext.Current.CancellationToken);
+        var state = await run.CompleteAsync();
 
         var best = state.AgedPopulation.EvaluatedCandidates.Min(member => member.ObjectiveVector[0]);
         run.Result(quality).Snapshot()[^1].Value.Best[0].ShouldBe(best);

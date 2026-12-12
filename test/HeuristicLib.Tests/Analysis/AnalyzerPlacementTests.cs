@@ -41,7 +41,7 @@ public sealed class AnalyzerPlacementTests
     {
         var algorithm = new AdditiveStepAlgorithm(1);
         var trace = algorithm.Evaluator.Invocations.Trace(_ => 1);
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1));
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: Ct);
 
         Should.Throw<InvalidOperationException>(() => run.Result(trace)).Message.ShouldContain("CreateRun");
     }
@@ -52,7 +52,7 @@ public sealed class AnalyzerPlacementTests
         var algorithm = new AdditiveStepAlgorithm(1);
         var trace = algorithm.Evaluator.Invocations.Trace(_ => 1);
         _ = algorithm.Substitute(trace);
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1));
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: Ct);
 
         Should.Throw<InvalidOperationException>(() => run.Result(trace)).Message.ShouldContain("CreateRun");
     }
@@ -62,16 +62,16 @@ public sealed class AnalyzerPlacementTests
     {
         var algorithm = new AdditiveStepAlgorithm(1);
         var evaluations = new Counter();
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1));
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: Ct);
 
         run.Result(evaluations).CurrentCount.ShouldBe(0);
         var trace = algorithm.Evaluator.Invocations.Trace(_ => 1, [evaluations.Clock]);
-        var traced = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [trace]);
-        traced.Complete(cancellationToken: Ct);
+        var traced = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [trace], cancellationToken: Ct);
+        traced.Complete();
         traced.Result(trace).ShouldAllBe(entry => entry.At(evaluations.Clock) == 0);
         Should.Throw<InvalidOperationException>(() => algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1),
-            [new ProblemEvaluator<int>().Invocations.Counting(evaluations)])).Message.ShouldContain("configuration it receives");
-        algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [algorithm.Evaluator.Invocations.Counting(evaluations)]).Result(evaluations).CurrentCount.ShouldBe(0);
+            [new ProblemEvaluator<int>().Invocations.Counting(evaluations)], cancellationToken: Ct)).Message.ShouldContain("configuration it receives");
+        algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [algorithm.Evaluator.Invocations.Counting(evaluations)], cancellationToken: Ct).Result(evaluations).CurrentCount.ShouldBe(0);
     }
 
     // CreateRun places its analyzers with one Substitute call, which may also mix analyzers and plain substitutions.
@@ -95,7 +95,7 @@ public sealed class AnalyzerPlacementTests
     {
         var algorithm = new AdditiveStepAlgorithm(1);
         var trace = algorithm.Evaluator.Invocations.Trace(_ => 1);
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [trace]);
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [trace], cancellationToken: Ct);
 
         run.Result(trace).SampleCount.ShouldBe(0);
     }
@@ -103,7 +103,7 @@ public sealed class AnalyzerPlacementTests
     [Fact]
     public void ADefinitionThatNeedsNoPlacement_IsReadable()
     {
-        var run = new AdditiveStepAlgorithm(1).CreateRun(Problem, RandomNumberGenerator.Create(1));
+        var run = new AdditiveStepAlgorithm(1).CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: Ct);
 
         run.Result(new NoPlacement()).ShouldNotBeNull();
         run.Result(new Counter()).CurrentCount.ShouldBe(0);
@@ -114,9 +114,9 @@ public sealed class AnalyzerPlacementTests
     {
         var inner = new AdditiveStepAlgorithm(1);
         var trace = inner.Evaluator.Invocations.Trace(_ => 1);
-        var run = new WithDelegate(inner, () => 1).CreateRun(Problem, RandomNumberGenerator.Create(1));
+        var run = new WithDelegate(inner, () => 1).CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: Ct);
 
-        await run.CompleteAsync(cancellationToken: Ct);
+        await run.CompleteAsync();
 
         run.Result(trace).SampleCount.ShouldBe(0);
     }
@@ -134,9 +134,9 @@ public sealed class AnalyzerPlacementTests
         callback.Expand().Single().ShouldBeSameAs(callback.Expand().Single());
         IAlgorithm<int, PopulationState<int>> receiver = algorithm;
         var run = substitute
-            ? receiver.Substitute(callback).CreateRun(Problem, RandomNumberGenerator.Create(1))
-            : receiver.CreateRun(Problem, RandomNumberGenerator.Create(1), [callback]);
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+            ? receiver.Substitute(callback).CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: Ct)
+            : receiver.CreateRun(Problem, RandomNumberGenerator.Create(1), [callback], cancellationToken: Ct);
+        run.Complete();
 
         values.ShouldBe([1L]);
     }

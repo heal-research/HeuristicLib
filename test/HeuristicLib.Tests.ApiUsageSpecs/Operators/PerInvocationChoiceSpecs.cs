@@ -29,8 +29,8 @@ public sealed class PerInvocationChoiceSpecs
         var exploringCalls = new Counter();
         var choiceCalls = new Counter();
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(7), [fineTuning.Invocations.Counting(fineTuningCalls), exploring.Invocations.Counting(exploringCalls), mutator.Invocations.Counting(choiceCalls)]);
-        var states = run.Stream(cancellationToken: TestContext.Current.CancellationToken)
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(7), [fineTuning.Invocations.Counting(fineTuningCalls), exploring.Invocations.Counting(exploringCalls), mutator.Invocations.Counting(choiceCalls)], cancellationToken: TestContext.Current.CancellationToken);
+        var states = run.Stream()
             .ToList();
 
         states.Count.ShouldBe(5);

@@ -64,5 +64,5 @@ public sealed class AlgorithmRandomStreamTests
     }
 
     private static void Run<TState>(IAlgorithm<RealVector, TState> algorithm) where TState : class, ISearchState =>
-        algorithm.RunToCompletion(new TestFunctionProblem(new SphereFunction(3)), RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        algorithm.RunToCompletion(new TestFunctionProblem(new SphereFunction(3)), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 }

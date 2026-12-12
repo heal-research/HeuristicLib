@@ -5,6 +5,8 @@
         <IsTestProject>true</IsTestProject>
         <AssemblyName>HEAL.HeuristicLib.Tests</AssemblyName>
         <RootNamespace>HEAL.HeuristicLib.Tests</RootNamespace>
+        <!-- CsCheck blocks a pool thread per property test, which starves tests that need a second thread. -->
+        <ThreadPoolMinThreads>256</ThreadPoolMinThreads>
     </PropertyGroup>
 
     <ItemGroup>

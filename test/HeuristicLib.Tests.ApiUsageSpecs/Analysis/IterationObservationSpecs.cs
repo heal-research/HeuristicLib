@@ -23,9 +23,9 @@ public class IterationObservationSpecs
         var algorithm = CreateGeneticAlgorithm(problem, maximumGenerations: 3);
         var iterations = new Counter();
         var quality = algorithm.Iterations.TracePopulationCandidates([iterations.Clock]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, algorithm.Iterations.Counting(iterations)]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, algorithm.Iterations.Counting(iterations)], cancellationToken: TestContext.Current.CancellationToken);
 
-        await foreach (var state in run.Stream(cancellationToken: TestContext.Current.CancellationToken))
+        await foreach (var state in run.Stream())
         {
             run.Result(quality).Latest.ShouldNotBeNull();
             var current = run.Result(quality).Snapshot();
@@ -42,9 +42,9 @@ public class IterationObservationSpecs
         var algorithm = CreateGeneticAlgorithm(problem, maximumGenerations: 5);
 
         var qualityAnalyzer = algorithm.Iterations.TracePopulationCandidates();
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [qualityAnalyzer]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [qualityAnalyzer], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         var qualityCurve = run.Result(qualityAnalyzer).Snapshot();
 
@@ -59,9 +59,9 @@ public class IterationObservationSpecs
         var algorithm = CreateGeneticAlgorithm(problem, maximumGenerations: 5);
 
         var qualityAnalyzer = algorithm.Iterations.TracePopulationCandidates();
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [qualityAnalyzer]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [qualityAnalyzer], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(qualityAnalyzer).SampleCount.ShouldBe(5);
     }
@@ -74,9 +74,9 @@ public class IterationObservationSpecs
         var cycle = (CycleAlgorithm.Create(innerAlgorithm) with { MaximumCycles = 2 }).Sharing(innerAlgorithm);
 
         var innerQuality = innerAlgorithm.Iterations.TracePopulationCandidates();
-        var run = cycle.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [innerQuality]);
+        var run = cycle.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [innerQuality], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(innerQuality).SampleCount.ShouldBe(6);
     }
@@ -88,10 +88,10 @@ public class IterationObservationSpecs
         var algorithm = CreateGeneticAlgorithm(problem, maximumGenerations: 4);
 
         var qualityAnalyzer = algorithm.Iterations.TracePopulationCandidates();
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [qualityAnalyzer]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [qualityAnalyzer], cancellationToken: TestContext.Current.CancellationToken);
 
         var streamedStates = new List<PopulationState<RealVector>>();
-        await foreach (var state in run.Stream(cancellationToken: TestContext.Current.CancellationToken))
+        await foreach (var state in run.Stream())
         {
             streamedStates.Add(state);
         }

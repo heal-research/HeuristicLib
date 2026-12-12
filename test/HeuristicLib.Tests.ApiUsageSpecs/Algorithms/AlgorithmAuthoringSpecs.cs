@@ -24,7 +24,7 @@ public class AlgorithmAuthoringSpecs
         var finalState = await algorithm.RunToCompletionAsync(
             problem,
             RandomNumberGenerator.Create(42),
-            ct: TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         finalState.EvaluatedCandidate.Candidate.ShouldBe(new RealVector(1.0, 0.0, 0.0));
     }
@@ -38,12 +38,12 @@ public class AlgorithmAuthoringSpecs
         var firstRunState = await algorithm.RunToCompletionAsync(
             problem,
             RandomNumberGenerator.Create(123),
-            ct: TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         var secondRunState = await algorithm.RunToCompletionAsync(
             problem,
             RandomNumberGenerator.Create(456),
-            ct: TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         firstRunState.EvaluatedCandidate.Candidate.ShouldBe(new RealVector(1.0, 2.0, 1.0));
         secondRunState.EvaluatedCandidate.Candidate.ShouldBe(new RealVector(1.0, 2.0, 1.0));
@@ -58,8 +58,8 @@ public class AlgorithmAuthoringSpecs
         var algorithm = configuration.TerminatedAfterIterations(1);
 
         var runs = await Task.WhenAll(
-            algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(123), ct: TestContext.Current.CancellationToken),
-            algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(456), ct: TestContext.Current.CancellationToken));
+            algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(123), cancellationToken: TestContext.Current.CancellationToken),
+            algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(456), cancellationToken: TestContext.Current.CancellationToken));
 
         runs.Select(state => state.EvaluatedCandidate.Candidate).ShouldBe([new RealVector(1.0, 2.0, 1.0), new RealVector(1.0, 2.0, 1.0)]);
         configuration.Creator.ShouldBeSameAs(creator);
@@ -78,7 +78,7 @@ public class AlgorithmAuthoringSpecs
         var finalState = await algorithm.RunToCompletionAsync(
             problem,
             RandomNumberGenerator.Create(789),
-            ct: TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         finalState.EvaluatedCandidate.Candidate.ShouldBe(new RealVector(1.0, 2.0, 2.0));
     }

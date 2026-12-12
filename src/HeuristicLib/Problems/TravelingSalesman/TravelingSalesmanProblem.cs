@@ -30,7 +30,7 @@ public class TravelingSalesmanProblem(ITravelingSalesmanProblemData problemData)
         return true;
     }
 
-    public override ObjectiveVector Evaluate(Permutation solution, IRandomNumberGenerator random)
+    public override ObjectiveVector Evaluate(Permutation solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         var totalDistance = 0.0;
         for (var i = 0; i < solution.Count - 1; i++)

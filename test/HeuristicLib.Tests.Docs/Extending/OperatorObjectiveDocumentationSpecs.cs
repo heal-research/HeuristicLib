@@ -25,9 +25,10 @@ public sealed class ProblemWithObjective<TCandidate, TSearchSpace>(
 
     public IReadOnlyList<ObjectiveVector> Evaluate(
         IReadOnlyList<TCandidate> candidates,
-        IRandomNumberGenerator random)
+        IRandomNumberGenerator random,
+        CancellationToken cancellationToken = default)
     {
-        return problem.Evaluate(candidates, random);
+        return problem.Evaluate(candidates, random, cancellationToken);
     }
 }
 #endregion operator-objective-problem
@@ -145,7 +146,7 @@ public sealed class OperatorObjectiveDocumentationSpecs
         }.TerminatedAfterIterations(1);
 
         var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(42),
-            ct: TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         // The problem minimizes, so the sample's best is 1.0. The selector ranks under the maximizing problem it was resolved under.
         state.EvaluatedCandidate.Candidate.ShouldBe(new RealVector(3.0));
@@ -164,7 +165,7 @@ public sealed class OperatorObjectiveDocumentationSpecs
         }.TerminatedAfterIterations(1);
 
         var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(42),
-            ct: TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         state.EvaluatedCandidate.Candidate.ShouldBe(new RealVector(3.0));
     }

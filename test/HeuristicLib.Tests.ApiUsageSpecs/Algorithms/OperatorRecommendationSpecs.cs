@@ -54,9 +54,9 @@ public class OperatorRecommendationSpecs
 
         var algorithm = GeneticAlgorithm.For(problem, populationSize: 20, maximumGenerations: 5);
         var qualityAnalyzer = algorithm.Iterations.TracePopulationCandidates();
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [qualityAnalyzer]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [qualityAnalyzer], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(qualityAnalyzer).SampleCount.ShouldBe(5);
     }
@@ -81,8 +81,8 @@ public class OperatorRecommendationSpecs
         algorithm.Mutator.ShouldBeOfType<InversionMutator>();
 
         var finalState = await algorithm
-            .CreateRun(problem, RandomNumberGenerator.Create(seed: 42))
-            .CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+            .CreateRun(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: TestContext.Current.CancellationToken)
+            .CompleteAsync();
 
         finalState.Population.EvaluatedCandidates.Count.ShouldBe(20);
     }
@@ -103,8 +103,8 @@ public class OperatorRecommendationSpecs
         var assignment = new QuadraticAssignmentProblem(
             new QuadraticAssignmentProblemData(SymmetricMatrix(), SymmetricMatrix()));
 
-        algorithm.RunToCompletion(tour, RandomNumberGenerator.Create(seed: 1), ct: TestContext.Current.CancellationToken).ShouldNotBeNull();
-        algorithm.RunToCompletion(assignment, RandomNumberGenerator.Create(seed: 1), ct: TestContext.Current.CancellationToken).ShouldNotBeNull();
+        algorithm.RunToCompletion(tour, RandomNumberGenerator.Create(seed: 1), cancellationToken: TestContext.Current.CancellationToken).ShouldNotBeNull();
+        algorithm.RunToCompletion(assignment, RandomNumberGenerator.Create(seed: 1), cancellationToken: TestContext.Current.CancellationToken).ShouldNotBeNull();
     }
 
     [Fact]
@@ -301,6 +301,6 @@ public class OperatorRecommendationSpecs
             return true;
         }
 
-        public override ObjectiveVector Evaluate(RealVector candidate, IRandomNumberGenerator random) => 0.0;
+        public override ObjectiveVector Evaluate(RealVector candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default) => 0.0;
     }
 }

@@ -20,6 +20,15 @@ public class FuncProblemTests
         problem.SearchSpace.ShouldBe(searchSpace);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-2)]
+    public void AnInvalidMaxDegreeOfParallelism_IsRejectedWhenTheProblemIsCreated(int maxDegreeOfParallelism)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => new FuncProblem<int, DummySearchSpace<int>>((int x) => (double)x, DummySearchSpace<int>.Instance, SingleObjective.Minimize) { MaxDegreeOfParallelism = maxDegreeOfParallelism })
+            .ActualValue.ShouldBe(maxDegreeOfParallelism);
+    }
+
     [Fact]
     public void Create_ShouldReturnProblem_ThatUsesProvidedEvaluateFunction()
     {
@@ -34,7 +43,7 @@ public class FuncProblemTests
           objective: objective);
 
         // Act
-        var result = problem.Evaluate(4, rng);
+        var result = problem.Evaluate(4, rng, TestContext.Current.CancellationToken);
 
         // Assert
         result.ShouldBe((ObjectiveVector)10.0);
@@ -60,7 +69,7 @@ public class FuncProblemTests
           objective: objective);
 
         // Act
-        var result = problem.Evaluate(42, rng);
+        var result = problem.Evaluate(42, rng, TestContext.Current.CancellationToken);
 
         // Assert
         receivedSolution.ShouldBe(42);
@@ -85,8 +94,8 @@ public class FuncProblemTests
           encoding: searchSpace,
           objective: objective);
 
-        problem.Evaluate(1, rng);
-        problem.Evaluate(2, rng);
+        problem.Evaluate(1, rng, TestContext.Current.CancellationToken);
+        problem.Evaluate(2, rng, TestContext.Current.CancellationToken);
 
         calls.ShouldBe(2);
     }

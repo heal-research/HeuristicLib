@@ -38,8 +38,8 @@ public sealed class DecodedProblem<TGenotype, TGenotypeSearchSpace, TCandidate, 
         return Decoder.Decode(genotype, Problem.SearchSpace);
     }
 
-    public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TGenotype> candidates, IRandomNumberGenerator random)
+    public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TGenotype> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
-        return Problem.Evaluate([.. candidates.Select(Decode)], random);
+        return Problem.Evaluate([.. candidates.Select(Decode)], random, cancellationToken);
     }
 }

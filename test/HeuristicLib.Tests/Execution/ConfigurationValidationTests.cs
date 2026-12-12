@@ -174,7 +174,7 @@ public class ConfigurationValidationTests
             .Message.ShouldContain("Algorithms[1].Evaluator.Repetitions: must be positive, but is 0");
         evaluated.Count.ShouldBe(0);
 
-        Should.Throw<InvalidOperationException>(() => cycle.RunToCompletion(problem, RandomNumberGenerator.Create(1), validate: false, ct: TestContext.Current.CancellationToken))
+        Should.Throw<InvalidOperationException>(() => cycle.RunToCompletion(problem, RandomNumberGenerator.Create(1), validate: false, cancellationToken: TestContext.Current.CancellationToken))
             .Message.ShouldContain("Repetitions: must be positive, but is 0");
         evaluated.Count.ShouldBe(1);
     }

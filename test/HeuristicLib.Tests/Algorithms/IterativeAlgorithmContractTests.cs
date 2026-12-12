@@ -40,7 +40,7 @@ public abstract class IterativeAlgorithmContractTests<TCandidate, TSearchSpace, 
     public void Complete_EqualsLastStreamState(string name)
     {
         ExemptIfDeclared(nameof(Complete_EqualsLastStreamState), name);
-        var complete = Implementations[name]().RunToCompletion(Problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        var complete = Implementations[name]().RunToCompletion(Problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
         AssertSameState(Stream(name, 42)[^1], complete);
     }
 
@@ -74,7 +74,7 @@ public abstract class IterativeAlgorithmContractTests<TCandidate, TSearchSpace, 
     private TState[] Stream(string name, int seed)
     {
         return Implementations[name]()
-            .RunStreaming(Problem, RandomNumberGenerator.Create(seed), ct: TestContext.Current.CancellationToken).ToArray();
+            .RunStreaming(Problem, RandomNumberGenerator.Create(seed), cancellationToken: TestContext.Current.CancellationToken).ToArray();
     }
 
     private void AssertSameState(TState expected, TState actual)

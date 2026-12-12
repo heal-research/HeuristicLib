@@ -55,10 +55,10 @@ public class SubstitutedAnalysisTests
         var trace = m.Invocations.Trace(_ => 1);
         var cycle = Cycle(NewCaller("A", 3, 1, m, box), NewCaller("B", 2, 1, m, box)).Substitute(trace);
 
-        var first = cycle.CreateRun(Problem, Rng);
-        first.Complete(cancellationToken: Ct);
-        var second = cycle.CreateRun(Problem, Rng);
-        second.Complete(cancellationToken: Ct);
+        var first = cycle.CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        first.Complete();
+        var second = cycle.CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        second.Complete();
 
         box.Builds.ShouldBe(8);
         first.Result(trace).SampleCount.ShouldBe(10);
@@ -75,10 +75,10 @@ public class SubstitutedAnalysisTests
         var a = NewCaller("A", 3, 1, m, box);
         var b = NewCaller("B", 2, 1, m, box);
 
-        var first = (CycleAlgorithm.Create<int, PopulationState<int>>(a.Substitute(onA.Expand()), b) with { MaximumCycles = 1 }).CreateRun(Problem, Rng);
-        first.Complete(cancellationToken: Ct);
-        var second = (CycleAlgorithm.Create<int, PopulationState<int>>(a with { Mutator = m.Observed(inSlot) }, b) with { MaximumCycles = 1 }).CreateRun(Problem, Rng);
-        second.Complete(cancellationToken: Ct);
+        var first = (CycleAlgorithm.Create<int, PopulationState<int>>(a.Substitute(onA.Expand()), b) with { MaximumCycles = 1 }).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        first.Complete();
+        var second = (CycleAlgorithm.Create<int, PopulationState<int>>(a with { Mutator = m.Observed(inSlot) }, b) with { MaximumCycles = 1 }).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        second.Complete();
 
         first.Result(onA).SampleCount.ShouldBe(3);
         second.Result(inSlot).SampleCount.ShouldBe(3);
@@ -104,7 +104,7 @@ public class SubstitutedAnalysisTests
             var counted = root.Substitute(Substitution.Of<IAlgorithm<int, PopulationState<int>>>(
                 node => new CountedAlgorithm<int, PopulationState<int>, AlgorithmCallObservation<int, PopulationState<int>>>(node, calls)));
             var run = counted.CreateRun(Problem, Rng);
-            run.Complete(cancellationToken: Ct);
+            run.Complete();
             return run.Result(calls).CurrentCount;
         }
     }
@@ -118,19 +118,19 @@ public class SubstitutedAnalysisTests
 
         var once = new Counter();
         var substitution = Substitution.Of(m, node => node.Counted(once));
-        var twiceListed = a.Substitute(substitution, substitution).CreateRun(Problem, Rng);
-        twiceListed.Complete(cancellationToken: Ct);
+        var twiceListed = a.Substitute(substitution, substitution).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        twiceListed.Complete();
         twiceListed.Result(once).CurrentCount.ShouldBe(3);
 
         var (first, second) = (new Counter(), new Counter());
-        var separate = a.Substitute(Substitution.Of(m, node => node.Counted(first)), Substitution.Of(m, node => node.Counted(second))).CreateRun(Problem, Rng);
-        separate.Complete(cancellationToken: Ct);
+        var separate = a.Substitute(Substitution.Of(m, node => node.Counted(first)), Substitution.Of(m, node => node.Counted(second))).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        separate.Complete();
         separate.Result(first).CurrentCount.ShouldBe(3);
         separate.Result(second).CurrentCount.ShouldBe(3);
 
         var written = new Counter();
-        var writtenTwice = (a with { Mutator = m.Counted(written).Counted(written) }).CreateRun(Problem, Rng);
-        writtenTwice.Complete(cancellationToken: Ct);
+        var writtenTwice = (a with { Mutator = m.Counted(written).Counted(written) }).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        writtenTwice.Complete();
         writtenTwice.Result(written).CurrentCount.ShouldBe(6);
 
         // Case 3 of the spec, a target this graph does not hold, is an error rather than a count of 0.
@@ -146,8 +146,8 @@ public class SubstitutedAnalysisTests
         var trace = m.Invocations.Trace(_ => 1);
         var a = NewCaller("A", 3, 1, m, box).Substitute(trace.Expand());
 
-        var run = Cycle(a, NewCaller("B", 2, 1, m, box)).CreateRun(Problem, Rng);
-        run.Complete(cancellationToken: Ct);
+        var run = Cycle(a, NewCaller("B", 2, 1, m, box)).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(trace).SampleCount.ShouldBe(6);
     }
@@ -161,12 +161,12 @@ public class SubstitutedAnalysisTests
         var cycle = Cycle(NewCaller("A", 3, 1, m, box), new BrokenAlgorithm());
         var counted = cycle.Substitute(trace.Expand()).Counting(m, out var calls);
 
-        var run = counted.CreateRun(Problem, Rng);
+        var run = counted.CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
         run.LifecycleState.ShouldBe(RunLifecycleState.Ready);
-        Should.Throw<InvalidOperationException>(() => run.Complete(cancellationToken: Ct)).Message.ShouldBe("broken");
+        Should.Throw<InvalidOperationException>(() => run.Complete()).Message.ShouldBe("broken");
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
-        Should.Throw<InvalidOperationException>(() => run.Complete(cancellationToken: Ct));
+        Should.Throw<InvalidOperationException>(() => run.Complete());
         run.Result(trace).SampleCount.ShouldBe(3);
         run.Result(calls).CurrentCount.ShouldBe(3);
     }
@@ -191,8 +191,8 @@ public class SubstitutedAnalysisTests
         var batches = flaky.Invocations.Trace(observation => observation.Candidates.Count, [evaluations.Clock]);
         IAlgorithm<int, PopulationState<int>> a = NewCaller("A", 3, 1, flaky.Retry(2), box);
 
-        var run = a.CreateRun(Problem, Rng, [batches, flaky.Invocations.Counting(evaluations)]);
-        run.Complete(cancellationToken: Ct);
+        var run = a.CreateRun(Problem, Rng, [batches, flaky.Invocations.Counting(evaluations)], cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(batches).Snapshot().Values.ShouldBe([1, 1, 1]);
         run.Result(batches).By(evaluations.Clock).Select(point => point.Time).ShouldBe([1L, 2L, 3L]);
@@ -207,10 +207,10 @@ public class SubstitutedAnalysisTests
         var evaluations = new Counter();
         var best = Analyzer.BestSoFar(ga.Evaluator, [evaluations.Clock], TraceRetention.EveryNth(2));
 
-        var attached = ga.CreateRun(problem, RandomNumberGenerator.Create(7), [best, ga.Evaluator.Invocations.CountingCandidates(evaluations)]);
-        await attached.CompleteAsync(cancellationToken: Ct);
-        var placed = ga.Substitute(best, ga.Evaluator.Invocations.CountingCandidates(evaluations)).CreateRun(problem, RandomNumberGenerator.Create(7));
-        await placed.CompleteAsync(cancellationToken: Ct);
+        var attached = ga.CreateRun(problem, RandomNumberGenerator.Create(7), [best, ga.Evaluator.Invocations.CountingCandidates(evaluations)], cancellationToken: TestContext.Current.CancellationToken);
+        await attached.CompleteAsync();
+        var placed = ga.Substitute(best, ga.Evaluator.Invocations.CountingCandidates(evaluations)).CreateRun(problem, RandomNumberGenerator.Create(7), cancellationToken: TestContext.Current.CancellationToken);
+        await placed.CompleteAsync();
 
         attached.Result(best).Select(point => new TracePoint<long, ObjectiveVector>(point.At(evaluations.Clock), point.Value)).ToList().Count.ShouldBeGreaterThan(0);
         placed.Result(best).Select(point => new TracePoint<long, ObjectiveVector>(point.At(evaluations.Clock), point.Value)).ToList().ShouldBe(attached.Result(best).Select(point => new TracePoint<long, ObjectiveVector>(point.At(evaluations.Clock), point.Value)).ToList());
@@ -227,8 +227,8 @@ public class SubstitutedAnalysisTests
         var calls = Analyzer.Trace<AlgorithmCallObservation<int, PopulationState<int>>, AlgorithmCallEvent>([a.Calls, idle.Calls], observation => observation.Event);
         IAlgorithm<int, PopulationState<int>> cycle = Cycle(a, idle) with { MaximumCycles = 1 };
 
-        var run = cycle.CreateRun(Problem, Rng, [calls]);
-        run.Complete(cancellationToken: Ct);
+        var run = cycle.CreateRun(Problem, Rng, [calls], cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(calls).Snapshot().Values.ShouldBe([AlgorithmCallEvent.Started, AlgorithmCallEvent.Completed, AlgorithmCallEvent.Started, AlgorithmCallEvent.Completed]);
     }
@@ -241,8 +241,8 @@ public class SubstitutedAnalysisTests
         var trace = m.Invocations.Trace(_ => 1);
         var shared = Cycle(NewCaller("A", 3, 1, m, box), NewCaller("B", 2, 1, m, box)).Sharing(m);
 
-        var run = shared.CreateRun(Problem, Rng, [trace]);
-        run.Complete(cancellationToken: Ct);
+        var run = shared.CreateRun(Problem, Rng, [trace], cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         box.Builds.ShouldBe(1);
         run.Result(trace).SampleCount.ShouldBe(10);
@@ -257,8 +257,8 @@ public class SubstitutedAnalysisTests
         var mutations = new Counter();
 
         var terminated = ga with { Terminator = new AfterOperatorCountTerminator<RealVector>(mutations, 3) };
-        var run = terminated.CreateRun(problem, RandomNumberGenerator.Create(42), [ga.Mutator.Invocations.Counting(mutations)]);
-        var states = run.Stream(cancellationToken: Ct).Count();
+        var run = terminated.CreateRun(problem, RandomNumberGenerator.Create(42), [ga.Mutator.Invocations.Counting(mutations)], cancellationToken: TestContext.Current.CancellationToken);
+        var states = run.Stream().Count();
 
         states.ShouldBeLessThan(50);
         run.Result(mutations).CurrentCount.ShouldBeGreaterThanOrEqualTo(3);
@@ -273,10 +273,10 @@ public class SubstitutedAnalysisTests
         var best = Analyzer.BestSoFar(ga.Evaluator);
         var placed = ga.Substitute(best);
 
-        var first = placed.CreateRun(problem, RandomNumberGenerator.Create(1));
-        var second = placed.CreateRun(problem, RandomNumberGenerator.Create(1));
-        await first.CompleteAsync(cancellationToken: Ct);
-        await second.CompleteAsync(cancellationToken: Ct);
+        var first = placed.CreateRun(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
+        var second = placed.CreateRun(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
+        await first.CompleteAsync();
+        await second.CompleteAsync();
 
         first.Result(best).ShouldNotBeSameAs(second.Result(best));
         second.Result(best).Select(point => point.Value).ToList().ShouldBe(first.Result(best).Select(point => point.Value).ToList());
@@ -297,8 +297,8 @@ public class SubstitutedAnalysisTests
         IReadOnlyList<Substitution> substitutions = firstThenSecond
             ? [.. first.Expand(), .. second.Expand(), m.Invocations.Counting(clock)]
             : [.. second.Expand(), .. first.Expand(), m.Invocations.Counting(clock)];
-        var run = a.Substitute(substitutions).CreateRun(Problem, Rng);
-        run.Complete(cancellationToken: Ct);
+        var run = a.Substitute(substitutions).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(clock).CurrentCount.ShouldBe(3);
         run.Result(first).By(clock.Clock).Select(point => point.Time).ShouldBe([1L, 2L, 3L]);
@@ -314,8 +314,8 @@ public class SubstitutedAnalysisTests
         var first = m.Invocations.Trace(_ => 1, [clock]);
         var second = m.Invocations.Trace(_ => 2, [clock]);
 
-        var run = NewCaller("A", 3, 1, m, box).Substitute([.. first.Expand(), .. second.Expand(), clock]).CreateRun(Problem, Rng);
-        run.Complete(cancellationToken: Ct);
+        var run = NewCaller("A", 3, 1, m, box).Substitute([.. first.Expand(), .. second.Expand(), clock]).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result<IClockReading<long>>(clock).Read().ShouldBe(3);
         run.Result(first).By(clock).Select(point => point.Time).ShouldBe([1L, 2L, 3L]);
@@ -331,8 +331,8 @@ public class SubstitutedAnalysisTests
         var first = m.Invocations.Trace(_ => 1, [clock.Clock]);
         var second = m.Invocations.Trace(_ => 2, [clock.Clock]);
 
-        var run = NewCaller("A", 3, 1, m, box).Substitute(first).Substitute(second, m.Invocations.Counting(clock)).CreateRun(Problem, Rng);
-        run.Complete(cancellationToken: Ct);
+        var run = NewCaller("A", 3, 1, m, box).Substitute(first).Substitute(second, m.Invocations.Counting(clock)).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(clock).CurrentCount.ShouldBe(3);
         run.Result(first).By(clock.Clock).Select(point => point.Time).ShouldBe([1L, 2L, 3L]);
@@ -349,10 +349,10 @@ public class SubstitutedAnalysisTests
         var aroundTheCount = counted.Mutator.Invocations.Trace(_ => 1, [calls.Clock]);
         var insideTheCount = m.Invocations.Trace(_ => 1, [calls.Clock]);
 
-        var around = counted.Substitute(aroundTheCount.Expand()).CreateRun(Problem, Rng);
-        around.Complete(cancellationToken: Ct);
-        var inside = counted.Substitute(insideTheCount.Expand()).CreateRun(Problem, Rng);
-        inside.Complete(cancellationToken: Ct);
+        var around = counted.Substitute(aroundTheCount.Expand()).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        around.Complete();
+        var inside = counted.Substitute(insideTheCount.Expand()).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        inside.Complete();
 
         around.Result(aroundTheCount).By(calls.Clock).Select(point => point.Time).ShouldBe([1L, 2L, 3L]);
         inside.Result(insideTheCount).By(calls.Clock).Select(point => point.Time).ShouldBe([0L, 1L, 2L]);
@@ -398,8 +398,8 @@ public class SubstitutedAnalysisTests
 
         Should.Throw<InvalidOperationException>(() => a.Substitute(states.Expand()));
 
-        var run = receiver.Substitute(states.Expand()).CreateRun(Problem, Rng);
-        run.Complete(cancellationToken: Ct);
+        var run = receiver.Substitute(states.Expand()).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
         run.Result(states).Snapshot().Values.ShouldBe([1L, 2L, 3L]);
     }
 
@@ -410,13 +410,13 @@ public class SubstitutedAnalysisTests
         var a = NewCaller("A", 1, 3, m, box);
 
         var counted = a.Counting(a.Iterations, out var iterations).Counting(m, out var mutations);
-        var run = counted.CreateRun(Problem, Rng);
-        run.Complete(cancellationToken: Ct);
+        var run = counted.CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
         run.Result(iterations).CurrentCount.ShouldBe(3);
         run.Result(mutations).CurrentCount.ShouldBe(3);
 
-        var byCalls = a.Counting(a.Calls, out var calls).CreateRun(Problem, Rng);
-        byCalls.Complete(cancellationToken: Ct);
+        var byCalls = a.Counting(a.Calls, out var calls).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        byCalls.Complete();
         byCalls.Result(calls).CurrentCount.ShouldBe(1);
     }
 
@@ -447,8 +447,8 @@ public class SubstitutedAnalysisTests
 
         var mutations = new Counter();
         var iterations = new Counter();
-        var run = a.Substitute(m.Invocations.Counting(mutations), a.Iterations.Counting(iterations)).CreateRun(Problem, Rng);
-        run.Complete(cancellationToken: Ct);
+        var run = a.Substitute(m.Invocations.Counting(mutations), a.Iterations.Counting(iterations)).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(mutations).CurrentCount.ShouldBe(3);
         run.Result(iterations).CurrentCount.ShouldBe(3);
@@ -461,8 +461,8 @@ public class SubstitutedAnalysisTests
         IAlgorithm<int, PopulationState<int>> a = NewCaller("A", 1, 2, m, box);
         var cycle = Cycle(a, NewCaller("B", 1, 1, m, box));
 
-        var run = cycle.Counting(a.Iterations, out var iterations).CreateRun(Problem, Rng);
-        run.Complete(cancellationToken: Ct);
+        var run = cycle.Counting(a.Iterations, out var iterations).CreateRun(Problem, Rng, cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(iterations).CurrentCount.ShouldBe(4);
     }
@@ -502,9 +502,9 @@ public class SubstitutedAnalysisTests
         var placement = evaluator.Invocations.Counting(counter);
         var run = algorithm.CreateRun(Problem, Rng, substitutions: placementLast
             ? [first, second, placement]
-            : [placement, first, second]);
+            : [placement, first, second], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: Ct);
+        run.Complete();
 
         run.Result(counter).CurrentCount.ShouldBe(3);
         long[] expected = placementLast ? [1, 2, 3] : [0, 1, 2];
@@ -525,7 +525,7 @@ public class SubstitutedAnalysisTests
 
     private static List<string> States(IAlgorithm<RealVector, PopulationState<RealVector>> algorithm, TestFunctionProblem problem)
     {
-        var stream = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: Ct);
+        var stream = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: Ct);
         return [.. Enumerable.Select(stream,
             static state => string.Join(";", state.Population.EvaluatedCandidates.Select(static member => $"{member.Candidate}|{member.ObjectiveVector}")))];
     }

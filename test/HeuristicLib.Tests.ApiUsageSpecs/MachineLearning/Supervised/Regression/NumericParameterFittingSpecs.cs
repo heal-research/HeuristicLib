@@ -74,7 +74,7 @@ public class NumericParameterFittingSpecs
                 .CheckedForImprovement(evaluator)
         };
 
-        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         result.Population.EvaluatedCandidates.ShouldNotBeEmpty();
     }
@@ -91,7 +91,7 @@ public class NumericParameterFittingSpecs
             Refiner = new NumericParameterFittingRefiner().AppliedAtRate(0.25)
         };
 
-        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         result.Population.EvaluatedCandidates.ShouldNotBeEmpty();
     }
@@ -109,7 +109,7 @@ public class NumericParameterFittingSpecs
             Refiner = new NumericParameterFittingRefiner { FittingData = everySecondRow }
         };
 
-        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         result.Population.EvaluatedCandidates.ShouldNotBeEmpty();
     }
@@ -118,7 +118,7 @@ public class NumericParameterFittingSpecs
         GeneticAlgorithm<ExpressionTree> algorithm,
         SymbolicRegressionProblem problem)
     {
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
         return state.Population.EvaluatedCandidates.Min(candidate => candidate.ObjectiveVector[0]);
     }
 
@@ -173,10 +173,10 @@ public class NumericParameterFittingSpecs
             Refiner = new NumericParameterFittingRefiner().CheckedForImprovement()
         };
 
-        var sharedRun = sharing.CreateRun(problem, RandomNumberGenerator.Create(42), [sharedEvaluator.Invocations.CountingCandidates(sharedCounter)]);
-        sharedRun.Complete(cancellationToken: TestContext.Current.CancellationToken);
-        var ownRun = notSharing.CreateRun(problem, RandomNumberGenerator.Create(42), [algorithmEvaluator.Invocations.CountingCandidates(ownCounter)]);
-        ownRun.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var sharedRun = sharing.CreateRun(problem, RandomNumberGenerator.Create(42), [sharedEvaluator.Invocations.CountingCandidates(sharedCounter)], cancellationToken: TestContext.Current.CancellationToken);
+        sharedRun.Complete();
+        var ownRun = notSharing.CreateRun(problem, RandomNumberGenerator.Create(42), [algorithmEvaluator.Invocations.CountingCandidates(ownCounter)], cancellationToken: TestContext.Current.CancellationToken);
+        ownRun.Complete();
 
         // The shared counter saw the algorithm's evaluations plus the two comparison evaluations per refined candidate.
         // The private one saw only the algorithm's, over the very same search.

@@ -42,7 +42,7 @@ public class OffspringSelectionSpecs
         var algorithm = OffspringSelectionGeneticAlgorithm.For(problem,
             populationSize: 10, maximumGenerations: 3, successRatio: 0, maximumSelectionPressure: null,
             comparisonFactor: new StepFactor());
-        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(7), ct: TestContext.Current.CancellationToken).ToList();
+        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(7), cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.Skip(1).Select(state => state.ComparisonFactor).ShouldBe([0.25, 0.75]);
     }

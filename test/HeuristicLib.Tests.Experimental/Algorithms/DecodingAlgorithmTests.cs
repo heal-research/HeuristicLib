@@ -41,9 +41,9 @@ public class DecodingAlgorithmTests
             maximumGenerations: 10);
 
         var nested = strategy.Decoded(stepSizes).Decoded(RandomKeys.Instance)
-            .RunToCompletion(problem, RandomNumberGenerator.Create(5), ct: TestContext.Current.CancellationToken);
+            .RunToCompletion(problem, RandomNumberGenerator.Create(5), cancellationToken: TestContext.Current.CancellationToken);
         var composed = strategy.Decoded(stepSizes.Then(RandomKeys.Instance))
-            .RunToCompletion(problem, RandomNumberGenerator.Create(5), ct: TestContext.Current.CancellationToken);
+            .RunToCompletion(problem, RandomNumberGenerator.Create(5), cancellationToken: TestContext.Current.CancellationToken);
 
         nested.Population.EvaluatedCandidates.Select(candidate => candidate.ObjectiveVector[0])
             .ShouldBe(composed.Population.EvaluatedCandidates.Select(candidate => candidate.ObjectiveVector[0]));

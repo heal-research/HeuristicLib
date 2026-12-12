@@ -14,17 +14,17 @@ public sealed class TunableProblem<TConfiguration>
     where TConfiguration : class, IConfigurationNode
 {
     private readonly Tunable<TConfiguration> tunable;
-    private readonly Func<TConfiguration, IRandomNumberGenerator, ObjectiveVector> score;
+    private readonly Func<TConfiguration, IRandomNumberGenerator, CancellationToken, ObjectiveVector> score;
 
-    public TunableProblem(Tunable<TConfiguration> tunable, ObjectiveDirections objective, Func<TConfiguration, IRandomNumberGenerator, ObjectiveVector> score)
+    public TunableProblem(Tunable<TConfiguration> tunable, ObjectiveDirections objective, Func<TConfiguration, IRandomNumberGenerator, CancellationToken, ObjectiveVector> score)
         : base(objective, tunable.SearchSpace)
     {
         this.tunable = tunable;
         this.score = score;
     }
 
-    public override ObjectiveVector Evaluate(CompositeCandidate<RealVector, IntegerVector> candidate, IRandomNumberGenerator random)
+    public override ObjectiveVector Evaluate(CompositeCandidate<RealVector, IntegerVector> candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
-        return score(tunable.Decode(candidate), random);
+        return score(tunable.Decode(candidate), random, cancellationToken);
     }
 }

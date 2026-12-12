@@ -82,7 +82,7 @@ public sealed class MultiObjectiveDocumentationSpecs
         (double Material, double Volume)[] archive = [];
         var hyperVolume = new List<double>();
         await foreach (var state in algorithm.RunStreaming(
-                           problem, RandomNumberGenerator.Create(seed: 5), ct: TestContext.Current.CancellationToken))
+                           problem, RandomNumberGenerator.Create(seed: 5), cancellationToken: TestContext.Current.CancellationToken))
         {
             initial ??= state.Population.EvaluatedCandidates;
             archive = Nondominated([

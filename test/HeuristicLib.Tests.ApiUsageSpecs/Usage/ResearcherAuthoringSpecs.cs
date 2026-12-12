@@ -28,7 +28,7 @@ public class ResearcherAuthoringSpecs
         var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(1234),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         problem.SearchSpace.Contains(finalState.EvaluatedCandidate.Candidate).ShouldBeTrue();
     }
@@ -51,7 +51,7 @@ public class ResearcherAuthoringSpecs
         var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(4321),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         problem.SearchSpace.Contains(finalState.EvaluatedCandidate.Candidate).ShouldBeTrue();
     }
@@ -76,7 +76,7 @@ public class ResearcherAuthoringSpecs
         var states = algorithm.RunStreaming(
           problem,
           RandomNumberGenerator.Create(2468),
-          ct: TestContext.Current.CancellationToken).ToList();
+          cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.Count.ShouldBe(1);
         problem.SearchSpace.Contains(states.Single().EvaluatedCandidate.Candidate).ShouldBeTrue();
@@ -100,7 +100,7 @@ public class ResearcherAuthoringSpecs
         var states = algorithm.RunStreaming(
           problem,
           RandomNumberGenerator.Create(8642),
-          ct: TestContext.Current.CancellationToken).ToList();
+          cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.Count.ShouldBe(1);
         problem.SearchSpace.Contains(states.Single().EvaluatedCandidate.Candidate).ShouldBeTrue();
@@ -122,7 +122,7 @@ public class ResearcherAuthoringSpecs
         var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(9876),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         finalState.EvaluatedCandidate.Candidate.ShouldBe(RealVector.Repeat(0.0, problem.TestFunction.Dimension));
     }

@@ -70,7 +70,7 @@ public sealed class AlgorithmAuthoringDocumentationSpecs
             .TerminatedAfterIterations(1);
 
         var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(42),
-            ct: TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         var evaluated = state.EvaluatedCandidate;
         problem.SearchSpace.Contains(evaluated.Candidate).ShouldBeTrue();

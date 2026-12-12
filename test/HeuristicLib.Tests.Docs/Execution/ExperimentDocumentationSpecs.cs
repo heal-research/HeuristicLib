@@ -145,8 +145,8 @@ public class ExperimentDocumentationSpecs
         var cancellationToken = TestContext.Current.CancellationToken;
 
         #region experiment-concurrency
-        var run = experiment.CreateRun(problem, RandomNumberGenerator.Create(seed: 789));
-        var tasks = run.StartTrials(ExecutionConcurrency.Concurrent(4), cancellationToken: cancellationToken);
+        var run = experiment.CreateRun(problem, RandomNumberGenerator.Create(seed: 789), cancellationToken: cancellationToken);
+        var tasks = run.StartTrials(maxDegreeOfParallelism: 4);
 
         await foreach (var completedTask in Task.WhenEach(tasks))
         {
@@ -157,6 +157,46 @@ public class ExperimentDocumentationSpecs
 
         tasks.Length.ShouldBe(4);
         tasks.ShouldAllBe(task => task.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task APausedExperimentContinuesWithTheSameResults()
+    {
+        var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
+        var experiment = CreateAlgorithm().Repeat(4);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var pauseButton = new PauseButton();
+        var shownStates = 0;
+        IReadOnlyList<PopulationState<RealVector>>? finalStates = null;
+        // The button is clicked when the first state arrives.
+        void ShowProgress(int repetition, PopulationState<RealVector> state)
+        {
+            Console.WriteLine($"repetition {repetition}: best {Best(state):F4}");
+            if (++shownStates == 1)
+                pauseButton.Click();
+        }
+        void ShowResults<TTrial>(IReadOnlyList<(TTrial Trial, PopulationState<RealVector> State)> results) =>
+            finalStates = [.. results.Select(result => result.State)];
+
+        #region experiment-pause
+        var run = experiment.CreateRun(problem, RandomNumberGenerator.Create(seed: 789), cancellationToken: cancellationToken);
+        pauseButton.Clicked += run.RequestPause;
+
+        await foreach (var (trial, state) in run.Stream(maxDegreeOfParallelism: 2))
+            ShowProgress(trial.Repetition, state);
+
+        if (run.LifecycleState == RunLifecycleState.Paused)
+        {
+            // Continues the paused trials, then starts the others.
+            var results = await run.CompleteAsync(maxDegreeOfParallelism: 2);
+            ShowResults(results);
+        }
+        #endregion experiment-pause
+
+        // Pausing loses no state and does not change the results.
+        var withoutPause = await experiment.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 789), maxDegreeOfParallelism: 2, cancellationToken: cancellationToken);
+        finalStates.ShouldNotBeNull().Select(Best).ShouldBe(withoutPause.Select(result => Best(result.State)));
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
     }
 
     [Fact]
@@ -178,7 +218,8 @@ public class ExperimentDocumentationSpecs
             .VaryBy("Mutator.MutationStrength", ParameterRange.LogBetween(0.01, 1.0))
             .VaryBy("Elites", ParameterRange.Between(0, 5));
 
-        var tuningProblem = tunable.AsProblem(problem.Objective, (ga, random) => BestOf(ga.RunToCompletion(problem, random)));
+        var tuningProblem = tunable.AsProblem(problem.Objective, (ga, random, ct) =>
+            BestOf(ga.RunToCompletion(problem, random, cancellationToken: ct)));
         #endregion experiment-tunable
 
         #region experiment-tunable-run
@@ -189,7 +230,7 @@ public class ExperimentDocumentationSpecs
         tuner = tuner with { Evaluator = tuner.Evaluator.AsRepeated(5, ObjectiveVectorAggregation.Median) };
 
         var tuningResult = await tuner.TerminatedAfterIterations(10)
-            .RunToCompletionAsync(tuningProblem, RandomNumberGenerator.Create(seed: 42), ct: cancellationToken);
+            .RunToCompletionAsync(tuningProblem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
         var tuned = tunable.Decode(tuningResult.EvaluatedCandidate.Candidate);
         #endregion experiment-tunable-run
 
@@ -222,16 +263,25 @@ public class ExperimentDocumentationSpecs
             .VaryBy("MutationStrength", ParameterRange.LogBetween(0.01, 1.0))
             .VaryBy("Positions", ParameterRange.Between(1, 4));
 
-        var mutatorProblem = tunableMutator.AsProblem(problem.Objective, (mutator, random) =>
-            BestOf((algorithm with { Mutator = mutator }).RunToCompletion(problem, random)));
+        var mutatorProblem = tunableMutator.AsProblem(problem.Objective, (mutator, random, ct) =>
+            BestOf((algorithm with { Mutator = mutator }).RunToCompletion(problem, random, cancellationToken: ct)));
 
         var mutatorResult = await tuner.TerminatedAfterIterations(10)
-            .RunToCompletionAsync(mutatorProblem, RandomNumberGenerator.Create(seed: 42), ct: cancellationToken);
+            .RunToCompletionAsync(mutatorProblem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
         GaussianMutator tunedMutator = tunableMutator.Decode(mutatorResult.EvaluatedCandidate.Candidate);
         #endregion experiment-tunable-operator
 
         (await MedianOf(algorithm with { Mutator = tunedMutator })).ShouldBeLessThan(before);
     }
+
+    private sealed class PauseButton
+    {
+        public event Action? Clicked;
+
+        public void Click() => Clicked?.Invoke();
+    }
+
+    private static double Best(PopulationState<RealVector> state) => state.Population.EvaluatedCandidates.Min(candidate => candidate.ObjectiveVector[0]);
 
     private static GeneticAlgorithm<RealVector> CreateAlgorithm()
     {

@@ -240,7 +240,7 @@ public class AnalysisUsabilityTests
         public static TestProblem Instance { get; } = new();
         public ObjectiveDirections Objective => SingleObjective.Minimize;
         public DummySearchSpace<int> SearchSpace => DummySearchSpace<int>.Instance;
-        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random) =>
+        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
             [.. candidates.Select(candidate => new ObjectiveVector(candidate))];
     }
 

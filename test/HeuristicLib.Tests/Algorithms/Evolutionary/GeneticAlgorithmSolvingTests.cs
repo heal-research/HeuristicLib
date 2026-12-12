@@ -17,7 +17,7 @@ public class GeneticAlgorithmSolvingTests
         var result = algorithm.RunToCompletion(
           problem,
           RandomNumberGenerator.Create(42),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         result.Population.EvaluatedCandidates.Count.ShouldBe(5);
         result.Population.EvaluatedCandidates.All(solution => problem.SearchSpace.Contains(solution.Candidate)).ShouldBeTrue();
@@ -33,7 +33,7 @@ public class GeneticAlgorithmSolvingTests
         }).RunStreaming(
           problem,
           RandomNumberGenerator.Create(42),
-          ct: TestContext.Current.CancellationToken).Single();
+          cancellationToken: TestContext.Current.CancellationToken).Single();
         var algorithm = CreateUnwrappedAlgorithm(problem) with
         {
             MaximumGenerations = 2
@@ -60,7 +60,7 @@ public class GeneticAlgorithmSolvingTests
         var algorithm = CreateUnwrappedAlgorithm(problem) with { MaximumGenerations = maximumGenerations };
 
         IEnumerable<PopulationState<RealVector>> stream = algorithm.RunStreaming(
-            problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+            problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         var states = stream.Take(expectedStates + 1).ToArray();
 
@@ -82,7 +82,7 @@ public class GeneticAlgorithmSolvingTests
         }).RunStreaming(
           problem,
           RandomNumberGenerator.Create(42),
-          ct: TestContext.Current.CancellationToken).Single();
+          cancellationToken: TestContext.Current.CancellationToken).Single();
         var checkedStates = new List<PopulationState<RealVector>>();
         var terminator = new RecordingPopulationTerminator(checkedStates.Add, () => checkedStates.Count >= 1);
         var algorithm = CreateUnwrappedAlgorithm(problem) with
@@ -115,7 +115,7 @@ public class GeneticAlgorithmSolvingTests
         var algorithm = CreateUnwrappedAlgorithm(problem) with { MaximumGenerations = maximumGenerations, Terminator = terminator };
 
         IEnumerable<PopulationState<RealVector>> stream = algorithm.RunStreaming(
-            problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+            problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         var states = stream.Take(expectedStates + 1).ToArray();
 
@@ -132,11 +132,11 @@ public class GeneticAlgorithmSolvingTests
         var result = algorithm.RunToCompletion(
           problem,
           RandomNumberGenerator.Create(42),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
         var streamingResult = algorithm.RunStreaming(
           problem,
           RandomNumberGenerator.Create(42),
-          ct: TestContext.Current.CancellationToken).Last();
+          cancellationToken: TestContext.Current.CancellationToken).Last();
 
         result.Population.Candidates.ShouldBe(streamingResult.Population.Candidates);
         result.Population.EvaluatedCandidates.Select(solution => solution.ObjectiveVector)

@@ -43,15 +43,20 @@ public sealed class AlgorithmCallTests
         events.Select(call => (call.Event, call.Iterations)).ShouldBe([(AlgorithmCallEvent.Started, 0L), (AlgorithmCallEvent.Failed, 1L)]);
     }
 
-    [Fact]
-    public async Task ACanceledCall_ReportsStopped()
+    // A cancellation exception without a canceled token, such as a timeout inside an evaluation, is a failure.
+    [Theory]
+    [InlineData(true, AlgorithmCallEvent.Stopped)]
+    [InlineData(false, AlgorithmCallEvent.Failed)]
+    public async Task ACallThatThrowsACancellation_ReportsStoppedOnlyWhenItsTokenIsCanceled(bool tokenCanceled, AlgorithmCallEvent expected)
     {
         IAlgorithm<int, PopulationState<int>> algorithm = new ScriptedAlgorithm(States: 1, Failure: new OperationCanceledException());
         var events = new List<AlgorithmCallObservation<int, PopulationState<int>>>();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => Run(Resolve(ResolutionScope.Create(), ObservingCalls(algorithm, events))));
+        var executor = Resolve(ResolutionScope.Create(), ObservingCalls(algorithm, events));
 
-        events.Select(call => call.Event).ShouldBe([AlgorithmCallEvent.Started, AlgorithmCallEvent.Stopped]);
+        await Should.ThrowAsync<OperationCanceledException>(async () => await executor.RunStreamingAsync(RandomNumberGenerator.Create(1), ct: new CancellationToken(tokenCanceled)).LastAsync(TestContext.Current.CancellationToken));
+
+        events.Select(call => call.Event).ShouldBe([AlgorithmCallEvent.Started, expected]);
     }
 
     [Fact]
@@ -74,13 +79,13 @@ public sealed class AlgorithmCallTests
     {
         IAlgorithm<int, PopulationState<int>> algorithm = new ScriptedAlgorithm(States: 2);
         var calls = algorithm.Calls.Trace(call => call.Event);
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [calls]);
-        await using (var states = run.Stream(cancellationToken: TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken))
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [calls], cancellationToken: TestContext.Current.CancellationToken);
+        await using (var states = run.Stream().GetAsyncEnumerator(TestContext.Current.CancellationToken))
             (await states.MoveNextAsync()).ShouldBeTrue();
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
         run.Result(calls).Snapshot().Values.ShouldBe([AlgorithmCallEvent.Started]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
         run.Result(calls).Snapshot().Values.ShouldBe([AlgorithmCallEvent.Started, AlgorithmCallEvent.Completed]);
     }
 
@@ -122,9 +127,9 @@ public sealed class AlgorithmCallTests
         IAlgorithm<int, PopulationState<int>> cycle = attached
             ? (CycleAlgorithm.Create<int, PopulationState<int>>(explore, idle) with { MaximumCycles = 2 }).Substitute(turns)
             : CycleAlgorithm.Create<int, PopulationState<int>>(explore.Observed(turns), idle.Observed(turns)) with { MaximumCycles = 2 };
-        var run = cycle.CreateRun(Problem, RandomNumberGenerator.Create(1));
+        var run = cycle.CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(turns).Snapshot().Values.ShouldBe([
             ("explore", AlgorithmCallEvent.Started, 0L), ("explore", AlgorithmCallEvent.Completed, 2L),
@@ -153,9 +158,9 @@ public sealed class AlgorithmCallTests
             var placed = new CountedAlgorithm<int, PopulationState<int>, AlgorithmCallObservation<int, PopulationState<int>>>(turn, turnCounter).Observed(calls).Observed(states);
             cycle = CycleAlgorithm.Create<int, PopulationState<int>>(placed, placed) with { MaximumCycles = 2 };
         }
-        var run = cycle.CreateRun(Problem, RandomNumberGenerator.Create(1));
+        var run = cycle.CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(states).By(turnCounter.Clock).Select(point => point.Time).ShouldBe([1L, 2L, 3L, 4L]);
         run.Result(calls).Snapshot().Where(entry => entry.Value == AlgorithmCallEvent.Completed)

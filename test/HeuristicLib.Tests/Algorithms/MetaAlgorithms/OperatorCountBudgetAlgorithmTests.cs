@@ -45,8 +45,8 @@ public class OperatorCountBudgetAlgorithmTests
         constructed.ShouldBe(budget);
 
         for (var trial = 0; trial < 2; trial++)
-            budget.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).Count().ShouldBe(3);
-        constructed.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).Count().ShouldBe(3);
+            budget.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Count().ShouldBe(3);
+        constructed.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Count().ShouldBe(3);
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public class OperatorCountBudgetAlgorithmTests
                 Crossover = algorithm.Crossover.Counted(counter, OperatorCountMetric.Candidates)
             }, counter, 6);
         constructed.ShouldBe(budget);
-        constructed.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).Count().ShouldBe(2);
+        constructed.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Count().ShouldBe(2);
     }
 
     [Fact]
@@ -115,8 +115,8 @@ public class OperatorCountBudgetAlgorithmTests
         var second = new AlgorithmRun<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>(
             configured, problem, RandomNumberGenerator.Create(42), clock);
 
-        first.Stream(cancellationToken: TestContext.Current.CancellationToken).Count().ShouldBe(2);
-        second.Stream(cancellationToken: TestContext.Current.CancellationToken).Count().ShouldBe(2);
+        first.Stream().Count().ShouldBe(2);
+        second.Stream().Count().ShouldBe(2);
         first.Result(duration).CurrentDuration.ShouldBe(TimeSpan.FromTicks(2));
         second.Result(duration).CurrentDuration.ShouldBe(TimeSpan.FromTicks(2));
         first.Result(duration).ShouldNotBeSameAs(second.Result(duration));
@@ -136,7 +136,7 @@ public class OperatorCountBudgetAlgorithmTests
             ? algorithm.LimitedToInvocations(algorithm.Evaluator, limit)
             : algorithm.LimitedToCandidates(algorithm.Evaluator, limit);
 
-        var results = limited.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+        var results = limited.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         results.Count.ShouldBe(expectedStates);
         results[0].Population.EvaluatedCandidates.Count.ShouldBe(5);
@@ -249,7 +249,7 @@ public class OperatorCountBudgetAlgorithmTests
         var cancellation = TestContext.Current.CancellationToken;
         var results = budget == BudgetKind.OperatorDuration
             ? limited.RunStreamingWithTime(problem, random, new AdvancingTimeProvider(TimeSpan.FromSeconds(2)), ct: cancellation)
-            : limited.RunStreaming(problem, random, ct: cancellation);
+            : limited.RunStreaming(problem, random, cancellationToken: cancellation);
 
         results.Count().ShouldBe(expectedStates);
     }
@@ -270,8 +270,8 @@ public class OperatorCountBudgetAlgorithmTests
         };
         var externallyStoppedAlgorithm = algorithm.TerminatedBy(AfterOperatorCountTerminator.For(problem, counter, maximumCount: 3));
 
-        var run = externallyStoppedAlgorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [baseAlgorithm.Evaluator.Invocations.Counting(counter)]);
-        var results = run.Stream(cancellationToken: TestContext.Current.CancellationToken).ToList();
+        var run = externallyStoppedAlgorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [baseAlgorithm.Evaluator.Invocations.Counting(counter)], cancellationToken: TestContext.Current.CancellationToken);
+        var results = run.Stream().ToList();
 
         results.Count.ShouldBe(2);
         run.Result(counter).CurrentCount.ShouldBe(3);
@@ -361,7 +361,7 @@ public class OperatorCountBudgetAlgorithmTests
             _ => throw new ArgumentOutOfRangeException(nameof(budget))
         };
 
-        budgeted.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).Count().ShouldBe(1);
+        budgeted.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Count().ShouldBe(1);
     }
 
     [Fact]
@@ -375,11 +375,11 @@ public class OperatorCountBudgetAlgorithmTests
         var withoutBudget = new EvaluationObservingAnalyzer(algorithm.Evaluator);
         var withBudget = new EvaluationObservingAnalyzer(algorithm.Evaluator);
 
-        algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [withoutBudget])
-                 .Complete(cancellationToken: TestContext.Current.CancellationToken);
+        algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [withoutBudget], cancellationToken: TestContext.Current.CancellationToken)
+                 .Complete();
         algorithm.LimitedToCandidates(algorithm.Evaluator, maximumCandidates: 1000)
-                 .CreateRun(problem, RandomNumberGenerator.Create(42), [withBudget])
-                 .Complete(cancellationToken: TestContext.Current.CancellationToken);
+                 .CreateRun(problem, RandomNumberGenerator.Create(42), [withBudget], cancellationToken: TestContext.Current.CancellationToken)
+                 .Complete();
 
         withoutBudget.ObservedCandidates.ShouldBe(15);
         withBudget.ObservedCandidates.ShouldBe(withoutBudget.ObservedCandidates);
@@ -398,7 +398,7 @@ public class OperatorCountBudgetAlgorithmTests
         var algorithm = CreateAlgorithm(problem) with { MaximumGenerations = 3 };
         var clock = new ManualTimeProvider();
         var slowObservation = algorithm.Evaluator.Invocations.Observing(_ => clock.Advance(TimeSpan.FromMinutes(1)));
-        var unbudgeted = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).Count();
+        var unbudgeted = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Count();
 
         var budgeted = algorithm.Substitute(slowObservation)
             .LimitedToDuration(algorithm.Evaluator, TimeSpan.FromSeconds(30))
@@ -424,7 +424,7 @@ public class OperatorCountBudgetAlgorithmTests
         var run = new AlgorithmRun<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>(
             limited.Substitute(slowObservation), problem, RandomNumberGenerator.Create(42), clock);
 
-        run.Stream(cancellationToken: TestContext.Current.CancellationToken).Count().ShouldBe(1);
+        run.Stream().Count().ShouldBe(1);
         run.Result(limited.Duration).CurrentDuration.ShouldBe(TimeSpan.FromMinutes(1));
     }
 
@@ -440,13 +440,13 @@ public class OperatorCountBudgetAlgorithmTests
         var withoutBudget = Analyzer.BestSoFar(algorithm.Evaluator);
         var withBudget = Analyzer.BestSoFar(algorithm.Evaluator);
 
-        var unbudgeted = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [withoutBudget]);
-        await unbudgeted.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var unbudgeted = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [withoutBudget], cancellationToken: TestContext.Current.CancellationToken);
+        await unbudgeted.CompleteAsync();
 
         var budgeted = new AlgorithmRun<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>(
             algorithm.LimitedToDuration(algorithm.Evaluator, TimeSpan.FromSeconds(30)).Substitute(withBudget),
             problem, RandomNumberGenerator.Create(42), new AdvancingTimeProvider(TimeSpan.FromMilliseconds(1)));
-        await budgeted.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await budgeted.CompleteAsync();
 
         budgeted.Result(withBudget).Count.ShouldBe(unbudgeted.Result(withoutBudget).Count);
     }

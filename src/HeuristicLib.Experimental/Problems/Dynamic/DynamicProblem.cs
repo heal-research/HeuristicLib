@@ -37,7 +37,18 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
         EnvironmentRandom = environmentRandom;
     }
 
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is 0 or less than -1.</exception>
+    public int MaxDegreeOfParallelism
+    {
+        get;
+        init
+        {
+            if (value is 0 or < -1)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The maximum degree of parallelism must be positive or -1.");
+            field = value;
+        }
+    } = 1;
 
     public IEpochSchedule EpochSchedule { get; }
 
@@ -51,9 +62,9 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
     protected IRandomNumberGenerator EnvironmentRandom { get; }
 
     /// <summary>
-    /// Evaluates one batch of candidates.
+    /// Evaluates one batch of candidates, checking the token before each.
     /// </summary>
-    public sealed override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+    public sealed override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
 
@@ -62,7 +73,13 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
         // rather than when the previous batch ended leaves that batch readable against the environment that scored it.
         ApplyUpdatesDueAt(UpdatePolicy.AfterEachBatchEvaluation);
 
-        return BatchExecution.Execute(candidates, Evaluate, random, Concurrency);
+        return BatchExecution.Execute(
+            candidates,
+            (problem: this, cancellationToken),
+            static (candidate, itemRandom, state) => state.problem.EvaluateInBatch(candidate, itemRandom, state.cancellationToken),
+            random,
+            MaxDegreeOfParallelism,
+            cancellationToken);
     }
 
     /// <summary>
@@ -70,7 +87,7 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
     /// update policy applies its updates at.
     /// </summary>
     // this method will be called in parallel
-    private ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random)
+    private ObjectiveVector EvaluateInBatch(TCandidate candidate, IRandomNumberGenerator random, CancellationToken cancellationToken)
     {
         ApplyUpdatesDueAt(UpdatePolicy.AfterEachEvaluation);
 
@@ -79,7 +96,7 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
         rwLock.EnterReadLock();
         try
         {
-            return Evaluate(candidate, random, ReportEvaluation());
+            return Evaluate(candidate, random, ReportEvaluation(), cancellationToken);
         }
         finally
         {
@@ -118,6 +135,13 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
     /// it from outside would score a candidate the epoch schedule never counted.
     /// </summary>
     protected abstract ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random, int epoch);
+
+    /// <summary>Scores one candidate against the environment version <paramref name="epoch"/> names and can be canceled.</summary>
+    /// <remarks>
+    /// Override this when evaluating one candidate takes long, such as a simulation, and pass the token on or check it
+    /// regularly with <see cref="CancellationToken.ThrowIfCancellationRequested"/>. By default it evaluates without the token.
+    /// </remarks>
+    protected virtual ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random, int epoch, CancellationToken cancellationToken) => Evaluate(candidate, random, epoch);
 
     void IIterationUpdatable.CompleteIteration()
     {

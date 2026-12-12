@@ -9,7 +9,10 @@ public abstract record StatelessRefiner<TCandidate, TSearchSpace, TProblem> : Re
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : class, IProblem<TCandidate, TSearchSpace>
 {
-    protected sealed override IRefinementExecutor<TCandidate> CreateExecutor<TRunSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TRunSearchState> scope) => new Executor(this, scope.Problem);
+    protected sealed override IRefinementExecutor<TCandidate> CreateExecutor<TRunSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TRunSearchState> scope) => CreateExecutor(scope.Problem, scope.CancellationToken);
+
+    // Lets the single-candidate base check the token between candidates.
+    private protected virtual IRefinementExecutor<TCandidate> CreateExecutor(TProblem problem, CancellationToken cancellationToken) => new Executor(this, problem);
 
     public abstract IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem);
 
@@ -22,7 +25,10 @@ public abstract record StatelessRefiner<TCandidate, TSearchSpace, TProblem> : Re
 public abstract record StatelessRefiner<TCandidate, TSearchSpace> : Refiner<TCandidate, TSearchSpace>
     where TSearchSpace : class, ISearchSpace<TCandidate>
 {
-    protected sealed override IRefinementExecutor<TCandidate> CreateExecutor<TRunSearchState>(ResolutionScope<TCandidate, TSearchSpace, IProblem<TCandidate, TSearchSpace>, TRunSearchState> scope) => new Executor(this, scope.SearchSpace);
+    protected sealed override IRefinementExecutor<TCandidate> CreateExecutor<TRunSearchState>(ResolutionScope<TCandidate, TSearchSpace, IProblem<TCandidate, TSearchSpace>, TRunSearchState> scope) => CreateExecutor(scope.SearchSpace, scope.CancellationToken);
+
+    // Lets the single-candidate base check the token between candidates.
+    private protected virtual IRefinementExecutor<TCandidate> CreateExecutor(TSearchSpace searchSpace, CancellationToken cancellationToken) => new Executor(this, searchSpace);
 
     public abstract IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, TSearchSpace searchSpace);
 
@@ -34,7 +40,10 @@ public abstract record StatelessRefiner<TCandidate, TSearchSpace> : Refiner<TCan
 
 public abstract record StatelessRefiner<TCandidate> : Refiner<TCandidate>, IRefinementExecutor<TCandidate>
 {
-    protected sealed override IRefinementExecutor<TCandidate> CreateExecutor<TRunSearchState>(ResolutionScope<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, TRunSearchState> scope) => this;
+    protected sealed override IRefinementExecutor<TCandidate> CreateExecutor<TRunSearchState>(ResolutionScope<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, TRunSearchState> scope) => CreateExecutor(scope.CancellationToken);
+
+    // Lets the single-candidate base check the token between candidates.
+    private protected virtual IRefinementExecutor<TCandidate> CreateExecutor(CancellationToken cancellationToken) => this;
 
     public abstract IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random);
 }

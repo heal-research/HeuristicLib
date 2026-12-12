@@ -40,8 +40,8 @@ public class PythonInterOptEquationScoring(
     public required SymbolicRegressionProblem InnerProblem { get; init; }
     public int ParameterOptimizationIterations { get; init; } = 5;
 
-    public override ObjectiveVector Evaluate(ExpressionTree solution, IRandomNumberGenerator random) =>
-        score(solution, InnerProblem.Evaluate(solution));
+    public override ObjectiveVector Evaluate(ExpressionTree solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
+        score(solution, InnerProblem.Evaluate(solution, random, cancellationToken));
 
     public static PythonInterOptEquationScoring DefaultConf(
         string file,
@@ -114,7 +114,7 @@ public class PythonInterOptEquationScoring(
         };
 
         return algorithm
-            .RunToCompletion(problem, RandomNumberGenerator.Create(seed), ct: CancellationToken.None)
+            .RunToCompletion(problem, RandomNumberGenerator.Create(seed), cancellationToken: CancellationToken.None)
             .Population;
     }
 

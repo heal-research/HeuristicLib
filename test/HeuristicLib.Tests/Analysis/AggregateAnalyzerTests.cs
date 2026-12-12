@@ -19,13 +19,13 @@ public sealed class AggregateAnalyzerTests
                 foreach (var candidate in observation.Candidates)
                     state[candidate] = state.GetValueOrDefault(candidate) + 1;
             });
-        var attached = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [totals]);
+        var attached = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [totals], cancellationToken: TestContext.Current.CancellationToken);
         var placed = (algorithm with { Evaluator = algorithm.Evaluator.Observed(totals) })
-            .CreateRun(Problem, RandomNumberGenerator.Create(1));
+            .CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
 
         attached.Result(totals).Value.ShouldBeEmpty();
-        attached.Complete(cancellationToken: TestContext.Current.CancellationToken);
-        placed.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        attached.Complete();
+        placed.Complete();
 
         attached.Result(totals).ShouldNotBeSameAs(placed.Result(totals));
         attached.Result(totals).Value.ShouldNotBeSameAs(placed.Result(totals).Value);
@@ -38,7 +38,7 @@ public sealed class AggregateAnalyzerTests
     {
         var algorithm = new AdditiveStepAlgorithm(1);
         var totals = algorithm.Evaluator.Invocations.Aggregate(() => new List<int>(), (state, observation) => state.Add(observation.Candidates.Count));
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1));
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
 
         Should.Throw<InvalidOperationException>(() => run.Result(totals)).Message.ShouldContain("does not hold");
     }
@@ -49,9 +49,9 @@ public sealed class AggregateAnalyzerTests
         var algorithm = new AdditiveStepAlgorithm(3);
         var totals = Analyzer.Aggregate([algorithm.Evaluator.Invocations, algorithm.Evaluator.Invocations],
             () => new List<int>(), (state, observation) => state.Add(observation.Candidates.Count));
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [totals]);
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [totals], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(totals).Value.ShouldBe([1]);
     }
@@ -68,9 +68,9 @@ public sealed class AggregateAnalyzerTests
         var first = new AdditiveStepAlgorithm(3) { Evaluator = evaluator };
         var second = new AdditiveStepAlgorithm(-1) { Evaluator = equalButDistinct };
         var algorithm = CycleAlgorithm.Create(first, second) with { MaximumCycles = 1 };
-        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [totals]);
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [totals], cancellationToken: TestContext.Current.CancellationToken);
 
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
 
         run.Result(totals).Value.ShouldBe([3, 2]);
     }

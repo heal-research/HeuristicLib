@@ -24,12 +24,16 @@ public sealed class CacheConcurrencyTests
         var second = scope.CreateChildScope().Resolve(source);
         var candidate = new RealVector(2.0);
         var results = await Task.WhenAll(
-            Task.Run(() => first.Evaluate([candidate], RandomNumberGenerator.Create(1)), TestContext.Current.CancellationToken),
-            Task.Run(() => second.Evaluate([candidate], RandomNumberGenerator.Create(2)), TestContext.Current.CancellationToken));
+            OnItsOwnThread(() => first.Evaluate([candidate], RandomNumberGenerator.Create(1))),
+            OnItsOwnThread(() => second.Evaluate([candidate], RandomNumberGenerator.Create(2))));
         results.Select(result => result[0][0]).ShouldBe([4.0, 4.0]);
         // No third participant reaches the barrier: this call must be a cache hit.
         first.Evaluate([candidate], RandomNumberGenerator.Create(3))[0][0].ShouldBe(4.0);
     }
+
+    // Both evaluations block until the other one runs. On a busy pool the second could wait in the first one's queue.
+    private static Task<T> OnItsOwnThread<T>(Func<T> evaluate) =>
+        Task.Factory.StartNew(evaluate, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     private sealed record OverlappingEvaluator(Barrier Gate) : Evaluator<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>
     {

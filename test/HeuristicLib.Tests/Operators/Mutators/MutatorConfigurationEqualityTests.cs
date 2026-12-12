@@ -35,10 +35,10 @@ public class MutatorConfigurationEqualityTests
     /// </summary>
 
     [Fact]
-    public void SingleCandidateMutator_WithDifferentConcurrency_IsNotEqual()
+    public void SingleCandidateMutator_WithDifferentMaxDegreeOfParallelism_IsNotEqual()
     {
         var left = new AddOffsetMutator(1);
-        var right = left with { Concurrency = ExecutionConcurrency.Concurrent() };
+        var right = left with { MaxDegreeOfParallelism = -1 };
 
         left.ShouldNotBe(right);
     }

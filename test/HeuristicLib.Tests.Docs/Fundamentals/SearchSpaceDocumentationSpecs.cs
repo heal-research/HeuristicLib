@@ -48,7 +48,7 @@ public class SearchSpaceDocumentationSpecs
             mutationRate: 0.5,
             maximumGenerations: 200);
 
-        var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), ct: cancellationToken);
+        var state = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
         #endregion composite-algorithm
 
         // A job that n jobs wait for, itself included, costs n * work / speed + speed², at best 3 * (n * work / 2)^(2/3).

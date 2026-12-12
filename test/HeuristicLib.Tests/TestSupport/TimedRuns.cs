@@ -11,8 +11,8 @@ internal static class TimedRuns
             IRandomNumberGenerator random, TimeProvider timeProvider, CancellationToken ct = default)
         {
             var run = new AlgorithmRun<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, TSearchState>(
-                algorithm, problem, random, timeProvider);
-            return run.Stream(cancellationToken: ct);
+                algorithm, problem, random, timeProvider, ct);
+            return run.Stream();
         }
     }
 }

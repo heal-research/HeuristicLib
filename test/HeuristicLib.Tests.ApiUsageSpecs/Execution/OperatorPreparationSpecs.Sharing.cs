@@ -69,8 +69,8 @@ public sealed partial class OperatorPreparationSpecs
         var cycle = CycleAlgorithm.Create(first.TerminatedAfterIterations(2), second.TerminatedAfterIterations(2)) with { MaximumCycles = 3 };
         var calls = new Counter();
         var produced = new Counter();
-        var run = cycle.Sharing(cached).Substitute(evaluator.Invocations.Counting(calls), cycle.Iterations.Counting(produced)).Repeat(3).CreateRun(problem, RandomNumberGenerator.Create(7));
-        var results = await run.CompleteAsync(ExecutionConcurrency.Concurrent(3), cancellationToken: TestContext.Current.CancellationToken);
+        var run = cycle.Sharing(cached).Substitute(evaluator.Invocations.Counting(calls), cycle.Iterations.Counting(produced)).Repeat(3).CreateRun(problem, RandomNumberGenerator.Create(7), cancellationToken: TestContext.Current.CancellationToken);
+        var results = await run.CompleteAsync(maxDegreeOfParallelism: 3);
 
         results.Length.ShouldBe(3);
         run.Trials.Sum(trial => trial.Run.Result(produced).CurrentCount).ShouldBe(36);

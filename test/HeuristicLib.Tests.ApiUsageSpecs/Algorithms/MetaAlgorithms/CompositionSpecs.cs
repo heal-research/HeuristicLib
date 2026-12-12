@@ -20,7 +20,7 @@ public class CompositionSpecs
         var finalState = await pipeline.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(111),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         problem.SearchSpace.Contains(finalState.EvaluatedCandidate.Candidate).ShouldBeTrue();
     }
@@ -37,7 +37,7 @@ public class CompositionSpecs
         var finalState = await cycle.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(222),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         problem.SearchSpace.Contains(finalState.EvaluatedCandidate.Candidate).ShouldBeTrue();
     }

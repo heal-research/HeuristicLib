@@ -21,8 +21,8 @@ public class AnalysisSpecs
         var ga = CreateAlgorithm(problem);
         var random = RandomNumberGenerator.Create(42);
         var best = Analyzer.BestSoFar<RealVector>();
-        var run = ga.CreateRun(problem, random, [best]);
-        run.Complete(cancellationToken: TestContext.Current.CancellationToken);
+        var run = ga.CreateRun(problem, random, [best], cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
         foreach (var point in run.Result(best))
         {
             point.Evaluations.ShouldBeGreaterThan(0);
@@ -44,10 +44,10 @@ public class AnalysisSpecs
             (best, observation) => best.Update(observation.State.Population.EvaluatedCandidates.Select(candidate => candidate.ObjectiveVector), observation.Problem.Objective));
         var both = firstAlgorithm.Then(secondAlgorithm).Substitute(combined);
 
-        var first = both.CreateRun(problem, RandomNumberGenerator.Create(42));
-        await first.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var second = both.CreateRun(problem, RandomNumberGenerator.Create(43));
-        await second.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var first = both.CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+        await first.CompleteAsync();
+        var second = both.CreateRun(problem, RandomNumberGenerator.Create(43), cancellationToken: TestContext.Current.CancellationToken);
+        await second.CompleteAsync();
 
         first.Result(combined).SampleCount.ShouldBe(8);
         first.Result(combined).Latest.ShouldNotBeNull();
@@ -63,9 +63,9 @@ public class AnalysisSpecs
         var evaluations = new Counter();
         var quality = algorithm.Iterations.TracePopulationQuality(retention: TraceRetention.EveryNth(2), clocks: [iterations.Clock, evaluations.Clock]);
         var best = Analyzer.BestSoFar(algorithm.Evaluator, clocks: [evaluations.Clock]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [quality, best, algorithm.Iterations.Counting(iterations), algorithm.Evaluator.Invocations.CountingCandidates(evaluations)]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [quality, best, algorithm.Iterations.Counting(iterations), algorithm.Evaluator.Invocations.CountingCandidates(evaluations)], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         var snapshot = run.Result(quality).Snapshot();
         snapshot.By(iterations.Clock).Select(point => point.Time).ShouldBe([2L, 4L]);
@@ -82,8 +82,8 @@ public class AnalysisSpecs
         var quality = algorithm.Iterations.Trace(
             static observation => observation.State.Population.EvaluatedCandidates.Select(candidate => candidate.ObjectiveVector).BestMedianWorst(observation.Problem.Objective));
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [size, quality]);
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42), [size, quality], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Result(size).Latest!.Value.Value.ShouldBe(16);
         run.Result(quality).SampleCount.ShouldBe(4);
@@ -98,9 +98,9 @@ public class AnalysisSpecs
         var evaluations = new Counter();
         var quality = algorithm.Iterations.TracePopulationQuality(clocks: [evaluations.Clock]);
         IAlgorithm<RealVector, PopulationState<RealVector>> receiver = algorithm;
-        var run = receiver.Substitute(quality, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)).Repeat(2).CreateRun(problem, RandomNumberGenerator.Create(42));
+        var run = receiver.Substitute(quality, algorithm.Evaluator.Invocations.CountingCandidates(evaluations)).Repeat(2).CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         run.Trials[0].Run.Result(quality).ShouldNotBeSameAs(run.Trials[1].Run.Result(quality));
         run.Trials.ShouldAllBe(trial => trial.Run.Result(quality).SampleCount == 4);

@@ -203,7 +203,7 @@ public class SymbolicRegressionRedesignSpecs
         var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(123),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         finalState.Population.EvaluatedCandidates.All(candidate => problem.SearchSpace.Contains(candidate.Candidate)).ShouldBeTrue();
         finalState.Population.EvaluatedCandidates.Count.ShouldBe(24);

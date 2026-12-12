@@ -34,25 +34,30 @@ public abstract record Neighborhood<TCandidate, TSearchSpace, TProblem, TMove>
     /// neighborhood whichever operation it resolves first. The base names move creation only because it takes one operation.
     /// </remarks>
     protected override IExecutor CreateExecutor<TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope) =>
-        new Executor(this, scope.Problem);
+        new Executor(this, scope.Problem, scope.CancellationToken);
 
     public abstract IEnumerable<TMove> Moves(TCandidate candidate, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem);
     public abstract TCandidate Apply(TCandidate candidate, TMove move, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem);
 
     // this is a trivial implementation that applies and evaluates,
     // override this if you support partial evaluation (which may not require creating a new solution)
-    public virtual ObjectiveVector Evaluate(TCandidate before, TMove? move, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem)
+    public virtual ObjectiveVector Evaluate(TCandidate before, TMove? move, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem, CancellationToken cancellationToken)
     {
         var d = move is null ? before : Apply(before, move, random, searchSpace, problem);
-        return problem.Evaluate([d], random.Fork(nameof(Evaluate)))[0];
+        return problem.Evaluate([d], random.Fork(nameof(Evaluate)), cancellationToken)[0];
     }
 
-    private sealed class Executor(Neighborhood<TCandidate, TSearchSpace, TProblem, TMove> configuration, TProblem problem)
+    private sealed class Executor(Neighborhood<TCandidate, TSearchSpace, TProblem, TMove> configuration, TProblem problem, CancellationToken cancellationToken)
         : IMoveCreationExecutor<TCandidate, TMove>, IMoveApplicationExecutor<TCandidate, TMove>, IMoveEvaluationExecutor<TCandidate, TMove>
     {
         public IEnumerable<TMove> Moves(TCandidate candidate, IRandomNumberGenerator random) => configuration.Moves(candidate, random, problem.SearchSpace, problem);
         public TCandidate Apply(TCandidate candidate, TMove move, IRandomNumberGenerator random) => configuration.Apply(candidate, move, random, problem.SearchSpace, problem);
-        public ObjectiveVector Evaluate(ObjectiveVector oldQuality, TCandidate candidate, TMove move, IRandomNumberGenerator random) => configuration.Evaluate(candidate, move, random, problem.SearchSpace, problem);
-        public ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random) => problem.Evaluate([candidate], random)[0];
+        public ObjectiveVector Evaluate(ObjectiveVector oldQuality, TCandidate candidate, TMove move, IRandomNumberGenerator random)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return configuration.Evaluate(candidate, move, random, problem.SearchSpace, problem, cancellationToken);
+        }
+
+        public ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random) => problem.Evaluate([candidate], random, cancellationToken)[0];
     }
 }

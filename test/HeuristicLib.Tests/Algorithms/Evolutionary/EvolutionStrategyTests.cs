@@ -66,7 +66,7 @@ public class EvolutionStrategyTests
             MaximumGenerations = 2
         };
 
-        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         // The initial population is evaluated in the first step and the children in the second.
         var parents = evaluated.Take(PopulationSize).ToArray();
@@ -97,7 +97,7 @@ public class EvolutionStrategyTests
             MaximumGenerations = 2
         };
 
-        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken).ToList();
+        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         var survivors = states[1].Population.Candidates;
         var children = evaluated.Skip(states[0].Population.Candidates.Count).ToArray();

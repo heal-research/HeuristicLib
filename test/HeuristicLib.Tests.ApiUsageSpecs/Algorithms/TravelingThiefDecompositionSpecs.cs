@@ -27,7 +27,7 @@ public sealed class TravelingThiefDecompositionSpecs
             new BestOf<BoolVector, BoolVectorSearchSpace, PackingProblem>(
                 [[false, false], [true, false], [false, true], [true, true]]));
 
-        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(1), ct: TestContext.Current.CancellationToken).ToArray();
+        var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken).ToArray();
 
         states.Length.ShouldBe(3);
         states.ShouldAllBe(state => problem.SearchSpace.Contains(new ThiefCandidate(state.Tour, state.Packing)));
@@ -40,7 +40,7 @@ public sealed class TravelingThiefDecompositionSpecs
     private sealed class TravelingThiefProblem : Problem<TravelingThiefProblem, ThiefCandidate, ThiefSpace>
     {
         public TravelingThiefProblem() : base(SingleObjective.Maximize, new ThiefSpace(new(3), new(2))) { }
-        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<ThiefCandidate> candidates, IRandomNumberGenerator random) =>
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<ThiefCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
             candidates.Select(candidate => new ObjectiveVector(Score(candidate.Part1, candidate.Part2))).ToArray();
 
         public static double Score(Permutation tour, BoolVector packing)
@@ -61,14 +61,14 @@ public sealed class TravelingThiefDecompositionSpecs
     {
         public TourProblem() : base(SingleObjective.Maximize, new PermutationSearchSpace(3)) { }
         public BoolVector Packing { get; set; } = [false, false];
-        public override ObjectiveVector Evaluate(Permutation candidate, IRandomNumberGenerator random) => new(TravelingThiefProblem.Score(candidate, Packing));
+        public override ObjectiveVector Evaluate(Permutation candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default) => new(TravelingThiefProblem.Score(candidate, Packing));
     }
 
     private sealed class PackingProblem : SingleSolutionProblem<PackingProblem, BoolVector, BoolVectorSearchSpace>
     {
         public PackingProblem() : base(SingleObjective.Maximize, new BoolVectorSearchSpace(2)) { }
         public Permutation Tour { get; set; } = [0, 1, 2];
-        public override ObjectiveVector Evaluate(BoolVector candidate, IRandomNumberGenerator random) => new(TravelingThiefProblem.Score(Tour, candidate));
+        public override ObjectiveVector Evaluate(BoolVector candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default) => new(TravelingThiefProblem.Score(Tour, candidate));
     }
 
     // The typed construction hook supplies the problem. Invocation needs only random, initial state and cancellation.
@@ -85,7 +85,7 @@ public sealed class TravelingThiefDecompositionSpecs
             public override async IAsyncEnumerable<SingleSolutionState<TCandidate>> RunStreamingAsync(IRandomNumberGenerator random, SingleSolutionState<TCandidate>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
             {
                 ct.ThrowIfCancellationRequested();
-                var evaluated = candidates.Zip(problem.Evaluate(candidates, random), EvaluatedCandidate.From).ToArray();
+                var evaluated = candidates.Zip(problem.Evaluate(candidates, random, ct), EvaluatedCandidate.From).ToArray();
                 var best = evaluated.MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
                 yield return SingleSolutionState.From(best.Candidate, best.ObjectiveVector);
                 await Task.CompletedTask;
@@ -123,11 +123,10 @@ public sealed class TravelingThiefDecompositionSpecs
                 for (var turn = 0; turn < 3; turn++)
                 {
                     var turnRandom = random.Fork(turn);
-                    packingProblem.Tour = tours.RunToCompletion(turnRandom.Fork(nameof(Tours)), ct: ct).EvaluatedCandidate.Candidate;
-                    tourProblem.Packing = packings.RunToCompletion(turnRandom.Fork(nameof(Packings)), ct: ct).EvaluatedCandidate.Candidate;
+                    packingProblem.Tour = (await tours.RunStreamingAsync(turnRandom.Fork(nameof(Tours)), ct: ct).LastAsync(ct)).EvaluatedCandidate.Candidate;
+                    tourProblem.Packing = (await packings.RunStreamingAsync(turnRandom.Fork(nameof(Packings)), ct: ct).LastAsync(ct)).EvaluatedCandidate.Candidate;
                     yield return new ThiefState(packingProblem.Tour, tourProblem.Packing);
                 }
-                await Task.CompletedTask;
             }
         }
     }

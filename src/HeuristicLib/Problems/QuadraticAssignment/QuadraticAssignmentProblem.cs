@@ -18,7 +18,7 @@ public sealed class QuadraticAssignmentProblem(IQuadraticAssignmentProblemData p
 {
     public IQuadraticAssignmentProblemData ProblemData { get; } = problemData;
 
-    public override ObjectiveVector Evaluate(Permutation solution, IRandomNumberGenerator random)
+    public override ObjectiveVector Evaluate(Permutation solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         // solution[facility] = location
         var n = ProblemData.Size;

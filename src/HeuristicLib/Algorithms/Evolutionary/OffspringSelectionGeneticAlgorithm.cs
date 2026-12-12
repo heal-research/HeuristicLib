@@ -176,7 +176,7 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
 
         return new Executor(interceptor, evaluator, creator, crossover, mutator, selector, terminator, refiner,
             PopulationSize, MaximumGenerations, Elites, MutationRate, GetRequiredSuccesses(), ComparisonFactor, MaximumSelectionPressure,
-            Math.Clamp(OffspringBatchSize, 1, int.MaxValue / 2), CompareBeforeMutation, scope.Problem.Objective.Directions[0]);
+            Math.Clamp(OffspringBatchSize, 1, int.MaxValue / 2), CompareBeforeMutation, scope.Problem.Objective.Directions[0], scope.CancellationToken);
     }
 
     private int GetRequiredSuccesses()
@@ -209,7 +209,8 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
         double? maximumSelectionPressure,
         int batchSize,
         bool compareBeforeMutation,
-        ObjectiveDirection direction)
+        ObjectiveDirection direction,
+        CancellationToken cancellationToken)
         : IterativeAlgorithmExecutor<OffspringSelectionState<TCandidate>>(interceptor)
     {
         private readonly WeightedRouter<IMutationExecutor<TCandidate>?> mutationRouter = WeightedRouter.AtRate(mutator, mutationRate);
@@ -251,6 +252,8 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
             var batch = 0;
             while (accepted.Count < populationSize)
             {
+                // Without a pressure limit, a generation whose offspring never succeed does not end, so it checks before each batch.
+                cancellationToken.ThrowIfCancellationRequested();
                 // Every batch calls the same operators, so its index keeps it from repeating the offspring of the first.
                 var batchRandom = random.Fork(batch++);
                 // A selector can return fewer parents than requested, such as the best ones of a small population.

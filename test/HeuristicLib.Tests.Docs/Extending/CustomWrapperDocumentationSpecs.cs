@@ -139,8 +139,8 @@ public sealed class CustomWrapperDocumentationSpecs
         var logged = algorithm.Substitute(mutator, child => new LoggedMutator<RealVector>(child, (source, call, count) =>
             messages.Add($"{source.GetType().Name}: call {call}, {count} offspring")));
 
-        var run = logged.CreateRun(problem, RandomNumberGenerator.Create(seed: 42));
-        await run.CompleteAsync(cancellationToken: cancellationToken);
+        var run = logged.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
+        await run.CompleteAsync();
         #endregion custom-wrapper-run
 
         messages.Count.ShouldBe(2);
@@ -187,6 +187,7 @@ public sealed class CustomWrapperDocumentationSpecs
             MutationRate = 1.0,
             MaximumGenerations = 3
         };
+        var cancellationToken = TestContext.Current.CancellationToken;
 
         #region general-wrapper-run
         var slow = new List<string>();
@@ -196,9 +197,9 @@ public sealed class CustomWrapperDocumentationSpecs
                 new SlowCallReporter<Mutation, RealVector>(mutator, TimeSpan.Zero, report)),
             Substitution.Of(algorithm.Evaluator, evaluator =>
                 new SlowCallReporter<Evaluation, RealVector>(evaluator, TimeSpan.Zero, report)));
-        var run = reporting.CreateRun(problem, RandomNumberGenerator.Create(seed: 42));
+        var run = reporting.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
         #endregion general-wrapper-run
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
         slow.ShouldContain(algorithm.Mutator.GetType().Name);
         slow.ShouldContain(algorithm.Evaluator.GetType().Name);

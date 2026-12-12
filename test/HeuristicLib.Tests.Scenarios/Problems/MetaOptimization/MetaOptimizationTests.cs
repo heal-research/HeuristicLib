@@ -33,11 +33,11 @@ public class MetaOptimizationTests
                 new PolynomialMutator { Positions = 1 }))
             .VaryBy("Selector.TournamentSize", ParameterRange.Between(2, 8))
             .VaryBy("MutationRate", ParameterRange.Between(0.0, 1.0));
-        var metaProblem = tunable.AsProblem(problem.Objective, (algorithm, random) =>
+        var metaProblem = tunable.AsProblem(problem.Objective, (algorithm, random, ct) =>
         {
             // The generation limit depends on the population size, so the score sets it instead of a varied parameter.
             var limited = algorithm with { MaximumGenerations = 1000 / algorithm.PopulationSize };
-            return limited.RunToCompletion(problem, random).Population.EvaluatedCandidates
+            return limited.RunToCompletion(problem, random, cancellationToken: ct).Population.EvaluatedCandidates
                 .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!
                 .ObjectiveVector;
         });
@@ -62,7 +62,7 @@ public class MetaOptimizationTests
         //run meta alg
         var finalState = hc
             .TerminatedAfterIterations(5)
-            .RunToCompletion(metaProblem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+            .RunToCompletion(metaProblem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         metaProblem.SearchSpace.Contains(finalState.EvaluatedCandidate.Candidate).ShouldBeTrue();
         finalState.EvaluatedCandidate.ObjectiveVector.Count.ShouldBe(1);

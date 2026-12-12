@@ -39,7 +39,7 @@ public sealed class CompositeRepresentationSpecs
             populationSize: 20,
             maximumGenerations: 15);
 
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(3), ct: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(3), cancellationToken: TestContext.Current.CancellationToken);
 
         state.Population.Candidates.ShouldAllBe(candidate => searchSpace.Contains(candidate));
     }
@@ -105,7 +105,7 @@ public sealed class CompositeRepresentationSpecs
             populationSize: 20,
             maximumGenerations: 15);
 
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(5), ct: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(5), cancellationToken: TestContext.Current.CancellationToken);
 
         state.Population.Candidates.ShouldAllBe(plan => problem.SearchSpace.Contains(plan));
     }
@@ -163,7 +163,7 @@ public sealed class CompositeRepresentationSpecs
             mutator: new BitFlipMutator(),
             populationSize: 16,
             maximumGenerations: 10);
-        var bestPacking = Best(packings.RunToCompletion(packingProblem, RandomNumberGenerator.Create(7), ct: TestContext.Current.CancellationToken).Population, problem.Objective);
+        var bestPacking = Best(packings.RunToCompletion(packingProblem, RandomNumberGenerator.Create(7), cancellationToken: TestContext.Current.CancellationToken).Population, problem.Objective);
 
         var improved = start with { Part2 = bestPacking.Candidate };
         ThiefProblem.Score(improved).ShouldBeGreaterThanOrEqualTo(ThiefProblem.Score(start));
@@ -179,7 +179,7 @@ public sealed class CompositeRepresentationSpecs
     private sealed class ThiefProblem(int cities, int items)
         : Problem<ThiefProblem, ThiefCandidate, ThiefSpace>(SingleObjective.Maximize, new ThiefSpace(new PermutationSearchSpace(cities), new BoolVectorSearchSpace(items)))
     {
-        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<ThiefCandidate> candidates, IRandomNumberGenerator random)
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<ThiefCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
         {
             return [.. candidates.Select(candidate => new ObjectiveVector(Score(candidate)))];
         }
@@ -267,7 +267,7 @@ public sealed class CompositeRepresentationSpecs
         : Problem<PlanProblem, Plan, PlanSpace>(SingleObjective.Minimize,
             new PlanSpace(new PermutationSearchSpace(jobs), new MachineSpace(new BoolVectorSearchSpace(machines), new BoundedRealVectorSearchSpace(machines, 0.1, 2.0))))
     {
-        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<Plan> candidates, IRandomNumberGenerator random)
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<Plan> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
         {
             return [.. candidates.Select(plan => new ObjectiveVector(Cost(plan)))];
         }

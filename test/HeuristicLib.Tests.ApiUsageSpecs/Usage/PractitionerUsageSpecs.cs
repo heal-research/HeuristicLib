@@ -204,7 +204,7 @@ public class PractitionerUsageSpecs
         var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(123),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         finalState.Population.EvaluatedCandidates.Count.ShouldBe(24);
         finalState.Population.EvaluatedCandidates.All(solution => problem.SearchSpace.Contains(solution.Candidate)).ShouldBeTrue();
@@ -226,12 +226,12 @@ public class PractitionerUsageSpecs
         var cannotExtendPastInternalCompletion = internallyCappedAlgorithm
             .TerminatedAfterIterations(5)
             .RunStreaming(
-                problem, RandomNumberGenerator.Create(456), ct: TestContext.Current.CancellationToken)
+                problem, RandomNumberGenerator.Create(456), cancellationToken: TestContext.Current.CancellationToken)
             .ToList();
         var canStopEarlierThanInternalCompletion = externallyCappedAlgorithm
             .TerminatedAfterIterations(2)
             .RunStreaming(
-                problem, RandomNumberGenerator.Create(456), ct: TestContext.Current.CancellationToken)
+                problem, RandomNumberGenerator.Create(456), cancellationToken: TestContext.Current.CancellationToken)
             .ToList();
 
         cannotExtendPastInternalCompletion.Count.ShouldBe(2);
@@ -252,7 +252,7 @@ public class PractitionerUsageSpecs
         var earlyStoppedStates = algorithm
             .TerminatedAfterIterations(2)
             .RunStreaming(
-                problem, RandomNumberGenerator.Create(789), ct: TestContext.Current.CancellationToken)
+                problem, RandomNumberGenerator.Create(789), cancellationToken: TestContext.Current.CancellationToken)
             .ToList();
 
         earlyStoppedStates.Count.ShouldBe(2);
@@ -276,7 +276,7 @@ public class PractitionerUsageSpecs
             .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
 
         states.Count.ShouldBe(2);
@@ -299,14 +299,14 @@ public class PractitionerUsageSpecs
             .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
         var statesByEvaluatedCandidates = algorithm
             .LimitedToCandidates(algorithm.Evaluator, 2)
             .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
 
         statesByEvaluatorCalls.Count.ShouldBe(2);
@@ -330,7 +330,7 @@ public class PractitionerUsageSpecs
             .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
 
         states.Count.ShouldBe(1);
@@ -352,7 +352,7 @@ public class PractitionerUsageSpecs
             .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
 
         states.Count.ShouldBe(1);
@@ -376,7 +376,7 @@ public class PractitionerUsageSpecs
             .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
         var statesByMutatedCandidates = algorithm
             .LimitedToCandidates(
@@ -385,7 +385,7 @@ public class PractitionerUsageSpecs
             .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
 
         statesByMutatorCalls.Count.ShouldBe(2);
@@ -427,7 +427,7 @@ public class PractitionerUsageSpecs
             .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
 
         states.Count.ShouldBe(1);
@@ -448,8 +448,8 @@ public class PractitionerUsageSpecs
         var observedAlgorithm = baseAlgorithm with { Mutator = baseAlgorithm.Mutator.Counted(counter) };
         var algorithm = observedAlgorithm.TerminatedBy(AfterOperatorCountTerminator.For(problem, counter, maximumCount: 2));
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(987), [baseAlgorithm.Crossover.Invocations.Counting(counter)]);
-        var states = run.Stream(cancellationToken: TestContext.Current.CancellationToken)
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(987), [baseAlgorithm.Crossover.Invocations.Counting(counter)], cancellationToken: TestContext.Current.CancellationToken);
+        var states = run.Stream()
               .ToList();
 
         states.Count.ShouldBe(2);
@@ -473,7 +473,7 @@ public class PractitionerUsageSpecs
         var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(321),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         problem.SearchSpace.Contains(finalState.EvaluatedCandidate.Candidate).ShouldBeTrue();
     }
@@ -494,7 +494,7 @@ public class PractitionerUsageSpecs
         var states = algorithm.RunStreaming(
           problem,
           RandomNumberGenerator.Create(654),
-          ct: TestContext.Current.CancellationToken).ToList();
+          cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.Count.ShouldBe(1);
         problem.SearchSpace.Contains(states.Single().EvaluatedCandidate.Candidate).ShouldBeTrue();
@@ -543,7 +543,7 @@ public class PractitionerUsageSpecs
         var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(555),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         finalState.Population.EvaluatedCandidates.Count.ShouldBe(8);
         finalState.Population.EvaluatedCandidates.All(solution => problem.SearchSpace.Contains(solution.Candidate)).ShouldBeTrue();
