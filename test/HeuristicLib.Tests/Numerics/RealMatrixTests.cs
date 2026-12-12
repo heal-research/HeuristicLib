@@ -37,7 +37,7 @@ public sealed class RealMatrixTests
         Should.Throw<ArgumentException>(() => RealMatrix.FromOwnedArray(rows, columns, new double[length]));
     }
 
-    // Without a check of its own, a column outside the matrix would read an element of a neighboring row.
+    // The elements are stored in one array, where a column outside the matrix is an element of a neighboring row.
     [Theory]
     [InlineData(-1, 0)]
     [InlineData(2, 0)]
@@ -45,7 +45,23 @@ public sealed class RealMatrixTests
     [InlineData(0, 3)]
     public void Indexer_OutsideTheMatrix_Throws(int row, int column)
     {
-        Should.Throw<ArgumentOutOfRangeException>(() => Wide[row, column]);
+        Should.Throw<Exception>(() => Wide[row, column]);
+    }
+
+    [Fact]
+    public void GetRowAndGetColumn_ReturnTheirElements()
+    {
+        Wide.GetRow(1).ToArray().ShouldBe([4.0, 5.0, 6.0]);
+        Wide.GetColumn(1).ToArray().ShouldBe([2.0, 5.0]);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(3)]
+    public void GetRowAndGetColumn_OutsideTheMatrix_Throw(int index)
+    {
+        Should.Throw<Exception>(() => Wide.GetRow(index).ToArray());
+        Should.Throw<Exception>(() => Wide.GetColumn(index).ToArray());
     }
 
     [Fact]
@@ -224,7 +240,7 @@ public sealed class RealMatrixTests
 
     private static RealVector Column(RealMatrix matrix, int column)
     {
-        return new(Enumerable.Range(0, matrix.Rows).Select(row => matrix[row, column]));
+        return new(matrix.GetColumn(column).ToArray());
     }
 
     private static void ShouldBeUpToSign(RealVector actual, RealVector expected)

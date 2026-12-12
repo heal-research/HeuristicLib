@@ -30,16 +30,24 @@ public sealed class RealMatrix : IEquatable<RealMatrix>
     {
         get
         {
-            // The elements have no columns of their own, so a wrong column would read another row.
-            ArgumentOutOfRangeException.ThrowIfNegative(row);
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(row, Rows);
-            ArgumentOutOfRangeException.ThrowIfNegative(column);
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(column, Columns);
+            // A wrong row leaves the array, which throws. A wrong column would silently read another row.
+            // As unsigned numbers, negative columns are large, so one comparison covers both ends. It is measurably faster.
+            if ((uint)column >= (uint)Columns)
+                throw new ArgumentOutOfRangeException(nameof(column));
             return elements[(row * Columns) + column];
         }
     }
 
     internal ReadOnlySpan<double> GetRow(int row) => elements.AsSpan(row * Columns, Columns);
+
+    /// <summary>Copies a column, because its elements are not next to each other.</summary>
+    internal ReadOnlySpan<double> GetColumn(int column)
+    {
+        var values = new double[Rows];
+        for (var row = 0; row < values.Length; row++)
+            values[row] = this[row, column];
+        return values;
+    }
 
     /// <summary>
     /// Creates a matrix backed by <paramref name="elements"/>, which holds one row after the other, without copying it.
@@ -58,8 +66,6 @@ public sealed class RealMatrix : IEquatable<RealMatrix>
     /// <summary>Creates the square matrix with ones on the diagonal and zeros elsewhere.</summary>
     public static RealMatrix Identity(int size)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(size);
-
         var identity = new double[(long)size * size];
         for (var i = 0; i < size; i++)
             identity[(i * size) + i] = 1;

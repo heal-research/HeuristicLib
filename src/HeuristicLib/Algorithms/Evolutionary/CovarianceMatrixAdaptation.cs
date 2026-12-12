@@ -163,6 +163,7 @@ internal sealed class CovarianceMatrixAdaptation
     {
         var distribution = eigensystem.Distribution;
         var axis = distribution.Generation % dimension;
+        var direction = eigensystem.Axes.GetColumn(axis);
         var axisMoves = false;
         for (var i = 0; i < dimension; i++)
         {
@@ -173,7 +174,7 @@ internal sealed class CovarianceMatrixAdaptation
             var unit = distribution.StepSize * distribution.Scales[i];
             if ((mean + (0.2 * unit * Math.Sqrt(distribution.Covariance[i, i]))).Equals(mean))
                 return false;
-            axisMoves |= !(mean + (0.1 * unit * eigensystem.Lengths[axis] * eigensystem.Axes[i, axis])).Equals(mean);
+            axisMoves |= !(mean + (0.1 * unit * eigensystem.Lengths[axis] * direction[i])).Equals(mean);
         }
 
         return axisMoves;
