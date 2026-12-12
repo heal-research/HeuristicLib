@@ -213,4 +213,4 @@ Grid variation creates new configurations, so a source named on the prototype ma
 
 Analysis already attached to a configuration remains available when a parameter candidate keeps the observing wrapper.
 
-Continue with [data and machine learning](/guide/domains/data-and-machine-learning) to evaluate predictors or [compare algorithms](/examples/compare-algorithms) to apply the same budget across searches.
+Continue to [advanced concepts](../advanced) to change and inspect a search. Explore [data and machine learning](/guide/domains/data-and-machine-learning) to evaluate predictors or [compare algorithms](/examples/compare-algorithms) to apply the same budget across searches.

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { withBase } from "vitepress";
+import ConfigurationExecutors from "./figures/ConfigurationExecutors.vue";
 import HeroSearch from "./figures/HeroSearch.vue";
 import ExampleGallery from "./ExampleGallery.vue";
 </script>
@@ -37,25 +38,48 @@ import ExampleGallery from "./ExampleGallery.vue";
             <a :href="withBase('/examples/')">Browse all examples</a>
         </section>
 
-        <section class="paths">
-            <div>
-                <h2>One setup, many runs</h2>
-                <img
-                    :src="withBase('/run-graphs.svg')"
-                    width="840"
-                    height="364"
-                    loading="lazy"
-                    alt="A reusable configuration branches into two runs with their own executors and results."
-                />
+        <section>
+            <h2>One setup, many runs</h2>
+            <div class="paths">
+                <div class="vp-doc">
+                    <ConfigurationExecutors>
+                        Switch between two example runs. Both stop after 200 generations. Each keeps its own progress
+                        and remembers the scores it has already computed.
+                    </ConfigurationExecutors>
+                </div>
+                <div class="routes">
+                    <div>
+                        <a :href="withBase('/guide/using.html')">Assemble a search</a>
+                        <p>Choose what a solution looks like, how to score it and which operators can change it.</p>
+                    </div>
+                    <div>
+                        <a :href="withBase('/guide/#configurations-and-executors')">Reuse your settings</a>
+                        <p>
+                            Configure the algorithm once. Start a fresh run for each trial, with its own executor and
+                            results.
+                        </p>
+                    </div>
+                    <div>
+                        <a :href="withBase('/guide/advanced.html#why-did-the-result-change')">Inspect a run</a>
+                        <p>Track the best score and count how often the search asks for a score it already knows.</p>
+                    </div>
+                    <div>
+                        <a :href="withBase('/guide/execution/randomness.html#fork-independent-streams')"
+                            >Reproduce a result</a
+                        >
+                        <p>Give each trial a random stream you can recreate from its seed and trial number.</p>
+                    </div>
+                    <div>
+                        <a :href="withBase('/extend/writing-operators.html#implement-a-stateless-operator')"
+                            >Write your own operator</a
+                        >
+                        <p>Swap two neighboring stops on a route while keeping the rest of the algorithm intact.</p>
+                    </div>
+                </div>
             </div>
-            <div>
-                <a :href="withBase('/guide/#configurations-and-executors')">Reuse your settings</a>
-                <p>Run the same algorithm twice. Each run keeps its own progress and results.</p>
-                <a :href="withBase('/guide/getting-started.html#watch-the-search-progress')">Watch a search improve</a>
-                <p>Follow the best score from one generation to the next.</p>
-                <a :href="withBase('/examples/compare-algorithms.html')">Compare two algorithms</a>
-                <p>Give a genetic algorithm and a hill climber the same budget and compare their best scores.</p>
-            </div>
+            <a class="compare" :href="withBase('/examples/compare-algorithms.html')"
+                >Compare two algorithms on the same budget →</a
+            >
         </section>
         <div class="credit">
             <a href="https://heal.heuristiclab.com/"><img :src="withBase('/heal-logo.png')" alt="HEAL" /></a>
@@ -148,18 +172,29 @@ a:hover {
     margin: 12px auto 0;
 }
 .paths {
-    align-items: start;
-    grid-template-columns: 1.15fr 1fr;
+    grid-template-columns: 1fr 1fr;
 }
-.paths a {
-    font-size: 20px;
+.paths > * {
+    min-width: 0;
+}
+.paths :deep(figure.hl-fig) {
+    margin: 0;
+}
+.routes {
+    display: grid;
+    gap: 20px;
+}
+.routes a {
+    font-size: 19px;
     letter-spacing: -0.02em;
 }
-.paths p {
-    margin: 6px 0 26px;
+.routes p {
+    margin-top: 4px;
+    line-height: 1.5;
 }
-.paths p:last-child {
-    margin-bottom: 0;
+.compare {
+    display: inline-block;
+    margin-top: 24px;
 }
 .credit {
     padding: 36px 0;
@@ -179,9 +214,6 @@ a:hover {
     .paths {
         grid-template-columns: 1fr;
         gap: 32px;
-    }
-    .paths h2 {
-        margin-bottom: 20px;
     }
     .intro {
         max-width: 580px;

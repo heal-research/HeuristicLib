@@ -147,9 +147,4 @@ You can pass `sphereProblem` to a compatible algorithm just like the built-in be
 
 ## Next steps
 
-- [Understand how the components fit together](/guide/)
-- [Model a custom problem](/guide/fundamentals/problems)
-- [Choose search spaces](/guide/fundamentals/search-spaces)
-- [Choose completion, progress or explicit run control](/guide/execution/running-algorithms)
-- [Compose existing operators](/guide/fundamentals/operator-composition)
-- [Run repeated experiments](/guide/execution/experiments)
+[Using HeuristicLib](./using) walks through a production plan, from deciding what to optimize to comparing two search strategies. If you already have a working search, [Advanced concepts](./advanced) shows how to change and measure it.

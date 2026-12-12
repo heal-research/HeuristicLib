@@ -9,14 +9,24 @@ const trail = computed(() => {
     if (!section || path === section.link + "index") return;
     const groups = theme.value.sidebar[section.link];
     const group = groups?.find((g: { items: { link: string }[] }) => g.items.some((item) => item.link === path));
-    return { link: withBase(section.link), title: section.text, group: group?.text === "Start" ? null : group?.text };
+    const first = group?.items[0]?.link;
+    const hasOverview = first === "/guide/using" || first === "/guide/advanced";
+    return {
+        link: withBase(section.link),
+        title: section.text,
+        group: group?.text === "Start" || (hasOverview && first === path) ? null : group?.text,
+        overview: hasOverview ? withBase(first + ".html") : null,
+    };
 });
 </script>
 
 <template>
     <div v-if="trail" class="trail">
         <a :href="trail.link">{{ trail.title }}</a>
-        <template v-if="trail.group"><span aria-hidden="true">/</span>{{ trail.group }}</template>
+        <template v-if="trail.group"
+            ><span aria-hidden="true">/</span><a v-if="trail.overview" :href="trail.overview">{{ trail.group }}</a
+            ><template v-else>{{ trail.group }}</template></template
+        >
     </div>
 </template>
 

@@ -260,6 +260,6 @@ The callback runs on the thread that invoked the operator, inside the wrapped in
 
 ## Next steps
 
-- [Experiments](/guide/execution/experiments) continues the guide with parameter grids, repetitions and concurrency.
+- [Experiments](/guide/execution/experiments) applies analysis to repeated runs and parameter grids.
 - [Analyzers and traces](/reference/analyzers) lists every source, analyzer, clock and retention.
 - [Writing wrappers](/extend/writing-wrappers) shows complete typed and general wrapper examples and their placement.

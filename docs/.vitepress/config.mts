@@ -73,39 +73,40 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
         sidebar: {
             "/guide/": [
                 {
-                    text: "Start",
+                    text: "Getting started",
                     items: [
                         { text: "How HeuristicLib works", link: "/guide/" },
-                        { text: "Getting started", link: "/guide/getting-started" },
+                        { text: "Build your first optimizer", link: "/guide/getting-started" },
                     ],
                 },
                 {
-                    text: "Model a problem",
+                    text: "Using HeuristicLib",
                     items: [
+                        { text: "From problem to comparison", link: "/guide/using" },
                         { text: "Problems", link: "/guide/fundamentals/problems" },
                         { text: "Search spaces", link: "/guide/fundamentals/search-spaces" },
                         { text: "Objectives and candidates", link: "/guide/fundamentals/objectives" },
-                    ],
-                },
-                {
-                    text: "Configure a search",
-                    items: [
                         { text: "Operators", link: "/guide/fundamentals/operators" },
                         { text: "Algorithms", link: "/guide/fundamentals/algorithms" },
-                        { text: "Configurations and substitution", link: "/guide/fundamentals/configurations" },
-                        { text: "Operator composition", link: "/guide/fundamentals/operator-composition" },
-                        { text: "Validation and invariants", link: "/guide/fundamentals/invariants-and-validation" },
-                    ],
-                },
-                {
-                    text: "Run and analyze",
-                    items: [
                         { text: "Run, stream or pause", link: "/guide/execution/running-algorithms" },
                         { text: "Search states", link: "/guide/execution/search-states" },
                         { text: "Randomness", link: "/guide/execution/randomness" },
-                        { text: "Analyzers and observations", link: "/guide/execution/observability-and-analysis" },
                         { text: "Compare runs", link: "/guide/execution/experiments" },
                     ],
+                },
+                {
+                    text: "Advanced concepts",
+                    items: [
+                        { text: "Change and inspect a search", link: "/guide/advanced" },
+                        { text: "Configurations and substitution", link: "/guide/fundamentals/configurations" },
+                        { text: "Operator composition", link: "/guide/fundamentals/operator-composition" },
+                        { text: "Validation and invariants", link: "/guide/fundamentals/invariants-and-validation" },
+                        { text: "Analyzers and observations", link: "/guide/execution/observability-and-analysis" },
+                    ],
+                },
+                {
+                    text: "Extending HeuristicLib",
+                    items: [{ text: "Choose an extension point", link: "/extend/" }],
                 },
                 {
                     text: "Domains",

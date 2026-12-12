@@ -176,7 +176,7 @@ nothing the space states implies it.
 
 ## Next steps
 
-- [Algorithm runs](/guide/execution/running-algorithms) continues the guide with running a configuration.
+- [Analyzers and observations](/guide/execution/observability-and-analysis) shows how to measure a validated search.
 - [Configurations](/guide/fundamentals/configurations) — the configuration graph that validation walks.
 - [Search spaces](/guide/fundamentals/search-spaces) — the spaces these invariants describe.
 - [Operators](/guide/fundamentals/operators) — choosing operators for a representation.

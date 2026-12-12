@@ -107,7 +107,7 @@ text {
 }
 .action,
 .lookup {
-    font-size: 14px;
+    font-size: var(--hl-fig-label);
     fill: var(--vp-c-text-2);
 }
 .lookup {
@@ -127,7 +127,7 @@ rect {
     stroke-width: 1.5;
 }
 p {
-    font-size: 14px;
+    font-size: var(--hl-fig-label);
     line-height: 1.6;
     min-height: 3.2em;
     max-width: 60ch;

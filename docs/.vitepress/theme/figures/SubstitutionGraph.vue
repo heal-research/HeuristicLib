@@ -140,7 +140,7 @@ const stages = [
 }
 .heading {
     text-align: center;
-    font-size: 14px;
+    font-size: var(--hl-fig-label);
     font-weight: 650;
     margin-bottom: 6px;
 }
@@ -151,13 +151,13 @@ const stages = [
 path {
     stroke: var(--vp-c-text-2);
     fill: none;
-    stroke-width: 1.25;
+    stroke-width: var(--hl-fig-stroke);
 }
 circle {
     fill: var(--vp-c-text-2);
 }
 text {
-    font-size: 14px;
+    font-size: var(--hl-fig-label);
     font-weight: 550;
     fill: var(--vp-c-text-1);
     text-anchor: middle;
@@ -170,7 +170,7 @@ text {
 rect {
     fill: var(--vp-c-bg);
     stroke: var(--hl-fig-brand-line);
-    stroke-width: 1.2;
+    stroke-width: var(--hl-fig-stroke);
 }
 .cycle {
     fill: var(--hl-fig-brand-soft);
@@ -196,7 +196,7 @@ output {
     max-width: 60ch;
     margin: 16px auto 0;
     line-height: 1.55;
-    font-size: 14px;
+    font-size: var(--hl-fig-label);
     text-align: center;
 }
 output b {

@@ -53,7 +53,7 @@ const children = [
                     d="M240 66 V83 M78 104 V95 Q78 83 92 83 H388 Q402 83 402 95 V104 M240 83 V104"
                     fill="none"
                     stroke="currentColor"
-                    stroke-width="1.25"
+                    stroke-width="var(--hl-fig-stroke)"
                 />
                 <rect x="151" y="29" width="178" height="40" rx="9" fill="currentColor" />
                 <text class="root" x="240" y="54" text-anchor="middle">Genetic algorithm</text>
@@ -66,7 +66,7 @@ const children = [
                         rx="8"
                         fill="var(--vp-c-bg)"
                         stroke="currentColor"
-                        stroke-width="1.25"
+                        stroke-width="var(--hl-fig-stroke)"
                     />
                     <text text-anchor="middle" y="6">{{ child.label }}</text>
                 </g>
@@ -84,7 +84,7 @@ const children = [
                 stroke="var(--hl-fig-brand-line)"
             />
             <text x="240" y="192" text-anchor="middle">Resolve for run {{ run + 1 }}</text>
-            <path d="M402 371v12" stroke="var(--hl-fig-execution)" stroke-width="1.25" />
+            <path d="M402 371v12" stroke="var(--hl-fig-execution)" stroke-width="var(--hl-fig-stroke)" />
             <text x="402" y="400" text-anchor="middle" class="detail">{{ runs[run].entries }} cache entries</text>
         </svg>
         <div class="stack">

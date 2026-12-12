@@ -10,44 +10,60 @@ const props = defineProps<{
 
 const open = ref(false);
 const enlarged = ref(false);
-const viewport = useId();
+const dialog = ref<HTMLDialogElement>();
+const zoom = ref(100);
+const inlineHeight = ref(0);
 const tableId = useId();
 const panel = ref<HTMLElement>();
 
-async function toggleSize() {
-    enlarged.value = !enlarged.value;
-    if (enlarged.value) {
-        await nextTick();
-        panel.value?.focus({ preventScroll: true });
-        panel.value?.scrollIntoView({ block: "nearest" });
-    }
+async function enlarge() {
+    inlineHeight.value = panel.value?.offsetHeight ?? 0;
+    zoom.value = window.innerWidth >= 1200 ? 125 : 100;
+    enlarged.value = true;
+    await nextTick();
+    dialog.value?.showModal();
+    panel.value?.scrollTo(0, 0);
+    panel.value?.focus({ preventScroll: true });
+}
+
+// Preserve the point under the center of the viewport when the reader zooms.
+async function setZoom(percent: number) {
+    const view = panel.value;
+    if (!view) return;
+    const x = (view.scrollLeft + view.clientWidth / 2) / view.scrollWidth;
+    const y = (view.scrollTop + view.clientHeight / 2) / view.scrollHeight;
+    zoom.value = percent;
+    await nextTick();
+    view.scrollTo(x * view.scrollWidth - view.clientWidth / 2, y * view.scrollHeight - view.clientHeight / 2);
 }
 </script>
 
 <template>
     <figure class="hl-fig">
-        <div
-            ref="panel"
-            :id="viewport"
-            class="hl-fig__viewport"
-            :class="{ enlarged }"
-            :tabindex="enlarged ? 0 : undefined"
-        >
-            <div class="hl-fig__body">
-                <slot />
+        <dialog ref="dialog" class="hl-fig__dialog" aria-label="Enlarged figure" @close="enlarged = false">
+            <div class="hl-fig__tools">
+                <button type="button" aria-label="Zoom out" :disabled="zoom <= 75" @click="setZoom(zoom - 25)">
+                    −
+                </button>
+                <output>{{ zoom }}%</output>
+                <button type="button" aria-label="Zoom in" :disabled="zoom >= 300" @click="setZoom(zoom + 25)">
+                    +
+                </button>
+                <button type="button" @click="setZoom(100)">Reset</button>
+                <button type="button" @click="dialog?.close()">Close</button>
             </div>
-        </div>
+        </dialog>
+        <div v-if="enlarged" :style="{ height: inlineHeight + 'px' }" aria-hidden="true"></div>
+        <Teleport :to="dialog || 'body'" :disabled="!enlarged">
+            <div ref="panel" class="hl-fig__viewport" :tabindex="enlarged ? 0 : undefined">
+                <div class="hl-fig__body" :style="enlarged ? { zoom: zoom / 100 } : undefined">
+                    <slot />
+                </div>
+            </div>
+        </Teleport>
         <figcaption>
             <span class="hl-fig__cap"><slot name="caption" /></span>
-            <button
-                type="button"
-                class="hl-fig__data"
-                :aria-controls="viewport"
-                :aria-pressed="enlarged"
-                @click="toggleSize"
-            >
-                {{ enlarged ? "Fit to width" : "Enlarge" }}
-            </button>
+            <button type="button" class="hl-fig__data" aria-haspopup="dialog" @click="enlarge">Enlarge</button>
             <button
                 v-if="props.tableRows"
                 class="hl-fig__data"

@@ -20,7 +20,7 @@ A page belongs to one section. Link to a page in another section rather than rep
 - Use the terms of the [glossary](/reference/glossary).
 - Keep sentences short. Use no semicolons. Split the sentence instead.
 - Start a page with what the reader can do with it, in one or two sentences.
-- End a Guide page with the next page of the guide.
+- Give each guide page a clear next step. [Getting started](/guide/) takes a reader to a first run. [Using HeuristicLib](/guide/using) covers everyday choices from representation to comparison. [Advanced concepts](/guide/advanced) explains how to change or measure an existing search. Point readers to [Extend](/extend/) when they need to implement a component.
 
 ## Show code that runs
 
@@ -70,7 +70,9 @@ The charts `LineChart`, `ScatterChart`, `TourPanels` and `ExperimentGrid` take a
 
 Use `HlFigure` for a caption, enlargement and optional table. Give a diagram a text alternative, make its controls keyboard accessible and explain the takeaway in the caption. The home replay and example gallery read the same test-generated data as the walkthroughs. All live in `docs/.vitepress/theme/figures` and draw with the `--hl-fig-*` color tokens of `figures.css`, which have light and dark values.
 
-Check size at the widest article width. Keep labels near 13–15 CSS pixels, with fine 1–1.5 pixel outlines and connectors. For an SVG, cap its width so the view box cannot scale the labels above body text. Use `hl-fig__diagram` on an HTML diagram for enlargement. Check the figure at phone width, with the keyboard and in both color themes.
+Check size at the widest article width. Keep labels near 13–15 CSS pixels, with fine 1–1.5 pixel outlines and connectors. For an SVG, cap its width so the view box cannot scale the labels above body text. Use `--hl-fig-label` and `--hl-fig-stroke` for labels and lines at natural scale. In configuration diagrams, use the brand color for settings, `--hl-fig-execution` for live state and `--hl-fig-edit` for changes. Pair each color with a label or shape.
+
+Use `hl-choices` for groups of buttons and expose the selection with `aria-pressed`. At phone width, stack the steps if labels would become too small. Check both color themes. Select a step with the keyboard, open **Enlarge**, zoom in and press Escape. The same step should still be selected.
 
 ## Keep the catalogs complete
 

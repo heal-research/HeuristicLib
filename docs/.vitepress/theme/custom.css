@@ -107,6 +107,8 @@ html {
     background: var(--vp-c-bg-alt);
 }
 .VPSidebarItem.level-1.is-active > .item {
+    /* Let the negative margins extend the highlight without narrowing the link. */
+    width: auto;
     background: var(--vp-c-brand-soft);
     margin-inline: -9px;
     padding-inline: 9px;

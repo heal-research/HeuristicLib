@@ -1,5 +1,7 @@
 /* Figure system: cards, diagrams and charts. Colors come from VitePress tokens where one exists. */
 :root {
+    --hl-fig-stroke: 1.25;
+    --hl-fig-label: 14px;
     --hl-fig-execution: #007369;
     --hl-fig-edit: #a44910;
     --hl-fig-edit-soft: #ffefe0;
@@ -75,7 +77,7 @@
     padding: 10px 18px 12px;
     border-top: 1px solid var(--vp-c-divider);
     background: var(--vp-c-bg-soft);
-    font-size: 14px;
+    font-size: var(--hl-fig-label);
     color: var(--vp-c-text-2);
     line-height: 1.5;
 }
@@ -86,26 +88,58 @@
     max-width: 740px;
     margin-inline: auto;
 }
-.hl-fig__viewport.enlarged .rewrite {
-    max-width: none;
+html:has(.hl-fig__dialog[open]) {
+    overflow: hidden;
 }
-.hl-fig__viewport.enlarged {
+.hl-fig__dialog {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    background: var(--vp-c-bg);
+    color: var(--vp-c-text-1);
+}
+.hl-fig__dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+.hl-fig__tools {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--vp-c-divider);
+    font-size: var(--hl-fig-label);
+    font-variant-numeric: tabular-nums;
+}
+.hl-fig__tools output {
+    min-width: 5ch;
+    text-align: center;
+}
+.hl-fig__tools button {
+    background: var(--vp-c-bg-soft);
+    padding: 6px 12px;
+    border-radius: 7px;
+    min-width: 36px;
+}
+.hl-fig__tools button:disabled {
+    opacity: 0.45;
+}
+.hl-fig__dialog .hl-fig__viewport {
     overflow: auto;
-    max-height: 75vh;
-    overscroll-behavior-inline: contain;
+    overscroll-behavior: contain;
+    flex: 1;
+    display: flex;
 }
-.hl-fig__viewport.enlarged .hl-fig__body {
-    width: max(135%, 830px);
+.hl-fig__dialog .hl-fig__body {
+    flex: none;
+    width: min(940px, calc(100vw - 18px));
+    margin: auto;
 }
-/* Small diagrams need less horizontal travel on phones. */
-.hl-fig__viewport.enlarged .hl-fig__body:has(.hl-fig__diagram, .hl-fig__compact) {
-    width: max(135%, 500px);
-}
-.hl-fig__viewport.enlarged .hl-fig__body > svg,
-.hl-fig__viewport.enlarged .rewrite svg {
-    max-width: none;
-}
-.hl-fig__viewport.enlarged:focus-visible {
+.hl-fig__viewport:focus-visible {
     outline: 2px solid var(--vp-c-brand-1);
     outline-offset: -3px;
 }
@@ -131,7 +165,7 @@
     cursor: pointer;
 }
 
-.hl-fig__data:focus-visible {
+.hl-fig button:focus-visible {
     outline: 2px solid var(--vp-c-brand-1);
     outline-offset: 2px;
 }
@@ -254,7 +288,7 @@
 
 .hl-chart .note-line {
     stroke: var(--hl-fig-accent);
-    stroke-width: 1.25;
+    stroke-width: var(--hl-fig-stroke);
     fill: none;
 }
 
@@ -404,7 +438,7 @@
 .hl-dg .node.terminal {
     fill: var(--vp-c-bg-soft);
     stroke: var(--vp-c-text-3);
-    stroke-width: 1.25;
+    stroke-width: var(--hl-fig-stroke);
 }
 
 .hl-dg .shadow {
@@ -445,7 +479,7 @@
 .hl-dg .edge {
     fill: none;
     stroke: var(--vp-c-text-3);
-    stroke-width: 1.25;
+    stroke-width: var(--hl-fig-stroke);
     stroke-linecap: round;
 }
 
@@ -505,7 +539,7 @@
 .hl-dg .arrowhead {
     fill: none;
     stroke: var(--vp-c-text-3);
-    stroke-width: 1.25;
+    stroke-width: var(--hl-fig-stroke);
     stroke-linecap: round;
     stroke-linejoin: round;
 }
@@ -573,7 +607,7 @@
 .hl-dg .dot {
     fill: var(--hl-fig-series-1);
     stroke: var(--vp-c-bg);
-    stroke-width: 1.25;
+    stroke-width: var(--hl-fig-stroke);
 }
 
 .hl-dg .dot.accent {
@@ -604,6 +638,8 @@
     border-radius: 7px;
     font: 550 13px/1.55 var(--vp-font-family-base);
 }
+.hl-fig__tools button:enabled:hover,
+.hl-fig__data:hover,
 .hl-choices button:hover {
     background: var(--vp-c-brand-soft);
 }
@@ -626,9 +662,4 @@
     .hl-fig__cap {
         flex-basis: 100%;
     }
-}
-
-.hl-fig__viewport.enlarged .hl-fig__diagram {
-    max-width: none;
-    zoom: 1.25;
 }

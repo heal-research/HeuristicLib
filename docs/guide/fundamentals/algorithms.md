@@ -290,5 +290,5 @@ Most domain customization belongs in a problem or operator. Create an algorithm 
 
 ## Next steps
 
-- [Configurations](/guide/fundamentals/configurations) continues the guide with reading, rewriting and sharing the configurations an algorithm holds.
 - [Algorithm runs](/guide/execution/running-algorithms) covers streaming, cancellation and budgets.
+- [Advanced concepts](/guide/advanced) explains how to change an existing search and measure the effect.

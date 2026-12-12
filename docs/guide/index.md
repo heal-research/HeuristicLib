@@ -49,5 +49,5 @@ You can still run the original `algorithm`. To [compare the two fairly](/example
 ## Where to go next {#choose-your-path}
 
 - [Build your first optimizer](/guide/getting-started) in a .NET 10 console project.
-- [Watch the search progress](/guide/getting-started#watch-the-search-progress) and [record the best score so far](/guide/getting-started#record-a-quality-curve).
+- [Apply the same ideas to your own problem](./using) and compare runs.
 - [Browse the examples](/examples/) to find a problem like yours.

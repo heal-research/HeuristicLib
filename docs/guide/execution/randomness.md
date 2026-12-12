@@ -179,5 +179,5 @@ The [experiments API](/guide/execution/experiments#compare-problems-and-control-
 
 ## Next steps
 
-- [Analysis of algorithm runs](/guide/execution/observability-and-analysis) continues the guide with what a run records.
+- [Compare runs](./experiments) shows how to repeat a search across independent trials.
 - [Algorithm runs](/guide/execution/running-algorithms) covers run creation and cancellation.
