@@ -20,15 +20,8 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
     public RealVector(IEnumerable<double> elements)
         : base(elements) { }
 
-    // public static implicit operator RealVector(IntegerVector intVector) => new RealVector(intVector);
-
-    public bool Equals(RealVector? other)
-    {
-        if (other is null)
-            return false;
-
-        return ReferenceEquals(this, other) || HasSameElements(other);
-    }
+    public bool Equals(RealVector? other) =>
+        other is not null && (ReferenceEquals(this, other) || HasSameElements(other));
 
     public override bool Equals(object? obj) => obj is RealVector other && Equals(other);
 
@@ -39,9 +32,7 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         var sum = 0.0;
         for (var i = 0; i < Elements.Length; i++)
         {
-            var d1 = Elements[i];
-            var d2 = other.Elements[i];
-            sum += d1 * d2;
+            sum += Elements[i] * other.Elements[i];
         }
 
         return sum;
@@ -49,22 +40,11 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     public double Angle(RealVector other)
     {
-        var r = Dot(other) / (Norm() * other.Norm());
-        r = Math.Clamp(r, -1.0, 1.0);
-        return Math.Acos(r);
+        var cosine = Dot(other) / (Norm() * other.Norm());
+        return Math.Acos(Math.Clamp(cosine, -1.0, 1.0));
     }
 
-    public double Norm()
-    {
-        var sumSquares = 0.0;
-        for (var i = 0; i < Elements.Length; i++)
-        {
-            var d1 = Elements[i];
-            sumSquares += d1 * d1;
-        }
-
-        return Math.Sqrt(sumSquares);
-    }
+    public double Norm() => Math.Sqrt(Dot(this));
 
     public RealVector Clamp(RealVector? min, RealVector? max) => Clamp(this, min, max);
 
@@ -136,15 +116,15 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
     public static RealVector CreateUniform(int length, RealVector low, RealVector high, IRandomNumberGenerator random) =>
         random.NextRealVectorUniform(low, high, length);
 
+    private double BroadcastAt(int dimension) => this[Count == 1 ? 0 : dimension];
+
     public static RealVector Add(RealVector a, RealVector b)
     {
         var length = BroadcastLength(a, b);
         var result = new double[length];
         for (var i = 0; i < length; i++)
         {
-            var left = a.Count == 1 ? a[0] : a[i];
-            var right = b.Count == 1 ? b[0] : b[i];
-            result[i] = left + right;
+            result[i] = a.BroadcastAt(i) + b.BroadcastAt(i);
         }
 
         return FromOwnedArray(result);
@@ -156,9 +136,7 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         var result = new double[length];
         for (var i = 0; i < length; i++)
         {
-            var left = a.Count == 1 ? a[0] : a[i];
-            var right = b.Count == 1 ? b[0] : b[i];
-            result[i] = left - right;
+            result[i] = a.BroadcastAt(i) - b.BroadcastAt(i);
         }
 
         return FromOwnedArray(result);
@@ -170,9 +148,7 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         var result = new double[length];
         for (var i = 0; i < length; i++)
         {
-            var left = a.Count == 1 ? a[0] : a[i];
-            var right = b.Count == 1 ? b[0] : b[i];
-            result[i] = left * right;
+            result[i] = a.BroadcastAt(i) * b.BroadcastAt(i);
         }
 
         return FromOwnedArray(result);
@@ -205,9 +181,7 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         var result = new double[length];
         for (var i = 0; i < length; i++)
         {
-            var left = a.Count == 1 ? a[0] : a[i];
-            var right = b.Count == 1 ? b[0] : b[i];
-            result[i] = left / right;
+            result[i] = a.BroadcastAt(i) / b.BroadcastAt(i);
         }
 
         return FromOwnedArray(result);
@@ -228,66 +202,23 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
     public static RealVector Clamp(RealVector input, RealVector? min, RealVector? max)
     {
         if (min is null && max is null)
-        {
             return input;
-        }
 
-        var n = input.Count;
-        var values = input.Elements;
-
-        var minIsScalar = min is null || min.Count == 1;
-        var maxIsScalar = max is null || max.Count == 1;
-
-        if (min is not null && max is not null)
-        {
-            if (!AreBroadcastableTo(n, min, max))
-                throw new ArgumentException($"Bounds must be of length 1 or match input length ({n}).");
-        }
-        else if (min is not null && !AreBroadcastableTo(n, min))
-        {
-            throw new ArgumentException($"Min vector must be of length 1 or match input length ({n}).", nameof(min));
-        }
-        else if (max is not null && !AreBroadcastableTo(n, max))
-        {
-            throw new ArgumentException($"Max vector must be of length 1 or match input length ({n}).", nameof(max));
-        }
-
-        var minScalarVal = min?.Count == 1 ? min[0] : double.NegativeInfinity;
-        var maxScalarVal = max?.Count == 1 ? max[0] : double.PositiveInfinity;
+        ValidateBoundLengths(min, max, input.Count, nameof(min), nameof(max));
 
         double[]? result = null;
-
-        for (var i = 0; i < n; i++)
+        for (var i = 0; i < input.Count; i++)
         {
-            var v = values[i];
-            var lo = minIsScalar ? minScalarVal : min![i];
-            var hi = maxIsScalar ? maxScalarVal : max![i];
+            var value = input[i];
+            var lower = min?.BroadcastAt(i) ?? double.NegativeInfinity;
+            var upper = max?.BroadcastAt(i) ?? double.PositiveInfinity;
+            if (!(value < lower || value > upper))
+                continue;
 
-            var clamped = v;
-            var changed = false;
-
-            if (v < lo)
-            {
-                clamped = lo;
-                changed = true;
-            }
-
-            if (clamped > hi)
-            {
-                clamped = hi;
-                changed = true;
-            }
-
-            if (result is not null)
-            {
-                result[i] = clamped;
-            }
-            else if (changed)
-            {
-                result = new double[n];
-                values.AsSpan(0, i).CopyTo(result);
-                result[i] = clamped;
-            }
+            // Unlike ClampAt, apply the bounds in order even when they are reversed.
+            var clamped = value < lower ? lower : value;
+            result ??= input.Elements.ToArray();
+            result[i] = clamped > upper ? upper : clamped;
         }
 
         return result is null ? input : FromOwnedArray(result);
@@ -295,23 +226,13 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     public static double ClampAt(RealVector input, RealVector? min, RealVector? max, int dimension)
     {
-        ValidateBounds(min, max, input.Count, dimension);
-
-        return ClampAt(input[dimension], min, max, dimension);
+        var (lower, upper) = GetClampBounds(min, max, input.Count, dimension);
+        return Math.Clamp(input[dimension], lower, upper);
     }
 
     public static double ClampAt(double value, RealVector? min, RealVector? max, int dimension)
     {
-        ValidateBounds(min, max, dimension: dimension);
-
-        var lower = double.NegativeInfinity;
-        if (min is not null)
-            lower = min.Count == 1 ? min[0] : min[dimension];
-
-        var upper = double.PositiveInfinity;
-        if (max is not null)
-            upper = max.Count == 1 ? max[0] : max[dimension];
-
+        var (lower, upper) = GetClampBounds(min, max, null, dimension);
         return Math.Clamp(value, lower, upper);
     }
 
@@ -344,83 +265,91 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     public static IntegerVector FloorToIntegerVector(RealVector input, IntegerVector minimum, IntegerVector maximum)
     {
-        ValidateBounds(minimum, maximum, input.Count);
-
-        var result = new int[input.Count];
-        for (var i = 0; i < input.Count; i++)
-        {
-            result[i] = FloorToIntegerAtUnchecked(input, minimum, maximum, i);
-        }
-
-        return IntegerVector.FromOwnedArray(result);
+        return ToIntegerVector(input, minimum, maximum, MidpointRounding.ToNegativeInfinity);
     }
 
     public static IntegerVector CeilToIntegerVector(RealVector input, IntegerVector minimum, IntegerVector maximum)
     {
-        ValidateBounds(minimum, maximum, input.Count);
-
-        var result = new int[input.Count];
-        for (var i = 0; i < input.Count; i++)
-        {
-            result[i] = CeilToIntegerAtUnchecked(input, minimum, maximum, i);
-        }
-
-        return IntegerVector.FromOwnedArray(result);
+        return ToIntegerVector(input, minimum, maximum, MidpointRounding.ToPositiveInfinity);
     }
 
     public static IntegerVector RoundToIntegerVector(RealVector input, IntegerVector minimum, IntegerVector maximum)
     {
-        ValidateBounds(minimum, maximum, input.Count);
+        return ToIntegerVector(input, minimum, maximum, MidpointRounding.AwayFromZero);
+    }
+
+    public static int FloorToIntegerAt(double value, IntegerVector minimum, IntegerVector maximum, int dimension)
+    {
+        var (lower, upper) = GetIntegerBounds(minimum, maximum, dimension);
+        return FloorToInteger(value, lower, upper);
+    }
+
+    public static int FloorToIntegerAt(RealVector input, IntegerVector minimum, IntegerVector maximum, int dimension)
+    {
+        var (lower, upper) = GetIntegerBounds(minimum, maximum, dimension, input.Count);
+        return FloorToInteger(input[dimension], lower, upper);
+    }
+
+    public static int CeilToIntegerAt(double value, IntegerVector minimum, IntegerVector maximum, int dimension)
+    {
+        var (lower, upper) = GetIntegerBounds(minimum, maximum, dimension);
+        return CeilToInteger(value, lower, upper);
+    }
+
+    public static int CeilToIntegerAt(RealVector input, IntegerVector minimum, IntegerVector maximum, int dimension)
+    {
+        var (lower, upper) = GetIntegerBounds(minimum, maximum, dimension, input.Count);
+        return CeilToInteger(input[dimension], lower, upper);
+    }
+
+    public static int RoundToIntegerAt(double value, IntegerVector minimum, IntegerVector maximum, int dimension)
+    {
+        var (lower, upper) = GetIntegerBounds(minimum, maximum, dimension);
+        return RoundToInteger(value, lower, upper);
+    }
+
+    public static int RoundToIntegerAt(RealVector input, IntegerVector minimum, IntegerVector maximum, int dimension)
+    {
+        var (lower, upper) = GetIntegerBounds(minimum, maximum, dimension, input.Count);
+        return RoundToInteger(input[dimension], lower, upper);
+    }
+
+    public static int FloorToInteger(double value, int minimum, int maximum)
+    {
+        return ToInteger(value, minimum, maximum, MidpointRounding.ToNegativeInfinity);
+    }
+
+    public static int CeilToInteger(double value, int minimum, int maximum)
+    {
+        return ToInteger(value, minimum, maximum, MidpointRounding.ToPositiveInfinity);
+    }
+
+    public static int RoundToInteger(double value, int minimum, int maximum)
+    {
+        return ToInteger(value, minimum, maximum, MidpointRounding.AwayFromZero);
+    }
+
+    private static IntegerVector ToIntegerVector(
+        RealVector input, IntegerVector minimum, IntegerVector maximum, MidpointRounding rounding)
+    {
+        ValidateIntegerBoundLengths(minimum, maximum, input.Count);
+
+        var boundCount = BroadcastLength(minimum, maximum);
+        for (var i = 0; i < boundCount; i++)
+        {
+            ValidateIntegerBoundOrder(IntegerBoundAt(minimum, i), IntegerBoundAt(maximum, i));
+        }
 
         var result = new int[input.Count];
         for (var i = 0; i < input.Count; i++)
         {
-            result[i] = RoundToIntegerAtUnchecked(input, minimum, maximum, i);
+            result[i] = ToInteger(input[i], IntegerBoundAt(minimum, i), IntegerBoundAt(maximum, i), rounding);
         }
 
         return IntegerVector.FromOwnedArray(result);
     }
 
-    public static int FloorToIntegerAt(double value, IntegerVector minimum, IntegerVector maximum, int dimension)
-    {
-        ValidateBounds(minimum, maximum, dimension: dimension);
-        return FloorToIntegerAtUnchecked(value, minimum, maximum, dimension);
-    }
-
-    public static int FloorToIntegerAt(RealVector input, IntegerVector minimum, IntegerVector maximum, int dimension)
-    {
-        ValidateBounds(minimum, maximum, input.Count, dimension);
-
-        return FloorToIntegerAtUnchecked(input, minimum, maximum, dimension);
-    }
-
-    public static int CeilToIntegerAt(double value, IntegerVector minimum, IntegerVector maximum, int dimension)
-    {
-        ValidateBounds(minimum, maximum, dimension: dimension);
-        return CeilToIntegerAtUnchecked(value, minimum, maximum, dimension);
-    }
-
-    public static int CeilToIntegerAt(RealVector input, IntegerVector minimum, IntegerVector maximum, int dimension)
-    {
-        ValidateBounds(minimum, maximum, input.Count, dimension);
-
-        return CeilToIntegerAtUnchecked(input, minimum, maximum, dimension);
-    }
-
-    public static int RoundToIntegerAt(double value, IntegerVector minimum, IntegerVector maximum, int dimension)
-    {
-        ValidateBounds(minimum, maximum, dimension: dimension);
-        return RoundToIntegerAtUnchecked(value, minimum, maximum, dimension);
-    }
-
-    public static int RoundToIntegerAt(RealVector input, IntegerVector minimum, IntegerVector maximum, int dimension)
-    {
-        ValidateBounds(minimum, maximum, input.Count, dimension);
-
-        return RoundToIntegerAtUnchecked(input, minimum, maximum, dimension);
-    }
-
-    public static int FloorToInteger(double value, int minimum, int maximum)
+    private static int ToInteger(double value, int minimum, int maximum, MidpointRounding rounding)
     {
         if (double.IsNaN(value))
             return Math.Clamp(0, minimum, maximum);
@@ -429,120 +358,84 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         if (value >= maximum)
             return maximum;
 
-        return (int)Math.Clamp(Math.Floor(value + IntegerBoundaryTolerance), minimum, maximum);
+        var rounded = rounding switch
+        {
+            MidpointRounding.ToNegativeInfinity => Math.Floor(value + IntegerBoundaryTolerance),
+            MidpointRounding.ToPositiveInfinity => Math.Ceiling(value - IntegerBoundaryTolerance),
+            _ => Math.Round(value, rounding)
+        };
+        return (int)Math.Clamp(rounded, minimum, maximum);
     }
 
-    public static int CeilToInteger(double value, int minimum, int maximum)
+    private static void ValidateBoundLengths(RealVector? minimum, RealVector? maximum, int length,
+        string minimumName, string maximumName)
     {
-        if (double.IsNaN(value))
-            return Math.Clamp(0, minimum, maximum);
-        if (value <= minimum)
-            return minimum;
-        if (value >= maximum)
-            return maximum;
-
-        return (int)Math.Clamp(Math.Ceiling(value - IntegerBoundaryTolerance), minimum, maximum);
+        if (minimum is not null && maximum is not null)
+        {
+            if (!AreBroadcastableTo(length, minimum, maximum))
+                throw new ArgumentException($"Bounds must be of length 1 or match input length ({length}).");
+        }
+        else if (minimum is not null && !AreBroadcastableTo(length, minimum))
+        {
+            throw new ArgumentException($"Min vector must be of length 1 or match input length ({length}).", minimumName);
+        }
+        else if (maximum is not null && !AreBroadcastableTo(length, maximum))
+        {
+            throw new ArgumentException($"Max vector must be of length 1 or match input length ({length}).", maximumName);
+        }
     }
 
-    public static int RoundToInteger(double value, int minimum, int maximum)
-    {
-        if (double.IsNaN(value))
-            return Math.Clamp(0, minimum, maximum);
-        if (value <= minimum)
-            return minimum;
-        if (value >= maximum)
-            return maximum;
-
-        return (int)Math.Clamp(Math.Round(value, MidpointRounding.AwayFromZero), minimum, maximum);
-    }
-
-    private static int FloorToIntegerAtUnchecked(double value, IntegerVector minimum, IntegerVector maximum, int dimension) =>
-        FloorToInteger(value, minimum.Count == 1 ? minimum[0] : minimum[dimension], maximum.Count == 1 ? maximum[0] : maximum[dimension]);
-
-    private static int FloorToIntegerAtUnchecked(RealVector input, IntegerVector minimum, IntegerVector maximum, int dimension) =>
-        FloorToIntegerAtUnchecked(input[dimension], minimum, maximum, dimension);
-
-    private static int CeilToIntegerAtUnchecked(double value, IntegerVector minimum, IntegerVector maximum, int dimension) =>
-        CeilToInteger(value, minimum.Count == 1 ? minimum[0] : minimum[dimension], maximum.Count == 1 ? maximum[0] : maximum[dimension]);
-
-    private static int CeilToIntegerAtUnchecked(RealVector input, IntegerVector minimum, IntegerVector maximum, int dimension) =>
-        CeilToIntegerAtUnchecked(input[dimension], minimum, maximum, dimension);
-
-    private static int RoundToIntegerAtUnchecked(double value, IntegerVector minimum, IntegerVector maximum, int dimension) =>
-        RoundToInteger(value, minimum.Count == 1 ? minimum[0] : minimum[dimension], maximum.Count == 1 ? maximum[0] : maximum[dimension]);
-
-    private static int RoundToIntegerAtUnchecked(RealVector input, IntegerVector minimum, IntegerVector maximum, int dimension) =>
-        RoundToIntegerAtUnchecked(input[dimension], minimum, maximum, dimension);
-
-    private static void ValidateBounds(RealVector? minimum, RealVector? maximum, int? length = null, int? dimension = null)
+    private static (double Lower, double Upper) GetClampBounds(
+        RealVector? minimum, RealVector? maximum, int? length, int dimension)
     {
         if (length is not null)
-        {
-            if (minimum is not null && maximum is not null)
-            {
-                if (!AreBroadcastableTo(length.Value, minimum, maximum))
-                    throw new ArgumentException($"Bounds must be of length 1 or match input length ({length}).");
-            }
-            else if (minimum is not null && !AreBroadcastableTo(length.Value, minimum))
-            {
-                throw new ArgumentException($"Min vector must be of length 1 or match input length ({length}).", nameof(minimum));
-            }
-            else if (maximum is not null && !AreBroadcastableTo(length.Value, maximum))
-            {
-                throw new ArgumentException($"Max vector must be of length 1 or match input length ({length}).", nameof(maximum));
-            }
-        }
+            ValidateBoundLengths(minimum, maximum, length.Value, nameof(minimum), nameof(maximum));
 
-        if (dimension is not null)
-        {
-            ArgumentOutOfRangeException.ThrowIfNegative(dimension.Value);
-            if (length is not null)
-                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(dimension.Value, length.Value);
-            if (minimum is not null && minimum.Count != 1 && dimension >= minimum.Count)
-                throw new ArgumentOutOfRangeException(nameof(dimension), "Dimension must be within the minimum bounds vector or minimum must be scalar.");
-            if (maximum is not null && maximum.Count != 1 && dimension >= maximum.Count)
-                throw new ArgumentOutOfRangeException(nameof(dimension), "Dimension must be within the maximum bounds vector or maximum must be scalar.");
-        }
+        ValidateDimension(minimum, maximum, length, dimension);
+        var lower = minimum?.BroadcastAt(dimension) ?? double.NegativeInfinity;
+        var upper = maximum?.BroadcastAt(dimension) ?? double.PositiveInfinity;
+        if (lower > upper)
+            throw new ArgumentException("Minimum values must be less than or equal to maximum values.");
 
-        if (minimum is null || maximum is null)
-            return;
-
-        var broadcastLength = dimension is not null ? 1 : BroadcastLength(minimum, maximum);
-        for (var i = 0; i < broadcastLength; i++)
-        {
-            var index = dimension ?? i;
-            var lower = minimum.Count == 1 ? minimum[0] : minimum[index];
-            var upper = maximum.Count == 1 ? maximum[0] : maximum[index];
-            if (lower > upper)
-                throw new ArgumentException("Minimum values must be less than or equal to maximum values.");
-        }
+        return (lower, upper);
     }
 
-    private static void ValidateBounds(IntegerVector minimum, IntegerVector maximum, int? length = null, int? dimension = null)
+    private static void ValidateDimension(Vector? minimum, Vector? maximum, int? length, int dimension)
     {
-        if (length is not null && !AreBroadcastableTo(length.Value, minimum, maximum))
+        ArgumentOutOfRangeException.ThrowIfNegative(dimension);
+        if (length is not null)
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(dimension, length.Value);
+        if (minimum is not null && minimum.Count != 1 && dimension >= minimum.Count)
+            throw new ArgumentOutOfRangeException(nameof(dimension), "Dimension must be within the minimum bounds vector or minimum must be scalar.");
+        if (maximum is not null && maximum.Count != 1 && dimension >= maximum.Count)
+            throw new ArgumentOutOfRangeException(nameof(dimension), "Dimension must be within the maximum bounds vector or maximum must be scalar.");
+    }
+
+    private static (int Lower, int Upper) GetIntegerBounds(
+        IntegerVector minimum, IntegerVector maximum, int dimension, int? length = null)
+    {
+        if (length is not null)
+            ValidateIntegerBoundLengths(minimum, maximum, length.Value);
+
+        ValidateDimension(minimum, maximum, length, dimension);
+        var lower = IntegerBoundAt(minimum, dimension);
+        var upper = IntegerBoundAt(maximum, dimension);
+        ValidateIntegerBoundOrder(lower, upper);
+        return (lower, upper);
+    }
+
+    private static void ValidateIntegerBoundLengths(IntegerVector minimum, IntegerVector maximum, int length)
+    {
+        if (!AreBroadcastableTo(length, minimum, maximum))
             throw new ArgumentException("Bounds must be of length 1 or match input length.");
+    }
 
-        if (dimension is not null)
-        {
-            ArgumentOutOfRangeException.ThrowIfNegative(dimension.Value);
-            if (length is not null)
-                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(dimension.Value, length.Value);
-            if (minimum.Count != 1 && dimension >= minimum.Count)
-                throw new ArgumentOutOfRangeException(nameof(dimension), "Dimension must be within the minimum bounds vector or minimum must be scalar.");
-            if (maximum.Count != 1 && dimension >= maximum.Count)
-                throw new ArgumentOutOfRangeException(nameof(dimension), "Dimension must be within the maximum bounds vector or maximum must be scalar.");
-        }
+    private static int IntegerBoundAt(IntegerVector bound, int dimension) => bound[bound.Count == 1 ? 0 : dimension];
 
-        var broadcastLength = dimension is not null ? 1 : BroadcastLength(minimum, maximum);
-        for (var i = 0; i < broadcastLength; i++)
-        {
-            var index = dimension ?? i;
-            var lower = minimum.Count == 1 ? minimum[0] : minimum[index];
-            var upper = maximum.Count == 1 ? maximum[0] : maximum[index];
-            if (lower > upper)
-                throw new ArgumentException("Minimum values must be less than or equal to maximum values.");
-        }
+    private static void ValidateIntegerBoundOrder(int lower, int upper)
+    {
+        if (lower > upper)
+            throw new ArgumentException("Minimum values must be less than or equal to maximum values.");
     }
 
     public static BoolVector operator >(RealVector a, RealVector b)
@@ -552,9 +445,7 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
         for (var i = 0; i < length; i++)
         {
-            var aValue = a.Count == 1 ? a[0] : a[i];
-            var bValue = b.Count == 1 ? b[0] : b[i];
-            result[i] = aValue > bValue;
+            result[i] = a.BroadcastAt(i) > b.BroadcastAt(i);
         }
 
         return BoolVector.FromOwnedArray(result);
@@ -567,9 +458,7 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
         for (var i = 0; i < length; i++)
         {
-            var aValue = a.Count == 1 ? a[0] : a[i];
-            var bValue = b.Count == 1 ? b[0] : b[i];
-            result[i] = aValue < bValue;
+            result[i] = a.BroadcastAt(i) < b.BroadcastAt(i);
         }
 
         return BoolVector.FromOwnedArray(result);
@@ -582,9 +471,7 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
         for (var i = 0; i < length; i++)
         {
-            var aValue = a.Count == 1 ? a[0] : a[i];
-            var bValue = b.Count == 1 ? b[0] : b[i];
-            result[i] = aValue >= bValue;
+            result[i] = a.BroadcastAt(i) >= b.BroadcastAt(i);
         }
 
         return BoolVector.FromOwnedArray(result);
@@ -597,9 +484,7 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
         for (var i = 0; i < length; i++)
         {
-            var aValue = a.Count == 1 ? a[0] : a[i];
-            var bValue = b.Count == 1 ? b[0] : b[i];
-            result[i] = aValue <= bValue;
+            result[i] = a.BroadcastAt(i) <= b.BroadcastAt(i);
         }
 
         return BoolVector.FromOwnedArray(result);

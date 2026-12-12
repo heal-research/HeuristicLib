@@ -57,35 +57,28 @@ public static class RandomEnumerable
         /// <returns>A sequence of elements that have been chosen randomly.</returns>
         public IEnumerable<T> SampleRandom(IRandomNumberGenerator random, int count)
         {
-            if (source is IList<T> listSource)
+            if (source is IList<T> list)
             {
-                while (count > 0 && listSource.Count > 0)
-                {
-                    yield return listSource[random.NextInt(listSource.Count)];
-                    count--;
-                }
+                for (var i = 0; i < count && list.Count > 0; i++)
+                    yield return list[random.NextInt(list.Count)];
+                yield break;
             }
-            else
-            {
-                while (count > 0)
-                {
-                    using var enumerator = source.GetEnumerator();
-                    if (!enumerator.MoveNext())
-                        yield break;
-                    var selectedItem = enumerator.Current;
-                    var counter = 1L;
-                    while (enumerator.MoveNext())
-                    {
-                        counter++;
-                        if (counter * random.NextDouble() < 1.0)
-                        {
-                            selectedItem = enumerator.Current;
-                        }
-                    }
 
-                    yield return selectedItem;
-                    count--;
+            for (var i = 0; i < count; i++)
+            {
+                using var enumerator = source.GetEnumerator();
+                if (!enumerator.MoveNext())
+                    yield break;
+                var selected = enumerator.Current;
+                var seen = 1L;
+                while (enumerator.MoveNext())
+                {
+                    seen++;
+                    if (seen * random.NextDouble() < 1.0)
+                        selected = enumerator.Current;
                 }
+
+                yield return selected;
             }
         }
 
@@ -226,15 +219,7 @@ public static class RandomEnumerable
         private IEnumerable<T> SampleProportionalWithoutRepetition(IRandomNumberGenerator random, IEnumerable<double> weights)
         {
             var items = source.ToList();
-            var remainingWeights = weights.ToList();
-            if (remainingWeights.Count == 0)
-            {
-                // Empty weights select uniformly, as they do for the sampler.
-                remainingWeights.AddRange(Enumerable.Repeat(1.0, items.Count));
-            }
-
-            EnsureOneWeightPerItem(items.Count, remainingWeights.Count, nameof(weights));
-
+            var remainingWeights = GetWeights(weights, items.Count);
             var cumulativeWeights = new double[items.Count];
             while (items.Count > 0)
             {
@@ -246,10 +231,15 @@ public static class RandomEnumerable
         }
     }
 
-    private static void EnsureOneWeightPerItem(int itemCount, int weightCount, string parameterName)
+    private static List<double> GetWeights(IEnumerable<double> weights, int count)
     {
-        if (weightCount != itemCount)
-            throw new ArgumentException("Weights must have one entry for each item.", parameterName);
+        var result = weights.ToList();
+        if (result.Count == 0)
+            result.AddRange(Enumerable.Repeat(1.0, count));
+        else if (result.Count != count)
+            throw new ArgumentException("Weights must have one entry for each item.", nameof(weights));
+
+        return result;
     }
 
     // Chooses an index as a WeightedIndexSampler over the weights would, with the same rules and draws, but reuses one
@@ -261,40 +251,29 @@ public static class RandomEnumerable
             return 0;
 
         var positiveInfinityCount = 0;
-        for (var i = 0; i < count; i++)
-        {
-            if (double.IsPositiveInfinity(weights[i]))
-                positiveInfinityCount++;
-        }
-
-        if (positiveInfinityCount > 0)
-            return NthIndex(weights, double.IsPositiveInfinity, positiveInfinityCount == 1 ? 0 : random.NextInt(positiveInfinityCount));
-
         var positiveWeightCount = 0;
+        var minimumWeight = double.PositiveInfinity;
         var maximumWeight = 0.0;
-        var firstPositiveWeight = 0.0;
-        var allPositiveWeightsEqual = true;
         var rawTotal = 0.0;
         foreach (var weight in weights)
         {
-            if (double.IsNaN(weight) || weight <= 0)
-                continue;
-
-            if (positiveWeightCount == 0)
-                firstPositiveWeight = weight;
-            else if (!weight.Equals(firstPositiveWeight))
-                allPositiveWeightsEqual = false;
-
-            positiveWeightCount++;
-            maximumWeight = Math.Max(maximumWeight, weight);
-            rawTotal += weight;
+            if (double.IsPositiveInfinity(weight))
+                positiveInfinityCount++;
+            else if (weight > 0)
+            {
+                positiveWeightCount++;
+                minimumWeight = Math.Min(minimumWeight, weight);
+                maximumWeight = Math.Max(maximumWeight, weight);
+                rawTotal += weight;
+            }
         }
 
+        if (positiveInfinityCount > 0)
+            return NthIndex(weights, double.IsPositiveInfinity, positiveInfinityCount, random);
         if (positiveWeightCount == 0)
             return random.NextInt(count);
-
-        if (allPositiveWeightsEqual)
-            return NthIndex(weights, static weight => weight > 0, positiveWeightCount == 1 ? 0 : random.NextInt(positiveWeightCount));
+        if (minimumWeight.CompareTo(maximumWeight) == 0)
+            return NthIndex(weights, static weight => weight > 0, positiveWeightCount, random);
 
         var scale = double.IsFinite(rawTotal) && rawTotal >= SmallestUnscaledTotal ? 1.0 : maximumWeight;
         var totalWeight = 0.0;
@@ -322,8 +301,9 @@ public static class RandomEnumerable
         return 0;
     }
 
-    private static int NthIndex(List<double> weights, Func<double, bool> isSelectable, int n)
+    private static int NthIndex(List<double> weights, Func<double, bool> isSelectable, int count, IRandomNumberGenerator random)
     {
+        var n = count == 1 ? 0 : random.NextInt(count);
         for (var i = 0; i < weights.Count; i++)
         {
             if (isSelectable(weights[i]) && n-- == 0)

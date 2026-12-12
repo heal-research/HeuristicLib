@@ -21,9 +21,18 @@ public record BoundedRealVectorSearchSpace : SearchSpace<RealVector>
 
     public override bool Contains(RealVector candidate)
     {
-        return candidate.Count == Length
-               && (candidate >= Minimum).All()
-               && (candidate <= Maximum).All();
+        if (candidate.Count != Length)
+            return false;
+
+        for (var i = 0; i < Length; i++)
+        {
+            var value = candidate[i];
+            // Both comparisons must succeed so that NaN is outside the space.
+            if (!(value >= GetMinimum(i) && value <= GetMaximum(i)))
+                return false;
+        }
+
+        return true;
     }
 
     /// <remarks>
@@ -97,13 +106,13 @@ public record BoundedRealVectorSearchSpace : SearchSpace<RealVector>
             return new ArgumentException("The minimum must have length 1 or match the length.", nameof(minimum));
         if (!Vector.AreBroadcastableTo(length, maximum))
             return new ArgumentException("The maximum must have length 1 or match the length.", nameof(maximum));
-        if (minimum.Any(double.IsNaN))
+        if (minimum.Contains(double.NaN))
             return new ArgumentException("The minimum must not be NaN.", nameof(minimum));
-        if (maximum.Any(double.IsNaN))
+        if (maximum.Contains(double.NaN))
             return new ArgumentException("The maximum must not be NaN.", nameof(maximum));
-        if (requireFinite && minimum.Any(double.IsInfinity))
+        if (requireFinite && !minimum.All(double.IsFinite))
             return new ArgumentException("The minimum must be finite.", nameof(minimum));
-        if (requireFinite && maximum.Any(double.IsInfinity))
+        if (requireFinite && !maximum.All(double.IsFinite))
             return new ArgumentException("The maximum must be finite.", nameof(maximum));
         for (var i = 0; i < length; i++)
         {

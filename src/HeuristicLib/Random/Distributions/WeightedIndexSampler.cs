@@ -75,60 +75,43 @@ public sealed record WeightedIndexSampler : IDistribution<int>
         selectableIndices = [];
 
         var positiveInfinityCount = 0;
-        for (var i = 0; i < weights.Count; i++)
+        var positiveWeightCount = 0;
+        var minimumWeight = double.PositiveInfinity;
+        var maximumWeight = 0.0;
+        var rawTotal = 0.0;
+        foreach (var weight in weights)
         {
-            if (double.IsPositiveInfinity(weights[i]))
+            if (double.IsPositiveInfinity(weight))
                 positiveInfinityCount++;
+            else if (weight > 0)
+            {
+                positiveWeightCount++;
+                minimumWeight = Math.Min(minimumWeight, weight);
+                maximumWeight = Math.Max(maximumWeight, weight);
+                rawTotal += weight;
+            }
         }
 
         if (positiveInfinityCount > 0)
         {
             if (positiveInfinityCount < weights.Count)
-                selectableIndices = GetSelectableIndices(weights, static weight => double.IsPositiveInfinity(weight), positiveInfinityCount);
-
+                selectableIndices = GetSelectableIndices(weights, double.IsPositiveInfinity, positiveInfinityCount);
             return;
-        }
-
-        var positiveWeightCount = 0;
-        var maximumWeight = 0.0;
-        var firstPositiveWeight = 0.0;
-        var allPositiveWeightsEqual = true;
-        for (var i = 0; i < weights.Count; i++)
-        {
-            var weight = weights[i];
-            if (double.IsNaN(weight) || weight <= 0)
-                continue;
-
-            if (positiveWeightCount == 0)
-                firstPositiveWeight = weight;
-            else if (!weight.Equals(firstPositiveWeight))
-                allPositiveWeightsEqual = false;
-
-            positiveWeightCount++;
-            maximumWeight = Math.Max(maximumWeight, weight);
         }
 
         if (positiveWeightCount == 0)
             return;
 
-        if (allPositiveWeightsEqual)
+        if (minimumWeight.CompareTo(maximumWeight) == 0)
         {
             if (positiveWeightCount < weights.Count)
                 selectableIndices = GetSelectableIndices(weights, static weight => weight > 0, positiveWeightCount);
-
             return;
         }
 
         // Dividing by the largest weight only guards a sum that overflows, or one so small that a draw times it would
         // lose precision as a subnormal. Otherwise the weights are summed as given, so [rate, 1 - rate] totals exactly
         // one and the first entry is chosen exactly when the draw is below rate.
-        var rawTotal = 0.0;
-        for (var i = 0; i < weights.Count; i++)
-        {
-            if (weights[i] > 0)
-                rawTotal += weights[i];
-        }
-
         var scale = double.IsFinite(rawTotal) && rawTotal >= SmallestUnscaledTotal ? 1.0 : maximumWeight;
         cumulativeWeights = new double[weights.Count];
         for (var i = 0; i < weights.Count; i++)
@@ -176,13 +159,13 @@ public sealed record WeightedIndexSampler : IDistribution<int>
                 return i;
         }
 
-        for (var i = cumulativeWeights.Length - 1; i >= 0; i--)
+        for (var i = cumulativeWeights.Length - 1; i > 0; i--)
         {
-            if (i == 0 || cumulativeWeights[i] > cumulativeWeights[i - 1])
+            if (cumulativeWeights[i] > cumulativeWeights[i - 1])
                 return i;
         }
 
-        throw new InvalidOperationException("Weighted sampling has no selectable entry.");
+        return 0;
     }
 
     private static int[] GetSelectableIndices(IReadOnlyList<double> weights, Func<double, bool> isSelectable, int count)

@@ -20,8 +20,7 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
     public bool Equals(IntegerVector? other) =>
         other is not null && (ReferenceEquals(this, other) || HasSameElements(other));
 
-    public override bool Equals(object? obj) =>
-        obj is IntegerVector other && Equals(other);
+    public override bool Equals(object? obj) => obj is IntegerVector other && Equals(other);
 
     public override int GetHashCode() => GetElementsHashCode();
 
@@ -68,15 +67,15 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
         return input[dimension];
     }
 
+    private int BroadcastAt(int dimension) => this[Count == 1 ? 0 : dimension];
+
     public static IntegerVector Add(IntegerVector a, IntegerVector b)
     {
         var length = BroadcastLength(a, b);
         var result = new int[length];
         for (var i = 0; i < length; i++)
         {
-            var left = a.Count == 1 ? a[0] : a[i];
-            var right = b.Count == 1 ? b[0] : b[i];
-            result[i] = left + right;
+            result[i] = a.BroadcastAt(i) + b.BroadcastAt(i);
         }
 
         return FromOwnedArray(result);
@@ -88,9 +87,7 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
         var result = new int[length];
         for (var i = 0; i < length; i++)
         {
-            var left = a.Count == 1 ? a[0] : a[i];
-            var right = b.Count == 1 ? b[0] : b[i];
-            result[i] = left - right;
+            result[i] = a.BroadcastAt(i) - b.BroadcastAt(i);
         }
 
         return FromOwnedArray(result);
@@ -102,9 +99,7 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
         var result = new int[length];
         for (var i = 0; i < length; i++)
         {
-            var left = a.Count == 1 ? a[0] : a[i];
-            var right = b.Count == 1 ? b[0] : b[i];
-            result[i] = left * right;
+            result[i] = a.BroadcastAt(i) * b.BroadcastAt(i);
         }
 
         return FromOwnedArray(result);
@@ -116,9 +111,7 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
         var result = new int[length];
         for (var i = 0; i < length; i++)
         {
-            var left = a.Count == 1 ? a[0] : a[i];
-            var right = b.Count == 1 ? b[0] : b[i];
-            result[i] = left / right;
+            result[i] = a.BroadcastAt(i) / b.BroadcastAt(i);
         }
 
         return FromOwnedArray(result);
@@ -131,36 +124,36 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
 
         ValidateBounds(min, max, input.Count);
 
-        var result = new int[input.Count];
-        var changed = false;
+        int[]? result = null;
         for (var i = 0; i < input.Count; i++)
         {
-            result[i] = ClampAt(input[i], min, max, i);
-            changed |= result[i] != input[i];
+            var clamped = ClampAtUnchecked(input[i], min, max, i);
+            if (clamped == input[i])
+                continue;
+
+            result ??= input.Elements.ToArray();
+            result[i] = clamped;
         }
 
-        return changed ? FromOwnedArray(result) : input;
+        return result is null ? input : FromOwnedArray(result);
     }
 
     public static int ClampAt(IntegerVector input, IntegerVector? min, IntegerVector? max, int dimension)
     {
         ValidateBounds(min, max, input.Count, dimension);
-
-        return ClampAt(input[dimension], min, max, dimension);
+        return ClampAtUnchecked(input[dimension], min, max, dimension);
     }
 
     public static int ClampAt(int value, IntegerVector? min, IntegerVector? max, int dimension)
     {
         ValidateBounds(min, max, dimension: dimension);
+        return ClampAtUnchecked(value, min, max, dimension);
+    }
 
-        var lower = int.MinValue;
-        if (min is not null)
-            lower = min.Count == 1 ? min[0] : min[dimension];
-
-        var upper = int.MaxValue;
-        if (max is not null)
-            upper = max.Count == 1 ? max[0] : max[dimension];
-
+    private static int ClampAtUnchecked(int value, IntegerVector? min, IntegerVector? max, int dimension)
+    {
+        var lower = min?.BroadcastAt(dimension) ?? int.MinValue;
+        var upper = max?.BroadcastAt(dimension) ?? int.MaxValue;
         return Math.Clamp(value, lower, upper);
     }
 
@@ -179,9 +172,7 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
 
         for (var i = 0; i < length; i++)
         {
-            var aValue = a.Count == 1 ? a[0] : a[i];
-            var bValue = b.Count == 1 ? b[0] : b[i];
-            result[i] = aValue > bValue;
+            result[i] = a.BroadcastAt(i) > b.BroadcastAt(i);
         }
 
         return BoolVector.FromOwnedArray(result);
@@ -194,9 +185,7 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
 
         for (var i = 0; i < length; i++)
         {
-            var aValue = a.Count == 1 ? a[0] : a[i];
-            var bValue = b.Count == 1 ? b[0] : b[i];
-            result[i] = aValue < bValue;
+            result[i] = a.BroadcastAt(i) < b.BroadcastAt(i);
         }
 
         return BoolVector.FromOwnedArray(result);
@@ -209,9 +198,7 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
 
         for (var i = 0; i < length; i++)
         {
-            var aValue = a.Count == 1 ? a[0] : a[i];
-            var bValue = b.Count == 1 ? b[0] : b[i];
-            result[i] = aValue >= bValue;
+            result[i] = a.BroadcastAt(i) >= b.BroadcastAt(i);
         }
 
         return BoolVector.FromOwnedArray(result);
@@ -224,30 +211,14 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
 
         for (var i = 0; i < length; i++)
         {
-            var aValue = a.Count == 1 ? a[0] : a[i];
-            var bValue = b.Count == 1 ? b[0] : b[i];
-            result[i] = aValue <= bValue;
+            result[i] = a.BroadcastAt(i) <= b.BroadcastAt(i);
         }
 
         return BoolVector.FromOwnedArray(result);
     }
 
-    public static bool operator ==(IntegerVector? a, IntegerVector? b)
-    {
-        if (ReferenceEquals(a, b))
-        {
-            return true;
-        }
-
-        if (a is null || b is null)
-        {
-            return false;
-        }
-
-        return a.Equals(b);
-    }
-
-    public static bool operator !=(IntegerVector? a, IntegerVector? b) => !(a == b);
+    public static bool operator ==(IntegerVector? a, IntegerVector? b) => Equals(a, b);
+    public static bool operator !=(IntegerVector? a, IntegerVector? b) => !Equals(a, b);
 
     private static void ValidateBounds(IntegerVector? minimum, IntegerVector? maximum, int? length = null, int? dimension = null)
     {
@@ -286,9 +257,7 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
         for (var i = 0; i < broadcastLength; i++)
         {
             var index = dimension ?? i;
-            var lower = minimum.Count == 1 ? minimum[0] : minimum[index];
-            var upper = maximum.Count == 1 ? maximum[0] : maximum[index];
-            if (lower > upper)
+            if (minimum.BroadcastAt(index) > maximum.BroadcastAt(index))
                 throw new ArgumentException("Minimum values must be less than or equal to maximum values.");
         }
     }

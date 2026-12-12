@@ -18,9 +18,20 @@ public record IntegerVectorSearchSpace : SearchSpace<IntegerVector>
     public IntegerVector Minimum { get; }
     public IntegerVector Maximum { get; }
 
-    public override bool Contains(IntegerVector candidate) => candidate.Count == Length
-                                                             && (candidate >= Minimum).All()
-                                                             && (candidate <= Maximum).All();
+    public override bool Contains(IntegerVector candidate)
+    {
+        if (candidate.Count != Length)
+            return false;
+
+        for (var i = 0; i < Length; i++)
+        {
+            var value = candidate[i];
+            if (value < GetMinimum(i) || value > GetMaximum(i))
+                return false;
+        }
+
+        return true;
+    }
 
     public static implicit operator BoundedRealVectorSearchSpace(IntegerVectorSearchSpace integerVectorSpace) =>
         new(integerVectorSpace.Length, integerVectorSpace.Minimum, integerVectorSpace.Maximum);
