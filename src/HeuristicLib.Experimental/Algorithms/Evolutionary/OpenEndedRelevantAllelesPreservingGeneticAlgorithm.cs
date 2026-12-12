@@ -18,6 +18,9 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
     public required IOperator<Selection, TCandidate> Selector { get; init; }
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = new ProblemEvaluator<TCandidate>();
+
+    /// <summary>When due, reevaluate retained candidates before using them in this step. Null disables reevaluation.</summary>
+    public ITrigger? Reevaluation { get; init; }
     public int Elites { get; init; } = 1;
     public required int MaxEffort { get; init; }
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
@@ -42,6 +45,9 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
     public static Parameter<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, IOperator<Selection, TCandidate>> SelectorParameter { get; } =
         new(nameof(Selector), static algorithm => algorithm.Selector, static (algorithm, value) => algorithm with { Selector = value });
 
+    public static Parameter<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, ITrigger?> ReevaluationParameter { get; } =
+        new(nameof(Reevaluation), static algorithm => algorithm.Reevaluation, static (algorithm, value) => algorithm with { Reevaluation = value });
+
     public static Parameter<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
         new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
 
@@ -57,7 +63,7 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
     public static Parameter<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, int?> MaximumGenerationsParameter { get; } =
         new(nameof(MaximumGenerations), static algorithm => algorithm.MaximumGenerations, static (algorithm, value) => algorithm with { MaximumGenerations = value });
 
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PopulationSizeParameter, CreatorParameter, CrossoverParameter, MutatorParameter, SelectorParameter, EvaluatorParameter, ElitesParameter, MaxEffortParameter, RefinerParameter, MaximumGenerationsParameter];
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [PopulationSizeParameter, CreatorParameter, CrossoverParameter, MutatorParameter, SelectorParameter, EvaluatorParameter, ReevaluationParameter, ElitesParameter, MaxEffortParameter, RefinerParameter, MaximumGenerationsParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
@@ -75,18 +81,20 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
     {
         var interceptor = scope.ResolveOptional(Interceptor);
         var evaluator = scope.Resolve(Evaluator);
+        var reevaluation = Reevaluation is null ? null : scope.CreateChildScope().Resolve(Reevaluation);
         var creator = scope.Resolve(Creator);
         var crossover = scope.Resolve(Crossover);
         var mutator = scope.Resolve(Mutator);
         var selector = scope.Resolve(Selector);
         var refiner = scope.ResolveOptional(Refiner);
-        return new Executor(interceptor, evaluator, creator, crossover, mutator, selector, refiner,
+        return new Executor(interceptor, evaluator, reevaluation, creator, crossover, mutator, selector, refiner,
             PopulationSize, Elites, MaxEffort, MaximumGenerations, Strictness, scope.Problem);
     }
 
     private sealed class Executor(
         IInterceptionExecutor<PopulationState<TCandidate>>? interceptor,
         IEvaluationExecutor<TCandidate> evaluator,
+        ITriggerExecutor? reevaluation,
         ICreationExecutor<TCandidate> creator,
         ICrossoverExecutor<TCandidate> crossover,
         IMutationExecutor<TCandidate> mutator,
@@ -116,7 +124,13 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
                 return Population.From(initialPopulation).ToPopulationState();
             }
 
-            var oldPopulation = previousState.Population.EvaluatedCandidates;
+            IReadOnlyList<EvaluatedCandidate<TCandidate>> oldPopulation = previousState.Population.EvaluatedCandidates;
+            if (reevaluation?.IsDue() == true && oldPopulation.Count > 0)
+            {
+                var candidates = previousState.Population.Candidates;
+                oldPopulation = candidates.ToEvaluated(evaluator.Evaluate(candidates, random.Fork(nameof(Reevaluation))));
+            }
+
             IReadOnlyList<EvaluatedCandidate<TCandidate>> newPop;
 
             if (oldPopulation.Count <= 0)

@@ -14,6 +14,31 @@ namespace HEAL.HeuristicLib.Tests.Algorithms.Evolutionary;
 public class OffspringSelectionGeneticAlgorithmTests
 {
     [Fact]
+    public void ReevaluationRefreshesParentsOnceAcrossBatchesAndElitism()
+    {
+        var algorithm = Algorithm([10, 20], [30, 5, 40, 6]) with
+        {
+            Reevaluation = Trigger.EveryIteration(),
+            MaximumGenerations = 1,
+            Elites = 1
+        };
+        var initial = new OffspringSelectionState<double>
+        {
+            Population = Population.From([10.0, 20.0], [new ObjectiveVector(2), new ObjectiveVector(1)])
+        };
+        var batches = new List<double[]>();
+        var observed = algorithm.Substitute(algorithm.Evaluator.Invocations.Observing(call => batches.Add([.. call.Candidates])));
+        var result = observed.RunToCompletion(new ScalarProblem(), RandomNumberGenerator.Create(42), initialState: initial, cancellationToken: TestContext.Current.CancellationToken);
+
+        result.AttemptedOffspring.ShouldBe(4);
+        result.SuccessfulOffspring.ShouldBe(2);
+        result.Population.Candidates.ShouldBe([10.0, 5.0]);
+        batches.Count.ShouldBe(3);
+        batches[0].ShouldBe([10.0, 20.0]);
+        initial.Population.EvaluatedCandidates[0].ObjectiveVector[0].ShouldBe(2);
+    }
+
+    [Fact]
     public void RepeatedBatchesAccumulateSuccessesAndCountEveryAttempt()
     {
         var algorithm = Algorithm([10, 20], [30, 5, 40, 6]);

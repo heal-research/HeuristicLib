@@ -7,6 +7,29 @@ namespace HEAL.HeuristicLib.Tests.Algorithms.Evolutionary;
 
 public class EvolutionaryGenerationBudgetTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OpenEndedReevaluatesOnlyNonemptyParents(bool empty)
+    {
+        var problem = CreateSingleObjectiveProblem();
+        var algorithm = CreateOpenEndedRelevantAllelesPreservingGeneticAlgorithm(problem) with
+        {
+            MaximumGenerations = 1,
+            Reevaluation = Trigger.EveryIteration()
+        };
+        var initial = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
+        if (empty)
+            initial = initial with { Population = new Population<RealVector>() };
+        var batches = new List<int>();
+        var observed = algorithm.Substitute(algorithm.Evaluator.Invocations.Observing(call => batches.Add(call.Candidates.Count)));
+
+        observed.RunToCompletion(problem, RandomNumberGenerator.Create(2), initialState: initial, cancellationToken: TestContext.Current.CancellationToken);
+
+        batches.Count.ShouldBe(empty ? 1 : 2);
+        batches[0].ShouldBe(algorithm.PopulationSize);
+    }
+
     [Fact]
     public void EvolutionStrategy_RunStreaming_WithMaximumGenerations_YieldsConfiguredNumberOfStates()
     {

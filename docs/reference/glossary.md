@@ -451,11 +451,19 @@ See also: Analyzer, Clock, Observation source, Run result.
 
 Status: `Canonical`
 
-A clock supplies the time axis for recorded entries. It is a configuration whose per-run reading is a run result, and it only reads. Its time is a typed value (`IClock<TTime>`), such as an iteration count, a cumulative candidate count, elapsed time or a domain quantity. A trace selects its clocks explicitly and records only those.
+A clock supplies a typed measurement (`IClock<TTime>`), such as elapsed time, a cumulative evaluation count or an environment version. Its reading is a run result. Reading it leaves the computation unchanged. A trace records the readings of its chosen clocks. A trigger can use a change in a reading to decide when to act.
 
 See [analysis of algorithm runs](/guide/execution/observability-and-analysis) for clock placement, equality, counters and durations.
 
-See also: Iteration, Run result, Trace.
+See also: Iteration, Run result, Trace, Trigger.
+
+### Trigger
+
+Status: `Canonical`
+
+A trigger decides when a recurring action is due. Its executor counts checks or remembers a previous clock reading. The algorithm decides when to check and what to do when the trigger fires. For example, a genetic algorithm can reevaluate its parents every tenth generation or when the environment changes.
+
+See also: Algorithm, Clock, Iteration.
 
 ### Observation source
 

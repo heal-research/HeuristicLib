@@ -39,6 +39,8 @@ The run's search space and problem arrive as method type arguments on `CreateExe
 
 Resolution calls this protected hook for every build. The hook returns `IterativeAlgorithmExecutor`, so the compiler requires an executor that applies the interceptor. Resolve the optional `Interceptor` alongside the other configured children and pass it to the executor constructor. The executor base applies it in the iteration loop, before checking terminal state and yielding. Its result becomes the next iteration's previous state. `ExecuteStep`, the interceptor and the protected `IsTerminalState` hook each receive their own random number generator for the iteration. An algorithm that owns a terminator passes it the generator that `IsTerminalState` receives.
 
+For a recurring decision such as reevaluation, resolve each independently used trigger in a child scope when constructing the executor. For example, use `Reevaluation is null ? null : scope.CreateChildScope().Resolve(Reevaluation)`. Resolving two uses of the same trigger in one scope shares their counter or previous clock reading. Check `IsDue()` once per step that consumes an existing state, before using its scores. Initialization does not count.
+
 ### When to name the search space and problem instead
 
 An algorithm that reads something only one problem has — a distance matrix, a dataset, a domain-specific bound — cannot work that way, and derives from the five-argument base. This declaration excerpt shows only the base type arguments. The parameters, `CreateExecutor` and executor follow as in the previous example:

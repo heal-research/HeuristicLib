@@ -7,6 +7,31 @@ namespace HEAL.HeuristicLib.Tests.Algorithms.Evolutionary;
 
 public class NSGA2Tests
 {
+    [Fact]
+    public void ReevaluationSuppliesTheSameRefreshedParentsToSelectionAndReplacement()
+    {
+        var problem = new MultiObjectiveTestFunctionProblem(new Zdt1(dimension: 3));
+        var algorithm = AlgorithmTrial.Nsga2(problem.SearchSpace) with { MaximumGenerations = 2, Reevaluation = Trigger.EveryIteration() };
+        var calls = new Counter();
+        var selectedFrom = new List<EvaluatedCandidate<RealVector>>();
+        var replacedFrom = new List<EvaluatedCandidate<RealVector>>();
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42),
+            [algorithm.Evaluator.Invocations.Counting(calls),
+             algorithm.Selector.Invocations.Observing(call => selectedFrom.AddRange(call.Population)),
+             algorithm.Replacer.Invocations.Observing(call => replacedFrom.AddRange(call.PreviousPopulation))], cancellationToken: TestContext.Current.CancellationToken);
+
+        var states = run.Stream().ToList();
+
+        run.Result(calls).CurrentCount.ShouldBe(3);
+        selectedFrom.Count.ShouldBe(algorithm.PopulationSize);
+        replacedFrom.Count.ShouldBe(selectedFrom.Count);
+        for (var i = 0; i < selectedFrom.Count; i++)
+        {
+            selectedFrom[i].ShouldNotBeSameAs(states[0].Population.EvaluatedCandidates[i]);
+            replacedFrom[i].ShouldBeSameAs(selectedFrom[i]);
+        }
+    }
+
     // A nonpositive limit produces no generations. A positive limit includes the initial population.
     [Theory]
     [InlineData(-1, 0)]

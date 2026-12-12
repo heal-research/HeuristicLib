@@ -10,6 +10,25 @@ namespace HEAL.HeuristicLib.Tests.Algorithms.Evolutionary;
 
 public class EvolutionStrategyTests
 {
+    [Theory]
+    [InlineData(EvolutionStrategyType.Plus)]
+    [InlineData(EvolutionStrategyType.Comma)]
+    public void ReevaluationRefreshesParentSelectionAndSurvivors(EvolutionStrategyType strategy)
+    {
+        var problem = FuncProblem.Create(static (int candidate) => -candidate, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
+        var algorithm = EvolutionStrategy.Create(new RandomCreator(), NoChangeMutator<int>.Instance,
+            selector: new BestSelector<int>(), populationSize: 1, numberOfChildren: 1,
+            strategy: strategy, maximumGenerations: 1, reevaluation: Trigger.EveryIteration());
+        var initial = Population.From([1, 2], [new ObjectiveVector(-10), new ObjectiveVector(-5)]).ToPopulationState();
+
+        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(1), initialState: initial, cancellationToken: TestContext.Current.CancellationToken);
+
+        var survivor = result.Population.EvaluatedCandidates.ShouldHaveSingleItem();
+        survivor.Candidate.ShouldBe(2);
+        survivor.ObjectiveVector[0].ShouldBe(-2);
+        initial.Population.EvaluatedCandidates[0].ObjectiveVector[0].ShouldBe(-10);
+    }
+
     private const int PopulationSize = 4;
 
     // populationSize: rejected for size <= 0; built for size >= 1.
