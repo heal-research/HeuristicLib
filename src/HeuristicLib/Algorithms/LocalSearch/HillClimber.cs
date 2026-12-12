@@ -244,18 +244,11 @@ public static class HillClimber
         mutator = recommendations.GetOrRecommend(nameof(mutator), mutator);
         recommendations.ThrowIfIncomplete(nameof(HillClimber));
 
-        return new()
-        {
-            Creator = creator!,
-            Mutator = mutator!,
-            Evaluator = evaluator ?? HillClimberDefaults.Evaluator<TCandidate>(),
-            Reevaluation = reevaluation,
-            Refiner = refiner,
-            Interceptor = interceptor,
-            Direction = direction,
-            MaxNeighbors = maxNeighbors,
-            BatchSize = batchSize
-        };
+        return Create(creator!, mutator!, evaluator, refiner, interceptor,
+            direction: direction,
+            maxNeighbors: maxNeighbors,
+            batchSize: batchSize,
+            reevaluation: reevaluation);
     }
 
     /// <summary>
@@ -283,18 +276,11 @@ public static class HillClimber
         mutator = recommendations.GetOrRecommend(nameof(mutator), mutator);
         recommendations.ThrowIfIncomplete(nameof(HillClimber));
 
-        return new()
-        {
-            Creator = creator!,
-            Mutator = mutator!,
-            Evaluator = evaluator ?? HillClimberDefaults.Evaluator<TCandidate>(),
-            Reevaluation = reevaluation,
-            Refiner = refiner,
-            Interceptor = interceptor,
-            Direction = direction,
-            MaxNeighbors = maxNeighbors,
-            BatchSize = batchSize
-        };
+        return Create(creator!, mutator!, evaluator, refiner, interceptor,
+            direction: direction,
+            maxNeighbors: maxNeighbors,
+            batchSize: batchSize,
+            reevaluation: reevaluation);
     }
 
     /// <summary>
@@ -310,8 +296,9 @@ public static class HillClimber
         LocalSearchDirection direction = HillClimberDefaults.Direction,
         int maxNeighbors = HillClimberDefaults.MaxNeighbors,
         int batchSize = HillClimberDefaults.BatchSize,
-        ITrigger? reevaluation = null) =>
-        new()
+        ITrigger? reevaluation = null)
+    {
+        return new()
         {
             Creator = creator,
             Mutator = mutator,
@@ -323,5 +310,5 @@ public static class HillClimber
             MaxNeighbors = maxNeighbors,
             BatchSize = batchSize
         };
-
+    }
 }

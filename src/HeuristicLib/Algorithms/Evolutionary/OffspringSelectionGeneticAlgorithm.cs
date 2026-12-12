@@ -445,27 +445,17 @@ public static class OffspringSelectionGeneticAlgorithm
         mutator = recommendations.GetOrRecommend(nameof(mutator), mutator);
         recommendations.ThrowIfIncomplete(nameof(OffspringSelectionGeneticAlgorithm));
 
-        return new()
-        {
-            Creator = creator!,
-            Crossover = crossover!,
-            Mutator = mutator!,
-            Selector = selector ?? OffspringSelectionGeneticAlgorithmDefaults.Selector<TCandidate>(),
-            Evaluator = evaluator ?? OffspringSelectionGeneticAlgorithmDefaults.Evaluator<TCandidate>(),
-            Reevaluation = reevaluation,
-            Refiner = refiner,
-            Terminator = terminator,
-            Interceptor = interceptor,
-            PopulationSize = populationSize,
-            MaximumGenerations = maximumGenerations,
-            MutationRate = mutationRate,
-            Elites = elites,
-            SuccessRatio = successRatio,
-            ComparisonFactor = comparisonFactor ?? OffspringSelectionGeneticAlgorithmDefaults.ComparisonFactor,
-            MaximumSelectionPressure = maximumSelectionPressure,
-            OffspringBatchSize = offspringBatchSize,
-            CompareBeforeMutation = compareBeforeMutation
-        };
+        return Create(creator!, crossover!, mutator!, selector, evaluator, refiner, terminator, interceptor,
+            populationSize: populationSize,
+            maximumGenerations: maximumGenerations,
+            mutationRate: mutationRate,
+            elites: elites,
+            successRatio: successRatio,
+            comparisonFactor: comparisonFactor,
+            maximumSelectionPressure: maximumSelectionPressure,
+            offspringBatchSize: offspringBatchSize,
+            compareBeforeMutation: compareBeforeMutation,
+            reevaluation: reevaluation);
     }
 
     /// <summary>
@@ -508,27 +498,17 @@ public static class OffspringSelectionGeneticAlgorithm
         mutator = recommendations.GetOrRecommend(nameof(mutator), mutator);
         recommendations.ThrowIfIncomplete(nameof(OffspringSelectionGeneticAlgorithm));
 
-        return new()
-        {
-            Creator = creator!,
-            Crossover = crossover!,
-            Mutator = mutator!,
-            Selector = selector ?? OffspringSelectionGeneticAlgorithmDefaults.Selector<TCandidate>(),
-            Evaluator = evaluator ?? OffspringSelectionGeneticAlgorithmDefaults.Evaluator<TCandidate>(),
-            Reevaluation = reevaluation,
-            Refiner = refiner,
-            Terminator = terminator,
-            Interceptor = interceptor,
-            PopulationSize = populationSize,
-            MaximumGenerations = maximumGenerations,
-            MutationRate = mutationRate,
-            Elites = elites,
-            SuccessRatio = successRatio,
-            ComparisonFactor = comparisonFactor ?? OffspringSelectionGeneticAlgorithmDefaults.ComparisonFactor,
-            MaximumSelectionPressure = maximumSelectionPressure,
-            OffspringBatchSize = offspringBatchSize,
-            CompareBeforeMutation = compareBeforeMutation
-        };
+        return Create(creator!, crossover!, mutator!, selector, evaluator, refiner, terminator, interceptor,
+            populationSize: populationSize,
+            maximumGenerations: maximumGenerations,
+            mutationRate: mutationRate,
+            elites: elites,
+            successRatio: successRatio,
+            comparisonFactor: comparisonFactor,
+            maximumSelectionPressure: maximumSelectionPressure,
+            offspringBatchSize: offspringBatchSize,
+            compareBeforeMutation: compareBeforeMutation,
+            reevaluation: reevaluation);
     }
 
     /// <summary>

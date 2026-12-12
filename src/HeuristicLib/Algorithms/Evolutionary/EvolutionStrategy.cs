@@ -270,21 +270,12 @@ public static class EvolutionStrategy
         mutator = recommendations.GetOrRecommend(nameof(mutator), mutator);
         recommendations.ThrowIfIncomplete(nameof(EvolutionStrategy));
 
-        return new()
-        {
-            Creator = creator!,
-            Mutator = mutator!,
-            Crossover = crossover,
-            Selector = selector ?? EvolutionStrategyDefaults.Selector<TCandidate>(),
-            Evaluator = evaluator ?? EvolutionStrategyDefaults.Evaluator<TCandidate>(),
-            Reevaluation = reevaluation,
-            Refiner = refiner,
-            Interceptor = interceptor,
-            PopulationSize = populationSize,
-            NumberOfChildren = numberOfChildren,
-            Strategy = strategy,
-            MaximumGenerations = maximumGenerations
-        };
+        return Create(creator!, mutator!, crossover, selector, evaluator, refiner, interceptor,
+            populationSize: populationSize,
+            numberOfChildren: numberOfChildren,
+            strategy: strategy,
+            maximumGenerations: maximumGenerations,
+            reevaluation: reevaluation);
     }
 
     /// <summary>
@@ -317,21 +308,12 @@ public static class EvolutionStrategy
         mutator = recommendations.GetOrRecommend(nameof(mutator), mutator);
         recommendations.ThrowIfIncomplete(nameof(EvolutionStrategy));
 
-        return new()
-        {
-            Creator = creator!,
-            Mutator = mutator!,
-            Crossover = crossover,
-            Selector = selector ?? EvolutionStrategyDefaults.Selector<TCandidate>(),
-            Evaluator = evaluator ?? EvolutionStrategyDefaults.Evaluator<TCandidate>(),
-            Reevaluation = reevaluation,
-            Refiner = refiner,
-            Interceptor = interceptor,
-            PopulationSize = populationSize,
-            NumberOfChildren = numberOfChildren,
-            Strategy = strategy,
-            MaximumGenerations = maximumGenerations
-        };
+        return Create(creator!, mutator!, crossover, selector, evaluator, refiner, interceptor,
+            populationSize: populationSize,
+            numberOfChildren: numberOfChildren,
+            strategy: strategy,
+            maximumGenerations: maximumGenerations,
+            reevaluation: reevaluation);
     }
 
     /// <summary>
@@ -350,8 +332,9 @@ public static class EvolutionStrategy
         int numberOfChildren = EvolutionStrategyDefaults.NumberOfChildren,
         EvolutionStrategyType strategy = EvolutionStrategyDefaults.Strategy,
         int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations,
-        ITrigger? reevaluation = null) =>
-        new()
+        ITrigger? reevaluation = null)
+    {
+        return new()
         {
             Creator = creator,
             Mutator = mutator,
@@ -366,4 +349,5 @@ public static class EvolutionStrategy
             Strategy = strategy,
             MaximumGenerations = maximumGenerations
         };
+    }
 }
