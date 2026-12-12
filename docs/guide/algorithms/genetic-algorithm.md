@@ -16,15 +16,7 @@ The selector influences which routes become parents. Crossover decides what thei
 
 For a **real vector** with ten coordinates, suppose `MutationRate` and the Gaussian mutator’s `positions` are both 0.2. Of 50 children, expect about ten to reach the mutator. Each selected child has two coordinates chosen on average. Individual children can have none.
 
-<script setup>
-import PositionChoice from "../../.vitepress/theme/figures/PositionChoice.vue";
-</script>
-
-<PositionChoice>
-
-Now look inside three selected children with six coordinates each. Compare the integer count 1 with the probability 1.0. The type of the argument changes its meaning.
-
-</PositionChoice>
+[Compare a fixed count with a probability](../fundamentals/operators#vector-and-permutation-variation) inside the mutator.
 
 ## Diagnose slow progress
 

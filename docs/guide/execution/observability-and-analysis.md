@@ -1,44 +1,36 @@
 # Analysis of algorithm runs
 
-Use an analyzer to answer questions about work inside the search loop. For example, how many candidates did the evaluator process before it found the best solution?
+Choose what to observe, when to measure it and which results to keep.
 
 ## Choose the right tool
 
-An analyzer is one of several ways to see what a run does. Ask these questions in order:
-
 <AnalysisChoice>
 
-The first question that applies picks the tool. [Wrappers](/extend/writing-wrappers) are placed with `Substitute`. Inspection is read by terminators and budgets. [Experiment run creation](/guide/execution/experiments#add-analysis) attaches an analyzer to every trial.
+Use [wrappers](/extend/writing-wrappers) to change behavior. Use inspection to measure work without changing inputs or outputs.
 
 </AnalysisChoice>
 
-Inspection preserves the observed computation while recording its own observations, counts, durations and clocks. Analyzers derive results from those observations. Observation callbacks must preserve the operation's inputs and outputs. Wrappers of your own may change behavior, and explicit algorithm policies such as budgets may read inspection data to decide when to stop. Wrappers forward no controls: a mutator reads its [adaptation](/guide/fundamentals/operator-composition#adaptable-parameters) as a declared node, whichever inspection wrappers surround it.
+Budgets can stop a run based on measurements. [Adaptation](../fundamentals/operator-composition#adaptable-parameters) remains a declared child of the operator inside any inspection wrappers.
 
 ## Best-so-far analysis {#a-first-analyzer}
 
-Analysis involves three parts:
+To record each improvement, attach `Analyzer.BestSoFar<RealVector>()` when creating the run. [Download the working example](/examples/cookbook#record-improvements).
 
-- An **observation source** is a boundary that reports what happened, such as `algorithm.Evaluator.Invocations` for each evaluated batch or `algorithm.Iterations` for each yielded state.
-- An **analyzer** is a configuration that describes what to collect from one or more sources. It holds no data, so one analyzer serves any number of runs.
-- A **run result** holds the collected data. `CreateRun` attaches the analyzer to one run, and `run.Result(analyzer)` returns that run's result.
-
-Use a real-vector genetic algorithm, its problem, and a random source from your existing setup. In this example, `Analyzer.BestSoFar<RealVector>()` observes the algorithm's evaluator and records each improvement of the best objective. `run.Result(best)` enumerates the recorded points:
-
-<<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-imports{csharp}
-
-<<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-simple-best{csharp}
+- The **source** reports an event, such as an evaluator invocation or a yielded state.
+- The **analyzer** specifies what to record or compute from those events.
+- The **run** owns the data. Retrieve it with `run.Result(analyzer)`.
 
 ### Follow one evaluation
 
-`CreateRun` uses [substitution](/guide/fundamentals/configurations#rewriting-a-graph-with-substitute) to place two wrappers around the evaluator before execution. The run resolves those wrappers along with the evaluator. Step through a successful call below.
+`CreateRun` uses [substitution](../fundamentals/configurations#rewriting-a-graph-with-substitute) to wrap the evaluator before execution.
 
 <ObservationFlow>
 
-The order matters. The counter updates first, so the recorded point includes the batch that produced the improvement. A batch that makes no improvement still increases the count.
+Counting finishes before recording, so each improvement includes the batch that produced it. Other batches still advance the count.
 
 </ObservationFlow>
 
-The analyzer describes the measurement. Its recorder writes to **this run’s result**. Reuse `best` in a second run and the two curves stay independent. The wrappers pass the original objective vectors back to the algorithm. You can also [combine two observation sources in one analyzer](/extend/observations-and-clocks#an-analyzer-over-several-observation-types).
+Reuse the analyzer across runs to obtain independent curves.
 
 ### Choose what to measure
 
@@ -46,7 +38,7 @@ The analyzer describes the measurement. Its recorder writes to **this run’s re
 - **Operator behavior.** Count and time mutation calls, and record how many offspring each call returns. [Count, time and observe an operator](#count-time-and-observe-an-operator)
 - **Differences across trials.** Compare the median and spread of objective values over repeat runs at a common evaluation budget. [Add analysis to an experiment](/guide/execution/experiments#add-analysis)
 
-See [Read run-bound results](/guide/execution/running-algorithms#read-run-bound-results) for when results are available. Use [`Substitute`](/guide/fundamentals/configurations#rewriting-a-graph-with-substitute) to keep an instrumented configuration for later runs.
+Check [when results become available](./running-algorithms#read-run-bound-results).
 
 ## Observation sources and clocks {#choose-a-boundary-and-a-clock}
 
@@ -87,7 +79,7 @@ Place the counting or timing wrapper once, after all analyzers that need the upd
 
 On a caching evaluator, count at the outer boundary for requests or at the inner boundary for cache misses. An operation without candidate work rejects `CountingCandidates` when you create the substitution. Count its calls instead.
 
-For time, use `duration.Clock` with an explicit timing wrapper or `Clock.Elapsed` for the whole run. The latter counts time spent advancing the algorithm, including a call in progress and any deferred construction during that call. It excludes initial construction, pauses and consumer work. Direct scope execution leaves both `Clock.Elapsed` and `scope.Results.Elapsed` at zero. Use `algorithm.Timed(duration)` there. See [sharing executors](/guide/fundamentals/configurations#sharing-executors) for accumulation across cycle turns.
+`Clock.Elapsed` counts active execution, including deferred construction and calls in progress. It excludes initial construction, pauses and consumer work. Direct scope execution leaves elapsed time at zero. Use `algorithm.Timed(duration)` and `duration.Clock` there.
 
 ### Read a trace while a run is active
 
@@ -95,7 +87,7 @@ Read `run.Result(trace).SampleCount` or `Latest` without allocating. Before the 
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-snapshot{csharp}
 
-With `clocks: [evaluations.Clock, Clock.Elapsed]`, you can also call `snapshot.By(Clock.Elapsed)` to see the same entries against elapsed time. Each projection allocates a copy. Taking one snapshot keeps the projections consistent. Even an empty snapshot remembers its selected axes. Clocks are read at recording time, so concurrent boundaries have no guarantee of a single atomic timestamp.
+With `clocks: [evaluations.Clock, Clock.Elapsed]`, project the same snapshot with `snapshot.By(Clock.Elapsed)`. Each projection copies data. Empty snapshots retain their axes. Concurrent recordings can read clocks at different instants.
 
 ::: details How does a clock select a column?
 `TraceEntry.At(clock)` and `BestSoFarPoint.At(clock)` select the column of an equal clock. Passing the same clock twice gives one column. Two counters give separate columns.
@@ -134,25 +126,25 @@ Retention controls **storage**. The trace function still computes each value, so
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-custom-traces{csharp}
 
-Each operation has its own observation record, such as `CrossoverObservation<TCandidate>` with `Parents` and `Offspring`, or `EvaluationObservation<TCandidate>` with `Candidates` and `ObjectiveVectors`. It holds the invocation's inputs and outputs and reads the search space and problem at the candidate's interfaces, so it fits every run over the candidate. Each batch is an immutable `ValueArray<T>` snapshot, reusing existing immutable storage where possible, so an observer never sees a later change to a list an operator reuses. The candidates in a batch are live references, not isolated deep copies.
+Observation records expose invocation inputs, outputs, problem and search space. For example, `CrossoverObservation<TCandidate>` holds `Parents` and `Offspring`. Each `ValueArray<T>` freezes batch membership but retains live candidate references.
 
-Counting, collecting and single values are plain functions of the observation. Ranking functions such as `Best` and `BestMedianWorst` receive the objective directions they order by, usually the observed invocation's own, `observation.Problem.Objective`, so each invocation is ranked by its own problem. `MinMeanMax` summarizes plain numbers and needs no directions.
+Rank with `Best` or `BestMedianWorst` using `observation.Problem.Objective` for each invocation. Use `MinMeanMax` for numeric values.
 
 ## Accumulating analyzers
 
-Some analysis produces one mutable summary rather than a history. Use `source.Aggregate(create, update)` to create plain state for each run and update it from observations. Read the state with `run.Result(summary).Value`. Updates are serialized per run. Reading the state during execution is the state type's concern:
+`source.Aggregate(create, update)` builds one mutable summary per run. Updates are serialized. Read `run.Result(summary).Value` after completion unless your state supports concurrent reads.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-accumulating-analyzer{csharp}
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-summary-state{csharp}
 
-Read an accumulating analyzer after the run finishes, as for accumulating results such as a Pareto front or a genealogy graph. Its result spans the whole run, including Cycle turns. Sharing does not narrow the result that recording and `run.Result` use. Share counters and durations, not analyzers: resolving a shared analyzer directly gives a separate result that nothing records into. `Aggregate` and `Trace` read one observation type. To combine different types, such as mutator invocations and algorithm iterations, write [an analyzer over several observation types](/extend/observations-and-clocks#an-analyzer-over-several-observation-types). Clocks and retention apply to trace entries, so they do not apply to a single mutable summary.
+The summary spans cycle turns. Share counters or durations only. Resolving a shared analyzer directly creates a separate result that receives no recordings. Clocks and retention apply to traces. For mixed sources, [combine observation types](/extend/observations-and-clocks#an-analyzer-over-several-observation-types).
 
 ## Evaluator selection for best-so-far analysis {#best-so-far-selection-and-placement}
 
 `Analyzer.BestSoFar` keeps the best candidate across evaluator observations and records only improvements by default. Each point retains its candidate directly and gives `Evaluations`, `Value` and `Candidate`.
 
-Without a named evaluator, `Analyzer.BestSoFar<TCandidate>()` observes evaluators of that candidate type holding no such evaluator among their declared descendants. A cache therefore counts misses at its inner evaluator. Evaluators inside refiners count too. For composite evaluations or refinement against another problem, name the intended evaluator with `Analyzer.BestSoFar(evaluator)`. Explicit placement counts inside the observer with `evaluator.Counted(best.Evaluations, OperatorCountMetric.Candidates).Observed(best)`. Time is optional: pass `clocks: [Clock.Elapsed]` and read `point.At(Clock.Elapsed)`.
+`Analyzer.BestSoFar<TCandidate>()` selects the innermost evaluators of that candidate type, including those in refiners. This counts cache misses. To restrict placement use `Analyzer.BestSoFar(evaluator)` or `evaluator.Counted(best.Evaluations, OperatorCountMetric.Candidates).Observed(best)`. Add `clocks: [Clock.Elapsed]` for `point.At(Clock.Elapsed)`.
 
 ### Keep a best-so-far of your own
 
@@ -178,9 +170,9 @@ A combined trace observes each boundary once. Giving it the same source twice re
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-analyzers{csharp}
 
-Pass everything in one `CreateRun` substitutions list or one `Substitute` call. [Configurations](/guide/fundamentals/configurations#what-substitute-guarantees) explains how the substitutions of one call combine. All three name the same mutator, and a later entry sits closer to it, so the run calls `Observe(Count(Time(mutator)))`. The timing wrapper finishes first, then the count updates, and the observation callback runs last. Listing the timing substitution, `algorithm.Mutator.Invocations.Timing(timing)`, before `observation` instead would put the observation inside the timed region, so the measured duration would include the callback. Counting updates after success. Timing also records failed calls.
+In one substitution list, later wrappers sit closer to the mutator. Here `Observe(Count(Time(mutator)))` times the call, counts successful returns, then notifies the observer. Put timing first to include callback time. Failed calls still consume time.
 
-Create counters with `new Counter()` and durations with `new Duration()`. `Invocations.Counting(counter)`, `CountingCandidates(counter)` and `Timing(duration)` return substitutions placing their wrappers. `algorithm.Iterations.Timing(duration)` times an algorithm's calls the same way. Read their accumulators through the run, as [Configurations](/guide/fundamentals/configurations#substituting-for-one-run) shows. `Counted` and `Timed` place the same wrappers directly around a selected configuration. The wrapper decides what is counted, so pass `OperatorCountMetric.Candidates` to `Counted` to count candidate work.
+`Counting`, `CountingCandidates` and `Timing` return substitutions. `Counted` and `Timed` wrap directly. For candidate counts pass `OperatorCountMetric.Candidates` to `Counted`. Retrieve a `Counter` or `Duration` accumulator with `run.Result`.
 
 ### Share accounting with a terminator
 
@@ -188,7 +180,7 @@ A count terminator holds the counter whose result it reads. Place a counting wra
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-shared-accounting{csharp}
 
-The run stops after two successful mutation invocations and `run.Result(mutations)` returns the measured accumulator. A terminator stops only its own stream, so place it on the root algorithm to stop the run. A counter placed nowhere stays at zero and never stops a positive-limit terminator. A limit of zero or less is already reached by a count or duration that is not negative, so `AfterOperatorCountTerminator` and `AfterOperatorDurationTerminator` stop at their first check unless something subtracted from the accumulator.
+The root terminator stops after two successful mutations. Read `run.Result(mutations)` for the count. An inner terminator stops only its stream. An unattached counter stays at zero. Nonpositive limits trigger at the first check for nonnegative accumulators.
 
 When the algorithm carries a budget, name the targets of an analyzer from the configuration you pass to `CreateRun`, as [Configurations](/guide/fundamentals/configurations#substituting-for-one-run) states.
 
@@ -210,21 +202,19 @@ Name a configured operator through `.Named(name)` and select that boundary expli
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-named-selection{csharp}
 
-The receiver here is an `IOperator<Mutation, RealVector>`, which fixes the operation the wrapper names. One `Named<TOperation, TCandidate>` serves every operator role: creators, crossovers, evaluators, mutators, refiners, replacers, selectors, interceptors and terminators. Create it with `.Named(name)` or `Named.Create(child, name)`. Algorithms use `NamedAlgorithm.Create(child, name)` or `algorithm.Named(name)`. A consumer-defined configuration can implement `INamedConfiguration` directly.
+`.Named(name)` works for algorithms and operators. The receiver’s type selects the operation. Alternatives include `Named.Create(child, name)`, `NamedAlgorithm.Create(child, name)` and implementing `INamedConfiguration`.
 
-Names compare exactly and case-sensitively. Several nodes may share a name, and all match. The wrapper and its child are separate configuration nodes: a name selects the wrapper, while a selection by role type can select both boundaries. Names do not change execution sharing or create caller paths. The child's concrete properties remain on the child configuration.
-
-A name is useful when you cannot hold a reference to the target. Configurations built separately, for example by a factory method, contain equal but distinct nodes, so a reference selection matches only one of them. A name you assigned when building each configuration selects the same logical boundary in all of them.
+Names match all exact, case-sensitive occurrences, even across separately built configurations. A name selects the wrapper. Role selection may match both wrapper and child. Naming changes neither sharing nor caller paths. Access concrete properties on the child.
 
 ## Cycles and turns
 
-An algorithm observation's `Iteration` numbers the iterations of one call, as the algorithm sees them. A meta-algorithm that runs an inner algorithm again calls it again, so the inner iterations number from 1 again, whether its executor is fresh or reused. A clock over the iterations keeps counting across those calls.
+`Iteration` restarts at 1 on each algorithm call, even with a reused executor. An iteration clock continues across calls.
 
-A turn is one call of an inner algorithm. Its `Calls` source reports `Started`, then `Completed`, `Failed` or `Stopped`, including calls that yield no states. There is no separate cycle-start observation source: observe a cycle through the turns of its inner algorithms. The example counts calls of `exploitation` and combines both inner algorithms' call events:
+Observe each cycle turn through the inner algorithm’s `Calls`. Even an empty call reports `Started` followed by `Completed`, `Failed` or `Stopped`.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-cycle{csharp}
 
-`exploitation` runs two iterations per call. Its iteration trace holds (1, 1), (1, 2), (2, 1) and (2, 2) against its call counter. A `Started` observation reads that counter before its own call is counted. Yielded states and the call's end read the updated count. The combined event trace records both inner algorithms. Call observations provide no cycle number or slot index.
+Here `exploitation` yields `(1, 1), (1, 2), (2, 1), (2, 2)` as (call, iteration). `Started` sees the previous count. States and end events see the updated count. Calls carry no cycle or slot index.
 
 ## Multi-objective ranking
 
@@ -234,7 +224,7 @@ Select an objective comparer explicitly when the trace needs a total order:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-lexicographic{csharp}
 
-This makes dimension priority explicit and affects this trace's comparisons, including best-so-far accumulation. It does not change the problem or algorithm's objective. Analysis accepts the objective system's existing `IComparer<ObjectiveVector>` implementations. Outside analysis, `ObjectiveDirections.GetRequiredTotalOrder()` returns the objective's own total order. A missing total order is reported when an observation is ranked, because the problem is known only then.
+An `IComparer<ObjectiveVector>` changes only this trace’s rankings. `ObjectiveDirections.GetRequiredTotalOrder()` retrieves the problem’s own order. A missing order fails when an observation is ranked.
 
 To follow progress by dominance instead of imposing an order, measure the accumulated front. [Track progress toward the front](/examples/multi-objective#track-progress-toward-the-front) traces its hypervolume with the Experimental package.
 
@@ -248,7 +238,7 @@ An analyzer that combines several observation types, or a clock that reads somet
 
 ## Sources and `IObservable<T>`
 
-A source resembles a cold `IObservable<T>`: it describes observations without producing any until something subscribes. Here, a trace from `Analyzer.Trace` or a callback from `Observing` subscribes when `Substitute` places it in the configuration. The library implements neither `IObservable<T>` nor Rx-style operators. A callback can feed observations into Rx, for example into a subject:
+Sources stay idle until `Substitute` places a trace or callback. HeuristicLib does not implement `IObservable<T>`. Forward observations to an Rx subject with a callback.
 
 ```csharp
 var subject = new Subject<CrossoverObservation<RealVector>>();

@@ -35,6 +35,12 @@ import ExampleGallery from "../.vitepress/theme/ExampleGallery.vue";
 
 [Build a problem type from scratch](/examples/custom-problem) for a production planning task with domain data, integer decisions and capacity constraints. Read this one when the built-in problems stop matching your work.
 
+## Experimental package
+
+- [Evolve step sizes](./self-adaptation) for variables with different sensitivities.
+- [Separate candidates by age](./age-layers) to give newcomers time to improve.
+- [Tune settings](./tune-settings) by running one search inside another.
+
 ## Connect from Python
 
 ### Symbolic regression from Python

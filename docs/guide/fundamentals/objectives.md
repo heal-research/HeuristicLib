@@ -29,15 +29,7 @@ Avoid comparing raw values with `<` or `>` in generic code because that silently
 
 ## Multiple objectives
 
-A multiobjective vector might contain cost, duration and emissions. One candidate can be better on cost while another is better on emissions, so there may be no single best answer.
-
-A candidate **dominates** another when it is no worse on every objective and better on at least one. Candidates that are not dominated form a Pareto front. Algorithms such as NSGA-II approximate that front and preserve a diverse set of tradeoffs.
-
-<DominanceRegions>
-
-For a container, prefer less material and more volume. A design above and to the left of A improves both. A larger container that also costs more leaves a choice for the designer.
-
-</DominanceRegions>
+A candidate **dominates** another if it is at least as good on every objective and better on one. The nondominated candidates form a Pareto front. [Compare designs by material and volume](../algorithms/nsga-ii) to see how NSGA-II preserves tradeoffs.
 
 Use `MultiObjective.Create` to specify the directions. Its directions have no total order. `HasTotalOrder` is false, `TotalOrderComparer` is null and `GetRequiredTotalOrder()` throws.
 
@@ -50,13 +42,13 @@ Use `MultiObjective.Create` to specify the directions. Its directions have no to
 
 Algorithms and operators differ in what they ask of the objective:
 
-- **Comparing two candidates** works with dominance. `TournamentSelector`, `HillClimber`, `OrderedParentPairsSelector` and the improvement criteria of a refiner use the total order when there is one and dominance otherwise. Two candidates that trade one objective for another then count as neither better nor worse. `ObjectiveVector.IsBetterThan(other, objective)` applies the same rule in your own operators, and `ObjectiveDirections.HasTotalOrder` tells whether the objective defines a total order.
+- **Pairwise comparison.** `TournamentSelector`, `HillClimber`, `OrderedParentPairsSelector` and refiner improvement criteria use the total order when available, otherwise dominance. Use `ObjectiveVector.IsBetterThan(other, objective)` for the same behavior.
 - **Ranking candidates** needs a total order. Elitism, `EvolutionStrategy`, `CMAEvolutionStrategy`, `BestSelector`, the rank selectors and `StagnationTerminator` are [refused before the run](/guide/fundamentals/invariants-and-validation#settings) on a problem without one.
-- **Combining repeated evaluations** works without one only by the mean. `RepeatingEvaluator` takes the best, worst or median of the vectors the repetitions produced by the total order, so these aggregators are refused before the run on a problem without one. They do not combine the best values of separate objectives, which would report a vector that no repetition produced and that can dominate every one that did. The mean of each objective estimates the expected outcome instead and does not claim to be one, so it serves every objective. A custom `IObjectiveVectorAggregator` states through `RequiresTotalOrder` whether it needs the problem's total order.
+- **Repeated evaluations.** `RepeatingEvaluator` needs a total order for best, worst or median because it ranks whole vectors. Picking each coordinate’s best could invent an impossible result. The componentwise mean estimates expected values without ranking. Custom aggregators declare `RequiresTotalOrder`.
 
-Dominance decides fewer comparisons as the number of objectives grows or the search nears the Pareto front. A tournament then comes close to a random pick, and a hill climber often stops early because few neighbors dominate its solution. Prefer `NSGA2` to search for a front.
+Near the front, few neighbors dominate the current candidate. Hill climbing can stall and tournaments approach random selection. Prefer `NSGA2` for tradeoffs.
 
-When dimension priority is deliberate, `LexicographicComparer` compares objectives in the supplied `order`, or ascending index order when it is omitted. A supplied order must contain every objective index exactly once. Duplicate, missing or out-of-range indices, including an order of the wrong length, are rejected at construction. The comparer snapshots both the directions and order. Supplying this comparer to analysis changes that analysis's ordering, not the problem's optimization objective.
+`LexicographicComparer` snapshots the directions and priority order. Supply each index exactly once or accept ascending order. Using it in analysis leaves the optimization objective unchanged.
 
 ## Evaluated candidates
 

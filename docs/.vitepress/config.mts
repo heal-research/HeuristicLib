@@ -155,6 +155,14 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     ],
                 },
                 {
+                    text: "Experimental",
+                    items: [
+                        { text: "Evolve step sizes", link: "/examples/self-adaptation" },
+                        { text: "Age layers", link: "/examples/age-layers" },
+                        { text: "Tune settings", link: "/examples/tune-settings" },
+                    ],
+                },
+                {
                     text: "Connect from Python",
                     items: [
                         {

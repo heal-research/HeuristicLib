@@ -8,15 +8,15 @@ An algorithm and its operators are immutable **configurations**. A run builds [e
 
 A configuration holds child configurations. A genetic algorithm holds its creator, crossover, mutator, selector and evaluator. A cycle holds the algorithms it repeats. Together they form the **configuration graph** below the algorithm you pass to a run.
 
-Identity in the graph is the object reference. Two `GaussianMutator` configurations with equal settings are equal by value, but they are different nodes: the graph holds the one you placed, and only that one. Not every configuration has value equality. A `Counter` or a `Duration` stands for one count or time of a run and compares by reference, so two counters are different counters even when you create them alike.
+Graph identity follows references. Two `GaussianMutator` records with identical settings can compare equal yet occupy distinct nodes. `Counter` and `Duration` compare by reference even with identical settings.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#configuration-graph{csharp}
 
-Every configuration declares its settings and children as **parameters**. A parameter reports the child configurations it holds for a given owner with `GetChildren`. The graph consists of what the declared parameters reach, so a configuration that declares no parameters is a leaf. [Why the configuration declares its properties](/extend/writing-algorithms#why-the-configuration-declares-its-properties) explains how authors declare them.
+[Declared parameters](/extend/writing-algorithms#why-the-configuration-declares-its-properties) define the graph. Each parameter’s `GetChildren` reports the nodes it holds. A configuration without parameters is a leaf.
 
 ## Declared parameters
 
-Each configuration type exposes its parameters as typed values, such as `GeneticAlgorithm<RealVector>.PopulationSizeParameter`. A parameter reads the current value with `Get` and creates a copy of the configuration with a replacement through `With`. The original stays unchanged. Code that knows only a parameter, not the configuration type, can read and change a setting this way.
+A typed parameter such as `GeneticAlgorithm<RealVector>.PopulationSizeParameter` reads a setting with `Get`. `With` returns a modified copy.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#configuration-parameters{csharp}
 
@@ -24,7 +24,7 @@ Each configuration type exposes its parameters as typed values, such as `Genetic
 
 ## Settings by path {#settings-by-path}
 
-C# code reads properties and changes a configuration with `with`. Experiments, Python and user interfaces receive setting names as data instead, and address a setting by its parameter path. A path names parameters from the root configuration, separated by dots, such as `Mutator.MutationStrength`; an index selects one configuration of a list, as in `Algorithms[1].PopulationSize`.
+Use `with` for known C# properties. For names supplied as data, follow a path from the root, such as `Mutator.MutationStrength` or `Algorithms[1].PopulationSize`.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#configuration-parameter-paths{csharp}
 
@@ -32,7 +32,7 @@ C# code that varies a nested setting in an experiment can compose the same path 
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#configuration-composed-parameter-paths{csharp}
 
-A composed path has the same `Text` as its string and yields the same labels. The compiler checks that each configuration fits the slot that holds it, and `WithParameterValue` takes only values of the declared type. `VaryBy` checks the values of a path when it is called. Whether each slot holds a configuration that declares the next descriptor, here a `GaussianMutator`, is checked when the path is applied.
+Composed paths produce the same `Text` and labels as strings. The compiler checks slot and value types. `VaryBy` checks values on construction. Applying the path checks that the actual child declares the next descriptor.
 
 Continue with a name instead of a descriptor when any configuration with a parameter of that name will do. Several mutators declare their own `Positions`, and this path fits each of them:
 
@@ -163,9 +163,9 @@ Choose `swap, count` to measure the Gaussian operators remaining in the new desi
 
 `Substitute` rewrites a configuration graph before it runs. It returns a new configuration with the selected configurations replaced and leaves the receiver unchanged.
 
-**Check the replacement type.** The result has the receiver's static type, so a replacement of the receiver itself must be assignable to that type. The role interface, such as `IOperator<Evaluation, RealVector>`, is the usual type for a receiver that a wrapper replaces, and a compatible base type also works. A wrapper does not fit a receiver typed by a concrete configuration it does not derive from, and `Substitute` throws `InvalidOperationException`.
+**Check the replacement type.** `Substitute` returns the receiver’s static type. To wrap the root, use a compatible base or role such as `IOperator<Evaluation, RealVector>`. An incompatible replacement throws `InvalidOperationException`.
 
-**Reuse the result.** The result is an ordinary configuration, equal by value to the same graph written by hand, as far as its nodes have value equality. It is the configuration that runs, so run it like any other. Whether you can compare or store it depends on what the graph contains: a `Counter` compares by reference, and a node that holds a delegate cannot be persisted.
+**Reuse the result.** Run it like a hand-built configuration. Equality and persistence depend on the nodes it contains.
 
 ### Select by reference
 
@@ -185,13 +185,13 @@ Give the lambda parameter its type, as above, instead of passing the type as an 
 
 ### Select by name
 
-When you cannot hold a reference to the target, for example because a factory method built the configuration, wrap the target with `.Named(name)` when you build it and select the name with a predicate. A name selects the same logical boundary in configurations that were built separately. [Select by name](/guide/execution/observability-and-analysis#select-by-name) shows the predicate and the rules for names.
+Use `.Named(name)` and [select by name](../execution/observability-and-analysis#select-by-name) to target equivalent boundaries across separately built graphs.
 
 ### What `Substitute` guarantees
 
 Substitution follows declared child parameters. It cannot reach a configuration created later by a delegate during execution. Every replacement must fit its slot, or `Substitute` throws `InvalidOperationException`.
 
-**Within a single call**, rules apply in the order you supply them. A rule visits each matching node once and skips its own replacement. If several slots point to one matching node, they receive one shared replacement. A slot for a different operation keeps the original node, or its updated copy if a child changed.
+Rules run in order. Each visits matching nodes once, skips its own replacements and preserves sharing across matching slots. Slots for other operations retain the original or its child-updated copy.
 
 | What an earlier rule did     | What a later rule sees                                                                                                                                                                                               |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -204,23 +204,23 @@ After substitution groups expand, duplicate occurrences of the same substitution
 
 **Across separate calls**, each call starts from the graph you pass it. You can apply the same substitution again. Take references from the current graph, because changing a child also copies its ancestors.
 
-**For persistence**, keep the resulting configuration. It contains the nodes the rules placed. The rules themselves are never stored. A node holding a delegate, such as a `Trace` function or an `Observing` callback, cannot be persisted. State captured by a callback belongs to the caller and survives reuse across runs.
+**Persistence.** Save the resulting graph. Rules are transient. Delegate nodes cannot be persisted. Callback state belongs to the caller and survives across runs.
 
 [Operator composition](/guide/fundamentals/operator-composition) and [Writing wrappers](/extend/writing-wrappers) show how authors write substitutions that wrap operators, and [Analysis of algorithm runs](/guide/execution/observability-and-analysis) shows the counters, clocks and analyzers that run through them.
 
 ## Substituting for one run
 
-`CreateRun` accepts a list of substitutions. It applies them to the algorithm in one `Substitute` call, so the rules above hold for the list, and it validates the result by default ([Validation and invariants](/guide/fundamentals/invariants-and-validation#when-validation-happens)). Name the targets of the list from the configuration you pass to `CreateRun`: when a budget or an earlier `Substitute` call produced it, take them from that result, not from the algorithm it was made from. The run uses the substituted configuration, exposed as `run.Algorithm`. The algorithm you passed is unchanged, so the substitutions apply to that run only.
+`CreateRun` applies its substitutions in one call and validates the result by default. Select targets from the configuration you pass in, including any budget or earlier rewrite. `run.Algorithm` exposes the rewritten graph. The original stays unchanged.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#configuration-substitute-for-one-run{csharp}
 
-`evaluations` is a `Counter` configuration: it holds no count. The run creates a `CountAccumulator` for it and owns that accumulator as a run result, which is why the example reads the count from `run.Result(evaluations)`. Use `Substitute` directly when the instrumented configuration should be kept, and the list of `CreateRun` when it should not. [Algorithm runs](/guide/execution/running-algorithms) covers creating, streaming and completing runs.
+`evaluations` identifies a counter. `run.Result(evaluations)` retrieves this run’s `CountAccumulator`. Use `Substitute` directly to keep the instrumented configuration.
 
 ## Sharing executors
 
-A run resolves configurations to executors within a scope. Within one scope an executor is bound per configuration reference and problem reference: asking again for the same configuration and problem returns the same executor, and a different problem object gets an executor of its own. A child scope, such as one turn of a cycle or one stage of a pipeline, builds its own executors instead of reusing those of the scope above. Without `Sharing`, every turn therefore starts with fresh private state, such as the iteration count of a terminator.
+A scope resolves one executor per configuration and problem reference pair. Different problem objects get separate executors. Child scopes such as cycle turns normally start fresh, resetting private state such as termination counts.
 
-`Sharing` marks configurations that the child scopes below it use through one executor. Place it on the algorithm that encloses every use and name the configurations by reference. The nearest scope that shares a configuration owns its executor, and every request for it from that scope and from the scopes below receives that executor. Equal but distinct configurations keep separate executors. A shared executor keeps its private state and its resolved children across those scopes, and each run builds new ones. Its own children stay its own unless you share them too.
+Place `Sharing` on the algorithm enclosing all uses. The nearest sharing scope owns the executor for that reference. Descendants reuse its state and resolved children. To reuse a child independently, share it too. Equal but distinct nodes and separate runs stay independent.
 
 The example runs three turns of an inner algorithm that stops after three iterations. Without `Sharing`, every turn counts its own three iterations. Sharing the terminator carries its count across the turns, so the later turns stop after a single iteration each.
 
@@ -232,11 +232,11 @@ Each dot represents one iteration. With a fresh terminator, the cycle runs 3 + 3
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#configuration-sharing{csharp}
 
-Counters and durations follow the same rule with one difference. The accumulators they resolve to are run results, so without `Sharing` a `Counter` or `Duration` normally resolves to one root accumulator for the whole run, whichever scope asks, and the count adds up across turns. Sharing it gives the sharing scope an accumulator of its own. A budget does this to restart its count each time it is built, as in every turn of a cycle. `run.Result(counter)` and clocks built from the counter still read the root's accumulator, which can differ from the one the sharing scope counts into. [Analysis of algorithm runs](/guide/execution/observability-and-analysis#count-time-and-observe-an-operator) shows counters and durations in use.
+**Counters and durations** normally accumulate at the run root across turns. Sharing one creates a local accumulator, which budgets use to reset counts each turn. `run.Result(counter)` and its clocks still read the root accumulator, so totals can differ.
 
 Share only what should persist. Sharing a cached evaluator of a cycle, for example, keeps the cache across turns while terminators and budgets restart. `Sharing` does not synchronize concurrent use.
 
-`Substitute` keeps a `Sharing` entry pointing at the configuration it shares. When a substitution replaces a shared configuration outright, the entry names the replacement. When it wraps the shared configuration, for example with a counter, the entry keeps naming the inner configuration, which the wrapper still contains. When a substitution changes a child of the shared configuration, the entry names the changed copy. Naming a configuration that appears only in a `Sharing` entry, and in no slot, throws. [Writing meta-algorithms](/extend/writing-meta-algorithms) and [execution resolution](/contributing/architecture/execution-resolution#shared-configurations) describe the scope rules and the author's responsibilities.
+`Substitute` redirects sharing to a replacement or changed copy. Wrapping retains the shared inner node. An entry without a corresponding slot throws. See [scope rules](/contributing/architecture/execution-resolution#shared-configurations) for details.
 
 ## Next steps
 

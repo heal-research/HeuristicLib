@@ -24,4 +24,4 @@ For comma selection, create more children than there are places. With equal size
 
 ## Choose the next experiment
 
-Choose a creator and a mutator for your candidate type. Crossover is optional. If a single fixed mutation strength makes progress early but overshoots near the optimum, try [self-adaptation](../fundamentals/algorithms#self-adaptation) in the Experimental package. If variables need to move together, compare [CMA-ES](./cma-es).
+Choose a creator and a mutator for your candidate type. Crossover is optional. If a single fixed mutation strength makes progress early but overshoots near the optimum, try [self-adaptation](/examples/self-adaptation) in the Experimental package. If variables need to move together, compare [CMA-ES](./cma-es).

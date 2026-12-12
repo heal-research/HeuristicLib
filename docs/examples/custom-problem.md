@@ -37,7 +37,7 @@ The machine capacities are deliberately **not** part of the search space. A sear
 
 Derive from `SingleSolutionProblem<TSelf, TCandidate, TSearchSpace>` and implement one method. The base class handles batching several candidates for you.
 
-The first type argument is the problem's own type. That is the [curiously recurring pattern](https://en.wikipedia.org/wiki/Curiously_recurring_template_pattern): it lets the base class name the derived type in members that return or accept the problem, so a factory hands back a `ProductMixProblem` rather than something you have to cast. You write the class name twice and get nothing else to think about.
+Pass `ProductMixProblem` as the first type argument so factories return that concrete type.
 
 <ExampleFile name="ProductMixProblem.cs">
 

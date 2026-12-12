@@ -48,9 +48,9 @@ The output on this page uses the invariant culture. Under another culture, numbe
 
 The run found a candidate with an objective value of about `0.00000013`, close to the known minimum of `0` at the zero vector.
 
-`RunToCompletionAsync` creates and completes a run for you. The algorithm owns the search loop and the library constructs its executors automatically. Keep this entry point when changing operators or using your own problem. For progress use `RunStreaming`. For analysis, inspection or pause and resume, retain an [explicit run](/guide/execution/running-algorithms#explicit-runs-for-control-and-analysis).
+Use `RunToCompletionAsync` for a final answer, `RunStreaming` for progress or an [explicit run](/guide/execution/running-algorithms#explicit-runs-for-control-and-analysis) for analysis and pause controls.
 
-Seed `1` reproduces exactly these numbers. A heuristic search does not guarantee the optimum on every run: Rastrigin has local minima near every integer coordinate, so some seeds finish at `0.995` or `1.99` instead. Reducing the population or the generation count makes that much more likely.
+Seed `1` gives this result. Other seeds can settle near local minima such as `0.995` or `1.99`, especially with fewer candidates or generations.
 
 ## Optimizer components {#what-the-program-assembled}
 
@@ -64,22 +64,13 @@ Seed `1` reproduces exactly these numbers. A heuristic search does not guarantee
 | Selector                | Chooses candidates that can reproduce. Omitted here, so the default tournament selector is used |
 | Random number generator | Makes the stochastic decisions reproducible                                                     |
 
-`GeneticAlgorithm.Create(...)` infers its candidate type from the operators. The run supplies the search space and problem types and validates compatibility. A real vector algorithm cannot accidentally receive a permutation search space.
+`GeneticAlgorithm.Create` infers the candidate type from the operators. The run checks compatibility with the problem and search space.
 
 ### The mutation rate and the mutated positions
 
-The algorithm's `MutationRate = 0.2` and `GaussianMutator(positions: 0.2, ...)` are different settings:
+`MutationRate = 0.2` sends roughly one child in five to the mutator. Within those children, `positions: 0.2` gives each coordinate a 20% chance of changing. Use `positions: 1` to select exactly one coordinate.
 
-- The algorithm's `MutationRate` is the probability that a given child is handed to the mutator at all.
-- The mutator's `positions` decides which positions within that child are perturbed. The fraction `0.2` perturbs each position with probability 0.2, while an integer such as `1` perturbs exactly that many positions.
-
-With both at `0.2`, roughly one child in five is mutated, and in those children roughly one position in five moves. Set them independently.
-
-<GaGeneration>
-
-One generation of a genetic algorithm. Each chip names the setting that controls the step. An optional `Refiner` runs between mutation and evaluation.
-
-</GaGeneration>
+[Follow one generation](./algorithms/genetic-algorithm) to see how selection, crossover and mutation fit together.
 
 ## Search progress {#watch-the-search-progress}
 
@@ -95,9 +86,7 @@ Generation 400: 0.00000050
 Generation 500: 0.00000013
 ```
 
-The stream yields one state per generation. This example reports every hundredth so the output stays readable. Remove the `if` statement to see all 500.
-
-Starting the stream creates a fresh run. Reusing seed `1` reproduces the same stochastic decisions for the same configuration, which is why the last line matches the `RunToCompletionAsync` result above.
+The stream starts a fresh run with seed `1` and prints every hundredth generation. Remove the `if` to see all 500.
 
 <script setup>
 import convergence from "../.vitepress/figures/getting-started-convergence";
@@ -105,13 +94,13 @@ import convergence from "../.vitepress/figures/getting-started-convergence";
 
 <LineChart v-bind="convergence">
 
-All 500 generations of the same run. The best line passes through the five printed values. The worst stays high because mutation keeps exploring. Log scale: each grid line is a factor of 100.
+Each grid line represents a factor of 100. Mutation keeps exploring even as the best score approaches zero.
 
 </LineChart>
 
 ## Quality curves {#record-a-quality-curve}
 
-A stream shows each state as it passes. To keep data about a run, such as how the best objective improved against the number of evaluations, attach an **analyzer**. Add `using HEAL.HeuristicLib.Analysis;` to the top of `Program.cs` and append this code. It reuses `problem` and `algorithm` from the program above:
+To keep a quality curve, add `using HEAL.HeuristicLib.Analysis;` to `Program.cs` and append this code.
 
 <<< ../../test/HeuristicLib.Tests.Docs/GettingStarted/GettingStartedDocumentationSpecs.cs#getting-started-best-so-far{csharp}
 
@@ -123,15 +112,9 @@ Best within  50000 evaluations: 0.00001091
 Best reached at 97200 evaluations: 0.00000013
 ```
 
-Three things work together here:
+`Analyzer.BestSoFar<RealVector>()` records each improvement and the evaluation count. Read the curve with `run.Result(bestSoFar)`. Here the last improvement came after 97,200 evaluations.
 
-- The **observation source** is where the data comes from. `Analyzer.BestSoFar<RealVector>()` observes the algorithm's evaluator, so it sees every evaluated batch of candidates.
-- The **analyzer** `bestSoFar` describes what to collect: each improvement of the best objective, with the number of candidates evaluated up to that point. It holds no data itself, so it can be reused for any number of runs.
-- The **run result** holds the data. `CreateRun` attaches the analyzer to one run, and `run.Result(bestSoFar)` returns the curve that run recorded.
-
-The loop reads the curve at three evaluation budgets, which is how you compare runs that use different population sizes or generation counts. The last line shows when the run found its best objective: here, after 97200 evaluations. The remaining generations found nothing better.
-
-In this run the best value matches the earlier `Best objective` line, but that is not guaranteed. The curve covers every evaluated candidate, while the final population holds only the candidates that survived replacement. The genetic algorithm evaluates offspring before replacement, so a discarded offspring can be better than every member of the final population. The best-so-far value is therefore never worse than the final population's best, and sometimes better.
+Compare runs at equal evaluation counts. The curve includes discarded offspring, so its best score can beat the best surviving candidate.
 
 [Analysis of algorithm runs](/guide/execution/observability-and-analysis) covers other analyzers, clocks such as elapsed time, and observations of individual operators.
 

@@ -11,9 +11,7 @@ Search for an expression that predicts a target from input features. Start with 
 | `NumericParameterFittingRefiner` | Fits numeric parameters before evaluation.                                                |
 | `SymbolicRegressor`              | The fitted predictor used after the search.                                               |
 
-The genotype owns structure only. Search spaces and operators produce and validate
-candidates. Evaluators and the problem score them without changing them.
-Variation operators and refiners produce transformed candidates.
+The genotype holds structure. Variation and refinement produce new candidates. Evaluation scores them without changing them.
 
 ## Search space
 
@@ -27,33 +25,16 @@ var searchSpace = new ExpressionTreeSearchSpace(
     variables: ["x0", "x1"]);
 ```
 
-`Symbols` exposes every built-in operation individually and three ready-made sets:
-`MinimalOperations` (the four arithmetic operations), `DefaultOperations`, and
-`AllOperations`. An overload takes explicit `ConstantSymbol` values, and further
-overloads accept a symbol list directly with optional selection weights when some
-symbols should be drawn more often than others.
+Choose individual `Symbols`, `MinimalOperations` (arithmetic), `DefaultOperations` or `AllOperations`. You can also supply constants or a symbol list with selection weights.
 
 ### Symbols and numeric terminals
 
-Every node keeps the `Symbol` it was created from. A symbol owns semantic identity,
-arity, how the node compiles, how its payload is initialized, and how it is locally
-perturbed. Symbol equality is value equality, not reference identity: two separately
-constructed but equal symbols produce equal nodes, while symbols differing in
-behavior-affecting configuration do not.
+Each node retains its `Symbol`, which defines arity, compilation, initialization and local changes. Symbols compare by value, including settings that affect behavior.
 
-Numeric terminals come in two kinds:
+- `Symbols.FixedConstant(value)` resists local mutation but can be replaced as a terminal.
+- `Symbols.Constant(initialDistribution, perturbation)` evolves through local mutation and numeric fitting.
 
-- `Symbols.FixedConstant(value)` is a constant such as `pi`. It never local-mutates,
-  though ordinary terminal replacement can still replace it. A fixed constant is _not_
-  an evolvable constant with a zero-width distribution.
-- `Symbols.Constant(initialDistribution, perturbation)` is an evolvable constant,
-  sampled from its initial distribution when created and changed by local mutation
-  afterwards. These are the values numeric parameter fitting adjusts.
-
-Creation and local change are separate settings: an initial distribution samples
-new values, a perturbation transforms an existing one. **Neither is a bound.** An
-initial `UniformDoubleDistribution(-1, 1)` does not constrain what later mutation or parameter fitting
-may reach. Hard value bounds are out of scope.
+**Initial values are not bounds.** A constant sampled from `[-1, 1]` can later move outside that interval.
 
 The perturbations derive from `NumericPerturbation`:
 
@@ -66,33 +47,13 @@ The perturbations derive from `NumericPerturbation`:
 | `ChooseNumericPerturbation(options)`                           | pick one perturbation by weight. Nestable                          |
 | `ChainNumericPerturbation(stages)`                             | apply in sequence and change nothing if any stage is inapplicable  |
 
-`NumericPerturbation.Default` chooses a `MultiplicativeNumericPerturbation` over
-`UniformDoubleDistribution(-0.1, 0.1)` with weight `0.8` and a
-`ResampleInitialNumericPerturbation` with weight `0.2`. `Symbols.Constant()` uses it
-together with a `UniformDoubleDistribution(-1, 1)` initial distribution when neither is
-supplied. The resampling branch
-exists so an exact zero can escape an otherwise multiplicative step. Distributions
-support weighted mixtures and may be nested.
+`Symbols.Constant()` initially samples uniformly from `[-1, 1]`. `NumericPerturbation.Default` uses multiplicative mutation with a uniform draw from `[-0.1, 0.1]` 80% of the time. Otherwise it resamples the initial distribution, letting zero escape. Mixtures can nest.
 
-A perturbation that samples a no-op still counts as success. It does not retry to force
-a changed offspring.
+Variable symbols can weight names at creation. Local changes sample uniformly, including the current name. A no-op counts as success.
 
-Variable symbols own their allowed names and optional aligned selection weights, and
-create nodes only from that set. Local variable perturbation samples uniformly from
-the allowed names including the current one, so a symbol with a single allowed
-variable perturbs to a valid no-op.
+`LocalPerturbationMutator` selects `One`, `All` or `Each(probability)` from one snapshot of eligible points, touching each at most once.
 
-`LocalPerturbationMutator` chooses targets with `LocalPerturbationTargets.One`, `.All`,
-or `.Each(probability)`, taken from one snapshot of eligible points so a node is
-perturbed at most once per call.
-
-`searchSpace.Contains(expression)` is the authoritative validity check. Containment
-uses **aggregate coverage**: a candidate is contained when its operation semantics,
-variable names, and constant kinds are covered by the configured symbols as a whole,
-and when it respects the length and depth limits. A node does not need to originate
-from a structurally identical symbol, so expressions built by different but
-compatible configurations remain interchangeable. Selection weights and perturbation
-settings are search guidance and do not affect containment.
+`searchSpace.Contains(expression)` checks length, depth and collective coverage of operations, variable names and constant kinds. Symbols from compatible configurations work across spaces. Weights and perturbations do not affect validity.
 
 ## Operators
 
