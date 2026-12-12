@@ -49,6 +49,20 @@ public class SmoothBoundsTests
         Map(new(1, minimum, maximum), value).ShouldBe(expected, 1e-12);
     }
 
+    // The parabola of the first theory in other units. The square of these margins leaves the range of double.
+    [Theory]
+    [InlineData(1e200)]
+    [InlineData(1e-200)]
+    public void Map_BendsTheSameWayInEveryUnit(double unit)
+    {
+        var space = new BoundedRealVectorSearchSpace(1, -10 * unit, 10 * unit);
+
+        (Map(space, -10 * unit) / unit).ShouldBe(-9.75, 1e-12);
+        (Map(space, 12 * unit) / unit).ShouldBe(9.75, 1e-12);
+        (Map(space, Inverted(space, -9.5 * unit)) / unit).ShouldBe(-9.5, 1e-12);
+        (Map(space, Inverted(space, 9.9 * unit)) / unit).ShouldBe(9.9, 1e-12);
+    }
+
     // Equal bounds, neighboring numbers, bounds whose distance overflows, and ordinary ones.
     [Fact]
     public void Map_StaysWithinAnyBounds()
@@ -80,17 +94,26 @@ public class SmoothBoundsTests
         Map(Space, Inverted(Space, value)).ShouldBe(expected);
     }
 
-    // A period is 44, and half of it lies on each side of the point one period shifts least, near the center.
+    // A period is 44, and half of it lies on each side of the center.
     [Fact]
     public void Recenter_MovesAPointNextToTheBoundsWithoutChangingItsCandidate()
     {
         Should.NotThrow(() => Gen.Double[-1e6, 1e6].Sample(value =>
         {
             var recentered = Recentered(Space, value);
-            Math.Abs(recentered).ShouldBeLessThanOrEqualTo(23.0);
+            Math.Abs(recentered).ShouldBeLessThanOrEqualTo(22.0);
             Map(Space, recentered).ShouldBe(Map(Space, value), 1e-8);
         }));
         Recentered(Space, 12.5).ShouldBe(12.5);
+    }
+
+    // Subtracting a rounded number of periods from such a point would leave only rounding error.
+    [Theory]
+    [InlineData(1e20)]
+    [InlineData(-3e25)]
+    public void Recenter_KeepsTheCandidateOfAPointFarAway(double value)
+    {
+        Map(Space, Recentered(Space, value)).ShouldBe(Map(Space, value), 1e-12);
     }
 
     // Nothing repeats without two bounds. Equal bounds leave one value.

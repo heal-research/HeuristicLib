@@ -164,7 +164,7 @@ The reason is `null` when something else ended the run, such as `MaximumGenerati
 
 ### Know what the state holds
 
-Every evaluated candidate lies within the bounds, and an optimum on a bound needs no special treatment. The population holds the latest samples only, so use an [analyzer](/guide/execution/observability-and-analysis) to keep the best candidate of the whole run. `Distribution` holds everything the algorithm has learned. Pass the last state as `initialState` to continue the search in another run.
+Every evaluated candidate lies within the bounds, and an optimum on a bound needs no special treatment. The population holds the latest samples only, so use an [analyzer](/guide/execution/observability-and-analysis) to keep the best candidate of the whole run. `Distribution` holds everything the algorithm has learned. Pass the last state as `initialState` to continue the search in another run. Give that run another seed, because the same seed would repeat the random draws of the first run.
 
 ## Let the search find its step sizes {#self-adaptation}
 

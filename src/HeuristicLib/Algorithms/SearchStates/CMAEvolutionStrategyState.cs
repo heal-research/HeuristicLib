@@ -5,10 +5,11 @@ namespace HEAL.HeuristicLib.Algorithms;
 
 /// <summary>The candidates one generation of a <see cref="CMAEvolutionStrategy"/> sampled, and what it learned from them.</summary>
 /// <remarks>
-/// The next generation depends only on <see cref="Distribution"/>, <see cref="GenerationsWithEqualBest"/> and the best
-/// objective vector of the population. A run that receives this state as its initial state therefore continues the
-/// search, and an interceptor steers it by replacing <see cref="Distribution"/>. The strategy does not keep the best
-/// candidate it has found, so the population may hold only worse ones.
+/// Besides random numbers, the next generation depends only on <see cref="Distribution"/>,
+/// <see cref="GenerationsWithEqualBest"/> and the best objective vector of the population. A run that receives this
+/// state as its initial state therefore continues the search, and an interceptor steers it by replacing
+/// <see cref="Distribution"/>. The strategy does not keep the best candidate it has found, so the population may hold
+/// only worse ones.
 /// </remarks>
 #pragma warning disable S101
 public record CMAEvolutionStrategyState : PopulationState<RealVector>
@@ -44,7 +45,7 @@ public sealed record CMADistribution
     /// <summary>Gets the step size σ, as a factor of the initial step sizes. It starts at one.</summary>
     public double StepSize { get; init; } = 1;
 
-    /// <summary>Gets the unit each variable is measured in: its initial step size.</summary>
+    /// <summary>Gets the unit each variable is measured in: its initial step size, or zero for a variable with equal bounds.</summary>
     public required RealVector Scales { get; init; }
 
     /// <summary>Gets the symmetric covariance matrix C, which starts as the identity.</summary>
@@ -73,7 +74,7 @@ public sealed record CMADistribution
 /// <summary>Why a <see cref="CMAEvolutionStrategy"/> ended by itself.</summary>
 public enum CMAStopReason
 {
-    /// <summary>The standard deviation of every variable fell below 1e-12 of its initial value.</summary>
+    /// <summary>The standard deviation of every variable that can change fell below 1e-12 of its initial value.</summary>
     Converged,
 
     /// <summary>The samples spread 10,000 times wider than at the start. The initial step sizes were far too small, or the search diverges.</summary>

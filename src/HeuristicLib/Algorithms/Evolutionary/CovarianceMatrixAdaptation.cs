@@ -82,10 +82,12 @@ internal sealed class CovarianceMatrixAdaptation
         };
     }
 
-    /// <summary>Decomposes the covariance matrix, or returns null when it is not positive definite or worse conditioned than 1e14.</summary>
+    /// <summary>Decomposes the covariance matrix, or returns null when the distribution cannot be sampled or the matrix is worse conditioned than 1e14.</summary>
     public static Eigensystem? Decompose(CMADistribution distribution)
     {
-        if (!double.IsFinite(distribution.StepSize) || !distribution.Mean.All(double.IsFinite))
+        if (distribution is not { StepSize: > 0 and < double.PositiveInfinity, Generation: >= 0 })
+            return null;
+        if (!((RealVector[])[distribution.Mean, distribution.Scales, distribution.StepSizePath, distribution.CovariancePath]).All(vector => vector.All(double.IsFinite)))
             return null;
 
         // A matrix that is not finite has eigenvalues of NaN, which fail the comparisons too.
@@ -148,7 +150,7 @@ internal sealed class CovarianceMatrixAdaptation
             return CMAStopReason.IllConditioned;
         if (distribution.StepSize * eigensystem.Lengths.Max() > MaximumSpread)
             return CMAStopReason.Diverged;
-        if (Enumerable.Range(0, dimension).All(i => distribution.StepSize * Math.Max(Math.Sqrt(distribution.Covariance[i, i]), Math.Abs(distribution.CovariancePath[i])) < MinimumSpread))
+        if (Enumerable.Range(0, dimension).All(i => distribution.Scales[i] is 0 || distribution.StepSize * Math.Max(Math.Sqrt(distribution.Covariance[i, i]), Math.Abs(distribution.CovariancePath[i])) < MinimumSpread))
             return CMAStopReason.Converged;
         if (!CanStillMove(eigensystem))
             return CMAStopReason.PrecisionExhausted;
@@ -156,6 +158,7 @@ internal sealed class CovarianceMatrixAdaptation
     }
 
     // Tests 0.2 standard deviations along every variable and 0.1 along one principal axis, another one each generation.
+    // A variable with a scale of zero is fixed, so it says nothing about the precision that is left.
     private bool CanStillMove(Eigensystem eigensystem)
     {
         var distribution = eigensystem.Distribution;
@@ -163,6 +166,9 @@ internal sealed class CovarianceMatrixAdaptation
         var axisMoves = false;
         for (var i = 0; i < dimension; i++)
         {
+            if (distribution.Scales[i] is 0)
+                continue;
+
             var mean = distribution.Mean[i];
             var unit = distribution.StepSize * distribution.Scales[i];
             if ((mean + (0.2 * unit * Math.Sqrt(distribution.Covariance[i, i]))).Equals(mean))

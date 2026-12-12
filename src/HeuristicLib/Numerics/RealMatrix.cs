@@ -60,7 +60,7 @@ public sealed class RealMatrix : IEquatable<RealMatrix>
     {
         ArgumentOutOfRangeException.ThrowIfNegative(size);
 
-        var identity = new double[size * size];
+        var identity = new double[(long)size * size];
         for (var i = 0; i < size; i++)
             identity[(i * size) + i] = 1;
         return FromOwnedArray(size, size, identity);
@@ -110,7 +110,7 @@ public sealed class RealMatrix : IEquatable<RealMatrix>
         if (a.Columns != b.Rows)
             throw new ArgumentException($"A matrix with {a.Columns} columns cannot be multiplied by a matrix with {b.Rows} rows.", nameof(b));
 
-        var result = new double[a.Rows * b.Columns];
+        var result = new double[(long)a.Rows * b.Columns];
         for (var i = 0; i < a.Rows; i++)
         {
             // Adds up whole rows of the second matrix, so that both matrices are read in the order they are stored.

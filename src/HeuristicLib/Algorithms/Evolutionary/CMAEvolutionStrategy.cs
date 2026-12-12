@@ -122,14 +122,14 @@ public record CMAEvolutionStrategy
 
     private double GetInitialStepSize(int variable, BoundedRealVectorSearchSpace searchSpace)
     {
+        var (minimum, maximum) = (searchSpace.GetMinimum(variable), searchSpace.GetMaximum(variable));
+        if (minimum >= maximum)
+            return 0;
         if (InitialStepSizes is not null)
-            return InitialStepSizes.Count == 1 ? InitialStepSizes[0] : InitialStepSizes[variable];
+            return Math.Abs(InitialStepSizes.Count == 1 ? InitialStepSizes[0] : InitialStepSizes[variable]);
 
-        // Halving the bounds first keeps the distance between extreme bounds finite. Equal bounds map every sample to
-        // the same value, so any step size works there.
-        var halfWidth = (searchSpace.GetMaximum(variable) / 2) - (searchSpace.GetMinimum(variable) / 2);
-        var stepSize = 2 * CMAEvolutionStrategyDefaults.InitialStepSizeRatio * halfWidth;
-        return stepSize > 0 ? stepSize : 1;
+        // Halving the bounds first keeps the distance between extreme bounds finite.
+        return 2 * CMAEvolutionStrategyDefaults.InitialStepSizeRatio * ((maximum / 2) - (minimum / 2));
     }
 
     private sealed class Executor(
@@ -160,11 +160,9 @@ public record CMAEvolutionStrategy
         {
             var distribution = previousState?.Distribution
                 ?? CovarianceMatrixAdaptation.CreateInitial(bounds.Invert(creator.Create(1, random.Fork(nameof(Creator)))[0]), scales);
-            if (distribution.Mean.Count != searchSpace.Length)
-                throw new InvalidOperationException($"The distribution to sample has {distribution.Mean.Count} variables, but the search space has {searchSpace.Length}.");
-
+            EnsureSizeMatches(distribution);
             var eigensystem = Decompose(distribution)
-                ?? throw new InvalidOperationException("The distribution cannot be sampled. It has values that are not finite, or a covariance matrix that is not positive definite or too ill-conditioned.");
+                ?? throw new InvalidOperationException("The distribution cannot be sampled. It has values that are not finite, a step size that is not positive, a negative generation, or a covariance matrix that is not positive definite or too ill-conditioned.");
             var samplingRandom = random.Fork("Sampling");
             var samples = new CovarianceMatrixAdaptation.Sample[populationSize];
             for (var i = 0; i < samples.Length; i++)
@@ -187,6 +185,14 @@ public record CMAEvolutionStrategy
                 GenerationsWithEqualBest = generationsWithEqualBest,
                 StopReason = adaptation.FindStopReason(learned, Decompose(learned), generationsWithEqualBest)
             };
+        }
+
+        // The distribution comes from outside when a run starts from a state or an interceptor replaces it.
+        private void EnsureSizeMatches(CMADistribution distribution)
+        {
+            var sizes = (int[])[distribution.Mean.Count, distribution.Scales.Count, distribution.StepSizePath.Count, distribution.CovariancePath.Count, distribution.Covariance.Rows, distribution.Covariance.Columns];
+            if (sizes.Any(size => size != searchSpace.Length))
+                throw new InvalidOperationException($"The search space has {searchSpace.Length} variables, but the mean, scales, paths and covariance matrix of the distribution have the sizes {string.Join(", ", sizes)}.");
         }
 
         private CovarianceMatrixAdaptation.Eigensystem? Decompose(CMADistribution distribution)

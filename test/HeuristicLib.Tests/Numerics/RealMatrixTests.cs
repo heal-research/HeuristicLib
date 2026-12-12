@@ -55,6 +55,14 @@ public sealed class RealMatrixTests
         RealMatrix.Identity(0).ShouldBe(new RealMatrix(new double[0, 0]));
     }
 
+    // The number of elements, 65536 squared, wraps around to zero in 32 bits.
+    [Fact]
+    public void Operations_WithTooManyElements_FailOnTheSize()
+    {
+        Should.Throw<OverflowException>(() => RealMatrix.Identity(65536));
+        Should.Throw<OverflowException>(() => new RealMatrix(new double[65536, 0]) * new RealMatrix(new double[0, 65536]));
+    }
+
     [Fact]
     public void Transpose_ExchangesRowsAndColumns()
     {

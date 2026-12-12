@@ -51,10 +51,20 @@ internal sealed class SmoothBounds(BoundedRealVectorSearchSpace searchSpace)
     private static double Recenter(double value, double minimum, double maximum)
     {
         var (lowerMargin, upperMargin) = GetMargins(minimum, maximum);
-        var period = 2 * (maximum - minimum + lowerMargin + upperMargin);
-        if (!double.IsFinite(period))
+        var length = maximum - minimum + lowerMargin + upperMargin;
+        if (!double.IsFinite(length))
             return value;
-        return period > 0 ? value - (period * Math.Round((value - minimum - (period / 4)) / period)) : minimum;
+        if (length <= 0)
+            return minimum;
+
+        // The distance from the lower turning point. The space and its margins lie between 0 and the length.
+        var start = minimum - lowerMargin;
+        var distance = value - start;
+        if (distance >= -length / 2 && distance <= 1.5 * length)
+            return value;
+
+        var remainder = Math.IEEERemainder(distance, 2 * length);
+        return start + (remainder < -length / 2 ? remainder + (2 * length) : remainder);
     }
 
     private static double Map(double value, double minimum, double maximum)
@@ -88,15 +98,15 @@ internal sealed class SmoothBounds(BoundedRealVectorSearchSpace searchSpace)
         var clamped = Math.Clamp(value, minimum, maximum);
         var (lowerMargin, upperMargin) = GetMargins(minimum, maximum);
         if (clamped < minimum + lowerMargin)
-            return minimum - lowerMargin + (2 * Math.Sqrt(lowerMargin * (clamped - minimum)));
+            return minimum - lowerMargin + (2 * lowerMargin * Math.Sqrt((clamped - minimum) / lowerMargin));
         if (clamped > maximum - upperMargin)
-            return maximum + upperMargin - (2 * Math.Sqrt(upperMargin * (maximum - clamped)));
+            return maximum + upperMargin - (2 * upperMargin * Math.Sqrt((maximum - clamped) / upperMargin));
         return clamped;
     }
 
-    // Converts the distance from a turning point into the distance from its bound.
+    // Converts the distance from a turning point into the distance from its bound. Dividing first keeps the square in range.
     private static double Bend(double distance, double margin) =>
-        distance < 2 * margin ? distance * distance / (4 * margin) : distance - margin;
+        distance < 2 * margin ? distance / margin * (distance / margin) / 4 * margin : distance - margin;
 
     private static (double Lower, double Upper) GetMargins(double minimum, double maximum)
     {

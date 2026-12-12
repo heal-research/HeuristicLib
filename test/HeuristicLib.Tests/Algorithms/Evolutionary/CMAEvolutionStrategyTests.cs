@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators.Interceptors;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.TestFunctions;
@@ -119,10 +120,9 @@ public class CMAEvolutionStrategyTests
 
         var scales = Run(new CMAEvolutionStrategy { Creator = new NormalDistributedCreator(1.0, 0.0), MaximumGenerations = 1 }, Problem(static x => x[0], space)).Distribution.Scales;
 
-        // A variable with equal bounds has no distance, and any step size leaves it where it is.
         scales[0].ShouldBe(0.3, 1e-15);
         scales[1].ShouldBe(30, 1e-13);
-        scales[2].ShouldBe(1);
+        scales[2].ShouldBe(0);
         scales[3].ShouldBe(0.6 * double.MaxValue, 1e294);
     }
 
@@ -133,6 +133,36 @@ public class CMAEvolutionStrategyTests
 
         for (var seed = 0; seed < 5; seed++)
             Best(Run(new CMAEvolutionStrategy(), problem, seed)).Candidate.ShouldBe([0.0, 2.0, 0.0], 1e-5, $"seed {seed}");
+    }
+
+    // At 1e20, no ordinary step changes a number. That must not end the search in the other variable.
+    [Theory]
+    [InlineData(null)]
+    [InlineData(1.0)]
+    public void Run_WithALargeFixedVariable_StillOptimizesTheOther(double? stepSize)
+    {
+        var problem = Problem(static x => (x[0] - 1) * (x[0] - 1), new(2, new RealVector(-5, 1e20), new RealVector(5, 1e20)));
+        var algorithm = new CMAEvolutionStrategy { InitialStepSizes = stepSize is null ? null : new RealVector(stepSize.Value) };
+
+        for (var seed = 0; seed < 5; seed++)
+            Best(Run(algorithm, problem, seed)).Candidate.ShouldBe([1.0, 1e20], 1e-6, $"seed {seed}");
+    }
+
+    [Fact]
+    public void Run_WithOnlyFixedVariables_EndsAfterOneGeneration()
+    {
+        var states = Stream(new CMAEvolutionStrategy(), Problem(static x => x[0], new(2, 3, 3)));
+
+        states.ShouldHaveSingleItem().StopReason.ShouldBe(CMAStopReason.Converged);
+    }
+
+    [Fact]
+    public void InitialStepSizes_ThatAreNegative_ActAsTheirAbsoluteValues()
+    {
+        var problem = Problem(Tilted, new(3, -5, 5));
+        var positive = new CMAEvolutionStrategy { InitialStepSizes = new RealVector(1, 2, 3), MaximumGenerations = 5 };
+
+        Run(positive with { InitialStepSizes = new RealVector(-1, 2, -3) }, problem).Distribution.ShouldBe(Run(positive, problem).Distribution);
     }
 
     // One variable and two candidates are the smallest sizes.
@@ -234,7 +264,41 @@ public class CMAEvolutionStrategyTests
         var state = Run(new CMAEvolutionStrategy { MaximumGenerations = 1 }, new TestFunctionProblem(new SphereFunction(2)));
 
         Should.Throw<InvalidOperationException>(() => new CMAEvolutionStrategy().RunToCompletion(new TestFunctionProblem(new SphereFunction(3)), RandomNumberGenerator.Create(1), state, TestContext.Current.CancellationToken))
-            .Message.ShouldContain("2 variables");
+            .Message.ShouldContain("The search space has 3 variables");
+    }
+
+    public static TheoryData<string> UnusableDistributionNames => [.. UnusableDistributions.Keys];
+
+    // Each change would fail only after the evaluation, or end the search for a wrong reason.
+    private static readonly Dictionary<string, Func<CMADistribution, CMADistribution>> UnusableDistributions = new()
+    {
+        ["Short scales"] = static distribution => distribution with { Scales = 1.0 },
+        ["Short step size path"] = static distribution => distribution with { StepSizePath = 0.0 },
+        ["Short covariance path"] = static distribution => distribution with { CovariancePath = 0.0 },
+        ["Small covariance matrix"] = static distribution => distribution with { Covariance = RealMatrix.Identity(1) },
+        ["Covariance matrix that is not square"] = static distribution => distribution with { Covariance = new(new double[2, 3]) },
+        ["Indefinite covariance matrix"] = static distribution => distribution with { Covariance = new(new double[,] { { 1, 2 }, { 2, 1 } }) },
+        ["Mean that is not finite"] = static distribution => distribution with { Mean = new(0, double.NaN) },
+        ["Scale that is not finite"] = static distribution => distribution with { Scales = new(1, double.PositiveInfinity) },
+        ["Path that is not finite"] = static distribution => distribution with { StepSizePath = new(0, double.NaN) },
+        ["Step size of zero"] = static distribution => distribution with { StepSize = 0 },
+        ["Negative step size"] = static distribution => distribution with { StepSize = -1 },
+        ["Step size that is not finite"] = static distribution => distribution with { StepSize = double.NaN },
+        ["Negative generation"] = static distribution => distribution with { Generation = -2 }
+    };
+
+    [Theory]
+    [MemberData(nameof(UnusableDistributionNames))]
+    public void Run_FromAnUnusableDistribution_FailsBeforeTheEvaluation(string name)
+    {
+        var evaluations = 0;
+        var problem = Problem(x => x[0] + Interlocked.Increment(ref evaluations), new(2, -5, 5));
+        var state = Run(new CMAEvolutionStrategy { MaximumGenerations = 1 }, problem);
+        evaluations = 0;
+
+        Should.Throw<InvalidOperationException>(() => new CMAEvolutionStrategy().RunToCompletion(problem, RandomNumberGenerator.Create(1), state with { Distribution = UnusableDistributions[name](state.Distribution) }, TestContext.Current.CancellationToken))
+            .Message.ShouldContain("distribution");
+        evaluations.ShouldBe(0);
     }
 
     // Moving the mean and shrinking the step size after the first generation puts the second one at the new place.
