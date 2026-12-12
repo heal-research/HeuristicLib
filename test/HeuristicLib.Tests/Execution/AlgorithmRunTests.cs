@@ -242,6 +242,19 @@ public class AlgorithmRunTests
     }
 
     [Fact]
+    public async Task CancelingTheEnumerationsTokenBeforeTheFirstState_KeepsTheInitialStateForTheNextStream()
+    {
+        var run = new SteppingAlgorithm(1).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+        var canceled = new CancellationToken(canceled: true);
+
+        await using (var enumerator = run.Stream(ExperimentTestSupport.CreateState(40)).GetAsyncEnumerator(canceled))
+            await Should.ThrowAsync<OperationCanceledException>(async () => await enumerator.MoveNextAsync());
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+        MetaAlgorithmTestHelpers.StateCandidate(await run.CompleteAsync()).ShouldBe(41);
+    }
+
+    [Fact]
     public async Task CancelingBothTokens_ThrowsTheRunsTokenAndCancelsTheRun()
     {
         using var runCancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -267,15 +280,17 @@ public class AlgorithmRunTests
         using var runCancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         using var enumerationCancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var run = new SequenceAlgorithm().CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: runCancellation.Token);
+        // Read before subscribing: the handler also sees other tests' exceptions, even after this test has ended.
+        var enumerationToken = enumerationCancellation.Token;
 
         AppDomain.CurrentDomain.FirstChanceException += CancelTheRun;
         try
         {
-            await using var enumerator = run.Stream().GetAsyncEnumerator(enumerationCancellation.Token);
+            await using var enumerator = run.Stream().GetAsyncEnumerator(enumerationToken);
             (await enumerator.MoveNextAsync()).ShouldBeTrue();
             await enumerationCancellation.CancelAsync();
             var thrown = await Should.ThrowAsync<OperationCanceledException>(async () => await enumerator.MoveNextAsync());
-            thrown.CancellationToken.ShouldBe(enumerationCancellation.Token);
+            thrown.CancellationToken.ShouldBe(enumerationToken);
         }
         finally
         {
@@ -287,7 +302,7 @@ public class AlgorithmRunTests
 
         void CancelTheRun(object? sender, FirstChanceExceptionEventArgs thrown)
         {
-            if (thrown.Exception is OperationCanceledException canceled && canceled.CancellationToken == enumerationCancellation.Token)
+            if (thrown.Exception is OperationCanceledException canceled && canceled.CancellationToken == enumerationToken)
                 runCancellation.Cancel();
         }
     }

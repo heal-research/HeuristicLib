@@ -159,6 +159,9 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
     private IAsyncEnumerator<TSearchState>? execution;
     private TSearchState? lastState;
 
+    // Kept for the next stream when one ends before its first iteration.
+    private TSearchState? startState;
+
     public IAlgorithm<TCandidate, TSearchState> Algorithm { get; }
 
     public TProblem Problem { get; }
@@ -329,6 +332,7 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
             throw new InvalidOperationException("An initial state can only be supplied when a run starts.");
         }
 
+        startState = initialState ?? startState;
         var results = scope.Results;
         var delivered = false;
         // Decided once, so that a run token canceled while the stream ends cannot make its end and the state differ.
@@ -351,7 +355,7 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
                 TSearchState state;
                 try
                 {
-                    var iterator = execution ??= executor!.RunStreamingAsync(Random, initialState, cancellationToken).GetAsyncEnumerator(cancellationToken);
+                    var iterator = execution ??= executor!.RunStreamingAsync(Random, startState, cancellationToken).GetAsyncEnumerator(cancellationToken);
 
                     bool hasNext;
                     results.EnterCall();
