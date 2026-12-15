@@ -88,6 +88,17 @@ public class HyperVolumeCalculatorTests
     }
 
     [Fact]
+    public void Calculate_RoundsHalfwayVolumeUpToTheNextPowerOfTwo()
+    {
+        // The stored double for 4/3 times 1.5 is exactly halfway between 2 and its predecessor.
+        // The first two widths force exact arithmetic before the third restores the scale.
+        var reference = Vec(Math.ScaleB(4.0 / 3, -600), Math.ScaleB(1, -600), Math.ScaleB(1.5, 600));
+
+        HyperVolumeCalculator.Calculate([Vec(0, 0, 0)], reference, MultiObjective.Minimize(3))
+            .ShouldBe(Math.ScaleB(2, -600));
+    }
+
+    [Fact]
     public void Calculate_3D_FiniteEndpointsCanSpanMoreThanDoubleMaxValue()
     {
         var volume = HyperVolumeCalculator.Calculate([Vec(-double.MaxValue, 0, 0)],
