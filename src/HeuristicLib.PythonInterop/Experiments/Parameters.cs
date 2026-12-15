@@ -88,6 +88,11 @@ public class TestFunctionExperimentParameters : ExperimentParameters<RealVector,
 
     public TestFunctionExperimentParameters() { }
 
-    public TestFunctionExperimentParameters(TestFunctionExperimentParameters parameters) : base(parameters) { }
+    public TestFunctionExperimentParameters(TestFunctionExperimentParameters parameters) : base(parameters)
+    {
+        Dimension = parameters.Dimension;
+        Instance = parameters.Instance;
+        Problem = parameters.Problem;
+    }
 }
 #endregion

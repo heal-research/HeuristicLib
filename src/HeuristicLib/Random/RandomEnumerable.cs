@@ -9,7 +9,7 @@ public static class RandomEnumerable
         // the same sequence of numbers without caching the values.
         public IEnumerable<int> SampleRandomNumbers(int start, int end, int count)
         {
-            var remaining = end - start;
+            var remaining = (long)end - start;
             for (var i = start; i < end && count > 0; i++)
             {
                 var probability = generator.NextDouble();
@@ -38,7 +38,11 @@ public static class RandomEnumerable
         /// <exception cref="ArgumentException">If the sequence is empty.</exception>
         /// <param name="random">The random number generator to use, its NextDouble() method must produce values in the range [0;1)</param>
         /// <returns>An element that has been chosen randomly from the sequence.</returns>
-        public T SampleRandom(IRandomNumberGenerator random) => source.SampleRandom(random, 1).First();
+        public T SampleRandom(IRandomNumberGenerator random)
+        {
+            using var sample = source.SampleRandom(random, 1).GetEnumerator();
+            return sample.MoveNext() ? sample.Current : throw new ArgumentException("Cannot sample an empty sequence.", nameof(source));
+        }
 
         /// <summary>
         ///   Chooses <paramref name="count" /> elements from a sequence with repetition with equal chances for each element.
@@ -55,7 +59,7 @@ public static class RandomEnumerable
         {
             if (source is IList<T> listSource)
             {
-                while (count > 0)
+                while (count > 0 && listSource.Count > 0)
                 {
                     yield return listSource[random.NextInt(listSource.Count)];
                     count--;
@@ -66,9 +70,10 @@ public static class RandomEnumerable
                 while (count > 0)
                 {
                     using var enumerator = source.GetEnumerator();
-                    enumerator.MoveNext();
+                    if (!enumerator.MoveNext())
+                        yield break;
                     var selectedItem = enumerator.Current;
-                    var counter = 1;
+                    var counter = 1L;
                     while (enumerator.MoveNext())
                     {
                         counter++;
@@ -99,6 +104,8 @@ public static class RandomEnumerable
         /// <returns>A sequence of elements that have been chosen randomly.</returns>
         public IEnumerable<T> SampleRandomWithoutRepetition(IRandomNumberGenerator random, int count, int sourceCount = -1)
         {
+            if (count <= 0)
+                yield break;
             if (sourceCount == -1)
             {
                 var s = source.ToArray();

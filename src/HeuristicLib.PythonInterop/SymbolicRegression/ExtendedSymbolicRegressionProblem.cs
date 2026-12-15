@@ -33,7 +33,7 @@ public sealed record EquationScoringEvaluator(
             var normalObjectives = problem.Evaluate(candidates, random, cancellationToken);
             var callbackObjectives = callback(candidates.ToArray(), normalObjectives.ToArray());
 
-            return callbackObjectives.Select(objectives => (ObjectiveVector)objectives).ToArray();
+            return PopulationCallbackScores.Convert(callbackObjectives, candidates.Count, problem.Objective.Directions.Length);
         }
     }
 }

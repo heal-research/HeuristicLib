@@ -5,6 +5,37 @@ namespace HEAL.HeuristicLib.Tests.Scenarios.GenealogyAnalysis;
 public sealed class BestSoFarInteropScenarios
 {
     [Fact]
+    public void SingleAndRepeatedRuns_EvaluateTheRequestedBenchmarkInstance()
+    {
+        var settings = new TestFunctionExperimentParameters
+        {
+            Problem = 2,
+            Instance = 3,
+            Dimension = 2,
+            Iterations = 1,
+            PopulationSize = 4,
+            TrackPopulations = true,
+            Seed = 42
+        };
+        var requested = ProblemGeneration.CreateTestFunctionProblem(2, 2, 3);
+
+        var single = PythonGenealogyAnalysis.RunTestFunctionConfigurable("", settings);
+        var repeated = PythonGenealogyAnalysis.RunTestFunctionConfigurable("", settings, repetitions: 2);
+
+        repeated.Length.ShouldBe(2);
+        foreach (var run in repeated.Prepend(single))
+        {
+            var population = run.AllPopulations.ShouldHaveSingleItem();
+            population.Count.ShouldBe(4);
+            foreach (var candidate in population)
+            {
+                candidate.Candidate.Count.ShouldBe(2);
+                candidate.ObjectiveVector.ShouldBe(requested.TestFunction.Evaluate(candidate.Candidate));
+            }
+        }
+    }
+
+    [Fact]
     public void TestFunctionResultIncludesTheBestSoFarCurve()
     {
         var result = PythonGenealogyAnalysis.RunTestFunctionConfigurable("", new TestFunctionExperimentParameters

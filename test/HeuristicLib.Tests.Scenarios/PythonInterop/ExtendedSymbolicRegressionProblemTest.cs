@@ -7,6 +7,26 @@ namespace HEAL.HeuristicLib.Tests.Scenarios.PythonInterop;
 
 public class ExtendedSymbolicRegressionProblemTest
 {
+    [Theory]
+    [InlineData(true, "299 rows for 300 candidates")]
+    [InlineData(false, "row 1 has 4 objectives, expected 5")]
+    public void PopulationCallback_ReportsMisalignedScoresBeforeSelection(bool omitRow, string expected)
+    {
+        var file = Path.Combine("TestData", "192_vineyard.tsv");
+
+        var error = Should.Throw<InvalidOperationException>(() => ExtendedSymbolicRegressionProblem.RunDefault(
+            file, 40, null, (_, scores) =>
+            {
+                var rows = scores.Select(score => score.ToArray()).ToArray();
+                if (omitRow)
+                    return rows[..^1];
+                rows[1] = rows[1][..^1];
+                return rows;
+            }, parameterOptimizationIterations: 0));
+
+        error.Message.ShouldContain(expected);
+    }
+
     [Fact]
     public void RunMagicProblem()
     {

@@ -10,6 +10,32 @@ public class TravelingSalesmanProblemTests
     private static readonly double[,] D = { { 0, 1, 2, 3 }, { 1, 0, 4, 5 }, { 2, 4, 0, 6 }, { 3, 5, 6, 0 } };
 
     [Fact]
+    public void ActiveCitySnapshots_CannotChangeOutsideAnEpochUpdate()
+    {
+        var data = new TravelingSalesmanDistanceMatrixProblemData(D);
+        bool[] initial = [true, false, true, false];
+        using var problem = new ActivatedTravelingSalesmanProblem(data, RandomNumberGenerator.Create(0), initial, 1);
+        var before = problem.CurrentState;
+        initial[0] = false;
+
+        CheckSnapshot(before);
+        problem.ActiveCities.ShouldBe([0, 2]);
+        problem.UpdateOnce();
+
+        CheckSnapshot(problem.CurrentState);
+        problem.ActiveCities.ShouldBe([1, 3]);
+        before.ShouldBe([true, false, true, false]);
+        using var generated = new ActivatedTravelingSalesmanProblem(data, RandomNumberGenerator.Create(0), 1.0);
+        CheckSnapshot(generated.CurrentState);
+
+        static void CheckSnapshot(IReadOnlyList<bool> snapshot)
+        {
+            if (snapshot is IList<bool> list)
+                Should.Throw<NotSupportedException>(() => list[0] = !list[0]);
+        }
+    }
+
+    [Fact]
     public void Update_SwitchProbZero_StateUnchanged()
     {
         var data = new TravelingSalesmanDistanceMatrixProblemData(D);

@@ -78,8 +78,33 @@ file sealed record DummyGenotypeValueCacheKeySelector : ICacheKeySelector<DummyG
     public int SelectKey(DummyGenotype candidate) => candidate.Value;
 }
 
+file sealed record MisalignedEvaluator(int ReturnedCount) : StatelessEvaluator<DummyGenotype>
+{
+    public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<DummyGenotype> candidates, IRandomNumberGenerator random) =>
+        candidates.Count == 1 ? [new ObjectiveVector(candidates[0].Value)] : Enumerable.Repeat(new ObjectiveVector(99.0), ReturnedCount).ToArray();
+}
+
 public class DynamicEvaluationCacheTests
 {
+    // Two distinct misses require exactly two scores. Reject both a short and a long batch.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void MisalignedEvaluations_PublishNoEntries(int returnedCount)
+    {
+        using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10);
+        var cached = new MisalignedEvaluator(returnedCount).CachedPerEpoch();
+        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(cached, problem);
+        var first = new DummyGenotype(1);
+        var second = new DummyGenotype(2);
+
+        Should.Throw<InvalidOperationException>(() => executor.Evaluate([first, second, first], TestRandoms.NoRandom))
+            .Message.ShouldContain("2 distinct cache misses");
+
+        executor.Evaluate([first], TestRandoms.NoRandom).Single()[0].ShouldBe(1);
+        executor.Evaluate([second], TestRandoms.NoRandom).Single()[0].ShouldBe(2);
+    }
+
     [Fact]
     public void Cache_RejectsAProblemWithoutTheDynamicInterfaceDuringResolution()
     {
@@ -231,6 +256,35 @@ public class DynamicEvaluationCacheTests
         problem.CurrentEpoch.ShouldBe(1);
         second.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom)[0][0].ShouldBe(1.0);
         evaluator.Invocations.ShouldBe(3);
+    }
+
+    [Fact]
+    public void CanceledEmptyBatchAppliesThePendingUpdateWithoutEvaluatingCandidates()
+    {
+        using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000);
+        problem.RequestUpdate();
+
+        var results = problem.Evaluate([], TestRandoms.NoRandom, new CancellationToken(canceled: true));
+
+        results.ShouldBeEmpty();
+        problem.CurrentEpoch.ShouldBe(1);
+        problem.Evaluations.ShouldBe(0L);
+    }
+
+    [Fact]
+    public void CanceledBatchLeavesTheUpdateForTheNextEvaluation()
+    {
+        using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000) { ScoreEpoch = true };
+        problem.RequestUpdate();
+        var token = new CancellationToken(canceled: true);
+
+        Should.Throw<OperationCanceledException>(() => problem.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom, token))
+            .CancellationToken.ShouldBe(token);
+        problem.CurrentEpoch.ShouldBe(0);
+        problem.Evaluations.ShouldBe(0L);
+
+        problem.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom)[0][0].ShouldBe(1.0);
+        problem.Evaluations.ShouldBe(1L);
     }
 
     [Fact]

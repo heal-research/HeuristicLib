@@ -1,10 +1,29 @@
 using HEAL.HeuristicLib.Problems.Dynamic;
+using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
+using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Problems.Dynamic;
 
 public class DynamicProblemTests
 {
+    [Fact]
+    public void OneDimensionalUpdate_HasNoPlaneToRotate()
+    {
+        // Every pair gives a nonzero normal draw. A finite source also bounds a failed search for a plane.
+        var random = new SequenceRandomNumberGenerator(0.75, 0.5, 0.75, 0.5, 0.75, 0.5, 0.75, 0.5);
+        using var problem = new DynamicTestFunctionProblem(random, new TestFunctionProblem(new SphereFunction(1)))
+        {
+            DeviationSigma = new(0, 1, 0, 0)
+        };
+
+        problem.UpdateOnce();
+
+        problem.CurrentEpoch.ShouldBe(1);
+        problem.CurrentState.Rotation[0, 0].ShouldBe(1.0);
+        problem.Evaluate([[2.0]], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0].ShouldBe(4);
+    }
+
     [Fact]
     public void CancelingTheToken_EndsARunningEvaluationAndLeavesTheProblemUsable()
     {

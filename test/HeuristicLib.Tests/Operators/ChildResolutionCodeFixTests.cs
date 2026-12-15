@@ -29,18 +29,37 @@ public class ChildResolutionCodeFixTests
 
         """;
 
-    [Fact]
-    public async Task FixedCode_Compiles_ForAConsumerDefinedRole()
+    [Theory]
+    [InlineData("scope")]
+    [InlineData("scope!")]
+    public async Task FixedCode_Compiles_ForAConsumerDefinedRole(string receiver)
     {
-        var fixedSource = await ApplyFixAsync(Preamble + """
+        var fixedSource = await ApplyFixAsync(Preamble + $$"""
             file sealed record CustomConfiguration : IConfigurationNode<ICustomExecutor>
             {
                 public required IConfigurationNode<ICustomExecutor> Child { get; init; }
-                public ICustomExecutor CreateExecutionNode(ResolutionScope scope) => Child.CreateExecutionNode(scope);
+                public ICustomExecutor CreateExecutionNode(ResolutionScope scope) => Child.CreateExecutionNode({{receiver}});
             }
             """);
 
-        fixedSource.ShouldContain("=> scope.Resolve(Child);");
+        fixedSource.ShouldContain($"=> {receiver}.Resolve(Child);");
+        await AssertCompilesWithoutDiagnosticAsync(fixedSource);
+    }
+
+    [Theory]
+    [InlineData("scope ?? ResolutionScope.Create()")]
+    [InlineData("useParent ? scope : scope.CreateChildScope()")]
+    [InlineData("(ResolutionScope)other")]
+    public async Task FixedCode_BindsResolveToTheEntireScopeExpression(string expression)
+    {
+        var fixedSource = await ApplyFixAsync(Preamble + $$"""
+            file sealed record CustomConfiguration(bool useParent, object other) : IConfigurationNode<ICustomExecutor>
+            {
+                public required IConfigurationNode<ICustomExecutor> Child { get; init; }
+                public ICustomExecutor CreateExecutionNode(ResolutionScope scope) => Child.CreateExecutionNode({{expression}});
+            }
+            """);
+
         await AssertCompilesWithoutDiagnosticAsync(fixedSource);
     }
 

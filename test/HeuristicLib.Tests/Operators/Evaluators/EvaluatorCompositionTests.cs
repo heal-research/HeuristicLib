@@ -7,6 +7,22 @@ namespace HEAL.HeuristicLib.Tests.Operators.Evaluators;
 
 public class EvaluatorCompositionTests
 {
+    // Two distinct misses require exactly two scores. Reject both a short and a long batch.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void CachingEvaluator_MisalignedEvaluationsPublishNoEntries(int returnedCount)
+    {
+        var cached = new MisalignedEvaluator(returnedCount).Cached();
+        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(cached, CreateProblem());
+        var random = RandomNumberGenerator.Create(0);
+
+        Should.Throw<InvalidOperationException>(() => executor.Evaluate([1, 2, 1], random));
+
+        executor.Evaluate([1], random).Single()[0].ShouldBe(1);
+        executor.Evaluate([2], random).Single()[0].ShouldBe(2);
+    }
+
     [Fact]
     public void CachingEvaluator_UsesIndependentCachePerExecution()
     {
@@ -92,6 +108,12 @@ public class EvaluatorCompositionTests
 
     private static FuncProblem<int, DummySearchSpace<int>> CreateProblem() =>
         FuncProblem.Create(static (int candidate) => candidate, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
+
+    private sealed record MisalignedEvaluator(int ReturnedCount) : StatelessEvaluator<int>
+    {
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random) =>
+            candidates.Count == 1 ? [new ObjectiveVector(candidates[0])] : Enumerable.Repeat(new ObjectiveVector(99.0), ReturnedCount).ToArray();
+    }
 
     private sealed record ProblemEvaluator : SingleCandidateEvaluator<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>
     {

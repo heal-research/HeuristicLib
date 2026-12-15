@@ -57,6 +57,32 @@ public sealed class InteractiveSymbolicRegressionTests
         callbackCount.ShouldBe(1);
     }
 
+    [Theory]
+    [InlineData("null", "returned null")]
+    [InlineData("null row", "row 0 is null")]
+    [InlineData("missing row", "0 rows for 1 candidates")]
+    [InlineData("extra row", "2 rows for 1 candidates")]
+    [InlineData("missing objective", "row 0 has 0 objectives, expected 1")]
+    [InlineData("extra objective", "row 0 has 2 objectives, expected 1")]
+    public void Run_RejectsMalformedPopulationScores(string shape, string expected)
+    {
+        var error = Should.Throw<InvalidOperationException>(() => InteractiveSymbolicRegression.Run(
+            [-1.0, 0.0, 1.0, 2.0], [-1.0, 0.0, 1.0, 2.0],
+            (_, _) => shape switch
+            {
+                "null" => null!,
+                "null row" => [null!],
+                "missing row" => [],
+                "extra row" => [[1], [2]],
+                "missing objective" => [[]],
+                "extra objective" => [[1, 2]],
+                _ => throw new InvalidOperationException($"Unknown test shape: {shape}")
+            },
+            CreateAlgorithm(), Symbols, TreeLength, TreeDepth, false, Seed, TestContext.Current.CancellationToken));
+
+        error.Message.ShouldContain(expected);
+    }
+
     [Fact]
     public void Run_ReturnsModernExpressionPopulation()
     {

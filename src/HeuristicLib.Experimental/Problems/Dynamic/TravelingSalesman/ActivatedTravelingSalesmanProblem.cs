@@ -16,7 +16,7 @@ public class ActivatedTravelingSalesmanProblem : DynamicProblem<ActivatedTraveli
         new PermutationSearchSpace(tspData.NumberOfCities), environmentRandom, epochSchedule ?? new EvaluationCountSchedule(int.MaxValue), updatePolicy)
     {
         SwitchProbability = switchProbability;
-        CurrentState = Generate(tspData, activationProb, environmentRandom);
+        CurrentState = ValueArray.FromOwnedArray(Generate(tspData, activationProb, environmentRandom));
         ProblemData = tspData;
     }
 
@@ -30,7 +30,7 @@ public class ActivatedTravelingSalesmanProblem : DynamicProblem<ActivatedTraveli
     {
         SwitchProbability = switchProbability;
         ArgumentOutOfRangeException.ThrowIfNotEqual(tspData.NumberOfCities, startState.Length);
-        CurrentState = startState.ToArray();
+        CurrentState = startState.ToValueArray();
         ProblemData = tspData;
     }
 
@@ -108,7 +108,7 @@ public class ActivatedTravelingSalesmanProblem : DynamicProblem<ActivatedTraveli
             next[b] = true;
         }
 
-        CurrentState = next;
+        CurrentState = ValueArray.FromOwnedArray(next);
     }
 
     // Fisher–Yates shuffle

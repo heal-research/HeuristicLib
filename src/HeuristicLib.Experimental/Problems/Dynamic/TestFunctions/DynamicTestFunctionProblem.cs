@@ -116,6 +116,9 @@ public class DynamicTestFunctionProblem : DynamicProblem<DynamicTestFunctionProb
     private static double[,] RandomRotationMatrix(double[,] rot, IRandomNumberGenerator rng, double theta)
     {
         var n = rot.GetLength(0);
+        // A proper rotation needs a plane. In one dimension the identity is the only rotation.
+        if (n < 2)
+            return (double[,])rot.Clone();
 
         double[] u, v;
         double norm;
