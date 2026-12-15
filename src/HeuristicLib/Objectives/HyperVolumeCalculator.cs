@@ -1,5 +1,3 @@
-using System.Numerics;
-
 namespace HEAL.HeuristicLib.Objectives;
 
 public static class HyperVolumeCalculator
@@ -24,32 +22,40 @@ public static class HyperVolumeCalculator
     ///   +--------------------1
     /// (0|0)                (1|0)
     ///
-    ///  Please note that in this example both dimensions are minimized. The reference Point need to be dominated by EVERY point in the evaluated front
+    ///  Please note that in this example both dimensions are minimized. Only points dominating the reference point contribute.
     ///
     /// </summary>
     ///
     public static double Calculate(IEnumerable<ObjectiveVector> front, ObjectiveVector referencePoint, ObjectiveDirections maximization)
     {
-        var dominatingVectors = front.Where(point => point.Dominates(referencePoint, maximization)).ToList();
-        if (dominatingVectors.Count == 0)
+        var points = front.Where(point => point.Dominates(referencePoint, maximization)).ToList();
+        if (points.Count == 0)
             return 0;
         if (maximization.Directions.Length == 2)
-            return Calculate2D(dominatingVectors, referencePoint, maximization.Directions[0]);
+            return Calculate2D(points, referencePoint, maximization.Directions[0]);
 
         if (!maximization.Directions.All(direction => direction == ObjectiveDirection.Minimize))
             throw new NotSupportedException("Hypervolume calculation for more than two dimensions is supported only with minimization problems.");
+        if (referencePoint.Count < 3)
+            throw new ArgumentException("ReferencePoint unfit for complex Hypervolume calculation");
 
-        return CalculateMultiDimensional(dominatingVectors, referencePoint);
+        return CalculateSlices(points, referencePoint, referencePoint.Count);
     }
 
-    private static double Calculate2D(List<ObjectiveVector> front, ObjectiveVector referencePoint, ObjectiveDirection direction)
+    private static double Calculate2D(List<ObjectiveVector> points, ObjectiveVector reference, ObjectiveDirection direction)
     {
-        front.Sort(new DimensionComparer(0, direction));
+        points.Sort(new DimensionComparer(0, direction));
         double area = 0;
-        for (var i = 0; i < front.Count; i++)
+        double height = 0;
+        for (var i = 0; i < points.Count; i++)
         {
-            var next = i + 1 < front.Count ? front[i + 1] : referencePoint;
-            area += Math.Abs(front[i][0] - next[0]) * Math.Abs(front[i][1] - referencePoint[1]);
+            // All rectangles seen so far reach the reference. The tallest determines the covered height.
+            var point = points[i];
+            if (!point[1].Equals(reference[1]))
+                height = Math.Max(height, Math.Abs(point[1] - reference[1]));
+            var next = i + 1 < points.Count ? points[i + 1] : reference;
+            if (height > 0 && !point[0].Equals(next[0]))
+                area += Math.Abs(point[0] - next[0]) * height;
         }
 
         return area;
@@ -60,133 +66,67 @@ public static class HyperVolumeCalculator
         public int Compare(ObjectiveVector? x, ObjectiveVector? y) => ObjectiveValue.Compare(x![dimension], y![dimension], direction);
     }
 
-    private static double CalculateMultiDimensional(IEnumerable<ObjectiveVector> front, ObjectiveVector referencePoint)
+    private static double CalculateSlices(List<ObjectiveVector> points, ObjectiveVector reference, int dimensions)
     {
-        if (referencePoint.Count < 3)
-            throw new ArgumentException("ReferencePoint unfit for complex Hypervolume calculation");
-
-        var objectives = referencePoint.Count;
-        var last = objectives - 1;
-        var points = front.OrderBy(point => point, new DimensionComparer(last, ObjectiveDirection.Minimize)).ToList();
-        var lower = Enumerable.Repeat(double.PositiveInfinity, objectives).ToArray();
-        foreach (var point in points)
+        if (points.Count == 1)
         {
-            for (var i = 0; i < objectives; i++)
+            double measure = 1;
+            for (var i = 0; i < dimensions; i++)
             {
-                if (point[i] < lower[i])
-                    lower[i] = point[i];
+                if (points[0][i].Equals(reference[i]))
+                    return 0;
+                measure *= reference[i] - points[0][i];
             }
+            return measure;
         }
 
-        var upper = referencePoint.ToArray();
-        var cover = referencePoint[last];
-        if (double.IsNaN(cover))
-            return 0;
+        if (dimensions == 2)
+            return Calculate2D(points, reference, ObjectiveDirection.Minimize);
 
-        // The first point covering the whole base accounts for all volume above its level.
+        // Between consecutive levels the same boxes cover the slice. Project them onto the remaining axes.
+        var axis = dimensions - 1;
+        points.Sort(new DimensionComparer(axis, ObjectiveDirection.Minimize));
+        var active = new List<ObjectiveVector>();
         double volume = 0;
-        var limit = 0;
-        while (limit < points.Count && !Covers(points[limit], lower, objectives))
-            limit++;
-
-        if (limit < points.Count)
+        for (var i = 0; i < points.Count; i++)
         {
-            cover = points[limit][last];
-            volume += GetMeasure(lower, upper, objectives) * (referencePoint[last] - cover);
-        }
+            var point = points[i];
+            if (point[axis] >= reference[axis])
+                break;
 
-        // Points on the cover level add no volume. Only the remaining levels need a sweep.
-#pragma warning disable S1244
-        for (var i = limit - 1; i >= 0; i--)
-            if (points[i][last] == cover)
-                limit--;
-#pragma warning restore S1244
-
-        var trellis = upper.ToArray();
-        for (var i = 0; i < limit;)
-        {
-            var current = points[i][last];
-            do
+            AddProjection(active, point, axis);
+            var next = i + 1 < points.Count ? points[i + 1][axis] : reference[axis];
+            if (next > point[axis])
             {
-                var point = points[i++];
-                var dimension = GetPileDimension(point, lower, objectives);
-                if (point[dimension] < trellis[dimension])
-                    trellis[dimension] = point[dimension];
-#pragma warning disable S1244
-            } while (i < limit && points[i][last] == current);
-#pragma warning restore S1244
-
-            var next = i < limit ? points[i][last] : cover;
-            volume += ComputeTrellis(lower, upper, trellis, objectives) * (next - current);
+                var area = CalculateSlices(active, reference, axis);
+                if (area > 0)
+                    volume += area * (next - point[axis]);
+            }
         }
 
         return volume;
     }
 
-    private static double ComputeTrellis(double[] regionLow, double[] regionUp, double[] trellis, int objectives)
+    private static void AddProjection(List<ObjectiveVector> active, ObjectiveVector point, int dimensions)
     {
-        // Inclusion-exclusion over nonempty subsets of the base dimensions.
-        uint subsetCount = 0;
-        for (var i = 0; i < objectives - 1; i++)
-            subsetCount += 1u << i;
-
-        double result = 0;
-        for (uint subset = 1; subset <= subsetCount; subset++)
+        // A projected box contained in another can never contribute to a later slice.
+        for (var i = active.Count - 1; i >= 0; i--)
         {
-            double volume = 1;
-            var bits = subset;
-            for (var j = 0; j < objectives - 1; j++)
+            var existing = active[i];
+            var contains = true;
+            var contained = true;
+            for (var j = 0; j < dimensions; j++)
             {
-                var lower = (bits & 1) != 0 ? trellis[j] : regionLow[j];
-                volume *= regionUp[j] - lower;
-                bits >>= 1;
+                contains &= point[j] <= existing[j];
+                contained &= point[j] >= existing[j];
             }
 
-            if (BitOperations.PopCount(subset) % 2 == 0)
-                result -= volume;
-            else
-                result += volume;
+            if (contained)
+                return;
+            if (contains)
+                active.RemoveAt(i);
         }
 
-        return result;
-    }
-
-    private static int GetPileDimension(ObjectiveVector point, double[] lower, int objectives)
-    {
-        var pile = objectives;
-        for (var i = 0; i < objectives - 1; i++)
-        {
-            if (point[i] <= lower[i])
-                continue;
-
-            // Known defect: treating a point above multiple lower bounds as a pile in dimension 1 can overcount the volume.
-            if (pile != objectives)
-                return 1;
-            pile = i;
-        }
-
-        return pile;
-    }
-
-    private static double GetMeasure(double[] regionLow, double[] regionUp, int objectives)
-    {
-        double volume = 1;
-        for (var i = 0; i < objectives - 1; i++)
-        {
-            volume *= (regionUp[i] - regionLow[i]);
-        }
-
-        return volume;
-    }
-
-    private static bool Covers(ObjectiveVector v, double[] regionLow, int objectives)
-    {
-        for (var i = 0; i < objectives - 1; i++)
-        {
-            if (v[i] > regionLow[i])
-                return false;
-        }
-
-        return true;
+        active.Add(point);
     }
 }

@@ -6,6 +6,77 @@ public class HyperVolumeCalculatorTests
 
     private static ObjectiveDirections Obj(params ObjectiveDirection[] directions) => new(directions, new LexicographicComparer(directions));
 
+    [Theory]
+    [InlineData(ObjectiveDirection.Minimize, ObjectiveDirection.Minimize)]
+    [InlineData(ObjectiveDirection.Minimize, ObjectiveDirection.Maximize)]
+    [InlineData(ObjectiveDirection.Maximize, ObjectiveDirection.Minimize)]
+    [InlineData(ObjectiveDirection.Maximize, ObjectiveDirection.Maximize)]
+    public void Calculate_2D_ContainedRectanglesCannotReduceArea(ObjectiveDirection x, ObjectiveDirection y)
+    {
+        var reference = Vec(x == ObjectiveDirection.Minimize ? 2 : -2, y == ObjectiveDirection.Minimize ? 2 : -2);
+        var front = new[] { Vec(0, 0), Vec(0, reference[1] / 2), Vec(reference[0] / 2, reference[1] / 2) };
+
+        HyperVolumeCalculator.Calculate(front, reference, Obj(x, y)).ShouldBe(4);
+        HyperVolumeCalculator.Calculate(front.Reverse(), reference, Obj(x, y)).ShouldBe(4);
+    }
+
+    [Fact]
+    public void Calculate_2D_DuplicateWithInfiniteHeightAddsNoArea()
+    {
+        var point = Vec(0, 0);
+        var objective = Obj(ObjectiveDirection.Minimize, ObjectiveDirection.Minimize);
+
+        HyperVolumeCalculator.Calculate([point, point], Vec(1, double.PositiveInfinity), objective)
+            .ShouldBe(double.PositiveInfinity);
+    }
+
+    [Fact]
+    public void Calculate_3D_CountsOnlyTheCoveredPartOfEachSlice()
+    {
+        var objective = Obj(ObjectiveDirection.Minimize, ObjectiveDirection.Minimize, ObjectiveDirection.Minimize);
+
+        // Unit-height slices with areas 1 and 4.
+        HyperVolumeCalculator.Calculate([Vec(1, 1, 0), Vec(0, 0, 1)], Vec(2, 2, 2), objective).ShouldBe(5);
+        // Areas 4, 6 and 6. Neither of the two new rectangles covers the whole base.
+        HyperVolumeCalculator.Calculate([Vec(0, 2, 1), Vec(2, 0, 1), Vec(1, 1, 0)], Vec(3, 3, 3), objective).ShouldBe(16);
+    }
+
+    [Fact]
+    public void Calculate_2D_ZeroHeightAtInfinityDoesNotMaskAnotherRectangle()
+    {
+        var objective = Obj(ObjectiveDirection.Minimize, ObjectiveDirection.Minimize);
+        var reference = Vec(2, double.PositiveInfinity);
+
+        HyperVolumeCalculator.Calculate([Vec(0, double.PositiveInfinity), Vec(1, 0)], reference, objective)
+            .ShouldBe(double.PositiveInfinity);
+    }
+
+    [Fact]
+    public void Calculate_4D_OverlappingBoxesCountTheirIntersectionOnce()
+    {
+        // Each box has volume 4. Their intersection is a unit hypercube.
+        var front = new[] { Vec(1, 1, 0, 0), Vec(0, 0, 1, 1) };
+        HyperVolumeCalculator.Calculate(front, Vec(2, 2, 2, 2), MultiObjective.Minimize(4)).ShouldBe(7);
+    }
+
+    // The old subset counter overflowed at 33 objectives. Only two coordinates vary.
+    [Theory]
+    [InlineData(3)]
+    [InlineData(32)]
+    [InlineData(33)]
+    [InlineData(34)]
+    public void Calculate_UnitThicknessAxesPreserveUnionVolume(int dimensions)
+    {
+        var reference = Enumerable.Repeat(1.0, dimensions).ToArray();
+        var first = new double[dimensions];
+        var second = new double[dimensions];
+        first[0] = 0.5;
+        second[^1] = 0.5;
+        var objective = MultiObjective.Minimize(dimensions);
+
+        HyperVolumeCalculator.Calculate([Vec(first), Vec(second)], Vec(reference), objective).ShouldBe(0.75);
+    }
+
     [Fact]
     public void Calculate_EmptyFront_ReturnsZero()
     {
