@@ -22,6 +22,8 @@ public sealed class HyperVolumeSoFar<TCandidate>(ObjectiveVector referencePoint)
     /// <summary>Adds the evaluated candidates to the front and returns the front's hypervolume.</summary>
     public double Update(IReadOnlyList<EvaluatedCandidate<TCandidate>> values, ObjectiveDirections objective)
     {
+        if (front is null && ReferencePoint.Any(double.IsNaN))
+            throw new ArgumentException("Reference coordinates must not be NaN.", nameof(referencePoint));
         front ??= new ParetoFront<TCandidate>(ReferencePoint, objective);
         if (!ReferenceEquals(front.Objective, objective) && !front.Objective.Directions.SequenceEqual(objective.Directions))
             throw new InvalidOperationException(

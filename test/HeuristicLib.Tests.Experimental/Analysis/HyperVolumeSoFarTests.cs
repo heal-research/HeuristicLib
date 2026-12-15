@@ -2,6 +2,15 @@ namespace HEAL.HeuristicLib.Tests.Analysis;
 
 public class HyperVolumeSoFarTests
 {
+    [Fact]
+    public void Update_RejectsNaNReferenceEvenAfterAnEarlierFailure()
+    {
+        var trace = new HyperVolumeSoFar<int>(new ObjectiveVector(1, double.NaN));
+        var objective = MultiObjective.Minimize(2);
+        Should.Throw<ArgumentException>(() => trace.Update([new EvaluatedCandidate<int>(1, new ObjectiveVector(0, 0))], objective));
+        Should.Throw<ArgumentException>(() => trace.Update([new EvaluatedCandidate<int>(2, new ObjectiveVector(0.5, 0.5))], objective));
+    }
+
     /// <summary>
     /// The front a hypervolume-so-far object accumulates is its own, so two of them never see each other's points.
     /// </summary>
