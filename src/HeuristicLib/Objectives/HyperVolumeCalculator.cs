@@ -212,8 +212,12 @@ public static class HyperVolumeCalculator
         if (axis == 2)
             return Sweep3D(boxes);
 
-        // WFG (While, Bradstreet and Barone). Earlier boxes reach at least as far
-        // on this axis, so all intersections with this box have its full height.
+        // WFG algorithm based on While, Bradstreet and Barone (2012),
+        // "A Fast Way of Calculating Exact Hypervolumes."
+        // https://doi.org/10.1109/TEVC.2010.2077298
+        //
+        // Earlier boxes reach at least as far on this axis, so all intersections
+        // with this box have its full height.
         // Subtract their projected union to count only the new volume.
         var volume = T.Zero;
         var active = new List<T[]>();
@@ -247,6 +251,10 @@ public static class HyperVolumeCalculator
 
     private static T Sweep3D<T>(List<T[]> boxes) where T : INumber<T>
     {
+        // Inspired by Fonseca, Paquete and López-Ibáñez (2006),
+        // "An Improved Dimension-Sweep Algorithm for the Hypervolume Indicator."
+        // https://lopez-ibanez.eu/doc/FonPaqLop06-hypervolume.pdf
+        //
         // The skyline has increasing widths and decreasing heights. Each new
         // rectangle contributes its uncovered area through the full depth of its box.
         var byWidth = Comparer<T[]>.Create((a, b) => a[0].CompareTo(b[0]));
