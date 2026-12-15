@@ -259,6 +259,19 @@ public class DynamicEvaluationCacheTests
     }
 
     [Fact]
+    public void CanceledEmptyBatchAppliesThePendingUpdateWithoutEvaluatingCandidates()
+    {
+        using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000);
+        problem.RequestUpdate();
+
+        var results = problem.Evaluate([], TestRandoms.NoRandom, new CancellationToken(canceled: true));
+
+        results.ShouldBeEmpty();
+        problem.CurrentEpoch.ShouldBe(1);
+        problem.Evaluations.ShouldBe(0L);
+    }
+
+    [Fact]
     public void CanceledBatchLeavesTheUpdateForTheNextEvaluation()
     {
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000) { ScoreEpoch = true };
