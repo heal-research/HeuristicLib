@@ -32,6 +32,41 @@ public class NSGA2Tests
         }
     }
 
+    // A lone candidate is the whole first front, so selection must pick it and replacement must keep a nondominated survivor.
+    [Fact]
+    public void SingletonPopulation_EvolvesThroughDefaultParetoSelectionAndReplacement()
+    {
+        var problem = new MultiObjectiveTestFunctionProblem(new Zdt1(dimension: 3));
+        var algorithm = AlgorithmTrial.Nsga2(problem.SearchSpace) with { PopulationSize = 1, MaximumGenerations = 4 };
+        algorithm.Selector.ShouldBeOfType<ParetoCrowdingTournamentSelector<RealVector>>();
+        algorithm.Replacer.ShouldBeOfType<ParetoCrowdingReplacer<RealVector>>();
+        var selections = new List<SelectionObservation<RealVector>>();
+        var replacements = new List<ReplacementObservation<RealVector>>();
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42),
+            [algorithm.Selector.Invocations.Observing(selections.Add),
+             algorithm.Replacer.Invocations.Observing(replacements.Add)], cancellationToken: TestContext.Current.CancellationToken);
+
+        var states = run.Stream().ToList();
+
+        states.Count.ShouldBe(4);
+        selections.Count.ShouldBe(3);
+        replacements.Count.ShouldBe(3);
+        for (var i = 0; i < replacements.Count; i++)
+        {
+            var parent = states[i].Population.EvaluatedCandidates.ShouldHaveSingleItem();
+            selections[i].Population.ShouldHaveSingleItem().ShouldBeSameAs(parent);
+            selections[i].Selected.Count.ShouldBe(2);
+            selections[i].Selected.ShouldAllBe(selected => ReferenceEquals(selected, parent));
+
+            var child = replacements[i].OffspringPopulation.ShouldHaveSingleItem();
+            var survivor = states[i + 1].Population.EvaluatedCandidates.ShouldHaveSingleItem();
+            replacements[i].Replaced.ShouldHaveSingleItem().ShouldBeSameAs(survivor);
+            (ReferenceEquals(survivor, parent) || ReferenceEquals(survivor, child)).ShouldBeTrue();
+            var other = ReferenceEquals(survivor, parent) ? child : parent;
+            survivor.ObjectiveVector.IsDominatedBy(other.ObjectiveVector, problem.Objective).ShouldBeFalse();
+        }
+    }
+
     // A nonpositive limit produces no generations. A positive limit includes the initial population.
     [Theory]
     [InlineData(-1, 0)]
