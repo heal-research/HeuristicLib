@@ -5,6 +5,21 @@ namespace HEAL.HeuristicLib.Tests.Operators.Selectors;
 
 public class LinearRankSelectorTests
 {
+    [Theory]
+    [InlineData(23_170)] // Eight times the last lot no longer fits an int.
+    [InlineData(46_341)] // The product before division by two overflows.
+    [InlineData(65_536)] // Even the number of lots exceeds int.MaxValue.
+    public void LargePopulations_KeepBothEndRanksSelectable(int size)
+    {
+        var population = Enumerable.Range(0, size).Select(i => EvaluatedCandidate.From(i, new ObjectiveVector((double)i))).ToArray();
+        var random = new SequenceRandomNumberGenerator(0, Boundaries.JustBelowOne);
+
+        var selected = LinearRankSelector.Select(population, SingleObjective.Minimize, 2, random);
+
+        selected[0].ShouldBeSameAs(population[^1]);
+        selected[1].ShouldBeSameAs(population[0]);
+    }
+
     // Three candidates share six lots: the worst holds lot 0, the middle lots 1 and 2, the best lots 3 to 5.
     // A draw d selects lot floor(6d), so each row sits on one side of a rank edge or at an end of the lots.
     [Theory]
