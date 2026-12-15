@@ -60,7 +60,8 @@ public static class DominationCalculator
             var next = new List<int>();
             foreach (var position in current)
             {
-                if (dominated[position] is not { } indices)
+                var indices = dominated[position];
+                if (indices is null)
                     continue;
 
                 foreach (var index in indices)

@@ -244,8 +244,14 @@ public class HyperVolumeCalculatorTests
             // The third leaves each unit cell with a representable volume of 2^200 or 2^-200.
             foreach (var sign in new[] { 1, -1 })
             {
-                ObjectiveVector Scale(ObjectiveVector point) => new(point.Select((value, axis) =>
-                    Math.ScaleB(value, sign * (axis switch { 0 or 1 => 600, 2 => -1000, _ => 0 }))));
+                ObjectiveVector Scale(ObjectiveVector point)
+                {
+                    var coordinates = point.ToArray();
+                    coordinates[0] = Math.ScaleB(coordinates[0], sign * 600);
+                    coordinates[1] = Math.ScaleB(coordinates[1], sign * 600);
+                    coordinates[2] = Math.ScaleB(coordinates[2], sign * -1000);
+                    return new ObjectiveVector(coordinates);
+                }
 
                 HyperVolumeCalculator.Calculate(points.Select(Scale), Scale(reference), objective)
                     .ShouldBe(Math.ScaleB(expected, sign * 200));
