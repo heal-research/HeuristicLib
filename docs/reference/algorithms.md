@@ -101,12 +101,12 @@ For algorithms with `MaximumGenerations`, setting it to `null` removes the gener
 
 The genetic algorithm, offspring selection genetic algorithm, evolution strategy, NSGA-II and hill climber accept an optional `Reevaluation` trigger. Experimental ALPS, the open-ended relevant alleles preserving GA and the self-adaptive evolution strategy also support it.
 
-| Setting                                      | When retained candidates are scored again                      |
-| -------------------------------------------- | -------------------------------------------------------------- |
-| `null` (default)                             | Never. Keep their existing scores.                             |
-| `Trigger.EveryIteration()`                   | Before each step that uses retained candidates                 |
-| `Trigger.EveryNthIteration(10)`              | On checks 10, 20, 30 and so on                                 |
-| `Trigger.OnChange(Clock.FromEpoch(problem))` | When the environment version differs from the previous reading |
+| Setting                                      | When retained candidates are scored again                                                      |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `null` (default)                             | Never. Keep their existing scores.                                                             |
+| `Trigger.EveryIteration()`                   | Before each step that uses retained candidates                                                 |
+| `Trigger.EveryNthIteration(10)`              | On checks 10, 20, 30 and so on                                                                 |
+| `Trigger.OnChange(Clock.FromEpoch(problem))` | When the environment version changes (`IDynamicProblem` from `HEAL.HeuristicLib.Experimental`) |
 
 Creating the initial population does not count as a check. A supplied initial state is trusted and the ordinary trigger check applies before its first step.
 

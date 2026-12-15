@@ -382,7 +382,7 @@ An adaptation changes a parameter for the whole run by feedback. To let every ca
 
 `GaussianMutator.MutationStrength` remains the configured base value. Its optional `MutationStrengthAdaptation` child is an `IConfigurationNode<IAdaptation>`: the executor resolves it and calls `Apply(baseValue)` once per mutation invocation. `ScaleAdaptation` starts with factor 1 and `OffsetAdaptation` with offset 0. A rule writes their runtime objects through the settable `Factor` and `Offset` properties.
 
-The strategy’s `ScaleAdaptation?` slot writes the 1/5 success rule. Connect it to the same instance the mutators read. Leave it unset to disable adaptation. Wrappers need no forwarding. Multiple mutators can use different base values. Custom nodes can implement `IConfigurationNode<IAdaptation>`.
+The strategy’s 1/5 success rule updates the factor of the `ScaleAdaptation` in its `MutationStrengthAdaptation` slot. Use the same instance in that slot and in the mutators that read it. Leave the strategy’s slot unset to disable adaptation. Wrappers need no forwarding. Multiple mutators can use different base values. Custom nodes can implement `IConfigurationNode<IAdaptation>`.
 
 Each scope resolves one adaptation per reference. Across cycle turns, [share](./configurations#sharing-executors) the adaptation whenever you share its mutator. Otherwise the strategy writes a fresh instance while the mutator reads the old one. Resolution cannot detect this mismatch.
 

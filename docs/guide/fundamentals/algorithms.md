@@ -114,7 +114,7 @@ Each step scores 20 children. The initial population does not advance the trigge
 
 </Reevaluation>
 
-These extra calls consume the evaluation budget. If the problem exposes an environment version, use `Trigger.OnChange(Clock.FromEpoch(problem))` to refresh only after a change. Check that any cache also invalidates old scores. See [reevaluation by algorithm](/reference/algorithms#reevaluate-retained-candidates) for supported algorithms, trigger sharing and exceptions.
+These extra calls consume the evaluation budget. For an `IDynamicProblem` from `HEAL.HeuristicLib.Experimental`, use `Trigger.OnChange(Clock.FromEpoch(problem))` to refresh only after a change. For a custom version number, pass [a clock of your own](/extend/observations-and-clocks#a-clock-of-your-own) to `Trigger.OnChange`. Check that any cache also invalidates old scores. See [reevaluation by algorithm](/reference/algorithms#reevaluate-retained-candidates) for supported algorithms, trigger sharing and exceptions.
 
 ## How a hill climber chooses a neighbor
 

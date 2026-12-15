@@ -109,7 +109,9 @@ Pause requests outside streaming have no effect. Under `Stream`, pausing one tri
 
 ## Run lifecycle
 
-`CreateRun` returns a `Ready` experiment with one run per trial. Starting a trial directly prevents the experiment from scheduling it. Supply an initial state only at startup. It applies to every trial, including those started after a pause.
+`CreateRun` returns a `Ready` experiment with one run per trial. Supply an initial state only at startup. It applies to every trial, including those started after a pause.
+
+Let the experiment start its trials. If you start a trial directly before the experiment starts, even after requesting a stream but before its first read, the experiment throws `InvalidOperationException` on startup. If you start a waiting trial directly while the experiment is running or paused, the experiment records a failure for that trial when its turn comes.
 
 ::: details Setup, scheduling and failures
 `CreateRun` decodes and substitutes once per parameter candidate, validates each problem pairing and checks analyzer placement. `validate: false` skips configuration validation. Decoding errors raise `InvalidOperationException` with the candidate index. Other setup failures raise `ExperimentTrialException` for the first affected trial.

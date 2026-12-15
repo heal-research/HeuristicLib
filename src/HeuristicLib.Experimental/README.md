@@ -21,8 +21,11 @@ dotnet add package HEAL.HeuristicLib.Experimental --prerelease
 
 ## Documentation
 
-For individual experimental types, read the XML documentation in your editor. The multiobjective example shows how to use hypervolume to track a search.
+For individual experimental types, read the XML documentation in your editor.
 
 - [HeuristicLib documentation](https://heuristiclib.github.io/)
+- [Evolve step sizes](https://heuristiclib.github.io/examples/self-adaptation.html)
+- [Age layers](https://heuristiclib.github.io/examples/age-layers.html)
+- [Tune settings](https://heuristiclib.github.io/examples/tune-settings.html)
 - [Track progress toward a Pareto front](https://heuristiclib.github.io/examples/multi-objective.html#track-progress-toward-the-front)
 - [Source code and issues](https://github.com/heal-research/HeuristicLib)

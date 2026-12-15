@@ -236,7 +236,7 @@ Each dot represents one iteration. With a fresh terminator, the cycle runs 3 + 3
 
 Share only what should persist. Sharing a cached evaluator of a cycle, for example, keeps the cache across turns while terminators and budgets restart. `Sharing` does not synchronize concurrent use.
 
-`Substitute` redirects sharing to a replacement or changed copy. Wrapping retains the shared inner node. An entry without a corresponding slot throws. See [scope rules](/contributing/architecture/execution-resolution#shared-configurations) for details.
+`Substitute` redirects sharing to a replacement or changed copy. Wrapping retains the shared inner node. `Substitute` throws if the target appears only in a `Sharing` entry and in no slot. See [scope rules](/contributing/architecture/execution-resolution#shared-configurations) for details.
 
 ## Next steps
 
