@@ -187,7 +187,7 @@ public class HyperVolumeCalculatorTests
         HyperVolumeCalculator.Calculate([flat, Vec(0, 0, 0)], reference, objective).ShouldBe(double.PositiveInfinity);
     }
 
-    // The grid covers the 2D sweep and nested slices with up to five axes.
+    // The grid covers both sweeps and WFG with up to five axes.
     [Theory]
     [InlineData(2)]
     [InlineData(3)]
@@ -211,6 +211,20 @@ public class HyperVolumeCalculatorTests
             var expected = cells.Count(cell => rows.Any(row => Covers(row, cell)));
             HyperVolumeCalculator.Calculate(points, reference, objective).ShouldBe(expected);
             HyperVolumeCalculator.Calculate(points.Reverse().Append(points[0]), reference, objective).ShouldBe(expected);
+
+            if (dimensions < 3)
+                return;
+
+            // The first two widths force overflow or underflow in a double product.
+            // The third leaves each unit cell with a representable volume of 2^200 or 2^-200.
+            foreach (var sign in new[] { 1, -1 })
+            {
+                ObjectiveVector Scale(ObjectiveVector point) => new(point.Select((value, axis) =>
+                    Math.ScaleB(value, sign * (axis switch { 0 or 1 => 600, 2 => -1000, _ => 0 }))));
+
+                HyperVolumeCalculator.Calculate(points.Select(Scale), Scale(reference), objective)
+                    .ShouldBe(Math.ScaleB(expected, sign * 200));
+            }
         });
 
         static bool Covers(int[] point, int[] cell)
