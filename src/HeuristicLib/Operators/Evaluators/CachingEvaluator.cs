@@ -93,6 +93,8 @@ public record CachingEvaluator<TCandidate, TKey>
             }
 
             var newObjectiveVectors = childEvaluator.Evaluate(uncachedCandidates, random);
+            if (newObjectiveVectors.Count != uncachedKeys.Count)
+                throw new InvalidOperationException($"The evaluator returned {newObjectiveVectors.Count} objective vectors for {uncachedKeys.Count} distinct cache misses.");
 
             for (var k = 0; k < uncachedKeys.Count; k++)
             {

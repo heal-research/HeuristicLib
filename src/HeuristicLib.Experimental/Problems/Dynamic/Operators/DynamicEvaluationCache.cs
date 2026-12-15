@@ -73,6 +73,8 @@ internal sealed class DynamicEvaluationCache<TKey> where TKey : notnull
             try
             {
                 evaluated = evaluate(missingCandidates);
+                if (evaluated.Count != missingKeys.Count)
+                    throw new InvalidOperationException($"The evaluator returned {evaluated.Count} objective vectors for {missingKeys.Count} distinct cache misses.");
             }
             catch
             {
