@@ -34,7 +34,7 @@ public sealed record VisualizationCallbackEvaluator(Func<ExpressionTree[], Objec
             var objectives = problem.Evaluate(candidates, random, cancellationToken);
             var callbackObjectives = callback(candidates.ToArray(), objectives.ToArray());
 
-            return callbackObjectives.Select(objective => (ObjectiveVector)objective).ToArray();
+            return PopulationCallbackScores.Convert(callbackObjectives, candidates.Count, problem.Objective.Directions.Length);
         }
     }
 }
