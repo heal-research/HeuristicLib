@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace HEAL.HeuristicLib.Objectives;
 
 public static class HyperVolumeCalculator
@@ -25,6 +27,7 @@ public static class HyperVolumeCalculator
     ///  Please note that in this example both dimensions are minimized. Only points dominating the reference point contribute.
     ///
     /// </summary>
+    /// <remarks>Exact hypervolume can become expensive as the front and objective count grow.</remarks>
     /// <exception cref="ArgumentException">A coordinate of the reference point is NaN.</exception>
     public static double Calculate(IEnumerable<ObjectiveVector> front, ObjectiveVector referencePoint, ObjectiveDirections maximization)
     {
@@ -49,7 +52,7 @@ public static class HyperVolumeCalculator
         if (referencePoint.Count == 2)
             return Calculate2D(points, referencePoint, maximization.Directions[0]);
 
-        return CalculateSlices(points, referencePoint, referencePoint.Count);
+        return CalculateBoxes(points, referencePoint);
     }
 
     private static bool HasZeroWidth(ObjectiveVector point, ObjectiveVector reference)
@@ -86,47 +89,180 @@ public static class HyperVolumeCalculator
         public int Compare(ObjectiveVector? x, ObjectiveVector? y) => ObjectiveValue.Compare(x![dimension], y![dimension], direction);
     }
 
-    private static double CalculateSlices(List<ObjectiveVector> points, ObjectiveVector reference, int dimensions)
+    private static double CalculateBoxes(List<ObjectiveVector> points, ObjectiveVector reference)
     {
-        if (points.Count == 1)
-        {
-            double measure = 1;
-            for (var i = 0; i < dimensions; i++)
-                measure *= reference[i] - points[0][i];
-            return measure;
-        }
-
-        if (dimensions == 2)
-            return Calculate2D(points, reference, ObjectiveDirection.Minimize);
-
-        // Between consecutive levels the same boxes cover the slice. Project them onto the remaining axes.
-        var axis = dimensions - 1;
-        points.Sort(new DimensionComparer(axis, ObjectiveDirection.Minimize));
-        var active = new List<ObjectiveVector>();
-        double volume = 0;
-        var start = points[0][axis];
-        double area = 0;
-        var changed = false;
+        var boxes = new List<double[]>(points.Count);
         for (var i = 0; i < points.Count; i++)
-        {
-            var point = points[i];
-            changed |= AddProjection(active, point, axis);
-            if (!changed || (i + 1 < points.Count && points[i + 1][axis].Equals(point[axis])))
-                continue;
+            boxes.Add(new double[reference.Count]);
 
-            if (area > 0)
-                volume += area * (point[axis] - start);
-            start = point[axis];
-            area = CalculateSlices(active, reference, axis);
-            changed = false;
+        // Bound partial products too. A tiny width can cancel a huge one in the
+        // final volume even though multiplying the other axes first overflows.
+        var lower = 0;
+        var upper = 0;
+        for (var axis = 0; axis < reference.Count; axis++)
+        {
+            double minimum = 1;
+            double maximum = 1;
+            for (var i = 0; i < points.Count; i++)
+            {
+                var width = reference[axis] - points[i][axis];
+                boxes[i][axis] = width;
+                minimum = Math.Min(minimum, width);
+                maximum = Math.Max(maximum, width);
+            }
+
+            if (double.IsInfinity(maximum))
+                return CalculateExactBoxes(points, reference);
+            lower += Math.ILogB(minimum);
+            upper += Math.ILogB(maximum) + 1;
+            if (lower < -1022 || upper >= 1024)
+                return CalculateExactBoxes(points, reference);
         }
 
-        return volume + area * (reference[axis] - start);
+        return UnionVolume(boxes);
     }
 
-    private static bool AddProjection(List<ObjectiveVector> active, ObjectiveVector point, int dimensions)
+    private static double CalculateExactBoxes(List<ObjectiveVector> points, ObjectiveVector reference)
     {
-        // A projected box contained in another can never contribute to a later slice.
+        // Every finite double is an integer multiple of double.Epsilon. Remove
+        // common powers of two per axis to keep the integer products small.
+        var boxes = new List<BigInteger[]>(points.Count);
+        for (var i = 0; i < points.Count; i++)
+            boxes.Add(new BigInteger[reference.Count]);
+
+        var exponent = 0;
+        for (var axis = 0; axis < reference.Count; axis++)
+        {
+            var origin = EpsilonUnits(reference[axis]);
+            var shift = int.MaxValue;
+            for (var i = 0; i < points.Count; i++)
+            {
+                var width = origin - EpsilonUnits(points[i][axis]);
+                boxes[i][axis] = width;
+                shift = Math.Min(shift, (int)BigInteger.TrailingZeroCount(width));
+            }
+
+            foreach (var box in boxes)
+                box[axis] >>= shift;
+            exponent += shift - 1074;
+        }
+
+        return ToDouble(UnionVolume(boxes), exponent);
+    }
+
+    private static BigInteger EpsilonUnits(double value)
+    {
+        if (value.Equals(0.0))
+            return BigInteger.Zero;
+        var exponent = Math.Max(-1074, Math.ILogB(value) - 52);
+        return new BigInteger(Math.ScaleB(value, -exponent)) << (exponent + 1074);
+    }
+
+    private static double ToDouble(BigInteger volume, int exponent)
+    {
+        // Round once to the nearest representable value, including subnormals.
+        var shift = Math.Max((int)volume.GetBitLength() - 53, -1074 - exponent);
+        if (shift <= 0)
+            return Math.ScaleB((double)volume, exponent);
+
+        var significand = volume >> shift;
+        var remainder = volume - (significand << shift);
+        var half = BigInteger.One << (shift - 1);
+        if (remainder > half || (remainder == half && !significand.IsEven))
+            significand++;
+        return Math.ScaleB((double)significand, exponent + shift);
+    }
+
+    private static T UnionVolume<T>(List<T[]> boxes) where T : INumber<T>
+    {
+        if (boxes.Count == 0)
+            return T.Zero;
+        if (boxes.Count == 1)
+            return BoxVolume(boxes[0]);
+
+        var axis = boxes[0].Length - 1;
+        boxes.Sort((a, b) => b[axis].CompareTo(a[axis]));
+        if (axis == 2)
+            return Sweep3D(boxes);
+
+        // WFG (While, Bradstreet and Barone). Earlier boxes reach at least as far
+        // on this axis, so all intersections with this box have its full height.
+        // Subtract their projected union to count only the new volume.
+        var volume = T.Zero;
+        var active = new List<T[]>();
+        var overlaps = new List<T[]>();
+        var intersection = new T[axis];
+        foreach (var box in boxes)
+        {
+            overlaps.Clear();
+            foreach (var previous in active)
+            {
+                for (var j = 0; j < axis; j++)
+                    intersection[j] = T.Min(previous[j], box[j]);
+                if (AddProjection(overlaps, intersection, axis))
+                    intersection = new T[axis];
+            }
+
+            if (AddProjection(active, box, axis))
+                volume += T.Max(T.Zero, BoxVolume(box) - box[axis] * UnionVolume(overlaps));
+        }
+
+        return volume;
+    }
+
+    private static T BoxVolume<T>(T[] box) where T : INumber<T>
+    {
+        var product = T.One;
+        foreach (var width in box)
+            product *= width;
+        return product;
+    }
+
+    private static T Sweep3D<T>(List<T[]> boxes) where T : INumber<T>
+    {
+        // The skyline has increasing widths and decreasing heights. Each new
+        // rectangle contributes its uncovered area through the full depth of its box.
+        var byWidth = Comparer<T[]>.Create((a, b) => a[0].CompareTo(b[0]));
+        var skyline = new List<T[]>();
+        var volume = T.Zero;
+        foreach (var box in boxes)
+        {
+            var index = skyline.BinarySearch(box, byWidth);
+            var equalWidth = index >= 0;
+            if (index < 0)
+                index = ~index;
+
+            var height = index < skyline.Count ? skyline[index][1] : T.Zero;
+            if (height >= box[1])
+                continue;
+
+            var right = box[0];
+            var end = index;
+            if (equalWidth)
+                end++;
+
+            var area = T.Zero;
+            while (index > 0 && skyline[index - 1][1] <= box[1])
+            {
+                var covered = skyline[--index];
+                area += (right - covered[0]) * (box[1] - height);
+                right = covered[0];
+                height = covered[1];
+            }
+
+            var left = index > 0 ? skyline[index - 1][0] : T.Zero;
+            area += (right - left) * (box[1] - height);
+            volume += area * box[2];
+            skyline.RemoveRange(index, end - index);
+            skyline.Insert(index, box);
+        }
+
+        return volume;
+    }
+
+    private static bool AddProjection<T>(List<T[]> active, T[] point, int dimensions) where T : INumber<T>
+    {
+        // Contained projections cannot change the union or any later intersection with it.
         for (var i = active.Count - 1; i >= 0; i--)
         {
             var existing = active[i];
@@ -134,8 +270,10 @@ public static class HyperVolumeCalculator
             var contained = true;
             for (var j = 0; j < dimensions; j++)
             {
-                contains &= point[j] <= existing[j];
-                contained &= point[j] >= existing[j];
+                contains &= point[j] >= existing[j];
+                contained &= point[j] <= existing[j];
+                if (!contains && !contained)
+                    break;
             }
 
             if (contained)

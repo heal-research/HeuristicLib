@@ -54,6 +54,64 @@ public class HyperVolumeCalculatorTests
     }
 
     [Fact]
+    public void Calculate_3D_ReplacesEqualWidthsAndMultipleSkylineSteps()
+    {
+        var points = new[] { Vec(-1, -3, -4), Vec(-2, -2, -3), Vec(-3, -1, -2), Vec(-3, -4, -1) };
+        // Cross-sectional areas from the deepest box to the origin are 3, 5, 6 and 12.
+        HyperVolumeCalculator.Calculate(points, Vec(0, 0, 0), MultiObjective.Minimize(3)).ShouldBe(26);
+    }
+
+    [Fact]
+    public void Calculate_4D_IntermediateOverflowDoesNotHideFiniteVolume()
+    {
+        var points = new[] { Vec(-1e200, -1e200, -1, -2e-200), Vec(-2e200, -1e200, -1, -1e-200) };
+        var volume = HyperVolumeCalculator.Calculate(points, Vec(0, 0, 0, 0), MultiObjective.Minimize(4));
+        (volume / 1e200).ShouldBe(3, 1e-14);
+    }
+
+    [Fact]
+    public void Calculate_ThinBoxesOnOppositeAxesKeepTheirVolume()
+    {
+        var points = new[] { Vec(-1e200, -1e-200, -1), Vec(-1e-200, -1e200, -1) };
+        // Each box has unit volume. Their overlap is smaller than double.Epsilon.
+        HyperVolumeCalculator.Calculate(points, Vec(0, 0, 0), MultiObjective.Minimize(3)).ShouldBe(2, 1e-14);
+    }
+
+    [Fact]
+    public void Calculate_RoundsSubnormalVolumesToEven()
+    {
+        var points = new[] { Vec(0, 0, 0) };
+        var objective = MultiObjective.Minimize(3);
+        HyperVolumeCalculator.Calculate(points, Vec(double.Epsilon, 0.5, 1), objective).ShouldBe(0);
+        HyperVolumeCalculator.Calculate(points, Vec(double.Epsilon, 1.5, 1), objective).ShouldBe(2 * double.Epsilon);
+        HyperVolumeCalculator.Calculate(points, Vec(double.Epsilon, 2.5, 1), objective).ShouldBe(2 * double.Epsilon);
+    }
+
+    [Fact]
+    public void Calculate_3D_FiniteEndpointsCanSpanMoreThanDoubleMaxValue()
+    {
+        var volume = HyperVolumeCalculator.Calculate([Vec(-double.MaxValue, 0, 0)],
+            Vec(double.MaxValue, 0.5, 1), MultiObjective.Minimize(3));
+        volume.ShouldBe(double.MaxValue);
+    }
+
+    [Fact]
+    public void Calculate_StaircaseFrontAddsOneStripPerPoint()
+    {
+        const int count = 50;
+        const int dimensions = 8;
+        var points = Enumerable.Range(0, count).Select(i =>
+        {
+            var coordinates = Enumerable.Repeat((double)i, dimensions).ToArray();
+            coordinates[1] = count - 1 - i;
+            return Vec(coordinates);
+        });
+        var reference = Vec(Enumerable.Repeat((double)count, dimensions).ToArray());
+        var expected = Enumerable.Range(1, count).Sum(width => Math.Pow(width, dimensions - 1));
+        HyperVolumeCalculator.Calculate(points, reference, MultiObjective.Minimize(dimensions)).ShouldBe(expected);
+    }
+
+    [Fact]
     public void Calculate_4D_OverlappingBoxesCountTheirIntersectionOnce()
     {
         // Each box has volume 4. Their intersection is a unit hypercube.

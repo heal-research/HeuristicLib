@@ -44,6 +44,7 @@ public static class HyperVolumeTraces
         /// </summary>
         /// <remarks>
         /// Each run of the trace keeps its own front, private to the trace, so the recorded entries are plain numbers.
+        /// Each change to the front recomputes its exact hypervolume. This can be expensive for large fronts with many objectives.
         /// </remarks>
         public TraceAnalyzer<EvaluationObservation<TCandidate>, double> TraceHyperVolume(ObjectiveVector referencePoint,
             IReadOnlyList<IClock>? clocks = null,
