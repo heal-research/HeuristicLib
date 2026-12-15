@@ -88,7 +88,7 @@ public sealed class ChildResolutionCodeFixProvider : CodeFixProvider
         // The syntax tree binds Resolve to the entire receiver. Preserve that binding when the editor reparses its text.
         var receiver = scope.WithoutTrivia();
         if (receiver is not (IdentifierNameSyntax or MemberAccessExpressionSyntax or InvocationExpressionSyntax
-            or ElementAccessExpressionSyntax or ParenthesizedExpressionSyntax or ThisExpressionSyntax))
+            or ElementAccessExpressionSyntax or ParenthesizedExpressionSyntax or ThisExpressionSyntax or PostfixUnaryExpressionSyntax))
             receiver = SyntaxFactory.ParenthesizedExpression(receiver);
 
         return SyntaxFactory.InvocationExpression(

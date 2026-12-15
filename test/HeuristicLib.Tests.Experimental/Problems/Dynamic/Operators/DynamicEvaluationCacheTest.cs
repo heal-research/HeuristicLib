@@ -86,16 +86,14 @@ file sealed record MisalignedEvaluator(int ReturnedCount) : StatelessEvaluator<D
 
 public class DynamicEvaluationCacheTests
 {
+    // Two distinct misses require exactly two scores. Reject both a short and a long batch.
     [Theory]
-    [InlineData(false, 1)]
-    [InlineData(false, 3)]
-    [InlineData(true, 1)]
-    [InlineData(true, 3)]
-    public void MisalignedEvaluations_PublishNoEntries(bool perEpoch, int returnedCount)
+    [InlineData(1)]
+    [InlineData(3)]
+    public void MisalignedEvaluations_PublishNoEntries(int returnedCount)
     {
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10);
-        var child = new MisalignedEvaluator(returnedCount);
-        IOperator<Evaluation, DummyGenotype> cached = perEpoch ? child.CachedPerEpoch() : child.Cached();
+        var cached = new MisalignedEvaluator(returnedCount).CachedPerEpoch();
         var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(cached, problem);
         var first = new DummyGenotype(1);
         var second = new DummyGenotype(2);

@@ -67,6 +67,7 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
     public sealed override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
+        // BatchExecution checks cancellation per item. An empty batch still applies a pending update.
         if (candidates.Count != 0)
             cancellationToken.ThrowIfCancellationRequested();
 

@@ -20,6 +20,7 @@ public class DynamicProblemTests
         problem.UpdateOnce();
 
         problem.CurrentEpoch.ShouldBe(1);
+        problem.CurrentState.Rotation[0, 0].ShouldBe(1.0);
         problem.Evaluate([[2.0]], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0].ShouldBe(4);
     }
 
