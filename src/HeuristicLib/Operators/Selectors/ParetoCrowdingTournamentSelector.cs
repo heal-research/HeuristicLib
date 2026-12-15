@@ -45,13 +45,10 @@ public static class ParetoCrowdingTournamentSelector
 
     public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Select<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random, bool dominateOnEqualities, int tournamentSize = 2)
     {
-        var fronts = DominationCalculator.CalculateAllParetoFronts(population, objective, out var rank, dominateOnEqualities);
-
-        // Key by solution instead of ObjectiveVector
-        var crowdingBySolution = new Dictionary<EvaluatedCandidate<TCandidate>, double>(ReferenceEqualityComparer.Instance);
+        var fronts = DominationCalculator.CalculateFrontIndices(population, objective, out var rank, dominateOnEqualities);
+        var distances = new double[population.Count];
+        var calculated = new bool[fronts.Count];
         var res = new EvaluatedCandidate<TCandidate>[count];
-
-        var calculatedFront = new HashSet<int>();
 
         for (var i = 0; i < count; i++)
         {
@@ -74,22 +71,18 @@ public static class ParetoCrowdingTournamentSelector
                     continue; // worse rank
                 }
 
-                // equal rank -> compare crowding
-                // ensure we have distances for this front
-                if (!calculatedFront.Contains(bestRank))
+                // A repeated candidate can have a different crowding distance at each position.
+                if (!calculated[bestRank])
                 {
-                    var frontSolutions = fronts[bestRank];
-                    var frontObjectives = frontSolutions.Select(x => x.ObjectiveVector).ToArray();
-                    var distances = CrowdingDistance.CalculateCrowdingDistances(frontObjectives);
-                    for (var k = 0; k < frontSolutions.Count; k++)
-                    {
-                        crowdingBySolution[frontSolutions[k]] = distances[k];
-                    }
-
-                    calculatedFront.Add(bestRank);
+                    var positions = fronts[bestRank];
+                    var objectives = positions.ConvertAll(position => population[position].ObjectiveVector);
+                    var crowding = CrowdingDistance.CalculateCrowdingDistances(objectives);
+                    for (var k = 0; k < positions.Count; k++)
+                        distances[positions[k]] = crowding[k];
+                    calculated[bestRank] = true;
                 }
 
-                if (crowdingBySolution[population[idx]] <= crowdingBySolution[population[bestIdx]])
+                if (distances[idx] <= distances[bestIdx])
                 {
                     continue;
                 }

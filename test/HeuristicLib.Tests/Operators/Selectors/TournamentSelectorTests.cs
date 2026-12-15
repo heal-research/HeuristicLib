@@ -4,6 +4,32 @@ namespace HEAL.HeuristicLib.Tests.Operators.Selectors;
 
 public class TournamentSelectorTests
 {
+    [Fact]
+    public void ParetoCrowdingTournament_KeepsDistancesSeparateForRepeatedCandidates()
+    {
+        var edge = EvaluatedCandidate.From(0, new ObjectiveVector(0, 2));
+        var middle = EvaluatedCandidate.From(1, new ObjectiveVector(1, 1));
+        var otherEdge = EvaluatedCandidate.From(2, new ObjectiveVector(2, 0));
+        var population = new[] { edge, middle, otherEdge, middle };
+        // Compare positions (0,1), (3,3), (1,0). Position 3 is alone on the second front.
+        var random = new SequenceRandomNumberGenerator(0, 0.25, 0.75, 0.75, 0.25, 0);
+
+        var selected = ParetoCrowdingTournamentSelector.Select(population, MultiObjective.Minimize(2),
+            3, random, dominateOnEqualities: true);
+
+        selected.ShouldBe([edge, middle, edge]);
+    }
+
+    [Fact]
+    public void ParetoCrowdingTournament_ResolvesATieInASingletonPopulation()
+    {
+        var only = EvaluatedCandidate.From(1, new ObjectiveVector(1, 2));
+        var selected = ParetoCrowdingTournamentSelector.Select(new[] { only }, MultiObjective.Minimize(2),
+            1, new SequenceRandomNumberGenerator(0, 0), dominateOnEqualities: true);
+
+        selected.ShouldHaveSingleItem().ShouldBeSameAs(only);
+    }
+
     private static readonly EvaluatedCandidate<int>[] Population =
     [
         EvaluatedCandidate.From(2, new ObjectiveVector(2.0)),

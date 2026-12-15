@@ -22,6 +22,8 @@ public sealed class HyperVolumeSoFar<TCandidate>(ObjectiveVector referencePoint)
     /// <summary>Adds the evaluated candidates to the front and returns the front's hypervolume.</summary>
     public double Update(IReadOnlyList<EvaluatedCandidate<TCandidate>> values, ObjectiveDirections objective)
     {
+        if (front is null && ReferencePoint.Any(double.IsNaN))
+            throw new ArgumentException("Reference coordinates must not be NaN.", nameof(referencePoint));
         front ??= new ParetoFront<TCandidate>(ReferencePoint, objective);
         if (!ReferenceEquals(front.Objective, objective) && !front.Objective.Directions.SequenceEqual(objective.Directions))
             throw new InvalidOperationException(
@@ -44,6 +46,7 @@ public static class HyperVolumeTraces
         /// </summary>
         /// <remarks>
         /// Each run of the trace keeps its own front, private to the trace, so the recorded entries are plain numbers.
+        /// Each change to the front recomputes its exact hypervolume. This can be expensive for large fronts with many objectives.
         /// </remarks>
         public TraceAnalyzer<EvaluationObservation<TCandidate>, double> TraceHyperVolume(ObjectiveVector referencePoint,
             IReadOnlyList<IClock>? clocks = null,
