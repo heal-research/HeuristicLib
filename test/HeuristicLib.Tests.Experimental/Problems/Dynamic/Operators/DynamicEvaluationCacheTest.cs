@@ -261,6 +261,22 @@ public class DynamicEvaluationCacheTests
     }
 
     [Fact]
+    public void CanceledBatchLeavesTheUpdateForTheNextEvaluation()
+    {
+        using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000) { ScoreEpoch = true };
+        problem.RequestUpdate();
+        var token = new CancellationToken(canceled: true);
+
+        Should.Throw<OperationCanceledException>(() => problem.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom, token))
+            .CancellationToken.ShouldBe(token);
+        problem.CurrentEpoch.ShouldBe(0);
+        problem.Evaluations.ShouldBe(0L);
+
+        problem.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom)[0][0].ShouldBe(1.0);
+        problem.Evaluations.ShouldBe(1L);
+    }
+
+    [Fact]
     public void Cache_DeferredUpdateClearsOldEntriesAndSkipsAdmissionWithoutReplaying()
     {
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000) { ScoreEpoch = true };

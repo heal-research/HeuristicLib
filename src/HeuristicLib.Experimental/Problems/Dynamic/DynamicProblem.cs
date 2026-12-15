@@ -67,6 +67,8 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
     public sealed override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
+        if (candidates.Count != 0)
+            cancellationToken.ThrowIfCancellationRequested();
 
         // Reads as the wrong end, but this is what "after each batch" means: the update is postponed past the batch
         // and everything following it, and here is the last moment it can still be postponed to. Applying it here
