@@ -8,6 +8,9 @@ namespace HEAL.HeuristicLib.Algorithms;
 public static class NSGA2Defaults
 #pragma warning restore S101
 {
+    // The default selector and replacer must agree on whether equal objective vectors dominate one another.
+    private const bool DominateOnEquals = true;
+
     public const int PopulationSize = 100;
 
     /// <inheritdoc cref="GeneticAlgorithmDefaults.MaximumGenerations"/>
@@ -15,18 +18,12 @@ public static class NSGA2Defaults
 
     public const double MutationRate = GeneticAlgorithmDefaults.MutationRate;
 
-    /// <summary>
-    /// Whether candidates of equal objective vectors dominate one another. Selection and replacement must agree on
-    /// this, so both defaults read it.
-    /// </summary>
-    public const bool DominateOnEquals = true;
-
-    public static ISelector<TCandidate> Selector<TCandidate>() =>
+    public static IOperator<Selection, TCandidate> Selector<TCandidate>() =>
         new ParetoCrowdingTournamentSelector<TCandidate>(DominateOnEquals);
 
-    public static IReplacer<TCandidate> Replacer<TCandidate>() =>
+    public static IOperator<Replacement, TCandidate> Replacer<TCandidate>() =>
         new ParetoCrowdingReplacer<TCandidate>(DominateOnEquals);
 
-    public static IEvaluator<TCandidate> Evaluator<TCandidate>() =>
+    public static IOperator<Evaluation, TCandidate> Evaluator<TCandidate>() =>
         new ProblemEvaluator<TCandidate>();
 }

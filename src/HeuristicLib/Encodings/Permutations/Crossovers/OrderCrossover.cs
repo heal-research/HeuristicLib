@@ -1,9 +1,15 @@
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.Permutations;
 
+/// <remarks>
+/// Described as order crossover by Eiben and Smith (2003), Introduction to Evolutionary Computing, Springer. Its
+/// precursor is the modified crossover of Davis (1985), Applying Adaptive Algorithms to Epistatic Domains, Proceedings
+/// of the 9th International Joint Conference on Artificial Intelligence.
+/// </remarks>
 public record OrderCrossover : SingleCandidateCrossover<Permutation, PermutationSearchSpace>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random, PermutationSearchSpace searchSpace)
@@ -36,7 +42,9 @@ public record OrderCrossover : SingleCandidateCrossover<Permutation, Permutation
 
     private static void Cross(Permutation parent1, Permutation parent2, int start, int end, Span<int> offspring)
     {
-        Span<bool> contains = stackalloc bool[offspring.Length];
+        Span<bool> contains = StackAllocation.Fits<bool>(offspring.Length)
+            ? stackalloc bool[offspring.Length]
+            : new bool[offspring.Length];
         contains.Clear();
 
         // 1. copy segment from parent1

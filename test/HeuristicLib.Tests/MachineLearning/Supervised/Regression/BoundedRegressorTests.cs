@@ -85,6 +85,7 @@ public sealed class BoundedRegressorTests
         regressor.UpperBound.ShouldBe(double.PositiveInfinity);
     }
 
+    // Rejected classes: a NaN bound on either side and a lower bound above the upper bound.
     [Theory]
     [InlineData(double.NaN, 1.0)]
     [InlineData(0.0, double.NaN)]

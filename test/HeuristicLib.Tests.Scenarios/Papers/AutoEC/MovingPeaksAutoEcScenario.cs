@@ -3,7 +3,7 @@ using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using MetaOptimizationGenotype =
-    HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.RealVectors.RealVector,
+    HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.RealVectors.RealVector,
         HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>;
 using RealVectorUniformDistributedCreator =
     HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
@@ -45,16 +45,16 @@ public partial class AutoEcPaperScenarioTests
         protected override int EpochLength => epochLength;
         protected override AutoEcParameterRange MutationRateRange => new("mutationRate", "real", 0.05, 0.4);
         protected override AutoEcParameterRange PopulationSizeRange => new("populationSize", "integer", 8, 16);
-        protected override IReadOnlyList<AutoEcOperatorChoice<ICrossover<RealVector>>> CrossoverChoices { get; } =
+        protected override IReadOnlyList<AutoEcOperatorChoice<IOperator<Crossover, RealVector>>> CrossoverChoices { get; } =
         CreateCrossoverChoices<RealVector>([
             new("SimulatedBinaryCrossover+BoundsClamping", new SimulatedBinaryCrossover().TransformWith(new BoundsClampingMutator())),
-            new(nameof(AlphaBetaBlendCrossover), new AlphaBetaBlendCrossover()),
+            new(nameof(BlendAlphaBetaCrossover), new BlendAlphaBetaCrossover()),
             new("SinglePointCrossover", new HEAL.HeuristicLib.Encodings.RealVectors.SinglePointCrossover()),
             new(nameof(SelfAdaptiveSimulatedBinaryCrossover), new SelfAdaptiveSimulatedBinaryCrossover())
         ]);
-        protected override IReadOnlyList<AutoEcOperatorChoice<IMutator<RealVector>>> MutatorChoices { get; } =
+        protected override IReadOnlyList<AutoEcOperatorChoice<IOperator<Mutation, RealVector>>> MutatorChoices { get; } =
         CreateMutatorChoices<RealVector>([
-            new("GaussianMutator(strength=0.5)", new GaussianMutator(mutationRate: 1.0, mutationStrength: 0.5)),
+            new("GaussianMutator(strength=0.5)", new GaussianMutator(positions: 1.0, mutationStrength: 0.5)),
             new("PolynomialMutator(eta=20)", new PolynomialMutator()),
             new(nameof(BoundsClampingMutator), new BoundsClampingMutator())
         ]);
@@ -64,10 +64,9 @@ public partial class AutoEcPaperScenarioTests
                 RandomNumberGenerator.Create(ProblemSeed),
                 epochSchedule: new EvaluationCountSchedule(EpochLength), updatePolicy: UpdatePolicy.AfterEachIteration);
 
-        public override IEvaluator<RealVector> CreateEvaluator(
+        public override IOperator<Evaluation, RealVector> CreateEvaluator(
             MovingPeaksProblem problem) =>
             new ProblemEvaluator<RealVector, BoundedRealVectorSearchSpace, MovingPeaksProblem>().ScaledToDynamicBestKnown(
-                problem,
                 new FuncBestKnownObjectiveProvider<RealVector, BoundedRealVectorSearchSpace, MovingPeaksProblem>(static currentProblem => new ObjectiveVector(currentProblem.Peaks().Max(peak => peak.Height))));
 
 
@@ -114,7 +113,7 @@ public partial class AutoEcPaperScenarioTests
         protected override IAlgorithm<RealVector, PopulationState<RealVector>>
             CreateAlgorithm(
                 MovingPeaksProblem problem,
-                IEvaluator<RealVector> evaluator,
+                IOperator<Evaluation, RealVector> evaluator,
                 MetaOptimizationGenotype hyperParameters)
         {
             var creator = new RealVectorUniformDistributedCreator(problem.SearchSpace);
@@ -123,7 +122,7 @@ public partial class AutoEcPaperScenarioTests
             var selector = TournamentSelector.For(problem, tournamentSize: 2);
             var populationSize = hyperParameters.Part2[0];
             var mutationRate = hyperParameters.Part1[0];
-            IInterceptor<RealVector>? interceptor = null;
+            IOperator<Interception<PopulationState<RealVector>>, RealVector>? interceptor = null;
 
             return ChildAlgorithmKind switch
             {

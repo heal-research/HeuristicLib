@@ -16,7 +16,7 @@ public sealed class TravelingSalesmanMoveProblem
         this.data = data;
     }
 
-    public override ObjectiveVector Evaluate(Permutation candidate, IRandomNumberGenerator random) =>
+    public override ObjectiveVector Evaluate(Permutation candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
         !IsTerminal(candidate, random) ? throw new ArgumentException("A complete tour is required for evaluation.", nameof(candidate)) : TourLength(candidate);
 
     public override bool IsTerminal(Permutation candidate, IRandomNumberGenerator random) =>

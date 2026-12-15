@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 using static HEAL.HeuristicLib.Encodings.SymbolicExpressions.ExpressionDraft;
 
@@ -5,6 +6,76 @@ namespace HEAL.HeuristicLib.Tests.Operators.Crossovers.SymbolicExpressionCrossov
 
 public sealed class SubtreeCrossoverTests
 {
+    // The donor root adds two nodes at depth one, so it fits only when both limits admit it.
+    [Theory]
+    [InlineData(3, 3, false, 3, 2)]
+    [InlineData(5, 2, false, 3, 2)]
+    [InlineData(5, 3, true, 5, 3)]
+    public void Cross_UsesTheDonorRootOnlyWhenBothLimitsAllowIt(
+        int maximumLength, int maximumDepth, bool donorRootFits, int expectedLength, int expectedDepth)
+    {
+        var space = new ExpressionTreeSearchSpace(maximumLength, maximumDepth, [Symbols.Addition],
+            ["x0", "x1", "x2", "x3"], constants: []);
+        var recipient = (Variable("x0") + Variable("x1")).Build(space);
+        var donor = (Variable("x2") + Variable("x3")).Build(space);
+        var expected = donorRootFits ? donor.Root : donor.Root.GetChild(0);
+        var random = new SequenceRandomNumberGenerator(0.9, 0.0); // Select the right leaf and then the first eligible donor.
+
+        var offspring = SubtreeCrossover.Cross(recipient, donor, random, space);
+
+        offspring.Root.GetChild(0).ShouldBeSameAs(recipient.Root.GetChild(0));
+        offspring.Root.GetChild(1).ShouldBeSameAs(expected);
+        offspring.Length.ShouldBe(expectedLength);
+        offspring.Depth.ShouldBe(expectedDepth);
+        space.Contains(offspring).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void CrossParents_FallsBackToTerminalsInBothParentsWhenInternalNodesAreAbsent()
+    {
+        var space = new ExpressionTreeSearchSpace(1, 1, [], ["x0", "x1"], constants: []);
+        var parents = Parents.From(Variable("x0").Build(space), Variable("x1").Build(space));
+        const double nextDraw = 0.625;
+        var random = new SequenceRandomNumberGenerator(0.0, 0.0, nextDraw);
+
+        var offspring = new SubtreeCrossover { InternalNodeProbability = 1.0 }.CrossParents(parents, random, space);
+
+        offspring.Root.ShouldBeSameAs(parents.Parent2.Root);
+        random.NextDouble().ShouldBe(nextDraw);
+    }
+
+    [Fact]
+    public void CrossParents_FallsBackWhenThePreferredDonorCategoryDoesNotFit()
+    {
+        var space = new ExpressionTreeSearchSpace(2, 3, [Symbols.Negation], ["x0", "x1"], constants: []);
+        var parents = Parents.From(Negate(Variable("x0")).Build(space), Negate(Variable("x1")).Build(space));
+        const double nextDraw = 0.625;
+        var random = new SequenceRandomNumberGenerator(0.5, 0.0, nextDraw); // Choose a terminal destination and prefer an internal donor.
+
+        var offspring = new SubtreeCrossover { InternalNodeProbability = 0.5 }.CrossParents(parents, random, space);
+
+        offspring.ToInfixString().ShouldBe("negate(x1)");
+        offspring.Root.GetChild(0).ShouldBeSameAs(parents.Parent2.Root.GetChild(0));
+        random.NextDouble().ShouldBe(nextDraw);
+    }
+
+    // The second eligible terminal replaces the first selection when its index draw lands below one-half.
+    [Theory]
+    [InlineData(0.49999999999999994, "(x0 + x2)")] // Math.BitDecrement(0.5)
+    [InlineData(0.5, "(x2 + x1)")]
+    public void CrossParents_SelectsBetweenMultipleTerminalsInThePreferredCategory(double destinationDraw, string expectedTree)
+    {
+        var space = new ExpressionTreeSearchSpace(3, 2, [Symbols.Addition], ["x0", "x1", "x2"], constants: []);
+        var parents = Parents.From((Variable("x0") + Variable("x1")).Build(space), Variable("x2").Build(space));
+        const double nextDraw = 0.625;
+        var random = new SequenceRandomNumberGenerator(0.0, destinationDraw, 0.0, nextDraw);
+
+        var offspring = new SubtreeCrossover { InternalNodeProbability = 0.0 }.CrossParents(parents, random, space);
+
+        offspring.ToInfixString().ShouldBe(expectedTree);
+        random.NextDouble().ShouldBe(nextDraw);
+    }
+
     [Fact]
     public void Cross_PreservesAggregateContainmentForNonCanonicalVariableOrigins()
     {
@@ -89,83 +160,32 @@ public sealed class SubtreeCrossoverTests
         searchSpace.Contains(offspring).ShouldBeTrue();
     }
 
-    [Fact]
-    public void Cross_RejectsDonorBranchThatWouldOnlyExceedTheDepthLimit()
-    {
-        var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 5,
-            maximumDepth: 2,
-            operations: [Symbols.Addition],
-            variables: ["x0", "x1", "x2", "x3"]);
-        var parent1 = (Variable("x0") + Variable("x1")).Build(searchSpace);
-        var parent2 = (Variable("x2") + Variable("x3")).Build(searchSpace);
-        var random = new SequenceRandomNumberGenerator(
-            0.9,  // Select parent1's x1 terminal at preorder index 2.
-            0.25); // Choose x2, the first donor that fits both limits; the addition fits the length but not the depth.
-
-        var offspring = SubtreeCrossover.Cross(
-            parent1,
-            parent2,
-            random,
-            searchSpace);
-
-        offspring.ToInfixString().ShouldBe("(x0 + x2)");
-        offspring.Length.ShouldBe(3);
-        offspring.Depth.ShouldBe(2);
-        searchSpace.Contains(offspring).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Cross_WithInternalNodeProbabilityOne_SelectsInternalNodes()
-    {
-        var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 7,
-            maximumDepth: 3,
-            operations: [Symbols.Addition, Symbols.Multiplication],
-            variables: ["x0", "x1", "x2", "x3"]);
-        var parent1 = (Variable("x0") + Variable("x1")).Build(searchSpace);
-        var parent2 = (Variable("x2") * Variable("x3")).Build(searchSpace);
-
-        var offspring = SubtreeCrossover.Cross(
-            parent1,
-            parent2,
-            RandomNumberGenerator.Create(123),
-            searchSpace,
-            internalNodeProbability: 1.0);
-
-        offspring.ShouldBe(parent2);
-    }
-
-    [Fact]
-    public void Cross_WithInternalNodeProbabilityZero_SelectsTerminalNodes()
-    {
-        var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 7,
-            maximumDepth: 3,
-            operations: [Symbols.Addition, Symbols.Multiplication],
-            variables: ["x0", "x1", "x2", "x3"]);
-        var parent1 = (Variable("x0") + Variable("x1")).Build(searchSpace);
-        var parent2 = (Variable("x2") * Variable("x3")).Build(searchSpace);
-
-        var offspring = SubtreeCrossover.Cross(
-            parent1,
-            parent2,
-            RandomNumberGenerator.Create(123),
-            searchSpace,
-            internalNodeProbability: 0.0);
-
-        offspring.Root.Symbol.ShouldBe(Symbols.Addition);
-        offspring.Length.ShouldBe(3);
-        searchSpace.Contains(offspring).ShouldBeTrue();
-    }
-
     [Theory]
-    [InlineData(-0.01)]
-    [InlineData(1.01)]
-    [InlineData(double.NaN)]
-    public void InternalNodeProbability_OutsideTheUnitRangeIsRetainedAsConfigured(double probability)
+    [InlineData(double.NaN, 0.0, 0.0, "negate(x1)")]
+    [InlineData(double.NegativeInfinity, 0.0, 0.0, "negate(x1)")]
+    [InlineData(Boundaries.JustBelowZero, 0.0, 0.0, "negate(x1)")]
+    [InlineData(0.0, 0.0, 0.0, "negate(x1)")]
+    [InlineData(Boundaries.JustAboveZero, 0.0, 0.0, "sqrt(x1)")]
+    [InlineData(0.5, 0.49999999999999994, 0.5, "x1")]
+    [InlineData(0.5, 0.5, 0.49999999999999994, "negate(sqrt(x1))")]
+    [InlineData(Boundaries.JustBelowOne, Boundaries.JustBelowOne, Boundaries.JustBelowOne, "negate(x1)")]
+    [InlineData(1.0, Boundaries.JustBelowOne, Boundaries.JustBelowOne, "sqrt(x1)")]
+    [InlineData(Boundaries.JustAboveOne, Boundaries.JustBelowOne, Boundaries.JustBelowOne, "sqrt(x1)")]
+    [InlineData(double.PositiveInfinity, Boundaries.JustBelowOne, Boundaries.JustBelowOne, "sqrt(x1)")]
+    public void InternalNodeProbability_ChoosesDestinationAndDonorIndependently(
+        double probability, double destinationDraw, double donorDraw, string expected)
     {
-        new SubtreeCrossover { InternalNodeProbability = probability }
-            .InternalNodeProbability.ShouldBe(probability);
+        var searchSpace = new ExpressionTreeSearchSpace(
+            maximumLength: 3,
+            maximumDepth: 3,
+            operations: [Symbols.Negation, Symbols.SquareRoot],
+            variables: ["x0", "x1"]);
+        var parents = Parents.From(Negate(Variable("x0")).Build(searchSpace), Sqrt(Variable("x1")).Build(searchSpace));
+        var crossover = new SubtreeCrossover { InternalNodeProbability = probability };
+
+        var offspring = crossover.CrossParents(parents, new SequenceRandomNumberGenerator(destinationDraw, donorDraw), searchSpace);
+
+        offspring.ToInfixString().ShouldBe(expected);
+        searchSpace.Contains(offspring).ShouldBeTrue();
     }
 }

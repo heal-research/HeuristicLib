@@ -1,16 +1,60 @@
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Creators.SymbolicExpressionCreators;
 
 public sealed class BalancedTreeCreatorTests
 {
+    // A unary grammar makes every requested length feasible. The default sampler includes both ends.
+    [Theory]
+    [InlineData(null, 0.0, 1)]
+    [InlineData(null, 0.5, 4)]
+    [InlineData(null, Boundaries.JustBelowOne, 7)]
+    [InlineData(1, Boundaries.JustBelowOne, 1)]
+    [InlineData(4, Boundaries.JustBelowOne, 4)]
+    [InlineData(7, 0.0, 7)]
+    public void CreateCandidate_UsesTheConfiguredLengthOrSamplesTheInclusiveRange(
+        int? requestedLength, double firstDraw, int expectedLength)
+    {
+        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation], ["x0"], constants: []);
+        var creator = new BalancedTreeCreator
+        {
+            RequestedLengthDistribution = requestedLength is int length ? new FixedDistribution<int>(length) : null
+        };
+        var random = new SequenceRandomNumberGenerator([firstDraw, .. new double[7]]);
+
+        var expression = creator.CreateCandidate(random, space);
+
+        expression.Length.ShouldBe(expectedLength);
+        expression.Depth.ShouldBe(expectedLength);
+        space.Contains(expression).ShouldBeTrue();
+    }
+
+    // Invalid sampled lengths: negative, zero and one above the maximum length of 7.
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(8)]
+    public void CreateCandidate_RejectsAnInvalidSampleBeforeCreatingNodes(int requestedLength)
+    {
+        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation], ["x0"], constants: []);
+        var creator = new BalancedTreeCreator { RequestedLengthDistribution = new FixedDistribution<int>(requestedLength) };
+
+        var error = Should.Throw<ArgumentOutOfRangeException>(() =>
+            creator.CreateCandidate(new SequenceRandomNumberGenerator(), space));
+
+        error.ParamName.ShouldBe("requestedLength");
+    }
+
     [Fact]
     public void Create_ExpandsEveryShallowerPositionBeforeTheNextLevel()
     {
         var searchSpace = CreateBinarySearchSpace(maximumLength: 7, maximumDepth: 4);
+        const double nextDraw = 0.625;
+        var random = new SequenceRandomNumberGenerator(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, nextDraw);
 
         var expression = BalancedTreeCreation.Create(
-            RandomNumberGenerator.Create(123),
+            random,
             searchSpace,
             requestedLength: 7);
 
@@ -20,6 +64,28 @@ public sealed class BalancedTreeCreatorTests
         expression.Root.GetChild(0).ShouldBeOfType<BinaryExpressionNode>();
         expression.Root.GetChild(1).ShouldBeOfType<BinaryExpressionNode>();
         searchSpace.Contains(expression).ShouldBeTrue();
+        random.NextDouble().ShouldBe(nextDraw);
+    }
+
+    [Theory]
+    [InlineData(3, 2)]
+    [InlineData(4, 0)]
+    public void Create_AllowsAnEarlyTerminalOnlyWhenAnotherPositionCanExpand(int maximumDepth, int expectedRightArity)
+    {
+        var space = CreateBinarySearchSpace(maximumLength: 7, maximumDepth);
+        var random = new SequenceRandomNumberGenerator(
+            0.0,        // Select the root position.
+            0.0, 0.99,  // Select and expand the left child.
+            0.0,        // Select the last shallow position.
+            0.0, 0.99,  // When deeper growth is possible, allow and select a terminal.
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+
+        var expression = BalancedTreeCreation.Create(random, space, requestedLength: 7, irregularity: 0.5);
+
+        expression.Length.ShouldBe(7);
+        expression.Root.GetChild(0).Arity.ShouldBe(2);
+        expression.Root.GetChild(1).Arity.ShouldBe(expectedRightArity);
+        space.Contains(expression).ShouldBeTrue();
     }
 
     [Fact]
@@ -40,27 +106,6 @@ public sealed class BalancedTreeCreatorTests
         expression.Depth.ShouldBe(3);
         operationChildren.ShouldBe(1);
         searchSpace.Contains(expression).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Create_IrregularityAllowsDeeperShapes()
-    {
-        var searchSpace = CreateBinarySearchSpace(maximumLength: 7, maximumDepth: 4);
-        var regular = BalancedTreeCreation.Create(
-            RandomNumberGenerator.Create(123),
-            searchSpace,
-            requestedLength: 7,
-            irregularity: 0.0);
-        var irregular = BalancedTreeCreation.Create(
-            new SequenceRandomNumberGenerator(Enumerable.Repeat(0.99, 20).ToArray()),
-            searchSpace,
-            requestedLength: 7,
-            irregularity: 1.0);
-
-        regular.Depth.ShouldBe(3);
-        irregular.Length.ShouldBe(7);
-        irregular.Depth.ShouldBe(4);
-        searchSpace.Contains(irregular).ShouldBeTrue();
     }
 
     [Fact]
@@ -131,28 +176,20 @@ public sealed class BalancedTreeCreatorTests
         searchSpace.Contains(expression).ShouldBeTrue();
     }
 
-    [Fact]
-    public void CreatorExecution_UsesItsConfiguredLengthDistributionAndIrregularity()
-    {
-        var searchSpace = CreateBinarySearchSpace(maximumLength: 7, maximumDepth: 4);
-        var creator = new BalancedTreeCreator
-        {
-            Irregularity = 0.0,
-            RequestedLengthDistribution = new FixedDistribution<int>(7)
-        };
-
-        var expression = creator.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace);
-
-        creator.Irregularity.ShouldBe(0.0);
-        expression.Length.ShouldBe(7);
-        expression.Depth.ShouldBe(3);
-    }
-
+    // Irregularity is a threshold rate: never for NaN or values at most zero, a draw strictly below it in (0, 1), always from one.
     [Theory]
-    [InlineData(-0.1)]
-    [InlineData(double.NegativeInfinity)]
-    [InlineData(double.NaN)]
-    public void Irregularity_OutsideTheUnitRangeIsRetainedAndNeverAllowsAnEarlyTerminal(double irregularity)
+    [InlineData(double.NaN, 0.0, 3)]
+    [InlineData(double.NegativeInfinity, 0.0, 3)]
+    [InlineData(Boundaries.JustBelowZero, 0.0, 3)]
+    [InlineData(0.0, 0.0, 3)]
+    [InlineData(Boundaries.JustAboveZero, 0.0, 4)]
+    [InlineData(0.5, 0.5, 3)]
+    [InlineData(0.5, 0.49999999999999994, 4)]
+    [InlineData(Boundaries.JustBelowOne, Boundaries.JustBelowOne, 3)]
+    [InlineData(1.0, Boundaries.JustBelowOne, 4)]
+    [InlineData(Boundaries.JustAboveOne, Boundaries.JustBelowOne, 4)]
+    [InlineData(double.PositiveInfinity, Boundaries.JustBelowOne, 4)]
+    public void Irregularity_EnablesAnEarlyTerminalOnlyWhenTheDrawIsBelowIt(double irregularity, double draw, int expectedDepth)
     {
         var searchSpace = CreateBinarySearchSpace(maximumLength: 7, maximumDepth: 4);
         var creator = new BalancedTreeCreator
@@ -160,41 +197,49 @@ public sealed class BalancedTreeCreatorTests
             Irregularity = irregularity,
             RequestedLengthDistribution = new FixedDistribution<int>(7)
         };
+        var draws = Enumerable.Repeat(Boundaries.JustBelowOne, 20).ToArray();
+        // The first two draws choose expansion positions. The third can allow an early terminal.
+        draws[2] = draw;
 
-        creator.Irregularity.ShouldBe(irregularity);
-
-        var expression = creator.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace);
+        var expression = creator.CreateCandidate(new SequenceRandomNumberGenerator(draws), searchSpace);
 
         expression.Length.ShouldBe(7);
+        expression.Depth.ShouldBe(expectedDepth);
+        searchSpace.Contains(expression).ShouldBeTrue();
     }
 
+    // Each budget is invalid below one and above the search space limit: -1, 0 and one past the limit.
     [Theory]
-    [InlineData(0)]
-    [InlineData(8)]
-    public void Create_RejectsRequestedLengthsOutsideTheAvailableBudget(int requestedLength)
+    [InlineData(-1, 3, "maximumLength")]
+    [InlineData(0, 3, "maximumLength")]
+    [InlineData(8, 3, "maximumLength")]
+    [InlineData(7, -1, "maximumDepth")]
+    [InlineData(7, 0, "maximumDepth")]
+    [InlineData(7, 4, "maximumDepth")]
+    public void CreateSubtree_IdentifiesTheInvalidBudget(int maximumLength, int maximumDepth, string expectedParameter)
     {
         var searchSpace = CreateBinarySearchSpace(maximumLength: 7, maximumDepth: 3);
 
-        Should.Throw<ArgumentOutOfRangeException>(() =>
-            BalancedTreeCreation.Create(
-                RandomNumberGenerator.Create(123),
-                searchSpace,
-                requestedLength));
-    }
-
-    [Theory]
-    [InlineData(8, 3)]
-    [InlineData(7, 4)]
-    public void CreateSubtree_RejectsBudgetsBeyondTheSearchSpace(int maximumLength, int maximumDepth)
-    {
-        var searchSpace = CreateBinarySearchSpace(maximumLength: 7, maximumDepth: 3);
-
-        Should.Throw<ArgumentOutOfRangeException>(() =>
+        var error = Should.Throw<ArgumentOutOfRangeException>(() =>
             BalancedTreeCreation.CreateSubtree(
-                RandomNumberGenerator.Create(123),
+                new SequenceRandomNumberGenerator(),
                 searchSpace,
                 maximumLength,
                 maximumDepth));
+
+        error.ParamName.ShouldBe(expectedParameter);
+    }
+
+    [Fact]
+    public void CreateSubtree_RejectsARequestThatFitsTheSearchSpaceButExceedsTheSubtreeBudget()
+    {
+        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation], ["x0"], constants: []);
+
+        var error = Should.Throw<ArgumentOutOfRangeException>(() =>
+            BalancedTreeCreation.CreateSubtree(new SequenceRandomNumberGenerator(), space, maximumLength: 3,
+                maximumDepth: 3, requestedLength: 4));
+
+        error.ParamName.ShouldBe("requestedLength");
     }
 
     private static ExpressionTreeSearchSpace CreateBinarySearchSpace(int maximumLength, int maximumDepth)

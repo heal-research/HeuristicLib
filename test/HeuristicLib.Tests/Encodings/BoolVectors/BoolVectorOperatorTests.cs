@@ -1,6 +1,7 @@
 using HEAL.HeuristicLib.Encodings.BoolVectors;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 // Deliberately not mirroring the folder: a HEAL.HeuristicLib.Tests.Encodings namespace would shadow
 // HEAL.HeuristicLib.Encodings for every unqualified reference elsewhere in this assembly.
@@ -28,41 +29,61 @@ public class BoolVectorOperatorTests
             populationSize: 40,
             maximumGenerations: 60);
 
-        var finalState = await algorithm.CompleteAsync(
+        var finalState = await algorithm.RunToCompletionAsync(
             problem,
             RandomNumberGenerator.Create(seed: 42),
-            ct: TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         var best = finalState.Population.EvaluatedCandidates
-            .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.TotalOrderComparer)!;
+            .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
 
         best.Candidate.Count.ShouldBe(24);
         searchSpace.Contains(best.Candidate).ShouldBeTrue();
         best.Candidate.TrueCount().ShouldBeGreaterThan(12);
     }
 
-    [Fact]
-    public void RandomBoolVectorCreator_ProducesTheSearchSpaceLength()
+    // NextBool owns the threshold partition. A draw just below the probability sets the first position and a draw at it
+    // leaves the second unset, through both the configured operator and the static entry point.
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0.25)]
+    public void RandomBoolVectorCreator_ForwardsItsSetProbability(double? setProbability)
     {
-        var searchSpace = new BoolVectorSearchSpace(16);
-        var random = RandomNumberGenerator.Create(seed: 7);
+        var searchSpace = new BoolVectorSearchSpace(2);
+        var probability = setProbability ?? 0.5;
+        double[] draws = [Math.BitDecrement(probability), probability];
+        var creator = setProbability is double configuredProbability
+            ? new RandomBoolVectorCreator { SetProbability = configuredProbability }
+            : new RandomBoolVectorCreator();
 
-        var candidate = RandomBoolVectorCreator.Create(random, searchSpace);
+        var configured = creator.CreateCandidate(new SequenceRandomNumberGenerator(draws), searchSpace);
+        var direct = setProbability is double directProbability
+            ? RandomBoolVectorCreator.Create(new SequenceRandomNumberGenerator(draws), searchSpace.Length, directProbability)
+            : RandomBoolVectorCreator.Create(new SequenceRandomNumberGenerator(draws), searchSpace);
 
-        candidate.Count.ShouldBe(16);
-        searchSpace.Contains(candidate).ShouldBeTrue();
+        configured.ShouldBe([true, false]);
+        direct.ShouldBe([true, false]);
     }
 
     [Fact]
-    public void BitFlipMutator_PreservesLengthAndCanChangeTheSetCount()
+    public void BitUniformCrossover_MatchesBothReferenceExamples()
     {
-        var random = RandomNumberGenerator.Create(seed: 11);
-        var parent = new BoolVector(Enumerable.Repeat(false, 32));
+        BoolVector first = [false, false, false, false, true, false, false, false, false];
+        BoolVector second = [true, true, false, true, false, false, false, false, true];
+        double[] draws = [0.35, 0.62, 0.18, 0.42, 0.83, 0.76, 0.39, 0.51, 0.36];
+        BitUniformCrossover.Cross(new SequenceRandomNumberGenerator(draws), [first, second])
+            .ShouldBe(new BoolVector(false, true, false, false, false, false, false, false, false));
+        BitUniformCrossover.Cross(new SequenceRandomNumberGenerator(draws), [second, first])
+            .ShouldBe(new BoolVector(true, false, false, true, true, false, false, false, true));
+        first[4].ShouldBeTrue();
+        second[4].ShouldBeFalse();
+    }
 
-        var mutant = BitFlipMutator.Mutate(parent, random, flipProbability: 0.5);
-
-        mutant.Count.ShouldBe(32);
-        mutant.TrueCount().ShouldBeGreaterThan(0);
+    [Fact]
+    public void BitUniformCrossover_ValidatesParentCountAndAcceptsEmptyCandidates()
+    {
+        Should.Throw<ArgumentException>(() => BitUniformCrossover.Cross(new SequenceRandomNumberGenerator(), []));
+        BitUniformCrossover.Cross(new SequenceRandomNumberGenerator(), [[], []]).ShouldBeEmpty();
     }
 
     /// <remarks>

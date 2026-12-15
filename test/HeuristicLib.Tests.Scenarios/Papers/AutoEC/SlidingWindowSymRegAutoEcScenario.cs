@@ -1,11 +1,12 @@
 using HEAL.HeuristicLib.Data;
 using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 using HEAL.HeuristicLib.MachineLearning;
+using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using HEAL.HeuristicLib.Problems.Dynamic.SlidingWindowRegression;
 using HEAL.HeuristicLib.Problems.MachineLearning;
 using MetaOptimizationGenotype =
-    HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.RealVectors.RealVector,
+    HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.RealVectors.RealVector,
         HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>;
 
 namespace HEAL.HeuristicLib.Tests.Scenarios.Papers.AutoEC;
@@ -31,11 +32,11 @@ public partial class AutoEcPaperScenarioTests
         protected override int EpochLength => epochLength;
         protected override AutoEcParameterRange MutationRateRange => new("mutationRate", "real", 0.01, 0.2);
         protected override AutoEcParameterRange PopulationSizeRange => new("populationSize", "integer", 8, 20);
-        protected override IReadOnlyList<AutoEcOperatorChoice<ICrossover<ExpressionTree>>> CrossoverChoices { get; } =
+        protected override IReadOnlyList<AutoEcOperatorChoice<IOperator<Crossover, ExpressionTree>>> CrossoverChoices { get; } =
         CreateCrossoverChoices<ExpressionTree>([
             new(nameof(SubtreeCrossover), new SubtreeCrossover())
         ]);
-        protected override IReadOnlyList<AutoEcOperatorChoice<IMutator<ExpressionTree>>> MutatorChoices { get; } =
+        protected override IReadOnlyList<AutoEcOperatorChoice<IOperator<Mutation, ExpressionTree>>> MutatorChoices { get; } =
         CreateMutatorChoices<ExpressionTree>([
             new(nameof(NodeReplacementMutator), new NodeReplacementMutator()),
             new(nameof(LocalPerturbationMutator), new LocalPerturbationMutator()),
@@ -91,7 +92,7 @@ public partial class AutoEcPaperScenarioTests
         protected override IAlgorithm<ExpressionTree, PopulationState<ExpressionTree>>
             CreateAlgorithm(
                 SlidingWindowSymbolicRegressionProblem problem,
-                IEvaluator<ExpressionTree> evaluator,
+                IOperator<Evaluation, ExpressionTree> evaluator,
                 MetaOptimizationGenotype hyperParameters)
         {
             var creator = new ProbabilisticTreeCreator();
@@ -101,7 +102,7 @@ public partial class AutoEcPaperScenarioTests
             var populationSize = hyperParameters.Part2[0];
             var mutationRate = hyperParameters.Part1[0];
             var refiner = new NumericParameterFittingRefiner { MaximumIterations = 5 };
-            IInterceptor<ExpressionTree>? interceptor = null;
+            IOperator<Interception<PopulationState<ExpressionTree>>, ExpressionTree>? interceptor = null;
 
             return ChildAlgorithmKind switch
             {

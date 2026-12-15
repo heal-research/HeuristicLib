@@ -51,9 +51,7 @@ public class PermutationCrossoverCatalogTests
         {
             var parent = Permutation.Range(length);
             var parents = new Parents<Permutation>(parent, parent);
-            if (name is nameof(MaximalPreservativeCrossover) or nameof(PartiallyMatchedCrossover))
-                Should.Throw<ArgumentException>(() => crossover.CrossParents(parents, new SequenceRandomNumberGenerator()));
-            else if (length < 2)
+            if (name is nameof(MaximalPreservativeCrossover) || length < 2)
                 crossover.CrossParents(parents, new SequenceRandomNumberGenerator()).ShouldBeSameAs(parent);
             else
                 crossover.CrossParents(parents, RandomNumberGenerator.Create(1)).ShouldBe(parent);
@@ -106,7 +104,7 @@ public class PermutationCrossoverCatalogTests
     {
         Permutation parent2 = [1, 0, 3, 2, 5, 4, 7, 6];
 
-        OrderCrossover2.Cross(Permutation.Range(8), parent2, new SequenceRandomNumberGenerator(0.3, 0.4))
+        OrderCrossover2.Cross(Permutation.Range(8), parent2, new SequenceRandomNumberGenerator(0.3, 0.5))
             .ShouldBe(Permutation.Create(1, 0, 2, 3, 4, 5, 7, 6));
     }
 

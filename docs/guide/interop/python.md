@@ -4,7 +4,7 @@ HeuristicLib can run inside Python through [pythonnet](https://pythonnet.github.
 
 ## Requirements
 
-- .NET 10 SDK
+- .NET 10 SDK or later
 - Python 3.10 or newer
 - A local clone of HeuristicLib
 
@@ -61,39 +61,48 @@ pythonnet can convert many Python values automatically. Create explicit .NET arr
 
 ```python
 from System import Array, Double
-from HEAL.HeuristicLib.PythonInterop import (
-    InteractiveSymbolicRegression,
-    InteractiveSymRegParameters,
-)
+from HEAL.HeuristicLib.PythonInterop import InteractiveSymbolicRegression
 
 x = Array[Double]([-2.0, -1.0, 0.0, 1.0, 2.0])
 y = Array[Double]([5.0, 2.0, 1.0, 2.0, 5.0])
 
 data = InteractiveSymbolicRegression.CreateRegressionDataFromArrays(x, y)
-
-parameters = InteractiveSymRegParameters()
-parameters.PopulationSize = 100
-parameters.Generations = 30
-parameters.Seed = 42
 ```
+
+## Change settings by path
+
+Python changes an algorithm's settings by [parameter path](/guide/fundamentals/configurations#settings-by-path), such as `PopulationSize` or `Selector.TournamentSize`. `WithParameterValue` returns a changed copy and converts a Python number to the declared numeric type when nothing is lost:
+
+```python
+from HEAL.HeuristicLib.Execution import ParameterPathExtensions
+
+algorithm = InteractiveSymbolicRegression.CreateAlgorithm()
+for path, value in {"PopulationSize": 100, "MaximumGenerations": 30}.items():
+    algorithm = ParameterPathExtensions.WithParameterValue(algorithm, path, value)
+
+for entry in ParameterPathExtensions.GetParameterValues(algorithm):
+    print(entry.Path, entry.Value)
+```
+
+Call these methods on `ParameterPathExtensions` with the configuration as the first argument. pythonnet cannot infer a generic type argument, so it calls the form that returns `IConfigurationNode`; pass the result on unchanged.
 
 The interop assembly also contains helpers for symbolic regression callbacks, regression data, experiment results and genealogy analysis. These APIs may change while the Python integration is being developed.
 
 ## Run the interactive example
 
-The [interactive symbolic regression demonstrator](https://github.com/heal-research/HeuristicLib/tree/dev/python-samples/PythonInteractiveDemonstrator) is the most complete Python example. It uses FastAPI and pythonnet to run HeuristicLib and stream each generation to a browser.
+The [interactive symbolic regression demonstrator](https://github.com/heal-research/HeuristicLib/tree/main/python-samples/PythonInteractiveDemonstrator) is the most complete Python example. It uses FastAPI and pythonnet to run HeuristicLib and stream each generation to a browser.
 
-From the repository root:
+The samples declare their Python dependencies in `python-samples/pyproject.toml`. From the repository root, with [uv](https://docs.astral.sh/uv/):
 
 ```console
 dotnet publish src/HeuristicLib.PythonInterop --configuration Release
-python -m pip install -r python-samples/PythonInteractiveDemonstrator/requirements.txt
-python python-samples/PythonInteractiveDemonstrator/app.py
+cd python-samples
+uv run PythonInteractiveDemonstrator/app.py
 ```
 
 Open `http://localhost:8765` after the server starts.
 
-The `python-samples/PythonInteroperability` directory contains notebooks for Python callbacks and custom symbolic regression scoring. They use the same local publish workflow.
+The `python-samples/PythonInteroperability` directory contains notebooks for core types, Python callbacks and custom symbolic regression scoring, and `best_so_far_curve.py`, which plots a run's best quality over evaluations. They use the same local publish workflow and environment. The [Python samples readme](https://github.com/heal-research/HeuristicLib/tree/main/python-samples) shows how to run them and how to install the dependencies with pip instead of uv.
 
 ## Current limitations
 

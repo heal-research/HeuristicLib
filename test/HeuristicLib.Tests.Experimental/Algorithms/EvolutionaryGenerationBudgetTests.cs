@@ -7,8 +7,31 @@ namespace HEAL.HeuristicLib.Tests.Algorithms.Evolutionary;
 
 public class EvolutionaryGenerationBudgetTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OpenEndedReevaluatesOnlyNonemptyParents(bool empty)
+    {
+        var problem = CreateSingleObjectiveProblem();
+        var algorithm = CreateOpenEndedRelevantAllelesPreservingGeneticAlgorithm(problem) with
+        {
+            MaximumGenerations = 1,
+            Reevaluation = Trigger.EveryIteration()
+        };
+        var initial = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
+        if (empty)
+            initial = initial with { Population = new Population<RealVector>() };
+        var batches = new List<int>();
+        var observed = algorithm.Substitute(algorithm.Evaluator.Invocations.Observing(call => batches.Add(call.Candidates.Count)));
+
+        observed.RunToCompletion(problem, RandomNumberGenerator.Create(2), initialState: initial, cancellationToken: TestContext.Current.CancellationToken);
+
+        batches.Count.ShouldBe(empty ? 1 : 2);
+        batches[0].ShouldBe(algorithm.PopulationSize);
+    }
+
     [Fact]
-    public void EvolutionStrategy_Stream_WithMaximumGenerations_YieldsConfiguredNumberOfStates()
+    public void EvolutionStrategy_RunStreaming_WithMaximumGenerations_YieldsConfiguredNumberOfStates()
     {
         var problem = CreateSingleObjectiveProblem();
         var algorithm = CreateEvolutionStrategy(problem) with
@@ -16,17 +39,17 @@ public class EvolutionaryGenerationBudgetTests
             MaximumGenerations = 3
         };
 
-        var states = algorithm.Stream(
+        var states = algorithm.RunStreaming(
           problem,
           RandomNumberGenerator.Create(42),
-          ct: TestContext.Current.CancellationToken).ToList();
+          cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.Count.ShouldBe(3);
         states.All(state => state.Population.EvaluatedCandidates.Count == 6).ShouldBeTrue();
     }
 
     [Fact]
-    public void NSGA2_Stream_WithMaximumGenerations_YieldsConfiguredNumberOfStates()
+    public void NSGA2_RunStreaming_WithMaximumGenerations_YieldsConfiguredNumberOfStates()
     {
         var problem = CreateMultiObjectiveProblem();
         var algorithm = CreateNSGA2(problem) with
@@ -34,10 +57,10 @@ public class EvolutionaryGenerationBudgetTests
             MaximumGenerations = 3
         };
 
-        var states = algorithm.Stream(
+        var states = algorithm.RunStreaming(
           problem,
           RandomNumberGenerator.Create(42),
-          ct: TestContext.Current.CancellationToken).ToList();
+          cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.Count.ShouldBe(3);
         states.All(state => state.Population.EvaluatedCandidates.Count == 6).ShouldBeTrue();
@@ -47,7 +70,7 @@ public class EvolutionaryGenerationBudgetTests
     }
 
     [Fact]
-    public void AlpsGeneticAlgorithm_Stream_WithMaximumGenerations_YieldsConfiguredNumberOfStates()
+    public void AlpsGeneticAlgorithm_RunStreaming_WithMaximumGenerations_YieldsConfiguredNumberOfStates()
     {
         var problem = CreateSingleObjectiveProblem();
         var algorithm = CreateAlpsGeneticAlgorithm(problem) with
@@ -55,18 +78,18 @@ public class EvolutionaryGenerationBudgetTests
             MaximumGenerations = 3
         };
 
-        var states = algorithm.Stream(
+        var states = algorithm.RunStreaming(
           problem,
           RandomNumberGenerator.Create(42),
-          ct: TestContext.Current.CancellationToken).ToList();
+          cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.Count.ShouldBe(3);
-        states.All(state => state.Population.Single().EvaluatedCandidates.Count == 6).ShouldBeTrue();
-        states.Select(state => state.Ages.Single().Distinct().Single()).ShouldBe([0, 1, 2]);
+        states.All(state => state.Population.EvaluatedCandidates.Count == 6).ShouldBeTrue();
+        states.Select(state => state.Generation).ShouldBe([0, 1, 2]);
     }
 
     [Fact]
-    public void OpenEndedRelevantAllelesPreservingGeneticAlgorithm_Stream_WithMaximumGenerations_YieldsConfiguredNumberOfStates()
+    public void OpenEndedRelevantAllelesPreservingGeneticAlgorithm_RunStreaming_WithMaximumGenerations_YieldsConfiguredNumberOfStates()
     {
         var problem = CreateSingleObjectiveProblem();
         var algorithm = CreateOpenEndedRelevantAllelesPreservingGeneticAlgorithm(problem) with
@@ -74,10 +97,10 @@ public class EvolutionaryGenerationBudgetTests
             MaximumGenerations = 3
         };
 
-        var states = algorithm.Stream(
+        var states = algorithm.RunStreaming(
           problem,
           RandomNumberGenerator.Create(42),
-          ct: TestContext.Current.CancellationToken).ToList();
+          cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.Count.ShouldBe(3);
         states.All(state => state.Population.EvaluatedCandidates.Count > 0).ShouldBeTrue();
@@ -90,20 +113,20 @@ public class EvolutionaryGenerationBudgetTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    public void Stream_WithNonpositiveMaximumGenerations_YieldsNoStates(int maximumGenerations)
+    public void RunStreaming_WithNonpositiveMaximumGenerations_YieldsNoStates(int maximumGenerations)
     {
         var singleObjectiveProblem = CreateSingleObjectiveProblem();
         var multiObjectiveProblem = CreateMultiObjectiveProblem();
         var ct = TestContext.Current.CancellationToken;
 
         (CreateEvolutionStrategy(singleObjectiveProblem) with { MaximumGenerations = maximumGenerations })
-            .Stream(singleObjectiveProblem, RandomNumberGenerator.Create(42), ct: ct).ShouldBeEmpty();
+            .RunStreaming(singleObjectiveProblem, RandomNumberGenerator.Create(42), cancellationToken: ct).ShouldBeEmpty();
         (CreateNSGA2(multiObjectiveProblem) with { MaximumGenerations = maximumGenerations })
-            .Stream(multiObjectiveProblem, RandomNumberGenerator.Create(42), ct: ct).ShouldBeEmpty();
+            .RunStreaming(multiObjectiveProblem, RandomNumberGenerator.Create(42), cancellationToken: ct).ShouldBeEmpty();
         (CreateAlpsGeneticAlgorithm(singleObjectiveProblem) with { MaximumGenerations = maximumGenerations })
-            .Stream(singleObjectiveProblem, RandomNumberGenerator.Create(42), ct: ct).ShouldBeEmpty();
+            .RunStreaming(singleObjectiveProblem, RandomNumberGenerator.Create(42), cancellationToken: ct).ShouldBeEmpty();
         (CreateOpenEndedRelevantAllelesPreservingGeneticAlgorithm(singleObjectiveProblem) with { MaximumGenerations = maximumGenerations })
-            .Stream(singleObjectiveProblem, RandomNumberGenerator.Create(42), ct: ct).ShouldBeEmpty();
+            .RunStreaming(singleObjectiveProblem, RandomNumberGenerator.Create(42), cancellationToken: ct).ShouldBeEmpty();
     }
 
     private static TestFunctionProblem CreateSingleObjectiveProblem()
@@ -150,12 +173,12 @@ public class EvolutionaryGenerationBudgetTests
     {
         return new AlpsGeneticAlgorithm<RealVector>
         {
-            PopulationSize = 6,
+            LayerSize = 6,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
             Crossover = new SinglePointCrossover(),
             Mutator = new GaussianMutator(0.1, 0.1),
             MutationRate = 0.5,
-            Selector = RandomSelector.For(problem),
+            Selector = new RandomSelector<AgedCandidate<RealVector>>(),
             Elites = 0
         };
     }

@@ -7,76 +7,71 @@ namespace HEAL.HeuristicLib.Tests.Operators.Selectors;
 
 public class EliteSelectorTests
 {
-    [Fact]
-    public void Select_TakesElitesFirstThenAsksChildForRemainingPlaces()
+    // The requested count and the available population both cap elite selection.
+    public static TheoryData<int, int, string[], int?> EliteCounts => new()
     {
-        var recording = new RecordingSelector();
-        var selected = Select(recording, elites: 1, count: 3);
+        { -1, 3, ["worst", "worst", "worst"], 3 },
+        { 0, 3, ["worst", "worst", "worst"], 3 },
+        { 1, 3, ["best", "worst", "worst"], 2 },
+        { 2, 3, ["best", "middle", "worst"], 1 },
+        { 3, 3, ["best", "middle", "worst"], null },
+        { 4, 3, ["best", "middle", "worst"], null },
+        { 4, 2, ["best", "middle"], null },
+        { 4, 4, ["best", "middle", "worst", "worst"], 1 },
+        { 1, 0, [], null },
+    };
 
-        selected.Select(candidate => candidate.Candidate).ShouldBe(["best", "worst", "worst"]);
-        recording.RequestedCounts.ShouldBe([2]);
+    [Theory]
+    [MemberData(nameof(EliteCounts))]
+    public void Select_TakesTheBestAvailableElitesAndRequestsOnlyTheRemainingPlaces(
+        int elites, int count, string[] expected, int? expectedChildCount)
+    {
+        var requestedCounts = new List<int>();
+        var child = new RecordingSelector(requestedCounts.Add);
+
+        var selected = Select(child, elites, count);
+
+        selected.Select(candidate => candidate.Candidate).ShouldBe(expected);
+        requestedCounts.ShouldBe(expectedChildCount is int remaining ? [remaining] : []);
     }
 
     [Fact]
-    public void Select_WhenElitesFillRequestedCount_DoesNotInvokeChildSelector()
+    public void Select_WithoutElites_NeedsNoTotalOrder()
     {
-        var recording = new RecordingSelector();
-        var selected = Select(recording, elites: 3, count: 3);
+        var requestedCounts = new List<int>();
+        var child = new RecordingSelector(requestedCounts.Add);
 
-        selected.Count.ShouldBe(3);
-        recording.RequestedCounts.ShouldBeEmpty();
+        var selected = Select(child, 0, 2, MultiObjective.Minimize(2));
+
+        selected.Select(candidate => candidate.Candidate).ShouldBe(["worst", "worst"]);
+        requestedCounts.ShouldBe([2]);
     }
 
-    /// <summary>
-    /// Elites above the requested count must not enlarge the selection, and must never ask the child for a
-    /// negative number of places.
-    /// </summary>
-    [Fact]
-    public void Select_WhenElitesExceedRequestedCount_ReturnsExactlyRequestedCountWithoutInvokingChildSelector()
-    {
-        var recording = new RecordingSelector();
-        var selected = Select(recording, elites: 10, count: 2);
-
-        selected.Count.ShouldBe(2);
-        recording.RequestedCounts.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void Select_WithNonpositiveElites_AsksChildForTheCompleteSelection()
-    {
-        var recording = new RecordingSelector();
-        var selected = Select(recording, elites: 0, count: 3);
-
-        selected.Count.ShouldBe(3);
-        recording.RequestedCounts.ShouldBe([3]);
-    }
-
-    private static IReadOnlyList<EvaluatedCandidate<string>> Select(RecordingSelector childSelector, int elites, int count)
+    private static IReadOnlyList<EvaluatedCandidate<string>> Select(RecordingSelector childSelector, int elites, int count, ObjectiveDirections? objective = null)
     {
         var population = new[]
         {
-            EvaluatedCandidate.From("best", new ObjectiveVector(0)),
             EvaluatedCandidate.From("middle", new ObjectiveVector(1)),
+            EvaluatedCandidate.From("best", new ObjectiveVector(0)),
             EvaluatedCandidate.From("worst", new ObjectiveVector(2))
         };
 
         var selector = new EliteSelector<string>(childSelector) { Elites = elites };
-        var execution = ResolutionScope.Create().Resolve<string, ISearchSpace<string>, IProblem<string, ISearchSpace<string>>>(selector);
+        var problem = FuncProblem.Create(static (string _) => 0.0, HEAL.HeuristicLib.Tests.TestSupport.Mocks.DummySearchSpace<string>.Instance, objective ?? SingleObjective.Minimize);
+        var executor = ResolutionScope.Create().Resolve<string, ISearchSpace<string>, IProblem<string, ISearchSpace<string>>>(selector, problem);
 
-        return execution.Select(population, SingleObjective.Minimize, count, new SequenceRandomNumberGenerator(0.5), null!, null!);
+        return executor.Select(population, count, new SequenceRandomNumberGenerator());
     }
 
     /// <summary>
     /// Records every requested count so the tests can assert that the child is asked only for the places that
     /// actually remain, and is not called at all when none do.
     /// </summary>
-    private sealed record RecordingSelector : StatelessSelector<string>
+    private sealed record RecordingSelector(Action<int> RecordRequestedCount) : StatelessSelector<string>
     {
-        public List<int> RequestedCounts { get; } = [];
-
         public override IReadOnlyList<EvaluatedCandidate<string>> Select(IReadOnlyList<EvaluatedCandidate<string>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random)
         {
-            RequestedCounts.Add(count);
+            RecordRequestedCount(count);
             return [.. Enumerable.Repeat(population[^1], count)];
         }
     }

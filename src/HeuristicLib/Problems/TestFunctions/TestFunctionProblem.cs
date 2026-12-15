@@ -15,7 +15,7 @@ public class TestFunctionProblem : RealVectorProblem<TestFunctionProblem>
         TestFunction = testFunction;
     }
 
-    public override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random) => TestFunction.Evaluate(solution);
+    public override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default) => TestFunction.Evaluate(solution);
 
     private static BoundedRealVectorSearchSpace GetEncoding(ITestFunction testFunction) => new(testFunction.Dimension, testFunction.Min, testFunction.Max);
 }

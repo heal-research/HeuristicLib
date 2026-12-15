@@ -1,24 +1,3 @@
-#region License Information
-/* HeuristicLab
- * Copyright (C) Heuristic and Evolutionary Algorithms Laboratory (HEAL)
- *
- * This file is part of HeuristicLab.
- *
- * HeuristicLab is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * HeuristicLab is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with HeuristicLab. If not, see <http://www.gnu.org/licenses/>.
- */
-#endregion
-
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Random;
@@ -26,10 +5,14 @@ using HEAL.HeuristicLib.Random;
 namespace HEAL.HeuristicLib.Encodings.Permutations;
 
 /// <summary>
-/// Reorders selected values in the second parent according to their order in the first parent.
+/// Selects a subset of values from Parent1 and imposes their relative order on the positions they occupy in Parent2.
+/// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
-/// <remarks>Permutations with fewer than two elements are returned unchanged without random draws.</remarks>
-public sealed record OrderBasedCrossover : SingleCandidateCrossover<Permutation>
+/// <remarks>
+/// Described as order-based crossover by Syswerda (1991), Schedule Optimization Using Genetic Algorithms, in Davis
+/// (ed.), Handbook of Genetic Algorithms, Van Nostrand Reinhold.
+/// </remarks>
+public record OrderBasedCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>
         Cross(parents.Parent1, parents.Parent2, random);
@@ -40,59 +23,22 @@ public sealed record OrderBasedCrossover : SingleCandidateCrossover<Permutation>
             return parent1;
 
         var length = parent1.Count;
-        var result = new int[length];
-        var selectedNumbers = new int[random.NextInt(length + 1)];
-        var numberSelected = new bool[length];
-        int index, selectedIndex, currentIndex;
-
-        for (var i = 0; i < selectedNumbers.Length; i++)
+        var count = random.NextInt(length + 1);
+        var pool = Enumerable.Range(0, length).ToList();
+        var selected = new bool[length];
+        for (var i = 0; i < count; i++)
         {
-            // select numbers for array
-            index = 0;
-            while (numberSelected[parent1[index]])
-            {
-                // find first valid index
-                index++;
-            }
-
-            selectedIndex = random.NextInt(length - i);
-            currentIndex = 0;
-            while (index < parent1.Count && currentIndex != selectedIndex)
-            {
-                // find selected number
-                index++;
-                if (!numberSelected[parent1[index]])
-                {
-                    currentIndex++;
-                }
-            }
-            numberSelected[parent1[index]] = true;
+            var index = random.NextInt(pool.Count);
+            selected[parent1[pool[index]]] = true;
+            pool.RemoveAt(index);
         }
-
-        index = 0;
-        for (var i = 0; i < parent1.Count; i++)
-        {
-            // copy selected numbers in array
-            if (numberSelected[parent1[i]])
-            {
-                selectedNumbers[index] = parent1[i];
-                index++;
-            }
-        }
-
-        index = 0;
+        var ordered = parent1.Where(value => selected[value]).ToArray();
+        var next = 0;
+        var result = parent2.ToArray();
         for (var i = 0; i < result.Length; i++)
         {
-            // copy rest of second permutation and selected numbers in order of first permutation
-            if (numberSelected[parent2[i]])
-            {
-                result[i] = selectedNumbers[index];
-                index++;
-            }
-            else
-            {
-                result[i] = parent2[i];
-            }
+            if (selected[result[i]])
+                result[i] = ordered[next++];
         }
         return Permutation.FromOwnedArray(result);
     }

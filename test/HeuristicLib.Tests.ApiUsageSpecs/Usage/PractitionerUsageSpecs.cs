@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Analysis;
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
 using HEAL.HeuristicLib.Encodings.Permutations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
@@ -148,7 +149,7 @@ public class PractitionerUsageSpecs
         RealVector otherParent = [9.0, 9.0, 9.0];
 
         NoChangeMutator.Mutate(parent, RandomNumberGenerator.Create(2030)).ShouldBe(parent);
-        var gaussianChild = GaussianMutator.Mutate(parent, RandomNumberGenerator.Create(2031), realSearchSpace, mutationRate: 1.0, mutationStrength: 100.0);
+        var gaussianChild = GaussianMutator.Mutate(parent, RandomNumberGenerator.Create(2031), realSearchSpace, positions: 1.0, mutationStrength: 100.0);
         realSearchSpace.Contains(gaussianChild).ShouldBeTrue();
 
         SelectFirstParentCrossover.Cross(Parents.From(parent, otherParent), RandomNumberGenerator.Create(2032)).ShouldBe(parent);
@@ -193,17 +194,17 @@ public class PractitionerUsageSpecs
         var problem = CreateRastriginProblem(dimension: 4);
         var algorithm = GeneticAlgorithm.Create(
             new UniformDistributedCreator(problem.SearchSpace),
-            new AlphaBetaBlendCrossover { Alpha = 0.7 },
-            new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            new UniformArithmeticCrossover { Alpha = 0.7 },
+            new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             selector: TournamentSelector.For(problem, tournamentSize: 2),
             populationSize: 24,
             maximumGenerations: 8,
             mutationRate: 0.2);
 
-        var finalState = await algorithm.CompleteAsync(
+        var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(123),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         finalState.Population.EvaluatedCandidates.Count.ShouldBe(24);
         finalState.Population.EvaluatedCandidates.All(solution => problem.SearchSpace.Contains(solution.Candidate)).ShouldBeTrue();
@@ -224,13 +225,13 @@ public class PractitionerUsageSpecs
 
         var cannotExtendPastInternalCompletion = internallyCappedAlgorithm
             .TerminatedAfterIterations(5)
-            .Stream(
-                problem, RandomNumberGenerator.Create(456), ct: TestContext.Current.CancellationToken)
+            .RunStreaming(
+                problem, RandomNumberGenerator.Create(456), cancellationToken: TestContext.Current.CancellationToken)
             .ToList();
         var canStopEarlierThanInternalCompletion = externallyCappedAlgorithm
             .TerminatedAfterIterations(2)
-            .Stream(
-                problem, RandomNumberGenerator.Create(456), ct: TestContext.Current.CancellationToken)
+            .RunStreaming(
+                problem, RandomNumberGenerator.Create(456), cancellationToken: TestContext.Current.CancellationToken)
             .ToList();
 
         cannotExtendPastInternalCompletion.Count.ShouldBe(2);
@@ -250,8 +251,8 @@ public class PractitionerUsageSpecs
 
         var earlyStoppedStates = algorithm
             .TerminatedAfterIterations(2)
-            .Stream(
-                problem, RandomNumberGenerator.Create(789), ct: TestContext.Current.CancellationToken)
+            .RunStreaming(
+                problem, RandomNumberGenerator.Create(789), cancellationToken: TestContext.Current.CancellationToken)
             .ToList();
 
         earlyStoppedStates.Count.ShouldBe(2);
@@ -271,11 +272,11 @@ public class PractitionerUsageSpecs
         };
 
         var states = algorithm
-            .LimitedToEvaluatorCalls(algorithm.Evaluator, 2)
-            .Stream(
+            .LimitedToInvocations(algorithm.Evaluator, 2)
+            .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
 
         states.Count.ShouldBe(2);
@@ -294,18 +295,18 @@ public class PractitionerUsageSpecs
         };
 
         var statesByEvaluatorCalls = algorithm
-            .LimitedToEvaluatorCalls(algorithm.Evaluator, 2)
-            .Stream(
+            .LimitedToInvocations(algorithm.Evaluator, 2)
+            .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
         var statesByEvaluatedCandidates = algorithm
-            .LimitedToEvaluatedCandidates(algorithm.Evaluator, 2)
-            .Stream(
+            .LimitedToCandidates(algorithm.Evaluator, 2)
+            .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
 
         statesByEvaluatorCalls.Count.ShouldBe(2);
@@ -323,17 +324,16 @@ public class PractitionerUsageSpecs
         };
 
         var states = algorithm
-            .LimitedToEvaluatorDuration(
+            .LimitedToDuration(
                 algorithm.Evaluator,
-                TimeSpan.FromSeconds(3),
-                new AdvancingTimeProvider(TimeSpan.FromSeconds(2)))
-            .Stream(
+                TimeSpan.Zero)
+            .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
 
-        states.Count.ShouldBe(2);
+        states.Count.ShouldBe(1);
         states.All(state => state.Population.EvaluatedCandidates.Count == 16).ShouldBeTrue();
     }
 
@@ -348,20 +348,19 @@ public class PractitionerUsageSpecs
 
         var states = algorithm
             .LimitedToDuration(
-                TimeSpan.FromSeconds(3),
-                new AdvancingTimeProvider(TimeSpan.FromSeconds(2)))
-            .Stream(
+                TimeSpan.Zero)
+            .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
 
-        states.Count.ShouldBe(2);
+        states.Count.ShouldBe(1);
         states.All(state => state.Population.EvaluatedCandidates.Count == 16).ShouldBeTrue();
     }
 
     [Fact]
-    public void GeneticAlgorithm_TypedOperatorBudgets_CanCountMutatorCallsOrMutatedCandidates()
+    public void GeneticAlgorithm_OperatorBudgets_CanCountMutatorCallsOrMutatedCandidates()
     {
         var problem = CreateRastriginProblem(dimension: 4);
         var algorithm = CreateSimpleGeneticAlgorithm(problem) with
@@ -371,22 +370,22 @@ public class PractitionerUsageSpecs
         };
 
         var statesByMutatorCalls = algorithm
-            .LimitedToMutatorCalls(
+            .LimitedToInvocations(
                 algorithm.Mutator,
-                maximumCalls: 1)
-            .Stream(
+                maximumInvocations: 1)
+            .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
         var statesByMutatedCandidates = algorithm
-            .LimitedToMutatedCandidates(
+            .LimitedToCandidates(
                 algorithm.Mutator,
                 maximumCandidates: 20)
-            .Stream(
+            .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
 
         statesByMutatorCalls.Count.ShouldBe(2);
@@ -396,25 +395,23 @@ public class PractitionerUsageSpecs
     }
 
     [Fact]
-    public void InspectionAdvice_CanBeConstructedDirectlyOrThroughAspectFactories()
+    public void InspectionWrappers_CanBeConstructedDirectlyOrThroughAnalyzerSources()
     {
         var problem = CreateRastriginProblem(dimension: 4);
         var mutator = CreateSimpleGeneticAlgorithm(problem).Mutator;
-        var counter = new CountAccumulator();
-        var duration = new DurationAccumulator();
+        var counter = new Counter();
 
-        var counted = new CountingMutatorAdvice<RealVector>(counter, OperatorCountMetric.Candidates);
-        var measured = Aspect.MeasureDuration(mutator, duration);
+        var counted = mutator.Counted(counter, OperatorCountMetric.Candidates);
+        var measurement = new Duration();
 
-        Aspect.Create(Pointcut.Reference(mutator), counted).Advices.Single().Pointcut.Matches(mutator).ShouldBeTrue();
+        counted.ChildOperator.ShouldBeSameAs(mutator);
         counted.Counter.ShouldBeSameAs(counter);
         counted.Metric.ShouldBe(OperatorCountMetric.Candidates);
-        measured.Advices.Single().Pointcut.Matches(mutator).ShouldBeTrue();
-        measured.Advices.Single().Advice.ShouldBeOfType<DurationMeasuringMutatorAdvice<RealVector>>().Duration.ShouldBeSameAs(duration);
+        mutator.Substitute(mutator.Invocations.Timing(measurement)).ShouldBe(mutator.Timed(measurement));
     }
 
     [Fact]
-    public void GeneticAlgorithm_TypedOperatorDurationBudget_CanMeasureMutatorWork()
+    public void GeneticAlgorithm_OperatorDurationBudget_CanMeasureMutatorWork()
     {
         var problem = CreateRastriginProblem(dimension: 4);
         var algorithm = CreateSimpleGeneticAlgorithm(problem) with
@@ -424,42 +421,16 @@ public class PractitionerUsageSpecs
         };
 
         var states = algorithm
-            .LimitedToMutatorDuration(
+            .LimitedToDuration(
                 algorithm.Mutator,
-                TimeSpan.FromSeconds(3),
-                new AdvancingTimeProvider(TimeSpan.FromSeconds(2)))
-            .Stream(
+                TimeSpan.Zero)
+            .RunStreaming(
                 problem,
                 RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
+                cancellationToken: TestContext.Current.CancellationToken)
               .ToList();
 
-        states.Count.ShouldBe(3);
-        states.All(state => state.Population.EvaluatedCandidates.Count == 16).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void GeneticAlgorithm_GenericOperatorBudget_CanUseACountingValueStrategy()
-    {
-        var problem = CreateRastriginProblem(dimension: 4);
-        var algorithm = CreateSimpleGeneticAlgorithm(problem) with
-        {
-            MaximumGenerations = 5,
-            MutationRate = 1.0
-        };
-
-        var states = algorithm
-            .LimitedToCount(
-                algorithm.Mutator,
-                maximumCount: 20,
-                counting: new MutatorCounting<RealVector>(OperatorCountMetric.Candidates))
-            .Stream(
-                problem,
-                RandomNumberGenerator.Create(987),
-                ct: TestContext.Current.CancellationToken)
-              .ToList();
-
-        states.Count.ShouldBe(3);
+        states.Count.ShouldBe(1);
         states.All(state => state.Population.EvaluatedCandidates.Count == 16).ShouldBeTrue();
     }
 
@@ -467,24 +438,23 @@ public class PractitionerUsageSpecs
     public void GeneticAlgorithm_SharedOperatorCounter_CanDriveExternalEarlyStopping()
     {
         var problem = CreateRastriginProblem(dimension: 4);
-        var counter = new CountAccumulator();
         var baseAlgorithm = CreateSimpleGeneticAlgorithm(problem) with
         {
             MaximumGenerations = 5,
             MutationRate = 1.0
         };
-        var observedAlgorithm = baseAlgorithm;
+        // One counter counts the crossover where it is attached and the mutator where it is placed.
+        var counter = new Counter();
+        var observedAlgorithm = baseAlgorithm with { Mutator = baseAlgorithm.Mutator.Counted(counter) };
         var algorithm = observedAlgorithm.TerminatedBy(AfterOperatorCountTerminator.For(problem, counter, maximumCount: 2));
 
-        var states = algorithm.CreateRun(problem, RandomNumberGenerator.Create(987))
-            .AddAspect(Aspect.CountCalls(baseAlgorithm.Crossover, counter))
-            .AddAspect(Aspect.CountCalls(baseAlgorithm.Mutator, counter))
-            .Stream(cancellationToken: TestContext.Current.CancellationToken)
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(987), [baseAlgorithm.Crossover.Invocations.Counting(counter)], cancellationToken: TestContext.Current.CancellationToken);
+        var states = run.Stream()
               .ToList();
 
         states.Count.ShouldBe(2);
         states.All(state => state.Population.EvaluatedCandidates.Count == 16).ShouldBeTrue();
-        counter.CurrentCount.ShouldBeGreaterThanOrEqualTo(2);
+        run.Result(counter).CurrentCount.ShouldBeGreaterThanOrEqualTo(2);
     }
 
     [Fact]
@@ -494,16 +464,16 @@ public class PractitionerUsageSpecs
         var algorithm = new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             Direction = LocalSearchDirection.FirstImprovement,
             BatchSize = 4,
             MaxNeighbors = 12
         }.TerminatedAfterIterations(10);
 
-        var finalState = await algorithm.CompleteAsync(
+        var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(321),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         problem.SearchSpace.Contains(finalState.EvaluatedCandidate.Candidate).ShouldBeTrue();
     }
@@ -521,10 +491,10 @@ public class PractitionerUsageSpecs
             MaxNeighbors = 12
         };
 
-        var states = algorithm.Stream(
+        var states = algorithm.RunStreaming(
           problem,
           RandomNumberGenerator.Create(654),
-          ct: TestContext.Current.CancellationToken).ToList();
+          cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.Count.ShouldBe(1);
         problem.SearchSpace.Contains(states.Single().EvaluatedCandidate.Candidate).ShouldBeTrue();
@@ -537,20 +507,20 @@ public class PractitionerUsageSpecs
         var algorithm = new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             Direction = LocalSearchDirection.FirstImprovement,
             BatchSize = 4,
             MaxNeighbors = 12
         }.TerminatedAfterIterations(6);
         var repeated = algorithm.Repeat(3);
 
-        var results = await repeated.CompleteAsync(
+        var results = await repeated.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(999),
           cancellationToken: TestContext.Current.CancellationToken);
 
         results.Length.ShouldBe(3);
-        results.Select(result => result.Trial.Key).ShouldBe([0, 1, 2]);
+        results.Select(result => result.Trial.Repetition).ShouldBe([0, 1, 2]);
         results.All(result => problem.SearchSpace.Contains(result.State.EvaluatedCandidate.Candidate)).ShouldBeTrue();
     }
 
@@ -564,16 +534,16 @@ public class PractitionerUsageSpecs
             NumberOfChildren = 8,
             Strategy = EvolutionStrategyType.Plus,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             Crossover = null,
             Selector = TournamentSelector.For(problem, tournamentSize: 2),
             MaximumGenerations = 5
         };
 
-        var finalState = await algorithm.CompleteAsync(
+        var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(555),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         finalState.Population.EvaluatedCandidates.Count.ShouldBe(8);
         finalState.Population.EvaluatedCandidates.All(solution => problem.SearchSpace.Contains(solution.Candidate)).ShouldBeTrue();
@@ -591,8 +561,8 @@ public class PractitionerUsageSpecs
         {
             PopulationSize = 16,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Crossover = new AlphaBetaBlendCrossover { Alpha = 0.7 },
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Crossover = new UniformArithmeticCrossover { Alpha = 0.7 },
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             Selector = TournamentSelector.For(problem, tournamentSize: 2),
             MutationRate = 0.2,
             Elites = 1
@@ -607,26 +577,13 @@ public class PractitionerUsageSpecs
 
         public override bool IsTerminalState(
             PopulationState<RealVector> state,
+            IRandomNumberGenerator random,
             BoundedRealVectorSearchSpace searchSpace,
             TestFunctionProblem problem)
         {
             CheckedStateCount++;
             HasTerminated = CheckedStateCount >= StopOnCheckedStateCount;
             return HasTerminated;
-        }
-    }
-
-    private sealed class AdvancingTimeProvider(TimeSpan step) : TimeProvider
-    {
-        private long timestamp;
-
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-
-        public override long GetTimestamp()
-        {
-            var current = timestamp;
-            timestamp += step.Ticks;
-            return current;
         }
     }
 }

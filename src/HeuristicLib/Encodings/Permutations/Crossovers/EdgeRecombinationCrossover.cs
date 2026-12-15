@@ -4,6 +4,16 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.Permutations;
 
+/// <summary>
+/// Builds a child from the union of both parents' edges. It starts at the first city of a randomly chosen parent and
+/// moves to the neighbor with the fewest remaining edges, breaking ties uniformly. When the current city has no
+/// remaining edge, it continues at a uniformly drawn unvisited city. Inputs shorter than two are returned unchanged.
+/// </summary>
+/// <remarks>
+/// Described as edge recombination by Whitley, Starkweather and Fuquay (1989), Scheduling Problems and Traveling
+/// Salesmen: The Genetic Edge Recombination Operator, Proceedings of the Third International Conference on Genetic
+/// Algorithms.
+/// </remarks>
 public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>
@@ -11,6 +21,9 @@ public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator random)
     {
+        if (parent1.Count < 2)
+            return parent1;
+
         var length = parent1.Count;
         if (length < 2)
             return parent1;
@@ -48,7 +61,7 @@ public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
             edgeList[i, 3] = edgeList[i, 0] != currentEdge && edgeList[i, 1] != currentEdge ? currentEdge : -1; // new edge found ?
         }
 
-        var currentNumber = random.NextInt(length); // get number to start
+        var currentNumber = random.NextBool() ? parent1[0] : parent2[0];
         for (var i = 0; i < length; i++)
         {
             result[i] = currentNumber;
@@ -73,6 +86,7 @@ public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
 
             var minEdgeCount = 5;
             var nextNumber = -1;
+            var tieCount = 0;
             for (var j = 0; j < 4; j++)
             {
                 // find next number with least edges
@@ -92,13 +106,21 @@ public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
                     }
                 }
 
-                if (currentEdgeCount >= minEdgeCount && (currentEdgeCount != minEdgeCount || random.NextBool()))
+                if (currentEdgeCount < minEdgeCount)
                 {
-                    continue;
+                    nextNumber = edgeList[currentNumber, j];
+                    minEdgeCount = currentEdgeCount;
+                    tieCount = 1;
                 }
-
-                nextNumber = edgeList[currentNumber, j];
-                minEdgeCount = currentEdgeCount;
+                else if (currentEdgeCount == minEdgeCount)
+                {
+                    // Replacing the k-th tied neighbor with probability 1/k keeps each tied neighbor equally likely.
+                    tieCount++;
+                    if (random.NextInt(tieCount) == 0)
+                    {
+                        nextNumber = edgeList[currentNumber, j];
+                    }
+                }
             }
 
             currentNumber = nextNumber;
@@ -107,17 +129,21 @@ public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
                 continue;
             }
 
-            // current number has no more edge
-            index = 0;
-            while (index < length && !remainingNumbers[index])
+            // The current city has no remaining edge, so continue at a uniformly drawn unvisited city.
+            var unvisited = length - i - 1;
+            if (unvisited == 0)
             {
-                // choose next remaining number
-                index++;
+                break;
             }
 
-            if (index < length)
+            var selected = random.NextInt(unvisited);
+            while (selected >= 0)
             {
-                currentNumber = index;
+                currentNumber++;
+                if (remainingNumbers[currentNumber])
+                {
+                    selected--;
+                }
             }
         }
 

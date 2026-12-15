@@ -1,8 +1,13 @@
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 
+/// <remarks>
+/// Described as ramped half-and-half by Koza (1992), Genetic Programming: On the Programming of Computers by Means of
+/// Natural Selection, MIT Press.
+/// </remarks>
 public sealed record RampedHalfAndHalfTreeCreator
     : StatelessCreator<ExpressionTree, ExpressionTreeSearchSpace>
 {
@@ -14,6 +19,33 @@ public sealed record RampedHalfAndHalfTreeCreator
     /// An explicit depth range must be positive, ordered and feasible within the search-space depth and length limits.
     /// </summary>
     public int? MaximumDepth { get; init; }
+
+    public static Parameter<RampedHalfAndHalfTreeCreator, int> MinimumDepthParameter { get; } =
+        new(nameof(MinimumDepth), static creator => creator.MinimumDepth, static (creator, value) => creator with { MinimumDepth = value });
+
+    public static Parameter<RampedHalfAndHalfTreeCreator, int?> MaximumDepthParameter { get; } =
+        new(nameof(MaximumDepth), static creator => creator.MaximumDepth, static (creator, value) => creator with { MaximumDepth = value });
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [MinimumDepthParameter, MaximumDepthParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(MinimumDepth > 0, MinimumDepthParameter, "must be positive");
+        context.Require(MaximumDepth is null or > 0, MaximumDepthParameter, "must be positive");
+        context.Require(MaximumDepth is null or <= 0 || MaximumDepth >= MinimumDepth, MaximumDepthParameter, $"must not be below the minimum depth {MinimumDepth}");
+        if (context.SearchSpace is not ExpressionTreeSearchSpace searchSpace)
+            return;
+
+        var feasible = FullTreeCreation.GetMaximumFeasibleDepth(searchSpace);
+        if (MaximumDepth is not null)
+            context.Require(MaximumDepth <= feasible, MaximumDepthParameter, $"must not exceed {feasible}, the depth of the deepest full tree in the search space");
+        // The default minimum gives way to a search space that only holds single nodes.
+        else if (MinimumDepth != 2)
+            context.Require(MinimumDepth <= feasible, MinimumDepthParameter, $"must not exceed {feasible}, the depth of the deepest full tree in the search space");
+    }
 
     public override IReadOnlyList<ExpressionTree> Create(int count, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
     {

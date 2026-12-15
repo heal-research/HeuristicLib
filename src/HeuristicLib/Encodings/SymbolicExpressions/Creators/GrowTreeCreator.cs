@@ -1,8 +1,13 @@
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 
+/// <remarks>
+/// Described as the grow method by Koza (1992), Genetic Programming: On the Programming of Computers by Means of
+/// Natural Selection, MIT Press.
+/// </remarks>
 public sealed record GrowTreeCreator
     : SingleCandidateCreator<ExpressionTree, ExpressionTreeSearchSpace>
 {
@@ -11,6 +16,21 @@ public sealed record GrowTreeCreator
     /// An explicit maximum must be positive and must not exceed the search-space depth limit.
     /// </summary>
     public int? MaximumDepth { get; init; }
+
+    public static Parameter<GrowTreeCreator, int?> MaximumDepthParameter { get; } =
+        new(nameof(MaximumDepth), static creator => creator.MaximumDepth, static (creator, value) => creator with { MaximumDepth = value });
+
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [MaximumDepthParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(MaximumDepth is null or > 0, MaximumDepthParameter, "must be positive");
+        if (MaximumDepth is not null && context.SearchSpace is ExpressionTreeSearchSpace searchSpace)
+            context.Require(MaximumDepth <= searchSpace.MaximumDepth, MaximumDepthParameter, $"must not exceed {searchSpace.MaximumDepth}, the maximum depth of the search space");
+    }
 
     public override ExpressionTree CreateCandidate(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace) =>
         GrowTreeCreation.Create(random, searchSpace, MaximumDepth);

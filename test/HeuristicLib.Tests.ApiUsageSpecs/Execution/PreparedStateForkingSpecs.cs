@@ -22,11 +22,8 @@ public sealed class PreparedStateForkingSpecs
 
     private sealed class CounterConfiguration : IConfigurationNode<CounterExecution>
     {
-        public ExecutionFactory<CounterExecution> CreateExecutionFactory() =>
-            ExecutionFactory.Forkable<CounterState, CounterExecution>(
-                new CounterState(),
-                static state => new CounterState { Count = state.Count },
-                static (state, scope) => new CounterExecution(state));
+        public CounterExecution CreateExecutionNode(ResolutionScope scope) => new(new());
+
     }
 
     private sealed class CounterState
@@ -34,8 +31,13 @@ public sealed class PreparedStateForkingSpecs
         public int Count { get; set; }
     }
 
-    private sealed class CounterExecution(CounterState state) : IExecutionNode
+    private sealed class CounterExecution(CounterState state) : IForkableExecutionNode
     {
         public int Increment() => ++state.Count;
+        public Func<ResolutionScope, IExecutionNode> Capture()
+        {
+            var count = state.Count;
+            return _ => new CounterExecution(new CounterState { Count = count });
+        }
     }
 }

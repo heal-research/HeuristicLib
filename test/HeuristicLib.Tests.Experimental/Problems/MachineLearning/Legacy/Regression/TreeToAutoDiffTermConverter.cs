@@ -94,6 +94,11 @@ public class TreeToAutoDiffTermConverterTests
 
         var y = func([7.0], []);
         y.ShouldBe(7.0, 1e-12);
+
+        // f(c) = c, so df/dc = 1.
+        var (gradient, value) = funcGrad([7.0], []);
+        gradient.ShouldBe([1.0], 1e-12);
+        value.ShouldBe(7.0, 1e-12);
     }
 
     [Fact]
@@ -128,6 +133,11 @@ public class TreeToAutoDiffTermConverterTests
 
         var y = func([], [4.0]);
         y.ShouldBe(10.0, 1e-12);
+
+        // f(x) = 2.5x has no coefficients to differentiate by.
+        var (gradient, value) = funcGrad([], [4.0]);
+        gradient.ShouldBeEmpty();
+        value.ShouldBe(10.0, 1e-12);
     }
 
     [Fact]
@@ -159,6 +169,11 @@ public class TreeToAutoDiffTermConverterTests
 
         var y = func([3.0], [4.0]);
         y.ShouldBe(12.0, 1e-12);
+
+        // f(w) = wx, so df/dw = x.
+        var (gradient, value) = funcGrad([3.0], [4.0]);
+        gradient.ShouldBe([4.0], 1e-12);
+        value.ShouldBe(12.0, 1e-12);
     }
 
     [Fact]
@@ -194,6 +209,11 @@ public class TreeToAutoDiffTermConverterTests
 
         var y = func([2.0, 3.0], [4.0]);
         y.ShouldBe(20.0, 1e-12);
+
+        // f(w0, w1) = w0x + w1x, so both partial derivatives are x.
+        var (gradient, value) = funcGrad([2.0, 3.0], [4.0]);
+        gradient.ShouldBe([4.0, 4.0], 1e-12);
+        value.ShouldBe(20.0, 1e-12);
     }
 
     [Fact]

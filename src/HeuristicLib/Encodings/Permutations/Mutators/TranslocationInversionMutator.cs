@@ -3,27 +3,26 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.Permutations;
 
-/// <summary>Moves and reverses a randomly chosen inclusive segment.</summary>
-/// <remarks>Permutations with fewer than two elements are returned unchanged without random draws.</remarks>
-public sealed record TranslocationInversionMutator : SingleCandidateMutator<Permutation>
+/// <summary>
+/// Reverses an inclusive random segment and moves it to a sampled position in the remaining sequence, including its end.
+/// Inputs shorter than two are returned unchanged.
+/// </summary>
+/// <remarks>
+/// Described by Fogel (1993), Applying Evolutionary Programming to Selected Traveling
+/// Salesman Problems, Cybernetics and Systems 24(1).
+/// </remarks>
+public record TranslocationInversionMutator : SingleCandidateMutator<Permutation>
 {
-    public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) =>
-        Mutate(parent, random);
+    public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) => Mutate(parent, random);
 
-    public static Permutation Mutate(Permutation parent, IRandomNumberGenerator random)
+    public static Permutation Mutate(Permutation candidate, IRandomNumberGenerator random)
     {
-        if (parent.Count < 2)
-            return parent;
-
-        var (start, end) = OrderCrossover.GetRandomBreakPoints(parent.Count, random);
-        var insertPoint = random.NextInt(parent.Count - (end - start + 1) + 1);
-        return TranslocationMutator.MoveSegment(parent, start, end, insertPoint, invert: true);
+        if (candidate.Count < 2)
+            return candidate;
+        var (start, end) = random.NextSegment(candidate.Count);
+        var segmentLength = end - start + 1;
+        var remainder = candidate.Count - segmentLength;
+        var destination = remainder == 0 ? 0 : random.NextInt(remainder + 1);
+        return candidate.Translocate(start, end, destination).Reverse(destination, destination + segmentLength - 1);
     }
-
-    /// <summary>
-    /// Moves and reverses the inclusive segment, using an insertion point in the remaining permutation.
-    /// The insertion point may equal the remaining length to append the segment.
-    /// </summary>
-    public static Permutation Mutate(Permutation parent, int start, int end, int insertPoint) =>
-        TranslocationMutator.MoveSegment(parent, start, end, insertPoint, invert: true);
 }

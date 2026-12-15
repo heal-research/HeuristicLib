@@ -37,9 +37,9 @@ public sealed class ConceptDriftRegressionSpecs
         var evaluator = new ProblemEvaluator<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem>()
             .WithDynamicRelativeRegressionQuality(problem, new CurrentTargetProvider());
 
-        evaluator.SourceProblem.ShouldBeSameAs(problem);
+        evaluator.GroundTruthProvider.ShouldNotBeNull();
         problem.CurrentTarget.ShouldBeSameAs(original);
-        // For a run, install problem.CreateIterationUpdateAspect(algorithm) as with other dynamic problems.
+        // For a run, wrap the algorithm with ApplyingIterationUpdates().
     }
 
     [Fact]

@@ -1,24 +1,3 @@
-#region License Information
-/* HeuristicLab
- * Copyright (C) Heuristic and Evolutionary Algorithms Laboratory (HEAL)
- *
- * This file is part of HeuristicLab.
- *
- * HeuristicLab is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * HeuristicLab is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with HeuristicLab. If not, see <http://www.gnu.org/licenses/>.
- */
-#endregion
-
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Random;
@@ -26,44 +5,41 @@ using HEAL.HeuristicLib.Random;
 namespace HEAL.HeuristicLib.Encodings.Permutations;
 
 /// <summary>
-/// Copies a segment from the first parent by exchanging mapped values in the second parent.
+/// Copies an inclusive segment from Parent1 by swapping mapped values in Parent2. For lengths at least four, the segment leaves at least two positions outside it. Cut selection uses bounded draws without rejection.
+/// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
-/// <remarks>Requires at least four elements.</remarks>
-public sealed record PartiallyMatchedCrossover : SingleCandidateCrossover<Permutation>
+/// <remarks>
+/// Described as partially mapped crossover (PMX) by Goldberg and Lingle (1985), Alleles, Loci, and the Traveling
+/// Salesman Problem, Proceedings of the First International Conference on Genetic Algorithms and Their Applications.
+/// </remarks>
+public record PartiallyMatchedCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>
         Cross(parents.Parent1, parents.Parent2, random);
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator random)
     {
-        if (parent1.Count < 4)
-            throw new ArgumentException("PartiallyMatchedCrossover: The parent permutation must be at least of size 4.");
+        if (parent1.Count < 2)
+            return parent1;
+
         var length = parent1.Count;
-        var result = new int[length];
-        var invResult = new int[length];
-
-        var breakPoint1 = random.NextInt(length - 1);
-        // Keep at least two positions outside the copied segment without rejection sampling.
-        var breakPoint2 = random.NextInt(breakPoint1 + 1, Math.Min(length, breakPoint1 + length - 2));
-
-        // clone parent2 and calculate inverse permutation (number -> index)
-
-        for (var j = 0; j < length; j++)
+        var start = random.NextInt(length - 1);
+        var maximumEnd = length < 4 ? length - 1 : Math.Min(length - 1, start + length - 3);
+        var end = random.NextInt(start + 1, maximumEnd + 1);
+        var result = parent2.ToArray();
+        // The position of each value in result, kept current while values are exchanged.
+        var positions = new int[length];
+        for (var i = 0; i < length; i++)
+            positions[result[i]] = i;
+        for (var i = start; i <= end; i++)
         {
-            result[j] = parent2[j];
-            invResult[result[j]] = j;
+            var displaced = result[i];
+            var source = positions[parent1[i]];
+            result[i] = parent1[i];
+            result[source] = displaced;
+            positions[displaced] = source;
+            positions[parent1[i]] = i;
         }
-
-        for (var j = breakPoint1; j <= breakPoint2; j++)
-        {
-            var orig = result[j]; // save the former value
-            result[j] = parent1[j]; // overwrite the former value with the new value
-            var index = invResult[result[j]]; // look where the new value is in the offspring
-            result[index] = orig; // write the former value to this position
-            invResult[orig] = index; // update the inverse mapping
-                                     // it's not necessary to do 'invResult[result[j]] = j' as this will not be needed again
-        }
-
         return Permutation.FromOwnedArray(result);
     }
 }

@@ -15,7 +15,7 @@ public sealed class ExperimentalUsageSpecs
             new double[,] { { 0, 10 }, { 20, 0 } });
         var problem = new QuadraticAssignmentProblem(data);
 
-        var objective = problem.Evaluate(new Permutation(0, 1), RandomNumberGenerator.Create(42));
+        var objective = problem.Evaluate(new Permutation(0, 1), RandomNumberGenerator.Create(42), TestContext.Current.CancellationToken);
 
         objective.ShouldBe((ObjectiveVector)50.0);
     }
@@ -28,7 +28,7 @@ public sealed class ExperimentalUsageSpecs
         {
             PopulationSize = 20,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Crossover = new AlphaBetaBlendCrossover(),
+            Crossover = new UniformArithmeticCrossover(),
             Mutator = new GaussianMutator(0.2, 0.1),
             Selector = TournamentSelector.For(problem, tournamentSize: 2),
             MaxEffort = 100,

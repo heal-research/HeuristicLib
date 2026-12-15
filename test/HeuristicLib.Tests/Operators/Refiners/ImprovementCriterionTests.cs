@@ -139,14 +139,22 @@ public class ImprovementCriterionTests
         criterion.IsImprovement(Vector(2.0), Vector(2.0), SingleObjective.Minimize).ShouldBeFalse();
     }
 
-    [Fact]
-    public void Default_OnAParetoMultiObjectiveProblem_FallsBackToDominance()
+    // Refined objective vectors against an original of (2, 2): dominating, equal, trading one objective for the
+    // other, and dominated.
+    [Theory]
+    [InlineData(1.0, 2.0, true, true)]
+    [InlineData(2.0, 2.0, false, true)]
+    [InlineData(1.0, 3.0, false, false)]
+    [InlineData(2.0, 3.0, false, false)]
+    public void WithoutATotalObjectiveOrder_OrderBasedCriteriaFallBackToDominance(double first, double second, bool better, bool notWorse)
     {
-        var criterion = ImprovementChecking.Default;
         var directions = MultiObjective.Minimize(2);
+        var refined = Vector(first, second);
+        var original = Vector(2.0, 2.0);
 
-        criterion.IsImprovement(Vector(1.0, 2.0), Vector(2.0, 2.0), directions).ShouldBeTrue();
-        criterion.IsImprovement(Vector(1.0, 3.0), Vector(2.0, 2.0), directions).ShouldBeFalse();
+        ImprovementChecking.Default.IsImprovement(refined, original, directions).ShouldBe(better);
+        ImprovementChecking.StrictlyBetter.IsImprovement(refined, original, directions).ShouldBe(better);
+        ImprovementChecking.NotWorse.IsImprovement(refined, original, directions).ShouldBe(notWorse);
     }
 
     [Fact]
@@ -158,16 +166,6 @@ public class ImprovementCriterionTests
         criterion.IsImprovement(Vector(1.0, 3.0), Vector(2.0, 3.0), directions).ShouldBeTrue();
         ImprovementChecking.Dominance.IsImprovement(Vector(0.0, 3.5), Vector(2.0, 2.0), directions).ShouldBeFalse();
         criterion.IsImprovement(Vector(0.0, 3.5), Vector(2.0, 2.0), directions).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void StrictlyBetter_WithoutATotalObjectiveOrder_Throws()
-    {
-        var criterion = ImprovementChecking.StrictlyBetter;
-        var directions = MultiObjective.Minimize(2);
-
-        Should.Throw<InvalidOperationException>(() =>
-            criterion.IsImprovement(Vector(1.0, 1.0), Vector(2.0, 2.0), directions));
     }
 
     [Fact]

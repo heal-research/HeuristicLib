@@ -3,7 +3,6 @@ using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Evaluators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
@@ -11,7 +10,7 @@ namespace HEAL.HeuristicLib.Operators;
 /// Evaluates every candidate repeatedly and aggregates the resulting objective vectors.
 /// </summary>
 public sealed record RepeatingEvaluator<TCandidate>
-    : WrappingEvaluator<TCandidate>
+    : WrappingOperator<Evaluation, TCandidate>
 {
     /// <summary>
     /// Gets the total number of evaluations performed for each candidate.
@@ -20,35 +19,56 @@ public sealed record RepeatingEvaluator<TCandidate>
 
     public IObjectiveVectorAggregator Aggregator { get; init; } = ObjectiveVectorAggregation.Mean;
 
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
 
-    public RepeatingEvaluator(IEvaluator<TCandidate> childEvaluator, int repetitions)
+    public static Parameter<RepeatingEvaluator<TCandidate>, int> RepetitionsParameter { get; } =
+        new(nameof(Repetitions), static evaluator => evaluator.Repetitions, static (evaluator, value) => evaluator with { Repetitions = value });
+
+    public static Parameter<RepeatingEvaluator<TCandidate>, IObjectiveVectorAggregator> AggregatorParameter { get; } =
+        new(nameof(Aggregator), static evaluator => evaluator.Aggregator, static (evaluator, value) => evaluator with { Aggregator = value });
+
+    public static Parameter<RepeatingEvaluator<TCandidate>, int> MaxDegreeOfParallelismParameter { get; } =
+        new(nameof(MaxDegreeOfParallelism), static evaluator => evaluator.MaxDegreeOfParallelism, static (evaluator, value) => evaluator with { MaxDegreeOfParallelism = value });
+
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [RepetitionsParameter, AggregatorParameter, MaxDegreeOfParallelismParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(Repetitions > 0, RepetitionsParameter, "must be positive");
+        context.Require(BatchExecution.IsValidMaxDegreeOfParallelism(MaxDegreeOfParallelism), MaxDegreeOfParallelismParameter, "must be positive or -1");
+        if (Aggregator.RequiresTotalOrder)
+            context.RequireTotalOrder(AggregatorParameter);
+    }
+
+    public RepeatingEvaluator(IOperator<Evaluation, TCandidate> childEvaluator, int repetitions)
         : base(childEvaluator)
     {
         Repetitions = repetitions;
     }
 
-    protected override WrapperExecutionFactory<IEvaluatorExecution<TCandidate, TRunSearchSpace, TRunProblem>> CreateWrapperFactory<TRunSearchSpace, TRunProblem>()
+    protected override IExecutor CreateExecutor<TRunSearchSpace, TRunProblem, TRunSearchState>(
+        ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)
     {
-        if (Repetitions <= 0)
-            throw new InvalidOperationException("Repetitions must be positive.");
-
-        return childEvaluator => new Execution<TRunSearchSpace, TRunProblem>(childEvaluator, Repetitions, Aggregator, Concurrency);
+        var childEvaluator = scope.Resolve(ChildOperator);
+        return new Executor(childEvaluator, Repetitions, Aggregator, MaxDegreeOfParallelism, scope.Problem, scope.CancellationToken);
     }
 
-    private sealed class Execution<TSearchSpace, TProblem>(IEvaluatorExecution<TCandidate, TSearchSpace, TProblem> childEvaluator, int repetitions, IObjectiveVectorAggregator aggregator, ExecutionConcurrency concurrency)
-        : WrappingEvaluatorExecution<TCandidate, TSearchSpace, TProblem>(childEvaluator)
-        where TSearchSpace : class, ISearchSpace<TCandidate>
-        where TProblem : class, IProblem<TCandidate, TSearchSpace>
+    private sealed class Executor(IEvaluationExecutor<TCandidate> childEvaluator, int repetitions, IObjectiveVectorAggregator aggregator, int maxDegreeOfParallelism, IProblem problem, CancellationToken cancellationToken)
+        : EvaluationExecutor<TCandidate>
     {
-        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem)
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
         {
             var repetitionResults = BatchExecution.Execute(
                 repetitions,
-                (execution: this, candidates, searchSpace, problem),
-                static (itemRandom, state) => state.execution.ChildEvaluator.Evaluate(state.candidates, itemRandom, state.searchSpace, state.problem),
+                (childEvaluator, candidates),
+                static (itemRandom, state) => state.childEvaluator.Evaluate(state.candidates, itemRandom),
                 random,
-                concurrency);
+                maxDegreeOfParallelism,
+                cancellationToken);
 
             return Enumerable.Range(0, candidates.Count)
                 .Select(candidateIndex =>
@@ -66,7 +86,7 @@ public sealed record RepeatingEvaluator<TCandidate>
 
 public static class RepeatingEvaluator
 {
-    public static RepeatingEvaluator<TCandidate> Create<TCandidate>(IEvaluator<TCandidate> childEvaluator, int repetitions) =>
+    public static RepeatingEvaluator<TCandidate> Create<TCandidate>(IOperator<Evaluation, TCandidate> childEvaluator, int repetitions) =>
         new(childEvaluator, repetitions);
 }
 
@@ -75,6 +95,15 @@ public static class RepeatingEvaluator
 /// </summary>
 public interface IObjectiveVectorAggregator
 {
+    /// <summary>
+    /// Whether the aggregator ranks the objective vectors by the problem's total order, so that the problem must define one.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="RepeatingEvaluator{TCandidate}"/> reports its <c>Aggregator</c> before the run when the problem's
+    /// objective defines no total order. An aggregator that brings its own comparer does not need the problem's.
+    /// </remarks>
+    bool RequiresTotalOrder { get; }
+
     /// <summary>
     /// Aggregates repeated objective vectors into one objective vector.
     /// </summary>
@@ -91,33 +120,56 @@ public static class ObjectiveVectorAggregation
     public static WorstObjectiveVectorAggregator Worst { get; } = new();
 }
 
+/// <summary>Takes the mean of each objective, which estimates the expected objective vector of the candidate.</summary>
+/// <remarks>
+/// The mean needs no total order, so it serves every objective. Like the mean of a single objective, it can be a vector
+/// that no repetition produced: it estimates the expected outcome and does not claim to be one.
+/// </remarks>
 public sealed record MeanObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
+    public bool RequiresTotalOrder => false;
+
     public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
         objectiveVectors.Mean();
 }
 
+/// <summary>Takes the median of the vectors the repetitions produced, ranked by the problem's total order.</summary>
+/// <remarks>
+/// An even number of vectors has two middle ones, of which the worse one is taken. Vectors that the order ranks equal
+/// are not told apart further, so any of them can be taken. Aggregating throws <see cref="InvalidOperationException"/>
+/// for an objective without a total order.
+/// </remarks>
 public sealed record MedianObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
+    public bool RequiresTotalOrder => true;
+
     public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
         objectiveVectors.Median(objectiveDirections);
 }
 
+/// <summary>Takes the best of the vectors the repetitions produced, by the problem's total order.</summary>
+/// <remarks>Aggregating throws <see cref="InvalidOperationException"/> for an objective without a total order.</remarks>
 public sealed record BestObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
+    public bool RequiresTotalOrder => true;
+
     public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
         objectiveVectors.Best(objectiveDirections);
 }
 
+/// <summary>Takes the worst of the vectors the repetitions produced, by the problem's total order.</summary>
+/// <remarks>Aggregating throws <see cref="InvalidOperationException"/> for an objective without a total order.</remarks>
 public sealed record WorstObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
+    public bool RequiresTotalOrder => true;
+
     public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections) =>
         objectiveVectors.Worst(objectiveDirections);
 }
 
 public static class RepeatingEvaluatorExtensions
 {
-    extension<TCandidate>(IEvaluator<TCandidate> evaluator)
+    extension<TCandidate>(IOperator<Evaluation, TCandidate> evaluator)
     {
         public RepeatingEvaluator<TCandidate> AsRepeated(int repetitions) =>
             new(evaluator, repetitions);
@@ -125,10 +177,10 @@ public static class RepeatingEvaluatorExtensions
         public RepeatingEvaluator<TCandidate> AsRepeated(int repetitions, IObjectiveVectorAggregator aggregator) =>
             new(evaluator, repetitions) { Aggregator = aggregator };
 
-        public RepeatingEvaluator<TCandidate> AsRepeated(int repetitions, ExecutionConcurrency concurrency) =>
-            new(evaluator, repetitions) { Concurrency = concurrency };
+        public RepeatingEvaluator<TCandidate> AsRepeated(int repetitions, int maxDegreeOfParallelism) =>
+            new(evaluator, repetitions) { MaxDegreeOfParallelism = maxDegreeOfParallelism };
 
-        public RepeatingEvaluator<TCandidate> AsRepeated(int repetitions, IObjectiveVectorAggregator aggregator, ExecutionConcurrency concurrency) =>
-            new(evaluator, repetitions) { Aggregator = aggregator, Concurrency = concurrency };
+        public RepeatingEvaluator<TCandidate> AsRepeated(int repetitions, IObjectiveVectorAggregator aggregator, int maxDegreeOfParallelism) =>
+            new(evaluator, repetitions) { Aggregator = aggregator, MaxDegreeOfParallelism = maxDegreeOfParallelism };
     }
 }

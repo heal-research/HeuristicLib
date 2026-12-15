@@ -1,24 +1,3 @@
-#region License Information
-/* HeuristicLab
- * Copyright (C) Heuristic and Evolutionary Algorithms Laboratory (HEAL)
- *
- * This file is part of HeuristicLab.
- *
- * HeuristicLab is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * HeuristicLab is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with HeuristicLab. If not, see <http://www.gnu.org/licenses/>.
- */
-#endregion
-
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Random;
@@ -26,10 +5,14 @@ using HEAL.HeuristicLib.Random;
 namespace HEAL.HeuristicLib.Encodings.Permutations;
 
 /// <summary>
-/// Copies position cycles alternately from the two parents, choosing the first parent randomly.
+/// Alternates the parent supplying each cycle, starting at position zero. The first parent is chosen by one random draw.
+/// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
-/// <remarks>Permutations with fewer than two elements are returned unchanged without random draws.</remarks>
-public sealed record CyclicCrossover : SingleCandidateCrossover<Permutation>
+/// <remarks>
+/// Described as cycle crossover by Oliver, Smith and Holland (1987), A Study of Permutation Crossover Operators on the
+/// Traveling Salesman Problem, Proceedings of the Second International Conference on Genetic Algorithms.
+/// </remarks>
+public record CyclicCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>
         Cross(parents.Parent1, parents.Parent2, random);
@@ -39,47 +22,24 @@ public sealed record CyclicCrossover : SingleCandidateCrossover<Permutation>
         if (parent1.Count < 2)
             return parent1;
 
-        var length = parent1.Count;
-        var result = new int[length];
-        var indexCopied = new bool[length];
-        var invParent1 = new int[length];
-        var invParent2 = new int[length];
-
-        // calculate inverse mappings (number -> index) for parent1 and parent2
-
-        for (var i = 0; i < length; i++)
+        var inverse1 = parent1.Inverse();
+        var inverse2 = parent2.Inverse();
+        var result = new int[parent1.Count];
+        var visited = new bool[result.Length];
+        var takeFirst = random.NextDouble() >= 0.5;
+        for (var start = 0; start < result.Length; start++)
         {
-            invParent1[parent1[i]] = i;
-            invParent2[parent2[i]] = i;
-        }
-
-        // randomly choose whether to start copying from parent1 or parent2
-        var copyFromParent1 = random.NextDouble() >= 0.5;
-
-        var j = 0;
-        do
-        {
+            if (visited[start])
+                continue;
+            var index = start;
             do
             {
-                if (copyFromParent1)
-                {
-                    result[j] = parent1[j]; // copy number at position j from parent1
-                    indexCopied[j] = true;
-                    j = invParent2[result[j]]; // set position j to the position of the copied number in parent2
-                }
-                else
-                {
-                    result[j] = parent2[j]; // copy number at position j from parent2
-                    indexCopied[j] = true;
-                    j = invParent1[result[j]]; // set position j to the position of the copied number in parent1
-                }
-            } while (!indexCopied[j]);
-            copyFromParent1 = !copyFromParent1;
-            j = 0;
-            while (j < length && indexCopied[j])
-                j++;
-        } while (j < length);
-
+                result[index] = takeFirst ? parent1[index] : parent2[index];
+                visited[index] = true;
+                index = takeFirst ? inverse2[result[index]] : inverse1[result[index]];
+            } while (!visited[index]);
+            takeFirst = !takeFirst;
+        }
         return Permutation.FromOwnedArray(result);
     }
 }

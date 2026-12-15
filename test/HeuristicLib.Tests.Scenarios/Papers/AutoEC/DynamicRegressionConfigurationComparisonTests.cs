@@ -3,6 +3,7 @@ using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.MachineLearning;
 using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Interceptors;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using HEAL.HeuristicLib.Problems.Dynamic.Regression;
@@ -44,10 +45,10 @@ public sealed partial class DynamicRegressionDifficultyProbeTests
             foreach (var seed in ComparisonRunSeeds)
             {
                 using var initializationProblem = CreateComparisonProblem(instance);
-                var creator = ResolutionScope.Create().Resolve<ExpressionTree, ExpressionTreeSearchSpace,
-                    ConceptDriftSymbolicRegressionProblem>(new ProbabilisticTreeCreator());
+                var creator = ResolutionScope.Create().For<ExpressionTree, ExpressionTreeSearchSpace,
+                    ConceptDriftSymbolicRegressionProblem>(initializationProblem).Resolve(new ProbabilisticTreeCreator());
                 var initialPool = creator.Create(ComparisonConfigurations.Max(config => config.PopulationCount),
-                    RandomNumberGenerator.Create(seed), initializationProblem.SearchSpace, initializationProblem).ToArray();
+                    RandomNumberGenerator.Create(seed)).ToArray();
                 await File.WriteAllTextAsync(Path.Combine(directory, $"{benchmark}_seed-{seed}.initial-pool.json"),
                     JsonSerializer.Serialize(initialPool.Select(tree => tree.ToInfixString()), JsonOptions), ct);
                 foreach (var config in ComparisonConfigurations)
@@ -125,13 +126,13 @@ public sealed partial class DynamicRegressionDifficultyProbeTests
         var evaluator = rawEvaluator.WithDynamicRelativeRegressionQuality(problem, new CurrentTargetProvider());
         var refiner = new NumericParameterFittingRefiner { MaximumIterations = 5 };
         var refresh = new ReevaluationInterceptor<ExpressionTree, ExpressionTreeSearchSpace,
-            ConceptDriftSymbolicRegressionProblem, PopulationState<ExpressionTree>>(evaluator, problem)
+            ConceptDriftSymbolicRegressionProblem, PopulationState<ExpressionTree>>(evaluator)
         { Refiner = refiner };
-        IMutator<ExpressionTree> mutator = config.Mutator switch
+        IOperator<Mutation, ExpressionTree> mutator = config.Mutator switch
         {
             "node" => new NodeReplacementMutator(),
             "subtree" => new SubtreeMutator(),
-            "mixed" => new ChooseOneMutator<ExpressionTree>([
+            "mixed" => new ChoosePerItem<Mutation, ExpressionTree>([
                 new NodeReplacementMutator(), new LocalPerturbationMutator(), new ShrinkSubtreeMutator(), new SubtreeMutator()]),
             _ => throw new ArgumentOutOfRangeException(nameof(config))
         };
@@ -142,15 +143,15 @@ public sealed partial class DynamicRegressionDifficultyProbeTests
             new SubtreeCrossover(), mutator, TournamentSelector.For(problem, tournamentSize: 3), evaluator,
             populationSize: config.PopulationCount, mutationRate: config.MutationRate, elites: 1,
             maximumGenerations: maximumGenerations, refiner: refiner,
-            interceptor: new PipelineInterceptor<ExpressionTree>([new CompleteEpochInterceptor(), refresh]));
+            interceptor: new PipelineInterceptor<ExpressionTree, PopulationState<ExpressionTree>>([new CompleteEpochInterceptor(), refresh]));
         var epoch = Clock.FromEpoch(problem);
         var evaluations = new ProblemEvaluationClock(problem);
-        var rawTrace = Analyzer.Trace(rawEvaluator, observation => observation.Candidates.ToEvaluated(observation.ObjectiveVectors),
-            Aggregate.Best<ExpressionTree>(), [epoch, evaluations]);
-        var normalizedTrace = Analyzer.Trace(evaluator, observation => observation.Candidates.ToEvaluated(observation.ObjectiveVectors),
-            Aggregate.Best<ExpressionTree>(), [epoch, evaluations]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed)).AddAspect(rawTrace).AddAspect(normalizedTrace);
-        await foreach (var state in run.Stream(cancellationToken: TestContext.Current.CancellationToken))
+        var rawTrace = rawEvaluator.Invocations.Trace(observation => observation.Candidates.ToEvaluated(observation.ObjectiveVectors)
+            .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!, [epoch, evaluations]);
+        var normalizedTrace = evaluator.Invocations.Trace(observation => observation.Candidates.ToEvaluated(observation.ObjectiveVectors)
+            .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!, [epoch, evaluations]);
+        var run = algorithm.Substitute(rawTrace, normalizedTrace).CreateRun(problem, RandomNumberGenerator.Create(seed), cancellationToken: TestContext.Current.CancellationToken);
+        await foreach (var state in run.Stream())
         {
             // Check freshness before the next generation can select these survivors as parents.
             var reference = ReferenceLoss(problem);
@@ -166,8 +167,8 @@ public sealed partial class DynamicRegressionDifficultyProbeTests
         }
         problem.CurrentEpoch.ShouldBe(ComparisonEpochs);
         problem.TotalEvaluations.ShouldBe(((long)ComparisonEpochs * ComparisonEpochBudget) + config.PopulationCount);
-        var raw = rawTrace.Snapshot();
-        var normalized = normalizedTrace.Snapshot();
+        var raw = run.Result(rawTrace).Snapshot();
+        var normalized = run.Result(normalizedTrace).Snapshot();
         raw.Count.ShouldBe(normalized.Count);
         var rows = new List<ProbePoint>();
         var bestByEpoch = new Dictionary<int, double>();

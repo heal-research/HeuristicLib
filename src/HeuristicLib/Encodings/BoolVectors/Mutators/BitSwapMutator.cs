@@ -10,8 +10,15 @@ namespace HEAL.HeuristicLib.Encodings.BoolVectors;
 /// element flip would not.
 /// </summary>
 /// <remarks>
+/// <para>
 /// The target cardinality is read from the search space, not inferred from the candidate, so a candidate that arrived
 /// off cardinality is moved toward the space instead of having its error preserved.
+/// </para>
+/// <para>
+/// Described as swap-based mutation by Manzoni, Mariot and Tuba (2020), Balanced Crossover Operators in Genetic
+/// Algorithms, Swarm and Evolutionary Computation 54. The correction of candidates off cardinality is specific to this
+/// implementation.
+/// </para>
 /// </remarks>
 public record BitSwapMutator
     : SingleCandidateMutator<BoolVector, FixedCardinalityBoolVectorSearchSpace>, IOperatorContract<BoolVector>

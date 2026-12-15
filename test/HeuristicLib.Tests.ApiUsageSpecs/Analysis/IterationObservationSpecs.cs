@@ -3,6 +3,7 @@ using HEAL.HeuristicLib.Analysis;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Inspection;
+using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Random;
@@ -16,39 +17,22 @@ namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Analysis;
 public class IterationObservationSpecs
 {
     [Fact]
-    public async Task ModulesAndAnalyzers_ObserveInAttachmentOrder()
-    {
-        var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
-        var algorithm = CreateGeneticAlgorithm(problem, maximumGenerations: 1);
-        var callbacks = new List<string>();
-
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42))
-            .AddAspect(new RecordingModule(algorithm, () => callbacks.Add("first module")))
-            .AddAspect(new RecordingAnalyzer(algorithm, () => callbacks.Add("analyzer")))
-            .AddAspect(new RecordingModule(algorithm, () => callbacks.Add("last module")));
-
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
-
-        callbacks.ShouldBe(["first module", "analyzer", "last module"]);
-    }
-
-    [Fact]
     public async Task QualityCurve_IsAStatefulAnalysis()
     {
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
         var algorithm = CreateGeneticAlgorithm(problem, maximumGenerations: 3);
-        var iterations = Clock.FromIterations(algorithm);
-        var quality = algorithm.TracePopulationCandidates([iterations]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42)).AddAspect(quality);
+        var iterations = new Counter();
+        var quality = algorithm.Iterations.TracePopulationCandidates([iterations.Clock]);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, algorithm.Iterations.Counting(iterations)], cancellationToken: TestContext.Current.CancellationToken);
 
-        await foreach (var state in run.Stream(cancellationToken: TestContext.Current.CancellationToken))
+        await foreach (var state in run.Stream())
         {
-            quality.Latest.ShouldNotBeNull();
-            var current = quality.Snapshot();
+            run.Result(quality).Latest.ShouldNotBeNull();
+            var current = run.Result(quality).Snapshot();
             current.Count.ShouldBeGreaterThan(0);
         }
 
-        quality.By(iterations).Count.ShouldBe(3);
+        run.Result(quality).By(iterations.Clock).Count.ShouldBe(3);
     }
 
     [Fact]
@@ -57,12 +41,12 @@ public class IterationObservationSpecs
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
         var algorithm = CreateGeneticAlgorithm(problem, maximumGenerations: 5);
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42))
-                           .TracePopulationCandidates(out var qualityAnalyzer);
+        var qualityAnalyzer = algorithm.Iterations.TracePopulationCandidates();
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [qualityAnalyzer], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
-        var qualityCurve = qualityAnalyzer.Snapshot();
+        var qualityCurve = run.Result(qualityAnalyzer).Snapshot();
 
         qualityCurve.Count.ShouldBe(5);
         qualityCurve[0].Value.Best.ObjectiveVector.ShouldNotBeNull();
@@ -74,14 +58,12 @@ public class IterationObservationSpecs
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
         var algorithm = CreateGeneticAlgorithm(problem, maximumGenerations: 5);
 
-        var qualityAnalyzer = algorithm.TracePopulationCandidates();
-        var run = algorithm
-            .CreateRun(problem, RandomNumberGenerator.Create(seed: 42))
-            .AddAspect(qualityAnalyzer);
+        var qualityAnalyzer = algorithm.Iterations.TracePopulationCandidates();
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [qualityAnalyzer], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
-        qualityAnalyzer.SampleCount.ShouldBe(5);
+        run.Result(qualityAnalyzer).SampleCount.ShouldBe(5);
     }
 
     [Fact]
@@ -89,14 +71,14 @@ public class IterationObservationSpecs
     {
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
         var innerAlgorithm = CreateGeneticAlgorithm(problem, maximumGenerations: 3);
-        var cycle = CycleAlgorithm.Create(innerAlgorithm) with { MaximumCycles = 2, ScopePolicy = ChildScopePolicy.Shared };
+        var cycle = (CycleAlgorithm.Create(innerAlgorithm) with { MaximumCycles = 2 }).Sharing(innerAlgorithm);
 
-        var run = cycle.CreateRun(problem, RandomNumberGenerator.Create(seed: 42))
-                       .TracePopulationCandidates(out var innerQuality, innerAlgorithm);
+        var innerQuality = innerAlgorithm.Iterations.TracePopulationCandidates();
+        var run = cycle.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [innerQuality], cancellationToken: TestContext.Current.CancellationToken);
 
-        await run.CompleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
 
-        innerQuality.SampleCount.ShouldBe(6);
+        run.Result(innerQuality).SampleCount.ShouldBe(6);
     }
 
     [Fact]
@@ -105,36 +87,18 @@ public class IterationObservationSpecs
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
         var algorithm = CreateGeneticAlgorithm(problem, maximumGenerations: 4);
 
-        var qualityAnalyzer = algorithm.TracePopulationCandidates();
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42)).AddAspect(qualityAnalyzer);
+        var qualityAnalyzer = algorithm.Iterations.TracePopulationCandidates();
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [qualityAnalyzer], cancellationToken: TestContext.Current.CancellationToken);
 
         var streamedStates = new List<PopulationState<RealVector>>();
-        await foreach (var state in run.Stream(cancellationToken: TestContext.Current.CancellationToken))
+        await foreach (var state in run.Stream())
         {
             streamedStates.Add(state);
         }
 
-        var qualityCurve = qualityAnalyzer.Snapshot();
+        var qualityCurve = run.Result(qualityAnalyzer).Snapshot();
 
         qualityCurve.Count.ShouldBe(streamedStates.Count);
-    }
-
-    private sealed class RecordingModule
-        : Aspect
-    {
-        public RecordingModule(IAlgorithm<RealVector, PopulationState<RealVector>> source, Action observed)
-        {
-            Advices = Aspect.Observe(source, _ => observed()).Advices;
-        }
-    }
-
-    private sealed class RecordingAnalyzer
-        : Aspect
-    {
-        public RecordingAnalyzer(IAlgorithm<RealVector, PopulationState<RealVector>> source, Action observed)
-        {
-            Advices = Aspect.Observe(source, _ => observed()).Advices;
-        }
     }
 
     private static GeneticAlgorithm<RealVector> CreateGeneticAlgorithm(
@@ -144,8 +108,8 @@ public class IterationObservationSpecs
             PopulationSize = 16,
             MaximumGenerations = maximumGenerations,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Crossover = new AlphaBetaBlendCrossover { Alpha = 0.7 },
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Crossover = new UniformArithmeticCrossover { Alpha = 0.7 },
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             Selector = TournamentSelector.For(problem, tournamentSize: 2),
             MutationRate = 0.2,
             Elites = 1

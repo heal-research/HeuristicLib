@@ -1,18 +1,12 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Experiments;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Experiments.TestSupport;
-
-internal sealed record FixedExperiment<TAlgorithm>(ImmutableArray<ExperimentCase<TAlgorithm, int>> Cases)
-    : Experiment<int, TAlgorithm, PopulationState<int>, int>
-    where TAlgorithm : class, IAlgorithm<int, PopulationState<int>>
-{
-    public override ImmutableArray<ExperimentCase<TAlgorithm, int>> MaterializeCases() => Cases;
-}
 
 internal sealed record ProbeAlgorithm(
     int Value,
@@ -25,7 +19,8 @@ internal sealed record ProbeAlgorithm(
     int HoldAfterYieldMilliseconds = 0)
     : Algorithm<ProbeAlgorithm, int, PopulationState<int>>
 {
-    public override ExecutionFactory<IAlgorithmExecution<int, TRunSearchSpace, TRunProblem, PopulationState<int>>> CreateExecutionFactory<TRunSearchSpace, TRunProblem>()
+    protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(
+        ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope)
     {
         Probe?.RecordSetup();
         if (FailDuringSetup)
@@ -33,19 +28,14 @@ internal sealed record ProbeAlgorithm(
             throw new InvalidOperationException($"Setup failed for {Value}.");
         }
 
-        return _ => new Execution<TRunSearchSpace, TRunProblem>(Value, Probe, DelayMilliseconds, UseRandomValue, FailDuringExecution, YieldState, HoldAfterYieldMilliseconds);
+        return new Executor(Value, Probe, DelayMilliseconds, UseRandomValue, FailDuringExecution, YieldState, HoldAfterYieldMilliseconds);
     }
 
-    private sealed class Execution<TSearchSpace, TProblem>(int value, ExecutionProbe? probe, int delayMilliseconds, bool useRandomValue, bool failDuringExecution, bool yieldState, int holdAfterYieldMilliseconds)
-        : AlgorithmExecution<int, TSearchSpace, TProblem, PopulationState<int>>
-        where TSearchSpace : class, ISearchSpace<int>
-        where TProblem : class, IProblem<int, TSearchSpace>
+    private sealed class Executor(int value, ExecutionProbe? probe, int delayMilliseconds, bool useRandomValue, bool failDuringExecution, bool yieldState, int holdAfterYieldMilliseconds)
+        : AlgorithmExecutor<PopulationState<int>>
     {
         public override async IAsyncEnumerable<PopulationState<int>> RunStreamingAsync(
-            TProblem problem,
-            IRandomNumberGenerator random,
-            PopulationState<int>? initialState = null,
-            [EnumeratorCancellation] CancellationToken ct = default)
+            IRandomNumberGenerator random, PopulationState<int>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
         {
             probe?.BeginExecution();
             try
@@ -63,7 +53,7 @@ internal sealed record ProbeAlgorithm(
 
                 if (yieldState)
                 {
-                    var candidate = useRandomValue ? random.NextInt() : value;
+                    var candidate = useRandomValue ? random.NextInt(int.MaxValue) : value;
                     probe?.RecordCandidate(candidate);
                     yield return ExperimentTestSupport.CreateState(candidate);
                     if (holdAfterYieldMilliseconds > 0)
@@ -80,6 +70,98 @@ internal sealed record ProbeAlgorithm(
     }
 }
 
+internal sealed record DisposalTrackingAlgorithm(Func<ValueTask> Dispose, Func<CancellationToken, ValueTask<bool>>? MoveAfterFirstYield = null)
+    : Algorithm<DisposalTrackingAlgorithm, int, PopulationState<int>>
+{
+    protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(
+        ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope) => new Executor(Dispose, MoveAfterFirstYield);
+
+    private sealed class Executor(Func<ValueTask> dispose, Func<CancellationToken, ValueTask<bool>>? moveAfterFirstYield)
+        : AlgorithmExecutor<PopulationState<int>>, IAsyncEnumerable<PopulationState<int>>, IAsyncEnumerator<PopulationState<int>>
+    {
+        private bool yielded;
+        private CancellationToken executionCancellation;
+
+        public PopulationState<int> Current => ExperimentTestSupport.CreateState(1);
+
+        public override IAsyncEnumerable<PopulationState<int>> RunStreamingAsync(
+            IRandomNumberGenerator random, PopulationState<int>? initialState = null, CancellationToken ct = default)
+        {
+            executionCancellation = ct;
+            return this;
+        }
+
+        public IAsyncEnumerator<PopulationState<int>> GetAsyncEnumerator(CancellationToken cancellationToken = default) => this;
+
+        public ValueTask<bool> MoveNextAsync()
+        {
+            if (yielded)
+                return moveAfterFirstYield?.Invoke(executionCancellation) ?? ValueTask.FromResult(false);
+
+            yielded = true;
+            return ValueTask.FromResult(true);
+        }
+
+        public ValueTask DisposeAsync() => dispose();
+    }
+}
+
+// Yields one state per step, counting on from the initial state's candidate. Before each step after the first, it awaits
+// BeforeStep, which lets a test hold a trial between two states.
+internal sealed record SteppingAlgorithm(int Steps, Func<CancellationToken, Task>? BeforeStep = null)
+    : Algorithm<SteppingAlgorithm, int, PopulationState<int>>
+{
+    protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(
+        ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope) => new Executor(Steps, BeforeStep);
+
+    private sealed class Executor(int steps, Func<CancellationToken, Task>? beforeStep) : AlgorithmExecutor<PopulationState<int>>
+    {
+        public override async IAsyncEnumerable<PopulationState<int>> RunStreamingAsync(
+            IRandomNumberGenerator random, PopulationState<int>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
+        {
+            var candidate = initialState is null ? 0 : MetaAlgorithmTestHelpers.StateCandidate(initialState);
+            for (var step = 0; step < steps; step++)
+            {
+                if (step > 0 && beforeStep is not null)
+                    await beforeStep(ct);
+                ct.ThrowIfCancellationRequested();
+                yield return ExperimentTestSupport.CreateState(++candidate);
+            }
+        }
+    }
+}
+
+// Holds trials between two states until the test releases their next steps.
+internal sealed class StepGate
+{
+    private readonly SemaphoreSlim released = new(0);
+    private readonly SemaphoreSlim holding = new(0);
+    private volatile bool open;
+
+    public async Task BeforeStep(CancellationToken cancellationToken)
+    {
+        holding.Release();
+        if (!open)
+            await released.WaitAsync(cancellationToken);
+    }
+
+    public void Release(int steps) => released.Release(steps);
+
+    // Releases the held steps and every step that follows.
+    public void Open()
+    {
+        open = true;
+        released.Release(1_000);
+    }
+
+    /// <summary>Completes once the given number of steps have been held, counting those held earlier.</summary>
+    public async Task WaitUntilHoldingAsync(int count, CancellationToken cancellationToken)
+    {
+        for (var step = 0; step < count; step++)
+            await holding.WaitAsync(cancellationToken);
+    }
+}
+
 internal sealed class ExecutionProbe
 {
     private int activeExecutions;
@@ -87,6 +169,7 @@ internal sealed class ExecutionProbe
     private int setupCount;
     private int executionCount;
     private readonly ConcurrentQueue<int> candidates = new();
+    private readonly SemaphoreSlim executionsBegun = new(0);
 
     public int SetupCount => setupCount;
 
@@ -115,6 +198,17 @@ internal sealed class ExecutionProbe
 
             maximum = observed;
         }
+
+        executionsBegun.Release();
+    }
+
+    /// <summary>Completes once the given number of executions have begun, counting those that began earlier.</summary>
+    public async Task WaitForExecutionsAsync(int count, CancellationToken cancellationToken)
+    {
+        for (var execution = 0; execution < count; execution++)
+        {
+            await executionsBegun.WaitAsync(cancellationToken);
+        }
     }
 
     public void RecordCandidate(int candidate) => candidates.Enqueue(candidate);
@@ -124,11 +218,24 @@ internal sealed class ExecutionProbe
 
 internal static class ExperimentTestSupport
 {
-    public static ExperimentRun<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>, TAlgorithm, int> CreateRun<TAlgorithm>(
-        IExperiment<int, TAlgorithm, PopulationState<int>, int> experiment,
-        int seed = 42)
+    public static ExperimentRun<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>, TAlgorithm> CreateRun<TAlgorithm>(
+        Experiment<int, TAlgorithm, PopulationState<int>> experiment,
+        int seed = 42,
+        CancellationToken? cancellationToken = null)
         where TAlgorithm : class, IAlgorithm<int, PopulationState<int>> =>
-        experiment.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(seed));
+        experiment.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(seed),
+            cancellationToken: cancellationToken ?? TestContext.Current.CancellationToken);
+
+    public static GeneticAlgorithm<RealVector> CreateGeneticAlgorithm()
+    {
+        return new()
+        {
+            Creator = new UniformDistributedCreator(),
+            Crossover = SelectFirstParentCrossover<RealVector>.Instance,
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
+            MaximumGenerations = 2
+        };
+    }
 
     public static PopulationState<int> CreateState(int candidate) => new()
     {

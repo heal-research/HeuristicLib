@@ -1,8 +1,9 @@
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using HEAL.HeuristicLib.SearchSpaces;
-using MetaOptimizationGenotype = HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>;
+using MetaOptimizationGenotype = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>;
 
 namespace HEAL.HeuristicLib.Tests.Scenarios.Papers.AutoEC;
 
@@ -50,10 +51,9 @@ public partial class AutoEcPaperScenarioTests
         var mutatorRange = ranges.Single(range => range.Name == "mutator");
         crossoverRange.Choices.ShouldNotBeNull();
         mutatorRange.Choices.ShouldNotBeNull();
-        AssertCatalogCoversEncoding<TCandidate, ICrossover<TCandidate>>(crossoverRange, nameof(ChooseOneCrossover));
-        AssertCatalogCoversEncoding<TCandidate, IMutator<TCandidate>>(mutatorRange, nameof(ChooseOneMutator));
-        var crossovers = new Dictionary<int, ICrossover<TCandidate>>();
-        var mutators = new Dictionary<int, IMutator<TCandidate>>();
+        // Exercise the configured paper portfolio. New library operators do not automatically change the experiment.
+        var crossovers = new Dictionary<int, IOperator<Crossover, TCandidate>>();
+        var mutators = new Dictionary<int, IOperator<Mutation, TCandidate>>();
 
         for (var crossover = 0; crossover < crossoverRange.Choices.Count; crossover++)
         {
@@ -69,9 +69,8 @@ public partial class AutoEcPaperScenarioTests
                     crossovers.TryAdd(crossover, ga.Crossover);
                     mutators.TryAdd(mutator, ga.Mutator);
                 }
-                var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(crossover * mutatorRange.Choices.Count + mutator))
-                    .AddAspect(problem.CreateIterationUpdateAspect(algorithm));
-                await using var stream = run.Stream(cancellationToken: TestContext.Current.CancellationToken)
+                var run = algorithm.ApplyingIterationUpdates().CreateRun(problem, RandomNumberGenerator.Create(crossover * mutatorRange.Choices.Count + mutator), cancellationToken: TestContext.Current.CancellationToken);
+                await using var stream = run.Stream()
                     .GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
                 for (var generation = 0; generation < 4; generation++)
@@ -84,12 +83,12 @@ public partial class AutoEcPaperScenarioTests
 
         if (scenario.ChildAlgorithmKind == AutoEcChildAlgorithmKind.GeneticAlgorithm)
         {
-            var chooseCrossover = crossovers[crossoverRange.Choices.Count - 1].ShouldBeOfType<ChooseOneCrossover<TCandidate>>();
+            var chooseCrossover = crossovers[crossoverRange.Choices.Count - 1].ShouldBeOfType<ChoosePerItem<Crossover, TCandidate>>();
             chooseCrossover.Weights.ShouldBeEmpty();
-            chooseCrossover.ChildCrossovers.ShouldBe(Enumerable.Range(0, crossovers.Count - 1).Select(index => crossovers[index]));
-            var chooseMutator = mutators[mutatorRange.Choices.Count - 1].ShouldBeOfType<ChooseOneMutator<TCandidate>>();
+            chooseCrossover.ChildOperators.ShouldBe(Enumerable.Range(0, crossovers.Count - 1).Select(index => crossovers[index]));
+            var chooseMutator = mutators[mutatorRange.Choices.Count - 1].ShouldBeOfType<ChoosePerItem<Mutation, TCandidate>>();
             chooseMutator.Weights.ShouldBeEmpty();
-            chooseMutator.ChildMutators.ShouldBe(Enumerable.Range(0, mutators.Count - 1).Select(index => mutators[index]));
+            chooseMutator.ChildOperators.ShouldBe(Enumerable.Range(0, mutators.Count - 1).Select(index => mutators[index]));
         }
 
         var result = await RunScenario(scenario);
@@ -99,14 +98,4 @@ public partial class AutoEcPaperScenarioTests
             point.Configuration.IntegerValues[2] >= 0 && point.Configuration.IntegerValues[2] < mutatorRange.Choices.Count);
     }
 
-    private static void AssertCatalogCoversEncoding<TCandidate, TOperator>(AutoEcParameterRange range, string compositeName)
-    {
-        var leaves = typeof(TCandidate).Assembly.GetExportedTypes()
-            .Where(type => type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters &&
-                type.Namespace == typeof(TCandidate).Namespace && typeof(TOperator).IsAssignableFrom(type))
-            .Select(type => type.Name);
-        // A boundary-repair wrapper and fixed parameter values do not make another leaf option.
-        var names = range.Choices!.Select(name => name.Split(['(', '+'], StringSplitOptions.None)[0]);
-        names.Order(StringComparer.Ordinal).ShouldBe(leaves.Append(compositeName).Order(StringComparer.Ordinal));
-    }
 }

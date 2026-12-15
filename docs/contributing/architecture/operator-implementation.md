@@ -1,258 +1,89 @@
 # Operator implementation
 
-::: info Advanced extension
-Most applications only configure built-in operators. Use this page when your candidate representation or domain needs a new operation.
-:::
+[Writing operators](/extend/writing-operators) is the authoring guide. This page states the rules behind the operator bases, for contributors who change an operator family or add a role.
 
-Operator configurations are reusable descriptions. Operator execution nodes perform the work and own any run scoped data. HeuristicLib provides three authoring paths so an operator can use the smallest execution model that fits its responsibilities.
+Operator configurations build their executors in a `CreateExecutor` hook that resolution calls for every build ([Execution nodes](/contributing/architecture/execution-nodes#construction-hooks)). Each construction resolves the executor's children through its scope, initializes its private fields and reads any configured run results.
 
-Operator configurations prepare typed execution factories. Each factory binds an execution node to resolved children and observations.
+## Single-candidate bases
 
-## Choose an authoring path
+Some roles add a single-candidate base as a further stateless convenience, for operations that apply independently to each item of a batch: `SingleCandidateMutator<...>`, `SingleCandidateCrossover<...>`, `SingleCandidateCreator<...>`, `SingleCandidateRefiner<...>` and `SingleCandidateEvaluator<...>`. A role gets such a base only when independent per-item application is a genuine shape for it, so Selector, Replacer, Interceptor and Terminator have no equivalent. Developer guidelines [§ 8.14](/contributing/developer-guidelines#§-8-14-say-item-for-a-split-call-and-candidate-for-the-candidates) states when a name says item and when it says candidate.
 
-| Path                    | Typical base                     | Use when                                                                                     |
-| ----------------------- | -------------------------------- | -------------------------------------------------------------------------------------------- |
-| Stateless               | `StatelessEvaluator<...>`        | The operation needs configuration values but no mutable execution data                       |
-| Stateful                | `StatefulEvaluator<..., TState>` | The operation needs framework managed execution data but no execution graph dependencies     |
-| Explicit execution node | `Evaluator<...>`                 | The operator resolves child operators or needs complete control over its execution structure |
+The single-candidate method has its own name so it stays distinct from the batch operation it drives. The default is the role's verb followed by `Candidate`: `MutateCandidate`, `CreateCandidate`, `RefineCandidate` and `EvaluateCandidate`. `CrossParents` is the deliberate exception, because a crossover crosses one `Parents<TCandidate>` group into one candidate, so its unit is a parent group rather than a candidate. A creator receives no input at all, so `CreateCandidate` takes only the random number generator and the context it needs. The requested count belongs to the batch operation.
 
-The same pattern exists for creators, crossovers, mutators, selectors, replacers, interceptors and terminators.
+A single-candidate base owns its batch operation and seals it. A subclass that replaced the batch operation would no longer be the single-candidate operator its type claims to be, and the single-candidate method it must still implement would become unreachable. Batching is a configuration decision instead: set the `MaxDegreeOfParallelism` property to run the per-item calls concurrently. Each item receives a random number generator forked from its batch position, so the result is identical for every degree of parallelism and the choice is a performance decision rather than a semantic one. Failures follow the Task Parallel Library: a sequential batch throws the failing item's original exception, and a concurrent batch throws an `AggregateException` with the item failures. An operator that genuinely needs a different batch-wise operation derives from the stateless base directly, where the batch operation is the authoring surface.
 
-The unprefixed role base is the common base of the three paths. Stateless and stateful bases derive from it. Derive directly from the unprefixed base when authoring an explicit execution node.
+`SingleCandidateMutator` is the reference implementation of this rule. `SingleCandidateCrossover`, `SingleCandidateCreator`, `SingleCandidateRefiner` and `SingleCandidateEvaluator` follow it.
 
-Some roles add a single-item base as a further stateless convenience, for operations that apply independently to each item of a batch: `SingleCandidateMutator<...>`, `SingleCandidateCrossover<...>`, `SingleCandidateCreator<...>` and `SingleCandidateEvaluator<...>`. Implement the single-item method for one item; the inherited batch-wise role operation handles deterministic per-item random forks and batching. Callers holding the specialized base may invoke the single-item method directly, while ordinary role consumers continue to use the batch role operation. A role gets such a base only when independent per-item application is a genuine shape for it, so Selector, Replacer, Interceptor and Terminator have no equivalent.
+## Arities
 
-The single-item method has its own name so it stays distinct from the batch operation it drives. The default is the role's verb followed by `Candidate`: `MutateCandidate`, `CreateCandidate` and `EvaluateCandidate`. `CrossParents` is the deliberate exception, because a crossover crosses one `Parents<TCandidate>` group into one candidate, so its single-item unit is a parent group rather than a candidate. A creator receives no input at all, so `CreateCandidate` takes only the random number generator and the context it needs; the requested count belongs to the batch operation.
+Every ordinary arity of a role uses the same executor base. The arity lives in the authoring bases: the base performs the type check when a run supplies types the operator was not written for, and the stateless helper supplies the bound search space and problem to the typed author override. A consumer, field or child property never names them.
 
-A single-item base owns its batch operation and seals it. A subclass that replaced the batch operation would no longer be the single-item operator its type claims to be, and the single-item method it must still implement would become unreachable. Batching is a configuration decision instead: set the `Concurrency` property to run the per-item calls concurrently. Each item receives a random number generator forked from its batch position, so the result is identical for every concurrency setting and the choice is a performance decision rather than a semantic one. An operator that genuinely needs a different batch-wise operation derives from the stateless base directly, where the batch operation is the authoring surface.
+Interceptor and Terminator retain `TSearchState` in these three ordinary arities because their operations transform or inspect a produced search state. Like every other operation, both receive the call's random number generator after their primary inputs at each ordinary arity. Terminator additionally provides `Terminator<TCandidate>`, the non-generic `TerminationExecutor` and matching stateless bases for termination conditions that inspect none of the operation inputs, such as elapsed time, cancellation and external operator budgets. Interceptor cannot remove `TSearchState` because it returns that type.
 
-`SingleCandidateMutator` is the reference implementation of this rule; `SingleCandidateCrossover`, `SingleCandidateCreator` and `SingleCandidateEvaluator` follow it.
+The topology bases `WrappingOperator` and `MultiOperator` have no reduced arities (§ 8.5).
 
-## Choose an arity
+## Inputs and executors
 
-Each role base is available at three arities. Reduced arities exist so an author who needs neither the problem nor the search space does not have to name them.
+The stateless bases and their single-candidate bases seal the protected `CreateExecutor` hook. An operator checks its settings in `Validate` (§ 4.7). Direct static operations validate their own arguments.
 
-Interceptor and Terminator retain `TSearchState` in these three ordinary arities because their operations transform or inspect a produced search state. Terminator additionally provides `Terminator<TCandidate>`, `TerminatorExecution<TCandidate>` and matching stateless and stateful bases for termination conditions that inspect none of the operation inputs, such as elapsed time, cancellation and external operator budgets. Interceptor cannot remove `TSearchState` because it returns that type.
+A stateless operation receives everything it reads as arguments: the search space and problem at the arities that name them and, for selection and replacement, the objective at every arity. The base's executor reads them from its bound problem on each call and passes them on, so the bound problem stays their only source. An explicit executor instead holds what it reads, in its constructor.
 
-| Declared as                                                  | Operation receives                    | Use when                                       |
-| ------------------------------------------------------------ | ------------------------------------- | ---------------------------------------------- |
-| `SingleCandidateMutator<TCandidate, TSearchSpace, TProblem>` | parent, random, search space, problem | The operation depends on the problem           |
-| `SingleCandidateMutator<TCandidate, TSearchSpace>`           | parent, random, search space          | The operation depends on the search space only |
-| `SingleCandidateMutator<TCandidate>`                         | parent, random                        | The operation depends on the candidate only    |
+Derive an explicit executor from its role's executor base, such as `EvaluationExecutor<TCandidate>`. Use that base at every configuration arity and for explicit wrapping and multi executors. Pass the search space or problem the executor reads to its constructor. Type the parameter to the contract the executor uses and retain it as a primary-constructor parameter or field. Name a type's sole nested executor `Executor`.
 
-```csharp
-public record SwapMutator : SingleCandidateMutator<Permutation>
-{
-    public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) =>
-        parent.SwapRandomIndices(random);
-}
-```
+Selection and replacement executors that rank candidates read `problem.Objective` from their bound problem. To bind an operator to another fixed objective, construct a problem with that objective once in `CreateExecutor` and resolve the operator through `scope.For<TCandidate, TSearchSpace, TProblemWithObjective, TSearchState>(problemWithThatObjective)`. All operators resolved through that view use the same problem. See [execution resolution](/contributing/architecture/execution-resolution) for declaring a child's binding when its problem type differs from the parent's.
 
-Reduction changes what the author declares, not where the operator fits. **The role contract names only the candidate.** `IMutator<Permutation>` is the whole contract, so the `SwapMutator` above fills any mutator slot over permutations, and so does an operator authored at the fullest rung against a specific problem.
+Resolve declared child operators inside `CreateExecutor`, initialize private counters and helper data in executor fields, and read run results through their configurations, such as analyzers, counters or durations. Developer guidelines § 4.3 and § 4.4 state when to retain the scope and how algorithms keep parameter-derived behavior in their execution code.
 
-The arity lives in the authoring bases: the base performs the type check when a run supplies types the operator was not written for, and for a stateless operator the configuration _is_ the executable part, so it needs the search space and problem in scope where it is written. A consumer, field or child property never names them.
+Return the most concrete accessible executor type that is useful to callers. A private nested executor is returned through its role specific executor base.
 
-Wrapping and multi bases are agnostic in the search space and the problem, and take **one** type argument:
-
-```csharp
-public sealed record RetryingMutator<TCandidate>(IMutator<TCandidate> ChildMutator, int Attempts)
-    : WrappingMutator<TCandidate>(ChildMutator)
-{
-    protected override WrapperExecutionFactory<IMutatorExecution<TCandidate, TRunSearchSpace, TRunProblem>> CreateWrapperFactory<TRunSearchSpace, TRunProblem>() =>
-        childMutator => new Execution<TRunSearchSpace, TRunProblem>(childMutator, Attempts);
-
-    // Nested execution, generic in the run's types and constrained the same way.
-}
-```
-
-Leaf authors may name fixed search-space and problem types; a composite forwards the run's types rather than naming what its children were written for. The run's search space and problem arrive as _method_ type arguments on `CreateWrapperFactory`, are threaded into a nested generic execution class, and the child is resolved against them. A problem-specific child composes in exactly as a universal one does, because the child slot is `IMutator<TCandidate>` either way.
-
-The cost of that agnosticism falls on the composite's author, and only there: a generic method with a constraint clause and a nested generic execution class, instead of a plain nested class. Leaf authoring is unchanged, and every consumer of the composite names one type argument.
-
-> Watch the last type argument. The stateful bases end in `TState`, so `StatefulMutator<TCandidate, TSearchSpace, TState>` and `StatefulMutator<TCandidate, TSearchSpace, TProblem>` have the same shape. Passing a problem where the state belongs compiles and silently produces a problem-agnostic operator whose state is a problem. `HLib0004` reports this.
-
-## Stateless operators
-
-A stateless operator configuration also implements its operation logic. Its configuration values and referenced collections must remain unchanged during execution.
-
-```csharp
-private sealed record FirstValueEvaluator
-    : StatelessEvaluator<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>
-{
-    public override IReadOnlyList<ObjectiveVector> Evaluate(
-        IReadOnlyList<RealVector> candidates,
-        IRandomNumberGenerator random,
-        BoundedRealVectorSearchSpace searchSpace,
-        TestFunctionProblem problem) =>
-        candidates.Select(candidate => new ObjectiveVector(candidate[0])).ToArray();
-}
-```
-
-Use specialized helpers such as `SingleCandidateEvaluator` when the role offers one that exactly matches the operation shape.
-
-## Stateful operators
-
-A stateful operator receives one fresh `TState` for each selected logical execution. Its base calls `CreateInitialState()` during preparation and retains one raw execution across observation contexts. Independent logical executions receive independent state. The state can contain counters, caches and ordinary helper data structures.
-
-```csharp
-private sealed record CountingEvaluator
-    : StatefulEvaluator<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CountingEvaluator.ExecutionState>
-{
-    public sealed class ExecutionState
-    {
-        public int Calls { get; set; }
-    }
-
-    protected override ExecutionState CreateInitialState() => new();
-
-    protected override IReadOnlyList<ObjectiveVector> Evaluate(
-        IReadOnlyList<RealVector> candidates,
-        ExecutionState state,
-        IRandomNumberGenerator random,
-        BoundedRealVectorSearchSpace searchSpace,
-        TestFunctionProblem problem)
-    {
-        state.Calls++;
-        return candidates.Select(_ => new ObjectiveVector(state.Calls)).ToArray();
-    }
-}
-```
-
-`CreateInitialState()` must return a fresh object. State must not contain operator or algorithm configurations, execution nodes, scopes or delegates bound to child execution nodes. Use the explicit path when an operator needs any of those execution graph dependencies.
-
-Framework managed state does not have a disposal lifecycle. Do not put disposable resources there. Such ownership requires an explicitly authored execution node and a defined lifecycle mechanism.
-
-## Explicit execution nodes
-
-The configuration describes reusable parameters and graph structure. `CreateExecutionFactory()` prepares persistent execution data without a scope. Its returned factory resolves child configurations through the supplied scope and creates a node for that context. The execution owns typed operation logic and resolved child references; prepared mutable data survives contextual rebinding.
-
-```csharp
-private sealed record ForwardingEvaluator(IEvaluator<RealVector> Inner)
-    : Evaluator<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>
-{
-    public override ExecutionFactory<EvaluatorExecution<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>> CreateExecutionFactory() =>
-        scope => new Execution(scope.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(Inner));
-
-    private sealed class Execution(IEvaluatorExecution<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem> inner)
-        : EvaluatorExecution<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>
-    {
-        public override IReadOnlyList<ObjectiveVector> Evaluate(
-            IReadOnlyList<RealVector> candidates,
-            IRandomNumberGenerator random,
-            BoundedRealVectorSearchSpace searchSpace,
-            TestFunctionProblem problem) =>
-            inner.Evaluate(candidates, random, searchSpace, problem);
-    }
-}
-```
-
-Resolve declared child operators inside the returned factory. Allocate persistent counters, caches and helper data before returning it. Retain the scope only when deferred graph construction is an intentional part of the operator. Algorithms resolve their configured parameters and keep parameter-derived behavior in their execution code rather than constructing hidden operators.
-
-Return the most concrete accessible execution type that is useful to callers. A private nested execution is returned through its role specific execution base.
-
-## Mutable run parameters
-
-Some specialized operators expose a configured starting value and a mutable current value on their execution node. Variable strength mutation is the current example:
-
-- `GaussianMutator.MutationStrength` is immutable reusable configuration.
-- `IMutationStrengthControl.CurrentMutationStrength` is mutable execution data initialized from that configuration. This control has no mutation operation.
-- `EvolutionStrategy` projects the optional control from its selected mutator's raw binding and invokes mutation through the wrapped execution. Generated observations preserve adaptation and report each mutation once. The control and operation retain the same selected logical state across rebinding.
-
-The same mutator configuration can therefore be reused for independent runs without one run changing another run's starting strength. This is a specialized contract, not a general convention that operator configuration properties become mutable on execution nodes.
-
-Checking the wrapped mutator with `is IMutationStrengthControl` is insufficient: an observation wrapper can implement the mutation role without implementing the source's additional control interface. Resolve the control separately from the selected configuration's raw execution, and keep mutation calls on the advised execution. This protects advice directly on that source; configured wrappers can still hide child controls, a [known correctness bug](/guide/extending/operator-composition#known-capability-loss). See [Controls, failures and lifetime](/contributing/architecture/execution-resolution#controls-failures-and-lifetime) for the current projection boundary.
+An operator that reads a value adjusted during the run resolves an `IConfigurationNode<IAdaptation>` child in `CreateExecutor` and applies it to its configured base value, as `GaussianMutator` does for `MutationStrength`. [Adaptation, failures and lifetime](/contributing/architecture/execution-resolution#adaptation-failures-and-lifetime) states how a scope resolves and shares an adaptation.
 
 ## Wrapping and multi operators
 
-Wrapping and multi bases are shortcuts for common explicit execution topologies:
+`WrappingOperator<TOperation, TCandidate>` and `MultiOperator<TOperation, TCandidate>` serve every operation. They store one child or an ordered child collection, with `ChildOperator` and `ChildOperators` configuration properties. They declare their children, so `ExecutionSignature.Supports` asks them too, and they forward candidate contracts. Their protected `CreateExecutor<TSearchSpace, TProblem, TSearchState>(scope)` constructs an executor for the run's search-space, problem and state types on every build. Their executors hold the resolved children themselves: resolve current children through the typed scope inside `CreateExecutor`, keep private data in executor fields and read run results through their configurations, such as counters or durations. Existing executors keep their original children when a new context is resolved. [Writing compositions](/extend/writing-compositions) shows the authoring pattern.
 
-Their public `CreateExecutionFactory` method calls a protected preparation hook without a scope or live children. The hook allocates persistent data once and returns a typed constructor:
+`ChoosePerItem` routes through `WeightedRouter<TChoice>`. It passes a router over the resolved children to its operation's `Route`, whose routed executor assigns every item of a call with the call's random number generator. Algorithm code uses the router directly. Create it with `WeightedRouter.Create(choices)` for uniform routing or `WeightedRouter.Create(choices, weights)`, using `WeightedIndexSampler` semantics. Weights are compiled once per router. Its `Route` overloads accept either inputs or an item count, an RNG and a handler that receives one choice, its batch of inputs or item positions and the RNG for that batch. It assigns every input before handling any batch, handles the batches in choice order, skips empty batches and restores results to their original positions. Each batch gets its own fork of the RNG, keyed by the choice's position. When every input goes to the same choice, that choice receives the original inputs and the RNG itself. Each handler must return exactly the batch size. A mismatch throws `InvalidOperationException`. `ChoosePerInvocation` chooses once for the whole invocation and samples its child from a `WeightedItemSampler<T>`, using the call's random number generator for the choice and the child.
 
-- `CreateWrapperFactory` returns a `WrapperExecutionFactory<TExecution>` receiving one resolved child.
-- `CreateCompositeFactory` returns a `CompositeExecutionFactory<TExecution>` receiving an ordered immutable array of resolved children, preserving repeated references and empty collections.
+Algorithms use the router to apply parameter-derived behavior in their execution code. GA, OSGA, NSGA2 and ALPS create `WeightedRouter.AtRate(mutator, mutationRate)` in their executor constructor. The router owns the resolved mutator and a null pass-through choice, so the executor retains only the router for mutation. It routes each offspring to the mutator with the rate's probability, and the algorithm mutates only that batch. Rates at most zero, negative infinity and NaN route every offspring to null. Rates at least one and positive infinity route every offspring to the mutator, which receives the original offspring. Neither extreme draws from the RNG. The algorithms pass the router the mutation fork of the step's RNG and mutate with the RNG the handler receives. Observers count only offspring routed to the configured mutator. `WeightedRouter.AtRate(rate)` supplies boolean choices for callers that need a decision, and `AppliedAtRate` remains a configuration helper for explicitly configured compositions using the same rate weights.
 
-Both factories use the same execution role for the children and the returned node. The public `ExecutionFactory<TExecution>` receives a construction scope; the topology factories receive children that the base resolves through that scope.
+## Operations
 
-The returned execution factory resolves children through its construction scope and invokes that constructor for each binding. A new observation context can therefore supply new child nodes without recreating state or changing an existing node's children. Allocate shared counters, caches and helper data before returning the constructor; transient operation data stays in the operation.
+A new operation consists of an executor interface, an operation type implementing `IOperation<TSelf>`, typed resolution extensions and, to be observable, an observation record and an `Invocations` source. [Defining operations](/extend/defining-operations) shows the parts. A built-in operation is defined the same way.
 
-```csharp
-protected override WrapperExecutionFactory<IMutatorExecution<RealVector, TRunSearchSpace, TRunProblem>> CreateWrapperFactory<TRunSearchSpace, TRunProblem>()
-{
-    var state = new ExecutionState();
-    return child => new Execution<TRunSearchSpace, TRunProblem>(child, state);
-}
-```
+## Literature references
 
-`test/HeuristicLib.Tests.ApiUsageSpecs/Operators/OperatorAuthoringSpecs.cs` includes stateful and stateless examples.
-
-Each topology is represented by a matching configuration and execution-node pair, such as `WrappingSelector<...>` with `WrappingSelectorExecution<...>`. Derived configurations and their nested executions use the corresponding pair consistently. The execution base provides canonical protected child storage and preserves the same topology at the type level. Required resolved children are constructor dependencies rather than optionally initialized properties.
-
-These bases do not have separate stateless and stateful variants. Their purpose is already to coordinate an execution graph. Use the unprefixed role base when a wrapping or multi topology does not fit.
-
-Reach for them when the children are identified by being children and nothing more. `PipelineMutator` and `ChooseOneMutator` apply their children interchangeably, so the inherited `ChildMutators` is the honest name for the slot, and they add no name of their own.
-
-When a child plays a specific part in the operation, derive from the unprefixed role base instead and declare that child yourself:
-
-```csharp
-public record EliteSelector<TCandidate> : ISelector<TCandidate>
-{
-    public ISelector<TCandidate> SelectorForRemaining { get; init; }
-    public int Elites { get; init; } = 1;
-
-    public ExecutionFactory<ISelectorExecution<TCandidate, TRunSearchSpace, TRunProblem>>
-        CreateExecutionFactory<TRunSearchSpace, TRunProblem>()
-        where TRunSearchSpace : class, ISearchSpace<TCandidate>
-        where TRunProblem : class, IProblem<TCandidate, TRunSearchSpace> =>
-        scope => new Execution<TRunSearchSpace, TRunProblem>(
-            scope.Resolve<TCandidate, TRunSearchSpace, TRunProblem>(SelectorForRemaining), Elites);
-    // ...
-}
-```
-
-`EliteSelector` takes its elites first and asks `SelectorForRemaining` only for the places that are left, so calling that child `ChildSelector` would hide what it does. Wrapping it and adding a second, better-named property is not the fix. The two properties return the same object and a reader cannot tell which one to use. Declaring the child directly also lets the constructor fix how many children there are. `GenderSpecificSelector` needs exactly one `FemaleSelector` and one `MaleSelector`, which a multi base cannot express.
-
-Like every composite, these name only the candidate. A child slot is `ISelector<TCandidate>`, and the run's search space and problem arrive as method type arguments on the creation method. See [Choose an arity](#choose-an-arity) for what that costs the author and why it costs the consumer nothing.
-
-Composition helpers such as choosing one child, applying a transformation and running a pipeline are covered in [Operator composition](/guide/extending/operator-composition).
-
-`WeightedRouter<TChoice>` supplies the per-input routing used by `ChooseOneCreator`, `ChooseOneCrossover`, `ChooseOneMutator` and `ChooseOneRefiner`. Create it with `WeightedRouter.Create(choices)` for uniform routing or `WeightedRouter.Create(choices, weights)`, using `WeightedIndexSampler` semantics; weights are compiled once per router. Its `Route` overloads accept either inputs or a requested output count, an RNG and a handler that receives one choice and its batch. It assigns every input before handling any batch, handles the batches in choice order, skips empty batches and restores results to their original positions. When every input goes to the same choice, that choice receives the original inputs. Each handler must return exactly the batch size; a mismatch throws `InvalidOperationException`. `ChooseOneSelector` and `ChooseOneReplacer` choose once for the whole call and sample their child from a `WeightedItemSampler<T>`.
-
-Algorithms use the router to apply parameter-derived behavior in their execution code. GA, NSGA2 and ALPS create `WeightedRouter.AtRate(mutator, mutationRate)` in their execution constructor. The router owns the resolved mutator and a null pass-through choice, so the execution retains only the router for mutation. It routes each offspring to the mutator with the rate's probability, and the algorithm mutates only that batch. Rates at most zero, negative infinity and NaN route every offspring to null; rates at least one and positive infinity route every offspring to the mutator, which receives the original offspring. Neither extreme draws from the RNG. The algorithms use the step's same RNG for routing and mutation, so observers count only offspring routed to the configured mutator. `WeightedRouter.AtRate(rate)` supplies boolean choices for callers that need a decision, and `AppliedAtRate` remains a configuration helper for explicitly configured compositions using the same rate weights.
+An operator with a published origin cites it in a paragraph of its type-level `<remarks>`: `Described as <original name> by <Authors> (<year>), <title>, <venue>.` Name the original operator explicitly when the class name differs, as `PartiallyMatchedCrossover` names partially mapped crossover, and say so when the operator follows a library's variant rather than the original paper. An operator that covers several original operators, through a setting such as `Positions` or a default such as `Alpha = 0.5`, cites the source of each of them. Cite only a confirmed source. Composition and infrastructure operators, and operators without a known source, carry no reference.
 
 ## Scaffolding roles and cross-cutting concerns
 
-Coding agents are useful optional aids for the repetitive parts of operator authoring. Adding a concrete operator to an existing role is usually small work, because deriving from an existing authoring base is most of it. A new operator role is not: it brings a whole family with it, including configuration and execution-node arity ladders, stateless and stateful bases, applicable single-item bases, wrapping and multi topologies, construction companions, tests and API usage specs. A new cross-cutting concern brings one role-specific adapter for every applicable role. That expansion is mechanical enough for an agent to draft and large enough to make agent assistance worthwhile.
+Coding agents are useful optional aids for the repetitive parts of operator authoring. Adding a concrete operator to an existing role is usually small work, because deriving from an existing authoring base is most of it. A new operator role is not: it brings a whole family with it, including a configuration arity ladder and an executor base, stateless bases, applicable single-candidate bases, wrapping and multi topologies, construction companions, tests and API usage specs. A new cross-cutting concern brings one role-specific adapter for every applicable role. That expansion is mechanical enough for an agent to draft and large enough to make agent assistance worthwhile.
 
-Agent-produced code is normal contributor-owned source. Inspect and refactor it normally, review every public member as a deliberate API addition, and validate it with the compiler, analyzers, focused behavior tests and API usage specs. Point the agent at the current contracts and guidelines in addition to the closest accepted role family: all eight current roles follow the accepted topology, but their operation inputs, applicability and lifecycle semantics still differ.
+Agent-produced code is normal contributor-owned source. Inspect and refactor it normally, review every public member as a deliberate API addition, and validate it with the compiler, analyzers, focused behavior tests and API usage specs. Point the agent at the current contracts and guidelines in addition to the closest accepted role family: all nine current roles follow the accepted topology, but their operation inputs, applicability and lifecycle semantics still differ.
 
-An agent will not settle a concern's semantics for you. Implement and review the concern for one representative role first, then state its lifecycle and applicability independently of that role before expanding it. Similar signatures do not prove identical semantics: duration measurement records failed calls because it updates in `finally`, while counting updates only after a successful child call; candidate-count conveniences apply only when the role produces an appropriate candidate collection.
+An agent will not settle a concern's semantics for you. Implement and review the concern for one representative role first, then state its lifecycle and applicability independently of that role before expanding it. Similar signatures do not prove identical semantics: duration measurement records failed calls because it updates in `finally`, while counting updates only after a successful child call. Candidate-count conveniences apply only when the role produces an appropriate candidate collection.
 
 ## Configuration and execution rules
 
-- Keep configuration values unchanged during execution. Retained collection inputs are immutable snapshots.
-- Keep randomness, the search space and the problem explicit in operation calls.
-- Store mutable run data in framework managed state or an explicitly authored execution node.
-- Resolve the same configuration through one scope when sharing its logical execution state is intentional.
-- Use independent root scopes for independent executions. Sibling scopes select independent state only when no ancestor already owns that configuration.
-- Do not assume stateful operation calls are serialized unless the owning execution path guarantees it.
+Developer guidelines § 4 states the ownership rules for configurations, executors and run results, and [Execution resolution](/contributing/architecture/execution-resolution) states how a scope keeps and shares executors. Do not assume stateful operation calls are serialized unless the owning execution path guarantees it.
 
 ## Roslyn analyzer guardrails
 
-The `OperatorAuthoringAnalyzer` Roslyn analyzer assists with common mistakes across operator roles:
+The repository's Roslyn analyzers assist with common mistakes in every construction hook:
 
-- `HLib0002` reports execution graph dependencies exposed through stateful operator state.
-- `HLib0003` reports direct mutation of operator configuration members during operation logic.
-- `HLib0004` reports a framework contract type bound as the stateful state type argument, which is usually a reduced-arity mix-up.
+- `HLib0001` (`ChildResolutionAnalyzer`) reports a direct call of a child configuration's `CreateExecutor` or `CreateExecutionNode` hook in construction hooks, custom resolvers and deferred execution methods. Resolve the child through the scope instead. Its code fix replaces the call with the matching `Resolve` or `ResolveOperator` call of the scope and is offered only when the result compiles.
+- `HLib0003` (`OperatorAuthoringAnalyzer`) reports direct mutation of configuration members outside construction, in operators, algorithms and consumer-defined roles alike. It has no code fix.
 
-These diagnostics are guardrails, not a proof that every invariant is satisfied. They cannot reliably identify every indirect mutation through a referenced collection, helper object or delegate.
+Both rules are errors in the `Architecture` category. These diagnostics are guardrails, not a proof that every invariant is satisfied. They cannot reliably identify every indirect mutation through a referenced collection, helper object or delegate.
 
 ## Algorithms use the explicit path
 
-Algorithms coordinate operators and execution flow, so they always use a configuration paired with an explicitly authored execution node. See [Writing algorithms](/guide/extending/writing-algorithms) for the public authoring model.
+Algorithms coordinate operators and execution flow, so they always use a configuration paired with an explicitly authored executor. See [Writing algorithms](/extend/writing-algorithms) for the public authoring model.
 
 ## Related pages
 
+- [Execution resolution](/contributing/architecture/execution-resolution) for how scopes build and share the executors an operator authors
+- [Analyzers](/contributing/architecture/analyzers) for the observation records and sources of an operation
 - [Operators](/guide/fundamentals/operators)
-- [Operator composition](/guide/extending/operator-composition)
-- [Running algorithms](/guide/execution/running-algorithms)
-- [Writing algorithms](/guide/extending/writing-algorithms)
+- [Operator composition](/guide/fundamentals/operator-composition)
+- [Algorithm runs](/guide/execution/running-algorithms)
+- [Writing algorithms](/extend/writing-algorithms)

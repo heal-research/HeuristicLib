@@ -3,24 +3,21 @@ namespace HEAL.HeuristicLib.Execution;
 /// <summary>Describes the lifecycle of one prepared and subsequently executed run.</summary>
 public enum RunLifecycleState
 {
-    /// <summary>The run accepts analyzers and execution modules.</summary>
-    Preparing,
+    /// <summary>Setup is complete and execution has not started.</summary>
+    Ready,
 
-    /// <summary>An execution entry point has started and the run's composition is frozen.</summary>
+    /// <summary>An execution entry point has started.</summary>
     Running,
 
-    /// <summary>The consumer stopped between yielded root-algorithm states and the run can continue.</summary>
+    /// <summary>A pause was requested, or the consumer stopped asking for states and left the stream. The run can continue.</summary>
     Paused,
 
-    /// <summary>The execution stream ended successfully.</summary>
+    /// <summary>The execution stream ended successfully, also when a terminator stopped it.</summary>
     Completed,
 
-    /// <summary>Cancellation ended execution.</summary>
+    /// <summary>The run's cancellation token was canceled, and the run cannot continue.</summary>
     Canceled,
 
-    /// <summary>Setup or execution failed.</summary>
-    Failed,
-
-    /// <summary>An execution stopped without preserving a continuation.</summary>
-    Stopped
+    /// <summary>Executor construction or execution failed.</summary>
+    Failed
 }

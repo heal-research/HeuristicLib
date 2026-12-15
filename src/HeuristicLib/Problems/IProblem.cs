@@ -22,5 +22,14 @@ public interface IProblem<TCandidate, out TSearchSpace> : IProblem
     TSearchSpace SearchSpace { get; }
 
     //ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random);
-    IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random);
+    /// <summary>Evaluates the candidates and returns their objective vectors in the same order.</summary>
+    /// <param name="candidates">The candidates to evaluate.</param>
+    /// <param name="random">The source of all randomness of the evaluation.</param>
+    /// <param name="cancellationToken">
+    /// The token of the run, or none when the problem is evaluated outside a run. A slow evaluation checks it regularly with
+    /// <see cref="CancellationToken.ThrowIfCancellationRequested"/>, and a problem that evaluates on another problem passes
+    /// it on. A quick evaluation may ignore it. A canceled evaluation throws and returns no partial result.
+    /// </param>
+    /// <exception cref="OperationCanceledException">The token was canceled.</exception>
+    IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default);
 }

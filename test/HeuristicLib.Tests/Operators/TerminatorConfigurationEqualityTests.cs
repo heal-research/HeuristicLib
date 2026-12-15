@@ -11,38 +11,8 @@ public class TerminatorConfigurationEqualityTests
     {
         var child = new ThresholdTerminator(1);
 
-        new IdentityTerminator(child).ChildTerminator.ShouldBeSameAs(child);
+        new IdentityTerminator(child).ChildOperator.ShouldBeSameAs(child);
     }
-
-    [Fact]
-    public void LogicalTerminator_SnapshotsChildrenAndUsesOrderedStructuralEquality()
-    {
-        var first = new ThresholdTerminator(1);
-        var second = new ThresholdTerminator(2);
-        var children = new List<ITerminator<int>> { first, second };
-        var left = new AnyTerminator<int>(children);
-
-        children.Clear();
-        var equal = AnyTerminator.Create(new ThresholdTerminator(1), new ThresholdTerminator(2));
-        var reordered = AnyTerminator.Create(new ThresholdTerminator(2), new ThresholdTerminator(1));
-
-        left.ChildTerminators.ShouldBe([first, second]);
-        left.ShouldBe(equal);
-        left.GetHashCode().ShouldBe(equal.GetHashCode());
-        left.ShouldNotBe(reordered);
-    }
-
-    [Fact]
-    public void NestedComposition_WithEqualParts_IsEqual()
-    {
-        var left = AnyTerminator.Create(new ThresholdTerminator(1), new ThresholdTerminator(2));
-        var equal = AnyTerminator.Create(new ThresholdTerminator(1), new ThresholdTerminator(2));
-        var different = AnyTerminator.Create(new ThresholdTerminator(1), new ThresholdTerminator(3));
-
-        left.ShouldBe(equal);
-        left.ShouldNotBe(different);
-    }
-
 
     [Fact]
     public void StagnationTerminator_SupportsWithReconfiguration()
@@ -60,17 +30,17 @@ public class TerminatorConfigurationEqualityTests
     private sealed record ThresholdTerminator(int Threshold)
         : StatelessTerminator<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, TestState>
     {
-        public override bool IsTerminalState(TestState state, DummySearchSpace<int> searchSpace, IProblem<int, DummySearchSpace<int>> problem) =>
+        public override bool IsTerminalState(TestState state, IRandomNumberGenerator random, DummySearchSpace<int> searchSpace, IProblem<int, DummySearchSpace<int>> problem) =>
             state.Value >= Threshold;
     }
-    private sealed record IdentityTerminator : WrappingTerminator<int>
+    private sealed record IdentityTerminator : WrappingOperator<Termination, int>
     {
-        public IdentityTerminator(ITerminator<int> child) : base(child)
+        public IdentityTerminator(IOperator<Termination, int> child) : base(child)
         {
         }
 
-        protected override WrapperExecutionFactory<ITerminatorExecution<int, TRunSearchSpace, TRunProblem, TRunSearchState>> CreateWrapperFactory<TRunSearchSpace, TRunProblem, TRunSearchState>() =>
-            child => child;
+        protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(
+            ResolutionScope<int, TSearchSpace, TProblem, TSearchState> scope) => scope.ResolveOperator(ChildOperator);
     }
 
 }

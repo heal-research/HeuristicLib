@@ -14,7 +14,7 @@ public class SearchSpaceCompatibilityTests
     /// Answers <see langword="true"/> for the named kinds, <see langword="false"/> for anything the search space
     /// states that is not among them, and <see langword="null"/> when <paramref name="opinionated"/> is false.
     /// </summary>
-    private sealed record Declared(Type[] Ensured, IReadOnlyList<ICandidateInvariant<BoolVector>> Requires, bool opinionated = true) : IOperator, IOperatorContract<BoolVector>
+    private sealed record Declared(ValueArray<Type> Ensured, ValueArray<ICandidateInvariant<BoolVector>> Requires, bool opinionated = true) : IOperator, IOperatorContract<BoolVector>
     {
         public bool? Ensures(ICandidateInvariant<BoolVector> invariant) =>
             !opinionated ? null : Ensured.Contains(invariant.GetType());
@@ -121,6 +121,17 @@ public class SearchSpaceCompatibilityTests
         exactlyThree.Implies(new BoolVectorCardinality(3)).ShouldBeTrue();
         exactlyThree.Implies(new BoolVectorCardinality(2)).ShouldBeFalse();
         exactlyThree.Implies(new BoolVectorLength(3)).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    public void MinimumCardinality_ImpliesOnlyAnEqualOrWeakerMinimum(int otherMinimum, bool expected)
+    {
+        var atLeastTwo = new BoolVectorMinimumSetElements(2);
+
+        atLeastTwo.Implies(new BoolVectorMinimumSetElements(otherMinimum)).ShouldBe(expected);
     }
 
     [Fact]

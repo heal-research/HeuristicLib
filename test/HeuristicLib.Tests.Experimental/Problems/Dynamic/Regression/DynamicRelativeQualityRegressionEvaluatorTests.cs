@@ -18,12 +18,12 @@ public sealed class DynamicRelativeQualityRegressionEvaluatorTests
         var problem = new TestDynamicRegressionProblem();
         var evaluator = new ProblemEvaluator<RealVector, BoundedRealVectorSearchSpace, TestDynamicRegressionProblem>()
             .WithDynamicRelativeRegressionQuality(problem, new ZeroGroundTruthProvider());
-        var instance = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestDynamicRegressionProblem>(evaluator);
+        var instance = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, TestDynamicRegressionProblem>(problem).Resolve(evaluator);
         var candidate = new RealVector(2.0);
 
-        var before = instance.Evaluate([candidate], TestRandoms.NoRandom, problem.SearchSpace, problem)[0];
+        var before = instance.Evaluate([candidate], TestRandoms.NoRandom)[0];
         problem.UpdateOnce();
-        var after = instance.Evaluate([candidate], TestRandoms.NoRandom, problem.SearchSpace, problem)[0];
+        var after = instance.Evaluate([candidate], TestRandoms.NoRandom)[0];
 
         before[0].ShouldBe(1.0, 1e-12);
         after[0].ShouldBe(-0.5, 1e-12);
@@ -36,10 +36,12 @@ public sealed class DynamicRelativeQualityRegressionEvaluatorTests
         var otherProblem = new TestDynamicRegressionProblem();
         var evaluator = new ProblemEvaluator<RealVector, BoundedRealVectorSearchSpace, TestDynamicRegressionProblem>()
             .WithDynamicRelativeRegressionQuality(problem, new ZeroGroundTruthProvider());
-        var instance = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestDynamicRegressionProblem>(evaluator);
+        var instance = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, TestDynamicRegressionProblem>(problem).Resolve(evaluator);
 
-        Should.Throw<InvalidOperationException>(() =>
-            instance.Evaluate([new RealVector(2.0)], TestRandoms.NoRandom, otherProblem.SearchSpace, otherProblem));
+        var otherInstance = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, TestDynamicRegressionProblem>(otherProblem).Resolve(evaluator);
+        otherInstance.ShouldNotBeSameAs(instance);
+        otherInstance.Evaluate([new RealVector(2.0)], TestRandoms.NoRandom)
+            .ShouldBe(instance.Evaluate([new RealVector(2.0)], TestRandoms.NoRandom));
     }
 
     private sealed class TestDynamicRegressionProblem()

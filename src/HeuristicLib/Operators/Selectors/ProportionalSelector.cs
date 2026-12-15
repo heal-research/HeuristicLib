@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Selectors;
 using HEAL.HeuristicLib.Problems;
@@ -6,10 +7,27 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <remarks>
+/// Described as proportionate reproduction by Goldberg and Deb (1991), A Comparative Analysis of Selection Schemes Used
+/// in Genetic Algorithms, Foundations of Genetic Algorithms.
+/// </remarks>
 public record ProportionalSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {
     public bool Windowing { get; init; } = true;
+
+    public static Parameter<ProportionalSelector<TCandidate>, bool> WindowingParameter { get; } =
+        new(nameof(Windowing), static selector => selector.Windowing, static (selector, value) => selector with { Windowing = value });
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [WindowingParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.RequireSingleObjective();
+    }
 
     public override IReadOnlyList<EvaluatedCandidate<TCandidate>> Select(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random) =>
         ProportionalSelector.Select(population, objective, count, random, Windowing);
@@ -22,14 +40,21 @@ public static class ProportionalSelector
     public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Select<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random, bool windowing = true)
     {
         var singleObjective = objective.Directions.Length == 1 ? objective.Directions[0] : throw new InvalidOperationException("Proportional selection requires a single objective.");
-        var fitnesses = population.Select(s => s.ObjectiveVector.Count == 1 ? s.ObjectiveVector[0] : throw new InvalidOperationException("Proportional selection requires a single objective.")).ToList();
-
         // prepare qualities
+        // The list holds each fitness until it is turned into a share of the wheel below, in place.
         // The window is taken over the ordered values only. NaN is the worst possible value, and including it would
         // make every selection weight NaN rather than just its own.
+        var list = new double[population.Count];
         double minQuality = double.PositiveInfinity, maxQuality = double.NegativeInfinity;
-        foreach (var val in fitnesses)
+        for (var i = 0; i < list.Length; i++)
         {
+            var objectiveVector = population[i].ObjectiveVector;
+            if (objectiveVector.Count != 1)
+            {
+                throw new InvalidOperationException("Proportional selection requires a single objective.");
+            }
+
+            var val = list[i] = objectiveVector[0];
             if (double.IsNaN(val))
             {
                 continue;
@@ -39,7 +64,6 @@ public static class ProportionalSelector
             maxQuality = Math.Max(maxQuality, val);
         }
 
-        var list = new double[fitnesses.Count];
         if (minQuality > maxQuality)
         {
             // Every fitness was NaN, so nothing can be ranked and the draw falls back to a uniform one.
@@ -49,16 +73,17 @@ public static class ProportionalSelector
         {
             for (var i = 0; i < list.Length; i++)
             {
-                list[i] = double.IsNaN(fitnesses[i]) ? 0.0 : 1.0;
+                list[i] = double.IsNaN(list[i]) ? 0.0 : 1.0;
             }
         }
         else if (windowing)
         {
             for (var i = 0; i < list.Length; i++)
             {
+                var fitness = list[i];
                 var quality = singleObjective == ObjectiveDirection.Maximize
-                    ? fitnesses[i] - minQuality
-                    : maxQuality - fitnesses[i];
+                    ? fitness - minQuality
+                    : maxQuality - fitness;
 
                 // NaN, and the equal infinities that a window of infinite width subtracts to NaN, both describe a
                 // candidate at the worst end of the population. It gets no share of the wheel.
@@ -75,7 +100,8 @@ public static class ProportionalSelector
             var limit = Math.Min(maxQuality * 2, double.MaxValue);
             for (var i = 0; i < list.Length; i++)
             {
-                var quality = singleObjective == ObjectiveDirection.Minimize ? limit - fitnesses[i] : fitnesses[i];
+                var fitness = list[i];
+                var quality = singleObjective == ObjectiveDirection.Minimize ? limit - fitness : fitness;
 
                 // An infinitely bad fitness drives the minimized form below zero, which is not a share of anything.
                 list[i] = double.IsNaN(quality) ? 0.0 : Math.Max(0.0, quality);

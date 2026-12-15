@@ -1,0 +1,9 @@
+{
+  "stryker-config": {
+    "project": "HeuristicLib.csproj",
+    "test-runner": "mtp",
+    "coverage-analysis": "perTest",
+    "reporters": ["progress", "html", "json"],
+    "ignore-mutations": ["string"]
+  }
+}

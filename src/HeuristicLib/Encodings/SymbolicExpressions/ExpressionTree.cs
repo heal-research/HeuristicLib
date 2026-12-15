@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Numerics;
+
 namespace HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 
 /// <summary>Owns an immutable symbolic-expression genotype and coordinates edits to its node occurrences.</summary>
@@ -128,7 +130,7 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
 
     private static void AddPatch(PatchNode root, ExpressionPoint point, ExpressionNode replacement, string parameterName)
     {
-        Span<int> childIndices = point.Depth <= 64
+        Span<int> childIndices = StackAllocation.Fits<int>(point.Depth)
             ? stackalloc int[point.Depth]
             : new int[point.Depth];
 

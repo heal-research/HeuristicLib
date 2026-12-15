@@ -3,6 +3,14 @@ using HEAL.HeuristicLib.Objectives;
 
 namespace HEAL.HeuristicLib.Problems.TestFunctions;
 
+/// <summary>
+/// Base of the real-valued ZDT problems, which minimize f1(x1) and f2(x) = g(x2..xn) h(f1, g), on [0, 1]^n
+/// unless a problem sets other bounds. The Pareto-optimal front is formed with g = 1.
+/// </summary>
+/// <remarks>
+/// Described by Zitzler, Deb and Thiele (2000), Comparison of Multiobjective Evolutionary Algorithms: Empirical
+/// Results, Evolutionary Computation 8(2), with n = 30 for ZDT1 to ZDT3 and n = 10 for ZDT4 and ZDT6.
+/// </remarks>
 public abstract class Zdt : IMultiObjectiveGradientTestFunction
 {
     protected Zdt(int dimension)
@@ -12,8 +20,8 @@ public abstract class Zdt : IMultiObjectiveGradientTestFunction
     }
 
     public int Dimension { get; }
-    public double Min => 0;
-    public double Max => 1;
+    public RealVector Min { get; protected init; } = 0;
+    public RealVector Max { get; protected init; } = 1;
     public ObjectiveDirections Objective => MultiObjective.Create(ObjectiveDirection.Minimize, ObjectiveDirection.Minimize);
 
     public RealVector Evaluate(RealVector solution)

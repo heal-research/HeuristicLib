@@ -34,7 +34,7 @@ public class OnlineLinearScalingParameterCalculator
 
     /// <summary>
     ///   Calculates linear scaling parameters in one pass.
-    ///   The formulas to calculate the scaling parameters were taken from Scaled Symblic Regression by Maarten Keijzer.
+    ///   The formulas to calculate the scaling parameters were taken from Scaled Symbolic Regression by Maarten Keijzer.
     ///   http://www.springerlink.com/content/x035121165125175/
     /// </summary>
     public void Add(double original, double target)

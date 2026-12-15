@@ -20,18 +20,18 @@ namespace HEAL.HeuristicLib.Algorithms;
 public static class HypermutationGeneticAlgorithm
 {
     public static GeneticAlgorithm<TCandidate> Create<TCandidate, TSearchSpace, TProblem>(
-        ICreator<TCandidate> creator,
-        ICrossover<TCandidate> crossover,
-        IMutator<TCandidate> mutator,
+        IOperator<Creation, TCandidate> creator,
+        IOperator<Crossover, TCandidate> crossover,
+        IOperator<Mutation, TCandidate> mutator,
         double baseMutationRate,
         double hypermutationRate,
         int hypermutationDuration,
-        ISelector<TCandidate> selector,
+        IOperator<Selection, TCandidate> selector,
         int populationSize,
-        IEvaluator<TCandidate> evaluator,
+        IOperator<Evaluation, TCandidate> evaluator,
         int elites = 1,
-        IInterceptor<TCandidate>? interceptor = null,
-        IRefiner<TCandidate>? refiner = null)
+        IOperator<Interception<PopulationState<TCandidate>>, TCandidate>? interceptor = null,
+        IOperator<Refinement, TCandidate>? refiner = null)
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : DynamicProblem<TProblem, TCandidate, TSearchSpace>
     {

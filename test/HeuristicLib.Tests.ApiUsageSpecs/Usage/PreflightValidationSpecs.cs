@@ -6,6 +6,8 @@ using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Operators.Crossovers;
+using HEAL.HeuristicLib.Operators.Mutators;
+using HEAL.HeuristicLib.Operators.Selectors;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.TravelingSalesman;
 using HEAL.HeuristicLib.Random;
@@ -40,7 +42,7 @@ public class PreflightValidationSpecs
 
         report.IsValid.ShouldBeFalse();
         var diagnostic = report.Diagnostics.ShouldHaveSingleItem();
-        diagnostic.Path.ShouldContain("ChildMutators[1]");
+        diagnostic.Path.ShouldBe("ChildOperators[1]");
         diagnostic.Message.ShouldContain(nameof(FlipOneBitMutator));
         diagnostic.Message.ShouldContain("Cardinality(2)");
     }
@@ -68,7 +70,7 @@ public class PreflightValidationSpecs
         var report = SearchConfigurationValidation.Validate(pipeline, Unconstrained);
 
         var diagnostic = report.Diagnostics.ShouldHaveSingleItem();
-        diagnostic.Path.ShouldEndWith("ChildMutators[1]");
+        diagnostic.Path.ShouldBe("ChildOperators[1]");
         diagnostic.Message.ShouldContain(nameof(SwapSecondTrueMutator));
 
         var exception = Should.Throw<InvalidOperationException>(report.ThrowIfInvalid);
@@ -104,31 +106,31 @@ public class PreflightValidationSpecs
         report.IsValid.ShouldBeTrue();
         report.Diagnostics.ShouldBeEmpty();
 
-        var result = algorithm.Complete(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken);
+        var result = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
         result.Population.EvaluatedCandidates.ShouldNotBeEmpty();
     }
 
     /// <summary>
-    /// Resolution itself does not validate, which is what the check at run creation is protecting against: an operator
+    /// Resolution itself does not check invariants, which is what the check at run creation is protecting against: an operator
     /// that does not preserve a search space's invariant builds and runs perfectly well, and produces candidates the
     /// space would reject.
     /// </summary>
     /// <remarks>
-    /// Reaching the execution node directly, as here, bypasses run creation and therefore the check. That is the
+    /// Reaching the executor directly, as here, bypasses run creation and therefore the check. That is the
     /// behavior a caller opts into with <c>validate: false</c>, stated as a mechanism rather than as a default.
     /// </remarks>
     [Fact]
-    public void ResolvingDoesNotValidate_SoAnUncheckedConfigurationLeavesTheSearchSpace()
+    public void ResolvingDoesNotCheckInvariants_SoAnUncheckedConfigurationLeavesTheSearchSpace()
     {
         var mutator = new FlipOneBitMutator();
         SearchConfigurationValidation.Validate(mutator, Constrained).IsValid.ShouldBeFalse();
 
-        var execution = ResolutionScope.Create()
-            .Resolve<BoolVector, FixedCardinalityBoolVectorSearchSpace, IProblem<BoolVector, FixedCardinalityBoolVectorSearchSpace>>(mutator);
+        var executor = ResolutionScope.Create()
+            .Resolve<BoolVector, FixedCardinalityBoolVectorSearchSpace, IProblem<BoolVector, FixedCardinalityBoolVectorSearchSpace>>(mutator, ConstrainedProblem());
         var inSpace = BoolVector.Create(true, true, false, false);
         Constrained.Contains(inSpace).ShouldBeTrue();
 
-        var mutated = execution.Mutate([inSpace], RandomNumberGenerator.Create(1), Constrained, null!)[0];
+        var mutated = executor.Mutate([inSpace], RandomNumberGenerator.Create(1))[0];
 
         // Nothing checked or complained at this level; the candidate simply left the space.
         Constrained.Contains(mutated).ShouldBeFalse();
@@ -148,8 +150,10 @@ public class PreflightValidationSpecs
             Mutator = new FlipOneBitMutator()
         };
 
-        var failure = Should.Throw<InvalidOperationException>(
-            () => algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1)));
+        var failure = Should.Throw<InvalidOperationException>(() =>
+        {
+            algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1));
+        });
 
         failure.Message.ShouldContain(nameof(FlipOneBitMutator));
         failure.Message.ShouldContain("Cardinality(2)");
@@ -169,7 +173,7 @@ public class PreflightValidationSpecs
             Mutator = new FlipOneBitMutator()
         };
 
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1), validate: false);
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1), validate: false, cancellationToken: TestContext.Current.CancellationToken);
 
         run.ShouldNotBeNull();
     }
@@ -218,7 +222,7 @@ public class PreflightValidationSpecs
 
         // Skipping the check does not make the configuration work; it only moves the failure to run start.
         var atRunStart = Record.Exception(
-            () => algorithm.Complete(problem, RandomNumberGenerator.Create(seed: 1), validate: false));
+            () => algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(seed: 1), validate: false));
         atRunStart.ShouldNotBeNull();
         atRunStart.Message.ShouldContain(nameof(RandomBoolVectorCreator));
     }
@@ -246,6 +250,115 @@ public class PreflightValidationSpecs
         // Named with the path that leads to it, from the outer algorithm down to the stage's own slot.
         failure.Message.ShouldContain(nameof(RandomBoolVectorCreator));
         failure.Message.ShouldContain("Creator");
+    }
+
+    /// <summary>
+    /// An operator written by a user checks its own settings like a built-in one, and one report lists every setting to
+    /// change. A diagnostic's path addresses the setting, so it can be passed to <c>WithParameterValue</c>.
+    /// </summary>
+    [Fact]
+    public void AnOperatorOfYourOwn_ChecksItsSettingsBeforeTheRunStarts()
+    {
+        var problem = ConstrainedProblem();
+        var algorithm = new GeneticAlgorithm<BoolVector>
+        {
+            Creator = new FixedCardinalityCreator(),
+            Crossover = new FirstParentCrossover(),
+            Mutator = new RepeatedSwapMutator(Swaps: 0),
+            PopulationSize = 0
+        };
+
+        var report = algorithm.Validate(problem);
+
+        report.Diagnostics.Select(diagnostic => diagnostic.ToString()).ShouldBe(
+        [
+            "PopulationSize: must be positive, but is 0",
+            "Mutator.Swaps: must be positive, but is 0"
+        ]);
+
+        var corrected = report.Diagnostics.Aggregate(algorithm, static (current, diagnostic) => current.WithParameterValue(diagnostic.Path, 4));
+        corrected.Validate(problem).IsValid.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// A selector that ranks the whole population needs a total order, which a problem that only defines dominance does
+    /// not have. The run is refused up front instead of failing at the first selection.
+    /// </summary>
+    [Fact]
+    public void AnObjectiveWithoutATotalOrder_RefusesAnOperatorThatNeedsOne()
+    {
+        ObjectiveDirection[] directions = [ObjectiveDirection.Minimize, ObjectiveDirection.Maximize];
+        var algorithm = new GeneticAlgorithm<BoolVector>
+        {
+            Creator = new FixedCardinalityCreator(),
+            Crossover = new FirstParentCrossover(),
+            Mutator = new BitSwapMutator(),
+            Selector = new LinearRankSelector<BoolVector>(),
+            Elites = 0
+        };
+
+        algorithm.Validate(FuncProblem.Create((BoolVector _) => 0.0, Constrained, MultiObjective.Create(directions)))
+            .Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Selector");
+        algorithm.Validate(FuncProblem.Create((BoolVector _) => 0.0, Constrained, MultiObjective.Lexicographic(directions, order: null)))
+            .IsValid.ShouldBeTrue();
+    }
+
+    private sealed record RepeatedSwapMutator(int Swaps) : SingleCandidateMutator<BoolVector, FixedCardinalityBoolVectorSearchSpace>
+    {
+        public static Parameter<RepeatedSwapMutator, int> SwapsParameter { get; } =
+            new(nameof(Swaps), static mutator => mutator.Swaps, static (mutator, value) => mutator with { Swaps = value });
+
+        public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), SwapsParameter];
+
+        protected override void Validate(ValidationContext context)
+        {
+            base.Validate(context);
+            context.Require(Swaps > 0, SwapsParameter, "must be positive");
+        }
+
+        public override BoolVector MutateCandidate(BoolVector parent, IRandomNumberGenerator random, FixedCardinalityBoolVectorSearchSpace searchSpace)
+        {
+            for (var swap = 0; swap < Swaps; swap++)
+                parent = BitSwapMutator.Mutate(parent, random, searchSpace);
+            return parent;
+        }
+    }
+
+    /// <summary>
+    /// A composed operator answers for what it composes without any code of its own, so the check reaches a selector
+    /// inside an elitist selection the same way it reaches the slots of the algorithm.
+    /// </summary>
+    [Fact]
+    public void CreatingARun_ReachesAnOperatorInsideAComposedOperator()
+    {
+        var problem = ConstrainedProblem();
+        var algorithm = new GeneticAlgorithm<BoolVector>
+        {
+            Creator = new FixedCardinalityCreator(),
+            Crossover = new FirstParentCrossover(),
+            Mutator = new BitSwapMutator(),
+            Selector = new WiderSpaceSelector().CombinedWithElites(),
+            PopulationSize = 4,
+            MaximumGenerations = 1
+        };
+
+        var failure = Should.Throw<InvalidOperationException>(
+            () => algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1)));
+
+        failure.Message.ShouldContain(nameof(WiderSpaceSelector));
+        failure.Message.ShouldContain("SelectorForRemaining");
+    }
+
+    private sealed record FirstParentCrossover : SingleCandidateCrossover<BoolVector>
+    {
+        public override BoolVector CrossParents(Parents<BoolVector> parents, IRandomNumberGenerator random) => parents.Parent1;
+    }
+
+    /// <summary>A selector written for the space without the cardinality, which the constrained space does not derive from.</summary>
+    private sealed record WiderSpaceSelector : StatelessSelector<BoolVector, BoolVectorSearchSpace>
+    {
+        public override IReadOnlyList<EvaluatedCandidate<BoolVector>> Select(IReadOnlyList<EvaluatedCandidate<BoolVector>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random, BoolVectorSearchSpace searchSpace) =>
+            population;
     }
 
     /// <summary>A creator that really is written for the constrained space, unlike the library's bool vector creator.</summary>

@@ -161,11 +161,12 @@ public class SymbolicRegressionTests
             new SymbolicExpressionTreeCreator[] { new BalancedTreeCreator(), new ProbabilisticTreeCreator() };
         var r = RandomNumberGenerator.Create(AlgorithmRandomSeed);
 
+        // Predictions are clamped to [0, 100] and every target is 10, so no error exceeds 90.
         foreach (var c in creators)
         {
             var tree = c.CreateCandidate(r, problem.SearchSpace);
             problem.SearchSpace.Contains(tree).ShouldBeTrue();
-            _ = problem.Evaluate(tree);
+            problem.Evaluate(tree)[0].ShouldBeInRange(0.0, 90.0);
         }
     }
 }

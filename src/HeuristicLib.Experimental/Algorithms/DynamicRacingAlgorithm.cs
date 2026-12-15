@@ -6,62 +6,49 @@ using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Operators.Evaluators;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.SearchSpaces;
-using MetaOptimizationGenotype =
-    HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.RealVectors.RealVector,
-        HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>;
-using MetaOptimizationProblem =
-    HEAL.HeuristicLib.Problems.IProblem<
-        HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.RealVectors.RealVector,
-            HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>, HEAL.HeuristicLib.Encodings.Composite.
-        CompositeSearchSpace<HEAL.HeuristicLib.Encodings.RealVectors.RealVector,
-            HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace,
-            HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector,
-            HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVectorSearchSpace>>;
-using MetaOptimizationSearchSpace =
-    HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.RealVectors.RealVector,
-        HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace,
-        HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector,
-        HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVectorSearchSpace>;
+using MetaOptimizationGenotype = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>;
+using MetaOptimizationProblem = HEAL.HeuristicLib.Problems.IProblem<HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>, HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVectorSearchSpace>>;
+using MetaOptimizationSearchSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVectorSearchSpace>;
 
 namespace HEAL.HeuristicLib.Algorithms;
 
 public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>
-    : IterativeAlgorithm<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>,
-        TCandidate, TSearchSpace, TProblem, TSearchState>
+    : IterativeAlgorithm<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, TCandidate, TSearchSpace, TProblem, TSearchState>
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : DynamicProblem<TProblem, TCandidate, TSearchSpace>
     where TSearchState : PopulationState<TCandidate>
     where TAlgorithm : IAlgorithm<TCandidate, TSearchState>
 {
     public DynamicRacingAlgorithm(MetaOptimizationSearchSpace metaSpace,
-                                  ICreator<MetaOptimizationGenotype> creator,
-                                  IMutator<MetaOptimizationGenotype> mutator,
+                                  IOperator<Creation, MetaOptimizationGenotype> creator,
+                                  IOperator<Mutation, MetaOptimizationGenotype> mutator,
                                   IRacingStateMerger<TCandidate, TSearchState> stateMerger,
                                   Func<MetaOptimizationGenotype, TAlgorithm> algBuilder,
-                                  Func<TAlgorithm, IEvaluator<TCandidate>> evaluatorSelector)
+                                  Func<TAlgorithm, IOperator<Evaluation, TCandidate>> evaluatorSelector)
         : this(metaSpace, creator, mutator, stateMerger, (candidate, _) => algBuilder(candidate), evaluatorSelector)
     { }
 
     public DynamicRacingAlgorithm(MetaOptimizationSearchSpace metaSpace,
-                                  ICreator<MetaOptimizationGenotype> creator,
-                                  IMutator<MetaOptimizationGenotype> mutator,
+                                  IOperator<Creation, MetaOptimizationGenotype> creator,
+                                  IOperator<Mutation, MetaOptimizationGenotype> mutator,
                                   Func<TSearchState[], TSearchState> stateMerger,
                                   Func<MetaOptimizationGenotype, TAlgorithm> algBuilder,
-                                  Func<TAlgorithm, IEvaluator<TCandidate>> evaluatorSelector)
+                                  Func<TAlgorithm, IOperator<Evaluation, TCandidate>> evaluatorSelector)
         : this(metaSpace, creator, mutator,
             new DelegatingRacingStateMerger<TCandidate, TSearchState>((states, _) => stateMerger(states.ToArray())),
             (candidate, _) => algBuilder(candidate), evaluatorSelector)
     { }
 
     public DynamicRacingAlgorithm(MetaOptimizationSearchSpace metaSpace,
-                                  ICreator<MetaOptimizationGenotype> creator,
-                                  IMutator<MetaOptimizationGenotype> mutator,
+                                  IOperator<Creation, MetaOptimizationGenotype> creator,
+                                  IOperator<Mutation, MetaOptimizationGenotype> mutator,
                                   IRacingStateMerger<TCandidate, TSearchState> stateMerger,
                                   Func<MetaOptimizationGenotype, TAlgorithm?, TAlgorithm> algBuilder,
-                                  Func<TAlgorithm, IEvaluator<TCandidate>> evaluatorSelector)
+                                  Func<TAlgorithm, IOperator<Evaluation, TCandidate>> evaluatorSelector)
     {
         MetaSpace = metaSpace;
         Creator = creator;
@@ -72,22 +59,23 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         EmptyMetaOptProblem = new EmptyMetaOptProblem(MetaSpace);
     }
 
-    public IRacingStateMerger<TCandidate, TSearchState> StateMerger { get; }
-    public ICreator<MetaOptimizationGenotype> Creator { get; }
-    public IMutator<MetaOptimizationGenotype> Mutator { get; }
+    public IRacingStateMerger<TCandidate, TSearchState> StateMerger { get; init; }
+    public IOperator<Creation, MetaOptimizationGenotype> Creator { get; init; }
+    public IOperator<Mutation, MetaOptimizationGenotype> Mutator { get; init; }
     private MetaOptimizationSearchSpace MetaSpace { get; }
     private EmptyMetaOptProblem EmptyMetaOptProblem { get; }
-    public Func<MetaOptimizationGenotype, TAlgorithm?, TAlgorithm> AlgBuilder { get; }
-    public Func<TAlgorithm, IEvaluator<TCandidate>> EvaluatorSelector { get; }
+    public Func<MetaOptimizationGenotype, TAlgorithm?, TAlgorithm> AlgBuilder { get; init; }
+    public Func<TAlgorithm, IOperator<Evaluation, TCandidate>> EvaluatorSelector { get; init; }
     public required int NoRacers { get; init; } = 2;
     public double HallOfFameStrength { get; init; } = 0.1;
     public double EarlyTerminationStrength { get; init; } = 0.1;
     public int MinimumModelObservationCount { get; init; } = 10;
     public int ModelObservationInterval { get; init; } = 100;
-    public Func<ObjectiveVector, double> ObjectiveValueSelector { get; init; } =
-        static objectiveVector => objectiveVector[0];
+    public Func<ObjectiveVector, double> ObjectiveValueSelector { get; init; } = static objectiveVector => objectiveVector[0];
 
     public Func<IDynamicRacingQualityTraceSink<TCandidate>?>? QualityTraceSinkFactory { get; init; }
+    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, Func<IDynamicRacingQualityTraceSink<TCandidate>?>?> QualityTraceSinkFactoryParameter { get; } =
+        new(nameof(QualityTraceSinkFactory), static algorithm => algorithm.QualityTraceSinkFactory, static (algorithm, value) => algorithm with { QualityTraceSinkFactory = value });
 
     private readonly int burnInEpochs;
 
@@ -101,44 +89,84 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         }
     }
 
+    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, IRacingStateMerger<TCandidate, TSearchState>> StateMergerParameter { get; } =
+        new(nameof(StateMerger), static algorithm => algorithm.StateMerger, static (algorithm, value) => algorithm with { StateMerger = value });
+
+    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, IOperator<Creation, MetaOptimizationGenotype>> CreatorParameter { get; } =
+        new(nameof(Creator), static algorithm => algorithm.Creator, static (algorithm, value) => algorithm with { Creator = value })
+        {
+            ChildExecution = static _ => ExecutionSignature.For<MetaOptimizationSearchSpace, MetaOptimizationProblem, ISearchState>(),
+            ChildSearchSpace = static (algorithm, _) => TypedSearchSpace.Of(algorithm.MetaSpace)
+        };
+
+    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, IOperator<Mutation, MetaOptimizationGenotype>> MutatorParameter { get; } =
+        new(nameof(Mutator), static algorithm => algorithm.Mutator, static (algorithm, value) => algorithm with { Mutator = value })
+        {
+            ChildExecution = static _ => ExecutionSignature.For<MetaOptimizationSearchSpace, MetaOptimizationProblem, ISearchState>(),
+            ChildSearchSpace = static (algorithm, _) => TypedSearchSpace.Of(algorithm.MetaSpace)
+        };
+
+    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, Func<MetaOptimizationGenotype, TAlgorithm?, TAlgorithm>> AlgBuilderParameter { get; } =
+        new(nameof(AlgBuilder), static algorithm => algorithm.AlgBuilder, static (algorithm, value) => algorithm with { AlgBuilder = value });
+
+    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, Func<TAlgorithm, IOperator<Evaluation, TCandidate>>> EvaluatorSelectorParameter { get; } =
+        new(nameof(EvaluatorSelector), static algorithm => algorithm.EvaluatorSelector, static (algorithm, value) => algorithm with { EvaluatorSelector = value });
+
+    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, int> NoRacersParameter { get; } =
+        new(nameof(NoRacers), static algorithm => algorithm.NoRacers, static (algorithm, value) => algorithm with { NoRacers = value });
+
+    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, double> HallOfFameStrengthParameter { get; } =
+        new(nameof(HallOfFameStrength), static algorithm => algorithm.HallOfFameStrength, static (algorithm, value) => algorithm with { HallOfFameStrength = value });
+
+    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, double> EarlyTerminationStrengthParameter { get; } =
+        new(nameof(EarlyTerminationStrength), static algorithm => algorithm.EarlyTerminationStrength, static (algorithm, value) => algorithm with { EarlyTerminationStrength = value });
+
+    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, int> MinimumModelObservationCountParameter { get; } =
+        new(nameof(MinimumModelObservationCount), static algorithm => algorithm.MinimumModelObservationCount, static (algorithm, value) => algorithm with { MinimumModelObservationCount = value });
+
+    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, int> ModelObservationIntervalParameter { get; } =
+        new(nameof(ModelObservationInterval), static algorithm => algorithm.ModelObservationInterval, static (algorithm, value) => algorithm with { ModelObservationInterval = value });
+
+    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, Func<ObjectiveVector, double>> ObjectiveValueSelectorParameter { get; } =
+        new(nameof(ObjectiveValueSelector), static algorithm => algorithm.ObjectiveValueSelector, static (algorithm, value) => algorithm with { ObjectiveValueSelector = value });
+
+    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, int> BurnInEpochsParameter { get; } =
+        new(nameof(BurnInEpochs), static algorithm => algorithm.BurnInEpochs, static (algorithm, value) => algorithm with { BurnInEpochs = value });
+
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [StateMergerParameter, CreatorParameter, MutatorParameter, AlgBuilderParameter, EvaluatorSelectorParameter, NoRacersParameter, HallOfFameStrengthParameter, EarlyTerminationStrengthParameter, MinimumModelObservationCountParameter, ModelObservationIntervalParameter, ObjectiveValueSelectorParameter, BurnInEpochsParameter, QualityTraceSinkFactoryParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    /// <summary>Requires the problem's total order, by which the racers' best objective vectors are compared.</summary>
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.RequireTotalOrder();
+    }
+
     /// <remarks>
     /// A bound algorithm: unlike the general-purpose ones it reads the problem itself, requiring a
     /// <see cref="DynamicProblem{TSelf, TCandidate, TSearchSpace}"/>, so it names the search space and problem it is
     /// written for and the base reconciles them with the run's.
     /// </remarks>
-    protected override ExecutionFactory<IterativeAlgorithmExecution<TCandidate, TSearchSpace, TProblem, TSearchState>>
-        CreateIterationFactory()
+    protected override IterativeAlgorithmExecutor<TSearchState> CreateExecutor(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {
-        var state = new ExecutionState { QualityTraceSink = QualityTraceSinkFactory?.Invoke() };
-        return scope => new Execution(scope,
-            scope.ResolveOptional<TCandidate, TSearchSpace, TProblem, TSearchState>(Interceptor),
-            scope.Resolve<MetaOptimizationGenotype, MetaOptimizationSearchSpace, MetaOptimizationProblem>(Creator),
-            scope.Resolve<MetaOptimizationGenotype, MetaOptimizationSearchSpace, MetaOptimizationProblem>(Mutator),
-            MetaSpace, EmptyMetaOptProblem, StateMerger, AlgBuilder,
-            EvaluatorSelector, NoRacers, HallOfFameStrength, EarlyTerminationStrength, BurnInEpochs,
-            MinimumModelObservationCount, ModelObservationInterval, ObjectiveValueSelector, state);
+        var interceptor = scope.ResolveOptional(Interceptor);
+        var creator = scope.Resolve<MetaOptimizationGenotype, MetaOptimizationSearchSpace, MetaOptimizationProblem>(Creator, EmptyMetaOptProblem);
+        var mutator = scope.Resolve<MetaOptimizationGenotype, MetaOptimizationSearchSpace, MetaOptimizationProblem>(Mutator, EmptyMetaOptProblem);
+        return new Executor(scope, interceptor, creator, mutator, StateMerger, AlgBuilder,
+            EvaluatorSelector, NoRacers, HallOfFameStrength, EarlyTerminationStrength, BurnInEpochs, MinimumModelObservationCount,
+            ModelObservationInterval, ObjectiveValueSelector, scope.Problem, QualityTraceSinkFactory?.Invoke());
     }
 
-    private sealed class ExecutionState
-    {
-        public IDynamicRacingQualityTraceSink<TCandidate>? QualityTraceSink { get; init; }
-        public Dictionary<string, HallOfFameEntry> HallOfFame { get; } = [];
-        public MetaOptimizationGenotype? Incumbent { get; set; }
-        public RacingEntry? IncumbentEntry { get; set; }
-        public long CompletedRaces { get; set; }
-        public long CompletedEpochs { get; set; }
-    }
-
-    private sealed class Execution(
+    private sealed class Executor(
         ResolutionScope scope,
-        IInterceptorExecution<TCandidate, TSearchSpace, TProblem, TSearchState>? interceptor,
-        ICreatorExecution<MetaOptimizationGenotype, MetaOptimizationSearchSpace, MetaOptimizationProblem> creator,
-        IMutatorExecution<MetaOptimizationGenotype, MetaOptimizationSearchSpace, MetaOptimizationProblem> mutator,
-        MetaOptimizationSearchSpace metaSpace,
-        EmptyMetaOptProblem emptyMetaOptProblem,
+        IInterceptionExecutor<TSearchState>? interceptor,
+        ICreationExecutor<MetaOptimizationGenotype> creator,
+        IMutationExecutor<MetaOptimizationGenotype> mutator,
         IRacingStateMerger<TCandidate, TSearchState> stateMerger,
         Func<MetaOptimizationGenotype, TAlgorithm?, TAlgorithm> algorithmBuilder,
-        Func<TAlgorithm, IEvaluator<TCandidate>> evaluatorSelector,
+        Func<TAlgorithm, IOperator<Evaluation, TCandidate>> evaluatorSelector,
         int noRacers,
         double hallOfFameStrength,
         double earlyTerminationStrength,
@@ -146,53 +174,58 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         int minimumModelObservationCount,
         int modelObservationInterval,
         Func<ObjectiveVector, double> objectiveValueSelector,
-        ExecutionState state)
-        : IterativeAlgorithmExecution<TCandidate, TSearchSpace, TProblem, TSearchState>(interceptor)
+        TProblem problem,
+        IDynamicRacingQualityTraceSink<TCandidate>? qualityTraceSink)
+        : IterativeAlgorithmExecutor<TSearchState>(interceptor)
     {
-        protected override TSearchState ExecuteStep(TSearchState? previousState, TProblem problem,
-                                                    IRandomNumberGenerator random)
-        {
-            state.Incumbent ??= creator.Create(1, random, metaSpace, emptyMetaOptProblem)[0];
-            if (state.CompletedEpochs < burnInEpochs)
-                return ExecuteBurnInStep(previousState, problem, random);
+        private readonly Dictionary<string, HallOfFameEntry> hallOfFame = [];
+        private MetaOptimizationGenotype? incumbent;
+        private TAlgorithm? incumbentAlgorithm;
+        private Entry? incumbentEntry;
+        private long completedRaces;
+        private long completedEpochs;
 
-            var entries = new List<RacingEntry>(noRacers);
+        protected override TSearchState ExecuteStep(TSearchState? previousState, IRandomNumberGenerator random)
+        {
+            incumbent ??= creator.Create(1, random.Fork(nameof(Creator)))[0];
+            if (completedEpochs < burnInEpochs)
+                return ExecuteBurnInStep(previousState, random);
+
+            var entries = new List<Entry>(noRacers);
             Exception? failure = null;
             TSearchState? nextState = null;
             try
             {
-                entries.Add(GetOrRestartIncumbentEntry(previousState, problem, random));
+                entries.Add(GetIncumbent(previousState, random.Fork("Contender").Fork(0)));
                 for (var i = 1; i < noRacers; i++)
                 {
-                    var revived = TryReviveFromHallOfFame(state.Incumbent, random);
-                    var challenger = revived ??
-                                     mutator.Mutate([state.Incumbent], random, metaSpace, emptyMetaOptProblem)[0];
-                    entries.Add(CreateEntry(challenger, entries[0].Algorithm, previousState, problem, random, i,
-                        revived is null
-                            ? DynamicRacingConfigurationOrigin.Mutation
-                            : DynamicRacingConfigurationOrigin.HallOfFame, entries[0].Scope.CreateForkedScope()));
+                    var challengerRandom = random.Fork("Challenger").Fork(i);
+                    var revived = TryReviveFromHallOfFame(incumbent, challengerRandom);
+                    var challenger = revived ?? mutator.Mutate([incumbent], challengerRandom)[0];
+                    entries.Add(CreateEntry(challenger, entries[0].Algorithm, previousState, random.Fork("Contender").Fork(i),
+                        entries[0].Scope.CreateForkedScope(), i,
+                        revived is null ? DynamicRacingConfigurationOrigin.Mutation : DynamicRacingConfigurationOrigin.HallOfFame));
                 }
 
                 var epoch = problem.CurrentEpoch;
                 while (problem.CurrentEpoch == epoch)
                 {
                     var lowest = entries.MinBy(x => x.UsedCount);
-                    _ = lowest!.MakeMove(problem, random, CancellationToken.None);
-                    if (CanTerminateRace(entries, problem))
+                    _ = lowest!.MakeMove(problem, scope.CancellationToken);
+                    if (CanTerminateRace(entries))
                         break;
                 }
 
                 var winner = SelectWinner(entries, problem.Objective);
-                state.Incumbent = entries[winner].Candidate;
-                state.IncumbentEntry = entries[winner];
-                state.QualityTraceSink?.AddRace(new DynamicRacingRaceSummary(state.CompletedRaces, epoch,
-                    problem.CurrentEpoch != epoch
-                        ? DynamicRacingRaceTerminationReason.EpochChange
-                        : DynamicRacingRaceTerminationReason.EarlyTermination,
-                    winner, Copy(state.Incumbent), problem.TotalEvaluations));
-                state.CompletedRaces++;
-                state.CompletedEpochs++;
-                RecordSuccess(state.Incumbent);
+                incumbent = entries[winner].Candidate;
+                incumbentAlgorithm = entries[winner].Algorithm;
+                incumbentEntry = entries[winner];
+                qualityTraceSink?.AddRace(new DynamicRacingRaceSummary(completedRaces, epoch,
+                    problem.CurrentEpoch != epoch ? DynamicRacingRaceTerminationReason.EpochChange : DynamicRacingRaceTerminationReason.EarlyTermination,
+                    winner, new(RealVector.Create(incumbent.Part1), IntegerVector.Create(incumbent.Part2)), problem.TotalEvaluations));
+                completedRaces++;
+                completedEpochs++;
+                RecordSuccess(incumbent);
 
                 nextState = stateMerger.Merge(entries.Select(x => x.LastState!).ToArray(), problem.Objective);
             }
@@ -213,48 +246,35 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
                     cleanupFailures.Add(exception);
                 }
             }
-
             if (cleanupFailures.Count > 0)
             {
                 if (failure is not null)
                     cleanupFailures.Insert(0, failure);
                 throw new AggregateException("Failed to dispose racing contenders.", cleanupFailures);
             }
-
             if (failure is not null)
                 ExceptionDispatchInfo.Capture(failure).Throw();
             return nextState!;
         }
 
-        private RacingEntry GetOrRestartIncumbentEntry(TSearchState? previousState, TProblem problem,
-                                                       IRandomNumberGenerator random)
+        private TSearchState ExecuteBurnInStep(TSearchState? previousState, IRandomNumberGenerator random)
         {
-            if (state.IncumbentEntry is not { } entry)
-                return CreateEntry(state.Incumbent!, default, previousState, problem, random, 0,
-                    DynamicRacingConfigurationOrigin.Incumbent);
-            entry.Restart(scope, previousState, problem, random, modelObservationInterval, objectiveValueSelector,
-                state.QualityTraceSink, state.CompletedRaces, 0, DynamicRacingConfigurationOrigin.Incumbent);
-            return entry;
-        }
-
-        private TSearchState ExecuteBurnInStep(TSearchState? previousState, TProblem problem,
-                                               IRandomNumberGenerator random)
-        {
-            using var entry = GetOrRestartIncumbentEntry(previousState, problem, random);
+            using var entry = GetIncumbent(previousState, random.Fork("Contender").Fork(0));
+            incumbentEntry = entry;
             var epoch = problem.CurrentEpoch;
             while (problem.CurrentEpoch == epoch)
-                _ = entry.MakeMove(problem, random, CancellationToken.None);
+                _ = entry.MakeMove(problem, scope.CancellationToken);
 
-            state.IncumbentEntry = entry;
-            state.CompletedEpochs++;
+            incumbentAlgorithm = entry.Algorithm;
+            completedEpochs++;
             return entry.LastState!;
         }
 
-        private static int SelectWinner(IReadOnlyList<RacingEntry> entries, ObjectiveDirections objective)
+        private static int SelectWinner(IReadOnlyList<Entry> entries, ObjectiveDirections objective)
         {
             var winner = -1;
             ObjectiveVector? winnerObjectiveVector = null;
-            var comparer = GetComparer(objective);
+            var comparer = objective.GetRequiredTotalOrder();
             for (var i = 0; i < entries.Count; i++)
             {
                 var objectiveVector = entries[i].CurrentBestObjectiveVector;
@@ -269,13 +289,12 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             }
 
             if (winner < 0)
-                throw new InvalidOperationException(
-                    "Race cannot select a winner before any contender observed a fresh objective vector.");
+                throw new InvalidOperationException("Race cannot select a winner before any contender observed a fresh objective vector.");
 
             return winner;
         }
 
-        private bool CanTerminateRace(IReadOnlyList<RacingEntry> entries, TProblem problem)
+        private bool CanTerminateRace(IReadOnlyList<Entry> entries)
         {
             if (earlyTerminationStrength <= 0)
                 return false;
@@ -289,15 +308,12 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             var best = entries[bestIndex];
             var requiredEvaluationCount = predictionHorizon * earlyTerminationStrength;
             return entries.Where((_, index) => index != bestIndex)
-                          .All(contender => CanTerminateContender(best, contender, requiredEvaluationCount,
-                              predictionHorizon, problem.Objective));
+                .All(contender => CanTerminateContender(best, contender, requiredEvaluationCount, predictionHorizon, problem.Objective));
         }
 
-        private bool CanTerminateContender(RacingEntry best, RacingEntry contender, double requiredEvaluationCount,
-                                           double predictionHorizon, ObjectiveDirections objective)
+        private bool CanTerminateContender(Entry best, Entry contender, double requiredEvaluationCount, double predictionHorizon, ObjectiveDirections objective)
         {
-            if (best.CurrentBestObjectiveValue is not { } bestValue ||
-                contender.CurrentBestObjectiveValue is not { } contenderValue)
+            if (best.CurrentBestObjectiveValue is not { } bestValue || contender.CurrentBestObjectiveValue is not { } contenderValue)
                 return false;
 
             return IsBetter(bestValue, contenderValue, objective)
@@ -305,9 +321,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
                    && contender.ModelObservationCount > minimumModelObservationCount
                    && best.UsedCount > requiredEvaluationCount / 2
                    && contender.UsedCount > requiredEvaluationCount / 2
-                   && IsBetter(best.PredictObjectiveValue(predictionHorizon),
-                       contender.PredictObjectiveValue(predictionHorizon), objective,
-                       Math.Abs(bestValue - contenderValue) / 2);
+                   && IsBetter(best.PredictObjectiveValue(predictionHorizon), contender.PredictObjectiveValue(predictionHorizon), objective, Math.Abs(bestValue - contenderValue) / 2);
         }
 
         private static bool IsBetter(double left, double right, ObjectiveDirections objective, double noise = 0)
@@ -321,30 +335,34 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             return left - right > noise;
         }
 
-        private RacingEntry CreateEntry(MetaOptimizationGenotype candidate, TAlgorithm? sourceAlgorithm,
-                                        TSearchState? initialState, TProblem problem, IRandomNumberGenerator random,
-                                        int contenderIndex, DynamicRacingConfigurationOrigin origin,
-                                        ResolutionScope? contenderScope = null)
+        private Entry GetIncumbent(TSearchState? initialState, IRandomNumberGenerator random)
         {
-            var algorithm = algorithmBuilder(candidate, sourceAlgorithm);
-            return new RacingEntry(algorithm, evaluatorSelector(algorithm), candidate, problem, random, initialState,
-                CancellationToken.None, scope, modelObservationInterval, objectiveValueSelector, state.QualityTraceSink,
-                state.CompletedRaces, contenderIndex, origin, contenderScope);
+            if (incumbentEntry is null)
+                return CreateEntry(incumbent!, incumbentAlgorithm, initialState, random);
+            incumbentEntry.Restart(initialState, problem, scope.CancellationToken, completedRaces, 0, DynamicRacingConfigurationOrigin.Incumbent);
+            return incumbentEntry;
         }
 
-        private MetaOptimizationGenotype CreateChallenger(MetaOptimizationGenotype currentIncumbent,
-                                                          IRandomNumberGenerator random) =>
-            TryReviveFromHallOfFame(currentIncumbent, random) ??
-            mutator.Mutate([currentIncumbent], random, metaSpace, emptyMetaOptProblem)[0];
-
-        private MetaOptimizationGenotype? TryReviveFromHallOfFame(MetaOptimizationGenotype currentIncumbent,
-                                                                  IRandomNumberGenerator random)
+        private Entry CreateEntry(MetaOptimizationGenotype candidate, TAlgorithm? sourceAlgorithm, TSearchState? initialState,
+            IRandomNumberGenerator random, ResolutionScope? entryScope = null, int contenderIndex = 0,
+            DynamicRacingConfigurationOrigin origin = DynamicRacingConfigurationOrigin.Incumbent)
         {
-            if (state.HallOfFame.Count < 2 || hallOfFameStrength <= 0 || random.NextDouble() >= hallOfFameStrength)
+            var algorithm = algorithmBuilder(candidate, sourceAlgorithm);
+            return new Entry(algorithm, evaluatorSelector(algorithm), candidate, problem, random, initialState,
+                scope.CancellationToken, entryScope ?? scope.CreateChildScope(), modelObservationInterval, objectiveValueSelector,
+                qualityTraceSink, completedRaces, contenderIndex, origin);
+        }
+
+        private MetaOptimizationGenotype CreateChallenger(MetaOptimizationGenotype currentIncumbent, IRandomNumberGenerator random) =>
+            TryReviveFromHallOfFame(currentIncumbent, random) ?? mutator.Mutate([currentIncumbent], random)[0];
+
+        private MetaOptimizationGenotype? TryReviveFromHallOfFame(MetaOptimizationGenotype currentIncumbent, IRandomNumberGenerator random)
+        {
+            if (hallOfFame.Count < 2 || hallOfFameStrength <= 0 || random.NextDouble() >= hallOfFameStrength)
                 return null;
 
             var incumbentKey = CreateKey(currentIncumbent);
-            var candidates = state.HallOfFame.Values.Where(entry => entry.Key != incumbentKey).ToArray();
+            var candidates = hallOfFame.Values.Where(entry => entry.Key != incumbentKey).ToArray();
             if (candidates.Length == 0)
                 return null;
 
@@ -363,14 +381,14 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         private void RecordSuccess(MetaOptimizationGenotype candidate)
         {
             var key = CreateKey(candidate);
-            if (state.HallOfFame.TryGetValue(key, out var entry))
+            if (hallOfFame.TryGetValue(key, out var entry))
             {
                 entry.SuccessCount++;
-                entry.LastWinRace = state.CompletedRaces;
+                entry.LastWinRace = completedRaces;
                 return;
             }
 
-            state.HallOfFame.Add(key, new HallOfFameEntry(key, Copy(candidate), state.CompletedRaces));
+            hallOfFame.Add(key, new HallOfFameEntry(key, Copy(candidate), completedRaces));
         }
 
         private static MetaOptimizationGenotype Copy(MetaOptimizationGenotype candidate) =>
@@ -392,48 +410,87 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         public long LastWinRace { get; set; } = lastWinRace;
     }
 
-    private sealed class RacingEntry : IDisposable
+    private sealed class Entry : IDisposable
     {
-        private readonly IEvaluator<TCandidate> evaluator;
-        private ContenderPerformance performance;
+        private PerformanceTrackingEvaluatorObserver performanceObserver;
+        private readonly int observationInterval;
+        private readonly Func<ObjectiveVector, double> objectiveSelector;
+        private readonly IDynamicRacingQualityTraceSink<TCandidate>? qualityTraceSink;
+        private long race;
+        private int contenderIndex;
+        private DynamicRacingConfigurationOrigin origin;
+        // The contender with its evaluator observed by this entry's tracker, ending an iteration of the problem at each of
+        // its states, so the race's epoch also ends under UpdatePolicy.AfterEachIteration. A builder that applies the
+        // updates itself changes nothing, because a second wrapper finds no update pending. The graph is built once, so a
+        // restart resolves the same graph and the tracker spans restarts; it is never persisted or handed out.
+        private readonly IAlgorithm<TCandidate, TSearchState> tracked;
+        private readonly IRandomNumberGenerator random;
+        private int startedRuns;
         private IEnumerator<TSearchState>? running;
 
-        public RacingEntry(TAlgorithm algorithm, IEvaluator<TCandidate> evaluator, MetaOptimizationGenotype candidate,
-                           TProblem problem, IRandomNumberGenerator random,
-                           TSearchState? initialState, CancellationToken ct, ResolutionScope parentScope,
-                           int modelObservationInterval, Func<ObjectiveVector, double> objectiveValueSelector,
-                           IDynamicRacingQualityTraceSink<TCandidate>? qualityTraceSink, long race, int contenderIndex,
-                           DynamicRacingConfigurationOrigin origin, ResolutionScope? contenderScope = null)
+        public Entry(TAlgorithm algorithm, IOperator<Evaluation, TCandidate> evaluator, MetaOptimizationGenotype candidate, TProblem problem, IRandomNumberGenerator random,
+                     TSearchState? initialState, CancellationToken ct, ResolutionScope parentRegistry, int modelObservationInterval, Func<ObjectiveVector, double> objectiveValueSelector,
+                     IDynamicRacingQualityTraceSink<TCandidate>? qualityTraceSink, long race, int contenderIndex, DynamicRacingConfigurationOrigin origin)
         {
             Algorithm = algorithm;
-            this.evaluator = evaluator;
-            _ = parentScope.Resolve<TCandidate, TSearchSpace, TProblem>(evaluator);
-            Scope = contenderScope ?? parentScope.CreateChildScope();
-            performance = new ContenderPerformance(modelObservationInterval, objectiveValueSelector, qualityTraceSink,
-                race, contenderIndex, contenderIndex == 0, origin, candidate);
+            Scope = parentRegistry;
+            observationInterval = modelObservationInterval;
+            objectiveSelector = objectiveValueSelector;
+            this.qualityTraceSink = qualityTraceSink;
+            this.race = race;
+            this.contenderIndex = contenderIndex;
+            this.origin = origin;
+            performanceObserver = new PerformanceTrackingEvaluatorObserver(modelObservationInterval, objectiveValueSelector);
+            tracked = ((IAlgorithm<TCandidate, TSearchState>)algorithm).ApplyingIterationUpdates()
+                .Substitute(evaluator.Invocations.Observing(AfterEvaluation));
             Candidate = candidate;
             LastState = initialState;
-            running = CreateEnumerator(problem, random, initialState, ct);
+            this.random = random;
+            running = CreateEnumerator(problem, initialState, ct);
         }
 
         public MetaOptimizationGenotype Candidate { get; }
+
+        /// <summary>What the builder returned, without the tracker, so a challenger built from it does not inherit the tracking.</summary>
         public TAlgorithm Algorithm { get; }
-        public ResolutionScope Scope { get; private set; }
+        public ResolutionScope Scope { get; }
         public TSearchState? LastState { get; private set; }
-        public int UsedCount => performance.EvaluatedCandidateCount;
-        public ObjectiveVector? CurrentBestObjectiveVector => performance.CurrentBestObjectiveVector;
-        public double? CurrentBestObjectiveValue => performance.CurrentBestObjectiveValue;
-        public int ModelObservationCount => performance.ModelObservationCount;
+        public int UsedCount => performanceObserver.EvaluatedCandidateCount;
+        public ObjectiveVector? CurrentBestObjectiveVector => performanceObserver.CurrentBestObjectiveVector;
+        public double? CurrentBestObjectiveValue => performanceObserver.CurrentBestObjectiveValue;
+        public int ModelObservationCount => performanceObserver.ModelObservationCount;
 
-        public double PredictObjectiveValue(double x) => performance.PredictObjectiveValue(x);
+        public double PredictObjectiveValue(double x) => performanceObserver.PredictObjectiveValue(x);
 
-        public TSearchState MakeMove(TProblem problem, IRandomNumberGenerator random, CancellationToken ct)
+        public void Restart(TSearchState? initialState, TProblem problem, CancellationToken ct, long race, int contenderIndex, DynamicRacingConfigurationOrigin origin)
+        {
+            Dispose();
+            this.race = race;
+            this.contenderIndex = contenderIndex;
+            this.origin = origin;
+            performanceObserver = new(observationInterval, objectiveSelector);
+            LastState = initialState;
+            running = CreateEnumerator(problem, initialState, ct);
+        }
+
+        private void AfterEvaluation(EvaluationObservation<TCandidate> evaluation)
+        {
+            performanceObserver.AfterEvaluation(evaluation);
+            if (qualityTraceSink is null || performanceObserver.CurrentBestObjectiveVector is not { } objective)
+                return;
+            var problem = (TProblem)evaluation.Problem;
+            qualityTraceSink.Add(new DynamicRacingQualityTracePoint<TCandidate>(race, problem.CurrentEpoch, contenderIndex,
+                contenderIndex == 0, origin, new(RealVector.Create(Candidate.Part1), IntegerVector.Create(Candidate.Part2)),
+                performanceObserver.CurrentBestCandidate!, objective, objectiveSelector(objective), problem.TotalEvaluations, UsedCount));
+        }
+
+        public TSearchState MakeMove(TProblem problem, CancellationToken ct)
         {
             var current = running ?? throw new InvalidOperationException("Contender execution has been disposed.");
             if (!current.MoveNext())
             {
                 Dispose();
-                current = running = CreateEnumerator(problem, random, LastState, ct);
+                current = running = CreateEnumerator(problem, LastState, ct);
                 if (!current.MoveNext())
                     throw new InvalidOperationException("Algorithm cannot start or resume execution");
             }
@@ -449,63 +506,26 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             current?.Dispose();
         }
 
-        public void Restart(ResolutionScope context, TSearchState? initialState, TProblem problem,
-                            IRandomNumberGenerator random,
-                            int modelObservationInterval, Func<ObjectiveVector, double> objectiveValueSelector,
-                            IDynamicRacingQualityTraceSink<TCandidate>? qualityTraceSink, long race, int contenderIndex,
-                            DynamicRacingConfigurationOrigin origin)
+        // A retained entry keeps its executor scope across races and restarts. Each iterator gets a separate random stream.
+        private IEnumerator<TSearchState> CreateEnumerator(TProblem problem, TSearchState? initialState, CancellationToken ct)
         {
-            Dispose();
-            Scope = Scope.WithContext(context);
-            performance = new ContenderPerformance(modelObservationInterval, objectiveValueSelector,
-                qualityTraceSink, race, contenderIndex, contenderIndex == 0, origin, Candidate);
-            LastState = initialState;
-            running = CreateEnumerator(problem, random, initialState, CancellationToken.None);
-        }
-
-        private IEnumerator<TSearchState> CreateEnumerator(TProblem problem, IRandomNumberGenerator random,
-                                                           TSearchState? initialState, CancellationToken ct)
-        {
-            // Evaluation observations finish in the environment that scored them. When iteration updates are
-            // selected, apply pending changes only after this contender yields its completed generation.
-            var observed = Scope.With(
-                Aspect.Observe<TCandidate, TSearchSpace, TProblem>(evaluator, performance.Observe),
-                problem.CreateIterationUpdateAspect(Algorithm));
-            return observed.Resolve<TCandidate, TSearchSpace, TProblem, TSearchState>(Algorithm)
-                           .Stream(problem, random, initialState, ct).GetEnumerator();
+            var executor = Scope.Resolve<TCandidate, TSearchSpace, TProblem, TSearchState>(tracked, problem);
+            return executor.RunStreamingAsync(random.Fork(startedRuns++), initialState, ct).ToBlockingEnumerable(ct).GetEnumerator();
         }
     }
 
-    private sealed class ContenderPerformance
+    /// <summary>Tracks one contender's evaluations, without affecting sibling contenders.</summary>
+    private sealed class PerformanceTrackingEvaluatorObserver
     {
         private readonly int modelObservationInterval;
         private readonly Func<ObjectiveVector, double> objectiveValueSelector;
-        private readonly IDynamicRacingQualityTraceSink<TCandidate>? qualityTraceSink;
-        private readonly long race;
-        private readonly int contenderIndex;
-        private readonly bool isIncumbent;
-        private readonly DynamicRacingConfigurationOrigin origin;
-        private readonly MetaOptimizationGenotype configuration;
         private int nextModelObservationAt;
 
-        public ContenderPerformance(int modelObservationInterval,
-                                    Func<ObjectiveVector, double> objectiveValueSelector,
-                                    IDynamicRacingQualityTraceSink<TCandidate>? qualityTraceSink,
-                                    long race,
-                                    int contenderIndex,
-                                    bool isIncumbent,
-                                    DynamicRacingConfigurationOrigin origin,
-                                    MetaOptimizationGenotype configuration)
+        public PerformanceTrackingEvaluatorObserver(int modelObservationInterval, Func<ObjectiveVector, double> objectiveValueSelector)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(modelObservationInterval);
             this.modelObservationInterval = modelObservationInterval;
             this.objectiveValueSelector = objectiveValueSelector;
-            this.qualityTraceSink = qualityTraceSink;
-            this.race = race;
-            this.contenderIndex = contenderIndex;
-            this.isIncumbent = isIncumbent;
-            this.origin = origin;
-            this.configuration = Copy(configuration);
             nextModelObservationAt = modelObservationInterval;
         }
 
@@ -516,33 +536,24 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         public int ModelObservationCount => CurveModel.ObservationCount;
         public OnlineWeibullCurveModel CurveModel { get; } = new();
 
-        public void Observe(EvaluatorObservation<TCandidate, TSearchSpace, TProblem> observation)
+        public void AfterEvaluation(EvaluationObservation<TCandidate> evaluation)
         {
-            var objectiveVectors = observation.ObjectiveVectors;
-            var candidates = observation.Candidates;
-            var problem = observation.Problem;
-            EvaluatedCandidateCount += candidates.Count;
+            var objectiveVectors = evaluation.ObjectiveVectors;
+            EvaluatedCandidateCount += evaluation.Candidates.Count;
             if (objectiveVectors.Count == 0)
                 return;
 
-            var comparer = GetComparer(problem.Objective);
-            var batchBestIndex = 0;
-            for (var i = 1; i < objectiveVectors.Count; i++)
-            {
-                if (comparer.Compare(objectiveVectors[i], objectiveVectors[batchBestIndex]) < 0)
-                    batchBestIndex = i;
-            }
-
-            var batchBest = objectiveVectors[batchBestIndex];
+            var comparer = evaluation.Problem.Objective.GetRequiredTotalOrder();
+            var bestIndex = Enumerable.Range(0, objectiveVectors.Count).MinBy(index => objectiveVectors[index], comparer);
+            var batchBest = objectiveVectors[bestIndex];
             if (CurrentBestObjectiveVector is null || comparer.Compare(batchBest, CurrentBestObjectiveVector) < 0)
             {
-                CurrentBestCandidate = candidates[batchBestIndex];
                 CurrentBestObjectiveVector = batchBest;
+                CurrentBestCandidate = evaluation.Candidates[bestIndex];
             }
 
             CurrentBestObjectiveValue = objectiveValueSelector(CurrentBestObjectiveVector);
             RecordModelObservationIfDue();
-            RecordTracePoint(problem);
         }
 
         public double PredictObjectiveValue(double x) => CurveModel.Predict(x);
@@ -561,37 +572,5 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
                 nextModelObservationAt += modelObservationInterval;
             } while (nextModelObservationAt <= EvaluatedCandidateCount);
         }
-
-        private void RecordTracePoint(TProblem problem)
-        {
-            if (qualityTraceSink is null ||
-                CurrentBestCandidate is not { } currentBestCandidate ||
-                CurrentBestObjectiveVector is not { } currentBestObjective ||
-                CurrentBestObjectiveValue is not { } currentBestObjectiveValue)
-            {
-                return;
-            }
-
-            qualityTraceSink.Add(new DynamicRacingQualityTracePoint<TCandidate>(
-                race,
-                problem.CurrentEpoch,
-                contenderIndex,
-                isIncumbent,
-                origin,
-                Copy(configuration),
-                currentBestCandidate,
-                currentBestObjective,
-                currentBestObjectiveValue,
-                problem.TotalEvaluations,
-                EvaluatedCandidateCount));
-        }
-
-        private static MetaOptimizationGenotype Copy(MetaOptimizationGenotype candidate) =>
-            new(RealVector.Create(candidate.Part1), IntegerVector.Create(candidate.Part2));
     }
-
-    private static IComparer<ObjectiveVector> GetComparer(ObjectiveDirections objective) =>
-        objective.TotalOrderComparer is NoTotalOrderComparer
-            ? new LexicographicComparer(objective.Directions)
-            : objective.TotalOrderComparer;
 }

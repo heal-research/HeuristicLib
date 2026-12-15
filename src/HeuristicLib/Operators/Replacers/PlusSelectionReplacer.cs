@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Replacers;
 using HEAL.HeuristicLib.Problems;
@@ -6,9 +7,18 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <remarks>
+/// Described as (μ + λ) selection by Schwefel (1981), Numerical Optimization of Computer Models, Wiley.
+/// </remarks>
 public sealed record PlusSelectionReplacer<TCandidate>
     : StatelessReplacer<TCandidate>
 {
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.RequireTotalOrder();
+    }
+
     public override IReadOnlyList<EvaluatedCandidate<TCandidate>> Replace(IReadOnlyList<EvaluatedCandidate<TCandidate>> previousPopulation, IReadOnlyList<EvaluatedCandidate<TCandidate>> offspringPopulation, ObjectiveDirections objective, int count, IRandomNumberGenerator random)
     {
         return PlusSelectionReplacer.Replace(previousPopulation, offspringPopulation, objective, count);
@@ -25,9 +35,9 @@ public static class PlusSelectionReplacer
         ObjectiveDirections objective,
         int count)
     {
-        var combinedPopulation = previousPopulation.Concat(offspringPopulation).ToList();
-        return combinedPopulation
-               .OrderBy(p => p.ObjectiveVector, objective.TotalOrderComparer)
+        return previousPopulation
+               .Concat(offspringPopulation)
+               .OrderBy(p => p.ObjectiveVector, objective.GetRequiredTotalOrder())
                .Take(count)
                .ToArray();
     }

@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Numerics;
+
 namespace HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 
 /// <summary>Identifies one node occurrence and its path within a particular <see cref="ExpressionTree"/>.</summary>
@@ -80,7 +82,7 @@ public sealed class ExpressionPoint
 
     public ExpressionPoint Rebind(ExpressionTree tree)
     {
-        Span<int> childIndices = Depth <= 64 ? stackalloc int[Depth] : new int[Depth];
+        Span<int> childIndices = StackAllocation.Fits<int>(Depth) ? stackalloc int[Depth] : new int[Depth];
         var current = this;
         for (var i = Depth - 1; i >= 0; i--)
         {

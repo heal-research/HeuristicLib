@@ -14,67 +14,37 @@ Download [`berlin52.tsp`](https://github.com/heal-research/HeuristicLib/blob/mai
 
 ## Configure the search
 
-```csharp
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems.TravelingSalesman;
+<<< ../../test/HeuristicLib.Tests.Docs/Examples/TravelingSalespersonDocumentationSpecs.cs#traveling-salesperson-imports{csharp}
 
-var instance = TsplibTspInstanceProvider.LoadData(
-    "berlin52.tsp",
-    bestQuality: 7542);
-var problem = new TravelingSalesmanProblem(instance.ToCoordinatesData());
-
-var algorithm = GeneticAlgorithm.For(
-    problem,
-    crossover: new EdgeRecombinationCrossover(),
-    selector: TournamentSelector.For(problem, tournamentSize: 3),
-    populationSize: 300,
-    maximumGenerations: 1000,
-    mutationRate: 0.25);
-
-var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42))
-    .TracePopulationCandidates(out var qualityAnalyzer);
-
-await run.CompleteAsync();
-
-var qualityCurve = qualityAnalyzer.Snapshot().Values;
-var best = qualityAnalyzer.RequireLatestValue().Best;
-
-Console.WriteLine($"Execution: {instance.Name}");
-Console.WriteLine($"Best tour length: {best.ObjectiveVector[0]:F0}");
-
-foreach (var (entry, generation) in
-         qualityCurve.Select((entry, index) => (entry, index + 1)))
-{
-    if (generation % 100 != 0) continue;
-
-    Console.WriteLine(
-        $"{generation,4}: " +
-        $"best {entry.Best.ObjectiveVector[0],8:F0}  " +
-        $"median {entry.Median.ObjectiveVector[0],8:F0}  " +
-        $"worst {entry.Worst.ObjectiveVector[0],8:F0}");
-}
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Examples/TravelingSalespersonDocumentationSpecs.cs#traveling-salesperson-program{csharp}
 
 Run it with `dotnet run`. The search takes a few seconds:
 
 ```
 Execution: berlin52
-Best tour length: 7797
- 100: best     8283  median     9686  worst    14004
- 200: best     7798  median     7926  worst    10318
- 300: best     7797  median     7797  worst    10502
- 400: best     7797  median     7797  worst     9944
- 500: best     7797  median     7797  worst    10108
- 600: best     7797  median     7797  worst    10156
- 700: best     7797  median     7797  worst    10232
- 800: best     7797  median     7797  worst    10310
- 900: best     7797  median     7797  worst     9953
-1000: best     7797  median     7797  worst    10181
+Best tour length: 7986
+ 100: best     8340  median     8494  worst    11043
+ 200: best     8005  median     8005  worst    10280
+ 300: best     7986  median     7986  worst    10421
+ 400: best     7986  median     7986  worst    10380
+ 500: best     7986  median     7986  worst    10499
+ 600: best     7986  median     7986  worst    10896
+ 700: best     7986  median     7986  worst    10277
+ 800: best     7986  median     7986  worst    10927
+ 900: best     7986  median     7986  worst    10277
+1000: best     7986  median     7986  worst    10705
 ```
+
+<script setup>
+import tours from "../.vitepress/figures/traveling-salesperson-tours";
+import curve from "../.vitepress/figures/traveling-salesperson-curve";
+</script>
+
+<TourPanels v-bind="tours">
+
+The best tour of the population at four generations of this run. The known optimum is 7542. Point at a city to see its coordinates and where each tour visits it.
+
+</TourPanels>
 
 ## Recommendations and the explicit crossover
 
@@ -88,12 +58,28 @@ Edge recombination tries to retain city adjacencies from both parents. Inversion
 
 ## Read the quality curve
 
-The best value shows the strongest tour found so far. The median shows whether improvement reaches the population rather than one elite.
+`TracePopulationCandidates` ranks the population of each generation, so the three columns describe the current population, not the whole run. The best column is the shortest tour in that generation's population. It can differ from the shortest tour evaluated so far, because an evaluated offspring that replacement discards never appears in a population. Read the best found so far with `Analyzer.BestSoFar<Permutation>()`. The median shows whether improvement reaches the population rather than one elite.
 
-The run above is worth reading closely, because it does not end at the optimum. The known optimum for `berlin52` is `7542`, and seed `42` finishes at `7797`, about 3.4 percent above it. Best and median are equal from generation 300 onward, which says the selected part of the population has collapsed onto one tour and crossover has stopped producing anything new. The worst value stays near `10000` because mutation keeps generating variants, but none of them survive selection.
+<LineChart v-bind="curve">
 
-That pattern is premature convergence, and it is the normal reason a permutation search stalls. The usual responses are a larger population, weaker selection pressure through a smaller tournament size, or a higher mutation rate. Everything after generation 300 in this run is wasted budget.
+Every generation of the same run, as distance above the known optimum on a log scale. Best and median meet and stay together while the worst tour keeps varying.
+
+</LineChart>
+
+The known optimum for `berlin52` is `7542`, and seed `42` finishes at `7986`, about 5.9 percent above it. The best value is `7986` at generation 300 and in every remaining row shown. The median also equals the best in those rows, so at least half of each reported population has that tour length. The worst value stays above `10000`, so those populations still contain much longer tours.
+
+Equal lengths suggest, but do not prove, that the population has converged onto one tour. Different tours can have the same length. To check, trace the number of distinct tours in each generation:
+
+```csharp
+var distinctTours = algorithm.Iterations.Trace(observation =>
+    observation.State.Population.EvaluatedCandidates
+        .Select(evaluated => evaluated.Candidate)
+        .Distinct()
+        .Count());
+```
+
+Pass `distinctTours` to `CreateRun` next to `qualityAnalyzer` and read it with `run.Result(distinctTours)`. A rotation or reversal of a tour is a different permutation, so the count can overstate the number of different routes. A low count combined with a stalled best value suggests premature convergence. Compare several seeds with a larger population, a smaller tournament size, or a higher mutation rate to see whether each change helps.
 
 Repeat the run across seeds before drawing conclusions. At this configuration some seeds do reach `7542`, and one trajectory tells you very little either way.
 
-Continue with [search spaces](/guide/fundamentals/search-spaces), [operators](/guide/fundamentals/operators) and [observability and analysis](/guide/execution/observability-and-analysis).
+Continue with [search spaces](/guide/fundamentals/search-spaces), [operators](/guide/fundamentals/operators) and [analysis of algorithm runs](/guide/execution/observability-and-analysis).

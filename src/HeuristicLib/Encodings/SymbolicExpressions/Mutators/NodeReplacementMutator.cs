@@ -3,6 +3,9 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 
+/// <remarks>
+/// Described as point mutation by Poli, Langdon and McPhee (2008), A Field Guide to Genetic Programming, Lulu.com.
+/// </remarks>
 public sealed record NodeReplacementMutator
     : SingleCandidateMutator<ExpressionTree, ExpressionTreeSearchSpace>
 {

@@ -2,10 +2,11 @@ using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 using HEAL.HeuristicLib.MachineLearning;
 using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using HEAL.HeuristicLib.Problems.Dynamic.Regression;
 using HEAL.HeuristicLib.Problems.MachineLearning;
-using MetaOptimizationGenotype = HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>;
+using MetaOptimizationGenotype = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>;
 
 namespace HEAL.HeuristicLib.Tests.Scenarios.Papers.AutoEC;
 
@@ -47,9 +48,9 @@ public partial class AutoEcPaperScenarioTests
         protected override int EpochLength => epochLength;
         protected override AutoEcParameterRange MutationRateRange => new("mutationRate", "real", 0.01, 0.2);
         protected override AutoEcParameterRange PopulationSizeRange => new("populationSize", "integer", 8, 20);
-        protected override IReadOnlyList<AutoEcOperatorChoice<ICrossover<ExpressionTree>>> CrossoverChoices { get; } =
+        protected override IReadOnlyList<AutoEcOperatorChoice<IOperator<Crossover, ExpressionTree>>> CrossoverChoices { get; } =
             CreateCrossoverChoices<ExpressionTree>([new(nameof(SubtreeCrossover), new SubtreeCrossover())]);
-        protected override IReadOnlyList<AutoEcOperatorChoice<IMutator<ExpressionTree>>> MutatorChoices { get; } =
+        protected override IReadOnlyList<AutoEcOperatorChoice<IOperator<Mutation, ExpressionTree>>> MutatorChoices { get; } =
             CreateMutatorChoices<ExpressionTree>([
                 new(nameof(NodeReplacementMutator), new NodeReplacementMutator()),
                 new(nameof(LocalPerturbationMutator), new LocalPerturbationMutator()),
@@ -63,7 +64,7 @@ public partial class AutoEcPaperScenarioTests
                 [new EvolvableConstantSymbol(new UniformDoubleDistribution(-5, 5), NumericPerturbation.Default)]),
             new EvaluationCountSchedule(EpochLength), UpdatePolicy.AfterEachIteration);
 
-        public override IEvaluator<ExpressionTree> CreateEvaluator(ConceptDriftSymbolicRegressionProblem problem) =>
+        public override IOperator<Evaluation, ExpressionTree> CreateEvaluator(ConceptDriftSymbolicRegressionProblem problem) =>
             ProblemEvaluator.For(problem).WithDynamicRelativeRegressionQuality(problem, new CurrentConceptTargetProvider());
 
         public override AutoEcProblemDescription CreateProblemDescription()
@@ -108,7 +109,7 @@ public partial class AutoEcPaperScenarioTests
             });
 
         protected override IAlgorithm<ExpressionTree, PopulationState<ExpressionTree>> CreateAlgorithm(
-            ConceptDriftSymbolicRegressionProblem problem, IEvaluator<ExpressionTree> evaluator,
+            ConceptDriftSymbolicRegressionProblem problem, IOperator<Evaluation, ExpressionTree> evaluator,
             MetaOptimizationGenotype hyperParameters)
         {
             var creator = new ProbabilisticTreeCreator();
@@ -143,36 +144,37 @@ public partial class AutoEcPaperScenarioTests
     // the child selects parents, while letting racing apply environment updates after completed generations as usual.
     private sealed record RegressionRaceStartAlgorithm(
         IAlgorithm<ExpressionTree, PopulationState<ExpressionTree>> ChildAlgorithm,
-        IEvaluator<ExpressionTree> Evaluator, IRefiner<ExpressionTree> Refiner)
+        IOperator<Evaluation, ExpressionTree> Evaluator, IOperator<Refinement, ExpressionTree> Refiner)
         : Algorithm<RegressionRaceStartAlgorithm, ExpressionTree, ExpressionTreeSearchSpace,
             ConceptDriftSymbolicRegressionProblem, PopulationState<ExpressionTree>>
     {
-        public override bool Fits(ExecutionSignature execution) => base.Fits(execution) && execution.Fits(ChildAlgorithm, Evaluator, Refiner);
-        public override ExecutionFactory<AlgorithmExecution<ExpressionTree, ExpressionTreeSearchSpace,
-            ConceptDriftSymbolicRegressionProblem, PopulationState<ExpressionTree>>> CreateExecutionFactory() => scope =>
-                new Execution(scope.Resolve<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem,
-                    PopulationState<ExpressionTree>>(ChildAlgorithm),
-                    scope.Resolve<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem>(Evaluator),
-                    scope.Resolve<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem>(Refiner));
+        public static Parameter<RegressionRaceStartAlgorithm, IAlgorithm<ExpressionTree, PopulationState<ExpressionTree>>> ChildAlgorithmParameter { get; } =
+            new(nameof(ChildAlgorithm), static algorithm => algorithm.ChildAlgorithm, static (algorithm, value) => algorithm with { ChildAlgorithm = value });
+        public static Parameter<RegressionRaceStartAlgorithm, IOperator<Evaluation, ExpressionTree>> EvaluatorParameter { get; } =
+            new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
+        public static Parameter<RegressionRaceStartAlgorithm, IOperator<Refinement, ExpressionTree>> RefinerParameter { get; } =
+            new(nameof(Refiner), static algorithm => algorithm.Refiner, static (algorithm, value) => algorithm with { Refiner = value });
+        public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), ChildAlgorithmParameter, EvaluatorParameter, RefinerParameter];
+        protected override IAlgorithmExecutor<PopulationState<ExpressionTree>> CreateExecutor(ResolutionScope<ExpressionTree, ExpressionTreeSearchSpace,
+            ConceptDriftSymbolicRegressionProblem, PopulationState<ExpressionTree>> scope) =>
+            new Execution(scope.Resolve(ChildAlgorithm), scope.Resolve(Evaluator), scope.Resolve(Refiner), scope.Problem);
 
-        private sealed class Execution(
-            IAlgorithmExecution<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem, PopulationState<ExpressionTree>> child,
-            IEvaluatorExecution<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem> evaluator,
-            IRefinerExecution<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem> refiner)
-            : AlgorithmExecution<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem, PopulationState<ExpressionTree>>
+        private sealed class Execution(IAlgorithmExecutor<PopulationState<ExpressionTree>> child,
+            IEvaluationExecutor<ExpressionTree> evaluator, IRefinementExecutor<ExpressionTree> refiner, ConceptDriftSymbolicRegressionProblem problem)
+            : AlgorithmExecutor<PopulationState<ExpressionTree>>
         {
             public override async IAsyncEnumerable<PopulationState<ExpressionTree>> RunStreamingAsync(
-                ConceptDriftSymbolicRegressionProblem problem, IRandomNumberGenerator random,
+                IRandomNumberGenerator random,
                 PopulationState<ExpressionTree>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
             {
                 ct.ThrowIfCancellationRequested();
                 if (initialState is not null)
                 {
-                    var candidates = refiner.Refine(initialState.Population.Candidates.ToArray(), random, problem.SearchSpace, problem);
-                    var objectives = evaluator.Evaluate(candidates, random, problem.SearchSpace, problem);
+                    var candidates = refiner.Refine(initialState.Population.Candidates.ToArray(), random);
+                    var objectives = evaluator.Evaluate(candidates, random);
                     initialState = initialState with { Population = Population.From(candidates.ToEvaluated(objectives)) };
                 }
-                await foreach (var state in child.RunStreamingAsync(problem, random, initialState, ct))
+                await foreach (var state in child.RunStreamingAsync(random, initialState, ct))
                     yield return state;
             }
         }

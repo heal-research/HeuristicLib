@@ -5,14 +5,14 @@ namespace HEAL.HeuristicLib.Tests.Operators.Mutators;
 
 /// <summary>
 /// Pins the batching contract of the single-candidate authoring base. Batching is a configuration decision rather than
-/// an override, so the same parents must produce the same offspring for every concurrency setting.
+/// an override, so the same parents must produce the same offspring for every degree of parallelism.
 /// </summary>
 public class SingleCandidateMutatorTests
 {
     [Fact]
-    public void Concurrency_DefaultsToSequential()
+    public void MaxDegreeOfParallelism_DefaultsToOne()
     {
-        new RandomOffsetMutator().Concurrency.ShouldBe(ExecutionConcurrency.Sequential());
+        new RandomOffsetMutator().MaxDegreeOfParallelism.ShouldBe(1);
     }
 
     [Fact]
@@ -21,7 +21,7 @@ public class SingleCandidateMutatorTests
         var parents = Enumerable.Range(0, 64).ToArray();
 
         var sequential = new RandomOffsetMutator().Mutate(parents, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-        var concurrent = new RandomOffsetMutator { Concurrency = ExecutionConcurrency.Concurrent(4) }
+        var concurrent = new RandomOffsetMutator { MaxDegreeOfParallelism = 4 }
             .Mutate(parents, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
 
         concurrent.ShouldBe(sequential);
@@ -30,7 +30,7 @@ public class SingleCandidateMutatorTests
     [Fact]
     public void Mutate_WithEmptyBatch_ReturnsEmptyResult()
     {
-        var mutator = new RandomOffsetMutator { Concurrency = ExecutionConcurrency.Concurrent() };
+        var mutator = new RandomOffsetMutator { MaxDegreeOfParallelism = -1 };
 
         mutator.Mutate([], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBeEmpty();
     }

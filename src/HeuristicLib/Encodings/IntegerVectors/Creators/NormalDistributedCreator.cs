@@ -1,4 +1,6 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Encodings.Vectors;
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Random;
 
@@ -7,6 +9,25 @@ namespace HEAL.HeuristicLib.Encodings.IntegerVectors;
 public record NormalDistributedCreator(RealVector Means, RealVector Sigmas)
     : SingleCandidateCreator<IntegerVector, IntegerVectorSearchSpace>
 {
+    public static Parameter<NormalDistributedCreator, RealVector> MeansParameter { get; } =
+        new(nameof(Means), static creator => creator.Means, static (creator, value) => creator with { Means = value });
+
+    public static Parameter<NormalDistributedCreator, RealVector> SigmasParameter { get; } =
+        new(nameof(Sigmas), static creator => creator.Sigmas, static (creator, value) => creator with { Sigmas = value });
+
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [MeansParameter, SigmasParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        if (context.SearchSpace is not IntegerVectorSearchSpace searchSpace)
+            return;
+        context.Require(Vector.AreBroadcastableTo(searchSpace.Length, Means), MeansParameter, $"must hold one value or the {searchSpace.Length} values of a candidate, but holds {Means.Count}");
+        context.Require(Vector.AreBroadcastableTo(searchSpace.Length, Sigmas), SigmasParameter, $"must hold one value or the {searchSpace.Length} values of a candidate, but holds {Sigmas.Count}");
+    }
+
     public override IntegerVector CreateCandidate(IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
         Create(random, searchSpace, Means, Sigmas);
 

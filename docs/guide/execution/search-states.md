@@ -9,13 +9,13 @@ Population based algorithms yield `PopulationState<TCandidate>`. Its population 
 ```csharp
 var generation = 0;
 
-await foreach (var state in algorithm.Stream(problem, random))
+await foreach (var state in algorithm.RunStreaming(problem, random))
 {
     generation++;
     if (generation % 10 != 0) continue;
 
     var best = state.Population.EvaluatedCandidates
-        .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.TotalOrderComparer)!;
+        .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!;
 
     Console.WriteLine($"Generation {generation,2}: {best.ObjectiveVector[0]:F4}");
 }
@@ -31,7 +31,9 @@ Generation 50: 1.1636
 
 The counter in this example belongs to the consumer. The state contains search data while the stream position tells you how many states have been observed.
 
-The flat stretch between generations 10 and 40 is worth noticing. The best objective does not move for thirty generations and then improves, which is normal for a population based search: the population is still changing while its best member is not. Watching only the best value hides that, which is what the analyzers in [Observability and analysis](/guide/execution/observability-and-analysis) are for.
+The flat stretch between generations 10 and 40 is worth noticing. The best objective does not move for thirty generations and then improves, which is normal for a population based search: the population is still changing while its best member is not. Watching only the best value hides that, which is what the analyzers in [Analysis of algorithm runs](/guide/execution/observability-and-analysis) are for.
+
+Some algorithms keep their population in a state of their own, such as the layers of `AlpsState<T>`. Such a state implements `IPopulationState<TCandidate>`, which gives all its candidates as one population. Population traces such as `TracePopulationQuality` and terminators such as `TargetTerminator` and `StagnationTerminator` read that interface, so they work with every state that has a population.
 
 ## Single candidate states
 
@@ -51,6 +53,10 @@ Do not modify candidates held by an evaluated state. Variation should create new
 
 ## Final state
 
-`CompleteAsync` consumes the stream and returns its last state. It is convenient when only the result matters. Use `Stream` when each intermediate state has value.
+`RunToCompletionAsync` consumes the stream and returns its last state. It is convenient when only the result matters. Use `RunStreaming` when each intermediate state has value.
 
 Search states are not automatically durable checkpoints. If an application needs resume support, persist all configuration, problem data, random state and algorithm specific information required to recreate a valid run.
+
+## Next steps
+
+- [Randomness](/guide/execution/randomness) continues the guide with seeds and independent streams.

@@ -1,0 +1,28 @@
+[project]
+name = "heuristiclib-python-samples"
+version = "0.1.0"
+description = "Python demonstrations that drive HeuristicLib through pythonnet"
+requires-python = ">=3.10"
+dependencies = []
+
+# Each sample group includes pythonnet so that `pip install --group <name>` is self-contained.
+[dependency-groups]
+interop = ["pythonnet"]
+demonstrator = [
+    { include-group = "interop" },
+    "fastapi",
+    "numpy",
+    # fastapi 0.165 passes get_logger arguments positionally, which opentelemetry-api 1.46 rejects
+    "opentelemetry-api<1.46",
+    "sympy",
+    "uvicorn[standard]",
+]
+notebooks = [
+    { include-group = "interop" },
+    "ipykernel",
+    "ipympl",
+]
+
+[tool.uv]
+package = false
+default-groups = "all"

@@ -192,7 +192,7 @@ public class SymbolicRegressionRedesignSpecs
         var algorithm = GeneticAlgorithm.Create(
             new RampedHalfAndHalfTreeCreator(),
             new SubtreeCrossover(),
-            ChooseOneMutator.Create(
+            ChoosePerItem.Create(
                 [new NodeReplacementMutator(), new SubtreeMutator(), new LocalPerturbationMutator()],
                 [1.0, 1.0, 1.0]),
             selector: TournamentSelector.For(problem, tournamentSize: 2),
@@ -200,91 +200,13 @@ public class SymbolicRegressionRedesignSpecs
             maximumGenerations: 8,
             mutationRate: 0.2);
 
-        var finalState = await algorithm.CompleteAsync(
-          problem,
-          RandomNumberGenerator.Create(123),
-          ct: TestContext.Current.CancellationToken);
-
-        finalState.Population.EvaluatedCandidates.All(candidate => problem.SearchSpace.Contains(candidate.Candidate)).ShouldBeTrue();
-        finalState.Population.EvaluatedCandidates.Count.ShouldBe(24);
-    }
-
-    [Fact]
-    public void Evaluator_AuthoringShape_EnablesNumericOptimizationWithoutInPlaceMutation()
-    {
-        /*
-        var problem = SymbolicRegressionProblem.CreateDefault(
-          CreateLinearRegressionData(),
-          inputVariables: ["x0"],
-          metric: Metrics.RMSE,
-          searchSpace: new ExpressionTreeSearchSpace(
-             maximumLength: 40,
-             maximumDepth: 12,
-             allowedSymbols: Symbols.MinimalOperations,
-             allowedVariables: ["x0"]));
-
-        var rawExpression = (Constant(1.0) + Variable("x0")).Build();
-
-        var evaluator = SymbolicExpressionEvaluator.OptimizeNumericParameters(
-          maxIterations: 25,
-          tolerance: 1e-8);
-
-        var solution = evaluator.Evaluate(
-          [rawExpression],
-          RandomNumberGenerator.Create(123),
-          problem.SearchSpace,
-          problem).Single();
-
-        solution.Candidate.ShouldNotBeSameAs(rawExpression);
-        rawExpression.Root.ShouldBeOfType<BinaryExpressionNode>().Left
-            .ShouldBeOfType<NumericConstantExpressionNode>().Value.ShouldBe(1.0);
-        evaluator.Counters.FunctionEvaluations.ShouldBeGreaterThan(0);
-        */
-
-        typeof(ProblemEvaluator<>).ShouldNotBeNull();
-    }
-
-    [Fact]
-    public void GeneticAlgorithm_AuthoringShape_ConfiguresProblemSpecificNumericOptimizingEvaluator()
-    {
-        var data = CreateLinearRegressionData();
-
-        /*
-        var problem = SymbolicRegressionProblem.CreateDefault(
-          data,
-          inputVariables: ["x0", "x1"],
-          metric: Metrics.RMSE,
-          searchSpace: new ExpressionTreeSearchSpace(
-             maximumLength: 40,
-             maximumDepth: 12,
-             allowedSymbols: Symbols.MinimalOperations,
-             allowedVariables: ["x0", "x1"]));
-
-        var algorithm = new GeneticAlgorithm<ExpressionTree>
-        {
-            PopulationSize = 24,
-            Creator = new UnrestrictedSymbolicExpressionCreator(),
-            Crossover = new UnrestrictedSymbolicExpressionCrossover(),
-            Mutator = new UnrestrictedSymbolicExpressionMutator(),
-            MutationRate = 0.2,
-            Evaluator = SymbolicExpressionEvaluator.OptimizeNumericParameters(
-              maxIterations: 25,
-              tolerance: 1e-8),
-            Selector = new TournamentSelector<ExpressionTree>(tournamentSize: 2),
-            Elites = 1
-        }.TerminatedAfterIterations(8);
-
         var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(123),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         finalState.Population.EvaluatedCandidates.All(candidate => problem.SearchSpace.Contains(candidate.Candidate)).ShouldBeTrue();
-        algorithm.Evaluator.Counters.FunctionEvaluations.ShouldBeGreaterThan(0);
-        */
-
-        data.Inputs.Columns.Select(series => series.Name).ShouldBe(["x0", "x1"]);
-        typeof(GeneticAlgorithm<>).ShouldNotBeNull();
+        finalState.Population.EvaluatedCandidates.Count.ShouldBe(24);
     }
 
     private sealed class PrefixExpressionFormatter : ExpressionFormatter

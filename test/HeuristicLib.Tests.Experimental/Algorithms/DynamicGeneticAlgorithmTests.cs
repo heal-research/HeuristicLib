@@ -35,17 +35,17 @@ public class DynamicGeneticAlgorithmTests
                 new RepeatSelector(), 4, new ProblemEvaluator<int>(), elites: 0, immigrantCreator: new ConstantCreator(10), refiner: refiner)
                 with
             { MaximumGenerations = 3 };
-        using var states = algorithm.Stream(problem, RandomNumberGenerator.Create(1), ct: TestContext.Current.CancellationToken).GetEnumerator();
+        using var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken).GetEnumerator();
         states.MoveNext().ShouldBeTrue();
-        states.Current.Population.ShouldAllBe(candidate => candidate.Candidate == 99);
-        foreach (var candidate in states.Current.Population)
+        states.Current.Population.EvaluatedCandidates.ShouldAllBe(candidate => candidate.Candidate == 99);
+        foreach (var candidate in states.Current.Population.EvaluatedCandidates)
             candidate.ObjectiveVector[0].ShouldBe(99, 1e-12);
         states.MoveNext().ShouldBeTrue(); // Let the change-triggered variant observe the initial epoch.
         problem.UpdateOnce();
         states.MoveNext().ShouldBeTrue();
-        states.Current.Population.Select(candidate => candidate.Candidate).ShouldContain(999);
-        states.Current.Population.Select(candidate => candidate.Candidate).ShouldContain(9);
-        foreach (var candidate in states.Current.Population)
+        states.Current.Population.EvaluatedCandidates.Select(candidate => candidate.Candidate).ShouldContain(999);
+        states.Current.Population.EvaluatedCandidates.Select(candidate => candidate.Candidate).ShouldContain(9);
+        foreach (var candidate in states.Current.Population.EvaluatedCandidates)
             candidate.ObjectiveVector[0].ShouldBe(candidate.Candidate, 1e-12);
         states.MoveNext().ShouldBeFalse();
     }
@@ -68,14 +68,14 @@ public class DynamicGeneticAlgorithmTests
             MaximumGenerations = 2
         };
 
-        var states = algorithm.Stream(problem,
+        var states = algorithm.RunStreaming(problem,
                                   RandomNumberGenerator.Create(1),
-                                  ct: TestContext.Current.CancellationToken)
+                                  cancellationToken: TestContext.Current.CancellationToken)
                               .ToList();
 
         states.Count.ShouldBe(2);
-        states[1].Population.Select(x => x.Candidate).ShouldContain(0);
-        states[1].Population.Select(x => x.Candidate).ShouldContain(1);
+        states[1].Population.Candidates.ShouldContain(0);
+        states[1].Population.Candidates.ShouldContain(1);
     }
 
     [Fact]
@@ -96,12 +96,12 @@ public class DynamicGeneticAlgorithmTests
             MaximumGenerations = 2
         };
 
-        var states = algorithm.Stream(problem,
+        var states = algorithm.RunStreaming(problem,
                                   RandomNumberGenerator.Create(1),
-                                  ct: TestContext.Current.CancellationToken)
+                                  cancellationToken: TestContext.Current.CancellationToken)
                               .ToList();
 
-        var secondGeneration = states[1].Population.Select(x => x.Candidate).ToArray();
+        var secondGeneration = states[1].Population.Candidates.ToArray();
         secondGeneration.ShouldContain(0);
         secondGeneration.ShouldNotContain(1);
         secondGeneration.ShouldContain(100);
@@ -127,12 +127,12 @@ public class DynamicGeneticAlgorithmTests
             MaximumGenerations = 2
         };
 
-        var states = algorithm.Stream(problem,
+        var states = algorithm.RunStreaming(problem,
                                   RandomNumberGenerator.Create(1),
-                                  ct: TestContext.Current.CancellationToken)
+                                  cancellationToken: TestContext.Current.CancellationToken)
                               .ToList();
 
-        states[1].Population.Select(x => x.Candidate).ShouldAllBe(candidate => candidate == 1_000);
+        states[1].Population.Candidates.ShouldAllBe(candidate => candidate == 1_000);
     }
 
     [Fact]
@@ -154,12 +154,12 @@ public class DynamicGeneticAlgorithmTests
             MaximumGenerations = 2
         };
 
-        var states = algorithm.Stream(problem,
+        var states = algorithm.RunStreaming(problem,
                                   RandomNumberGenerator.Create(1),
-                                  ct: TestContext.Current.CancellationToken)
+                                  cancellationToken: TestContext.Current.CancellationToken)
                               .ToList();
 
-        var secondGeneration = states[1].Population.Select(x => x.Candidate).ToArray();
+        var secondGeneration = states[1].Population.Candidates.ToArray();
         secondGeneration.Count(candidate => candidate == 7).ShouldBe(2);
         secondGeneration.Count(candidate => candidate == 1_000).ShouldBe(2);
     }
@@ -184,14 +184,14 @@ public class DynamicGeneticAlgorithmTests
             MaximumGenerations = 3
         };
 
-        var states = algorithm.Stream(problem,
+        var states = algorithm.RunStreaming(problem,
                                   RandomNumberGenerator.Create(1),
-                                  ct: TestContext.Current.CancellationToken)
+                                  cancellationToken: TestContext.Current.CancellationToken)
                               .ToList();
 
-        states[1].Population.Select(x => x.Candidate).ShouldAllBe(candidate => candidate == 1_000);
+        states[1].Population.Candidates.ShouldAllBe(candidate => candidate == 1_000);
 
-        var secondGeneratedGeneration = states[2].Population.Select(x => x.Candidate).ToArray();
+        var secondGeneratedGeneration = states[2].Population.Candidates.ToArray();
         secondGeneratedGeneration.Count(candidate => candidate == 7).ShouldBe(2);
         secondGeneratedGeneration.Count(candidate => candidate == 1_000).ShouldBe(2);
     }
@@ -214,26 +214,26 @@ public class DynamicGeneticAlgorithmTests
             Elites = 0
         };
 
-        using var enumerator = algorithm.Stream(problem,
+        using var enumerator = algorithm.RunStreaming(problem,
                                             RandomNumberGenerator.Create(1),
-                                            ct: TestContext.Current.CancellationToken)
+                                            cancellationToken: TestContext.Current.CancellationToken)
                                         .GetEnumerator();
 
         enumerator.MoveNext().ShouldBeTrue();
-        enumerator.Current.Population.Select(x => x.Candidate).ShouldAllBe(candidate => candidate == 100);
+        enumerator.Current.Population.Candidates.ShouldAllBe(candidate => candidate == 100);
 
         enumerator.MoveNext().ShouldBeTrue();
-        enumerator.Current.Population.Select(x => x.Candidate).ShouldAllBe(candidate => candidate == 1_000);
+        enumerator.Current.Population.Candidates.ShouldAllBe(candidate => candidate == 1_000);
 
         problem.UpdateOnce();
 
         enumerator.MoveNext().ShouldBeTrue();
-        var afterEpochChange = enumerator.Current.Population.Select(x => x.Candidate).ToArray();
+        var afterEpochChange = enumerator.Current.Population.Candidates.ToArray();
         afterEpochChange.Count(candidate => candidate == 7).ShouldBe(2);
         afterEpochChange.Count(candidate => candidate == 1_000).ShouldBe(2);
 
         enumerator.MoveNext().ShouldBeTrue();
-        enumerator.Current.Population.Select(x => x.Candidate).ShouldAllBe(candidate => candidate == 1_000);
+        enumerator.Current.Population.Candidates.ShouldAllBe(candidate => candidate == 1_000);
     }
 
     [Fact]
@@ -241,16 +241,16 @@ public class DynamicGeneticAlgorithmTests
     {
         var problem = new IntegerDynamicProblem(epochLength: 10_000);
         var mutator = new OffsetMutator(10).WithDynamicRate(problem, baseRate: 0.0, responseRate: 1.0, responseDuration: 2);
-        var instance = ResolutionScope.Create().Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator);
+        var instance = ResolutionScope.Create().Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator, problem);
         var random = new CountingZeroRandomNumberGenerator();
 
-        instance.Mutate([1, 2], random, problem.SearchSpace, problem).ShouldBe([1, 2]);
+        instance.Mutate([1, 2], random).ShouldBe([1, 2]);
 
         problem.UpdateOnce();
 
-        instance.Mutate([1, 2], random, problem.SearchSpace, problem).ShouldBe([11, 12]);
-        instance.Mutate([1, 2], random, problem.SearchSpace, problem).ShouldBe([11, 12]);
-        instance.Mutate([1, 2], random, problem.SearchSpace, problem).ShouldBe([1, 2]);
+        instance.Mutate([1, 2], random).ShouldBe([11, 12]);
+        instance.Mutate([1, 2], random).ShouldBe([11, 12]);
+        instance.Mutate([1, 2], random).ShouldBe([1, 2]);
 
         random.NextDoubleCalls.ShouldBe(0);
         random.NextIntCalls.ShouldBe(0);
@@ -262,15 +262,15 @@ public class DynamicGeneticAlgorithmTests
         using var problem = new IntegerDynamicProblem(epochLength: 10_000);
         var mutator = new OffsetMutator(10).WithDynamicRate(problem, baseRate: 0.0, responseRate: 1.0, responseDuration: 2);
         var scope = ResolutionScope.Create();
-        var execution = scope.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator);
+        var execution = scope.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator, problem);
         var random = new CountingZeroRandomNumberGenerator();
-        execution.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([1]);
+        execution.Mutate([1], random).ShouldBe([1]);
         problem.UpdateOnce();
-        execution.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([11]);
+        execution.Mutate([1], random).ShouldBe([11]);
 
-        var rebound = scope.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator);
-        rebound.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([11]);
-        rebound.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([1]);
+        var rebound = scope.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator, problem);
+        rebound.Mutate([1], random).ShouldBe([11]);
+        rebound.Mutate([1], random).ShouldBe([1]);
     }
 
     [Fact]
@@ -291,14 +291,14 @@ public class DynamicGeneticAlgorithmTests
     {
         var problem = new IntegerDynamicProblem(epochLength: 10_000);
         var mutator = new OffsetMutator(10).WithDynamicRate(problem, baseRate: 0.0, responseRate: 1.0, responseDuration: 0);
-        var instance = ResolutionScope.Create().Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator);
+        var instance = ResolutionScope.Create().Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator, problem);
         var random = new CountingZeroRandomNumberGenerator();
 
-        instance.Mutate([1, 2], random, problem.SearchSpace, problem).ShouldBe([1, 2]);
+        instance.Mutate([1, 2], random).ShouldBe([1, 2]);
 
         problem.UpdateOnce();
 
-        instance.Mutate([1, 2], random, problem.SearchSpace, problem).ShouldBe([1, 2]);
+        instance.Mutate([1, 2], random).ShouldBe([1, 2]);
     }
 
     [Fact]
@@ -307,64 +307,66 @@ public class DynamicGeneticAlgorithmTests
         var problem = new IntegerDynamicProblem(epochLength: 10_000);
         var mutator = new OffsetMutator(10).WithDynamicRate(problem, baseRate: 0.0, responseRate: 1.0, responseDuration: 2);
         var sourceScope = ResolutionScope.Create();
-        var source = sourceScope.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator);
+        var source = sourceScope.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator, problem);
         var random = new CountingZeroRandomNumberGenerator();
 
-        source.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([1]);
+        source.Mutate([1], random).ShouldBe([1]);
         problem.UpdateOnce();
-        source.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([11]);
+        source.Mutate([1], random).ShouldBe([11]);
 
         var fork = sourceScope.CreateForkedScope();
-        var forked = fork.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator);
+        var forked = fork.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator, problem);
         var secondFork = fork.CreateForkedScope();
-        var twiceForked = secondFork.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator);
+        var twiceForked = secondFork.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator, problem);
 
         forked.ShouldNotBeSameAs(source);
         twiceForked.ShouldNotBeSameAs(forked);
-        forked.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([11]);
-        forked.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([1]);
-        twiceForked.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([11]);
-        twiceForked.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([1]);
-        source.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([11]);
-        source.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([1]);
+        forked.Mutate([1], random).ShouldBe([11]);
+        forked.Mutate([1], random).ShouldBe([1]);
+        twiceForked.Mutate([1], random).ShouldBe([11]);
+        twiceForked.Mutate([1], random).ShouldBe([1]);
+        source.Mutate([1], random).ShouldBe([11]);
+        source.Mutate([1], random).ShouldBe([1]);
     }
 
     [Fact]
     public void DynamicRateMutator_ForkRebuildsNonForkableChooseOneComposite()
     {
         var problem = new IntegerDynamicProblem(epochLength: 10_000);
-        var child = ChooseOneMutator.Create<int>(
+        var child = ChoosePerItem.Create<Mutation, int>(
             new OffsetMutator(10));
         var mutator = child.WithDynamicRate(problem, baseRate: 0.0, responseRate: 1.0, responseDuration: 2);
         var sourceScope = ResolutionScope.Create();
-        var source = sourceScope.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator);
+        var source = sourceScope.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator, problem);
         var random = new CountingZeroRandomNumberGenerator();
 
-        source.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([1]);
+        source.Mutate([1], random).ShouldBe([1]);
         problem.UpdateOnce();
-        source.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([11]);
+        source.Mutate([1], random).ShouldBe([11]);
 
         var fork = sourceScope.CreateForkedScope();
-        var forked = fork.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator);
+        var forked = fork.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator, problem);
 
         forked.ShouldNotBeSameAs(source);
-        forked.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([11]);
-        source.Mutate([1], random, problem.SearchSpace, problem).ShouldBe([11]);
+        forked.Mutate([1], random).ShouldBe([11]);
+        source.Mutate([1], random).ShouldBe([11]);
     }
 
     [Fact]
-    public void DynamicRateMutator_RejectsReuseWithDifferentProblemInstance()
+    public void DynamicRateMutator_DifferentProblemsHaveIndependentResponseState()
     {
-        var problem = new IntegerDynamicProblem(epochLength: 10_000);
-        var otherProblem = new IntegerDynamicProblem(epochLength: 10_000);
+        using var problem = new IntegerDynamicProblem(epochLength: 10_000);
+        using var otherProblem = new IntegerDynamicProblem(epochLength: 10_000);
         var mutator = new OffsetMutator(10).WithDynamicRate(problem, baseRate: 0.0, responseRate: 1.0, responseDuration: 1);
-        var instance = ResolutionScope.Create().Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator);
+        var scope = ResolutionScope.Create();
+        var first = scope.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator, problem);
+        var second = scope.Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(mutator, otherProblem);
         var random = new CountingZeroRandomNumberGenerator();
-
-        _ = instance.Mutate([1], random, problem.SearchSpace, problem);
-
-        Should.Throw<InvalidOperationException>(() =>
-            instance.Mutate([1], random, otherProblem.SearchSpace, otherProblem));
+        first.Mutate([1], random).ShouldBe([1]);
+        second.Mutate([1], random).ShouldBe([1]);
+        problem.UpdateOnce();
+        first.Mutate([1], random).ShouldBe([11]);
+        second.Mutate([1], random).ShouldBe([1]);
     }
 
     [Fact]
@@ -409,21 +411,14 @@ public class DynamicGeneticAlgorithmTests
         { }
     }
 
-    private sealed record InitialThenImmigrantCreator
-        : StatefulCreator<int, IntegerSearchSpace, IntegerDynamicProblem, InitialThenImmigrantCreator.State>
+    private sealed record InitialThenImmigrantCreator : Creator<int, IntegerSearchSpace, IntegerDynamicProblem>
     {
-        protected override State CreateInitialState() => new();
-
-        protected override IReadOnlyList<int> Create(int count, State state, IRandomNumberGenerator random,
-                                                     IntegerSearchSpace searchSpace, IntegerDynamicProblem problem)
+        protected override ICreationExecutor<int> CreateExecutor<TSearchState>(ResolutionScope<int, IntegerSearchSpace, IntegerDynamicProblem, TSearchState> scope) => new Executor();
+        private sealed class Executor : CreationExecutor<int>
         {
-            var start = state.CallCount++ == 0 ? 100 : 0;
-            return Enumerable.Range(start, count).ToArray();
-        }
-
-        public sealed class State
-        {
-            public int CallCount { get; set; }
+            private int callCount;
+            public override IReadOnlyList<int> Create(int count, IRandomNumberGenerator random) =>
+                Enumerable.Range(callCount++ == 0 ? 100 : 0, count).ToArray();
         }
     }
 
@@ -468,6 +463,7 @@ public class DynamicGeneticAlgorithmTests
 
     private sealed class CountingZeroRandomNumberGenerator : IRandomNumberGenerator
     {
+        public ulong NextUInt64() => 0;
         public int NextDoubleCalls { get; private set; }
         public int NextIntCalls { get; private set; }
 

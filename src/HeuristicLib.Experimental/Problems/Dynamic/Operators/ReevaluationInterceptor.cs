@@ -14,57 +14,48 @@ public sealed record ReevaluationInterceptor<TCandidate, TSearchSpace, TProblem,
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : DynamicProblem<TProblem, TCandidate, TSearchSpace>
 {
-    public IEvaluator<TCandidate> Evaluator { get; init; }
-    public TProblem SourceProblem { get; init; }
+    public IOperator<Evaluation, TCandidate> Evaluator { get; init; }
 
-    /// <summary>Optionally refines survivors against the new environment before reevaluating and retaining them.</summary>
-    public IRefiner<TCandidate>? Refiner { get; init; }
+    public IOperator<Refinement, TCandidate>? Refiner { get; init; }
+    public static Parameter<ReevaluationInterceptor<TCandidate, TSearchSpace, TProblem, TSearchState>, IOperator<Refinement, TCandidate>?> RefinerParameter { get; } =
+        new(nameof(Refiner), static interceptor => interceptor.Refiner, static (interceptor, value) => interceptor with { Refiner = value });
 
-    public ReevaluationInterceptor(IEvaluator<TCandidate> evaluator, TProblem sourceProblem)
+    public static Parameter<ReevaluationInterceptor<TCandidate, TSearchSpace, TProblem, TSearchState>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
+        new(nameof(Evaluator), static interceptor => interceptor.Evaluator, static (interceptor, value) => interceptor with { Evaluator = value });
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [EvaluatorParameter, RefinerParameter];
+
+    public ReevaluationInterceptor(IOperator<Evaluation, TCandidate> evaluator)
     {
         Evaluator = evaluator;
-        SourceProblem = sourceProblem;
     }
 
-    public override ExecutionFactory<InterceptorExecution<TCandidate, TSearchSpace, TProblem, TSearchState>> CreateExecutionFactory()
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override IInterceptionExecutor<TSearchState> CreateExecutor(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {
-        var state = new ExecutionState(SourceProblem.CurrentEpoch);
-        return scope => new Execution(scope.Resolve<TCandidate, TSearchSpace, TProblem>(Evaluator),
-            scope.ResolveOptional<TCandidate, TSearchSpace, TProblem>(Refiner), SourceProblem, state);
+        var evaluator = scope.Resolve(Evaluator);
+        return new Executor(evaluator, scope.ResolveOptional(Refiner), scope.Problem);
     }
 
-    private sealed class ExecutionState(int initialEpoch)
+    private sealed class Executor(IEvaluationExecutor<TCandidate> evaluator, IRefinementExecutor<TCandidate>? refiner, IDynamicProblem<TCandidate, TSearchSpace> problem)
+        : InterceptionExecutor<TSearchState>
     {
-        private int consumedEpoch = initialEpoch;
+        private int consumedEpoch = problem.CurrentEpoch;
 
-        public bool ConsumeReevaluationRequest(int epoch) => Interlocked.Exchange(ref consumedEpoch, epoch) != epoch;
-    }
-
-    private sealed class Execution(IEvaluatorExecution<TCandidate, TSearchSpace, TProblem> evaluator,
-        IRefinerExecution<TCandidate, TSearchSpace, TProblem>? refiner, TProblem sourceProblem, ExecutionState state)
-        : InterceptorExecution<TCandidate, TSearchSpace, TProblem, TSearchState>
-    {
-        public override TSearchState Transform(TSearchState currentState, TSearchState? previousState, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem)
+        public override TSearchState Transform(TSearchState currentState, TSearchState? previousState, IRandomNumberGenerator random)
         {
-            if (!state.ConsumeReevaluationRequest(sourceProblem.CurrentEpoch))
+            var epoch = problem.CurrentEpoch;
+            if (Interlocked.Exchange(ref consumedEpoch, epoch) == epoch)
             {
                 return currentState;
             }
 
             IReadOnlyList<TCandidate> candidates = currentState.Population.Candidates.ToArray();
             if (refiner is not null)
-                candidates = refiner.Refine(candidates, random, searchSpace, problem);
-            var objectiveVectors = evaluator.Evaluate(candidates, random, searchSpace, problem);
+                candidates = refiner.Refine(candidates, random.Fork(nameof(Refiner)));
+            var objectiveVectors = evaluator.Evaluate(candidates, random);
             return currentState with { Population = Population.From(candidates.ToEvaluated(objectiveVectors)) };
         }
     }
-}
-
-public static class ReevaluationInterceptor
-{
-    public static ReevaluationInterceptor<TCandidate, TSearchSpace, TProblem, TSearchState> Create<TCandidate, TSearchSpace, TProblem, TSearchState>(IEvaluator<TCandidate> evaluator, TProblem sourceProblem)
-        where TSearchState : PopulationState<TCandidate>
-        where TSearchSpace : class, ISearchSpace<TCandidate>
-        where TProblem : DynamicProblem<TProblem, TCandidate, TSearchSpace> =>
-        new(evaluator, sourceProblem);
 }

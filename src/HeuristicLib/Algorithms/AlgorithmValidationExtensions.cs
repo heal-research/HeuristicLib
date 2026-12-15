@@ -14,22 +14,24 @@ public static class AlgorithmValidationExtensions
         where TSearchState : class, ISearchState
     {
         /// <remarks>
-        /// Reports two kinds of problem, and every occurrence of both, so one pass names every operator to change.
-        /// An operator may declare an invariant the search space contradicts, or may not have been written for this
-        /// run's search space, problem and search state at all.
+        /// Reports three kinds of failure, and every occurrence of each, so one pass names everything to change. A
+        /// configuration may have settings it cannot run with, may declare an invariant the search space contradicts, or
+        /// may not have been written for this run's search space, problem and search state at all.
         /// <para>
-        /// Both are decided from what the configuration graph declares. Nothing is constructed and no scope is
+        /// All are decided from what the configuration graph declares. Nothing is constructed and no scope is
         /// touched, so validating costs nothing that the run then repeats, and the answer covers children a run would
         /// only resolve once it is under way.
         /// </para>
         /// </remarks>
         public ValidationReport Validate<TProblem, TSearchSpace>(Problem<TProblem, TCandidate, TSearchSpace> problem)
             where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
-            where TSearchSpace : class, ISearchSpace<TCandidate> =>
-            SearchConfigurationValidation.Validate(
+            where TSearchSpace : class, ISearchSpace<TCandidate>
+        {
+            return SearchConfigurationValidation.Validate(
                 algorithm,
-                problem.SearchSpace,
+                problem,
                 ExecutionSignature.For<TSearchSpace, TProblem, TSearchState>());
+        }
 
         /// <summary>
         /// Throws when this algorithm cannot be used over the problem, listing every reason the walk found rather

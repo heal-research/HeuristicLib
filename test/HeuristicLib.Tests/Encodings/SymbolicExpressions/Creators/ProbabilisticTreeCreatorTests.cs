@@ -1,9 +1,51 @@
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Creators.SymbolicExpressionCreators;
 
 public sealed class ProbabilisticTreeCreatorTests
 {
+    // A unary grammar makes every requested length feasible. The default sampler includes both ends.
+    [Theory]
+    [InlineData(null, 0.0, 1)]
+    [InlineData(null, 0.5, 4)]
+    [InlineData(null, Boundaries.JustBelowOne, 7)]
+    [InlineData(1, Boundaries.JustBelowOne, 1)]
+    [InlineData(4, Boundaries.JustBelowOne, 4)]
+    [InlineData(7, 0.0, 7)]
+    public void CreateCandidate_UsesTheConfiguredLengthOrSamplesTheInclusiveRange(
+        int? requestedLength, double firstDraw, int expectedLength)
+    {
+        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation], ["x0"], constants: []);
+        var creator = new ProbabilisticTreeCreator
+        {
+            RequestedLengthDistribution = requestedLength is int length ? new FixedDistribution<int>(length) : null
+        };
+        var random = new SequenceRandomNumberGenerator([firstDraw, .. new double[7]]);
+
+        var expression = creator.CreateCandidate(random, space);
+
+        expression.Length.ShouldBe(expectedLength);
+        expression.Depth.ShouldBe(expectedLength);
+        space.Contains(expression).ShouldBeTrue();
+    }
+
+    // Invalid sampled lengths: negative, zero and one above the maximum length of 7.
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(8)]
+    public void CreateCandidate_RejectsAnInvalidSampleBeforeCreatingNodes(int requestedLength)
+    {
+        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation], ["x0"], constants: []);
+        var creator = new ProbabilisticTreeCreator { RequestedLengthDistribution = new FixedDistribution<int>(requestedLength) };
+
+        var error = Should.Throw<ArgumentOutOfRangeException>(() =>
+            creator.CreateCandidate(new SequenceRandomNumberGenerator(), space));
+
+        error.ParamName.ShouldBe("requestedLength");
+    }
+
     [Fact]
     public void Create_ExpandsRandomFrontierPositionsUntilTheRequestedLengthIsReached()
     {
@@ -66,12 +108,14 @@ public sealed class ProbabilisticTreeCreatorTests
         searchSpace.Contains(expression).ShouldBeTrue();
     }
 
-    [Fact]
-    public void Create_StopsExpandingAtTheMaximumDepth()
+    [Theory]
+    [InlineData(2, 3)]
+    [InlineData(3, 7)]
+    public void Create_StopsExpandingAtTheMaximumDepth(int maximumDepth, int expectedLength)
     {
         var searchSpace = new ExpressionTreeSearchSpace(
             maximumLength: 15,
-            maximumDepth: 2,
+            maximumDepth: maximumDepth,
             operations: [Symbols.Addition],
             variables: ["x0"],
             constants: []);
@@ -81,89 +125,36 @@ public sealed class ProbabilisticTreeCreatorTests
             searchSpace,
             requestedLength: 15);
 
-        expression.Length.ShouldBe(3);
-        expression.Depth.ShouldBe(2);
+        expression.Length.ShouldBe(expectedLength);
+        expression.Depth.ShouldBe(maximumDepth);
         searchSpace.Contains(expression).ShouldBeTrue();
     }
 
-    [Fact]
-    public void Create_ReturnsATerminalForRequestedLengthOne()
-    {
-        var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 15,
-            maximumDepth: 4,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
-
-        var expression = ProbabilisticTreeCreation.Create(
-            RandomNumberGenerator.Create(123),
-            searchSpace,
-            requestedLength: 1);
-
-        expression.Root.ShouldBeOfType<VariableExpressionNode>();
-        expression.Length.ShouldBe(1);
-    }
-
-    [Fact]
-    public void CreatorExecution_UsesTheConfiguredRequestedLengthDistribution()
-    {
-        var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 7,
-            maximumDepth: 3,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
-        var creator = new ProbabilisticTreeCreator { RequestedLengthDistribution = new FixedDistribution<int>(7) };
-
-        var expression = creator.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace);
-
-        expression.Length.ShouldBe(7);
-        searchSpace.Contains(expression).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void CreatorExecution_UsesUniformRequestedLengthsByDefault()
-    {
-        var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 7,
-            maximumDepth: 3,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
-        var random = new SequenceRandomNumberGenerator(
-            0.0, // Uniformly request length one.
-            0.0, // Select the variable symbol.
-            0.0); // Select x0.
-
-        var expression = new ProbabilisticTreeCreator().CreateCandidate(random, searchSpace);
-
-        expression.Length.ShouldBe(1);
-    }
-
     [Theory]
-    [InlineData(0)]
-    [InlineData(8)]
-    public void Create_RejectsRequestedLengthsOutsideTheAvailableBudget(int requestedLength)
+    [InlineData(false, 0, 1)]
+    [InlineData(true, 1, 2)]
+    public void Create_UsesOnlyRootSymbolsThatFitTheAvailableNodes(bool allowUnary, int expectedArity, int expectedLength)
     {
-        var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 7,
-            maximumDepth: 3,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
+        OperationSymbol[] operations = allowUnary ? [Symbols.Addition, Symbols.Negation] : [Symbols.Addition];
+        var space = new ExpressionTreeSearchSpace(2, 3, operations, ["x0"], constants: []);
+        var random = new SequenceRandomNumberGenerator(0.0, 0.0, 0.0);
 
-        Should.Throw<ArgumentOutOfRangeException>(() =>
-            ProbabilisticTreeCreation.Create(
-                RandomNumberGenerator.Create(123),
-                searchSpace,
-                requestedLength));
+        var expression = ProbabilisticTreeCreation.Create(random, space, requestedLength: 2);
+
+        expression.Root.Arity.ShouldBe(expectedArity);
+        expression.Length.ShouldBe(expectedLength);
+        space.Contains(expression).ShouldBeTrue();
     }
 
+    // Each budget is invalid below one and above the search space limit: -1, 0 and one past the limit.
     [Theory]
-    [InlineData(8, 3)]
-    [InlineData(7, 4)]
-    public void CreateSubtree_RejectsBudgetsBeyondTheSearchSpace(int maximumLength, int maximumDepth)
+    [InlineData(-1, 3, "maximumLength")]
+    [InlineData(0, 3, "maximumLength")]
+    [InlineData(8, 3, "maximumLength")]
+    [InlineData(7, -1, "maximumDepth")]
+    [InlineData(7, 0, "maximumDepth")]
+    [InlineData(7, 4, "maximumDepth")]
+    public void CreateSubtree_IdentifiesTheInvalidBudget(int maximumLength, int maximumDepth, string expectedParameter)
     {
         var searchSpace = new ExpressionTreeSearchSpace(
             maximumLength: 7,
@@ -172,12 +163,26 @@ public sealed class ProbabilisticTreeCreatorTests
             variables: ["x0"],
             constants: []);
 
-        Should.Throw<ArgumentOutOfRangeException>(() =>
+        var error = Should.Throw<ArgumentOutOfRangeException>(() =>
             ProbabilisticTreeCreation.CreateSubtree(
-                RandomNumberGenerator.Create(123),
+                new SequenceRandomNumberGenerator(),
                 searchSpace,
                 maximumLength,
                 maximumDepth));
+
+        error.ParamName.ShouldBe(expectedParameter);
+    }
+
+    [Fact]
+    public void CreateSubtree_RejectsARequestThatFitsTheSearchSpaceButExceedsTheSubtreeBudget()
+    {
+        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation], ["x0"], constants: []);
+
+        var error = Should.Throw<ArgumentOutOfRangeException>(() =>
+            ProbabilisticTreeCreation.CreateSubtree(new SequenceRandomNumberGenerator(), space, maximumLength: 3,
+                maximumDepth: 3, requestedLength: 4));
+
+        error.ParamName.ShouldBe("requestedLength");
     }
 
     private sealed record FixedDistribution<T>(T Value) : IDistribution<T>

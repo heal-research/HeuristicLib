@@ -8,8 +8,5 @@ namespace HEAL.HeuristicLib.Random;
 /// </remarks>
 public sealed record UniformDoubleDistribution(double Minimum, double Maximum) : IDistribution<double>
 {
-    public double Sample(IRandomNumberGenerator random) => Sample(random, Minimum, Maximum);
-
-    public static double Sample(IRandomNumberGenerator random, double minimum, double maximum) =>
-        random.NextDouble(minimum, maximum);
+    public double Sample(IRandomNumberGenerator random) => random.NextDouble(Minimum, Maximum);
 }

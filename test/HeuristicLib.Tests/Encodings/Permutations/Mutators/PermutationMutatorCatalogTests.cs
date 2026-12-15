@@ -48,8 +48,11 @@ public class PermutationMutatorCatalogTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
-    public void Swap3_RejectsShortParentsBeforeDrawingRandomness(int length) =>
-        Should.Throw<ArgumentException>(() => Swap3Mutator.Mutate(Permutation.Range(length), new SequenceRandomNumberGenerator()));
+    public void Swap3_ReturnsShortParentsBeforeDrawingRandomness(int length)
+    {
+        var parent = Permutation.Range(length);
+        Swap3Mutator.Mutate(parent, new SequenceRandomNumberGenerator()).ShouldBeSameAs(parent);
+    }
 
     [Fact]
     public void Swap3_RotatesThreeDistinctPositionsWithoutRejectionSampling() =>
@@ -67,26 +70,26 @@ public class PermutationMutatorCatalogTests
 
     [Fact]
     public void Scramble_ChangesOnlyTheSelectedSegment() =>
-        ScrambleMutator.Mutate(Permutation.Range(6), new SequenceRandomNumberGenerator(0.2, 0.5, 0, 0, 0))
+        ScrambleMutator.Mutate(Permutation.Range(6), new SequenceRandomNumberGenerator(0.2, 0.6, 0, 0, 0))
             .ShouldBe(Permutation.Create(0, 2, 3, 4, 1, 5));
 
     [Fact]
     public void Translocation_MovesASegmentInRemainingPermutationCoordinates()
     {
         var parent = Permutation.Range(7);
-        TranslocationMutator.Mutate(parent, 1, 3, 4).ShouldBe(Permutation.Create(0, 4, 5, 6, 1, 2, 3));
-        TranslocationMutator.Mutate(parent, 3, 5, 0).ShouldBe(Permutation.Create(3, 4, 5, 0, 1, 2, 6));
-        TranslocationInversionMutator.Mutate(parent, 1, 3, 4).ShouldBe(Permutation.Create(0, 4, 5, 6, 3, 2, 1));
-        TranslocationInversionMutator.Mutate(parent, 0, 6, 0).ShouldBe(Permutation.Create(6, 5, 4, 3, 2, 1, 0));
+        parent.Translocate(1, 3, 4).ShouldBe(Permutation.Create(0, 4, 5, 6, 1, 2, 3));
+        parent.Translocate(3, 5, 0).ShouldBe(Permutation.Create(3, 4, 5, 0, 1, 2, 6));
+        parent.Translocate(1, 3, 4).Reverse(4, 6).ShouldBe(Permutation.Create(0, 4, 5, 6, 3, 2, 1));
+        parent.Translocate(0, 6, 0).Reverse(0, 6).ShouldBe(Permutation.Create(6, 5, 4, 3, 2, 1, 0));
     }
 
     [Fact]
     public void Translocation_CanSampleTheFinalInsertionPoint()
     {
         var parent = Permutation.Range(7);
-        TranslocationMutator.Mutate(parent, new SequenceRandomNumberGenerator(0.2, 0.2, 0.99))
+        TranslocationMutator.Mutate(parent, new SequenceRandomNumberGenerator(0.2, 0.4, 0.99))
             .ShouldBe(Permutation.Create(0, 4, 5, 6, 1, 2, 3));
-        TranslocationInversionMutator.Mutate(parent, new SequenceRandomNumberGenerator(0.2, 0.2, 0.99))
+        TranslocationInversionMutator.Mutate(parent, new SequenceRandomNumberGenerator(0.2, 0.4, 0.99))
             .ShouldBe(Permutation.Create(0, 4, 5, 6, 3, 2, 1));
     }
 
@@ -98,7 +101,6 @@ public class PermutationMutatorCatalogTests
     [InlineData(1, 3, 5)]
     public void Translocation_RejectsInvalidSegmentOrInsertionPoint(int start, int end, int insertPoint)
     {
-        Should.Throw<ArgumentOutOfRangeException>(() => TranslocationMutator.Mutate(Permutation.Range(7), start, end, insertPoint));
-        Should.Throw<ArgumentOutOfRangeException>(() => TranslocationInversionMutator.Mutate(Permutation.Range(7), start, end, insertPoint));
+        Should.Throw<ArgumentOutOfRangeException>(() => Permutation.Range(7).Translocate(start, end, insertPoint));
     }
 }

@@ -24,15 +24,26 @@ public static class DynamicRegressionInstanceJson
     // These identifiers belong to schema version 1; they must not follow CLR type or display-name changes.
     private static readonly IReadOnlyDictionary<string, OperationSymbol> Operations = new Dictionary<string, OperationSymbol>
     {
-        ["add"] = Symbols.Addition, ["subtract"] = Symbols.Subtraction,
-        ["multiply"] = Symbols.Multiplication, ["divide"] = Symbols.Division,
-        ["negate"] = Symbols.Negation, ["sin"] = Symbols.Sine, ["cos"] = Symbols.Cosine,
-        ["tan"] = Symbols.Tangent, ["tanh"] = Symbols.HyperbolicTangent,
-        ["exp"] = Symbols.Exponential, ["log"] = Symbols.Logarithm,
-        ["sqrt"] = Symbols.SquareRoot, ["abs"] = Symbols.Absolute,
-        ["square"] = Symbols.Square, ["cube"] = Symbols.Cube, ["cbrt"] = Symbols.CubeRoot,
-        ["power"] = Symbols.Power, ["root"] = Symbols.Root,
-        ["analyticQuotient"] = Symbols.AnalyticQuotient, ["sigmoid"] = Symbols.Sigmoid
+        ["add"] = Symbols.Addition,
+        ["subtract"] = Symbols.Subtraction,
+        ["multiply"] = Symbols.Multiplication,
+        ["divide"] = Symbols.Division,
+        ["negate"] = Symbols.Negation,
+        ["sin"] = Symbols.Sine,
+        ["cos"] = Symbols.Cosine,
+        ["tan"] = Symbols.Tangent,
+        ["tanh"] = Symbols.HyperbolicTangent,
+        ["exp"] = Symbols.Exponential,
+        ["log"] = Symbols.Logarithm,
+        ["sqrt"] = Symbols.SquareRoot,
+        ["abs"] = Symbols.Absolute,
+        ["square"] = Symbols.Square,
+        ["cube"] = Symbols.Cube,
+        ["cbrt"] = Symbols.CubeRoot,
+        ["power"] = Symbols.Power,
+        ["root"] = Symbols.Root,
+        ["analyticQuotient"] = Symbols.AnalyticQuotient,
+        ["sigmoid"] = Symbols.Sigmoid
     };
 
     public static string Serialize(DynamicRegressionInstance instance)

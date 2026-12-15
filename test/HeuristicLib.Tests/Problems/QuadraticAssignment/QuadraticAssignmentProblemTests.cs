@@ -40,7 +40,7 @@ public class QuadraticAssignmentProblemTests
         Permutation solution = [0, 1];
         var rng = RandomNumberGenerator.Create(0);
 
-        var result = problem.Evaluate(solution, rng);
+        var result = problem.Evaluate(solution, rng, TestContext.Current.CancellationToken);
 
         // cost =
         // flow(0,0)*dist(0,0) + flow(0,1)*dist(0,1)
@@ -66,7 +66,7 @@ public class QuadraticAssignmentProblemTests
         Permutation solution = [1, 0];
         var rng = RandomNumberGenerator.Create(0);
 
-        var result = problem.Evaluate(solution, rng);
+        var result = problem.Evaluate(solution, rng, TestContext.Current.CancellationToken);
 
         // facility 0 -> location 1
         // facility 1 -> location 0

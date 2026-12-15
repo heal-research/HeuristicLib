@@ -95,7 +95,7 @@ public class TravelingSalesmanProblemTests
         var solution = solver.Solve(data, [0, 1, 2, 3], TestContext.Current.CancellationToken);
 
         solution.Quality.ShouldBe(4.0, 1e-10);
-        solution.Tour.Length.ShouldBe(4);
+        solution.Tour.Count.ShouldBe(4);
         CanonicalizeCycle(solution.Tour).ShouldBe(CanonicalizeCycle([0, 1, 2, 3]));
     }
 
@@ -133,13 +133,13 @@ public class TravelingSalesmanProblemTests
         var data = new TravelingSalesmanDistanceMatrixProblemData(distances);
         var env = RandomNumberGenerator.Create(0);
         var problem = new ActivatedTravelingSalesmanProblem(data, env, [true, true, true, false], 1.0);
-        var evaluator = new ProblemEvaluator<Permutation>().ScaledToDynamicBestKnown(problem,
+        var evaluator = new ProblemEvaluator<Permutation>().ScaledToDynamicBestKnown(
             new ActivatedTravelingSalesmanExactBestKnownProvider(new HeldKarpTravelingSalesmanExactSolver()));
-        var execution = ResolutionScope.Create().Resolve<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(evaluator);
+        var executor = ResolutionScope.Create().Resolve<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(evaluator, problem);
 
-        var before = execution.Evaluate([[0, 1, 2, 3]], TestRandoms.NoRandom, problem.SearchSpace, problem)[0];
+        var before = executor.Evaluate([[0, 1, 2, 3]], TestRandoms.NoRandom)[0];
         problem.UpdateOnce();
-        var after = execution.Evaluate([[0, 1, 2, 3]], TestRandoms.NoRandom, problem.SearchSpace, problem)[0];
+        var after = executor.Evaluate([[0, 1, 2, 3]], TestRandoms.NoRandom)[0];
 
         before.ShouldBe(new ObjectiveVector(0.0));
         after.ShouldBe(new ObjectiveVector(0.0));
@@ -151,11 +151,13 @@ public class TravelingSalesmanProblemTests
         var data = new TravelingSalesmanDistanceMatrixProblemData(D);
         var problem = new ActivatedTravelingSalesmanProblem(data, RandomNumberGenerator.Create(0), [true, true, true, true], 0.0);
         var otherProblem = new ActivatedTravelingSalesmanProblem(data, RandomNumberGenerator.Create(0), [true, true, true, true], 0.0);
-        var evaluator = new TypedTspDirectEvaluator().ScaledToDynamicBestKnown(problem, new CountingBestKnownProvider<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(_ => new ObjectiveVector(1.0)));
-        var instance = ResolutionScope.Create().Resolve<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(evaluator);
+        var evaluator = new TypedTspDirectEvaluator().ScaledToDynamicBestKnown(new CountingBestKnownProvider<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(_ => new ObjectiveVector(1.0)));
+        var instance = ResolutionScope.Create().For<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(problem).Resolve(evaluator);
 
-        Should.Throw<InvalidOperationException>(() =>
-            instance.Evaluate([[0, 1, 2, 3]], TestRandoms.NoRandom, otherProblem.SearchSpace, otherProblem));
+        var otherInstance = ResolutionScope.Create().For<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(otherProblem).Resolve(evaluator);
+        otherInstance.ShouldNotBeSameAs(instance);
+        otherInstance.Evaluate([[0, 1, 2, 3]], TestRandoms.NoRandom)
+            .ShouldBe(instance.Evaluate([[0, 1, 2, 3]], TestRandoms.NoRandom));
     }
 
     [Fact]
@@ -165,15 +167,15 @@ public class TravelingSalesmanProblemTests
         var problem = new ActivatedTravelingSalesmanProblem(data, RandomNumberGenerator.Create(0), [true, true, true, true], 0.0);
         var provider = new CountingBestKnownProvider<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(
             _ => new ObjectiveVector(1.0));
-        var evaluator = new TypedTspDirectEvaluator().ScaledToDynamicBestKnown(problem, provider);
-        var instance = ResolutionScope.Create().Resolve<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(evaluator);
+        var evaluator = new TypedTspDirectEvaluator().ScaledToDynamicBestKnown(provider);
+        var instance = ResolutionScope.Create().For<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(problem).Resolve(evaluator);
 
         provider.CallCount.ShouldBe(0);
-        _ = instance.Evaluate([[0, 1, 2, 3]], TestRandoms.NoRandom, problem.SearchSpace, problem);
+        _ = instance.Evaluate([[0, 1, 2, 3]], TestRandoms.NoRandom);
         provider.CallCount.ShouldBe(1);
         problem.UpdateOnce();
         provider.CallCount.ShouldBe(1);
-        _ = instance.Evaluate([[0, 1, 2, 3]], TestRandoms.NoRandom, problem.SearchSpace, problem);
+        _ = instance.Evaluate([[0, 1, 2, 3]], TestRandoms.NoRandom);
         provider.CallCount.ShouldBe(2);
     }
 
@@ -233,25 +235,33 @@ public class TravelingSalesmanProblemTests
     }
 
     [Fact]
-    public void MyCachedTestCase()
+    public void CachedPerEpoch_ReevaluatesAfterTheEpochChanges()
     {
         var data = new TravelingSalesmanDistanceMatrixProblemData(D);
         var env = RandomNumberGenerator.Create(0);
-        var p = new ActivatedTravelingSalesmanProblem(data, env, [true, false, false, true], 1.0, epochSchedule: new EvaluationCountSchedule(200));
+        var schedule = new EvaluationCountSchedule(200);
+        var p = new ActivatedTravelingSalesmanProblem(data, env, [true, false, false, true], 1.0, epochSchedule: schedule);
         Permutation tour = [0, 1, 2, 3];
-        var cachedEval = ResolutionScope.Create().Resolve<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(new ProblemEvaluator<Permutation>().Cached(p));
+        var cachedEval = ResolutionScope.Create().Resolve<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(new ProblemEvaluator<Permutation>().CachedPerEpoch(), p);
         p.CurrentEpoch.ShouldBe(0);
 
-        var r1 = cachedEval.Evaluate([tour], TestRandoms.NoRandom, p.SearchSpace, p)[0];
-        var r2 = cachedEval.Evaluate([tour], TestRandoms.NoRandom, p.SearchSpace, p)[0];
+        // active [0,3] => 0->3 (3) + 3->0 (3) = 6
+        var r1 = cachedEval.Evaluate([tour], TestRandoms.NoRandom)[0];
+        var r2 = cachedEval.Evaluate([tour], TestRandoms.NoRandom)[0];
+        r1[0].ShouldBe(6.0, 1e-10);
         r2.ToArray().ShouldBe(r1.ToArray());
+        // The second call is a cache hit, so the problem counted only one evaluation.
+        schedule.EvaluationsInEpoch.ShouldBe(1);
 
+        // A switch probability of 1 swaps every active city with an inactive one.
         p.UpdateOnce();
         p.CurrentEpoch.ShouldBe(1);
+        p.CurrentState.ShouldBe([false, true, true, false]);
 
-        var r3 = cachedEval.Evaluate([tour], TestRandoms.NoRandom, p.SearchSpace, p)[0];
+        // active [1,2] => 1->2 (4) + 2->1 (4) = 8, not the cached 6 of epoch 0
+        var r3 = cachedEval.Evaluate([tour], TestRandoms.NoRandom)[0];
 
-        r3.ShouldNotBeNull();
+        r3[0].ShouldBe(8.0, 1e-10);
     }
 
     private static int[] CanonicalizeCycle(IReadOnlyList<int> tour)

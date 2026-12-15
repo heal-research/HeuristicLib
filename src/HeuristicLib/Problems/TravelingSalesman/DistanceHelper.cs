@@ -37,7 +37,7 @@ public static class DistanceHelper
             DistanceMeasure.Geo => GeoDistance(x1, y1, x2, y2),
             DistanceMeasure.Manhattan => ManhattanDistance(x1, y1, x2, y2),
             DistanceMeasure.Maximum => MaximumDistance(x1, y1, x2, y2),
-            DistanceMeasure.RoundedEuclidean => Math.Round(EuclideanDistance(x1, y1, x2, y2)),
+            DistanceMeasure.RoundedEuclidean => Math.Round(EuclideanDistance(x1, y1, x2, y2), MidpointRounding.AwayFromZero),
             DistanceMeasure.UpperEuclidean => Math.Ceiling(EuclideanDistance(x1, y1, x2, y2)),
             DistanceMeasure.Chebyshev => ChebyshevDistance(x1, y1, x2, y2),
             _ => throw new InvalidOperationException("Distance measure is not known.")
@@ -57,7 +57,7 @@ public static class DistanceHelper
             DistanceMeasure.Geo => GeoDistance(coordinates![i, 0], coordinates[i, 1], coordinates[j, 0], coordinates[j, 1]),
             DistanceMeasure.Manhattan => ManhattanDistance(coordinates![i, 0], coordinates[i, 1], coordinates[j, 0], coordinates[j, 1]),
             DistanceMeasure.Maximum => MaximumDistance(coordinates![i, 0], coordinates[i, 1], coordinates[j, 0], coordinates[j, 1]),
-            DistanceMeasure.RoundedEuclidean => Math.Round(EuclideanDistance(coordinates![i, 0], coordinates[i, 1], coordinates[j, 0], coordinates[j, 1])),
+            DistanceMeasure.RoundedEuclidean => Math.Round(EuclideanDistance(coordinates![i, 0], coordinates[i, 1], coordinates[j, 0], coordinates[j, 1]), MidpointRounding.AwayFromZero),
             DistanceMeasure.UpperEuclidean => Math.Ceiling(EuclideanDistance(coordinates![i, 0], coordinates[i, 1], coordinates[j, 0], coordinates[j, 1])),
             DistanceMeasure.Chebyshev => ChebyshevDistance(coordinates![i, 0], coordinates[i, 1], coordinates[j, 0], coordinates[j, 1]),
             _ => throw new InvalidOperationException("Distance measure is not known.")

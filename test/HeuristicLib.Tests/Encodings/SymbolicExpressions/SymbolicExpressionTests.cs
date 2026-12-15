@@ -1,31 +1,62 @@
-using System.Reflection;
+using HEAL.HeuristicLib.Tests.Architecture;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
+using Microsoft.CodeAnalysis;
 using static HEAL.HeuristicLib.Encodings.SymbolicExpressions.ExpressionDraft;
 
 namespace HEAL.HeuristicLib.Tests.Genotypes.SymbolicExpressions;
 
 public sealed class SymbolicExpressionTests
 {
-    [Fact]
-    public void NodeTypes_ExposeOnlyTheirNaturalChildShapes()
-    {
-        typeof(ExpressionNode).GetMethod(nameof(ExpressionNode.GetChild)).ShouldNotBeNull();
-        typeof(ExpressionNode).GetProperty(nameof(ExpressionNode.Symbol), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)!.PropertyType.ShouldBe(typeof(Symbol));
-        typeof(ExpressionNode).GetProperty("Children").ShouldBeNull();
-        typeof(TerminalExpressionNode).GetProperty("Children").ShouldBeNull();
-        typeof(TerminalExpressionNode).GetProperty(nameof(ExpressionNode.Symbol), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)!.PropertyType.ShouldBe(typeof(TerminalSymbol));
-        typeof(PayloadlessTerminalExpressionNode).GetProperty(nameof(ExpressionNode.Symbol), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)!.PropertyType.ShouldBe(typeof(PayloadlessTerminalSymbol));
-        typeof(OperationExpressionNode).GetProperty("Children").ShouldBeNull();
-        typeof(OperationExpressionNode).GetProperty(nameof(ExpressionNode.Symbol), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)!.PropertyType.ShouldBe(typeof(OperationSymbol));
-        typeof(VariableExpressionNode).GetProperty(nameof(ExpressionNode.Symbol), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)!.PropertyType.ShouldBe(typeof(VariableSymbol));
-        typeof(NumericConstantExpressionNode).GetProperty(nameof(ExpressionNode.Symbol), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)!.PropertyType.ShouldBe(typeof(ConstantSymbol));
+    private static readonly Lazy<IAssemblySymbol> Main =
+        new(() => SourceCompilation.CreateMainCompilation(SourceCompilation.FindRepositoryRoot()).Compilation.Assembly);
 
-        typeof(UnaryExpressionNode).GetProperty(nameof(UnaryExpressionNode.Operand)).ShouldNotBeNull();
-        typeof(UnaryExpressionNode).GetProperty("Children").ShouldBeNull();
-        typeof(BinaryExpressionNode).GetProperty(nameof(BinaryExpressionNode.Left)).ShouldNotBeNull();
-        typeof(BinaryExpressionNode).GetProperty(nameof(BinaryExpressionNode.Right)).ShouldNotBeNull();
-        typeof(BinaryExpressionNode).GetProperty("Children").ShouldBeNull();
-        typeof(NaryExpressionNode).GetProperty(nameof(NaryExpressionNode.Children)).ShouldNotBeNull();
+    [Theory]
+    [InlineData(typeof(ExpressionNode), typeof(Symbol))]
+    [InlineData(typeof(TerminalExpressionNode), typeof(TerminalSymbol))]
+    [InlineData(typeof(PayloadlessTerminalExpressionNode), typeof(PayloadlessTerminalSymbol))]
+    [InlineData(typeof(OperationExpressionNode), typeof(OperationSymbol))]
+    [InlineData(typeof(VariableExpressionNode), typeof(VariableSymbol))]
+    [InlineData(typeof(NumericConstantExpressionNode), typeof(ConstantSymbol))]
+    public void NodeTypes_DeclareTheExpectedSymbolType(Type nodeType, Type symbolType)
+    {
+        var node = Contract(nodeType);
+        var symbol = node.GetMembers(nameof(ExpressionNode.Symbol)).OfType<IPropertySymbol>()
+            .Where(member => member is { DeclaredAccessibility: Accessibility.Public, IsStatic: false })
+            .ShouldHaveSingleItem();
+
+        SymbolEqualityComparer.Default.Equals(symbol.Type, Contract(symbolType)).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(typeof(ExpressionNode), nameof(ExpressionNode.GetChild), SymbolKind.Method)]
+    [InlineData(typeof(UnaryExpressionNode), nameof(UnaryExpressionNode.Operand), SymbolKind.Property)]
+    [InlineData(typeof(BinaryExpressionNode), nameof(BinaryExpressionNode.Left), SymbolKind.Property)]
+    [InlineData(typeof(BinaryExpressionNode), nameof(BinaryExpressionNode.Right), SymbolKind.Property)]
+    [InlineData(typeof(NaryExpressionNode), nameof(NaryExpressionNode.Children), SymbolKind.Property)]
+    public void NodeTypes_DeclareTheirNaturalChildAccessors(Type nodeType, string memberName, SymbolKind kind)
+    {
+        Contract(nodeType).GetMembers(memberName).ShouldContain(member =>
+            member.Kind == kind && member.DeclaredAccessibility == Accessibility.Public && !member.IsStatic);
+    }
+
+    [Theory]
+    [InlineData(typeof(ExpressionNode))]
+    [InlineData(typeof(TerminalExpressionNode))]
+    [InlineData(typeof(OperationExpressionNode))]
+    [InlineData(typeof(UnaryExpressionNode))]
+    [InlineData(typeof(BinaryExpressionNode))]
+    public void NonNaryNodeTypes_HaveNoPublicChildrenProperty(Type nodeType)
+    {
+        for (INamedTypeSymbol? node = Contract(nodeType); node is not null; node = node.BaseType)
+        {
+            node.GetMembers(nameof(NaryExpressionNode.Children)).OfType<IPropertySymbol>().ShouldNotContain(property =>
+                property.DeclaredAccessibility == Accessibility.Public);
+        }
+    }
+
+    private static INamedTypeSymbol Contract(Type type)
+    {
+        return Main.Value.GetTypeByMetadataName(type.FullName!).ShouldNotBeNull();
     }
 
     [Fact]

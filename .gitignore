@@ -439,3 +439,6 @@ Desktop.ini
 *.DotSettings
 .codex-build/
 tmp/
+
+# Stryker.NET mutation testing reports
+StrykerOutput/

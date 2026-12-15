@@ -1,5 +1,0 @@
-numpy
-uvicorn[standard]
-fastapi
-pythonnet
-sympy

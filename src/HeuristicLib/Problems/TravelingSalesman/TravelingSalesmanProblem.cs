@@ -6,21 +6,31 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Problems.TravelingSalesman;
 
+/// <summary>
+/// Finds a shortest closed tour that visits every city exactly once. The permutation lists the cities in visiting order,
+/// and the tour returns from the last city to the first.
+/// </summary>
+/// <remarks>
+/// The symmetric and asymmetric problem as described by Lawler, Lenstra, Rinnooy Kan and Shmoys (1985), The Traveling
+/// Salesman Problem: A Guided Tour of Combinatorial Optimization, Wiley. The distances come from the problem data, which
+/// can follow the TSPLIB conventions of Reinelt (1991), TSPLIB: A Traveling Salesman Problem Library, ORSA Journal on
+/// Computing 3(4).
+/// </remarks>
 public class TravelingSalesmanProblem(ITravelingSalesmanProblemData problemData)
     : PermutationProblem<TravelingSalesmanProblem>(SingleObjective.Minimize, GetEncoding(problemData)),
-      IRecommends<ICrossover<Permutation>>
+      IRecommends<IOperator<Crossover, Permutation>>
 {
 
     public TravelingSalesmanProblem() : this(new TravelingSalesmanCoordinatesData(DefaultProblemCoordinates)) { }
     public ITravelingSalesmanProblemData ProblemData { get; } = problemData;
 
-    public bool TryCreateRecommendedOperator([NotNullWhen(true)] out ICrossover<Permutation>? recommendation)
+    public bool TryCreateRecommendedOperator([NotNullWhen(true)] out IOperator<Crossover, Permutation>? recommendation)
     {
         recommendation = new OrderCrossover();
         return true;
     }
 
-    public override ObjectiveVector Evaluate(Permutation solution, IRandomNumberGenerator random)
+    public override ObjectiveVector Evaluate(Permutation solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         var totalDistance = 0.0;
         for (var i = 0; i < solution.Count - 1; i++)

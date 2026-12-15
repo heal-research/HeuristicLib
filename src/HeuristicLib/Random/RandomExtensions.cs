@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Numerics;
+
 namespace HEAL.HeuristicLib.Random;
 
 public static class RandomExtensions
@@ -6,13 +8,46 @@ public static class RandomExtensions
     {
         public int NextInt(int high, bool inclusiveHigh = false) => random.NextInt(0, high, inclusiveHigh);
 
+        /// <summary>
+        /// Samples an integer uniformly from <c>[low, high)</c>, or from <c>[low, high]</c> when
+        /// <paramref name="inclusiveHigh"/> is set.
+        /// </summary>
+        /// <remarks>
+        /// When <paramref name="high"/> is at most <paramref name="low"/>, returns <paramref name="low"/> without a random
+        /// draw. Otherwise one <see cref="IRandomNumberGenerator.NextDouble"/> draw is scaled to the range. Its 2^53 equally
+        /// likely values divide evenly only for power-of-two ranges, and rounding the scaled draw can move each boundary
+        /// between two integers by less than one of those values. Each integer's probability therefore differs from uniform
+        /// by a relative error of less than twice the range size divided by 2^53.
+        /// </remarks>
         public int NextInt(int low, int high, bool inclusiveHigh = false)
         {
             if (high <= low)
                 return low;
 
             var range = (long)high - low + (inclusiveHigh ? 1L : 0L);
-            return low + (int)(random.NextDouble() * range);
+            return (int)(low + (long)(random.NextDouble() * range));
+        }
+
+        /// <summary>Draws two distinct positions in <c>[0, length)</c>, uniformly over all ordered pairs.</summary>
+        public (int First, int Second) NextDistinctPair(int length)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(length, 2);
+
+            var first = random.NextInt(length);
+            var second = random.NextInt(length - 1);
+            if (second >= first)
+                second++;
+
+            return (first, second);
+        }
+
+        /// <summary>
+        /// Draws an inclusive segment of at least two positions in <c>[0, length)</c>, uniformly over all such segments.
+        /// </summary>
+        public (int Start, int End) NextSegment(int length)
+        {
+            var (first, second) = random.NextDistinctPair(length);
+            return first < second ? (first, second) : (second, first);
         }
 
         public bool NextBool(double probability = 0.5) => random.NextDouble() < probability;
@@ -33,12 +68,84 @@ public static class RandomExtensions
             }
         }
 
+        /// <summary>Samples a byte uniformly from all byte values.</summary>
+        /// <remarks>Each byte takes one <see cref="IRandomNumberGenerator.NextDouble"/> draw, like a ranged integer.</remarks>
+        public byte NextByte() => (byte)random.NextInt(byte.MaxValue, inclusiveHigh: true);
+
+        /// <summary>Samples <paramref name="length"/> bytes, each as <see cref="NextByte"/> does.</summary>
+        public byte[] NextBytes(int length)
+        {
+            var values = new byte[length];
+            random.NextBytes(values);
+
+            return values;
+        }
+
+        /// <summary>Fills <paramref name="destination"/> with bytes, each sampled as <see cref="NextByte"/> does.</summary>
+        public void NextBytes(Span<byte> destination)
+        {
+            for (var i = 0; i < destination.Length; i++)
+            {
+                destination[i] = random.NextByte();
+            }
+        }
+
+        /// <summary>
+        /// Draws the positions of a vector of <paramref name="length"/> that a position-based operator changes, in
+        /// ascending order.
+        /// </summary>
+        /// <remarks>
+        /// A count <c>k</c> selects exactly <c>min(k, length)</c> distinct positions, uniformly among all subsets of that
+        /// size, so a negative count selects none. A fraction <c>p</c> selects each position independently with
+        /// probability <c>p</c>, following the threshold-rate semantics of the developer guidelines: <c>p</c> at least
+        /// one selects every position, and <c>p</c> at most zero or <c>NaN</c> none. Selecting every position or none
+        /// draws no randomness. The positions are drawn lazily, as they are enumerated.
+        /// </remarks>
+        internal IEnumerable<int> NextPositions(CountOrFraction positions, int length)
+        {
+            if (positions.Fraction is { } probability)
+            {
+                for (var index = 0; index < length && probability > 0; index++)
+                {
+                    if (probability >= 1 || random.NextBool(probability))
+                        yield return index;
+                }
+
+                yield break;
+            }
+
+            // Selection sampling: position i is taken with probability remaining / (length - i), which gives every
+            // subset of the requested size the same probability. The last remaining position is drawn directly.
+            var remaining = Math.Clamp(positions.Count.GetValueOrDefault(), 0, length);
+            for (var index = 0; remaining > 0; index++)
+            {
+                var left = length - index;
+                if (remaining == 1 && left > 1)
+                {
+                    yield return random.NextInt(index, length);
+                    yield break;
+                }
+
+                if (remaining == left || random.NextInt(left) < remaining)
+                {
+                    remaining--;
+                    yield return index;
+                }
+            }
+        }
+
+        /// <summary>Samples a value uniformly between <paramref name="low"/> and <paramref name="high"/>.</summary>
+        /// <remarks>
+        /// When <paramref name="high"/> is at most <paramref name="low"/>, returns <paramref name="low"/> without a
+        /// random draw. A range wider than <see cref="double.MaxValue"/> is still sampled within its bounds. A
+        /// <see cref="double.NaN"/> bound propagates <see cref="double.NaN"/> and infinite bounds follow IEEE arithmetic.
+        /// </remarks>
         public double NextDouble(double low, double high)
         {
             if (high <= low)
                 return low;
 
-            return random.NextDouble() * (high - low) + low;
+            return ScaleToRange(random.NextDouble(), low, high);
         }
 
         public double NextNormal(double mu = 0, double sigma = 1)
@@ -104,10 +211,9 @@ public static class RandomExtensions
                 return;
             }
 
-            var width = high - low;
             for (var i = 0; i < destination.Length; i++)
             {
-                destination[i] = random.NextDouble() * width + low;
+                destination[i] = ScaleToRange(random.NextDouble(), low, high);
             }
         }
 
@@ -136,8 +242,23 @@ public static class RandomExtensions
             var range = (long)high - low + (inclusiveHigh ? 1L : 0L);
             for (var i = 0; i < destination.Length; i++)
             {
-                destination[i] = low + (int)(random.NextDouble() * range);
+                destination[i] = (int)(low + (long)(random.NextDouble() * range));
             }
         }
+    }
+
+    // Maps a draw from [0, 1) onto [low, high], and to low when high is at most low. A width that overflows, for bounds
+    // of opposite sign near the double limits, is interpolated between the bounds instead, so the result stays finite.
+    // Rounding never leaves the range. Callers that need one draw per value, even for a collapsed range, draw themselves.
+    internal static double ScaleToRange(double fraction, double low, double high)
+    {
+        if (high <= low)
+            return low;
+
+        var width = high - low;
+        var value = double.IsPositiveInfinity(width) && double.IsFinite(low) && double.IsFinite(high)
+            ? (1 - fraction) * low + fraction * high
+            : fraction * width + low;
+        return Math.Clamp(value, low, high);
     }
 }

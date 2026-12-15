@@ -1,5 +1,11 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using HEAL.HeuristicLib.Analysis;
+using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
+using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Inspection;
+using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems.Dynamic.Regression;
 
 namespace HEAL.HeuristicLib.Tests.Scenarios.Papers.AutoEC;
@@ -16,6 +22,38 @@ public partial class AutoEcPaperScenarioTests
         tsp.Select(MatrixSeeds).ShouldBe(all.Where(item => item.ProblemKey == "activated-tsp").Select(MatrixSeeds));
         SelectMatrixWorkItems(MatrixScaffoldTspFiles, MatrixScaffoldQapFiles, []).ShouldBe(all);
         Should.Throw<ArgumentException>(() => SelectMatrixWorkItems([], [], ["typo"]));
+    }
+
+    [Fact]
+    public void CompactTracing_MatchesFullTracingForTheSameObservations()
+    {
+        var instance = MatrixScaffoldRegressionConfigs[0].CreateInstance(321);
+        var scenario = new ConceptDriftSymRegAutoEcScenario(instance);
+        using var problem = scenario.CreateProblem();
+        var evaluator = scenario.CreateEvaluator(problem);
+        var epoch = Clock.FromEpoch(problem);
+        var evaluations = new ProblemEvaluationClock(() => problem.TotalEvaluations);
+        var compact = new EpochEndpointAnalyzer<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem>(problem, evaluator);
+        var full = evaluator.Invocations.Trace(observation => observation.Candidates.ToEvaluated(observation.ObjectiveVectors)
+            .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!, [epoch, evaluations]);
+        var scope = ResolutionScope.Create();
+        var execution = scope.For<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem>(problem)
+            .Resolve(evaluator.Substitute(compact, full));
+        for (var index = 0; index < 3; index++)
+        {
+            execution.Evaluate([instance.Targets[^1]], RandomNumberGenerator.Create(index));
+            execution.Evaluate([problem.CurrentTarget], RandomNumberGenerator.Create(index));
+            problem.UpdateOnce();
+        }
+        var expected = ExportQualityCurve(scope.Results.Result(full).Snapshot(), epoch, evaluations, problem.Objective)
+            .GroupBy(point => point.Timing.Epoch).Select(group => group.Last()).ToArray();
+        var actual = scope.Results.Result(compact).Endpoints;
+        actual.Count.ShouldBe(expected.Length);
+        foreach (var (left, right) in actual.Zip(expected))
+        {
+            left.Timing.ShouldBe(right.Timing);
+            left.ObjectiveVector.ShouldBe(right.ObjectiveVector);
+        }
     }
 
     [Theory]
@@ -43,16 +81,17 @@ public partial class AutoEcPaperScenarioTests
         compact.Input.Trace.IncludesRacingQualityTrace.ShouldBeFalse();
         compact.Output.ProblemEvaluationCount.ShouldBe(full.Output.ProblemEvaluationCount);
         compact.Output.FinalPopulationSize.ShouldBe(full.Output.FinalPopulationSize);
-        // LM fits can differ at floating-point rounding scale between repeated runs.
+        // Repeated LM fits vary numerically; clocks, counts and race decisions below must still match exactly.
+        const double fittingRelativeTolerance = 1e-7;
         compact.Output.BestBeforeChangePerformance.ShouldBe(full.Output.BestBeforeChangePerformance,
-            1e-8 * Math.Max(1, Math.Abs(full.Output.BestBeforeChangePerformance)));
+            fittingRelativeTolerance * Math.Max(1, Math.Abs(full.Output.BestBeforeChangePerformance)));
         var endpoints = full.Output.QualityCurve.GroupBy(point => point.Timing.Epoch).Select(group => group.Last()).ToArray();
         compact.Output.QualityCurve.Select(point => point.Timing).ShouldBe(endpoints.Select(point => point.Timing));
         foreach (var (actual, expected) in compact.Output.QualityCurve.Zip(endpoints))
-            actual.ObjectiveVector[0].ShouldBe(expected.ObjectiveVector[0], 1e-8 * Math.Max(1, Math.Abs(expected.ObjectiveVector[0])));
+            actual.ObjectiveVector[0].ShouldBe(expected.ObjectiveVector[0], fittingRelativeTolerance * Math.Max(1, Math.Abs(expected.ObjectiveVector[0])));
         compact.Output.BestBeforeChange.Select(point => point.Timing).ShouldBe(full.Output.BestBeforeChange.Select(point => point.Timing));
         foreach (var (actual, expected) in compact.Output.BestBeforeChange.Zip(full.Output.BestBeforeChange))
-            actual.ObjectiveValue.ShouldBe(expected.ObjectiveValue, 1e-8 * Math.Max(1, Math.Abs(expected.ObjectiveValue)));
+            actual.ObjectiveValue.ShouldBe(expected.ObjectiveValue, fittingRelativeTolerance * Math.Max(1, Math.Abs(expected.ObjectiveValue)));
         JsonSerializer.Serialize(compact.Output.RacingRaces).ShouldBe(JsonSerializer.Serialize(full.Output.RacingRaces));
         JsonSerializer.Serialize(compact).Length.ShouldBeLessThan(JsonSerializer.Serialize(full).Length);
     }

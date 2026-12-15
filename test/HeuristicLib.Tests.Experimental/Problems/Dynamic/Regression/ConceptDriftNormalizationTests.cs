@@ -14,7 +14,7 @@ public sealed class ConceptDriftNormalizationTests
         using var problem = CreateProblem([0.1, -0.2]);
         var raw = new ProblemEvaluator<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem>();
         var normalized = raw.WithDynamicRelativeRegressionQuality(problem, new CurrentTargetProvider());
-        var evaluator = ResolutionScope.Create().Resolve<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem>(normalized);
+        var evaluator = ResolutionScope.Create().For<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem>(problem).Resolve(normalized);
         var original = problem.CurrentTarget;
 
         for (var epoch = 0; epoch < 3; epoch++)
@@ -23,8 +23,8 @@ public sealed class ConceptDriftNormalizationTests
             var reference = Metrics.MSE.Evaluate(targetPredictions, problem.CurrentData.Target.Values.Span);
             var candidateLoss = Metrics.MSE.Evaluate(original.Evaluate(problem.CurrentData.Inputs), problem.CurrentData.Target.Values.Span);
             reference.ShouldBe(0.025, 1e-12);
-            evaluator.Evaluate([problem.CurrentTarget], TestRandoms.NoRandom, problem.SearchSpace, problem)[0][0].ShouldBe(0, 1e-12);
-            evaluator.Evaluate([original], TestRandoms.NoRandom, problem.SearchSpace, problem)[0][0]
+            evaluator.Evaluate([problem.CurrentTarget], TestRandoms.NoRandom)[0][0].ShouldBe(0, 1e-12);
+            evaluator.Evaluate([original], TestRandoms.NoRandom)[0][0]
                 .ShouldBe((candidateLoss - reference) / reference, 1e-10);
             problem.UpdateOnce();
         }
@@ -36,9 +36,9 @@ public sealed class ConceptDriftNormalizationTests
         using var problem = CreateProblem([0.25, 0.25]);
         var evaluator = new ProblemEvaluator<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem>()
             .WithDynamicRelativeRegressionQuality(problem, new CurrentTargetProvider());
-        var execution = ResolutionScope.Create().Resolve<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem>(evaluator);
+        var execution = ResolutionScope.Create().For<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem>(problem).Resolve(evaluator);
         var exactSampleFit = (Variable("x") + Constant(0.25)).Build();
-        execution.Evaluate([exactSampleFit], TestRandoms.NoRandom, problem.SearchSpace, problem)[0][0].ShouldBe(-1, 1e-12);
+        execution.Evaluate([exactSampleFit], TestRandoms.NoRandom)[0][0].ShouldBe(-1, 1e-12);
     }
 
     [Theory]
@@ -49,9 +49,9 @@ public sealed class ConceptDriftNormalizationTests
         using var problem = CreateProblem([0.0, 0.0]);
         var evaluator = new ProblemEvaluator<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem>()
             .WithDynamicRelativeRegressionQuality(problem, new CurrentTargetProvider(), policy);
-        var execution = ResolutionScope.Create().Resolve<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem>(evaluator);
-        execution.Evaluate([problem.CurrentTarget], TestRandoms.NoRandom, problem.SearchSpace, problem)[0][0].ShouldBe(0);
-        var result = execution.Evaluate([Constant(0).Build()], TestRandoms.NoRandom, problem.SearchSpace, problem)[0][0];
+        var execution = ResolutionScope.Create().For<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem>(problem).Resolve(evaluator);
+        execution.Evaluate([problem.CurrentTarget], TestRandoms.NoRandom)[0][0].ShouldBe(0);
+        var result = execution.Evaluate([Constant(0).Build()], TestRandoms.NoRandom)[0][0];
         if (policy == RelativeQualityZeroBestKnownPolicy.SignedInfinity)
             double.IsPositiveInfinity(result).ShouldBeTrue();
         else

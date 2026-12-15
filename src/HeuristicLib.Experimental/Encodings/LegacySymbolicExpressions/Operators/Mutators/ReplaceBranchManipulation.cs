@@ -2,6 +2,10 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.LegacySymbolicExpressions;
 
+/// <remarks>
+/// Described as mutation by Koza (1992), Genetic Programming: On the Programming of Computers by Means of Natural
+/// Selection, MIT Press, and now usually called subtree mutation.
+/// </remarks>
 public sealed record ReplaceBranchManipulation : SymbolicExpressionTreeManipulator
 {
     private const int MaxTries = 100;

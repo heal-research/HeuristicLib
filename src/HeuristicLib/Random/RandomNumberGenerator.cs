@@ -18,7 +18,9 @@ public class RandomNumberGenerator : IRandomNumberGenerator
     public static IRandomNumberGenerator Create(ulong seed) => Create(seed, RandomProfile.Default);
     public static IRandomNumberGenerator Create(int seed) => Create((ulong)seed, RandomProfile.Default);
 
-    public static IRandomNumberGenerator Create(ulong seed, RandomProfile profile) => new RandomNumberGenerator(seed, profile.KeyCombiner, profile.EngineFactory);
+    // The key combiner hashes the seed, so that the forks of neighboring seeds do not meet.
+    public static IRandomNumberGenerator Create(ulong seed, RandomProfile profile) =>
+        new RandomNumberGenerator(profile.KeyCombiner.Combine(0, seed), profile.KeyCombiner, profile.EngineFactory);
 
     public IRandomNumberGenerator Fork(ulong forkKey)
     {
@@ -26,7 +28,8 @@ public class RandomNumberGenerator : IRandomNumberGenerator
         return new RandomNumberGenerator(combinedKey, keyCombiner, engineFactory);
     }
 
-    public double NextDouble() => engine.NextDouble();
+    // The top 53 bits select one of the 2^53 equally spaced doubles in [0, 1), each with the same probability.
+    public double NextDouble() => (engine.NextUInt64() >> 11) * (1.0 / (1UL << 53));
 
-    public int NextInt() => engine.NextInt();
+    public ulong NextUInt64() => engine.NextUInt64();
 }

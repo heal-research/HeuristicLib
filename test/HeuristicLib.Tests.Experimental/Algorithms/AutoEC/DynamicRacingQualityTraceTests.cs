@@ -13,7 +13,7 @@ public class DynamicRacingQualityTraceTests
     public void AddAndAddRace_PreserveTracePointAndRaceSummary()
     {
         var trace = new DynamicRacingQualityTrace<int>();
-        var configuration = new CompositeGenotype<RealVector, IntegerVector>(
+        var configuration = new CompositeCandidate<RealVector, IntegerVector>(
             RealVector.FromOwnedArray([0.1]),
             IntegerVector.FromOwnedArray([24]));
 

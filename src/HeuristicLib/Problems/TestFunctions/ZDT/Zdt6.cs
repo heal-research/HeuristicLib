@@ -2,6 +2,14 @@ using HEAL.HeuristicLib.Encodings.RealVectors;
 
 namespace HEAL.HeuristicLib.Problems.TestFunctions;
 
+/// <summary>
+/// ZDT6, with f1 = 1 - exp(-4 x1) sin^6(6 pi x1), g = 1 + 9 (sum(x2..xn) / (n - 1))^0.25 and h = 1 - (f1 / g)^2, which
+/// has a nonconvex and nonuniformly populated Pareto-optimal front.
+/// </summary>
+/// <remarks>
+/// Described by Zitzler, Deb and Thiele (2000), Comparison of Multiobjective Evolutionary Algorithms: Empirical
+/// Results, Evolutionary Computation 8(2).
+/// </remarks>
 public class Zdt6(int dimension) : Zdt(dimension)
 {
     protected override double F1(RealVector solution)

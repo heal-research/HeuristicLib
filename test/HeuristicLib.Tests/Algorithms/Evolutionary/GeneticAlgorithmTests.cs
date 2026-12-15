@@ -1,5 +1,8 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.Tests.Algorithms;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 using SinglePointCrossover = HEAL.HeuristicLib.Encodings.RealVectors.SinglePointCrossover;
 using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
@@ -40,5 +43,41 @@ public class GeneticAlgorithmTests
         algorithm.Terminator.ShouldBeNull();
         algorithm.MaximumGenerations.ShouldBe(GeneticAlgorithmDefaults.MaximumGenerations);
         algorithm.Interceptor.ShouldBeNull();
+    }
+
+    // populationSize: rejected for size <= 0; built for size >= 1.
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    public void CreateExecutor_RequiresAPositivePopulationSize(int populationSize, bool builds)
+    {
+        var algorithm = AlgorithmTrial.Genetic(ExecutorConstruction.RealVectorSpace) with { PopulationSize = populationSize };
+
+        ExecutorConstruction.ShouldBuildOnlyWhen(builds,
+            () => ExecutorConstruction.BuildAlgorithm<PopulationState<RealVector>>(algorithm, SingleObjective.Minimize),
+            nameof(GeneticAlgorithm<>.PopulationSize));
+    }
+
+    // Without elites, neither replacement nor elite selection ranks the population, so a Pareto objective serves.
+    [Fact]
+    public void Run_WithoutElites_NeedsNoTotalOrder()
+    {
+        var problem = new MultiObjectiveTestFunctionProblem(new Zdt1(dimension: 3));
+        var algorithm = new GeneticAlgorithm<RealVector>
+        {
+            PopulationSize = 4,
+            MaximumGenerations = 2,
+            Creator = new UniformDistributedCreator(),
+            Crossover = new SinglePointCrossover(),
+            Mutator = new GaussianMutator(0.1, 0.1),
+            MutationRate = 0.5,
+            Selector = new RandomSelector<RealVector>().CombinedWithElites(0),
+            Elites = 0
+        };
+
+        algorithm.Validate(problem).IsValid.ShouldBeTrue();
+        algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken)
+            .Population.EvaluatedCandidates.Count.ShouldBe(4);
     }
 }

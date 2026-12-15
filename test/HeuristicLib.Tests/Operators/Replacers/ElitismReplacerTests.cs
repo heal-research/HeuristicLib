@@ -2,67 +2,72 @@ namespace HEAL.HeuristicLib.Tests.Operators.Replacers;
 
 public class ElitismReplacerTests
 {
-    /// <summary>
-    /// A nonpositive elite count retains nothing, and the requested count still bounds the result — the same rule
-    /// <see cref="ElitesExceedingRequestedCount_ReturnsExactlyRequestedCountAndNoOffspring"/> states from the other side.
-    /// </summary>
-    [Fact]
-    public void NegativeElites_RetainsNoPreviousCandidatesAndFillsTheRequestedCountFromOffspring()
+    // A request above the available previous candidates leaves places for offspring.
+    public static TheoryData<int, int, string[]> EliteCounts => new()
+    {
+        { -1, 2, ["offspring-1", "offspring-2"] },
+        { 0, 2, ["offspring-1", "offspring-2"] },
+        { 1, 3, ["previous-1", "offspring-1", "offspring-2"] },
+        { 2, 3, ["previous-1", "previous-2", "offspring-1"] },
+        { 3, 3, ["previous-1", "previous-2", "previous-3"] },
+        { 4, 3, ["previous-1", "previous-2", "previous-3"] },
+        { 4, 2, ["previous-1", "previous-2"] },
+        { 4, 4, ["previous-1", "previous-2", "previous-3", "offspring-1"] },
+        { 1, 0, [] },
+    };
+
+    [Theory]
+    [MemberData(nameof(EliteCounts))]
+    public void Replace_TakesTheBestAvailablePreviousCandidatesAndFillsFromOffspring(int elites, int count, string[] expected)
     {
         var previous = new[]
         {
-            EvaluatedCandidate.From("previous", new ObjectiveVector(0))
-        };
-        var offspring = new[]
-        {
-            EvaluatedCandidate.From("offspring-1", new ObjectiveVector(1)),
-            EvaluatedCandidate.From("offspring-2", new ObjectiveVector(2)),
-            EvaluatedCandidate.From("offspring-3", new ObjectiveVector(3))
-        };
-
-        var result = ElitismReplacer.Replace(previous, offspring, SingleObjective.Minimize, count: 2, elites: -1);
-
-        result.Select(candidate => candidate.Candidate).ShouldBe(["offspring-1", "offspring-2"]);
-    }
-
-    /// <summary>
-    /// Elites above the requested count must not enlarge the replacement.
-    /// </summary>
-    [Fact]
-    public void ElitesExceedingRequestedCount_ReturnsExactlyRequestedCountAndNoOffspring()
-    {
-        var previous = new[]
-        {
-            EvaluatedCandidate.From("previous-1", new ObjectiveVector(0)),
             EvaluatedCandidate.From("previous-2", new ObjectiveVector(1)),
-            EvaluatedCandidate.From("previous-3", new ObjectiveVector(2))
+            EvaluatedCandidate.From("previous-3", new ObjectiveVector(2)),
+            EvaluatedCandidate.From("previous-1", new ObjectiveVector(0)),
         };
         var offspring = new[]
         {
-            EvaluatedCandidate.From("offspring-1", new ObjectiveVector(3))
+            EvaluatedCandidate.From("offspring-1", new ObjectiveVector(3)),
+            EvaluatedCandidate.From("offspring-2", new ObjectiveVector(4)),
         };
 
-        var result = ElitismReplacer.Replace(previous, offspring, SingleObjective.Minimize, count: 2, elites: 10);
+        var result = ElitismReplacer.Replace(previous, offspring, SingleObjective.Minimize, count, elites);
 
-        result.Select(candidate => candidate.Candidate).ShouldBe(["previous-1", "previous-2"]);
+        result.Select(candidate => candidate.Candidate).ShouldBe(expected);
     }
 
     [Fact]
-    public void ElitesBelowRequestedCount_FillsRemainingPlacesFromOffspring()
+    public void Replace_WithoutElites_NeedsNoTotalOrder()
+    {
+        var previous = new[] { EvaluatedCandidate.From("previous", new ObjectiveVector(0, 1)) };
+        var offspring = new[] { EvaluatedCandidate.From("offspring", new ObjectiveVector(1, 0)) };
+
+        var result = ElitismReplacer.Replace(previous, offspring, MultiObjective.Minimize(2), 1, 0);
+
+        result.Select(candidate => candidate.Candidate).ShouldBe(["offspring"]);
+    }
+
+    // elites: 1 takes the single-scan path, 2 the sort. Equally good previous candidates keep population order.
+    [Theory]
+    [InlineData(1, new[] { "best-1", "offspring-1", "offspring-2" })]
+    [InlineData(2, new[] { "best-1", "best-2", "offspring-1" })]
+    public void Replace_KeepsEquallyGoodElitesInPopulationOrder(int elites, string[] expected)
     {
         var previous = new[]
         {
-            EvaluatedCandidate.From("previous-1", new ObjectiveVector(0)),
-            EvaluatedCandidate.From("previous-2", new ObjectiveVector(1))
+            EvaluatedCandidate.From("worse", new ObjectiveVector(1)),
+            EvaluatedCandidate.From("best-1", new ObjectiveVector(0)),
+            EvaluatedCandidate.From("best-2", new ObjectiveVector(0)),
         };
         var offspring = new[]
         {
-            EvaluatedCandidate.From("offspring-1", new ObjectiveVector(2)),
-            EvaluatedCandidate.From("offspring-2", new ObjectiveVector(3))
+            EvaluatedCandidate.From("offspring-1", new ObjectiveVector(3)),
+            EvaluatedCandidate.From("offspring-2", new ObjectiveVector(4)),
         };
 
-        var result = ElitismReplacer.Replace(previous, offspring, SingleObjective.Minimize, count: 3, elites: 1);
+        var result = ElitismReplacer.Replace(previous, offspring, SingleObjective.Minimize, 3, elites);
 
-        result.Select(candidate => candidate.Candidate).ShouldBe(["previous-1", "offspring-1", "offspring-2"]);
+        result.Select(candidate => candidate.Candidate).ShouldBe(expected);
     }
 }

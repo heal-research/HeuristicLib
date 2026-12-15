@@ -1,8 +1,13 @@
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 
+/// <remarks>
+/// Described as the full method by Koza (1992), Genetic Programming: On the Programming of Computers by Means of
+/// Natural Selection, MIT Press.
+/// </remarks>
 public sealed record FullTreeCreator
     : SingleCandidateCreator<ExpressionTree, ExpressionTreeSearchSpace>
 {
@@ -11,6 +16,24 @@ public sealed record FullTreeCreator
     /// An explicit depth must be positive and feasible within the search-space depth and length limits.
     /// </summary>
     public int? Depth { get; init; }
+
+    public static Parameter<FullTreeCreator, int?> DepthParameter { get; } =
+        new(nameof(Depth), static creator => creator.Depth, static (creator, value) => creator with { Depth = value });
+
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [DepthParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(Depth is null or > 0, DepthParameter, "must be positive");
+        if (Depth > 0 && context.SearchSpace is ExpressionTreeSearchSpace searchSpace)
+        {
+            var feasible = FullTreeCreation.GetMaximumFeasibleDepth(searchSpace);
+            context.Require(Depth <= feasible, DepthParameter, $"must not exceed {feasible}, the depth of the deepest full tree in the search space");
+        }
+    }
 
     public override ExpressionTree CreateCandidate(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace) =>
         FullTreeCreation.Create(random, searchSpace, Depth);

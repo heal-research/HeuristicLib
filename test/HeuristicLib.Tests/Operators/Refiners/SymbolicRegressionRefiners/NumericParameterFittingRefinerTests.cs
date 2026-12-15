@@ -1,3 +1,4 @@
+using System.Collections;
 using HEAL.HeuristicLib.Problems.MachineLearning;
 using static HEAL.HeuristicLib.Encodings.SymbolicExpressions.ExpressionDraft;
 
@@ -45,8 +46,8 @@ public sealed class NumericParameterFittingRefinerTests
         Refine(new NumericParameterFittingRefiner { MaximumIterations = 0 }, problem, expression).ShouldBeSameAs(expression);
     }
 
-    // A stateless refiner seals the execution-node factory, so a negative iteration count is rejected by the role
-    // method rather than at configuration time.
+    // Calling the role method directly skips configuration validation, so the method rejects a negative iteration count
+    // itself.
     [Fact]
     public void RefineCandidate_WithNegativeIterations_Throws()
     {
@@ -153,9 +154,9 @@ public sealed class NumericParameterFittingRefinerTests
         var expression = (Constant(0.25) * Variable("x") + Constant(-0.5)).Build();
 
         var refiner = new NumericParameterFittingRefiner { MaximumIterations = 100 }.CheckedForImprovement();
-        var execution = ResolutionScope.Create().Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(refiner);
+        var executor = ResolutionScope.Create().Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(refiner, problem);
 
-        var refined = execution.Refine([expression], RandomNumberGenerator.Create(42), problem.SearchSpace, problem);
+        var refined = executor.Refine([expression], RandomNumberGenerator.Create(42));
 
         refined.ShouldHaveSingleItem().ShouldBeSameAs(expression);
     }
@@ -167,9 +168,9 @@ public sealed class NumericParameterFittingRefinerTests
         var expression = (Constant(0.25) * Variable("x") + Constant(-0.5)).Build();
 
         var refiner = new NumericParameterFittingRefiner { MaximumIterations = 100 }.CheckedForImprovement();
-        var execution = ResolutionScope.Create().Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(refiner);
+        var executor = ResolutionScope.Create().Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(refiner, problem);
 
-        var refined = execution.Refine([expression], RandomNumberGenerator.Create(42), problem.SearchSpace, problem);
+        var refined = executor.Refine([expression], RandomNumberGenerator.Create(42));
 
         Predictions(refined.ShouldHaveSingleItem(), problem).ShouldBe(Targets, tolerance: 1e-8);
     }
@@ -182,8 +183,8 @@ public sealed class NumericParameterFittingRefinerTests
         var unsolvable = (FixedConstant(1.0) / Constant(0.0)).Build();
         var fittable = (Constant(0.25) * Variable("x") + Constant(-0.5)).Build();
 
-        var refined = ResolutionScope.Create().Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(new NumericParameterFittingRefiner { MaximumIterations = 100 })
-            .Refine([unsolvable, fittable], RandomNumberGenerator.Create(42), problem.SearchSpace, problem);
+        var refined = ResolutionScope.Create().Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(new NumericParameterFittingRefiner { MaximumIterations = 100 }, problem)
+            .Refine([unsolvable, fittable], RandomNumberGenerator.Create(42));
 
         refined[0].ShouldBeSameAs(unsolvable);
         Predictions(refined[1], problem).ShouldBe(Targets, tolerance: 1e-8);
@@ -202,9 +203,8 @@ public sealed class NumericParameterFittingRefinerTests
     }
 
     [Fact]
-    public void InARun_AVariableTheFittingDataDoesNotSupply_PropagatesOutOfTheAlgorithm()
+    public void AVariableTheFittingDataDoesNotSupply_IsRejectedBeforeTheRunStarts()
     {
-        // Evolvable constants, so every candidate actually reaches the solver instead of taking the identity shortcut.
         var problem = new SymbolicRegressionProblem(
             new RegressionData(
                 new DataFrame([Series<double>.FromOwnedArray("x", [.. Inputs])]),
@@ -216,7 +216,7 @@ public sealed class NumericParameterFittingRefinerTests
                 operations: Symbols.MinimalOperations,
                 variables: ["x"],
                 constants: [new EvolvableConstantSymbol()]));
-        // The refiner fits against data that has no "x" column, so every candidate using the variable fails alike.
+        // The refiner fits against data that has no "x" column, so every candidate using the variable would fail alike.
         var fittingData = new RegressionData(
             new DataFrame([Series<double>.FromOwnedArray("other", [.. Inputs])]),
             Series<double>.FromOwnedArray("y", [.. Targets]));
@@ -231,7 +231,39 @@ public sealed class NumericParameterFittingRefinerTests
             Refiner = new NumericParameterFittingRefiner { MaximumIterations = 5, FittingData = fittingData }
         };
 
-        Should.Throw<ArgumentException>(() => algorithm.Complete(problem, RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken));
+        Should.Throw<InvalidOperationException>(() => algorithm.CreateRun(problem, RandomNumberGenerator.Create(42)))
+            .Message.ShouldContain("Refiner.FittingData: must supply the search space's variable 'x'");
+    }
+
+    [Fact]
+    public void CancelingTheToken_EndsOneFit()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var expression = (Constant(0.25) * Variable("x")).Build();
+        var refiner = ResolutionScope.Create(cancellation.Token)
+            .For<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(CreateProblem())
+            .Resolve(new NumericParameterFittingRefiner());
+
+        Should.Throw<OperationCanceledException>(() => refiner.Refine(new CancelingBatch(expression, cancellation.Cancel), RandomNumberGenerator.Create(42)));
+    }
+
+    // Cancels when its only candidate is read. The batch has checked the token by then, so only the fit can notice.
+    private sealed class CancelingBatch(ExpressionTree candidate, Action cancel) : IReadOnlyList<ExpressionTree>
+    {
+        public int Count => 1;
+
+        public ExpressionTree this[int index]
+        {
+            get
+            {
+                cancel();
+                return candidate;
+            }
+        }
+
+        public IEnumerator<ExpressionTree> GetEnumerator() => throw new NotSupportedException();
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     private static readonly double[] Inputs = [-2.0, -1.0, 0.0, 1.0, 2.0];

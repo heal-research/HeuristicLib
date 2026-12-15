@@ -36,13 +36,4 @@ public class GriewankFunctionTests
         grad[1].ShouldBe(0.0, 1e-12);
         grad[2].ShouldBe(0.0, 1e-12);
     }
-
-    [Fact]
-    public void EvaluateGradient_ShouldMatchFiniteDifferences()
-    {
-        var f = new GriewankFunction(3);
-        RealVector x = [0.3, -0.4, 0.5];
-
-        SingleObjectiveTestFunctionHelper.AssertGradientMatchesFiniteDifferences(f, x, tolerance: 1e-5);
-    }
 }

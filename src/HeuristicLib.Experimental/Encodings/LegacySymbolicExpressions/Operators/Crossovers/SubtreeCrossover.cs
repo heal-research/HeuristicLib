@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Random;
 
@@ -10,6 +11,10 @@ namespace HEAL.HeuristicLib.Encodings.LegacySymbolicExpressions;
 ///   N0 and N1
 ///   until a valid configuration is found.
 /// </summary>
+/// <remarks>
+/// Described as crossover by Koza (1992), Genetic Programming: On the Programming of Computers by Means of Natural
+/// Selection, MIT Press, and now usually called subtree crossover.
+/// </remarks>
 public record SubtreeCrossover : SymbolicExpressionTreeCrossover
 {
     /// <summary>
@@ -22,6 +27,13 @@ public record SubtreeCrossover : SymbolicExpressionTreeCrossover
     /// available the other kind is used.
     /// </remarks>
     public double InternalCrossoverPointProbability { get; init; } = 0.9;
+
+    public static Parameter<SubtreeCrossover, double> InternalCrossoverPointProbabilityParameter { get; } =
+        new(nameof(InternalCrossoverPointProbability), static crossover => crossover.InternalCrossoverPointProbability, static (crossover, value) => crossover with { InternalCrossoverPointProbability = value });
+
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [InternalCrossoverPointProbabilityParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override SymbolicExpressionTree CrossParents(Parents<SymbolicExpressionTree> parents, IRandomNumberGenerator random, SymbolicExpressionTreeSearchSpace searchSpace) => Cross(random, parents.Parent1, parents.Parent2, InternalCrossoverPointProbability, searchSpace);
 

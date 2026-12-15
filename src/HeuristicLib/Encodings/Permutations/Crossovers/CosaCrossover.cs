@@ -1,24 +1,3 @@
-#region License Information
-/* HeuristicLab
- * Copyright (C) Heuristic and Evolutionary Algorithms Laboratory (HEAL)
- *
- * This file is part of HeuristicLab.
- *
- * HeuristicLab is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * HeuristicLab is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with HeuristicLab. If not, see <http://www.gnu.org/licenses/>.
- */
-#endregion
-
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Random;
@@ -26,10 +5,15 @@ using HEAL.HeuristicLib.Random;
 namespace HEAL.HeuristicLib.Encodings.Permutations;
 
 /// <summary>
-/// Introduces a successor edge from the second parent by reversing a cyclic segment of the first parent.
+/// Inserts a successor edge from Parent2 by reversing a circular segment of Parent1.
+/// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
-/// <remarks>Permutations with fewer than two elements are returned unchanged without random draws.</remarks>
-public sealed record CosaCrossover : SingleCandidateCrossover<Permutation>
+/// <remarks>
+/// Described as the cooperative transition of cooperative simulated annealing (COSA) by Wendt (1995), Tourenplanung
+/// durch Einsatz naturanaloger Verfahren: Integration von Genetischen Algorithmen und Simulated Annealing, Deutscher
+/// Universitätsverlag.
+/// </remarks>
+public record CosaCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>
         Cross(parents.Parent1, parents.Parent2, random);
@@ -40,56 +24,16 @@ public sealed record CosaCrossover : SingleCandidateCrossover<Permutation>
             return parent1;
 
         var length = parent1.Count;
-        var result = new int[length];
-        int crossPoint, startIndex, endIndex;
-
-        crossPoint = random.NextInt(length);
-        startIndex = (crossPoint + 1) % length;
-
-        var i = 0;
-        while (i < parent2.Count && parent2[i] != parent1[crossPoint])
-        {
-            // find index of cross point in second permutation
-            i++;
-        }
-        var newEdge = parent2[(i + 1) % length]; // the number that follows the cross point number in parent2 is the new edge that we want to insert
-        endIndex = 0;
-        while (endIndex < parent1.Count && parent1[endIndex] != newEdge)
-        {
-            // find index of the new edge in the first permutation
-            endIndex++;
-        }
-
-        if (startIndex <= endIndex)
-        {
-            // copy parent1 to child and reverse the order in between startIndex and endIndex
-            for (i = 0; i < parent1.Count; i++)
-            {
-                if (i >= startIndex && i <= endIndex)
-                {
-                    result[i] = parent1[endIndex - i + startIndex];
-                }
-                else
-                {
-                    result[i] = parent1[i];
-                }
-            }
-        }
-        else
-        {
-            // startIndex > endIndex
-            for (i = 0; i < parent1.Count; i++)
-            {
-                if (i >= startIndex || i <= endIndex)
-                {
-                    result[i] = parent1[(endIndex - i + startIndex + length) % length]; // add length to wrap around when dropping below index 0
-                }
-                else
-                {
-                    result[i] = parent1[i];
-                }
-            }
-        }
+        var cut = random.NextInt(length);
+        var inverse1 = parent1.Inverse();
+        var inverse2 = parent2.Inverse();
+        var start = (cut + 1) % length;
+        var successor = parent2[(inverse2[parent1[cut]] + 1) % length];
+        var end = inverse1[successor];
+        var count = (end - start + length) % length + 1;
+        var result = parent1.ToArray();
+        for (var offset = 0; offset < count; offset++)
+            result[(start + offset) % length] = parent1[(start + count - 1 - offset) % length];
         return Permutation.FromOwnedArray(result);
     }
 }

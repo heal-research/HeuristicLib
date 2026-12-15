@@ -1,24 +1,25 @@
 using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Tests.Scenarios.Papers.AutoEC;
 
 public partial class AutoEcPaperScenarioTests
 {
-    private static IReadOnlyList<AutoEcOperatorChoice<ICrossover<TCandidate>>> CreateCrossoverChoices<TCandidate>(
-        IReadOnlyList<AutoEcOperatorChoice<ICrossover<TCandidate>>> choices) =>
+    private static IReadOnlyList<AutoEcOperatorChoice<IOperator<Crossover, TCandidate>>> CreateCrossoverChoices<TCandidate>(
+        IReadOnlyList<AutoEcOperatorChoice<IOperator<Crossover, TCandidate>>> choices) =>
     [
         .. choices,
-        new(nameof(ChooseOneCrossover), ChooseOneCrossover.Create<TCandidate>(choices.Select(choice => choice.Operator).ToArray()))
+        new(nameof(ChoosePerItem), ChoosePerItem.Create<Crossover, TCandidate>(choices.Select(choice => choice.Operator).ToArray()))
     ];
 
-    private static IReadOnlyList<AutoEcOperatorChoice<IMutator<TCandidate>>> CreateMutatorChoices<TCandidate>(
-        IReadOnlyList<AutoEcOperatorChoice<IMutator<TCandidate>>> choices) =>
+    private static IReadOnlyList<AutoEcOperatorChoice<IOperator<Mutation, TCandidate>>> CreateMutatorChoices<TCandidate>(
+        IReadOnlyList<AutoEcOperatorChoice<IOperator<Mutation, TCandidate>>> choices) =>
     [
         .. choices,
-        new(nameof(ChooseOneMutator), ChooseOneMutator.Create<TCandidate>(choices.Select(choice => choice.Operator).ToArray()))
+        new(nameof(ChoosePerItem), ChoosePerItem.Create<Mutation, TCandidate>(choices.Select(choice => choice.Operator).ToArray()))
     ];
 
-    private static IReadOnlyList<AutoEcOperatorChoice<ICrossover<Permutation>>> CreatePermutationCrossoverChoices() =>
+    private static IReadOnlyList<AutoEcOperatorChoice<IOperator<Crossover, Permutation>>> CreatePermutationCrossoverChoices() =>
         CreateCrossoverChoices<Permutation>([
             new(nameof(EdgeRecombinationCrossover), new EdgeRecombinationCrossover()),
             new(nameof(OrderCrossover), new OrderCrossover()),
@@ -33,7 +34,7 @@ public partial class AutoEcPaperScenarioTests
             new(nameof(UniformLikeCrossover), new UniformLikeCrossover())
         ]);
 
-    private static IReadOnlyList<AutoEcOperatorChoice<IMutator<Permutation>>> CreatePermutationMutatorChoices() =>
+    private static IReadOnlyList<AutoEcOperatorChoice<IOperator<Mutation, Permutation>>> CreatePermutationMutatorChoices() =>
         CreateMutatorChoices<Permutation>([
             new(nameof(InversionMutator), new InversionMutator()),
             new(nameof(SwapMutator), new SwapMutator()),

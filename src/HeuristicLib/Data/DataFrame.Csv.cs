@@ -1,6 +1,5 @@
 using System.Globalization;
 using CsvHelper;
-using CsvHelper.Configuration;
 
 namespace HEAL.HeuristicLib.Data;
 
@@ -14,34 +13,27 @@ public sealed partial class DataFrame
     {
         culture ??= CultureInfo.InvariantCulture;
 
-        var configuration = new CsvConfiguration(culture)
+        var options = new CsvReaderOptions
         {
-            Delimiter = delimiter.ToString(),
-            HasHeaderRecord = hasHeader
+            Separator = delimiter,
+            HasHeader = hasHeader,
+            MalformedData = CsvMalformedDataHandling.Throw,
+            TrackLineNumbers = true
         };
 
         using var textReader = File.OpenText(path);
-        using var reader = new CsvReader(textReader, configuration);
+        using var reader = CsvReader.Create(textReader, options);
 
+        // The first Read also reads the header, so a file with only a header has columns but no record.
         var hasRecord = reader.Read();
-        if (!hasRecord)
+        var columnCount = hasHeader ? reader.Headers.Count : hasRecord ? reader.FieldCount : 0;
+        if (columnCount == 0)
             throw new InvalidDataException("The CSV file does not contain any columns.");
 
-        string[] names;
-        if (hasHeader)
-        {
-            reader.ReadHeader();
-            names = reader.HeaderRecord ?? throw new InvalidDataException("The CSV file does not contain a header.");
-            hasRecord = reader.Read();
-        }
-        else
-        {
-            names = new string[reader.Parser.Count];
-            for (var columnIndex = 0; columnIndex < names.Length; columnIndex++)
-                names[columnIndex] = $"Column{columnIndex}";
-        }
+        var names = new string[columnCount];
+        for (var columnIndex = 0; columnIndex < columnCount; columnIndex++)
+            names[columnIndex] = hasHeader ? reader.Headers[columnIndex] : $"Column{columnIndex}";
 
-        var columnCount = names.Length;
         if (dataTypes is not null && dataTypes.Count != columnCount)
             throw new ArgumentException($"The CSV file has {columnCount} columns but {dataTypes.Count} data types were supplied.", nameof(dataTypes));
 
@@ -51,14 +43,11 @@ public sealed partial class DataFrame
 
         while (hasRecord)
         {
-            if (reader.Parser.Count != columnCount)
-                throw new FormatException($"CSV row {reader.Parser.Row} has {reader.Parser.Count} fields; expected {columnCount}.");
+            if (reader.FieldCount != columnCount)
+                throw new FormatException($"CSV row {reader.LineNumber} has {reader.FieldCount} fields; expected {columnCount}.");
 
             for (var columnIndex = 0; columnIndex < columnCount; columnIndex++)
-            {
-                var value = reader.GetField(columnIndex) ?? throw new FormatException($"CSV row {reader.Parser.Row}, column {columnIndex} contains a null value.");
-                values[columnIndex].Add(value);
-            }
+                values[columnIndex].Add(reader.GetString(columnIndex));
 
             hasRecord = reader.Read();
         }

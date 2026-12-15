@@ -42,6 +42,9 @@ public sealed record WeightedIndexSampler : IDistribution<int>
         }
     }
 
+    // The library engines draw multiples of 2^-53, so a total from 2^-969 keeps every nonzero scaled draw normal.
+    private static readonly double SmallestUnscaledTotal = Math.ScaleB(1.0, -969);
+
     private readonly double totalWeight;
     private readonly double[] cumulativeWeights = [];
     private readonly int[] selectableIndices = [];
@@ -116,12 +119,23 @@ public sealed record WeightedIndexSampler : IDistribution<int>
             return;
         }
 
+        // Dividing by the largest weight only guards a sum that overflows, or one so small that a draw times it would
+        // lose precision as a subnormal. Otherwise the weights are summed as given, so [rate, 1 - rate] totals exactly
+        // one and the first entry is chosen exactly when the draw is below rate.
+        var rawTotal = 0.0;
+        for (var i = 0; i < weights.Count; i++)
+        {
+            if (weights[i] > 0)
+                rawTotal += weights[i];
+        }
+
+        var scale = double.IsFinite(rawTotal) && rawTotal >= SmallestUnscaledTotal ? 1.0 : maximumWeight;
         cumulativeWeights = new double[weights.Count];
         for (var i = 0; i < weights.Count; i++)
         {
             var weight = weights[i];
             if (weight > 0)
-                totalWeight += weight / maximumWeight;
+                totalWeight += weight / scale;
 
             cumulativeWeights[i] = totalWeight;
         }

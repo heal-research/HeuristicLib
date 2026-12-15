@@ -2,6 +2,9 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.LegacySymbolicExpressions;
 
+/// <remarks>
+/// Described as point mutation by Poli, Langdon and McPhee (2008), A Field Guide to Genetic Programming, Lulu.com.
+/// </remarks>
 public record ChangeNodeTypeManipulation : SymbolicExpressionTreeManipulator
 {
     private const int MaxTries = 100;

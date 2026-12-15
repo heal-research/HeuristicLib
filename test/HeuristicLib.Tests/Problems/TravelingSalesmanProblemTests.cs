@@ -32,7 +32,7 @@ public class TravelingSalesmanProblemTests
         Permutation solution = [0, 1, 2];
         var rng = DummyRandomNumberGenerator.Instance;
 
-        var result = problem.Evaluate(solution, rng);
+        var result = problem.Evaluate(solution, rng, TestContext.Current.CancellationToken);
 
         // 0 -> 1 = 2
         // 1 -> 2 = 6
@@ -53,7 +53,7 @@ public class TravelingSalesmanProblemTests
         Permutation solution = [0, 2, 1];
         var rng = DummyRandomNumberGenerator.Instance;
 
-        var result = problem.Evaluate(solution, rng);
+        var result = problem.Evaluate(solution, rng, TestContext.Current.CancellationToken);
 
         // 0 -> 2 = 1
         // 2 -> 1 = 2
@@ -68,7 +68,7 @@ public class TravelingSalesmanProblemTests
         var rng = DummyRandomNumberGenerator.Instance;
         Permutation solution = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 
-        var result = problem.Evaluate(solution, rng);
+        var result = problem.Evaluate(solution, rng, TestContext.Current.CancellationToken);
 
         (result[0] > 0).ShouldBeTrue();
     }
@@ -80,7 +80,7 @@ public class TravelingSalesmanProblemTests
         var rng = DummyRandomNumberGenerator.Instance;
         Permutation solution = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 
-        var result = problem.Evaluate(solution, rng);
+        var result = problem.Evaluate(solution, rng, TestContext.Current.CancellationToken);
 
         (result[0] > 0).ShouldBeTrue();
     }

@@ -28,8 +28,8 @@ The library is developed by the [Heuristic and Evolutionary Algorithms Laborator
 
 ## Why HeuristicLib
 
-- Configure algorithms with C# object initializers and records. There is no operator graph or separate configuration language.
-- Keep candidate, search space, problem and operator types connected through the whole algorithm. The compiler catches incompatible combinations.
+- Configure algorithms with C# object initializers and records.
+- Keep candidate types connected through the whole algorithm. Run validation checks search space, problem and operator compatibility.
 - Stream search states or attach analyzers for quality, diversity, genealogy and evaluation counts.
 - Reproduce a run from its root seed. Forked random streams keep parallel work independent of scheduling.
 - Repeat configurations, build typed parameter grids and process independent trials concurrently.
@@ -51,6 +51,7 @@ This example loads the named `berlin52` benchmark from a standard TSPLIB file, s
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.Analysis;
+using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems.TravelingSalesman;
 
@@ -66,13 +67,12 @@ var algorithm = GeneticAlgorithm.For(
     maximumGenerations: 500,
     mutationRate: 0.05);
 
-var run = algorithm
-    .CreateRun(problem, RandomNumberGenerator.Create(seed: 42))
-    .TracePopulationCandidates(out var qualityAnalyzer);
+var quality = algorithm.Iterations.TracePopulationCandidates();
+var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality]);
 
 await run.CompleteAsync();
 
-var qualityCurve = qualityAnalyzer.Snapshot().Values;
+var qualityCurve = run.Result(quality).Snapshot().Values;
 var best = qualityCurve[^1].Best;
 
 Console.WriteLine($"Instance: {instance.Name}");
@@ -88,9 +88,9 @@ foreach (var (entry, generation) in qualityCurve.Select((entry, i) => (entry, i 
 }
 ```
 
-`GeneticAlgorithm.For(problem, ...)` asks the problem and its encoding for suggested operators. Here the traveling salesperson problem supplies order crossover, while the permutation encoding supplies random creation and inversion mutation. Algorithm settings come from `GeneticAlgorithmDefaults` unless the call overrides them. Defaults are starting points rather than tuned choices. Configure an operator explicitly when an experiment depends on that choice.
+`GeneticAlgorithm.For(problem, ...)` asks the problem and its search space for suggested operators. Here the traveling salesperson problem supplies order crossover, while the permutation search space supplies random creation and inversion mutation. Algorithm settings come from `GeneticAlgorithmDefaults` unless the call overrides them. Defaults are starting points rather than tuned choices. Configure an operator explicitly when an experiment depends on that choice.
 
-The algorithm configuration stays reusable. Change the TSPLIB file to run another named instance. Use a `with` expression to change the crossover or mutation operator and test another search policy. Keep the problem, seed schedule and analyzer unchanged when comparing configurations.
+The algorithm configuration stays reusable. Change the TSPLIB file to run another named instance. Use a `with` expression to change the crossover or mutation operator and test another search policy. Keep the problem, seed schedule and analysis settings unchanged when comparing configurations; create the trace from each modified algorithm's iterations.
 
 See [problems](https://heuristiclib.github.io/guide/fundamentals/problems.html), [operators](https://heuristiclib.github.io/guide/fundamentals/operators.html), [observability and analysis](https://heuristiclib.github.io/guide/execution/observability-and-analysis.html) and [experiments](https://heuristiclib.github.io/guide/execution/experiments.html) for the underlying APIs.
 
@@ -131,7 +131,7 @@ var problem = new SymbolicRegressionProblem(
 var algorithm = GeneticAlgorithm.Create(
     new RampedHalfAndHalfTreeCreator(),
     new SubtreeCrossover(),
-    ChooseOneMutator.Create(
+    ChoosePerItem.Create(
         new NodeReplacementMutator(),
         new LocalPerturbationMutator(),
         new SubtreeMutator()),
@@ -144,7 +144,7 @@ var algorithm = GeneticAlgorithm.Create(
     maximumGenerations: 50,
     mutationRate: 0.25);
 
-var finalState = await algorithm.CompleteAsync(
+var finalState = await algorithm.RunToCompletionAsync(
     problem,
     RandomNumberGenerator.Create(seed: 42));
 
@@ -164,22 +164,22 @@ The trained candidate is an expression tree. Inspect it, format it as infix, C#,
 Draw a target curve in the Python demonstrator and watch HeuristicLib evolve candidate expressions. The browser displays each generation and the final tradeoff between fit and expression complexity.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/heal-research/HeuristicLib/main/python-samples/PythonInteractiveDemonstrator/documentation/demo.gif" alt="Interactive symbolic regression demonstrator" width="480">
+  <a href="https://heuristiclib.github.io/examples/python-symbolic-regression.html#interactive-application"><img src="https://raw.githubusercontent.com/heal-research/HeuristicLib/main/docs/public/interactive-symbolic-regression.webp" alt="Interactive symbolic regression demonstrator. Open the documentation to watch it run." width="480"></a>
 </p>
 
 The complete application is in [`python-samples/PythonInteractiveDemonstrator`](https://github.com/heal-research/HeuristicLib/tree/main/python-samples/PythonInteractiveDemonstrator). It uses pythonnet to host HeuristicLib from a FastAPI application.
 
 ## What is included
 
-| Area                      | Available components                                                                     |
-| ------------------------- | ---------------------------------------------------------------------------------------- |
-| Algorithms                | Genetic algorithm, evolution strategy, NSGA-II and hill climbing                         |
-| Candidate representations | Real, integer, Boolean and permutation vectors plus symbolic expression trees            |
-| Operators                 | Creation, crossover, mutation, selection, replacement, refinement and composition        |
-| Execution                 | Streamed states, cancellation, deterministic random streams and configurable concurrency |
-| Experiments               | Repetitions, typed parameter grids, concurrent trials and analyzers                      |
-| Analysis                  | Quality progress, evaluation counts, duration and run observability                      |
-| Problems                  | Numerical test functions, traveling salesperson and symbolic regression                  |
+| Area                      | Available components                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| Algorithms                | Genetic algorithm, offspring selection, evolution strategy, CMA-ES, NSGA-II and hill climbing |
+| Candidate representations | Real, integer, Boolean and permutation vectors plus symbolic expression trees                 |
+| Operators                 | Creation, crossover, mutation, selection, replacement, refinement and composition             |
+| Execution                 | Streamed states, cancellation, deterministic random streams and configurable concurrency      |
+| Experiments               | Repetitions, typed parameter grids, concurrent trials and analyzers                           |
+| Analysis                  | Quality progress, evaluation counts, duration and run observability                           |
+| Problems                  | Numerical test functions, traveling salesperson and symbolic regression                       |
 
 Research algorithms such as ALPS and the open ended relevant alleles preserving genetic algorithm are in `HEAL.HeuristicLib.Experimental`. The Experimental package also owns genealogy workflows and population level or Pareto history analyzers. Static Quadratic Assignment is part of the main package, while its dynamic variants remain Experimental. Add an explicit package reference when an example or application uses an Experimental feature:
 
@@ -190,7 +190,7 @@ dotnet add package HEAL.HeuristicLib.Experimental --prerelease
 ## Documentation
 
 - [Build your first optimizer](https://heuristiclib.github.io/guide/getting-started.html)
-- [Understand the core concepts](https://heuristiclib.github.io/guide/fundamentals/core-concepts.html)
+- [Understand the core concepts](https://heuristiclib.github.io/guide/)
 - [Choose an algorithm](https://heuristiclib.github.io/guide/fundamentals/algorithms.html)
 - [Run repeatable experiments](https://heuristiclib.github.io/guide/execution/experiments.html)
 - [Train symbolic regression models](https://heuristiclib.github.io/examples/symbolic-regression.html)
@@ -199,7 +199,7 @@ dotnet add package HEAL.HeuristicLib.Experimental --prerelease
 
 ## Build the repository
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), then run:
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) or later, then run:
 
 ```console
 dotnet restore

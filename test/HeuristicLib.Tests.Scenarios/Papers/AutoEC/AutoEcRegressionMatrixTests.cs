@@ -30,7 +30,7 @@ public partial class AutoEcPaperScenarioTests
         var child = new InspectTransferredRegressionPopulation((received, currentProblem) =>
         {
             inspections++;
-            var survivor = received.Population.Single();
+            var survivor = received.Population.EvaluatedCandidates.Single();
             var loss = Metrics.MSE.Evaluate(survivor.Candidate.Evaluate(currentProblem.CurrentData.Inputs), currentProblem.CurrentData.Target.Values.Span);
             loss.ShouldBeLessThan(1e-8);
             survivor.ObjectiveVector[0].ShouldBe(loss, 1e-12);
@@ -39,11 +39,11 @@ public partial class AutoEcPaperScenarioTests
         var wrapper = new RegressionRaceStartAlgorithm(child, ProblemEvaluator.For(problem),
             new NumericParameterFittingRefiner { MaximumIterations = 30 });
         var execution = ResolutionScope.Create().Resolve<ExpressionTree, ExpressionTreeSearchSpace,
-            ConceptDriftSymbolicRegressionProblem, PopulationState<ExpressionTree>>(wrapper);
-        await foreach (var _ in execution.RunStreamingAsync(problem, RandomNumberGenerator.Create(123), state, TestContext.Current.CancellationToken))
+            ConceptDriftSymbolicRegressionProblem, PopulationState<ExpressionTree>>(wrapper, problem);
+        await foreach (var _ in execution.RunStreamingAsync(RandomNumberGenerator.Create(123), state, TestContext.Current.CancellationToken))
         { }
         inspections.ShouldBe(1);
-        state.Population.Single().ObjectiveVector[0].ShouldBe(-123);
+        state.Population.EvaluatedCandidates.Single().ObjectiveVector[0].ShouldBe(-123);
     }
 
     [Fact]
@@ -127,14 +127,14 @@ public partial class AutoEcPaperScenarioTests
         : Algorithm<InspectTransferredRegressionPopulation, ExpressionTree, ExpressionTreeSearchSpace,
             ConceptDriftSymbolicRegressionProblem, PopulationState<ExpressionTree>>
     {
-        public override ExecutionFactory<AlgorithmExecution<ExpressionTree, ExpressionTreeSearchSpace,
-            ConceptDriftSymbolicRegressionProblem, PopulationState<ExpressionTree>>> CreateExecutionFactory() => _ => new Execution(Inspect);
+        protected override IAlgorithmExecutor<PopulationState<ExpressionTree>> CreateExecutor(ResolutionScope<ExpressionTree, ExpressionTreeSearchSpace,
+            ConceptDriftSymbolicRegressionProblem, PopulationState<ExpressionTree>> scope) => new Execution(Inspect, scope.Problem);
 
-        private sealed class Execution(Action<PopulationState<ExpressionTree>, ConceptDriftSymbolicRegressionProblem> inspect)
-            : AlgorithmExecution<ExpressionTree, ExpressionTreeSearchSpace, ConceptDriftSymbolicRegressionProblem, PopulationState<ExpressionTree>>
+        private sealed class Execution(Action<PopulationState<ExpressionTree>, ConceptDriftSymbolicRegressionProblem> inspect, ConceptDriftSymbolicRegressionProblem problem)
+            : AlgorithmExecutor<PopulationState<ExpressionTree>>
         {
             public override async IAsyncEnumerable<PopulationState<ExpressionTree>> RunStreamingAsync(
-                ConceptDriftSymbolicRegressionProblem problem, IRandomNumberGenerator random,
+                IRandomNumberGenerator random,
                 PopulationState<ExpressionTree>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
             {
                 ct.ThrowIfCancellationRequested();

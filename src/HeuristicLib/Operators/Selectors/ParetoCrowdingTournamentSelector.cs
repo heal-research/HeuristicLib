@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Selectors;
 using HEAL.HeuristicLib.Problems;
@@ -6,11 +7,28 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <remarks>
+/// Described as binary tournament selection using the crowded-comparison operator by Deb, Pratap, Agarwal and
+/// Meyarivan (2002), A Fast and Elitist Multiobjective Genetic Algorithm: NSGA-II, IEEE Transactions on Evolutionary
+/// Computation 6(2).
+/// </remarks>
 public record ParetoCrowdingTournamentSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {
+    /// <summary>The number of uniformly drawn participants of each tournament; the best one is selected.</summary>
+    /// <remarks>Sizes below one act as one, a uniform random pick.</remarks>
     public int TournamentSize { get; init; } = 2;
     public bool DominateOnEqualities { get; init; }
+
+    public static Parameter<ParetoCrowdingTournamentSelector<TCandidate>, int> TournamentSizeParameter { get; } =
+        new(nameof(TournamentSize), static selector => selector.TournamentSize, static (selector, value) => selector with { TournamentSize = value });
+
+    public static Parameter<ParetoCrowdingTournamentSelector<TCandidate>, bool> DominateOnEqualitiesParameter { get; } =
+        new(nameof(DominateOnEqualities), static selector => selector.DominateOnEqualities, static (selector, value) => selector with { DominateOnEqualities = value });
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [TournamentSizeParameter, DominateOnEqualitiesParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public ParetoCrowdingTournamentSelector(bool dominateOnEqualities)
     {

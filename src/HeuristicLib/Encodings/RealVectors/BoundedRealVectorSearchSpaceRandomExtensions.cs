@@ -6,16 +6,19 @@ public static class BoundedRealVectorSearchSpaceRandomExtensions
 {
     extension(IRandomNumberGenerator random)
     {
+        /// <summary>
+        /// Draws a vector uniformly within the search space bounds, or within overriding bounds that lie inside them.
+        /// </summary>
+        /// <exception cref="ArgumentException">
+        /// The effective bounds are not valid finite bounds for the search space length, or an override reaches outside
+        /// the search space bounds.
+        /// </exception>
         public RealVector NextRealVectorUniform(BoundedRealVectorSearchSpace searchSpace, RealVector? minimum = null, RealVector? maximum = null)
         {
-            if (minimum is not null && (minimum < searchSpace.Minimum).Any())
+            var violation = searchSpace.FindSamplingBoundsViolation(minimum, maximum);
+            if (violation is not null)
             {
-                throw new ArgumentException("Minimum values must be greater or equal to searchSpace minimum values");
-            }
-
-            if (maximum is not null && (maximum > searchSpace.Maximum).Any())
-            {
-                throw new ArgumentException("Maximum values must be less or equal to searchSpace maximum values");
+                throw violation;
             }
 
             return random.NextRealVectorUniform(minimum ?? searchSpace.Minimum, maximum ?? searchSpace.Maximum, searchSpace.Length);

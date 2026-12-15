@@ -3,23 +3,35 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Encodings.Permutations;
 
-/// <summary>Moves one randomly chosen element to a randomly chosen position.</summary>
-/// <remarks>Permutations with fewer than two elements are returned unchanged without random draws.</remarks>
-public sealed record InsertionMutator : SingleCandidateMutator<Permutation>
+/// <summary>
+/// Moves a uniformly chosen element to a uniformly chosen final position. Equal positions leave the candidate unchanged.
+/// Candidates shorter than two elements are returned unchanged without drawing randomness.
+/// </summary>
+/// <remarks>
+/// Described as insertion mutation by Fogel (1988), An Evolutionary Approach to the Traveling Salesman Problem,
+/// Biological Cybernetics 60(2).
+/// </remarks>
+public record InsertionMutator : SingleCandidateMutator<Permutation>
 {
-    public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) =>
-        Mutate(parent, random);
+    public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) => Mutate(parent, random);
 
-    public static Permutation Mutate(Permutation parent, IRandomNumberGenerator random)
+    public static Permutation Mutate(Permutation candidate, IRandomNumberGenerator random)
     {
-        if (parent.Count < 2)
-            return parent;
+        if (candidate.Count < 2)
+            return candidate;
 
-        var cutIndex = random.NextInt(parent.Count);
-        var insertIndex = random.NextInt(parent.Count);
-        if (cutIndex == insertIndex)
-            return parent;
+        var source = random.NextInt(candidate.Count);
+        var destination = random.NextInt(candidate.Count);
+        if (source == destination)
+            return candidate;
 
-        return TranslocationMutator.Mutate(parent, cutIndex, cutIndex, insertIndex);
+        var elements = candidate.ToArray();
+        var moved = elements[source];
+        if (source < destination)
+            Array.Copy(elements, source + 1, elements, source, destination - source);
+        else
+            Array.Copy(elements, destination, elements, destination + 1, source - destination);
+        elements[destination] = moved;
+        return Permutation.FromOwnedArray(elements);
     }
 }

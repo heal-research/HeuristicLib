@@ -1,6 +1,4 @@
-using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.SearchSpaces;
@@ -21,6 +19,7 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
     Problem<TSelf, TCandidate, TSearchSpace>,
     IDynamicProblem<TCandidate, TSearchSpace>,
     IUpdateRequestable,
+    IIterationUpdatable,
     IDisposable
     where TSelf : Problem<TSelf, TCandidate, TSearchSpace>
     where TSearchSpace : class, ISearchSpace<TCandidate>
@@ -39,14 +38,27 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
         EnvironmentRandom = environmentRandom;
     }
 
-    public ExecutionConcurrency Concurrency { get; init; } = ExecutionConcurrency.Sequential();
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is 0 or less than -1.</exception>
+    public int MaxDegreeOfParallelism
+    {
+        get;
+        init
+        {
+            if (value is 0 or < -1)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The maximum degree of parallelism must be positive or -1.");
+            field = value;
+        }
+    } = 1;
 
     public IEpochSchedule EpochSchedule { get; }
 
     /// <summary>
     /// The environment version currently in effect, which is the number of updates that have been applied.
     /// </summary>
-    public int CurrentEpoch { get; private set; }
+    private int currentEpoch;
+
+    public int CurrentEpoch => Volatile.Read(ref currentEpoch);
 
     protected IRandomNumberGenerator EnvironmentRandom { get; }
 
@@ -54,9 +66,9 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
     internal long TotalEvaluations => Interlocked.Read(ref totalEvaluations);
 
     /// <summary>
-    /// Evaluates one batch of candidates.
+    /// Evaluates one batch of candidates, checking the token before each.
     /// </summary>
-    public sealed override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+    public sealed override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
 
@@ -65,7 +77,13 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
         // rather than when the previous batch ended leaves that batch readable against the environment that scored it.
         ApplyUpdatesDueAt(UpdatePolicy.AfterEachBatchEvaluation);
 
-        return BatchExecution.Execute(candidates, Evaluate, random, Concurrency);
+        return BatchExecution.Execute(
+            candidates,
+            (problem: this, cancellationToken),
+            static (candidate, itemRandom, state) => state.problem.EvaluateInBatch(candidate, itemRandom, state.cancellationToken),
+            random,
+            MaxDegreeOfParallelism,
+            cancellationToken);
     }
 
     /// <summary>
@@ -73,7 +91,7 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
     /// update policy applies its updates at.
     /// </summary>
     // this method will be called in parallel
-    private ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random)
+    private ObjectiveVector EvaluateInBatch(TCandidate candidate, IRandomNumberGenerator random, CancellationToken cancellationToken)
     {
         ApplyUpdatesDueAt(UpdatePolicy.AfterEachEvaluation);
 
@@ -82,9 +100,12 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
         rwLock.EnterReadLock();
         try
         {
-            return Evaluate(candidate, random, ReportEvaluation());
+            return Evaluate(candidate, random, ReportEvaluation(), cancellationToken);
         }
-        finally { rwLock.ExitReadLock(); }
+        finally
+        {
+            rwLock.ExitReadLock();
+        }
     }
 
     /// <summary>
@@ -119,18 +140,14 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
     /// </summary>
     protected abstract ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random, int epoch);
 
-    /// <summary>
-    /// Creates the module that applies deferred updates at an algorithm's iteration boundary. Pass it to run creation.
-    /// </summary>
+    /// <summary>Scores one candidate against the environment version <paramref name="epoch"/> names and can be canceled.</summary>
     /// <remarks>
-    /// Only <see cref="UpdatePolicy.AfterEachIteration"/> needs this, because an iteration belongs to an algorithm
-    /// rather than to the problem. Every other policy needs nothing installed.
+    /// Override this when evaluating one candidate takes long, such as a simulation, and pass the token on or check it
+    /// regularly with <see cref="CancellationToken.ThrowIfCancellationRequested"/>. By default it evaluates without the token.
     /// </remarks>
-    public Aspect CreateIterationUpdateAspect<TSearchState>(IAlgorithm<TCandidate, TSearchState> algorithm)
-        where TSearchState : class, ISearchState =>
-        Aspect.Observe<TCandidate, TSearchSpace, IProblem<TCandidate, TSearchSpace>, TSearchState>(algorithm, _ => CompleteIteration());
+    protected virtual ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random, int epoch, CancellationToken cancellationToken) => Evaluate(candidate, random, epoch);
 
-    internal void CompleteIteration()
+    void IIterationUpdatable.CompleteIteration()
     {
         if (updatePolicy == UpdatePolicy.AfterEachIteration)
         {
@@ -171,7 +188,14 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
         }
     }
 
-    void IUpdateRequestable.RequestUpdate() => RequestUpdate();
+    void IUpdateRequestable.RequestUpdate(int expectedEpoch)
+    {
+        lock (epochLock)
+        {
+            if (CurrentEpoch == expectedEpoch)
+                RequestUpdate();
+        }
+    }
 
 
     /// <summary>
@@ -194,11 +218,14 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
                 {
                     Update();
                     pendingUpdates--;
-                    CurrentEpoch++;
+                    Interlocked.Increment(ref currentEpoch);
                 }
             }
         }
-        finally { rwLock.ExitWriteLock(); }
+        finally
+        {
+            rwLock.ExitWriteLock();
+        }
     }
 
     /// <summary>
@@ -239,5 +266,18 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
 /// </remarks>
 internal interface IUpdateRequestable
 {
-    void RequestUpdate();
+    void RequestUpdate(int expectedEpoch);
+}
+
+/// <summary>
+/// Lets <see cref="IterationUpdatingAlgorithm{TCandidate, TSearchState}"/> end an iteration on the dynamic problem of the
+/// call it wraps, which it knows only by the run's problem type.
+/// </summary>
+/// <remarks>
+/// Internal, because an iteration ends when the algorithm yields a state, not when a caller says so.
+/// </remarks>
+internal interface IIterationUpdatable
+{
+    /// <summary>Applies the pending updates if the update policy waits for the end of an iteration.</summary>
+    void CompleteIteration();
 }

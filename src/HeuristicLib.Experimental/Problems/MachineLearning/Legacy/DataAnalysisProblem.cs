@@ -16,6 +16,6 @@ public abstract class DataAnalysisProblem<TSelf, TProblemData, TCandidate, TSear
     } = problemData;
 
     // Maybe earlier in the hierarchy for general deterministic problems?
-    public sealed override ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random) => Evaluate(candidate);
+    public sealed override ObjectiveVector Evaluate(TCandidate candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default) => Evaluate(candidate);
     public abstract ObjectiveVector Evaluate(TCandidate candidate);
 }

@@ -16,13 +16,13 @@ public class PredefinedPermutationCreatorTests
         Permutation second = [2, 1, 0];
         var creator = new PredefinedPermutationCreator([first, second]);
         var problem = FuncProblem.Create((Permutation candidate) => candidate[0], new PermutationSearchSpace(3), SingleObjective.Minimize);
-        var scope = ResolutionScope.Create().For<Permutation, PermutationSearchSpace, FuncProblem<Permutation, PermutationSearchSpace>>();
+        var scope = ResolutionScope.Create().For<Permutation, PermutationSearchSpace, FuncProblem<Permutation, PermutationSearchSpace>>(problem);
         var random = new SequenceRandomNumberGenerator();
 
-        scope.Resolve(creator).Create(3, random, problem.SearchSpace, problem).ShouldBe([first, second, first]);
-        scope.Resolve(creator).Create(2, random, problem.SearchSpace, problem).ShouldBe([second, first]);
-        var independent = ResolutionScope.Create().For<Permutation, PermutationSearchSpace, FuncProblem<Permutation, PermutationSearchSpace>>();
-        independent.Resolve(creator).Create(1, random, problem.SearchSpace, problem).ShouldBe([first]);
+        scope.Resolve(creator).Create(3, random).ShouldBe([first, second, first]);
+        scope.Resolve(creator).Create(2, random).ShouldBe([second, first]);
+        var independent = ResolutionScope.Create().For<Permutation, PermutationSearchSpace, FuncProblem<Permutation, PermutationSearchSpace>>(problem);
+        independent.Resolve(creator).Create(1, random).ShouldBe([first]);
     }
 
     [Fact]
@@ -32,9 +32,9 @@ public class PredefinedPermutationCreatorTests
         Permutation second = [2, 1, 0];
         var creator = new PredefinedPermutationCreator([first, second]) { WithRandom = true };
         var problem = FuncProblem.Create((Permutation candidate) => candidate[0], new PermutationSearchSpace(3), SingleObjective.Minimize);
-        var scope = ResolutionScope.Create().For<Permutation, PermutationSearchSpace, FuncProblem<Permutation, PermutationSearchSpace>>();
+        var scope = ResolutionScope.Create().For<Permutation, PermutationSearchSpace, FuncProblem<Permutation, PermutationSearchSpace>>(problem);
 
-        scope.Resolve(creator).Create(4, new SequenceRandomNumberGenerator(0.9, 0.9, 0.1, 0.9), problem.SearchSpace, problem)
+        scope.Resolve(creator).Create(4, new SequenceRandomNumberGenerator(0.9, 0.9, 0.1, 0.9))
             .ShouldBe([second, second, first, second]);
     }
 
@@ -51,9 +51,13 @@ public class PredefinedPermutationCreatorTests
     }
 
     [Fact]
-    public void Preparation_RejectsAnEmptyList() =>
-        Should.Throw<InvalidOperationException>(() => new PredefinedPermutationCreator([])
-            .CreateExecutionFactory<PermutationSearchSpace, FuncProblem<Permutation, PermutationSearchSpace>>());
+    public void Preparation_RejectsAnEmptyList()
+    {
+        var problem = FuncProblem.Create((Permutation candidate) => candidate[0], new PermutationSearchSpace(3), SingleObjective.Minimize);
+        Should.Throw<InvalidOperationException>(() => ResolutionScope.Create()
+            .For<Permutation, PermutationSearchSpace, FuncProblem<Permutation, PermutationSearchSpace>>(problem)
+            .Resolve(new PredefinedPermutationCreator([])));
+    }
 
     [Fact]
     public void Create_RejectsInvalidRequestsBeforeRandomnessOrCursorChanges()
@@ -62,16 +66,19 @@ public class PredefinedPermutationCreatorTests
         var second = Permutation.Create(2, 1, 0);
         var creator = new PredefinedPermutationCreator([first, second]);
         var problem = FuncProblem.Create((Permutation candidate) => candidate[0], new PermutationSearchSpace(3), SingleObjective.Minimize);
-        var scope = ResolutionScope.Create().For<Permutation, PermutationSearchSpace, FuncProblem<Permutation, PermutationSearchSpace>>();
+        var scope = ResolutionScope.Create().For<Permutation, PermutationSearchSpace, FuncProblem<Permutation, PermutationSearchSpace>>(problem);
         var execution = scope.Resolve(creator);
         var random = new SequenceRandomNumberGenerator();
 
-        Should.Throw<ArgumentOutOfRangeException>(() => execution.Create(-1, random, problem.SearchSpace, problem));
-        Should.Throw<ArgumentException>(() => execution.Create(1, random, new PermutationSearchSpace(4), problem));
-        execution.Create(0, random, problem.SearchSpace, problem).ShouldBeEmpty();
-        execution.Create(1, random, problem.SearchSpace, problem).ShouldBe([first]);
+        Should.Throw<ArgumentOutOfRangeException>(() => execution.Create(-1, random));
+        var incompatibleProblem = FuncProblem.Create((Permutation candidate) => candidate[0], new PermutationSearchSpace(4), SingleObjective.Minimize);
+        Should.Throw<InvalidOperationException>(() => ResolutionScope.Create()
+            .For<Permutation, PermutationSearchSpace, FuncProblem<Permutation, PermutationSearchSpace>>(incompatibleProblem).Resolve(creator));
+        execution.Create(0, random).ShouldBeEmpty();
+        execution.Create(1, random).ShouldBe([first]);
 
         var randomExecution = scope.Resolve(creator with { WithRandom = true });
-        Should.Throw<ArgumentException>(() => randomExecution.Create(1, random, new PermutationSearchSpace(4), problem));
+        Should.Throw<InvalidOperationException>(() => ResolutionScope.Create()
+            .For<Permutation, PermutationSearchSpace, FuncProblem<Permutation, PermutationSearchSpace>>(incompatibleProblem).Resolve(creator with { WithRandom = true }));
     }
 }

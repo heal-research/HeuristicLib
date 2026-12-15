@@ -6,6 +6,16 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Problems.MachineLearning;
 
+/// <summary>
+/// Searches for an expression tree that predicts the training target from the training inputs, scored by prediction
+/// metrics and expression metrics.
+/// </summary>
+/// <remarks>
+/// Symbolic regression by genetic programming as described by Koza (1992), Genetic Programming: On the Programming of
+/// Computers by Means of Natural Selection, MIT Press. Linear scaling fits the predictions to the target by least squares
+/// before scoring them, as introduced by Keijzer (2003), Improving Symbolic Regression with Interval Arithmetic and
+/// Linear Scaling, Genetic Programming: 6th European Conference, EuroGP 2003, Springer.
+/// </remarks>
 public sealed class SymbolicRegressionProblem
     : SingleSolutionProblem<SymbolicRegressionProblem, ExpressionTree, ExpressionTreeSearchSpace>,
         IRegressionProblem<ExpressionTree, ExpressionTreeSearchSpace>
@@ -84,7 +94,7 @@ public sealed class SymbolicRegressionProblem
         return new ObjectiveVector(values);
     }
 
-    public override ObjectiveVector Evaluate(ExpressionTree expression, IRandomNumberGenerator random) =>
+    public override ObjectiveVector Evaluate(ExpressionTree expression, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
         Evaluate(expression);
 
     private static void ValidateVariables(RegressionData trainingData, ExpressionTreeSearchSpace searchSpace)

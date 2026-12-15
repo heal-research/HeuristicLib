@@ -1,6 +1,6 @@
 namespace HEAL.HeuristicLib.Algorithms;
 
-public record PopulationState<TCandidate> : SearchState
+public record PopulationState<TCandidate> : SearchState, IPopulationState<TCandidate>
 {
     public required Population<TCandidate> Population { get; init; }
 }

@@ -1,23 +1,27 @@
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Encodings.Permutations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Tests.Architecture;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
+using Microsoft.CodeAnalysis;
 
 namespace HEAL.HeuristicLib.Tests.Operators;
 
 public class OperatorStaticMethodGuidelineTests
 {
+    private static readonly Lazy<IAssemblySymbol> Main =
+        new(() => SourceCompilation.CreateMainCompilation(SourceCompilation.FindRepositoryRoot()).Compilation.Assembly);
+
     [Fact]
     public void TournamentSelector_InstanceAndStaticProduceSameSelection()
     {
         var population = CreateSingleObjectivePopulation();
         var objective = CreateSingleObjective();
 
-        var viaInstance = new TournamentSelector<int>(tournamentSize: 3)
-            .Select(population, objective, count: 4, RandomNumberGenerator.Create(123));
+        var viaInstance = ResolutionScope.Create().For<int, ISearchSpace<int>, DummyProblem<int>>(new(DummySearchSpace<int>.Instance, objective))
+            .Resolve(new TournamentSelector<int>(tournamentSize: 3))
+            .Select(population, count: 4, RandomNumberGenerator.Create(123));
         var viaStatic = TournamentSelector.Select(population, objective, count: 4, RandomNumberGenerator.Create(123), tournamentSize: 3);
 
         viaStatic.ShouldBe(viaInstance);
@@ -35,8 +39,9 @@ public class OperatorStaticMethodGuidelineTests
         ];
         var objective = CreateBiObjective();
 
-        var viaInstance = new ParetoCrowdingTournamentSelector<int>(dominateOnEqualities: false) { TournamentSize = 3 }
-            .Select(population, objective, count: 4, RandomNumberGenerator.Create(456));
+        var viaInstance = ResolutionScope.Create().For<int, ISearchSpace<int>, DummyProblem<int>>(new(DummySearchSpace<int>.Instance, objective))
+            .Resolve(new ParetoCrowdingTournamentSelector<int>(dominateOnEqualities: false) { TournamentSize = 3 })
+            .Select(population, count: 4, RandomNumberGenerator.Create(456));
         var viaStatic = ParetoCrowdingTournamentSelector.Select(population, objective, count: 4, RandomNumberGenerator.Create(456), dominateOnEqualities: false, tournamentSize: 3);
 
         viaStatic.ShouldBe(viaInstance);
@@ -53,7 +58,7 @@ public class OperatorStaticMethodGuidelineTests
         ]).ToPopulationState();
         var target = new ObjectiveVector(1.0);
 
-        var viaInstance = new TargetTerminator<int>(target).IsTerminalState(state, DummySearchSpace<int>.Instance, problem);
+        var viaInstance = new TargetTerminator<int>(target).IsTerminalState(state, RandomNumberGenerator.Create(0), DummySearchSpace<int>.Instance, problem);
         var viaCore = TargetTerminator.IsTerminalState(state, problem, target);
 
         viaCore.ShouldBe(viaInstance);
@@ -72,8 +77,8 @@ public class OperatorStaticMethodGuidelineTests
         var viaInstance = new RemoveDuplicatesInterceptor<string, PopulationState<string>>(comparer).Transform(state, previousState: null, RandomNumberGenerator.Create(1));
         var viaStatic = RemoveDuplicatesInterceptor.Transform(state, previousState: null, comparer);
 
-        viaStatic.Population.ShouldBe(viaInstance.Population);
-        viaStatic.Population.Select(x => x.Candidate).ShouldBe(["A", "B"]);
+        viaStatic.Population.EvaluatedCandidates.ShouldBe(viaInstance.Population.EvaluatedCandidates);
+        viaStatic.Population.EvaluatedCandidates.Select(x => x.Candidate).ShouldBe(["A", "B"]);
     }
 
     [Fact]
@@ -87,19 +92,26 @@ public class OperatorStaticMethodGuidelineTests
         child.Order().ToArray().ShouldBe([0, 1, 2, 3]);
     }
 
-    [Fact]
-    public void ChangedOperatorRecords_ExposeOnlyImmutableConfigurationProperties()
+    [Theory]
+    [InlineData(typeof(NormalDistributedCreator))]
+    [InlineData(typeof(Encodings.IntegerVectors.NormalDistributedCreator))]
+    [InlineData(typeof(BalancedTreeCreator))]
+    [InlineData(typeof(SelfAdaptiveSimulatedBinaryCrossover))]
+    [InlineData(typeof(SubtreeCrossover))]
+    [InlineData(typeof(TournamentSelector<>))]
+    [InlineData(typeof(ParetoCrowdingTournamentSelector<>))]
+    [InlineData(typeof(ProportionalSelector<>))]
+    [InlineData(typeof(TargetTerminator<>))]
+    [InlineData(typeof(RemoveDuplicatesInterceptor<,>))]
+    public void ChangedOperatorRecords_ExposeOnlyImmutableConfigurationProperties(Type type)
     {
-        AssertImmutableDeclaredProperties(typeof(NormalDistributedCreator));
-        AssertImmutableDeclaredProperties(typeof(Encodings.IntegerVectors.NormalDistributedCreator));
-        AssertImmutableDeclaredProperties(typeof(BalancedTreeCreator));
-        AssertImmutableDeclaredProperties(typeof(SelfAdaptiveSimulatedBinaryCrossover));
-        AssertImmutableDeclaredProperties(typeof(SubtreeCrossover));
-        AssertImmutableDeclaredProperties(typeof(TournamentSelector<int>));
-        AssertImmutableDeclaredProperties(typeof(ParetoCrowdingTournamentSelector<int>));
-        AssertImmutableDeclaredProperties(typeof(ProportionalSelector<int>));
-        AssertImmutableDeclaredProperties(typeof(TargetTerminator<int>));
-        AssertImmutableDeclaredProperties(typeof(RemoveDuplicatesInterceptor<string, PopulationState<string>>));
+        var record = Main.Value.GetTypeByMetadataName(type.FullName!).ShouldNotBeNull();
+
+        var mutableProperties = record.GetMembers().OfType<IPropertySymbol>()
+            .Where(property => property is { DeclaredAccessibility: Accessibility.Public, IsStatic: false, SetMethod.IsInitOnly: false })
+            .Select(property => property.Name);
+
+        mutableProperties.ShouldBeEmpty();
     }
 
     private static IReadOnlyList<EvaluatedCandidate<int>> CreateSingleObjectivePopulation()
@@ -130,7 +142,7 @@ public class OperatorStaticMethodGuidelineTests
         public ISearchSpace<TCandidate> SearchSpace { get; } = searchSpace;
         public ObjectiveDirections Objective { get; } = objective;
 
-        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
+        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
     }
 
@@ -145,19 +157,4 @@ public class OperatorStaticMethodGuidelineTests
             StringComparer.OrdinalIgnoreCase.GetHashCode(obj);
     }
 
-    private static void AssertImmutableDeclaredProperties(Type type)
-    {
-        var mutableProperties = type
-                                .GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
-                                .Where(property => property.SetMethod is not null && !IsInitOnly(property))
-                                .Select(property => property.Name)
-                                .ToArray();
-
-        mutableProperties.ShouldBeEmpty();
-    }
-
-    private static bool IsInitOnly(PropertyInfo property)
-    {
-        return property.SetMethod?.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit)) == true;
-    }
 }

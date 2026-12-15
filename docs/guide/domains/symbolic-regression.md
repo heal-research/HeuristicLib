@@ -13,8 +13,8 @@ input features. HeuristicLib composes it from parts that each own one concern:
 | `SymbolicRegressor`              | The fitted predictor used after the search.                                               |
 
 The genotype owns structure only. Search spaces and operators produce and validate
-candidates but never evaluate them; the problem evaluates but never changes them;
-refiners are the one place a candidate is transformed.
+candidates. Evaluators and the problem score them without changing them.
+Variation operators and refiners produce transformed candidates.
 
 ## Search space
 
@@ -49,26 +49,29 @@ Numeric terminals come in two kinds:
   an evolvable constant with a zero-width distribution.
 - `Symbols.Constant(initialDistribution, perturbation)` is an evolvable constant,
   sampled from its initial distribution when created and changed by local mutation
-  afterwards. These are the values numeric parameter fitting optimizes.
+  afterwards. These are the values numeric parameter fitting adjusts.
 
-Creation and local change are deliberately separate: an initial distribution samples
+Creation and local change are separate settings: an initial distribution samples
 new values, a perturbation transforms an existing one. **Neither is a bound.** An
-initial `Uniform(-1, 1)` does not constrain what later mutation or parameter fitting
-may reach; hard value bounds are out of scope.
+initial `UniformDoubleDistribution(-1, 1)` does not constrain what later mutation or parameter fitting
+may reach. Hard value bounds are out of scope.
 
-`NumericPerturbation` provides:
+The perturbations derive from `NumericPerturbation`:
 
-| Perturbation                    | Effect                                                             |
-| ------------------------------- | ------------------------------------------------------------------ |
-| `Additive(delta)`               | `value + delta`                                                    |
-| `Multiplicative(relativeDelta)` | `value * (1 + delta)`, relative to the current value               |
-| `Resample(distribution)`        | discard the value, sample the given distribution                   |
-| `ResampleInitial()`             | discard the value, sample the owning symbol's initial distribution |
-| `Choose(weighted)`              | pick one perturbation by weight; nestable                          |
-| `Chain(perturbations)`          | apply in sequence and change nothing if any stage is inapplicable  |
+| Perturbation                                                   | Effect                                                             |
+| -------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `AdditiveNumericPerturbation(deltaDistribution)`               | `value + delta`                                                    |
+| `MultiplicativeNumericPerturbation(relativeDeltaDistribution)` | `value * (1 + delta)`, relative to the current value               |
+| `ResampleNumericPerturbation(distribution)`                    | discard the value, sample the given distribution                   |
+| `ResampleInitialNumericPerturbation()`                         | discard the value, sample the owning symbol's initial distribution |
+| `ChooseNumericPerturbation(options)`                           | pick one perturbation by weight. Nestable                          |
+| `ChainNumericPerturbation(stages)`                             | apply in sequence and change nothing if any stage is inapplicable  |
 
-`NumericPerturbation.Default` is `Choose(80% Multiplicative(Uniform(-0.1, 0.1)), 20%
-ResampleInitial())` over a `Uniform(-1, 1)` initial distribution. The resampling branch
+`NumericPerturbation.Default` chooses a `MultiplicativeNumericPerturbation` over
+`UniformDoubleDistribution(-0.1, 0.1)` with weight `0.8` and a
+`ResampleInitialNumericPerturbation` with weight `0.2`. `Symbols.Constant()` uses it
+together with a `UniformDoubleDistribution(-1, 1)` initial distribution when neither is
+supplied. The resampling branch
 exists so an exact zero can escape an otherwise multiplicative step. Distributions
 support weighted mixtures and may be nested.
 
@@ -109,27 +112,27 @@ never mutate their inputs.
 | `ProbabilisticTreeCreator`     | Luke's PTC2. Targets a requested length, drawn uniformly from the search-space range unless a distribution is supplied.                   |
 
 Depth settings are nullable and inherit the search-space limits when left unset. An
-explicit setting must stay feasible within those limits; a larger candidate domain
+explicit setting must stay feasible within those limits. A larger candidate domain
 needs a larger search space, not a larger operator setting.
 
 ### Crossover and mutation
 
 `SubtreeCrossover` selects one destination point and one valid donor without retry
-loops. Its `InternalNodeProbability` defaults to uniform selection over all nodes;
-setting `0.9` gives the conventional Koza-style bias toward internal nodes.
+loops. Its `InternalNodeProbability` defaults to uniform selection over all nodes.
+Setting `0.9` gives the conventional Koza-style bias toward internal nodes.
 
 | Mutator                    | Behavior                                                                                                                                                                     |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NodeReplacementMutator`   | Replaces a symbol while keeping the children, when arity allows.                                                                                                             |
 | `SubtreeMutator`           | Replaces one occurrence with a freshly created subtree that fits the exact remaining budget.                                                                                 |
 | `ShrinkSubtreeMutator`     | Replaces an operation occurrence with a terminal, so length strictly decreases.                                                                                              |
-| `LocalPerturbationMutator` | Perturbs numeric and variable payloads. `One`, `All`, and `Each(probability)` select how many points are touched; the perturbation itself belongs to the originating symbol. |
+| `LocalPerturbationMutator` | Perturbs numeric and variable payloads. `One`, `All`, and `Each(probability)` select how many points are touched. The perturbation itself belongs to the originating symbol. |
 
-Combine them with the general `ChooseOneMutator` rather than a symbolic-expression
+Combine them with the general `ChoosePerItem` rather than a symbolic-expression
 specific multi-mutator:
 
 ```csharp
-Mutator = new ChooseOneMutator<ExpressionTree>(
+Mutator = new ChoosePerItem<Mutation, ExpressionTree>(
     [new NodeReplacementMutator(), new SubtreeMutator(), new LocalPerturbationMutator()])
 {
     Weights = [1.0, 1.0, 1.0]
@@ -145,8 +148,8 @@ one search space. The simple constructor defaults to `Metrics.MSE`:
 var problem = new SymbolicRegressionProblem(data, Metrics.RMSE, searchSpace);
 ```
 
-Two metric families are available. **Prediction metrics** (`IRegressionMetric`)
-compare predictions with the target; **expression metrics** (`IExpressionMetric`)
+Two metric families are available. **Regression metrics** (`IRegressionMetric`)
+compare predictions with the target. **expression metrics** (`IExpressionMetric`)
 inspect the genotype without predicting anything:
 
 ```csharp
@@ -159,11 +162,26 @@ var problem = new SymbolicRegressionProblem(
 
 The objective vector is then `[MSE, Length]`, with both directions minimizing.
 
-Prediction metrics are calculated once from one shared prediction vector and appear
+A regression metric is an `IPredictionMetric<double>`, as
+[data and machine learning](/guide/domains/data-and-machine-learning#metrics)
+explains, and the problem keeps its regression metrics in `PredictionMetrics`.
+The static class `ExpressionMetrics` offers `Length`, `VariableCount`, the number of
+variable occurrences, and `Complexity`. All three are minimized. `Complexity` scores
+the tree recursively, from its leaves to its root:
+
+- A variable scores 2 and any other terminal, such as a constant, scores 1.
+- Negation keeps the score of its operand.
+- Addition and subtraction add the scores of their operands.
+- Multiplication and division score `(1 + left) * (1 + right)`.
+- Exponential and logarithm score 2 raised to the score of their operand, and square
+  root scores the cube of its operand's score.
+- Any other operation scores 1 plus the scores of its operands.
+
+Regression metrics are calculated once from one shared prediction vector and appear
 before expression metrics in the objective vector. Either collection may be empty,
 but not both. Multiple objectives use lexicographic total order by default while
 their individual directions still govern dominance. The problem evaluates only its
-bound training data and deliberately exposes no general prediction API.
+bound training data. To predict on other data, use a [predictor](#predictors).
 
 Set `useLinearScaling: true` to fit a least-squares slope and intercept for each
 candidate evaluation. Scaling is applied to the predictions every metric sees and
@@ -176,7 +194,7 @@ containment, mutation, or crossover. See [data and machine learning](/guide/doma
 var algorithm = GeneticAlgorithm.Create(
     new RampedHalfAndHalfTreeCreator(),
     new SubtreeCrossover(),
-    ChooseOneMutator.Create(
+    ChoosePerItem.Create(
         new NodeReplacementMutator(),
         new SubtreeMutator(),
         new LocalPerturbationMutator()),
@@ -185,15 +203,29 @@ var algorithm = GeneticAlgorithm.Create(
     maximumGenerations: 8,
     mutationRate: 0.2);
 
-var finalState = await algorithm.CompleteAsync(problem, RandomNumberGenerator.Create(123));
+var finalState = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(123));
 ```
+
+<ExpressionFit>
+
+The best expression of a run on 31 noisy samples of `0.5x² - x + 1`, built from addition, subtraction and multiplication, with 100 candidates, 30 generations and numeric parameter fitting for a quarter of them. Point at the chart to compare a sample with the model.
+
+</ExpressionFit>
 
 ## Numeric parameter fitting
 
 Evolutionary search finds structure well and numeric constants poorly. A refiner
 fits the evolvable constants of a candidate with Levenberg-Marquardt, using
 automatic differentiation over the expression, and returns a **new** expression with
-the fitted values applied:
+the fitted values applied. The fitted values are constants in the genotype and
+parameters in the numerics.
+
+Other tools call this constant optimization, as PySR and HeuristicLab do, or
+parameter identification or parameter optimization. Those names help you find related
+material, but API names here say numeric parameter fitting. Avoid calling it
+coefficient optimization: a coefficient is a multiplicative factor, and
+[linear scaling](/guide/domains/data-and-machine-learning#linear-scaling) is what fits
+coefficients.
 
 ```csharp
 Refiner = new NumericParameterFittingRefiner { MaximumIterations = 10 }
@@ -229,27 +261,34 @@ refined and how many iterations each fit gets:
 Refiner = new NumericParameterFittingRefiner().AppliedAtRate(0.25)
 ```
 
+Fits are independent, so the refiner can run them in parallel. Set
+`MaxDegreeOfParallelism = -1` on it to fit up to one candidate per processor core
+at once. The same property on the problem evaluates candidates in parallel.
+Each candidate goes to the next free worker, so trees of very different sizes
+still spread evenly. [Run batches in parallel](/guide/execution/running-algorithms#run-batches-in-parallel)
+explains when parallel work pays off.
+
 `FittingData` restricts fitting to a subset of rows. Wrapping with
 `.CheckedForImprovement()` keeps a fit only when it actually improved the candidate.
 Refiner composition, evaluation accounting, and the cost measurements behind these
 recommendations are covered in
-[operator composition](/guide/extending/operator-composition#refiner-composition).
+[operator composition](/guide/fundamentals/operator-composition#refiner-composition).
 
-A search space may allow operations the differentiable compiler cannot lower. There
-is currently no pre-run validation phase, so the refiner reports the incompatibility
+A search space may allow operations the differentiable compiler cannot lower. Pre-run
+validation does not check differentiability, so the refiner reports the incompatibility
 when it first encounters an affected candidate.
 
 ## Compiled execution
 
-Evaluating an expression compiles it to a compact postorder `CompiledExpression` and
-interprets that against the data columns. Ordinary use never has to think about this:
+Use `Evaluate` for a one-off prediction. It compiles the expression and evaluates it
+against the data columns:
 
 ```csharp
 double[] predictions = expression.Evaluate(data.Inputs);
 ```
 
-Compile explicitly when one expression is evaluated many times, such as when scoring a
-final model or predicting repeatedly in production:
+Use `Compile` when one expression is evaluated many times, such as when scoring a final
+model or predicting repeatedly in production, so the expression is compiled once:
 
 ```csharp
 var compiled = expression.Compile(optimize: true);
@@ -260,12 +299,10 @@ double[] predictions = compiled.Evaluate(data.Inputs);
 allocation-sensitive loops. `EvaluateSingleRow` evaluates one observation from named
 values.
 
-The genotype and the compiled form are deliberately different representations: the
-tree follows the semantic structure operators need, the compiled form follows the
-execution engine. Compilation is the boundary between them, and opcode layout is not
-exposed through the tree API. Invalid numeric results follow ordinary IEEE 754
-behavior and produce `NaN` or infinity; clamping, penalties, and bounds live outside
-interpretation.
+A `CompiledExpression` is for evaluation only. Edit the `ExpressionTree` and compile
+again to change it. Invalid numeric results follow ordinary IEEE 754 behavior and
+produce `NaN` or infinity. Evaluation does not clamp results. Apply bounds with
+`ToBounded` on a predictor, or penalties in your objective.
 
 ## Building expressions against a search space
 
@@ -273,7 +310,7 @@ interpretation.
 `Build(searchSpace)` instead resolves each draft term against the search space's
 symbols, so the resulting nodes carry the origins that search-space-aware operators
 expect. Resolution succeeds only when every unbound term has exactly one viable
-symbol; zero or multiple matches are an error rather than an arbitrary choice.
+symbol. Zero or multiple matches are an error rather than an arbitrary choice.
 `TryBuild` gives the same resolution without throwing.
 
 Pass an explicit symbol when several would match with `Variable(name, variableSymbol)`.
@@ -345,7 +382,7 @@ rather than arbitrary evolved genotype persistence.
 
 Create a fresh problem from the restored instance for each run. Supply the prediction
 metric, candidate search space, epoch schedule and update policy separately, and record
-those settings with the experiment results. Install the iteration update aspect when
+those settings with the experiment results. Wrap the algorithm with `ApplyingIterationUpdates()` when
 using `UpdatePolicy.AfterEachIteration`. Linear scaling is disabled so coefficient
 changes remain part of the task. `CurrentTarget.ToRegressor()` supplies the current
 ground-truth reference; noisy reference loss is not a mathematical lower bound.

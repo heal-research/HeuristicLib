@@ -1,12 +1,13 @@
 using System.Text.Json;
 using HEAL.HeuristicLib.Analysis;
 using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using HEAL.HeuristicLib.SearchSpaces;
-using MetaOptimizationGenotype = HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>;
+using MetaOptimizationGenotype = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>;
 
 namespace HEAL.HeuristicLib.Tests.Scenarios.Papers.AutoEC;
 
@@ -65,14 +66,14 @@ public partial class AutoEcPaperScenarioTests
             return await RunCompactScenario(scenario, initialConfiguration);
         using var problem = scenario.CreateProblem();
         var evaluator = scenario.CreateEvaluator(problem);
-        var racing = scenario.CreateRacingAlgorithm(problem, evaluator, initialConfiguration);
         var epoch = Clock.FromEpoch(problem);
         var evaluations = new ProblemEvaluationClock(() => problem.TotalEvaluations);
-        var qualityCurve = Analyzer.Trace(evaluator, observation => observation.Candidates.ToEvaluated(observation.ObjectiveVectors), Aggregate.Best<TCandidate>(), [epoch, evaluations]);
-        var bbcp = scenario.CreateBestBeforeChangePerformanceAnalysis(problem, evaluator);
-        var run = racing.CreateRun(problem, RandomNumberGenerator.Create(scenario.RunSeed))
-                        .AddAspect(qualityCurve).AddAspect(bbcp);
-        var stream = run.Stream(cancellationToken: TestContext.Current.CancellationToken);
+        var qualityCurve = evaluator.Invocations.Trace(observation => observation.Candidates.ToEvaluated(observation.ObjectiveVectors).MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!, [epoch, evaluations]);
+        var bbcp = scenario.CreateBestBeforeChangePerformanceAnalysis(evaluator);
+        evaluator = evaluator.Substitute(qualityCurve, bbcp);
+        var racing = scenario.CreateRacingAlgorithm(problem, evaluator, initialConfiguration);
+        var run = racing.CreateRun(problem, RandomNumberGenerator.Create(scenario.RunSeed), cancellationToken: TestContext.Current.CancellationToken);
+        var stream = run.Stream();
         var finalState = await RunUntilEpochChanges(
             stream,
             problem,
@@ -86,13 +87,13 @@ public partial class AutoEcPaperScenarioTests
             problem.SearchSpace.Contains(candidate.Candidate));
 
         return CreateScenarioResult(scenario, problem, finalState,
-            ExportQualityCurve(qualityCurve.Snapshot(), epoch, evaluations, problem.Objective), bbcp);
+            ExportQualityCurve(run.Result(qualityCurve).Snapshot(), epoch, evaluations, problem.Objective), run.Result(bbcp));
     }
 
     private static IReadOnlyList<AutoEcQualityCurvePoint> ExportQualityCurve<TCandidate>(
         TraceSnapshot<EvaluatedCandidate<TCandidate>> trace,
-        Clock<int> epochClock,
-        Clock<long> evaluationClock,
+        IClock<int> epochClock,
+        IClock<long> evaluationClock,
         ObjectiveDirections objective)
     {
         var result = new List<AutoEcQualityCurvePoint>(trace.Count);
@@ -102,7 +103,7 @@ public partial class AutoEcPaperScenarioTests
         {
             var epoch = point.At(epochClock);
             if (best is null || bestEpoch != epoch ||
-                objective.TotalOrderComparer.Compare(point.Value.ObjectiveVector, best.ObjectiveVector) < 0)
+                objective.GetRequiredTotalOrder().Compare(point.Value.ObjectiveVector, best!.ObjectiveVector) < 0)
             {
                 best = point.Value;
                 bestEpoch = epoch;
@@ -112,14 +113,18 @@ public partial class AutoEcPaperScenarioTests
             // candidates in each batch were evaluated in this epoch, even after the evaluation budget fell due.
             result.Add(new AutoEcQualityCurvePoint(
                 new AutoEcEvaluationTiming(point.At(evaluationClock), epoch, true),
-                AutoEcScenarioResultExport.Export(best.ObjectiveVector), FormatCandidate(best.Candidate)));
+                AutoEcScenarioResultExport.Export(best!.ObjectiveVector), FormatCandidate(best!.Candidate)));
         }
         return result;
     }
 
-    private sealed class ProblemEvaluationClock(Func<long> readEvaluations) : Clock<long>
+    private sealed class ProblemEvaluationClock(Func<long> readEvaluations) : IClock<long>
     {
-        protected override long ReadTime() => readEvaluations();
+        public IClockReading<long> CreateExecutionNode(ResolutionScope scope) => new Reading(readEvaluations);
+        private sealed class Reading(Func<long> read) : IClockReading<long>
+        {
+            public long Read() => read();
+        }
     }
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
@@ -129,7 +134,7 @@ public partial class AutoEcPaperScenarioTests
         TProblem problem,
         PopulationState<TCandidate> finalState,
         IReadOnlyList<AutoEcQualityCurvePoint> qualityResult,
-        BestBeforeChangePerformanceAnalyzer<TCandidate, TSearchSpace, TProblem> bbcpResult,
+        BestBeforeChangePerformance<TCandidate> bbcpResult,
         bool lowFootprint = false,
         IReadOnlyDictionary<int, AutoEcEvaluationTiming>? retainedBestTimings = null)
         where TSearchSpace : class, ISearchSpace<TCandidate>
@@ -156,7 +161,7 @@ public partial class AutoEcPaperScenarioTests
 
         var bestTimingByEpoch = retainedBestTimings ?? qualityResult.GroupBy(point => point.Timing.Epoch)
             .ToDictionary(group => group.Key, group => group.MinBy(
-                point => new ObjectiveVector(point.ObjectiveVector), problem.Objective.TotalOrderComparer)!.Timing);
+                point => new ObjectiveVector(point.ObjectiveVector), problem.Objective.GetRequiredTotalOrder())!.Timing);
         var output = new AutoEcScenarioOutput(
             problem.CurrentEpoch,
             problem.TotalEvaluations,

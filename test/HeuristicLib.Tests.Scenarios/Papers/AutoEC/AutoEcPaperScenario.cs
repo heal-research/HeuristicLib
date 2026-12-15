@@ -3,12 +3,13 @@ using HEAL.HeuristicLib.Analysis;
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using HEAL.HeuristicLib.SearchSpaces;
 using IntegerVectorUniformDistributedCreator =
     HEAL.HeuristicLib.Encodings.IntegerVectors.UniformDistributedCreator;
 using MetaOptimizationGenotype =
-    HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.RealVectors.RealVector,
+    HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.RealVectors.RealVector,
         HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>;
 using MetaOptimizationSearchSpace =
     HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.RealVectors.RealVector,
@@ -46,8 +47,8 @@ public partial class AutoEcPaperScenarioTests
         public virtual double MetaMutationStrength => 0.15;
         protected abstract AutoEcParameterRange MutationRateRange { get; }
         protected abstract AutoEcParameterRange PopulationSizeRange { get; }
-        protected abstract IReadOnlyList<AutoEcOperatorChoice<ICrossover<TCandidate>>> CrossoverChoices { get; }
-        protected abstract IReadOnlyList<AutoEcOperatorChoice<IMutator<TCandidate>>> MutatorChoices { get; }
+        protected abstract IReadOnlyList<AutoEcOperatorChoice<IOperator<Crossover, TCandidate>>> CrossoverChoices { get; }
+        protected abstract IReadOnlyList<AutoEcOperatorChoice<IOperator<Mutation, TCandidate>>> MutatorChoices { get; }
         public IReadOnlyList<AutoEcParameterRange> HyperParameterRanges =>
         [
             MutationRateRange,
@@ -69,31 +70,31 @@ public partial class AutoEcPaperScenarioTests
                     new IntegerVector((int)PopulationSizeRange.Minimum, 0, 0),
                     new IntegerVector((int)PopulationSizeRange.Maximum, CrossoverChoices.Count - 1, MutatorChoices.Count - 1)));
 
-        protected ICrossover<TCandidate> SelectCrossover(MetaOptimizationGenotype hyperParameters) =>
+        protected IOperator<Crossover, TCandidate> SelectCrossover(MetaOptimizationGenotype hyperParameters) =>
             CrossoverChoices[hyperParameters.Part2[1]].Operator;
 
-        protected IMutator<TCandidate> SelectMutator(MetaOptimizationGenotype hyperParameters) =>
+        protected IOperator<Mutation, TCandidate> SelectMutator(MetaOptimizationGenotype hyperParameters) =>
             MutatorChoices[hyperParameters.Part2[2]].Operator;
 
-        public virtual IEvaluator<TCandidate> CreateEvaluator(TProblem problem) =>
+        public virtual IOperator<Evaluation, TCandidate> CreateEvaluator(TProblem problem) =>
             ProblemEvaluator.For(problem);
 
         public DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>,
             IAlgorithm<TCandidate, PopulationState<TCandidate>>> CreateRacingAlgorithm(
             TProblem problem,
-            IEvaluator<TCandidate> evaluator,
+            IOperator<Evaluation, TCandidate> evaluator,
             MetaOptimizationGenotype? initialConfiguration = null,
             bool lowFootprint = false)
         {
             var metaSpace = CreateHyperParameterSearchSpace();
-            ICreator<MetaOptimizationGenotype> metaCreator = metaSpace.CombineCreators(
+            IOperator<Creation, MetaOptimizationGenotype> metaCreator = metaSpace.CombineCreators(
                 new RealVectorUniformDistributedCreator(),
                 new IntegerVectorUniformDistributedCreator());
             if (initialConfiguration is not null)
                 metaCreator = new PredefinedCandidatesCreator<MetaOptimizationGenotype>([initialConfiguration], metaCreator);
-            var metaMutator = metaSpace.CombineMutator(
-                new GaussianMutator(mutationRate: 1.0, mutationStrength: MetaMutationStrength),
-                new UniformOnePositionMutator());
+            var metaMutator = metaSpace.CombineMutators(
+                new GaussianMutator(positions: 1.0, mutationStrength: MetaMutationStrength),
+                new HEAL.HeuristicLib.Encodings.IntegerVectors.UniformMutator { Positions = 1 });
 
             return new DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>,
                 IAlgorithm<TCandidate, PopulationState<TCandidate>>>(
@@ -114,11 +115,11 @@ public partial class AutoEcPaperScenarioTests
             };
         }
 
-        public BestBeforeChangePerformanceAnalyzer<TCandidate, TSearchSpace, TProblem> CreateBestBeforeChangePerformanceAnalysis(TProblem problem, IEvaluator<TCandidate> evaluator) => new(problem, [evaluator]);
+        public BestBeforeChangePerformanceAnalyzer<TCandidate, TSearchSpace, TProblem> CreateBestBeforeChangePerformanceAnalysis(IOperator<Evaluation, TCandidate> evaluator) => new([evaluator]);
 
         protected abstract IAlgorithm<TCandidate, PopulationState<TCandidate>> CreateAlgorithm(
             TProblem problem,
-            IEvaluator<TCandidate> evaluator,
+            IOperator<Evaluation, TCandidate> evaluator,
             MetaOptimizationGenotype hyperParameters);
 
         private IDynamicRacingQualityTraceSink<TCandidate> CreateQualityTraceSink(bool lowFootprint)

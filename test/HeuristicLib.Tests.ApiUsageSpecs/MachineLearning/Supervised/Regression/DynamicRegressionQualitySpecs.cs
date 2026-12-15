@@ -38,7 +38,7 @@ public sealed class DynamicRegressionQualitySpecs
                 SlidingWindowSymbolicRegressionProblem>()
             .WithDynamicRelativeRegressionQuality(problem, groundTruthProvider);
 
-        evaluator.SourceProblem.ShouldBeSameAs(problem);
+        evaluator.GroundTruthProvider.ShouldNotBeNull();
         evaluator.GroundTruthProvider.ShouldBeSameAs(groundTruthProvider);
     }
 

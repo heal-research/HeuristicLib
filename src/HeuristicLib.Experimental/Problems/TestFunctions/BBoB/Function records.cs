@@ -3,11 +3,23 @@ using HEAL.HeuristicLib.Objectives;
 
 namespace HEAL.HeuristicLib.Problems.TestFunctions.BBoB;
 
+/// <summary>
+/// Base of the functions of the noiseless BBOB test suite. <see cref="BBoBSuite.GetProblem"/> returns the functions of
+/// the suite with their transformations. The public derived types are COCO's raw functions without them, except that
+/// the step ellipsoid, Gallagher and Lunacek bi-Rastrigin functions already include theirs. All are defined on all of
+/// R^n, and the default bounds are the suite's search domain [-5, 5]^n.
+/// </summary>
+/// <remarks>
+/// Described by Hansen, Finck, Ros and Auger (2009), Real-Parameter Black-Box Optimization Benchmarking 2009: Noiseless
+/// Functions Definitions, INRIA Research Report RR-6829, and ported from the COCO platform of Hansen, Auger, Ros,
+/// Mersmann, Tušar and Brockhoff (2021), COCO: A Platform for Comparing Continuous Optimizers in a Black-Box Setting,
+/// Optimization Methods and Software 36(1).
+/// </remarks>
 public abstract record BBoBFunction : ITestFunction
 {
     public required int Dimension { get; init; }
-    public double Min { get; init; } = -5;
-    public double Max { get; init; } = 5;
+    public RealVector Min { get; init; } = -5;
+    public RealVector Max { get; init; } = 5;
     public ObjectiveDirection Objective => ObjectiveDirection.Minimize;
     public abstract double Evaluate(RealVector solution);
 }

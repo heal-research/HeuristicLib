@@ -6,7 +6,9 @@ public sealed class SimpleKeyCombiner : IKeyCombiner
     {
         unchecked
         {
-            return parentKey ^ (childKey * 0x9E3779B97F4A7C15UL);
+            // Multiplying only the parent key makes the order of the keys matter, and adding one keeps a zero key from
+            // combining to zero again.
+            return ((parentKey + 1) * 0x9E3779B97F4A7C15UL) + childKey;
         }
     }
 }

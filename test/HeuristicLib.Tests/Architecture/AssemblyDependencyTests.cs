@@ -7,6 +7,7 @@ public sealed class AssemblyDependencyTests
     [Fact]
     public void Main_DoesNotReferenceExperimental()
     {
+        // Assembly references are a property of the compiled assembly, so read them from its metadata.
         typeof(Algorithm<,,,,>).Assembly.GetReferencedAssemblies()
             .Select(reference => reference.Name)
             .ShouldNotContain("HEAL.HeuristicLib.Experimental");
@@ -34,7 +35,7 @@ public sealed class AssemblyDependencyTests
         ReadNamespace(Path.Combine(repositoryRoot, "src", "HeuristicLib", "SearchSpaces", "ICandidateInvariant.cs")).ShouldBe("HEAL.HeuristicLib.SearchSpaces");
         ReadNamespace(Path.Combine(repositoryRoot, "src", "HeuristicLib", "Problems", "IProblem.cs")).ShouldBe("HEAL.HeuristicLib.Problems");
 
-        typeof(ICrossover<>).Namespace.ShouldBe("HEAL.HeuristicLib.Operators");
+        typeof(IOperator<,>).Namespace.ShouldBe("HEAL.HeuristicLib.Operators");
         typeof(IRecommends<>).Namespace.ShouldBe("HEAL.HeuristicLib.Operators");
         typeof(Parents<>).Namespace.ShouldBe("HEAL.HeuristicLib.Operators");
 
@@ -65,13 +66,14 @@ public sealed class AssemblyDependencyTests
     [Fact]
     public void MainAssembly_OwnsStableBoundaryTypesOnly()
     {
+        // Assembly membership is a property of the compiled assembly, so look the types up by name in its metadata.
         var main = typeof(GeneticAlgorithm<>).Assembly;
 
         main.GetType("HEAL.HeuristicLib.Problems.MachineLearning.SymbolicRegressionProblem").ShouldNotBeNull();
         main.GetType("HEAL.HeuristicLib.Algorithms.NSGA2`1").ShouldNotBeNull();
         main.GetType("HEAL.HeuristicLib.Problems.QuadraticAssignment.QuadraticAssignmentProblem").ShouldNotBeNull();
         main.GetType("HEAL.HeuristicLib.Algorithms.AlpsGeneticAlgorithm`1").ShouldBeNull();
-        main.GetType("HEAL.HeuristicLib.Analysis.PopulationSimilarityAggregation`1").ShouldBeNull();
+        main.GetType("HEAL.HeuristicLib.Analysis.PopulationSimilarityExtensions").ShouldBeNull();
         main.GetType("HEAL.HeuristicLib.SearchSpaces.ISubencodingComparable`1").ShouldBeNull();
         main.GetType("HEAL.HeuristicLib.Algorithms.ISolutionLayout`1").ShouldBeNull();
     }

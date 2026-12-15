@@ -19,20 +19,20 @@ public class PermutationOperatorsExample
             Permutation.Range(8),
             Permutation.Create(3, 7, 5, 1, 6, 0, 2, 4)
         ]);
-        var crossover = ChooseOneCrossover.Create<Permutation>([
+        var crossover = ChoosePerItem.Create<Crossover, Permutation>([
             new OrderCrossover2(), new PartiallyMatchedCrossover(), new CyclicCrossover()
         ]);
-        var mutator = ChooseOneMutator.Create<Permutation>([
+        var mutator = ChoosePerItem.Create<Mutation, Permutation>([
             new InsertionMutator(), new ScrambleMutator(), new TranslocationInversionMutator()
         ]);
 
         var scope = ResolutionScope.Create()
-            .For<Permutation, PermutationSearchSpace, FuncProblem<Permutation, PermutationSearchSpace>>();
+            .For<Permutation, PermutationSearchSpace, FuncProblem<Permutation, PermutationSearchSpace>>(problem);
         var random = RandomNumberGenerator.Create(42);
-        var parents = scope.Resolve(creator).Create(2, random, searchSpace, problem);
+        var parents = scope.Resolve(creator).Create(2, random);
         var offspring = scope.Resolve(crossover).Cross(
-            [new Parents<Permutation>(parents[0], parents[1])], random, searchSpace, problem);
-        var mutated = scope.Resolve(mutator).Mutate(offspring, random, searchSpace, problem);
+            [new Parents<Permutation>(parents[0], parents[1])], random);
+        var mutated = scope.Resolve(mutator).Mutate(offspring, random);
         #endregion
 
         Assert.Single(mutated);

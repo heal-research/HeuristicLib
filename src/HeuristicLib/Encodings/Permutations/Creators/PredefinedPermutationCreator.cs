@@ -9,11 +9,9 @@ namespace HEAL.HeuristicLib.Encodings.Permutations;
 
 /// <summary>Cycles through predefined permutations, or samples them uniformly with replacement.</summary>
 /// <remarks>The cursor belongs to the execution. Independent runs start at the first permutation.</remarks>
-public sealed record PredefinedPermutationCreator : ICreator<Permutation>
+public sealed record PredefinedPermutationCreator : Creator<Permutation>
 {
-    public ValueArray<Permutation> PredefinedPermutations { get; init; }
-
-    /// <summary>Samples uniformly with replacement when true; otherwise cycles in the configured order.</summary>
+    public ValueArray<Permutation> PredefinedPermutations { get; init; } = [];
     public bool WithRandom { get; init; }
 
     public PredefinedPermutationCreator(IReadOnlyList<Permutation> predefinedPermutations)
@@ -21,43 +19,39 @@ public sealed record PredefinedPermutationCreator : ICreator<Permutation>
         PredefinedPermutations = predefinedPermutations.ToValueArray();
     }
 
-    public ExecutionFactory<ICreatorExecution<Permutation, TRunSearchSpace, TRunProblem>> CreateExecutionFactory<TRunSearchSpace, TRunProblem>()
-        where TRunSearchSpace : class, ISearchSpace<Permutation>
-        where TRunProblem : class, IProblem<Permutation, TRunSearchSpace>
-    {
-        if (PredefinedPermutations.Count == 0)
-            throw new InvalidOperationException("At least one predefined permutation must be provided.");
+    public static Parameter<PredefinedPermutationCreator, ValueArray<Permutation>> PredefinedPermutationsParameter { get; } =
+        new(nameof(PredefinedPermutations), static creator => creator.PredefinedPermutations, static (creator, value) => creator with { PredefinedPermutations = value });
+    public static Parameter<PredefinedPermutationCreator, bool> WithRandomParameter { get; } =
+        new(nameof(WithRandom), static creator => creator.WithRandom, static (creator, value) => creator with { WithRandom = value });
+    public static IReadOnlyList<IParameter> Parameters { get; } = [PredefinedPermutationsParameter, WithRandomParameter];
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-        var state = new ExecutionState();
-        return _ => new Execution<TRunSearchSpace, TRunProblem>(PredefinedPermutations, WithRandom, state);
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(PredefinedPermutations.Count > 0, PredefinedPermutationsParameter, "must contain at least one permutation");
+        if (context.SearchSpace is ISearchSpace<Permutation> searchSpace)
+            foreach (var permutation in PredefinedPermutations)
+                context.Require(searchSpace.Contains(permutation), PredefinedPermutationsParameter, "must contain only permutations in the search space");
     }
 
-    private sealed class ExecutionState
-    {
-        public int Index { get; set; }
-    }
+    protected override ICreationExecutor<Permutation> CreateExecutor<TSearchState>(
+        ResolutionScope<Permutation, ISearchSpace<Permutation>, IProblem<Permutation, ISearchSpace<Permutation>>, TSearchState> scope) =>
+        new Executor(PredefinedPermutations, WithRandom);
 
-    private sealed class Execution<TSearchSpace, TProblem>(ValueArray<Permutation> permutations, bool withRandom, ExecutionState state)
-        : CreatorExecution<Permutation, TSearchSpace, TProblem>
-        where TSearchSpace : class, ISearchSpace<Permutation>
-        where TProblem : class, IProblem<Permutation, TSearchSpace>
+    private sealed class Executor(ValueArray<Permutation> permutations, bool withRandom) : CreationExecutor<Permutation>
     {
-        public override IReadOnlyList<Permutation> Create(int count, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem)
+        private int index;
+        public override IReadOnlyList<Permutation> Create(int count, IRandomNumberGenerator random)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(count);
-            // A creator must not introduce candidates outside the requested space.
-            for (var i = 0; i < permutations.Count; i++)
-                if (!searchSpace.Contains(permutations[i]))
-                    throw new ArgumentException("A predefined permutation does not belong to the search space.", nameof(searchSpace));
-
             var result = new Permutation[count];
             for (var i = 0; i < count; i++)
             {
-                result[i] = permutations[withRandom ? random.NextInt(permutations.Count) : state.Index];
+                result[i] = permutations[withRandom ? random.NextInt(permutations.Count) : index];
                 if (!withRandom)
-                    state.Index = (state.Index + 1) % permutations.Count;
+                    index = (index + 1) % permutations.Count;
             }
-
             return result;
         }
     }

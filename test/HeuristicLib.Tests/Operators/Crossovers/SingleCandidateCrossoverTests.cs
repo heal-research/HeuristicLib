@@ -4,14 +4,14 @@ namespace HEAL.HeuristicLib.Tests.Operators.Crossovers;
 
 /// <summary>
 /// Pins the batching contract of the single-candidate authoring base. Batching is a configuration decision rather than
-/// an override, so the same parent groups must produce the same offspring for every concurrency setting.
+/// an override, so the same parent groups must produce the same offspring for every degree of parallelism.
 /// </summary>
 public class SingleCandidateCrossoverTests
 {
     [Fact]
-    public void Concurrency_DefaultsToSequential()
+    public void MaxDegreeOfParallelism_DefaultsToOne()
     {
-        new RandomBlendCrossover().Concurrency.ShouldBe(ExecutionConcurrency.Sequential());
+        new RandomBlendCrossover().MaxDegreeOfParallelism.ShouldBe(1);
     }
 
     [Fact]
@@ -20,7 +20,7 @@ public class SingleCandidateCrossoverTests
         var parents = Enumerable.Range(0, 64).Select(i => new Parents<int>(i, i + 1000)).ToArray();
 
         var sequential = new RandomBlendCrossover().Cross(parents, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-        var concurrent = new RandomBlendCrossover { Concurrency = ExecutionConcurrency.Concurrent(4) }
+        var concurrent = new RandomBlendCrossover { MaxDegreeOfParallelism = 4 }
             .Cross(parents, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
 
         concurrent.ShouldBe(sequential);
@@ -29,7 +29,7 @@ public class SingleCandidateCrossoverTests
     [Fact]
     public void Cross_WithEmptyBatch_ReturnsEmptyResult()
     {
-        var crossover = new RandomBlendCrossover { Concurrency = ExecutionConcurrency.Concurrent() };
+        var crossover = new RandomBlendCrossover { MaxDegreeOfParallelism = -1 };
 
         crossover.Cross([], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBeEmpty();
     }

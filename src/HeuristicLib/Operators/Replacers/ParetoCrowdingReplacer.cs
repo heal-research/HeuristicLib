@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Replacers;
 using HEAL.HeuristicLib.Problems;
@@ -6,10 +7,22 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <remarks>
+/// Described as the elitist replacement of NSGA-II, by nondominated sorting and crowding distance, by Deb, Pratap,
+/// Agarwal and Meyarivan (2002), A Fast and Elitist Multiobjective Genetic Algorithm: NSGA-II, IEEE Transactions on
+/// Evolutionary Computation 6(2).
+/// </remarks>
 public sealed record ParetoCrowdingReplacer<TCandidate>
     : StatelessReplacer<TCandidate>
 {
     public bool DominateOnEqualities { get; init; }
+
+    public static Parameter<ParetoCrowdingReplacer<TCandidate>, bool> DominateOnEqualitiesParameter { get; } =
+        new(nameof(DominateOnEqualities), static replacer => replacer.DominateOnEqualities, static (replacer, value) => replacer with { DominateOnEqualities = value });
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [DominateOnEqualitiesParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public ParetoCrowdingReplacer(bool dominateOnEqualities)
     {
@@ -34,7 +47,7 @@ public static class ParetoCrowdingReplacer
         var all = previousPopulation.Concat(offspringPopulation).ToArray();
         var fronts = DominationCalculator.CalculateAllParetoFronts(all, objective, out _, dominateOnEqualities);
 
-        var l = new List<EvaluatedCandidate<TCandidate>>();
+        var l = new List<EvaluatedCandidate<TCandidate>>(Math.Clamp(count, 0, all.Length));
         var size = count;
         foreach (var front in fronts)
         {
@@ -46,8 +59,9 @@ public static class ParetoCrowdingReplacer
                 continue;
             }
 
+            // The least crowded candidates of the last front fill the remaining places; equal distances keep front order.
             var dist = CrowdingDistance.CalculateCrowdingDistances(front.Select(x => x.ObjectiveVector).ToList());
-            l.AddRange(front.Select((x, i) => (x, i)).OrderByDescending(x => dist[x.i]).Select(x => x.x).Take(size));
+            l.AddRange(Enumerable.Range(0, front.Count).OrderByDescending(index => dist[index]).Take(size).Select(index => front[index]));
 
             break;
         }

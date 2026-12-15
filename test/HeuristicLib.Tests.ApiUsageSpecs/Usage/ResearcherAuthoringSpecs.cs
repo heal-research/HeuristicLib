@@ -25,10 +25,10 @@ public class ResearcherAuthoringSpecs
             MaxNeighbors = 12
         }.TerminatedAfterIterations(5);
 
-        var finalState = await algorithm.CompleteAsync(
+        var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(1234),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         problem.SearchSpace.Contains(finalState.EvaluatedCandidate.Candidate).ShouldBeTrue();
     }
@@ -40,7 +40,7 @@ public class ResearcherAuthoringSpecs
         var innerAlgorithm = new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             Direction = LocalSearchDirection.FirstImprovement,
             BatchSize = 4,
             MaxNeighbors = 12
@@ -48,10 +48,10 @@ public class ResearcherAuthoringSpecs
 
         var algorithm = innerAlgorithm.TerminatedBy(new FirstEvaluatedStateTerminator());
 
-        var finalState = await algorithm.CompleteAsync(
+        var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(4321),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         problem.SearchSpace.Contains(finalState.EvaluatedCandidate.Candidate).ShouldBeTrue();
     }
@@ -65,7 +65,7 @@ public class ResearcherAuthoringSpecs
         var innerAlgorithm = new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             Direction = LocalSearchDirection.FirstImprovement,
             BatchSize = 4,
             MaxNeighbors = 12
@@ -73,10 +73,10 @@ public class ResearcherAuthoringSpecs
 
         var algorithm = innerAlgorithm.TerminatedBy(CancellationTokenTerminator.For(problem, stopAfterCurrentState.Token));
 
-        var states = algorithm.Stream(
+        var states = algorithm.RunStreaming(
           problem,
           RandomNumberGenerator.Create(2468),
-          ct: TestContext.Current.CancellationToken).ToList();
+          cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.Count.ShouldBe(1);
         problem.SearchSpace.Contains(states.Single().EvaluatedCandidate.Candidate).ShouldBeTrue();
@@ -86,22 +86,21 @@ public class ResearcherAuthoringSpecs
     public void AfterElapsedTimeTerminator_Example_StopsGracefullyAfterProducedState()
     {
         var problem = CreateRastriginProblem(dimension: 4);
-        var timeProvider = new AdvancingTimeProvider(TimeSpan.FromSeconds(2));
         var innerAlgorithm = new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             Direction = LocalSearchDirection.FirstImprovement,
             BatchSize = 4,
             MaxNeighbors = 12
         };
 
-        var algorithm = innerAlgorithm.TerminatedBy(AfterElapsedTimeTerminator.For(problem, TimeSpan.FromSeconds(1), timeProvider));
+        var algorithm = innerAlgorithm.TerminatedBy(AfterElapsedTimeTerminator.For(problem, TimeSpan.Zero));
 
-        var states = algorithm.Stream(
+        var states = algorithm.RunStreaming(
           problem,
           RandomNumberGenerator.Create(8642),
-          ct: TestContext.Current.CancellationToken).ToList();
+          cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         states.Count.ShouldBe(1);
         problem.SearchSpace.Contains(states.Single().EvaluatedCandidate.Candidate).ShouldBeTrue();
@@ -114,16 +113,16 @@ public class ResearcherAuthoringSpecs
         var algorithm = new HillClimber<RealVector>
         {
             Creator = new TestFunctionOriginCreator(),
-            Mutator = new GaussianMutator(mutationRate: 0.2, mutationStrength: 0.15),
+            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
             Direction = LocalSearchDirection.FirstImprovement,
             BatchSize = 4,
             MaxNeighbors = 12
         };
 
-        var finalState = await algorithm.CompleteAsync(
+        var finalState = await algorithm.RunToCompletionAsync(
           problem,
           RandomNumberGenerator.Create(9876),
-          ct: TestContext.Current.CancellationToken);
+          cancellationToken: TestContext.Current.CancellationToken);
 
         finalState.EvaluatedCandidate.Candidate.ShouldBe(RealVector.Repeat(0.0, problem.TestFunction.Dimension));
     }
@@ -152,6 +151,7 @@ public class ResearcherAuthoringSpecs
     {
         public override bool IsTerminalState(
           SingleSolutionState<RealVector> state,
+          IRandomNumberGenerator random,
           BoundedRealVectorSearchSpace searchSpace,
           TestFunctionProblem problem)
         {
@@ -168,20 +168,6 @@ public class ResearcherAuthoringSpecs
           TestFunctionProblem problem)
         {
             return RealVector.Repeat(0.0, problem.TestFunction.Dimension);
-        }
-    }
-
-    private sealed class AdvancingTimeProvider(TimeSpan step) : TimeProvider
-    {
-        private long timestamp;
-
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-
-        public override long GetTimestamp()
-        {
-            var current = timestamp;
-            timestamp += step.Ticks;
-            return current;
         }
     }
 }

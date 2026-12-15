@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.MachineLearning;
 using HEAL.HeuristicLib.Objectives;
@@ -52,32 +53,29 @@ public sealed partial class DynamicRegressionDifficultyProbeTests(ITestOutputHel
         var evaluator = rawEvaluator.WithDynamicRelativeRegressionQuality(problem, new CurrentTargetProvider());
         var refiner = new NumericParameterFittingRefiner { MaximumIterations = 5 };
         var reevaluation = new ReevaluationInterceptor<ExpressionTree, ExpressionTreeSearchSpace,
-            ConceptDriftSymbolicRegressionProblem, PopulationState<ExpressionTree>>(evaluator, problem)
+            ConceptDriftSymbolicRegressionProblem, PopulationState<ExpressionTree>>(evaluator)
         {
             Refiner = refiner
         };
         var algorithm = GeneticAlgorithm.Create(
             new ProbabilisticTreeCreator(), new SubtreeCrossover(),
-            new ChooseOneMutator<ExpressionTree>([
+            new ChoosePerItem<Mutation, ExpressionTree>([
                 new NodeReplacementMutator(), new LocalPerturbationMutator(), new SubtreeMutator()
             ]),
             TournamentSelector.For(problem, tournamentSize: 3), evaluator,
             populationSize: PopulationSize, maximumGenerations: maximumGenerations, elites: 1, mutationRate: 0.2,
-            interceptor: new PipelineInterceptor<ExpressionTree>([new CompleteEpochInterceptor(), reevaluation]),
+            interceptor: new PipelineInterceptor<ExpressionTree, PopulationState<ExpressionTree>>([new CompleteEpochInterceptor(), reevaluation]),
             refiner: refiner);
 
         var epoch = Clock.FromEpoch(problem);
         var evaluations = new ProblemEvaluationClock(problem);
-        var rawTrace = Analyzer.Trace(rawEvaluator,
-            observation => observation.Candidates.ToEvaluated(observation.ObjectiveVectors),
-            Aggregate.Best<ExpressionTree>(), [epoch, evaluations]);
-        var normalizedTrace = Analyzer.Trace(evaluator,
-            observation => observation.Candidates.ToEvaluated(observation.ObjectiveVectors),
-            Aggregate.Best<ExpressionTree>(), [epoch, evaluations]);
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(RunSeed)).AddAspect(rawTrace)
-                           .AddAspect(normalizedTrace);
+        var rawTrace = rawEvaluator.Invocations.Trace(observation => observation.Candidates.ToEvaluated(observation.ObjectiveVectors)
+            .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!, [epoch, evaluations]);
+        var normalizedTrace = evaluator.Invocations.Trace(observation => observation.Candidates.ToEvaluated(observation.ObjectiveVectors)
+            .MinBy(candidate => candidate.ObjectiveVector, problem.Objective.GetRequiredTotalOrder())!, [epoch, evaluations]);
+        var run = algorithm.Substitute(rawTrace, normalizedTrace).CreateRun(problem, RandomNumberGenerator.Create(RunSeed), cancellationToken: TestContext.Current.CancellationToken);
         var yieldedGenerations = 0;
-        await foreach (var state in run.Stream(cancellationToken: TestContext.Current.CancellationToken))
+        await foreach (var state in run.Stream())
         {
             yieldedGenerations++;
             var reference = ReferenceLoss(problem);
@@ -98,8 +96,8 @@ public sealed partial class DynamicRegressionDifficultyProbeTests(ITestOutputHel
         problem.CurrentEpoch.ShouldBe(epochChanges);
         yieldedGenerations.ShouldBeLessThanOrEqualTo(maximumGenerations);
         problem.TotalEvaluations.ShouldBeLessThanOrEqualTo((epochChanges * EvaluationsPerEpoch) + PopulationSize);
-        var rawPoints = rawTrace.Snapshot();
-        var normalizedPoints = normalizedTrace.Snapshot();
+        var rawPoints = run.Result(rawTrace).Snapshot();
+        var normalizedPoints = run.Result(normalizedTrace).Snapshot();
         rawPoints.Count.ShouldBe(normalizedPoints.Count);
         var rows = new List<ProbePoint>();
         var referenceLosses = instance.Targets.Select(target =>
@@ -251,9 +249,13 @@ public sealed partial class DynamicRegressionDifficultyProbeTests(ITestOutputHel
         string Expression,
         int Length);
 
-    private sealed class ProblemEvaluationClock(ConceptDriftSymbolicRegressionProblem problem) : Clock<long>
+    private sealed class ProblemEvaluationClock(ConceptDriftSymbolicRegressionProblem problem) : IClock<long>
     {
-        protected override long ReadTime() => problem.TotalEvaluations;
+        public IClockReading<long> CreateExecutionNode(ResolutionScope scope) => new Reading(problem);
+        private sealed class Reading(ConceptDriftSymbolicRegressionProblem source) : IClockReading<long>
+        {
+            public long Read() => source.TotalEvaluations;
+        }
     }
 
     private sealed class CurrentTargetProvider : IGroundTruthRegressorProvider<ConceptDriftSymbolicRegressionProblem>
@@ -274,7 +276,7 @@ public sealed partial class DynamicRegressionDifficultyProbeTests(ITestOutputHel
                                                                   ExpressionTreeSearchSpace searchSpace,
                                                                   ConceptDriftSymbolicRegressionProblem problem)
         {
-            problem.CompleteIteration();
+            ((IIterationUpdatable)problem).CompleteIteration();
             return currentState;
         }
     }

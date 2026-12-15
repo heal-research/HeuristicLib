@@ -4,7 +4,7 @@ using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using HEAL.HeuristicLib.Problems.QuadraticAssignment;
 using MetaOptimizationGenotype =
-    HEAL.HeuristicLib.Encodings.Composite.CompositeGenotype<HEAL.HeuristicLib.Encodings.RealVectors.RealVector,
+    HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.RealVectors.RealVector,
         HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector>;
 
 namespace HEAL.HeuristicLib.Tests.Scenarios.Papers.AutoEC;
@@ -32,8 +32,8 @@ public partial class AutoEcPaperScenarioTests
         protected override int EpochLength => epochLength;
         protected override AutoEcParameterRange MutationRateRange => new("mutationRate", "real", 0.01, 0.2);
         protected override AutoEcParameterRange PopulationSizeRange => new("populationSize", "integer", 8, 20);
-        protected override IReadOnlyList<AutoEcOperatorChoice<ICrossover<Permutation>>> CrossoverChoices { get; } = CreatePermutationCrossoverChoices();
-        protected override IReadOnlyList<AutoEcOperatorChoice<IMutator<Permutation>>> MutatorChoices { get; } = CreatePermutationMutatorChoices();
+        protected override IReadOnlyList<AutoEcOperatorChoice<IOperator<Crossover, Permutation>>> CrossoverChoices { get; } = CreatePermutationCrossoverChoices();
+        protected override IReadOnlyList<AutoEcOperatorChoice<IOperator<Mutation, Permutation>>> MutatorChoices { get; } = CreatePermutationMutatorChoices();
 
         public override InterpolatedQuadraticAssignmentProblem CreateProblem()
         {
@@ -67,11 +67,10 @@ public partial class AutoEcPaperScenarioTests
                     ["BestKnownProvider"] = "CurrentRearrangementLowerBound"
                 });
 
-        public override IEvaluator<Permutation>
+        public override IOperator<Evaluation, Permutation>
             CreateEvaluator(InterpolatedQuadraticAssignmentProblem problem) =>
             new ProblemEvaluator<Permutation, PermutationSearchSpace, InterpolatedQuadraticAssignmentProblem>()
                 .ScaledToDynamicBestKnown(
-                problem,
                 new FuncBestKnownObjectiveProvider<Permutation, PermutationSearchSpace, InterpolatedQuadraticAssignmentProblem>(static currentProblem => currentProblem.CurrentRearrangementLowerBound()),
                 RelativeQualityZeroBestKnownPolicy.Difference);
 
@@ -95,7 +94,7 @@ public partial class AutoEcPaperScenarioTests
         protected override IAlgorithm<Permutation, PopulationState<Permutation>>
             CreateAlgorithm(
                 InterpolatedQuadraticAssignmentProblem problem,
-                IEvaluator<Permutation> evaluator,
+                IOperator<Evaluation, Permutation> evaluator,
                 MetaOptimizationGenotype hyperParameters)
         {
             var creator = new RandomPermutationCreator();
@@ -104,7 +103,7 @@ public partial class AutoEcPaperScenarioTests
             var selector = GeneralizedRankSelector.For(problem, pressure: 4.0);
             var populationSize = hyperParameters.Part2[0];
             var mutationRate = hyperParameters.Part1[0];
-            IInterceptor<Permutation>? interceptor = null;
+            IOperator<Interception<PopulationState<Permutation>>, Permutation>? interceptor = null;
 
             return ChildAlgorithmKind switch
             {

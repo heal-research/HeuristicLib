@@ -6,9 +6,9 @@ namespace HEAL.HeuristicLib.Tests.Operators.Refiners;
 public class SingleCandidateRefinerTests
 {
     [Fact]
-    public void Concurrency_DefaultsToSequential()
+    public void MaxDegreeOfParallelism_DefaultsToOne()
     {
-        new RandomOffsetRefiner().Concurrency.ShouldBe(ExecutionConcurrency.Sequential());
+        new RandomOffsetRefiner().MaxDegreeOfParallelism.ShouldBe(1);
     }
 
     [Fact]
@@ -17,7 +17,7 @@ public class SingleCandidateRefinerTests
         var candidates = Enumerable.Range(0, 64).ToArray();
 
         var sequential = new RandomOffsetRefiner().Refine(candidates, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-        var concurrent = new RandomOffsetRefiner { Concurrency = ExecutionConcurrency.Concurrent(4) }
+        var concurrent = new RandomOffsetRefiner { MaxDegreeOfParallelism = 4 }
             .Refine(candidates, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
 
         concurrent.ShouldBe(sequential);
@@ -26,7 +26,7 @@ public class SingleCandidateRefinerTests
     [Fact]
     public void Refine_WithEmptyBatch_ReturnsEmptyResult()
     {
-        var refiner = new RandomOffsetRefiner { Concurrency = ExecutionConcurrency.Concurrent() };
+        var refiner = new RandomOffsetRefiner { MaxDegreeOfParallelism = -1 };
 
         refiner.Refine([], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBeEmpty();
     }

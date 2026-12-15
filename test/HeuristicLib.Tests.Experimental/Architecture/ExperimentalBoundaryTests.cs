@@ -13,8 +13,8 @@ public sealed class ExperimentalBoundaryTests
 
         typeof(OpenEndedRelevantAllelesPreservingGeneticAlgorithm<>).Assembly.ShouldBe(experimental);
         typeof(IslandPopulation<>).Assembly.ShouldBe(experimental);
-        experimental.GetType("HEAL.HeuristicLib.Analysis.PopulationSimilarityAggregation`1").ShouldNotBeNull();
-        experimental.GetType("HEAL.HeuristicLib.Analysis.HyperVolumeAggregation`1").ShouldNotBeNull();
+        experimental.GetType("HEAL.HeuristicLib.Analysis.PopulationSimilarityExtensions").ShouldNotBeNull();
+        experimental.GetType("HEAL.HeuristicLib.Analysis.HyperVolumeSoFar`1").ShouldNotBeNull();
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public sealed class ExperimentalBoundaryTests
         var experimental = typeof(AlpsGeneticAlgorithm<>).Assembly;
 
         typeof(ZeroObjective).Namespace.ShouldBe("HEAL.HeuristicLib.Objectives");
-        typeof(CompositeGenotype<,>).Namespace.ShouldBe("HEAL.HeuristicLib.Encodings.Composite");
+        typeof(CompositeCandidate<,>).Namespace.ShouldBe("HEAL.HeuristicLib.Encodings.Composite");
         typeof(CompositeSearchSpace<,,,>).Namespace.ShouldBe("HEAL.HeuristicLib.Encodings.Composite");
         typeof(EmptyGenotype).Namespace.ShouldBe("HEAL.HeuristicLib.Encodings.Empty");
         typeof(EmptySearchSpace).Namespace.ShouldBe("HEAL.HeuristicLib.Encodings.Empty");
@@ -53,6 +53,7 @@ public sealed class ExperimentalBoundaryTests
             "HEAL.HeuristicLib.SearchSpaces.Trees"
         ];
 
+        // Inspect the compiled exports so this also catches new types under the retired namespaces.
         var obsoleteTypes = typeof(AlpsGeneticAlgorithm<>).Assembly
             .GetExportedTypes()
             .Where(type => obsoletePrefixes.Any(prefix => type.Namespace?.StartsWith(prefix, StringComparison.Ordinal) == true))

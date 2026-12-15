@@ -3,13 +3,21 @@ using HEAL.HeuristicLib.Objectives;
 
 namespace HEAL.HeuristicLib.Problems.TestFunctions;
 
+/// <summary>
+/// 1 plus the sum of x[i]^2 / 4000 minus the product of cos(x[i] / sqrt(i + 1)), with its minimum of zero at the
+/// origin.
+/// </summary>
+/// <remarks>
+/// Described by Griewank (1981), Generalized Descent for Global Optimization, Journal of Optimization Theory and
+/// Applications 34, on the domain [-600, 600].
+/// </remarks>
 public class GriewankFunction(int dimension) : IGradientTestFunction
 {
 
     private const double A = 4000;
     public int Dimension { get; } = dimension;
-    public double Min => -600;
-    public double Max => 600;
+    public RealVector Min { get; } = -600;
+    public RealVector Max { get; } = 600;
     public ObjectiveDirection Objective => ObjectiveDirection.Minimize;
 
     public double Evaluate(RealVector solution)

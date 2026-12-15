@@ -5,21 +5,21 @@ namespace HEAL.HeuristicLib.Tests.Operators.Creators;
 
 /// <summary>
 /// Pins the batching contract of the single-candidate authoring base. Batching is a configuration decision rather than
-/// an override, so the same requested count must produce the same candidates for every concurrency setting.
+/// an override, so the same requested count must produce the same candidates for every degree of parallelism.
 /// </summary>
 public class SingleCandidateCreatorTests
 {
     [Fact]
-    public void Concurrency_DefaultsToSequential()
+    public void MaxDegreeOfParallelism_DefaultsToOne()
     {
-        new RandomValueCreator().Concurrency.ShouldBe(ExecutionConcurrency.Sequential());
+        new RandomValueCreator().MaxDegreeOfParallelism.ShouldBe(1);
     }
 
     [Fact]
     public void Create_WithConcurrentBatching_ProducesSequentialResults()
     {
         var sequential = new RandomValueCreator().Create(64, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-        var concurrent = new RandomValueCreator { Concurrency = ExecutionConcurrency.Concurrent(4) }
+        var concurrent = new RandomValueCreator { MaxDegreeOfParallelism = 4 }
             .Create(64, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
 
         concurrent.ShouldBe(sequential);
@@ -28,7 +28,7 @@ public class SingleCandidateCreatorTests
     [Fact]
     public void Create_WithZeroCount_ReturnsEmptyResult()
     {
-        var creator = new RandomValueCreator { Concurrency = ExecutionConcurrency.Concurrent() };
+        var creator = new RandomValueCreator { MaxDegreeOfParallelism = -1 };
 
         creator.Create(0, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBeEmpty();
     }
