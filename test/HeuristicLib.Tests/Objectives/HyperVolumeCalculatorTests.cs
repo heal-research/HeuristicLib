@@ -1,3 +1,5 @@
+using CsCheck;
+
 namespace HEAL.HeuristicLib.Tests.Optimization;
 
 public class HyperVolumeCalculatorTests
@@ -59,7 +61,7 @@ public class HyperVolumeCalculatorTests
         HyperVolumeCalculator.Calculate(front, Vec(2, 2, 2, 2), MultiObjective.Minimize(4)).ShouldBe(7);
     }
 
-    // The old subset counter overflowed at 33 objectives. Only two coordinates vary.
+    // A unit-thickness axis leaves volume unchanged, including across the 32-bit boundary.
     [Theory]
     [InlineData(3)]
     [InlineData(32)]
@@ -75,6 +77,80 @@ public class HyperVolumeCalculatorTests
         var objective = MultiObjective.Minimize(dimensions);
 
         HyperVolumeCalculator.Calculate([Vec(first), Vec(second)], Vec(reference), objective).ShouldBe(0.75);
+    }
+
+    // A NaN on any axis invalidates the reference even for empty or duplicate fronts.
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Calculate_RejectsNaNReferenceCoordinates(int dimensions)
+    {
+        var point = Vec(new double[dimensions]);
+        var objective = MultiObjective.Minimize(dimensions);
+        for (var axis = 0; axis < dimensions; axis++)
+        {
+            var coordinates = Enumerable.Repeat(1.0, dimensions).ToArray();
+            coordinates[axis] = double.NaN;
+            var reference = Vec(coordinates);
+            foreach (var count in new[] { 0, 1, 2 })
+                Should.Throw<ArgumentException>(() => HyperVolumeCalculator.Calculate(
+                    Enumerable.Repeat(point, count), reference, objective)).ParamName.ShouldBe("referencePoint");
+        }
+    }
+
+    [Fact]
+    public void Calculate_ContainedBoxesDoNotSplitTheSmallestRepresentableVolume()
+    {
+        HyperVolumeCalculator.Calculate([Vec(0, 0), Vec(0.5, 0)], Vec(1, double.Epsilon),
+            MultiObjective.Minimize(2)).ShouldBe(double.Epsilon);
+        HyperVolumeCalculator.Calculate([Vec(0, 0, 0), Vec(0, 0, 0.5)], Vec(1, double.Epsilon, 1),
+            MultiObjective.Minimize(3)).ShouldBe(double.Epsilon);
+    }
+
+    [Fact]
+    public void Calculate_InfiniteExtentNeedsPositiveThicknessOnEveryAxis()
+    {
+        var reference = Vec(1e-200, 1e-200, double.PositiveInfinity);
+        var flat = Vec(0, 0, double.PositiveInfinity);
+        var objective = MultiObjective.Minimize(3);
+
+        HyperVolumeCalculator.Calculate([flat], reference, objective).ShouldBe(0);
+        HyperVolumeCalculator.Calculate([flat, Vec(0, 0, 0)], reference, objective).ShouldBe(double.PositiveInfinity);
+    }
+
+    // The grid covers the 2D sweep and nested slices with up to five axes.
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void Calculate_IntegerBoxesMatchCoveredUnitCells(int dimensions)
+    {
+        var reference = Vec(Enumerable.Repeat(3.0, dimensions).ToArray());
+        var objective = MultiObjective.Minimize(dimensions);
+        var cells = Enumerable.Range(0, (int)Math.Pow(3, dimensions)).Select(index =>
+        {
+            var corner = new int[dimensions];
+            for (var i = 0; i < dimensions; i++, index /= 3)
+                corner[i] = index % 3;
+            return corner;
+        }).ToArray();
+
+        Gen.Int[0, 3].Array[dimensions].Array[1, 8].Sample(rows =>
+        {
+            var points = rows.Select(row => new ObjectiveVector(row.Select(x => (double)x))).ToArray();
+            var expected = cells.Count(cell => rows.Any(row => Covers(row, cell)));
+            HyperVolumeCalculator.Calculate(points, reference, objective).ShouldBe(expected);
+            HyperVolumeCalculator.Calculate(points.Reverse().Append(points[0]), reference, objective).ShouldBe(expected);
+        });
+
+        static bool Covers(int[] point, int[] cell)
+        {
+            for (var i = 0; i < point.Length; i++)
+                if (point[i] > cell[i])
+                    return false;
+            return true;
+        }
     }
 
     [Fact]
