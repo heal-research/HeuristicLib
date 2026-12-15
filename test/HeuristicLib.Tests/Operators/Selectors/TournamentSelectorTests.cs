@@ -4,6 +4,16 @@ namespace HEAL.HeuristicLib.Tests.Operators.Selectors;
 
 public class TournamentSelectorTests
 {
+    [Fact]
+    public void ParetoCrowdingTournament_ResolvesATieInASingletonPopulation()
+    {
+        var only = EvaluatedCandidate.From(1, new ObjectiveVector(1, 2));
+        var selected = ParetoCrowdingTournamentSelector.Select(new[] { only }, MultiObjective.Minimize(2),
+            1, new SequenceRandomNumberGenerator(0, 0), dominateOnEqualities: true);
+
+        selected.ShouldHaveSingleItem().ShouldBeSameAs(only);
+    }
+
     private static readonly EvaluatedCandidate<int>[] Population =
     [
         EvaluatedCandidate.From(2, new ObjectiveVector(2.0)),

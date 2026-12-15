@@ -20,7 +20,8 @@ public static class DominationCalculator
     public static List<EvaluatedCandidate<T>> CalculateBestParetoFront<T>(
         IReadOnlyList<EvaluatedCandidate<T>> evaluatedCandidates, ObjectiveDirections objective, bool dominateOnEqualQualities = true)
     {
-        return CalculateBestFront(evaluatedCandidates, objective, dominateOnEqualQualities, out _, out _);
+        var first = CalculateBestFrontIndices(evaluatedCandidates, objective, dominateOnEqualQualities, out _, out _);
+        return first.ConvertAll(index => evaluatedCandidates[index]);
     }
 
     /// <summary>
@@ -44,18 +45,15 @@ public static class DominationCalculator
     {
         var fronts = new List<List<EvaluatedCandidate<T>>>();
         rank = new int[evaluatedCandidates.Count];
-        if (evaluatedCandidates.Count == 0)
-            return fronts;
-
-        var first = CalculateBestFront(evaluatedCandidates, objective, dominateOnEqualQualities,
+        var current = CalculateBestFrontIndices(evaluatedCandidates, objective, dominateOnEqualQualities,
             out var dominated, out var dominationCount);
-        fronts.Add(first);
-        while (fronts[^1].Count > 0)
+        while (current.Count > 0)
         {
-            var next = new List<EvaluatedCandidate<T>>();
-            foreach (var candidate in fronts[^1])
+            fronts.Add(current.ConvertAll(index => evaluatedCandidates[index]));
+            var next = new List<int>();
+            foreach (var position in current)
             {
-                if (!dominated.TryGetValue(candidate, out var indices))
+                if (dominated[position] is not { } indices)
                     continue;
 
                 foreach (var index in indices)
@@ -64,32 +62,28 @@ public static class DominationCalculator
                         continue;
 
                     rank[index] = fronts.Count;
-                    next.Add(evaluatedCandidates[index]);
+                    next.Add(index);
                 }
             }
 
-            if (next.Count == 0)
-                break;
-
-            fronts.Add(next);
+            current = next;
         }
 
         return fronts;
     }
 
-    private static List<EvaluatedCandidate<T>> CalculateBestFront<T>(
+    private static List<int> CalculateBestFrontIndices<T>(
         IReadOnlyList<EvaluatedCandidate<T>> candidates, ObjectiveDirections objective, bool dominateOnEquals,
-        out Dictionary<EvaluatedCandidate<T>, List<int>> dominated, out int[] dominationCount)
+        out List<int>?[] dominated, out int[] dominationCount)
     {
         var count = candidates.Count;
-        var front = new List<EvaluatedCandidate<T>>();
-        dominated = new Dictionary<EvaluatedCandidate<T>, List<int>>(ReferenceEqualityComparer.Instance);
+        var front = new List<int>();
+        // The same candidate can occupy multiple positions with different ranks.
+        dominated = new List<int>?[count];
         dominationCount = new int[count];
-        for (var i = 0; i < count - 1; i++)
+        for (var i = 0; i < count; i++)
         {
             var candidate = candidates[i];
-            if (!dominated.TryGetValue(candidate, out var dominatedByCandidate))
-                dominated[candidate] = dominatedByCandidate = [];
 
             for (var j = i + 1; j < count; j++)
             {
@@ -97,24 +91,23 @@ public static class DominationCalculator
                 var relation = Compare(candidate, other, objective, dominateOnEquals);
                 if (relation == DominanceRelation.Dominates)
                 {
-                    dominatedByCandidate.Add(j);
+                    (dominated[i] ??= []).Add(j);
                     dominationCount[j]++;
                 }
                 else if (relation == DominanceRelation.IsDominatedBy)
                 {
                     dominationCount[i]++;
-                    if (!dominated.TryGetValue(other, out var dominatedByOther))
-                        dominated[other] = dominatedByOther = [];
-                    dominatedByOther.Add(i);
+                    (dominated[j] ??= []).Add(i);
                 }
             }
 
-            // Preserve the order in which the final pair enters the front.
-            if (i == count - 2 && dominationCount[^1] == 0)
-                front.Add(candidates[^1]);
             if (dominationCount[i] == 0)
-                front.Add(candidate);
+                front.Add(i);
         }
+
+        // The original traversal emitted the last pair in reverse order when both were on the front.
+        if (front.Count >= 2 && front[^2] == count - 2)
+            (front[^2], front[^1]) = (front[^1], front[^2]);
 
         return front;
     }
