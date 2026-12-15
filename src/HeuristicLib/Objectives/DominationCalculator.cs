@@ -43,13 +43,20 @@ public static class DominationCalculator
     /// <returns>A sorted list of the pareto fronts from best to worst.</returns>
     public static List<List<EvaluatedCandidate<T>>> CalculateAllParetoFronts<T>(IReadOnlyList<EvaluatedCandidate<T>> evaluatedCandidates, ObjectiveDirections objective, out int[] rank, bool dominateOnEqualQualities = true)
     {
-        var fronts = new List<List<EvaluatedCandidate<T>>>();
+        var fronts = CalculateFrontIndices(evaluatedCandidates, objective, out rank, dominateOnEqualQualities);
+        return fronts.ConvertAll(front => front.ConvertAll(index => evaluatedCandidates[index]));
+    }
+
+    internal static List<List<int>> CalculateFrontIndices<T>(IReadOnlyList<EvaluatedCandidate<T>> evaluatedCandidates,
+        ObjectiveDirections objective, out int[] rank, bool dominateOnEqualQualities)
+    {
+        var fronts = new List<List<int>>();
         rank = new int[evaluatedCandidates.Count];
         var current = CalculateBestFrontIndices(evaluatedCandidates, objective, dominateOnEqualQualities,
             out var dominated, out var dominationCount);
         while (current.Count > 0)
         {
-            fronts.Add(current.ConvertAll(index => evaluatedCandidates[index]));
+            fronts.Add(current);
             var next = new List<int>();
             foreach (var position in current)
             {
@@ -105,7 +112,7 @@ public static class DominationCalculator
                 front.Add(i);
         }
 
-        // The original traversal emitted the last pair in reverse order when both were on the front.
+        // Keep the last pair in reverse order when both are on the front to preserve seeded results.
         if (front.Count >= 2 && front[^2] == count - 2)
             (front[^2], front[^1]) = (front[^1], front[^2]);
 
