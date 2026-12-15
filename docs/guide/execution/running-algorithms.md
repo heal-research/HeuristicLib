@@ -1,6 +1,6 @@
 # Algorithm runs
 
-Running an algorithm combines an immutable configuration with one problem and one explicit random source. Each execution starts with fresh run state.
+Use the same algorithm configuration to get one answer, stream every generation or retain a run for analysis. Each fresh execution takes a problem and a random source.
 
 ## Choose how much control you need
 
@@ -55,11 +55,17 @@ External wrappers are useful when an experiment must impose the same budget acro
 
 There are three ways to end a run early. Only a paused run can continue.
 
-|            | How                                                       | Current iteration | Run state   | Continue                                         |
+| Action     | How                                                       | Current iteration | Run state   | Continue                                         |
 | ---------- | --------------------------------------------------------- | ----------------- | ----------- | ------------------------------------------------ |
 | **Stop**   | A terminator or a budget ends the search                  | Finishes          | `Completed` | No, the search is finished                       |
 | **Pause**  | You call `RequestPause` or stop asking for the next state | Finishes          | `Paused`    | Yes, call `Stream` or `Complete` on the same run |
 | **Cancel** | You cancel the token passed to `CreateRun`                | Is abandoned      | `Canceled`  | No, the run throws                               |
+
+<RunLifecycle>
+
+Follow one explicit algorithm run. Both a paused run and a canceled run retain their results. Only the paused run can continue.
+
+</RunLifecycle>
 
 ### Stop
 
@@ -71,23 +77,23 @@ Streaming a stopped run again returns an empty stream, and `Complete` returns it
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#start-from-last-state{csharp}
 
-The new run starts from the candidates of that state. It has its own random numbers and builds new executors, so generation limits, caches and adapted step sizes start again. If you may want to continue a search, pause it instead.
+The new run gets fresh executors and its own random source. What carries over depends on the state. A genetic algorithm starts with the supplied population. [CMA-ES](/guide/fundamentals/algorithms#cma-es) also retains its learned distribution. If you may want to continue a search, pause it instead.
 
 A cancellation token exists only in the running process and cannot be saved. Add the terminator right before the run, as above, to keep it out of a configuration you want to save.
 
 ### Pause
 
-Call `RequestPause` on the run, for example from a pause button on another thread. The run finishes the iteration in progress and delivers its state: a stream ends after that state, and `Complete` returns it. `LifecycleState` tells a paused run from a finished one. Keep the run, and the next `Stream` or `Complete` continues exactly where the last one ended:
+`RequestPause()` finishes the current iteration and delivers its state. The stream then ends or `Complete` returns. Check `LifecycleState` and resume on the same run.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#pause-run{csharp}
 
-A run computes a state only when you ask for it, so leaving the loop over its stream pauses the run too. The run checks a pause request between states, so a pause cannot end an iteration that never finishes. Cancel the run for that. A request while no stream is active has no effect.
+Leaving a stream pauses it too. Pause requests outside active consumption have no effect. To interrupt a stuck iteration, cancel the run.
 
 `RunToCompletion` and `RunStreaming` create a run you never see, so they offer no pause. Create the run yourself to pause it.
 
 ### Cancel
 
-Cancel the token passed to `CreateRun`, for example when the application shuts down or one evaluation hangs. `RunToCompletion` and `RunStreaming` pass their token to the run they create. Operators and problems receive this token and can end in the middle of their work. The run then throws an `OperationCanceledException` that carries your token:
+Cancel the `CreateRun` token to interrupt operators and problems. `RunToCompletion` and `RunStreaming` forward their token. The run throws `OperationCanceledException` with that token.
 
 - When you **stream**, the states you already received stay valid. Asking for the next one throws.
 - When you **run to completion**, the call throws and returns no state, so an unfinished result is never mistaken for a finished one.
@@ -115,7 +121,7 @@ A pause button and an application shutdown can act during the same iteration. Be
 
 A request never takes back a state. An iteration that finishes before it notices a cancellation delivers its state to the stream, and the cancellation takes effect before the next iteration. `Complete` throws then.
 
-The algorithm reports that it has no next state only when the run asks for one, after all requests are checked. A pause during the last iteration therefore leaves the run `Paused` at its last state. Continuing it computes nothing more and completes the run, and `Complete` returns that last state again.
+A pause during the final iteration leaves the run `Paused`. Resuming discovers the end and returns the last state without more work.
 
 ## Reproducibility
 
@@ -129,7 +135,7 @@ The algorithm forks that source deterministically for its work. [Randomness](/gu
 
 ## Run batches in parallel
 
-Problems that evaluate one candidate at a time, such as `SymbolicRegressionProblem` and other problems derived from `SingleSolutionProblem`, have a `MaxDegreeOfParallelism` property. So do operators that process a batch item by item, such as the single-candidate creators, crossovers, mutators, refiners and evaluators. The property means what `ParallelOptions.MaxDegreeOfParallelism` means in .NET. The default, 1, processes the items in order on the calling thread, without any scheduling cost. A larger value caps how many items run at once, and -1 runs up to one item per processor core. Each item forks its random number generator from its batch position, so the setting changes how long a batch takes but not its result.
+`SingleSolutionProblem` and operators processing individual batch items expose `MaxDegreeOfParallelism`. The default `1` runs sequentially on the calling thread. Larger values cap concurrent items. `-1` allows one per core. Random forks depend on batch position, so scheduling preserves the assigned streams.
 
 Run in parallel where the run time goes, which is usually evaluation and refinement:
 
@@ -140,7 +146,7 @@ Leave cheap operators at 1. Most creators, crossovers and mutators take so littl
 
 A parallel batch hands out one item at a time to whichever worker is free. Items of uneven cost, such as expression trees of different sizes, therefore spread across the workers, and a slow item holds up no other item.
 
-An [experiment](/guide/execution/experiments#control-concurrency) can also run its trials in parallel. Trials and batch items share the same processor cores, so usually run only one of the two in parallel and leave the other at 1. Parallel trials never wait for each other, while a parallel batch waits for its slowest item before the algorithm continues. Prefer parallel trials when an experiment has at least as many trials as cores. Run batches in parallel when a single run must finish sooner, such as one long run or an experiment with fewer trials than cores.
+Prefer [parallel trials](./experiments#control-concurrency) when you have at least one per core. Otherwise parallelize batch items to shorten one run. Each batch waits for its slowest item. Leave the other level at `1` to avoid contention.
 
 ## Explicit runs for control and analysis
 
@@ -151,31 +157,44 @@ var run = algorithm.CreateRun(problem, random);
 var finalState = await run.CompleteAsync();
 ```
 
-Completing an explicit run follows the same path as `algorithm.RunToCompletionAsync(problem, random)`. Each `CreateRun` creates independent executors and run results ([Introduction](/guide/#configurations-and-executors)). The explicit form gives access to the run lifecycle and `run.Result(configuration)`.
-
-Pass analysis to `algorithm.CreateRun(problem, random, [analyzer])`. [Configurations](/guide/fundamentals/configurations#substituting-for-one-run) explains how substitutions for one run differ from a configuration you keep with `Substitute`, and which configuration names their targets when a budget produced the algorithm. [Analysis of algorithm runs](/guide/execution/observability-and-analysis) shows the analyzers you can pass.
+Attach [analyzers](./observability-and-analysis) with `algorithm.CreateRun(problem, random, [analyzer])`. These [substitutions](../fundamentals/configurations#substituting-for-one-run) affect only this run.
 
 ## Read run-bound results
 
-An analyzer creates one result per run. Pass it to `algorithm.CreateRun(problem, random, [analyzer])`, then read it with `run.Result(analyzer)`. An analyzer that places wrappers must be held by the run's algorithm, or lookup throws unless a declared delegate prevents proving it absent. A lookup before execution creates the result lazily. Execution and later reads use the same object. Reusing an analyzer across runs gives each run independent data, and one run keeps one result for all placements of an analyzer, also across child activations such as the turns of a cycle. Counters and durations also create run results, read through their configurations in the same way.
+Keep the analyzer instance you passed to `CreateRun`. Use that same instance to retrieve the result.
 
-A result stays readable after completion, cancellation, failure and pausing. Whether a read during execution is safe depends on the result type: a trace supports snapshots, while an accumulating result is read once execution has stopped.
+| When you read                                      | What to expect                                                                                                                                                                                |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Before the first stream                            | `run.Result(analyzer)` creates an empty result on demand.                                                                                                                                     |
+| During execution                                   | A [trace snapshot](/guide/execution/observability-and-analysis#read-a-trace-while-a-run-is-active) gives you a stable copy. Wait for execution to stop before reading an accumulating result. |
+| After a pause, completion, cancellation or failure | You can still read the data the run collected.                                                                                                                                                |
 
-Private execution data, such as a cache, belongs to an executor, not to the run. [How execution works](/extend/how-execution-works) explains the difference.
+All placements of one analyzer share a result across cycle turns. Other runs have separate results. Private caches stay with the [executor](/extend/how-execution-works).
+
+::: details Why did result lookup throw?
+Verify the analyzer instance and configuration. Lookup throws for a provably missing analyzer. A declared delegate can prevent this check.
+:::
 
 ## Pause and resume an explicit run
 
-An explicit `AlgorithmRun` is returned in `Ready` without constructing the executor graph. Its `LifecycleState` is `Ready`, `Running`, `Paused`, `Completed`, `Canceled` or `Failed`. The run accepts no further analyzers after `CreateRun` returns. The first call to `Stream` builds the executors, so setup errors are thrown there. A stream reserves the run when you first read it, and a stream you never read leaves the run as it was. Consume each returned stream only once. Requesting or reading another stream while one is being read throws without changing the active execution.
+`CreateRun` fixes analyzers in `Ready`. `Stream()` builds executors. The first read reserves the run for a single consumer. A competing stream throws without disturbing it.
 
-A pause request or ending enumeration early, including disposing the stream, leaves the run `Paused`. Call `Stream` or `Complete` again on the same run to resume its retained iterator, executors and run-bound results. The root algorithm is resolved only on the first start. Resuming continues the retained iterator. Supply an initial state only on that first start. `Stream` and `Complete` take no token. A token passed to `WithCancellation` ends that loop with an `OperationCanceledException` before the next iteration starts and leaves the run `Paused`. Only the token passed to `CreateRun` reaches the operators. If it is canceled before you leave the loop, the run is `Canceled` and not `Paused`, see [Several requests at once](#several-requests-at-once).
+Call `RequestPause()` or leave the loop to pause. Resume with `Stream()` or `CompleteAsync()` on the same run. Only the first start accepts an initial state.
 
-<RunLifecycle>
+### Pause after two states
 
-`AlgorithmRun` states. Each returned stream has one consumer. A failed or canceled run cannot resume.
+In the [pause and resume recipe](/examples/cookbook#pause-and-resume), leaving the loop after two samples pauses execution. `CompleteAsync()` continues the same iterator, executors and trace. A new `CreateRun` would start over.
 
-</RunLifecycle>
+### Distinguish cancellation from failure
 
-Natural completion sets `Completed` after iterator cleanup succeeds. If the executor throws while it is built, during iteration or during that cleanup, the run disposes the iterator and propagates the exception. It sets `Canceled` for an `OperationCanceledException` after the run's token was canceled and `Failed` otherwise. A timeout inside an evaluation is therefore a failure. A failed or canceled run cannot resume. A construction failure also ends its resolution scope tree.
+| Where you supply the token                           | What cancellation does                                                     | Can you resume?        |
+| ---------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------- |
+| `run.Stream().WithCancellation(token)`               | Ends this loop with `OperationCanceledException` before the next iteration | Yes, the run pauses    |
+| `algorithm.CreateRun(..., cancellationToken: token)` | Reaches the operators and cancels the run                                  | No, create another run |
+
+`Stream` and `CompleteAsync` take no token. If both tokens are canceled, [run cancellation takes priority](#several-requests-at-once).
+
+Successful cleanup sets `Completed`. Exceptions propagate after disposal. `OperationCanceledException` sets `Canceled` only when the run token was canceled. Other errors, including evaluation timeouts, set `Failed`. Neither state can resume. Construction failure also closes the resolution scope tree.
 
 A canceled run stays `Canceled` even if cleaning up its iterator throws. [Experiment runs](/guide/execution/experiments#pause-or-cancel-an-experiment) pause, resume and cancel the same way.
 

@@ -1,12 +1,14 @@
 :root {
-    --vp-c-brand-1: #176082;
-    --vp-c-brand-2: #0f4e6b;
-    --vp-c-brand-3: #0a3d55;
     --vp-c-brand-soft: rgba(23, 96, 130, 0.14);
-    --vp-home-hero-name-color: transparent;
-    --vp-home-hero-name-background: linear-gradient(120deg, #176082 15%, #278bae 85%);
-    --vp-home-hero-image-background-image: linear-gradient(135deg, #176082 30%, #78b8d3 70%);
-    --vp-home-hero-image-filter: blur(48px);
+    --vp-c-text-1: #142f45;
+    --vp-c-text-2: #455e70;
+    --vp-c-text-3: #5b7081;
+    --vp-c-bg-soft: #f2f7fa;
+    --vp-c-bg-alt: #f7fafc;
+    --vp-c-divider: #d7e2ea;
+    --vp-c-brand-1: #115c94;
+    --vp-c-brand-2: #104c77;
+    --vp-c-brand-3: #105687;
 }
 
 html {
@@ -15,6 +17,12 @@ html {
 
 .VPSidebar {
     scrollbar-gutter: stable;
+}
+
+@media (min-width: 960px) {
+    :root {
+        --vp-sidebar-width: 304px;
+    }
 }
 
 @media (min-width: 1440px) {
@@ -49,51 +57,162 @@ html {
 }
 
 .dark {
+    --vp-c-bg: #101c28;
+    --vp-c-bg-alt: #0c1620;
+    --vp-c-bg-soft: #192b3a;
+    --vp-c-divider: #324556;
+    --vp-c-text-1: #e6f2fa;
+    --vp-c-text-2: #bdcdd9;
+    --vp-c-text-3: #94aebe;
     --vp-c-brand-1: #65b2d2;
     --vp-c-brand-2: #4a9cbe;
     --vp-c-brand-3: #3284a7;
 }
 
-/* Keep "modern C#" together and balance the hero lines. */
-.VPHero .heading .text,
-.VPHero .tagline {
+.vp-doc :is(h1, h2, h3) {
     text-wrap: balance;
 }
-
-.VPFeature {
-    border-color: color-mix(in srgb, var(--vp-c-brand-1) 22%, var(--vp-c-divider));
+.vp-doc h1 {
+    font-size: clamp(2rem, 4vw, 2.6rem);
+    line-height: 1.15;
+    letter-spacing: -0.035em;
 }
-
-.heal-attribution {
-    display: grid;
-    justify-items: center;
-    gap: 1rem;
-    margin: 2rem 0 1rem;
-    text-align: center;
-}
-
-.heal-attribution img {
-    width: min(100%, 360px);
-}
-
-.heal-attribution a {
-    display: inline-flex;
-    padding: 1.25rem 1.5rem;
-    border: 1px solid var(--vp-c-divider);
-    border-radius: 12px;
-    background: #fff;
-}
-
-.heal-attribution p {
-    max-width: 680px;
-    margin: 0;
+.vp-doc h1 + p {
+    font-size: 1.13rem;
+    line-height: 1.65;
     color: var(--vp-c-text-2);
 }
-
+.vp-doc p,
+.vp-doc li {
+    text-wrap: pretty;
+}
+.vp-doc a {
+    text-underline-offset: 0.18em;
+}
+.vp-doc .doc-table-scroll {
+    border-radius: 9px;
+    border: 1px solid var(--vp-c-divider);
+}
+.vp-doc .doc-table-scroll :is(th, td) {
+    border: 0;
+    vertical-align: top;
+    padding: 11px 14px;
+}
+.vp-doc .doc-table-scroll tr:first-child {
+    border-top: 0;
+}
+.vp-doc .doc-table-scroll tbody tr {
+    border-top: 1px solid var(--vp-c-divider);
+    background: transparent;
+}
+.vp-doc .doc-table-scroll th {
+    color: var(--vp-c-text-1);
+    background: var(--vp-c-bg-soft);
+}
+.vp-doc .doc-table-scroll tbody tr:hover {
+    background: var(--vp-c-bg-alt);
+}
+.VPSidebarItem.level-1.is-active > .item {
+    /* Let the negative margins extend the highlight without narrowing the link. */
+    width: auto;
+    background: var(--vp-c-brand-soft);
+    margin-inline: -9px;
+    padding-inline: 9px;
+    border-radius: 6px;
+}
+:where(button, a, input):focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: 3px;
+}
 .example-demo {
     display: block;
     width: min(100%, 640px);
     margin: 1.5rem auto;
     border: 1px solid var(--vp-c-divider);
     border-radius: 12px;
+}
+
+/* Leave room for the package version when the sidebar first appears. */
+@media (min-width: 768px) and (max-width: 1199px) {
+    .VPNavBar .VPNavBarMenuLink {
+        padding-inline: 6px;
+    }
+    .VPNavBar .VPNavBarSearch {
+        padding-left: 12px;
+    }
+    .VPNavBar .VPNavBarSearchButton .keys {
+        display: none;
+    }
+}
+@media (min-width: 768px) and (max-width: 859px), (min-width: 960px) and (max-width: 1059px) {
+    .VPNavBar .VPNavBarSearchButton .text {
+        display: none;
+    }
+}
+
+@media (max-width: 369px) {
+    .VPNavBar .VPNavBarSearchButton {
+        padding-inline: 6px;
+    }
+}
+
+.vp-doc .doc-table-scroll td code {
+    overflow-wrap: anywhere;
+}
+.vp-doc .doc-table-scroll td {
+    line-height: 1.55;
+}
+.vp-doc :is(h2, h3, h4):target {
+    color: var(--vp-c-brand-1);
+}
+.vp-doc details.custom-block summary {
+    cursor: pointer;
+}
+@media (max-width: 600px) {
+    .vp-doc h1 {
+        font-size: 1.85rem;
+    }
+    .vp-doc h1 + p {
+        font-size: 1.04rem;
+    }
+    .vp-doc h2 {
+        margin-top: 32px;
+        padding-top: 18px;
+    }
+    .vp-doc .doc-table-scroll :is(td, th) {
+        padding: 8px;
+    }
+    .vp-doc .doc-table-scroll table:has(td[data-column]) thead {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+    .vp-doc .doc-table-scroll table:has(td[data-column]) :is(table, tbody, tr, td),
+    .vp-doc .doc-table-scroll table:has(td[data-column]) {
+        display: block;
+    }
+    .vp-doc .doc-table-scroll table:has(td[data-column]) tbody tr {
+        padding: 10px 12px;
+    }
+    .vp-doc .doc-table-scroll td[data-column] {
+        padding: 3px 0;
+    }
+    .vp-doc .doc-table-scroll td[data-column]::before {
+        content: attr(data-column);
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--vp-c-text-2);
+    }
+}
+
+.vp-doc .doc-table-scroll tr[id] {
+    scroll-margin-top: 110px;
+}
+.vp-doc .doc-table-scroll tbody tr:is(:focus, :target) {
+    background: var(--vp-c-brand-soft);
+    outline: 1px solid var(--vp-c-brand-1);
+    outline-offset: -1px;
 }

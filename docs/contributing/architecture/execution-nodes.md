@@ -1,6 +1,6 @@
 # Execution nodes
 
-A configuration is immutable data. A run builds execution nodes from configurations, and the nodes hold everything that changes. This page defines the kinds of node and what each owns. [Execution resolution](/contributing/architecture/execution-resolution) describes how a scope builds, keeps and shares them, and [Configurations](/guide/fundamentals/configurations) describes the configuration side for users.
+Use this page to decide where a value lives and how long it survives. Start with [configurations](/guide/fundamentals/configurations) for the caller’s view or [execution resolution](/contributing/architecture/execution-resolution) for scope lookup.
 
 | Concept          | Responsibility                                                                                                |
 | ---------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -16,6 +16,13 @@ A configuration is immutable data. A run builds execution nodes from configurati
 Configurations describe reusable settings, child configurations and analyzers. Executors own private mutable fields and the child executors they call. `IExecutionNode` covers executors, adaptations and run results. Invocation-local values stay in the operation or iterator, and a configuration never stores mutable execution data.
 
 Run results belong to the run, not to an executor. Analyzers, counters and durations create them, and configurations read them through `scope.Results.Result(configuration)`. Reusing an analyzer across runs creates independent results. Reusing a wrapper of your own may intentionally retain its caller-owned runtime dependencies.
+
+| Lifetime           | Example                              | Owner                        |
+| ------------------ | ------------------------------------ | ---------------------------- |
+| One call           | Previous state while iterating       | Local variable or iterator   |
+| Resolved executor  | Cursor in a predefined creator       | Executor in the owning scope |
+| Entire run         | Best-so-far curve across cycle turns | Root run results             |
+| Reused across runs | Population size and operator choices | Immutable configuration      |
 
 ## Construction hooks
 

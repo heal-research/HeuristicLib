@@ -1,6 +1,8 @@
 # Traveling salesperson with a genetic algorithm
 
-This example loads the `berlin52` TSPLIB instance and searches for a short tour through all 52 cities. A candidate is a permutation, so every city appears exactly once.
+Find a short round trip through all 52 cities of `berlin52`. The genetic algorithm searches permutations, so each city occurs exactly once. Compare the [recorded tours and quality curve](#read-the-quality-curve) to see how much distance the search saves.
+
+Try the [operator playground](/guide/operator-playground) to see how swapping two stops or reversing a segment changes the length of a round trip.
 
 ## Prepare the project
 
@@ -14,9 +16,13 @@ Download [`berlin52.tsp`](https://github.com/heal-research/HeuristicLib/blob/mai
 
 ## Configure the search
 
+<ExampleFile name="Program.cs">
+
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/TravelingSalespersonDocumentationSpecs.cs#traveling-salesperson-imports{csharp}
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/TravelingSalespersonDocumentationSpecs.cs#traveling-salesperson-program{csharp}
+
+</ExampleFile>
 
 Run it with `dotnet run`. The search takes a few seconds:
 

@@ -24,6 +24,16 @@ A scope keeps one execution node per configuration/problem reference pair for al
 
 A scope selects sharing by configuration reference and holds each execution node by configuration and optional problem references. The nearest ancestor sharing a configuration owns its entry. A shared configuration is first built in a dedicated child scope of that owner. The children its construction resolves stay there. Every request for that problem in the owner's subtree returns that executor.
 
+<script setup>
+import ScopeResolution from "../../.vitepress/theme/figures/ScopeResolution.vue";
+</script>
+
+<ScopeResolution>
+
+Two child scopes resolve the same stateful creator. Toggle sharing and problem identity independently. P and Q are different objects. The diagram shows which scope owns the entries after both requests.
+
+</ScopeResolution>
+
 `algorithm.Sharing(configurations)` declares the configurations whose executors child scopes reuse. Configuration reference identity selects them. Equal but distinct configurations keep separate entries. A new sharing owner or root starts independently. A request for incompatible run types is rejected rather than constructing a second executor. Configurations never requested construct nothing.
 
 `AlgorithmRun` creates an independent root scope, and executor construction remains lazy until first execution. Experiment trials each own an algorithm run and its result table. See [Run ownership](/contributing/architecture/layering#run-ownership) for the run lifecycle.

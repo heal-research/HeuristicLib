@@ -24,6 +24,16 @@ var problem = FuncProblem.Create(
 
 The candidate `[0, 0, 0]` has value `0` and is the global optimum of this sphere function.
 
+<script setup>
+import SphereCandidate from "../../.vitepress/theme/figures/SphereCandidate.vue";
+</script>
+
+<SphereCandidate>
+
+Explore integer points in this continuous search space. Each slider changes one coordinate. The problem sums their squares and returns a one-element objective vector. The objective favors the smaller sum.
+
+</SphereCandidate>
+
 ## What belongs in a problem
 
 Keep behavior that defines the optimization question in the problem:

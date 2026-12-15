@@ -1,8 +1,18 @@
 # Observations and clocks
 
-The [analysis tools](/guide/execution/observability-and-analysis) cover traces, best-so-far analysis, counters and durations. This page writes an analyzer that combines observation types and a clock of your own. To make an operation of your own observable, see [Make the operation observable](/extend/defining-operations#make-the-operation-observable).
+Count how many offspring a mutator produces in each iteration. You need two observations to answer that question. A mutation call tells you how many offspring to add, and a yielded state tells you when to close the count.
+
+<script setup>
+import AnalyzerPlacement from "../.vitepress/theme/figures/AnalyzerPlacement.vue";
+</script>
 
 ## An analyzer over several observation types
+
+<AnalyzerPlacement>
+
+Compare the original graph with the graph after substitution. Solid branches show the selected children. The two orange arrows show where the wrappers report during execution. Both recorders update the same result.
+
+</AnalyzerPlacement>
 
 An analyzer that combines different observation types derives from `Analyzer<TResult>` and implements `IObservationReceiver<TObservation>` once for each type. It needs three parts:
 
@@ -19,6 +29,8 @@ Attach it like any other analyzer and read its result after the run:
 <<< ../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-mixed-analyzer-usage{csharp}
 
 The first iteration is the initial population, which the mutator has not touched, so its count is zero. `run.Result` looks a result up by the analyzer reference, so the analyzer is a class and keeps no collected data itself. The data lives in the result, which keeps independent runs, including concurrent ones, apart. [Analyzer architecture](/contributing/architecture/analyzers#accumulating-analyzers) describes the library's own analyzers of this kind, such as the Experimental genealogy analyzer.
+
+For built-in alternatives, see [analysis tools](/guide/execution/observability-and-analysis). For a new operation, see [Make the operation observable](/extend/defining-operations#make-the-operation-observable).
 
 ## A clock of your own
 

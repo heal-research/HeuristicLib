@@ -1,6 +1,6 @@
 # HeuristicLib.PythonInterop
 
-Helpers for using [HeuristicLib](https://www.nuget.org/packages/HEAL.HeuristicLib) from Python through [pythonnet](https://pythonnet.github.io/).
+Run [HeuristicLib](https://www.nuget.org/packages/HEAL.HeuristicLib) inside Python with [pythonnet](https://pythonnet.github.io/). Pass training data to .NET, inspect each population in Python and read the fitted expression.
 
 > [!WARNING]
 > HeuristicLib is in alpha, and the Python integration is still under development. Its APIs can change between prereleases. Pin the package version when repeatable builds matter.
@@ -16,7 +16,13 @@ The package references `HEAL.HeuristicLib.Experimental` and `HEAL.HeuristicLib`.
 
 ## Use from Python
 
-Python loads the assemblies with pythonnet, so they must be published to a directory first. The [Python interop guide](https://heuristiclib.github.io/guide/interop/python.html) shows how to publish them, load them and pass data between Python and .NET.
+From a clone of the repository, publish the .NET assemblies for pythonnet to load.
+
+```console
+dotnet publish src/HeuristicLib.PythonInterop --configuration Release
+```
+
+The [Python interop guide](https://heuristiclib.github.io/guide/interop/python.html) shows how to publish them, load them and pass data between Python and .NET.
 
 There is no HeuristicLib package on PyPI yet.
 

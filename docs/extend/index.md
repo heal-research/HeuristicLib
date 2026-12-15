@@ -1,8 +1,14 @@
 # Extend HeuristicLib
 
-These pages show how to write your own operators, operations, algorithms, wrappers and analyzers. Most applications need none of them. Configure and [compose](/guide/fundamentals/operator-composition) built-in components first, and put domain evaluation in a [problem](/guide/fundamentals/problems).
+Start with the smallest change that expresses your idea. Put a new scoring rule in a [problem](/guide/fundamentals/problems). To combine existing steps, [compose operators](/guide/fundamentals/operator-composition).
 
-Your components work like built-in ones. They are validated, observed and run the same way.
+## How a component fits into a run
+
+If you need new behavior, write a configuration that describes it and an executor that performs it. Built-in and custom components go through the same validation and resolution steps.
+
+[See the two layers](/extend/how-execution-works) and follow resolution from the root algorithm to its children.
+
+## Choose an extension point
 
 | You need                                                       | Read                                                       |
 | -------------------------------------------------------------- | ---------------------------------------------------------- |

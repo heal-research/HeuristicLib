@@ -1,8 +1,8 @@
 # Multiobjective optimization with NSGA-II
 
-Many decisions have goals that disagree. A cheaper design holds less. A faster schedule costs more. There is no single best answer, only a set of answers where improving one goal costs another.
+Design a cylindrical container that holds more while using less material. Use NSGA-II to find several tradeoffs, then [choose the cheapest design that meets a volume requirement](#choose-a-design).
 
-This example designs a cylindrical container. It minimizes the wall material, maximizes the volume and returns the whole tradeoff curve.
+[Follow NSGA-II through survivor selection](/guide/algorithms/nsga-ii) to see how it keeps different tradeoffs in the population.
 
 ## Why not just combine the objectives
 
@@ -24,7 +24,11 @@ The designs around A. Designs that cost less and hold less, or cost more and hol
 
 ## Define the problem
 
+Use a [.NET 10 console project](/guide/getting-started#create-the-project) with the core package. The download includes the search and choice of design. The optional hypervolume example later uses an additional package.
+
 A candidate is a `RealVector` of radius and height. Evaluation returns two values.
+
+<ExampleFile name="Program.cs">
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/MultiObjectiveDocumentationSpecs.cs#multi-objective-imports{csharp}
 
@@ -84,6 +88,8 @@ Check a front against such a property when you can derive one. A front that viol
 The front is the input to a decision. A requirement from the domain usually picks the design.
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/MultiObjectiveDocumentationSpecs.cs#multi-objective-choice{csharp}
+
+</ExampleFile>
 
 ```
 Cheapest design holding at least 2000: radius 6.74, height 14.00, material 879.0

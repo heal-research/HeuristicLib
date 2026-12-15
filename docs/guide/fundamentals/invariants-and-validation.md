@@ -1,20 +1,15 @@
 # Validation and invariants
 
-::: info What this answers
-Whether a configuration can actually be used in a run, and how that is decided before the run starts rather than
-discovered from a crash or from bad results afterwards. Three independent questions are asked: whether an operator was
-_written for_ this run's types at all, whether what it _guarantees about its output_ keeps candidates inside the
-search space, and whether its _settings_ let it run.
-:::
+Why can a mutator compile and still fail when you create a run? A slot checks the candidate type and role. Validation also checks the [run types](#the-other-question-was-it-written-for-this-run-at-all), [candidate invariants](#operator-invariants) and [settings](#settings).
 
 ## Check whether an operator fits your search space
 
-Two questions decide whether an operator can be used in a run:
+For compatibility with a problem and search space, check two things.
 
 1. **Was it written for the run's types?** An operator names the search space and problem it reads. A run over another
    space or problem cannot use it.
 2. **Does it keep candidates inside the search space?** A search space states properties its members have, and an
-   operator states which of them its output keeps. An operator that does not keep one of them would produce
+   operator states which of them its output keeps. An operator that breaks one of them can produce
    candidates outside the space.
 
 A slot of an algorithm only names the candidate type and the operation, so the compiler accepts every bool vector
@@ -43,7 +38,7 @@ shows how to test a declaration against sample candidates.
 
 ## Operator invariants
 
-The second check compares declarations. An **invariant** is a property a candidate can have. A **search space** states the invariants its members satisfy. An **operator** states which invariants its output keeps and which its input needs. [Declaring invariants](/extend/declaring-invariants) shows how to declare them for a search space or operator of your own and how to test that a declaration holds.
+An **invariant** is a candidate property. Search spaces declare what members satisfy. Operators declare what inputs require and outputs preserve. [Declare and test your own invariants](/extend/declaring-invariants).
 
 <InvariantCheck>
 
@@ -89,10 +84,10 @@ Validation follows the children a composition declares, so nested operators are 
 
 ## Settings a configuration cannot run with {#settings}
 
-An algorithm or operator also checks its own settings. Validation reports a value with which the configuration would fail or produce nothing, such as a population size of zero. An unusual value that still runs is accepted, as [Setting values outside the intended range](/guide/fundamentals/configurations#setting-values-outside-the-intended-range) describes. Some settings depend on the run:
+Validation rejects settings that prevent execution, such as a zero population. It accepts [unusual but executable settings](./configurations#setting-values-outside-the-intended-range).
 
 - **The search space.** A `FullTreeCreator` depth must fit the search space's depth and length limits, and a `NormalDistributedCreator` needs one mean per dimension or a single mean for all.
-- **The objective.** Elitism, `EvolutionStrategy`, `CMAEvolutionStrategy`, the rank selectors and others rank objective vectors. A multi-objective problem without a total order, such as one created with `MultiObjective.Minimize(2)`, cannot use them. Choose a total order such as `MultiObjective.WeightedSum`, or operators that work with dominance, such as those of `NSGA2`.
+- **Objective.** Ranking requires a [total order](./objectives#without-a-total-order). Choose `MultiObjective.WeightedSum` for a weighted ranking or `NSGA2` to preserve tradeoffs.
 
 [Check your own settings](/extend/writing-operators#check-your-own-settings) shows how a component of your own takes part.
 
@@ -145,11 +140,9 @@ configuration right before it builds it. Call `ValidateAndThrow` first when you 
 
 ## Validation scope {#what-the-walk-covers}
 
-Validation walks the configuration graph over declared parameters, following each configuration a parameter holds or names. It therefore reaches operators nested inside compositions, and it works for algorithms and operators written outside the library that declare their parameters. A configuration that declares nothing is a leaf to the walk.
+Validation follows declared parameters, including nested operators and stages that resolve lazily. Undeclared children remain invisible until resolution.
 
-Because it reads what each configuration declares rather than building anything, it reaches operators a run would only construct much later. A cycling algorithm resolves each stage lazily, once per cycle and during the run. An operator at fault inside one of those stages is still reported before the run starts.
-
-A composition can run a child on another problem, which it only creates during the run. The parameter holding such a child states the child's types with `ChildExecution` and, where the composition can derive it, the child's search space with `ChildSearchSpace`. Validation checks the child's types and the settings that need no problem. It checks the child's invariants only when the search space is known. An operator on one component of a candidate, for example, is checked against the search space of that component. The settings that depend on the other problem are checked when the child is built.
+For a child running on another problem, `ChildExecution` declares its types. `ChildSearchSpace` enables invariant checks when the space is known, as for a component of a composite candidate. Checks requiring the new problem wait until construction.
 
 Diagnostics carry the [parameter path](/guide/fundamentals/configurations#settings-by-path) that leads from the validated configuration to the operator or setting. The path is empty for the validated configuration itself:
 
@@ -160,7 +153,7 @@ var report = SearchConfigurationValidation.Validate(pipeline, constrained);
 Console.WriteLine(report.Diagnostics.Single().Path); // ChildOperators[1]
 ```
 
-Resolution makes the same type check, also in a run created with `validate: false`, and its rejection names every configuration that does not fit with the path of the slot that holds it. For a resolved operator that is itself written for other types, it states what the operator is written for instead.
+Resolution checks type compatibility even with `validate: false`. Errors identify incompatible slots by path or report the types required by the operator.
 
 A composition's own failure is suppressed when a child already reported the same invariant. A composed operator inherits its children's limits, so repeating them would bury the one diagnostic naming the operator you actually have to change.
 
@@ -181,7 +174,7 @@ nothing the space states implies it.
 
 ## Next steps
 
-- [Algorithm runs](/guide/execution/running-algorithms) continues the guide with running a configuration.
+- [Analyzers and observations](/guide/execution/observability-and-analysis) shows how to measure a validated search.
 - [Configurations](/guide/fundamentals/configurations) — the configuration graph that validation walks.
 - [Search spaces](/guide/fundamentals/search-spaces) — the spaces these invariants describe.
 - [Operators](/guide/fundamentals/operators) — choosing operators for a representation.

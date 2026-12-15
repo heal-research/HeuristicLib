@@ -1,6 +1,6 @@
 # Writing meta-algorithms
 
-A meta-algorithm coordinates child algorithms rather than operators. It is still an algorithm: it produces search states, it can be run directly, and it can itself be a child of another meta-algorithm. `CycleAlgorithm` and `PipelineAlgorithm` are the built-in examples. This page builds on [Write an algorithm](/extend/writing-algorithms) and [Execution nodes](/contributing/architecture/execution-nodes).
+Run a broad search first, then refine its final population. You can combine existing algorithms for that schedule. Write a meta-algorithm when the next stage depends on what the current stage discovered.
 
 ## Use the built-in meta-algorithms first
 
@@ -8,9 +8,19 @@ Two common schedules need no new type. `Then` creates a `PipelineAlgorithm` that
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/TwoStageAlgorithmDocumentationSpecs.cs#built-in-meta-algorithms{csharp}
 
+<script setup>
+import StageSchedule from "../.vitepress/theme/figures/StageSchedule.vue";
+</script>
+
+<StageSchedule>
+
+The widths show generation limits per call. Explore uses a mutation rate of 0.5 and exploit uses 0.05. Each stage gets a fresh child scope by default.
+
+</StageSchedule>
+
 An algorithm counts the generations of each call, so every turn of `cycle` runs up to 200 or 300 generations again. Every stage of a pipeline and every turn of a cycle also resolves its algorithm in a new child scope, so private executor data, such as the count of a terminator, starts fresh. Use [`Sharing`](/guide/fundamentals/configurations#sharing-executors) on the pipeline or cycle to keep one executor for a configuration across stages or turns, such as a cache or a terminator whose count should carry over. Both meta-algorithms yield every state their stages yield, so `pipeline.Iterations` observes the whole run and `explore.Iterations` observes only that stage.
 
-Write your own meta-algorithm when the schedule is something else, such as choosing the next stage from the current state.
+For the underlying contracts, see [Write an algorithm](/extend/writing-algorithms) and [Execution nodes](/contributing/architecture/execution-nodes).
 
 ## The same two parts
 
@@ -92,7 +102,7 @@ The example resolves a creator that remembers how many predefined candidates it 
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/MetaAlgorithmDocumentationSpecs.cs#new-problem-per-turn{csharp}
 
-The second problem object restarts the creator with its first candidate, and the scope still holds the executor of the first problem, which continues with the second candidate when it is requested again. The child scope builds a third executor.
+[Compare scopes and problem identities](/contributing/architecture/execution-resolution#shared-configurations) to see which executor the scope returns. The second problem object restarts the creator with its first candidate, and the scope still holds the executor of the first problem, which continues with the second candidate when it is requested again. The child scope builds a third executor.
 
 ## Preserve run behavior
 

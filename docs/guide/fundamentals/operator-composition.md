@@ -1,10 +1,16 @@
 # Operator composition
 
-Operator composition builds a new operator configuration from one or more existing operator configurations. The resulting configuration remains reusable and resolves its child executors as part of the execution graph.
+Combine existing operators when you want to change how a search step works. For example, you can choose a different mutator for each child, apply one with a fixed probability or run two in sequence.
 
-Composition policies describe how child operations are coordinated. `WrappingOperator` and `MultiOperator` are authoring infrastructure for implementing those policies and do not prescribe behavior by themselves. [Write a composition](/extend/writing-compositions) covers them.
+<CompositionTrees>
 
-The built in composition overview is:
+Four compositions as trees. The composed configuration sits on top and holds its children as parameters.
+
+</CompositionTrees>
+
+## Choose a composition
+
+Each composition coordinates child operators. For custom policies, [write a composition](/extend/writing-compositions).
 
 | Composition                          | Coordination semantics                                                                                        | Helpers and examples                                                                                        | Applicability                                                |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -22,13 +28,7 @@ The built in composition overview is:
 | Operator work budgets                | Stops an algorithm when the counted or timed work of selected operators reaches a limit                       | `LimitedToInvocations`, `LimitedToCandidates`, `LimitedToCount`, `LimitedToDuration`                        | Algorithms                                                   |
 | Inspection                           | Wraps a selected execution boundary to observe, count or measure calls                                        | `Observing`, source counters and source durations                                                           | Role-specific observations. Counting and timing across roles |
 
-<CompositionTrees>
-
-Four compositions as trees. The composed configuration sits on top and holds its children as parameters.
-
-</CompositionTrees>
-
-A missing helper usually means that the role does not provide the inputs needed by that policy or that the intermediate result has no single clear meaning. It does not prohibit authors from implementing a domain specific composition with explicit semantics.
+For roles without a helper, define how your policy handles inputs and intermediate results.
 
 ## Cardinality conventions
 
@@ -46,21 +46,30 @@ Individual composition policies may require a stronger contract. A composition m
 
 ## Weighted alternatives
 
-`ChoosePerItem<TOperation, TCandidate>` selects a child independently for each item of a call: each requested candidate of a creation, each parent group of a crossover and each candidate of a mutation, evaluation or refinement. Items assigned to the same child are passed to that child as one call. Results are then restored to the original item order. Building its executor rejects an empty child collection, or configured weights whose count differs from the child count.
-
-This order restoration requires every selected child to return exactly one result for each assigned item, so a child creator returns the assigned count and every other child preserves its assigned batch size. Selection, replacement, termination and interception calls have no independent items. Their operations are not marked with `IItemOperation<TSelf>`, so `ChoosePerItem` does not compile for them.
-
-Weights are retained exactly as configured. Omitting weights selects uniformly across all children. Positive finite weights participate proportionally. Zero, negative finite weights, negative infinity and `NaN` mean never. Positive infinity overrides finite weights, with multiple positive-infinity children selected uniformly. If no child is selectable, selection falls back to uniform across all children. Configured weights are compiled once for repeated sampling rather than normalized or recalculated for every choice.
-
-`ChoosePerInvocation<Selection, TCandidate>` and `ChoosePerInvocation<Replacement, TCandidate>` make one weighted choice for each complete selection or replacement call. The selected child receives the complete population inputs and requested count. This preserves the meaning of a selector or replacer policy as a decision over a complete population instead of mixing fragments from several policies.
-
-`ChoosePerInvocation` makes the same per-invocation choice for any operator using `IOperator<TOperation, TCandidate>`, including mutation, evaluation and operations defined outside the library. Each call samples one child with the call's random number generator and runs on that child with the same generator, unchanged inputs and the run's search space and problem. Use it when a batch should stay with one policy, such as evaluating a complete batch with either an exact or a surrogate evaluator, and use `ChoosePerItem` when each item should choose independently. Its weights follow the rules above, and building its executor rejects an empty child collection, or configured weights whose count differs from the child count.
+Should every item choose independently, or should the whole batch follow one policy?
 
 <ChoiceGranularity>
 
 One mutation call of six candidates with two children, A and B. `ChoosePerItem` draws for each candidate and calls each chosen child once. `ChoosePerInvocation` draws once for the call.
 
 </ChoiceGranularity>
+
+**Per item.** `ChoosePerItem` groups items by child, calls each selected child once and restores input order. Each item must yield one result. Items are requested candidates, crossover parent groups or individual inputs to mutation, evaluation or refinement.
+
+**Per invocation.** `ChoosePerInvocation` passes the entire input and generator to one child. This works for any operation, including selectors and custom operators.
+
+### Set the weights
+
+Both forms reject an empty child collection. Supply one weight per child or omit the weights for uniform choice. The configuration preserves the original weights and the executor prepares them once for sampling.
+
+::: details How unusual weights affect selection
+
+- Positive finite weights participate proportionally.
+- Any positive infinity restricts the choice to the positive-infinity entries, uniformly.
+- Zero, negative values, negative infinity and `NaN` exclude a child when another child is selectable.
+- If no weight is selectable, the choice is uniform across all children.
+
+:::
 
 ```csharp
 var creator = ChoosePerItem.Create(
@@ -82,13 +91,15 @@ var evaluator = ChoosePerInvocation.Create(
 
 ### Conditional application
 
-`mutator.AppliedAtRate(mutationRate)` is a weighted choice between the mutator and `NoChangeMutator`. The decision is made independently for each candidate.
+`AppliedAtRate` chooses between an operator and a fallback. Use it to spend an expensive refinement on a fraction of the population.
 
-`crossover.AppliedAtRate(crossoverRate)` is a weighted choice between the crossover and `SelectFirstParentCrossover`. The decision is made independently for each parent group. Skipping crossover therefore returns the first parent candidate.
+| Operator                                 | One decision per | When skipped                                          |
+| ---------------------------------------- | ---------------- | ----------------------------------------------------- |
+| `mutator.AppliedAtRate(mutationRate)`    | Candidate        | `NoChangeMutator` keeps the candidate                 |
+| `crossover.AppliedAtRate(crossoverRate)` | Parent group     | `SelectFirstParentCrossover` returns the first parent |
+| `refiner.AppliedAtRate(refinementRate)`  | Candidate        | `NoChangeRefiner` keeps the candidate                 |
 
-`refiner.AppliedAtRate(refinementRate)` is a weighted choice between the refiner and `NoChangeRefiner`. The decision is made independently for each candidate, which is the usual way to apply an expensive refinement to part of a population.
-
-Rate controlled composition is intended for operations that should be applied conditionally. It is distinct from transformed composition, which always invokes its transformation step.
+A [transformed creator or crossover](#transformed-creators-and-crossovers) always applies its transformation.
 
 ## Sequential composition
 
@@ -113,7 +124,7 @@ var interceptor = PipelineInterceptor.Create(firstInterceptor, secondInterceptor
 var fluentInterceptor = firstInterceptor.Then(secondInterceptor);
 ```
 
-Selectors do not have a general pipeline because it is unclear whether a later selector should receive the original population or the previous selection and which count should apply at each stage. Replacers have the same ambiguity for the previous and offspring populations. A specialized pipeline may define those choices when an algorithm has a concrete use case.
+Selectors and replacers need a custom pipeline specifying which populations and counts each stage receives.
 
 A pipeline stage may change cardinality when the following stages and owning algorithm support it. Pipeline composition itself does not need to restore a relationship with the original input positions.
 
@@ -123,11 +134,13 @@ Creators do not form a natural pipeline because a creator does not consume candi
 
 ### What refinement costs
 
-Refinement is normally the most expensive part of an algorithm. In one genetic algorithm benchmark with 80 candidates, 30 generations and `NumericParameterFittingRefiner` at five iterations, the refiner used 96 to 99 percent of total run time across datasets with 200 to 20,000 rows. Enabling it made the run 45 to 120 times slower. Every other role used less than two percent.
+**Refinement can dominate runtime.** In one genetic algorithm benchmark, numeric parameter fitting consumed 96–99% of runtime. Adjust `refiner.AppliedAtRate(refinementRate)` first, then the iteration count.
 
-Two consequences are worth carrying into a configuration. Optimizing anything else while refinement is enabled changes nothing measurable, and the setting that moves a run is how many candidates are refined at all: `refiner.AppliedAtRate(refinementRate)` is the usual lever, and a refiner's own iteration count is the next one. The exact numbers belong to one machine and one problem, but the order of magnitude is the point.
+::: details Benchmark conditions
+With 80 candidates, 30 generations and five `NumericParameterFittingRefiner` iterations, refinement slowed the run by a factor of 45 to 120 across datasets of 200 to 20,000 rows. Each other role took under 2%.
+:::
 
-Repeated refinement is expressed through `IteratedRefiner` rather than by placing the same refiner at two lifecycle points. It applies its child exactly `Iterations` times, feeding each result back in and forking a random number generator per iteration. There is no early exit when an iteration leaves a candidate unchanged, because candidate equality is not generally meaningful and a fixed iteration count keeps the result reproducible.
+`IteratedRefiner` feeds each result back to its child with a fresh random fork. It runs exactly `Iterations` times, even when a candidate stays unchanged.
 
 ```csharp
 var refiner = IteratedRefiner.Create(parameterFitting, iterations: 5);
@@ -136,7 +149,7 @@ var fluentRefiner = parameterFitting.AsIterated(5);
 
 ### Improvement checking
 
-An ordinary refiner returns whatever it produced, which is sometimes worse than what it started from: a local optimizer can diverge, a simplification can lose accuracy. `ImprovementCheckingRefiner` wraps any refiner and keeps its result only when it is an improvement.
+`ImprovementCheckingRefiner` keeps the original candidate when the refined result fails the acceptance criterion.
 
 ```csharp
 var refiner = parameterFitting.CheckedForImprovement();
@@ -149,7 +162,7 @@ Evaluate the original candidate
 → Return whichever one the criterion preferred
 ```
 
-It remains an ordinary refiner returning a candidate, so it composes like any other. A refiner that cannot improve a candidate returns it unchanged, which means an unchanged objective vector, which the criterion reads as "not an improvement". A failed refinement therefore never produces a worse candidate, without the refiner contract needing a failure channel.
+The wrapper returns an ordinary candidate. An unchanged score fails a strict improvement check.
 
 `Criterion` decides what counts as an improvement:
 
@@ -162,15 +175,15 @@ It remains an ordinary refiner returning a candidate, so it composes like any ot
 | `MinimumImprovement(delta)`            | Every objective improved by at least `delta`                         |
 | `MinimumRelativeImprovement(fraction)` | Every objective improved by at least `abs(original) * fraction`      |
 
-The first three follow the problem's total objective order. [Without one](/guide/fundamentals/objectives#without-a-total-order) they compare by dominance, so they reject a refinement that improves one objective and worsens another. `NotWorse` rejects it too, because a sequence of such trades can end in a candidate that the first one dominates. Write your own criterion to accept them.
+The first three use the problem’s total order or [dominance](./objectives#without-a-total-order). Even `NotWorse` rejects incomparable tradeoffs. Accepting them requires a custom criterion.
 
 ```csharp
 parameterFitting.CheckedForImprovement(ImprovementChecking.MinimumImprovement(0.01))
 ```
 
-Use a threshold when a marginal improvement is not worth keeping, for example when refinement makes a candidate harder to interpret or when tiny numeric gains are noise. The margin is applied in each objective's own direction, so a positive threshold always means "better by at least this much" whether the objective is minimized or maximized. Thresholds are retained exactly as configured: zero accepts anything not worse, and a negative value deliberately tolerates a bounded worsening.
+Set a positive margin to filter out noise. The threshold follows each objective’s direction. Zero allows ties and negative values allow bounded worsening.
 
-A criterion answers one question: is the refined objective vector an improvement on the original? Implement `IImprovementCriterion` when none of the built-in criteria expresses your acceptance rule. This criterion accepts a refinement only when the first objective improves by at least a configured margin, while selection continues to rank by the whole objective vector:
+Implement `IImprovementCriterion` for a custom rule. Here only the first objective must improve by a margin, while selection still ranks the full vector.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Extending/ImprovementCriterionDocumentationSpecs.cs#improvement-criterion-imports{csharp}
 
@@ -193,19 +206,21 @@ A refinement that has to pass through a worse candidate to reach a better one is
 
 ### Evaluations of a refined candidate
 
-Improvement checking evaluates the original candidate and the refined one, and the algorithm then evaluates the candidate it receives. Without a cache this costs three problem evaluations for every refined candidate. Give the improvement check the evaluator configuration the algorithm uses. A scope builds one executor for that configuration, so the algorithm and the check share its cache, its counters and its evaluation allowance, and the algorithm's evaluation of the returned candidate is a cache hit. [Sharing executors](/guide/fundamentals/configurations#sharing-executors) explains how to keep that executor across child scopes, such as Cycle turns.
+The check scores the original and refined candidates. The algorithm scores the winner again. Reuse one evaluator configuration so all three requests share a cache, counters and allowance in the same scope. [Share the executor](./configurations#sharing-executors) to retain them across cycle turns.
 
-This example runs one generation of four distinct predefined candidates. It shares one cache between the algorithm and its improvement check, and it counts the evaluation requests and the evaluations that reach the problem. Use these imports in a C# project with implicit system usings enabled, and run the code from an async method that receives your host application's `cancellationToken`:
+Run this example in an async method with implicit system usings and a `cancellationToken`.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Extending/SharedCacheDocumentationSpecs.cs#shared-cache-imports{csharp}
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Extending/SharedCacheDocumentationSpecs.cs#shared-cache{csharp}
 
-`cache.Invocations.CountingCandidates(requests)` counts every candidate that the algorithm and the improvement check ask the cache to evaluate, hits included. The check evaluates the four candidates before and after refinement, and the algorithm evaluates them again, so `evaluationRequests` is twelve. `problemEvaluator.Invocations.CountingCandidates(solves)` counts only the candidates that reach the problem, so `problemEvaluations` is four: each distinct candidate misses once and the other eight requests are hits. Two caches, one for the algorithm and one for the check, would send eight candidates to the problem, because each cache misses once for every candidate. A counter selects an existing configuration. It does not return an evaluator that could be placed inside the cache. [Count, time and observe an operator](/guide/execution/observability-and-analysis#count-time-and-observe-an-operator) shows how to place counters, and [A concurrent cache wrapper](/extend/writing-compositions#a-concurrent-cache-wrapper) shows how to write a cache of your own.
+Four distinct inputs generate **12 requests** (four before refinement, four after and four from the algorithm). In this example the shared cache sends **four** to the problem. Separate caches would send eight.
 
-To attribute the refinement effort separately instead, give the improvement check an evaluator configuration of its own and count that one. The algorithm's evaluator is a different configuration, so its calls do not contribute to that count.
+`CountingCandidates` targets the existing cache for requests or the inner evaluator for misses. See [counter placement](../execution/observability-and-analysis#count-time-and-observe-an-operator) and [concurrent caching](/extend/writing-compositions#a-concurrent-cache-wrapper).
 
-`LimitEvaluator` keeps its allowance in its executor, so one limited evaluator configuration lets the algorithm and the check draw from one allowance. Its check, evaluation and increment are separate steps, which do not promise a strict limit under concurrent use. The order of cache and limit decides whether cache hits consume the allowance:
+To isolate refinement costs, give the check its own evaluator and count only that instance.
+
+All callers of the same `LimitEvaluator` executor draw from one allowance. Concurrent calls may exceed it because checking and incrementing are separate steps.
 
 ```csharp
 problemEvaluator.Cached(keySelector).LimitEvaluations(100_000) // cache hits consume budget
@@ -214,15 +229,15 @@ problemEvaluator.LimitEvaluations(100_000).Cached(keySelector) // cache hits do 
 
 <CacheLimitOrder>
 
-The two orders as layers. A request enters the outer layer, and a cache hit returns from the cache layer without reaching the layers inside it.
+A hit returns at the cache. Only wrappers outside it see the request.
 
 </CacheLimitOrder>
 
-With the limit outside, the budget means evaluation requests, so a refiner re-evaluating a candidate the cache already knows still spends from it. With the cache outside, a hit never reaches the limit and the budget means actual problem evaluations. Once the allowance is spent, a miss reaches the limiter, which returns its fallback objective vector, and the outer cache stores that fallback as the candidate's result.
+An outer limit charges every request. An inner limit charges only misses. After exhaustion, the outer cache stores the limiter’s fallback score.
 
 ### Refinement evaluation
 
-`RefinementEvaluator` composes a refiner into the evaluator side instead. It refines the candidates, evaluates the refined copies through its evaluator and returns those objective vectors for the candidates that were supplied. The refined candidates are transient: they are discarded when the evaluation returns and are never written back into the population.
+`RefinementEvaluator` scores refined copies but returns those scores for the original candidates.
 
 ```csharp
 var evaluator = RefinementEvaluator.Create(parameterFitting);
@@ -230,7 +245,7 @@ var sharedEvaluator = RefinementEvaluator.Create(parameterFitting, algorithm.Eva
 var fluentEvaluator = algorithm.Evaluator.AppliedAfterRefinement(parameterFitting);
 ```
 
-This is Baldwinian refinement, because the refinement influences fitness without becoming part of the candidate: a candidate is credited with what it could reach through refinement while the population keeps the unrefined genotype. Configuring the same refiner as the algorithm's refiner makes it Lamarckian, because the algorithm then continues with the refined candidate.
+This is **Baldwinian** refinement. For **Lamarckian** refinement, configure the algorithm’s refiner so the refined candidate survives.
 
 `RefinementEvaluator` compares nothing and evaluates once. Give it the algorithm's evaluator configuration to share that evaluator's executor, as [above](#evaluations-of-a-refined-candidate) explains.
 
@@ -307,7 +322,7 @@ Each of these follows its own rule for the candidates it returns:
 
 ## Budgets on operator work
 
-A budget stops an algorithm when the counted or timed work of selected operators reaches a limit. Budgets are ordinary configurations: `OperatorCountBudgetAlgorithm` and `OperatorDurationBudgetAlgorithm` hold the algorithm with the wrappers already in place, the `Counter` or `Duration` the wrappers add to, and the limit. Each extension places a counter or a timer around the selected operator inside the budgeted algorithm and stops the algorithm once the count or the duration reaches the limit. Invocation and duration budgets apply to any operator, whatever its operation. A candidate budget needs an operation that reports candidate work:
+Budget wrappers stop the algorithm after a yielded state reaches the work limit. A batch can overshoot. Even a nonpositive limit allows the first state.
 
 ```csharp
 var calls = algorithm.LimitedToInvocations(algorithm.Mutator, 1_000);
@@ -315,7 +330,11 @@ var candidates = algorithm.LimitedToCandidates(algorithm.Evaluator, 100_000);
 var seconds = algorithm.LimitedToDuration(algorithm.Evaluator, TimeSpan.FromSeconds(10));
 ```
 
-`LimitedToInvocations` counts successful calls, and `LimitedToCandidates` counts their candidate work: input candidates for evaluation and returned candidates for candidate-producing operations. `LimitedToCandidates` therefore requires an operation that reports candidate work, as creation, crossover, mutation, evaluation, refinement, selection and replacement do. For a terminator or an interceptor, which report none, the run rejects the budget when it builds the executor. Timing uses the run's time provider and also records failed calls. The operator is matched by reference, and it is an error when the algorithm does not hold it. For an operator implementing several operations, pass it through a variable of the operation's operator type. The budget is checked after a yielded state, so a batch or an iteration can take the count past the limit, and a nonpositive limit stops after the first state. Comparison work of an improvement check counts when the check holds the selected evaluator, as [Evaluations of a refined candidate](#evaluations-of-a-refined-candidate) explains.
+- `LimitedToInvocations` counts successful calls.
+- `LimitedToCandidates` counts evaluator inputs or candidates returned by other operators. Terminators and interceptors report no candidate work, so executor construction rejects them.
+- Duration budgets use the run’s time provider and include failed calls.
+
+Select an operator in the algorithm by reference. For multiple operations, use a variable typed for the desired operation. A [shared evaluator](#evaluations-of-a-refined-candidate) also counts work inside improvement checks.
 
 Counting and timing wrappers draw no random numbers and return the child's results unchanged. Counting, and a budget that never stops the run, therefore leave a seeded run unchanged.
 
@@ -330,9 +349,13 @@ var timed = algorithm.LimitedToDuration(TimeSpan.FromSeconds(10), (ga, time) => 
     ga.Crossover.Invocations.Timing(time)));
 ```
 
-The placement runs during the call and is not stored. Each `Counting` states what it counts, so `ga.Evaluator.Invocations.CountingCandidates(calls)` adds evaluated candidates where the default adds successful calls. Each `Counting` or `Timing` places one wrapper, so naming a target twice counts it twice, and an operator implementing several operations takes one call for each operation to count. Duration is the sum of invocation durations, including overlapping and nested time, rather than wall clock time for the algorithm.
+Placement happens immediately. Each `Counting` or `Timing` adds a wrapper, so duplicate targets count twice. Use `ga.Evaluator.Invocations.CountingCandidates(calls)` for candidate counts. Durations sum nested and overlapping calls.
 
-The counter or duration lives inside the budget and starts again each time the budget is built, such as in each Cycle turn, while a counter placed outside the budget with `Invocations.Counting(counter)` spans the run. [Sharing executors](/guide/fundamentals/configurations#sharing-executors) explains this rule for counters and durations. Name the targets of an analysis from the budgeted configuration, as [Configurations](/guide/fundamentals/configurations#substituting-for-one-run) states. A duration budget excludes observer time only when it times the retained inner operator, the configuration an observation wraps, and not the observed wrapper. Place the analysis with `Substitute` first, then budget the original operator by its own reference, so that the timer sits closer to the operator than the observer. A budget that names the observed wrapper, or one applied before the analysis, measures the observer too. To stop on a counter you placed yourself, use a terminator, as [Share accounting with a terminator](/guide/execution/observability-and-analysis#share-accounting-with-a-terminator) shows.
+A budget resets its counter or duration on each construction, including cycle turns. Place `Invocations.Counting(counter)` outside to span the run. [A terminator](../execution/observability-and-analysis#share-accounting-with-a-terminator) can stop on that counter.
+
+::: details Exclude observer time
+Apply `Substitute` first, then time the original operator by reference, inside the observer. Timing the observed wrapper or applying the budget first includes observer time. For subsequent analysis, select targets from the [budgeted configuration](./configurations#substituting-for-one-run).
+:::
 
 A budget holds a copy of the algorithm, so a separate run of the original algorithm neither counts against the budget nor shares its executors. A budget built by hand takes the algorithm with a wrapper already placed:
 
@@ -347,27 +370,29 @@ var constructed = new OperatorCountBudgetAlgorithm<RealVector, PopulationState<R
 
 Source counters, durations, analyzers and `Observing`, placed with `Substitute`, add `Counted`, `Timed` or `Observed` wrappers around the configurations they select.
 
-Selecting a complete composition observes its outer operation boundary and includes nested work. Selecting one child observes only calls reaching that child. For example, measuring a `TransformedCrossover` includes crossover and mutation work, while measuring its child crossover includes only crossover work. A named configuration such as `mutator.Named("exploration")` supplies a selectable boundary around a child.
+Measure `TransformedCrossover` to include mutation or its child crossover to exclude it. Name a child with `mutator.Named("exploration")` for easy selection.
 
 See [Analysis of algorithm runs](/guide/execution/observability-and-analysis) for observation, counter, duration and selection APIs, and [Select by name](/guide/execution/observability-and-analysis#select-by-name) for named boundaries.
 
 ## Adaptable parameters
 
-An adaptation changes a parameter for the whole run by feedback. To let every candidate carry its own step sizes instead, see [self-adaptation](/guide/fundamentals/algorithms#self-adaptation).
+An adaptation changes a parameter for the whole run by feedback. To let every candidate carry its own step sizes instead, see [self-adaptation](/examples/self-adaptation).
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Extending/AdaptationDocumentationSpecs.cs#adaptation-wiring{csharp}
 
 `GaussianMutator.MutationStrength` remains the configured base value. Its optional `MutationStrengthAdaptation` child is an `IConfigurationNode<IAdaptation>`: the executor resolves it and calls `Apply(baseValue)` once per mutation invocation. `ScaleAdaptation` starts with factor 1 and `OffsetAdaptation` with offset 0. A rule writes their runtime objects through the settable `Factor` and `Offset` properties.
 
-The strategy's slot is `ScaleAdaptation?`, the form its 1/5 success rule writes. Both slots must name the same instance. An unset strategy slot means no adaptation. Wrappers forward nothing: `Timed`, `Counted`, `PipelineMutator` and `ChoosePerInvocation` can surround mutators that read the same link. Several mutators can read one adaptation with different base values. External nodes may implement `IConfigurationNode<IAdaptation>` directly, including as records.
+The strategy’s 1/5 success rule updates the factor of the `ScaleAdaptation` in its `MutationStrengthAdaptation` slot. Use the same instance in that slot and in the mutators that read it. Leave the strategy’s slot unset to disable adaptation. Wrappers need no forwarding. Multiple mutators can use different base values. Custom nodes can implement `IConfigurationNode<IAdaptation>`.
 
-A scope resolves one runtime adaptation per configuration reference, and independent runs remain independent. To retain an adaptation across Cycle turns, [share](/guide/fundamentals/configurations#sharing-executors) the adaptation on the Cycle. Sharing the mutator also requires sharing the adaptation: otherwise the retained mutator reads its original adaptation while each fresh strategy writes a different one. The resolver does not detect unused links.
+Each scope resolves one adaptation per reference. Across cycle turns, [share](./configurations#sharing-executors) the adaptation whenever you share its mutator. Otherwise the strategy writes a fresh instance while the mutator reads the old one. Resolution cannot detect this mismatch.
 
-`Retry(3)` includes the first attempt. It catches only a directly thrown `RetryableOperationException`. Cancellation, ordinary failures and aggregate exceptions propagate. Every attempt receives the same arguments and child, and its own random stream forked by the attempt number. A retry therefore does not repeat the random choices of the attempt that failed. Failed attempts retain their state changes and inspection effects. Retry provides no rollback.
+## Retry failed calls
+
+`Retry(3)` allows three attempts total. Only a directly thrown `RetryableOperationException` triggers a retry. Each attempt reuses the child and arguments with a separate random fork. State changes and observations persist after failure.
 
 ## Randomness and executors
 
-Every operation call receives an explicit random number generator, and compositions invoke children in the order defined by their policy. Random draw order is therefore part of reproducible behavior. A composition that calls several children forks one stream per call, keyed by the child's position or part, so two equal children draw different numbers. Adding, removing or reordering child operators may change later random draws even when the same root seed is used. The built in terminators and interceptors draw nothing, so `AnyTerminator`, `AllTerminator` and `PipelineInterceptor` are deterministic with respect to child ordering unless a child draws or depends on some other explicit input or external resource.
+Compositions fork random streams by child position or part. Equal children get separate draws. Reordering children can therefore change results with the same seed. Built-in terminators and interceptors draw nothing.
 
 Child configurations resolve when each composition executor is built, and each construction has independent private fields. [Sharing](/guide/fundamentals/configurations#sharing-executors) keeps one executor across child scopes.
 

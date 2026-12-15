@@ -1,5 +1,10 @@
 /* Figure system: cards, diagrams and charts. Colors come from VitePress tokens where one exists. */
 :root {
+    --hl-fig-stroke: 1.25;
+    --hl-fig-label: 14px;
+    --hl-fig-execution: #007369;
+    --hl-fig-edit: #a44910;
+    --hl-fig-edit-soft: #ffefe0;
     --hl-fig-brand-soft: rgba(23, 96, 130, 0.1);
     --hl-fig-brand-line: rgba(23, 96, 130, 0.45);
     --hl-fig-accent: #df6a2e;
@@ -12,8 +17,8 @@
     --hl-fig-series-1: #0b6ea6;
     --hl-fig-context: #b9bcc2;
     --hl-fig-bg-mute: #eeeef0;
-    --hl-fig-heat-lo: #f2f8fc;
-    --hl-fig-heat-hi: #4f8fb4;
+    --hl-fig-heat-lo: #effffb;
+    --hl-fig-heat-hi: #174a85;
     --hl-fig-dot-ring: #ffffff;
     --hl-fig-seq-lo: #e2eff7;
     --hl-fig-seq-hi: #0b4f78;
@@ -21,6 +26,9 @@
 }
 
 .dark {
+    --hl-fig-execution: #72dfce;
+    --hl-fig-edit: #ffb078;
+    --hl-fig-edit-soft: #452c21;
     --hl-fig-brand-soft: rgba(101, 178, 210, 0.14);
     --hl-fig-brand-line: rgba(101, 178, 210, 0.5);
     --hl-fig-accent: #d8682f;
@@ -33,8 +41,8 @@
     --hl-fig-series-1: #3a95c6;
     --hl-fig-context: #4b4d54;
     --hl-fig-bg-mute: #2a2b31;
-    --hl-fig-heat-lo: #2e6a8c;
-    --hl-fig-heat-hi: #1a1d22;
+    --hl-fig-heat-lo: #65bfc3;
+    --hl-fig-heat-hi: #122044;
     --hl-fig-dot-ring: rgba(255, 255, 255, 0.6);
     --hl-fig-seq-lo: #1f3340;
     --hl-fig-seq-hi: #8fcbe8;
@@ -42,7 +50,7 @@
 }
 
 .vp-doc figure.hl-fig {
-    margin: 20px 0;
+    margin: 24px 0;
     border: 1px solid var(--vp-c-divider);
     border-radius: 12px;
     background: var(--vp-c-bg);
@@ -50,8 +58,9 @@
 }
 
 .hl-fig__body {
+    container-type: inline-size;
     position: relative;
-    padding: 18px 18px 10px;
+    padding: clamp(10px, 2vw, 18px);
 }
 
 .hl-fig__body svg {
@@ -68,15 +77,71 @@
     padding: 10px 18px 12px;
     border-top: 1px solid var(--vp-c-divider);
     background: var(--vp-c-bg-soft);
-    font-size: 13px;
+    font-size: var(--hl-fig-label);
     color: var(--vp-c-text-2);
     line-height: 1.5;
 }
 
-.hl-fig__num {
-    flex: none;
-    font-weight: 600;
+/* Prevent the widest article layouts from scaling diagrams past body type.
+   Dense diagrams are drawn on a roughly 710-unit grid. */
+:where(.hl-fig__body > svg.hl-dg) {
+    max-width: 740px;
+    margin-inline: auto;
+}
+html:has(.hl-fig__dialog[open]) {
+    overflow: hidden;
+}
+.hl-fig__dialog {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    background: var(--vp-c-bg);
     color: var(--vp-c-text-1);
+}
+.hl-fig__dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+.hl-fig__tools {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--vp-c-divider);
+    font-size: var(--hl-fig-label);
+    font-variant-numeric: tabular-nums;
+}
+.hl-fig__tools output {
+    min-width: 5ch;
+    text-align: center;
+}
+.hl-fig__tools button {
+    background: var(--vp-c-bg-soft);
+    padding: 6px 12px;
+    border-radius: 7px;
+    min-width: 36px;
+}
+.hl-fig__tools button:disabled {
+    opacity: 0.45;
+}
+.hl-fig__dialog .hl-fig__viewport {
+    overflow: auto;
+    overscroll-behavior: contain;
+    flex: 1;
+    display: flex;
+}
+.hl-fig__dialog .hl-fig__body {
+    flex: none;
+    width: min(940px, calc(100vw - 18px));
+    margin: auto;
+}
+.hl-fig__viewport:focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: -3px;
 }
 
 .hl-fig__cap {
@@ -96,11 +161,11 @@
     background: none;
     border: 1px solid var(--hl-fig-brand-line);
     border-radius: 999px;
-    padding: 2px 10px;
+    padding: 5px 12px;
     cursor: pointer;
 }
 
-.hl-fig__data:focus-visible {
+.hl-fig button:focus-visible {
     outline: 2px solid var(--vp-c-brand-1);
     outline-offset: 2px;
 }
@@ -183,7 +248,7 @@
 .hl-chart text {
     font-family: var(--vp-font-family-base);
     font-size: 11px;
-    fill: var(--vp-c-text-3);
+    fill: var(--vp-c-text-2);
     font-variant-numeric: tabular-nums;
 }
 
@@ -223,7 +288,7 @@
 
 .hl-chart .note-line {
     stroke: var(--hl-fig-accent);
-    stroke-width: 1.25;
+    stroke-width: var(--hl-fig-stroke);
     fill: none;
 }
 
@@ -373,7 +438,7 @@
 .hl-dg .node.terminal {
     fill: var(--vp-c-bg-soft);
     stroke: var(--vp-c-text-3);
-    stroke-width: 1.25;
+    stroke-width: var(--hl-fig-stroke);
 }
 
 .hl-dg .shadow {
@@ -414,7 +479,7 @@
 .hl-dg .edge {
     fill: none;
     stroke: var(--vp-c-text-3);
-    stroke-width: 1.5;
+    stroke-width: var(--hl-fig-stroke);
     stroke-linecap: round;
 }
 
@@ -474,34 +539,13 @@
 .hl-dg .arrowhead {
     fill: none;
     stroke: var(--vp-c-text-3);
-    stroke-width: 1.5;
+    stroke-width: var(--hl-fig-stroke);
     stroke-linecap: round;
     stroke-linejoin: round;
 }
 
 .hl-dg .arrowhead.accent {
     stroke: var(--hl-fig-accent);
-}
-
-/* The home hero holds a figure instead of an image: no glow, no offsets that assume a transparent picture. */
-.VPHero .image:has(.hl-hero) {
-    margin: 0 0 32px;
-}
-
-.VPHero .image-container:has(.hl-hero) {
-    width: auto;
-    height: auto;
-    transform: none;
-}
-
-.VPHero .image-container:has(.hl-hero) .image-bg {
-    display: none;
-}
-
-@media (min-width: 960px) {
-    .VPHero .image:has(.hl-hero) {
-        margin: 0;
-    }
 }
 
 /* Cells of a candidate, such as vector positions, and an emphasized title in code font. */
@@ -563,7 +607,7 @@
 .hl-dg .dot {
     fill: var(--hl-fig-series-1);
     stroke: var(--vp-c-bg);
-    stroke-width: 1.5;
+    stroke-width: var(--hl-fig-stroke);
 }
 
 .hl-dg .dot.accent {
@@ -578,4 +622,44 @@
     fill: none;
     stroke: var(--vp-c-text-3);
     stroke-width: 1;
+}
+
+.hl-choices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+    margin-bottom: 12px;
+}
+.hl-choices button {
+    background: var(--vp-c-bg-soft);
+    color: var(--vp-c-text-1);
+    padding: 6px 10px;
+    border-radius: 7px;
+    font: 550 13px/1.55 var(--vp-font-family-base);
+}
+.hl-fig__tools button:enabled:hover,
+.hl-fig__data:hover,
+.hl-choices button:hover {
+    background: var(--vp-c-brand-soft);
+}
+.hl-choices button[aria-pressed="true"] {
+    color: var(--vp-c-bg);
+    background: var(--vp-c-brand-1);
+}
+.hl-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+@media (max-width: 640px) {
+    .vp-doc figure.hl-fig figcaption {
+        flex-wrap: wrap;
+        padding: 12px;
+    }
+    .hl-fig__cap {
+        flex-basis: 100%;
+    }
 }

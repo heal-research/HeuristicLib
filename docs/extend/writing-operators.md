@@ -1,8 +1,8 @@
 # Writing operators
 
-Write an operator when your representation or problem needs a search step the built-in operators lack. Configure or [compose](/guide/fundamentals/operator-composition) existing operators first.
+Implement an adjacent swap for a permutation, then see when a stateless operator needs its own executor. Check the [operator catalog](/reference/operators) and [existing compositions](/guide/fundamentals/operator-composition) first.
 
-An operator configuration is a reusable description. Its executor does the work and owns the mutable fields.
+If you know the role, jump to the [stateless example](#implement-a-stateless-operator), [private execution data](#keep-private-execution-data-in-an-executor) or [contract tests](#test-the-contract).
 
 ## Choose the operator role
 
@@ -24,12 +24,13 @@ When no role fits, [define a new operation](/extend/defining-operations).
 
 ## Choose an authoring path
 
-| Path              | Typical base              | Use when                                                                                     |
-| ----------------- | ------------------------- | -------------------------------------------------------------------------------------------- |
-| Stateless         | `StatelessEvaluator<...>` | The operation needs configuration values but no mutable execution data                       |
-| Explicit executor | `Evaluator<...>`          | The operator resolves child operators or needs complete control over its execution structure |
+| Path              | Typical base                  | Use when                                                                                     |
+| ----------------- | ----------------------------- | -------------------------------------------------------------------------------------------- |
+| Single candidate  | `SingleCandidateMutator<...>` | Each item can be processed independently and the role offers a single-candidate base         |
+| Stateless         | `StatelessEvaluator<...>`     | The operation needs configuration values but no mutable execution data                       |
+| Explicit executor | `Evaluator<...>`              | The operator resolves child operators or needs complete control over its execution structure |
 
-Every role has both paths. The stateless bases derive from the unprefixed role base. An explicit executor derives from the unprefixed base directly.
+Every role offers the stateless and explicit executor paths. The stateless bases derive from the unprefixed role base. An explicit executor derives from the unprefixed base directly.
 
 Some roles add a single-candidate base for operations that treat each item of a batch independently: `SingleCandidateMutator<...>`, `SingleCandidateCrossover<...>`, `SingleCandidateCreator<...>`, `SingleCandidateRefiner<...>` and `SingleCandidateEvaluator<...>`. Implement the method for one item, such as `MutateCandidate` or `CrossParents`. The inherited batch operation handles batching and forks a random number generator per item. Set `MaxDegreeOfParallelism` to run the items concurrently. It means what `ParallelOptions.MaxDegreeOfParallelism` means: 1, the default, runs the items one after another, a larger value caps how many run at once, and -1 runs up to one item per processor core at once. A concurrent batch hands out one item at a time to whichever worker is free, so items of uneven cost spread across the workers. [Run batches in parallel](/guide/execution/running-algorithms#run-batches-in-parallel) explains when users should turn it on. Each generator is forked from the item's batch position, so the result does not depend on the setting. Only failures surface differently, as in the Task Parallel Library: a sequential batch throws the failing item's exception, while a concurrent batch wraps the item failures in an `AggregateException`.
 

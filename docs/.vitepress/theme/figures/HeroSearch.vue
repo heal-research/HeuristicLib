@@ -1,27 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import data from "../../figure-data/home-hero.json";
 
-// The home hero: a genetic algorithm population on the two-dimensional Rastrigin function. Three generations stand
-// side by side. Without reduced motion, a larger view also plays every generation and can be paused. The landscape
-// is lighter where the objective value is lower. The data loads with the home page only.
-interface HeroData {
-    bound: number;
-    generations: number[][];
-    best: number[];
-}
-
-const snapshots = [1, 5, 15];
-const data = shallowRef<HeroData>();
-const reducedMotion = ref(true);
-const playing = ref(true);
 const generation = ref(1);
+const playing = ref(false);
 const stage = ref<HTMLCanvasElement>();
-const panels = ref<HTMLCanvasElement[]>([]);
-
-const formatBest = (value: number) => (value < 0.01 ? value.toExponential(1) : value.toFixed(2));
-const bestOf = (index: number) => (data.value ? formatBest(data.value.best[index - 1]) : "");
-const count = computed(() => data.value?.generations.length ?? 1);
-const progress = computed(() => ((generation.value - 1) / Math.max(1, count.value - 1)) * 100);
+const count = data.generations.length;
+const formatBest = (value: number) => (value < 0.01 ? value.toExponential(2) : value.toFixed(3));
 
 const style = () => getComputedStyle(document.documentElement);
 
@@ -30,26 +15,25 @@ function rgb(name: string): [number, number, number] {
     return [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16)) as [number, number, number];
 }
 
-// The landscape shade: mostly the bowl that leads to the optimum, with the local minima as a fainter ripple.
-function shade(x: number, y: number, bound: number): number {
-    const bowl = Math.sqrt((x * x + y * y) / (2 * bound * bound));
-    const ripple = (2 - Math.cos(2 * Math.PI * x) - Math.cos(2 * Math.PI * y)) / 4;
-    return Math.min(1, 0.85 * bowl + 0.15 * ripple);
+// Quantize the Rastrigin objective into contour bands. The origin is the lightest point.
+function shade(x: number, y: number): number {
+    const score = x * x + y * y + 10 * (2 - Math.cos(2 * Math.PI * x) - Math.cos(2 * Math.PI * y));
+    const level = Math.sqrt(score) * 1.65;
+    return Math.min(1, Math.floor(level) / 17 + (level % 1 < 0.12 ? 0.11 : 0));
 }
 
 // One landscape per pixel size and theme, drawn at the device resolution so nothing is scaled.
-const landscapes = new Map<string, HTMLCanvasElement>();
+let cached: { key: string; canvas: HTMLCanvasElement } | undefined;
 
 function landscape(size: number, bound: number): HTMLCanvasElement {
     const low = rgb("--hl-fig-heat-lo");
     const high = rgb("--hl-fig-heat-hi");
     const key = `${size}-${low}-${high}`;
-    const cached = landscapes.get(key);
-    if (cached) return cached;
+    if (cached?.key === key) return cached.canvas;
     const pixels = new ImageData(size, size);
     for (let j = 0; j < size; j++) {
         for (let i = 0; i < size; i++) {
-            const t = shade(-bound + ((i + 0.5) / size) * 2 * bound, bound - ((j + 0.5) / size) * 2 * bound, bound);
+            const t = shade(-bound + ((i + 0.5) / size) * 2 * bound, bound - ((j + 0.5) / size) * 2 * bound);
             const k = (j * size + i) * 4;
             for (let c = 0; c < 3; c++) pixels.data[k + c] = low[c] + (high[c] - low[c]) * t;
             pixels.data[k + 3] = 255;
@@ -59,20 +43,19 @@ function landscape(size: number, bound: number): HTMLCanvasElement {
     target.width = size;
     target.height = size;
     target.getContext("2d")?.putImageData(pixels, 0, 0);
-    landscapes.set(key, target);
+    cached = { key, canvas: target };
     return target;
 }
 
 function draw(target: HTMLCanvasElement, index: number, dotRadius: number) {
-    const hero = data.value;
     const context = target.getContext("2d");
-    if (!hero || !context) return;
-    const ratio = window.devicePixelRatio || 1;
-    const size = Math.round(target.clientWidth * ratio);
+    if (!context) return;
+    const ratio = Math.min(window.devicePixelRatio || 1, 1400 / target.clientWidth);
+    const size = Math.min(1400, Math.round(target.clientWidth * ratio));
     if (!size) return;
     target.width = size;
     target.height = size;
-    context.drawImage(landscape(size, hero.bound), 0, 0);
+    context.drawImage(landscape(size, data.bound), 0, 0);
 
     // The global optimum as a faint cross.
     const center = size / 2;
@@ -87,11 +70,11 @@ function draw(target: HTMLCanvasElement, index: number, dotRadius: number) {
     context.stroke();
 
     const toPixel = (value: number, flip: boolean) =>
-        ((flip ? hero.bound - value : value + hero.bound) / (2 * hero.bound)) * size;
+        ((flip ? data.bound - value : value + data.bound) / (2 * data.bound)) * size;
     context.fillStyle = style().getPropertyValue("--hl-fig-accent").trim();
     context.strokeStyle = style().getPropertyValue("--hl-fig-dot-ring").trim();
     context.lineWidth = 1.25 * ratio;
-    const points = hero.generations[index - 1];
+    const points = data.generations[index - 1];
     for (let p = 0; p < points.length; p += 2) {
         context.beginPath();
         context.arc(toPixel(points[p], false), toPixel(points[p + 1], true), dotRadius * ratio, 0, 2 * Math.PI);
@@ -101,256 +84,111 @@ function draw(target: HTMLCanvasElement, index: number, dotRadius: number) {
 }
 
 function render() {
-    panels.value.forEach((panel, i) => draw(panel, snapshots[i], 2.6));
-    if (stage.value) draw(stage.value, generation.value, 3.6);
+    if (stage.value) draw(stage.value, generation.value, 4);
 }
 
-// Advance one generation every 450 ms and hold the last one for three seconds before starting over.
-let frame = 0;
-let last = 0;
-function tick(time: number) {
-    const hold = generation.value === count.value ? 3000 : 450;
-    if (playing.value && time - last >= hold) {
-        last = time;
-        generation.value = generation.value === count.value ? 1 : generation.value + 1;
-        if (stage.value) draw(stage.value, generation.value, 3.6);
-    }
-    frame = requestAnimationFrame(tick);
-}
-
-function show(index: number) {
-    generation.value = index;
+let timer: ReturnType<typeof setTimeout>;
+let motion: MediaQueryList;
+let themeObserver: MutationObserver;
+let sizeObserver: ResizeObserver;
+function pause() {
+    clearTimeout(timer);
     playing.value = false;
-    if (stage.value) draw(stage.value, index, 3.6);
 }
-
-let motionQuery: MediaQueryList | undefined;
-let themeObserver: MutationObserver | undefined;
-let sizeObserver: ResizeObserver | undefined;
-let unmounted = false;
-
-async function applyMotionPreference() {
-    reducedMotion.value = motionQuery?.matches ?? true;
-    cancelAnimationFrame(frame);
-    await nextTick();
-    sizeObserver?.disconnect();
-    for (const canvas of [stage.value, ...panels.value]) if (canvas) sizeObserver?.observe(canvas);
-    render();
-    if (!reducedMotion.value) frame = requestAnimationFrame(tick);
+function play() {
+    playing.value = true;
+    if (generation.value === count) generation.value = 1;
+    timer = setTimeout(() => {
+        generation.value++;
+        if (generation.value < count) play();
+        else pause();
+    }, 650);
 }
-
-onMounted(async () => {
-    const loaded = (await import("../../figure-data/home-hero.json")).default as HeroData;
-    if (unmounted) return;
-    data.value = loaded;
-    sizeObserver = new ResizeObserver(render);
+watch(generation, render);
+onMounted(() => {
     themeObserver = new MutationObserver(render);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    motionQuery.addEventListener("change", applyMotionPreference);
-    await applyMotionPreference();
+    sizeObserver = new ResizeObserver(render);
+    sizeObserver.observe(stage.value!);
+    motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    motion.addEventListener("change", pause);
+    render();
+    if (!motion.matches) play();
 });
-
 onBeforeUnmount(() => {
-    unmounted = true;
-    cancelAnimationFrame(frame);
-    themeObserver?.disconnect();
-    sizeObserver?.disconnect();
-    motionQuery?.removeEventListener("change", applyMotionPreference);
+    pause();
+    themeObserver.disconnect();
+    sizeObserver.disconnect();
+    motion.removeEventListener("change", pause);
 });
 </script>
 
 <template>
-    <figure class="hl-hero" :class="{ 'hl-hero--animated': !reducedMotion }">
-        <div v-if="!reducedMotion" class="hl-hero__stage">
-            <canvas
-                ref="stage"
-                role="img"
-                aria-label="A population of 80 candidates moves over the Rastrigin landscape and gathers at the global optimum in the center."
-            />
-            <div class="hl-hero__bar">
-                <button
-                    class="hl-hero__toggle"
-                    type="button"
-                    :aria-label="playing ? 'Pause the animation' : 'Play the animation'"
-                    @click="playing = !playing"
-                >
-                    <svg v-if="playing" viewBox="0 0 16 16" aria-hidden="true">
-                        <rect x="4" y="3" width="3" height="10" rx="1" />
-                        <rect x="9" y="3" width="3" height="10" rx="1" />
-                    </svg>
-                    <svg v-else viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3 L13 8 L5 13 Z" /></svg>
-                </button>
-                <div class="hl-hero__track" aria-hidden="true"><i :style="{ width: `${progress}%` }" /></div>
-                <span class="hl-hero__status">
-                    generation <b>{{ generation }}</b> · best <b>{{ bestOf(generation) }}</b>
-                </span>
-            </div>
-        </div>
-        <div class="hl-hero__panels">
-            <button
-                v-for="snapshot in snapshots"
-                :key="snapshot"
-                class="hl-hero__panel"
-                type="button"
-                :disabled="reducedMotion"
-                :aria-label="`Show generation ${snapshot}`"
-                @click="show(snapshot)"
-            >
-                <canvas ref="panels" role="img" :aria-label="`Population at generation ${snapshot}`" />
-                <span class="hl-hero__label">generation {{ snapshot }}</span>
-                <span class="hl-hero__best">best {{ bestOf(snapshot) }}</span>
+    <figure class="replay">
+        <canvas
+            ref="stage"
+            role="img"
+            aria-label="80 candidate positions on the two-dimensional Rastrigin function. The population converges near the minimum at the center."
+        />
+        <figcaption>
+            <strong>Generation {{ generation }} of {{ count }}</strong>
+            <span>Best {{ formatBest(data.best[generation - 1]) }}</span>
+        </figcaption>
+        <div class="controls">
+            <button type="button" @click="playing ? pause() : play()">
+                {{ playing ? "Pause" : generation === count ? "Replay" : "Play" }}
             </button>
+            <input
+                type="range"
+                min="1"
+                :max="count"
+                v-model.number="generation"
+                @input="pause"
+                aria-label="Generation"
+                :aria-valuetext="
+                    'Generation ' + generation + ', best objective ' + formatBest(data.best[generation - 1])
+                "
+            />
         </div>
-        <figcaption>A genetic algorithm searching the Rastrigin function</figcaption>
     </figure>
 </template>
 
 <style scoped>
-.hl-hero {
-    position: relative;
-    z-index: 1;
-    width: min(100%, 420px);
+.replay {
     margin: 0 auto;
-    padding: 14px;
-    border: 1px solid var(--vp-c-divider);
-    border-radius: 18px;
-    background: var(--vp-c-bg-soft);
-    box-shadow: var(--hl-fig-shadow);
+    max-width: 430px;
+    width: 100%;
 }
-
-.hl-hero canvas {
+canvas {
     display: block;
     width: 100%;
     aspect-ratio: 1;
-    border-radius: 10px;
-}
-
-.hl-hero--animated {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 92px;
-    gap: 12px;
-    width: min(100%, 470px);
-}
-
-.hl-hero--animated .hl-hero__panels {
-    grid-template-columns: 1fr;
-    align-content: start;
-}
-
-.hl-hero--animated figcaption {
-    grid-column: 1 / -1;
-    margin-top: 0;
-}
-
-.hl-hero--animated .hl-hero__label {
-    font-size: 12px;
-}
-
-.hl-hero--animated .hl-hero__best {
-    font-size: 11.5px;
-}
-
-.hl-hero__bar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 10px;
-    font-size: 12px;
-    color: var(--vp-c-text-2);
-    font-variant-numeric: tabular-nums;
-}
-
-.hl-hero__status {
-    flex: none;
-    min-width: 168px;
-    text-align: right;
-}
-
-.hl-hero__status b {
-    color: var(--vp-c-text-1);
-    font-weight: 600;
-}
-
-.hl-hero__track {
-    flex: 1;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--vp-c-divider);
-    overflow: hidden;
-}
-
-.hl-hero__track i {
-    display: block;
-    height: 100%;
-    background: var(--hl-fig-accent);
-}
-
-.hl-hero__toggle {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 28px;
-    height: 28px;
+    border-radius: 14px;
     border: 1px solid var(--vp-c-divider);
-    border-radius: 50%;
-    background: var(--vp-c-bg);
-    color: var(--vp-c-text-1);
-    cursor: pointer;
 }
-
-.hl-hero__toggle svg {
-    width: 12px;
-    height: 12px;
-    fill: currentColor;
-}
-
-.hl-hero__panels {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-}
-
-.hl-hero__panel {
-    display: block;
-    padding: 0;
-    border: none;
-    background: none;
-    font: inherit;
-    text-align: center;
-    color: inherit;
-    cursor: pointer;
-}
-
-.hl-hero__panel:disabled {
-    cursor: default;
-}
-
-.hl-hero__toggle:focus-visible,
-.hl-hero__panel:focus-visible {
-    outline: 2px solid var(--vp-c-brand-1);
-    outline-offset: 2px;
-}
-
-.hl-hero__label {
-    display: block;
-    margin-top: 6px;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--vp-c-text-1);
-}
-
-.hl-hero__best {
-    display: block;
-    font-size: 12px;
-    color: var(--vp-c-text-2);
+figcaption,
+.controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+    font-size: 14px;
     font-variant-numeric: tabular-nums;
 }
-
-.hl-hero figcaption {
-    margin-top: 12px;
-    font-size: 12.5px;
-    color: var(--vp-c-text-3);
-    text-align: center;
+button {
+    min-width: 74px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    color: var(--vp-c-brand-1);
+    background: var(--vp-c-brand-soft);
+    font-weight: 600;
+}
+input {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    accent-color: var(--vp-c-brand-1);
+    cursor: pointer;
 }
 </style>

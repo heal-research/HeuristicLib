@@ -1,20 +1,14 @@
 # Experiments
 
-A parameter grid (`ParameterGrid`) defines variations of an algorithm prototype. Each combination of dimension values produces an algorithm configuration called a **parameter candidate**. Create an experiment from one or more grids to run their parameter candidates on the supplied problems. The experiment controls repetitions and random stream sharing. Each trial owns an independent algorithm run.
+Each **trial** runs one configuration on one problem for one repetition. Repeat to measure variability. Use a [grid](#explore-a-parameter-grid) to compare combinations of settings, called **parameter candidates**.
 
 ## Repeat a configuration
 
-Import `HEAL.HeuristicLib.Experiments` for the experiment extensions.
+Import `HEAL.HeuristicLib.Experiments` and call `algorithm.Repeat(20)`. [Download the complete recipe](/examples/cookbook#repeat-a-search).
 
-<<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-repeat{csharp}
+`RunToCompletion` and `RunToCompletionAsync` return an `ImmutableArray` of `(Trial, State)` pairs. Save the seed, settings, problem order and zero-based trial coordinates (`ProblemPosition`, `ParameterCandidateIndex`, `Repetition`) to reproduce a result.
 
-`RunToCompletion` and `RunToCompletionAsync` return an `ImmutableArray` of `(Trial, State)` pairs, with the final state from each run. Each trial exposes the problem instance and its zero-based `ProblemPosition`, `ParameterCandidateIndex` and `Repetition`. For a single repeated configuration on one problem, only `Repetition` varies. Record the seed, problem order, experiment settings and trial positions to reproduce a trial.
-
-Summarize the distribution across repetitions.
-
-<<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-summary{csharp}
-
-The examples on this page run a genetic algorithm on the four-dimensional Rastrigin function with a population of 100, 100 generations, a uniform arithmetic crossover with `Alpha = 0.7` and a Gaussian mutator with positions and strength `0.2` and `0.15`. Twenty repetitions with seed `999` print:
+The cookbook runs the four-dimensional Rastrigin problem 20 times with seed `999`.
 
 ```text
 trials:  20
@@ -24,21 +18,31 @@ worst:   2.9861
 reached below 0.01: 11 of 20
 ```
 
-The spread is the finding. Eleven trials come within `0.01` of the optimum, while seven of twenty stop near `0.995`, the nearest local minimum, one near `1.99` and one near `2.99`, so quoting either end alone would misdescribe this configuration. Retain the seed and trial positions so you can reproduce an unusual run.
+Nine trials missed the target. Seven stopped near the local minimum at 0.995. The best score alone hides this risk.
 
 ## Explore a parameter grid
 
-Start with `AsParameterGrid()` and add dimensions with `VaryBy`. Pass a typed parameter descriptor to vary a declared property with compile-time type checking. Pass a [parameter path](/guide/fundamentals/configurations#settings-by-path) such as `"MutationRate"` or `"Mutator.MutationStrength"`, or the same path composed from descriptors, to resolve a parameter on the prototype, including inherited parameters and those of its child configurations. Each name on the path must identify exactly one parameter, and the values must fit its type. Numbers convert when nothing is lost, so `[0, 1]` fits a real parameter. A `CountOrFraction` such as `"Mutator.Positions"` takes integers as counts and real numbers as fractions. C# makes `[1, 0.5]` a list of real numbers, where `1` is the fraction `1.0`. To mix counts and fractions, pass the descriptor or the composed path, or state the type with `VaryBy<CountOrFraction>`. A value for a nested path changes that child configuration wherever the prototype holds it. Pass a typed lambda to configure several related settings together. Every form requires at least one value and throws `ArgumentException` for an empty value list.
+Three population sizes × two mutation rates × five repetitions give **30 trials** on one problem. [Run the grid](/examples/cookbook#compare-settings).
 
-<<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-grid{csharp}
+Call `AsParameterGrid()`, then `VaryBy` for each dimension. Supply at least one value per dimension or expect `ArgumentException`.
 
-The last dimension varies fastest. Dimensions are applied in the order they were added, so the lambda can derive the elite count from the population size chosen earlier. Here three populations, two mutation rates and five repetitions produce 30 trials. `trial.Settings` holds the path, descriptor and value of each descriptor and path dimension in declaration order, with a descriptor reported under its name and a path under its text, written as `Algorithms[0]` even when given as `Algorithms[00]`. Each path appears once at its first declaration and reads its descriptor and value from the resulting algorithm configuration, where a later dimension may have replaced the configuration that declares it. Vary a configuration before the settings inside it, such as `"Mutator"` before `"Mutator.MutationStrength"`. In the other order, the second dimension discards what the first one set. Lambda dimensions contribute no labels.
+- A **typed descriptor** checks the value type at compile time.
+- A [parameter path](../fundamentals/configurations#settings-by-path) such as `"Mutator.MutationStrength"` reaches inherited or nested settings. Each name must resolve uniquely. Changes affect all references to a shared child.
+- A **typed lambda** sets several related values together.
 
-Group by typed settings and compare the distribution within each group. `BestOf` reads the best quality in a final population as in the repetition example.
+::: details How numeric values and fractions are interpreted
+Lossless conversions work. For `CountOrFraction`, integers count positions and real numbers specify fractions. C# infers `[1, 0.5]` as doubles, making `1` mean 100%. To mix counts and fractions use a descriptor, composed path or `VaryBy<CountOrFraction>`.
+:::
 
-<<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-grid-summary{csharp}
+Dimensions apply in declaration order. The last varies fastest. Set `Mutator` before `Mutator.MutationStrength` so replacing the mutator does not discard the strength. A later lambda can derive the elite count from population size.
 
-With the same seed, the grid prints:
+::: details How trial labels work
+`trial.Settings` lists each path once, in first declaration order, with the descriptor and value from the final configuration. Descriptors use their names, paths use normalized text (`Algorithms[00]` becomes `Algorithms[0]`), and lambdas produce no labels.
+:::
+
+### Compare the cells {#grid-results}
+
+Group trials by population size and mutation rate. Compare the median final score with the best score in each group.
 
 ```text
 population  mutation   median      best
@@ -51,131 +55,104 @@ population  mutation   median      best
 ```
 
 <script setup>
+import BatchBudget from "../../.vitepress/theme/figures/BatchBudget.vue";
 import grid from "../../.vitepress/figures/experiments-grid";
 </script>
 
 <ExperimentGrid v-bind="grid">
 
-Every trial of the grid. The heatmap shows the median of each configuration and the dot plot its five trials. With a population of 200 four of five trials come within `0.002` of the optimum for either mutation rate. The fifth stops near `0.995`, the nearest local minimum.
+Each dot represents one trial. With 200 candidates, four of five trials at each rate finish within 0.002 of the optimum.
 
 </ExperimentGrid>
 
-Read the median column, not the best column, to judge typical performance. The best column describes a single trial: with a population of 50 and mutation rate `0.3`, one trial comes within `0.00003` of the optimum while the median stops at `0.995`. With a population of 50 the median stops near `1` for both mutation rates, and with a population of 200 it comes close to the optimum for both. With a population of 100 the rate seems to decide: the median is `0.998` with rate `0.1` and `0.0001` with rate `0.3`. The trials behind it are less clear. Two of five come close to the optimum with rate `0.1` and three of five with rate `0.3`. Five trials per configuration are too few to rank the two rates, so add repetitions before drawing that conclusion.
+At population 100 the medians differ sharply (0.998 versus 0.0001), yet only two trials at rate 0.1 and three at rate 0.3 came close to the optimum. Repeat more often before ranking the rates.
 
 ## Combine grids
 
-A grid with no dimensions yields its prototype as its only parameter candidate. `Experiment.Create(grid)` sets up one repetition per parameter candidate and problem by default. To combine grids and set the repetition count, use `Experiment.Create([gridA, gridB], repetitions: 5)`. The experiment numbers parameter candidates continuously across the supplied grids. `Experiment.Create` requires at least one grid.
+`Experiment.Create([gridA, gridB], repetitions: 5)` numbers parameter candidates across grids. Supply at least one grid. The default is one repetition per problem and parameter candidate.
 
-For configurations generated by a script, give each configuration its own grid with `Experiment.Create([.. configurations.Select(configuration => configuration.AsParameterGrid())])`. Equal parameter candidates at different indexes still produce separate trials. Grouping by parameter values pools those trials.
+A zero-dimensional grid yields just its prototype. For a script-generated list, use `Experiment.Create([.. configurations.Select(c => c.AsParameterGrid())])`. Equal candidates at different indices run separately but group together by value.
 
-To inspect a grid, read its `Prototype` and `Dimensions`. Each dimension reports its path, the parameter the prototype declares and its values in declaration order, and a lambda dimension reports a null path and parameter. A path varied twice appears as two dimensions, while `trial.Settings` lists it once. An experiment lists its grids in supplied order through `Grids`.
+Inspect `Grids`, then `Prototype` and `Dimensions`. Dimensions retain declaration order, including repeated paths. Lambda dimensions have null paths and parameters.
 
 ## Search settings with an algorithm {#tune-a-configuration}
 
-A grid tries every combination you list. To search ranges of settings instead, make the configuration **tunable** and let another algorithm search for the best values.
+<span id="tune-an-operator"></span>
 
-::: warning Experimental
-`Tunable` is in the Experimental package, whose API may change between prereleases. Add it with `dotnet add package HEAL.HeuristicLib.Experimental --prerelease`.
-:::
-
-<<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-tunable-imports{csharp}
-
-Start with `AsTunable()` and name each setting with `VaryBy`, by path or descriptor as in a grid. A `ParameterRange` states the values to search:
-
-- `Between` searches an interval of integers or real numbers.
-- `LogBetween` searches an interval by order of magnitude, which suits settings such as a mutation strength.
-- `OneOf` chooses from listed values, such as several mutators.
-
-`AsProblem` turns the tunable into an optimization problem. You supply the score of one configuration. Here it is the best quality that one run of the algorithm reaches. Pass the cancellation token on to that run, so that [canceling](/guide/execution/running-algorithms#cancel) the search also cancels the run it is scoring.
-
-<<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-tunable{csharp}
-
-A `Tunable` is not an algorithm itself. `Decode` returns the configured algorithm for a candidate of the search, with the type you started from.
-
-Any algorithm that fits the search space can solve this problem. A candidate has a real part and an integer part, so the search space combines one operator for each. A single run is a noisy score, so the evaluator repeats each one five times and takes the median.
-
-<<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-tunable-run{csharp}
-
-The search keeps the settings that scored best, which favors lucky scores. Check the result with a seed the search did not use:
-
-<<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-tunable-check{csharp}
-
-```text
-mutation rate 0.58, strength 0.01, elites 4
-median before: 0.0033
-median after:  0.0000
-```
-
-Each score costs whole runs of the algorithm. This small search already takes about 200 of them. Another seed may find different settings that do about as well.
-
-### Tune an operator
-
-Operators are configurations too, so you can tune one on its own. The score decides what makes an operator good. This one puts the mutator into the algorithm and runs it. The tuner from above works unchanged.
-
-<<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-tunable-operator{csharp}
-
-A score that looks only at the operator's direct output can mislead. The average quality of the mutated candidates, for example, can favor a mutator that changes almost nothing.
+For large ranges, [tune an algorithm or operator](/examples/tune-settings) with a second search. This requires the Experimental package. Each score costs several inner runs, so check the winner on fresh seeds.
 
 ## Compare problems and control random streams
 
-Pass a problem list to `CreateRun`, for example `experiment.CreateRun([rastrigin10, rastrigin20], random, [best])`. For different problem types with the same candidate and search space, hold the problems as an `IReadOnlyList<IProblem<TCandidate, TSearchSpace>>`. Trials are ordered by problem, parameter candidate and repetition. `run.Trials.GroupBy(trial => (trial.ProblemPosition, trial.ParameterCandidateIndex))` groups repetitions for each parameter candidate and problem.
+Pass `experiment.CreateRun([rastrigin10, rastrigin20], random, [best])`. Different problem types can share an `IReadOnlyList<IProblem<TCandidate, TSearchSpace>>`. Trials are ordered by problem, parameter candidate and repetition. Group by the first two to compare repetitions.
 
-By default, all parameter candidates start from the same random stream for a given problem and repetition. Each trial still receives a separate generator, so its draws cannot advance another trial's generator. Choose independent starting streams with `experiment with { ShareRandomStreamsAcrossParameterCandidates = false }`. In that mode the fork also includes the parameter candidate index. With the same seed and settings, sequential and concurrent execution assign the same streams to the same trial positions.
+For each problem and repetition, configurations get separate generators starting from the same stream. Set `ShareRandomStreamsAcrossParameterCandidates = false` to include the parameter candidate index in each fork. Scheduling never changes the assigned streams.
 
 ## Control concurrency
 
-Create an explicit run when you want to process trials as they finish.
+With `var experiment = algorithm.Repeat(20);`, start trials on an explicit run to process them as they finish.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-concurrency{csharp}
 
-`maxDegreeOfParallelism` caps how many trials run at once, with the meaning of `ParallelOptions.MaxDegreeOfParallelism` in .NET. The default, 1, finishes each trial before it starts the next, in trial order. A larger value caps how many trials are active at once, without guaranteeing any order. -1 lets the runtime decide, and an experiment then runs one trial per processor core, as `Parallel.ForEachAsync` and scikit-learn's `n_jobs=-1` do. Other values throw an `ArgumentOutOfRangeException`. Problems and operators that process a batch item by item have a `MaxDegreeOfParallelism` property with the same meaning. Trials and batch items share the processor cores, so usually only one of the two should run in parallel. [Run batches in parallel](/guide/execution/running-algorithms#run-batches-in-parallel) says which to choose. None of these settings reserves or creates dedicated threads. They only limit overlap, and the runtime decides which threads run the work. Limit it when evaluation is CPU heavy or uses a constrained external resource.
+`maxDegreeOfParallelism` limits concurrent trials. The default `1` preserves trial order. Larger limits allow out-of-order completion. `-1` allows one trial per processor core. Other values throw `ArgumentOutOfRangeException`. Trials and [batch items](./running-algorithms#run-batches-in-parallel) share cores, so usually parallelize just one level.
 
 ## Pause or cancel an experiment
 
-An experiment run pauses and cancels like an [algorithm run](/guide/execution/running-algorithms#stop-pause-or-cancel-a-run). Call `RequestPause` on the experiment run or leave the loop over its stream. The experiment starts no further trial and waits until each active trial delivers the state of its current iteration. Those trials and the experiment are then `Paused`, and the trials not yet started stay `Ready`. The next `Stream`, `StartTrials` or `Complete` continues the paused trials and then starts the others:
+During `Stream`, call `RequestPause()` to stop scheduling new trials and receive each active iteration’s final state. Active trials pause. Queued trials stay `Ready`. Resume with `Stream`, `StartTrials` or `Complete`.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-pause{csharp}
 
-The token passed to `CreateRun` reaches every trial. Canceling it abandons the active iterations and leaves those trials, any paused ones and the experiment `Canceled`. `RunToCompletion` and the other one-call methods pass their token to the run they create. They offer no pause, so create the run yourself to pause it.
+Leaving the loop also waits for active iterations but drops unread states. `WithCancellation` does the same and throws. To interrupt an iteration, cancel the `CreateRun` token. This cancels the experiment, including paused trials. One-call methods forward their token and cannot pause.
 
-Leaving the loop waits for the active iterations to finish. Cancel the token to end an iteration that never finishes. A token passed to `WithCancellation` pauses the experiment the same way and then throws. Trials run ahead of your loop, so both drop the states you have not read yet, and the trials continue after them. Use `RequestPause` to receive every state. When several requests apply, they take effect in the same order as for [an algorithm run](/guide/execution/running-algorithms#several-requests-at-once).
-
-`StartTrials` and `Complete` offer no pause. A request while they run has no effect, just as a request while no stream is active. A pause requested on a trial's own run keeps that trial paused under `Stream`, and the experiment pauses once the other trials end. Under `StartTrials` and `Complete` the trial continues.
+::: details Concurrent requests and individual trials
+Pause requests outside streaming have no effect. Under `Stream`, pausing one trial lets the others finish before the experiment pauses. `StartTrials` and `Complete` continue that trial. [Run request priority](./running-algorithms#several-requests-at-once) applies.
+:::
 
 ## Run lifecycle
 
-An experiment run is returned in `Ready` with one independent algorithm run per trial. Its `LifecycleState` is `Ready`, `Running`, `Paused`, `Completed`, `Canceled` or `Failed`, as for an algorithm run. Starting a trial run directly prevents scheduling through the experiment, also after you requested its stream or paused it.
+`CreateRun` returns a `Ready` experiment with one run per trial. Supply an initial state only at startup. It applies to every trial, including those started after a pause.
 
-`CreateRun` decodes the parameter candidates and applies the supplied substitutions once per parameter candidate. It validates the resulting configurations on each problem and checks that each trial's run can hold the supplied analyzers. A decoding failure throws `InvalidOperationException` with the parameter candidate index. A substitution, validation or analysis check failure identifies the problem, parameter candidate and repetition in `ExperimentTrialException`. When several trials share the failed operation, the exception identifies the first affected trial. Pass `validate: false` to `CreateRun`, `RunStreaming`, `RunAsTasks`, `RunToCompletionAsync` or `RunToCompletion` to skip configuration validation. Executors are constructed when execution starts.
+Let the experiment start its trials. If you start a trial directly before the experiment starts, even after requesting a stream but before its first read, the experiment throws `InvalidOperationException` on startup. If you start a waiting trial directly while the experiment is running or paused, the experiment records a failure for that trial when its turn comes.
 
-`Stream` resolves the executors of all trials before you read it. The experiment is reserved when you first read the stream, and each trial when it starts. A stream you never read leaves the experiment and its trials as they were, except trials whose setup failed. `StartTrials` also resolves the executors first, then returns without waiting for any trial, because trials run on the thread pool. Only one `Stream`, `StartTrials` or `Complete` call can run the experiment at a time.
+::: details Setup, scheduling and failures
+`CreateRun` decodes and substitutes once per parameter candidate, validates each problem pairing and checks analyzer placement. `validate: false` skips configuration validation. Decoding errors raise `InvalidOperationException` with the candidate index. Other setup failures raise `ExperimentTrialException` for the first affected trial.
 
-A failed trial leaves the other trials available to finish. The experiment keeps the failures, also across a pause, and reports them in trial order when it ends: the stream throws an `AggregateException` after the last state, `Complete` throws one, and the experiment is `Failed`. With `StartTrials`, each failed trial's task throws an `ExperimentTrialException`. When the token is canceled, the stream and `Complete` throw an `OperationCanceledException`, and `StartTrials` cancels the tasks of active and queued trials, even if a trial throws during cleanup. A failed or canceled experiment cannot continue.
+`Stream` and `StartTrials` resolve all executors first. The first stream read reserves the experiment. Trials are reserved on start. Only one consumer can run the experiment. `StartTrials` returns immediately with thread-pool tasks.
 
-Supply an initial state only when the experiment starts. Every trial starts from it, also a trial that starts after a pause. A completed experiment streams nothing, and `StartTrials` and `Complete` return its final states again.
+A failed trial leaves other trials free to finish. Failures survive pauses. `Stream` and `Complete` throw `AggregateException` in trial order at the end. `StartTrials` reports `ExperimentTrialException` per failed task. Cancellation takes precedence over cleanup failures, cancels active and queued tasks and raises `OperationCanceledException` for stream or completion callers.
+
+Failed and canceled experiments cannot resume. Completed experiments stream nothing and return their final states again from `StartTrials` or `Complete`.
+:::
 
 ## Design a useful comparison
 
-1. Choose a budget that reflects comparable work.
-2. Define the seed schedule before looking at results.
-3. Repeat every configuration on the same problem instances.
-4. Keep all outcomes, including unsuccessful runs and runs with ordinary results.
-5. Summarize effect size and spread alongside a central value.
-
-Parameter search can overfit benchmark instances. Keep separate instances for final evaluation when conclusions will guide a real deployment.
+Fix the budget, seeds and problem instances before comparing configurations. Include failed trials. Report effect size, typical outcome and spread. Reserve separate instances for final evaluation.
 
 ## Add analysis
 
-The analyzers of [Analysis of algorithm runs](/guide/execution/observability-and-analysis) work in an experiment. Pass them in the substitutions list of `experiment.CreateRun(problem, random, [analyzer])`. They apply after variation, so a default-selecting analyzer observes whichever evaluator each parameter candidate configures. `trial.Algorithm` is the configuration produced by the grid, `trial.Run.Algorithm` adds the substitutions, and `trial.Run.Result(analyzer)` reads the trial's own result.
+Pass [analyzers](./observability-and-analysis) to `experiment.CreateRun(problem, random, [analyzer])`. `trial.Algorithm` holds the grid configuration. `trial.Run.Algorithm` includes substitutions applied after variation. Read results with `trial.Run.Result(analyzer)`.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-analyzed-grid{csharp}
 
-The example repeats each parameter candidate five times and groups the trials by `ParameterCandidateIndex`. For each trial it reads the best objective found within the same budget of 16 evaluations, because a larger population spends more evaluations per generation and would otherwise be compared on more work. It then reports the median and the range over the repetitions, so a difference between parameter candidates can be judged against the spread between seeds.
+Group five repetitions by `ParameterCandidateIndex` and report the median and range at 16 evaluations. Larger populations use more evaluations per generation.
 
-The analyzer observes whole evaluated batches, so choose a budget that every compared configuration reaches at a batch boundary. Here each algorithm runs four generations, one evaluated batch each: a population of 4 reaches 16 evaluations after four batches and a population of 8 after two. With a budget of 12, the population of 4 would be read after three full batches while the population of 8 would be read after only one, since its second batch ends at 16. The point read at the budget is the last improvement retained up to it, so it may come from an earlier batch when the later ones found nothing better. The budget is small here so the example runs quickly. Choose one that matches the work you want to compare.
+### Compare at a batch boundary
 
-Grid variation creates new configurations, so a source named on the prototype matches only a parameter candidate that retains its target. A source named on the prototype root, such as `algorithm.Iterations`, matches the original in `algorithm.Repeat(n)`. A source named on the prototype or on a child the grid replaces fails placement when its target is absent. Use default selections on grids or name a child shared by the parameter candidates.
+The analyzer only sees completed batches.
+
+<BatchBudget>
+
+The vertical line marks the budget. At 12 evaluations the smaller batches fit three times, while only one larger batch fits. Move the line to 16 to compare four small batches with two large ones.
+
+</BatchBudget>
+
+The last completed batch sets the cutoff, even if the last improvement came earlier.
+
+### Attach analysis to a varied configuration
+
+Named sources require the same target object. `algorithm.Iterations` works with `algorithm.Repeat(n)` but fails if variation replaces the root. For grids, use default selection or target a shared child.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-experiment-setup{csharp}
 
 Analysis already attached to a configuration remains available when a parameter candidate keeps the observing wrapper.
+
+Continue to [advanced concepts](../advanced) to change or inspect a search.

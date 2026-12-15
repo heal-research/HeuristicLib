@@ -1,6 +1,14 @@
 # Declaring invariants
 
-Before a run starts, validation refuses an operator whose output may leave the search space or that needs input the space does not guarantee ([Validation and invariants](/guide/fundamentals/invariants-and-validation)). The check compares declarations. Declare them for your own search spaces and operators.
+Declare the properties that every candidate in a search space satisfies. Then tell validation what each operator needs from its inputs and preserves in its outputs.
+
+<InvariantCheck>
+
+All three mutators face the same requirement. A swap preserves two set bits. A flip can break that rule. A missing declaration leaves validation unable to report the mismatch.
+
+</InvariantCheck>
+
+[Validation and invariants](/guide/fundamentals/invariants-and-validation) shows how a caller encounters these checks. Below, implement the declarations and [test them against actual candidates](#declarations-are-claims-so-check-them).
 
 ## The three pieces
 

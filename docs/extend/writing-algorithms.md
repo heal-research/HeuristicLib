@@ -1,6 +1,6 @@
 # Writing algorithms
 
-Create an algorithm only when the state transition or control flow is new. Put domain evaluation in a problem and local search policies in operators whenever those existing extension points are sufficient. This page assumes [Write an operator](/extend/writing-operators): an algorithm resolves operators that you or the library wrote and runs them.
+Build a search loop that yields one evaluated candidate at each step. If you only need to change a score or a move, start with a [problem](/guide/fundamentals/problems) or an [operator](/extend/writing-operators).
 
 ## Configuration and execution
 
@@ -16,6 +16,12 @@ For custom streaming control flow, derive the executor from `AlgorithmExecutor<T
 ## Implement an iterative algorithm
 
 Derive from `IterativeAlgorithm` when one previous state produces one next state. This example creates and evaluates one candidate per step:
+
+<ConceptFlow :steps="[['Create', 'Request one candidate'], ['Evaluate', 'Score a batch of one'], ['Return', 'Pair candidate and score in a state']]">
+
+This step can ignore the previous state. A hill climber would use it to decide whether to keep the new candidate.
+
+</ConceptFlow>
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/AlgorithmAuthoringDocumentationSpecs.cs#iterative-algorithm-imports{csharp}
 

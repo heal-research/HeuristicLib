@@ -145,6 +145,15 @@ const tableRows = computed(() =>
     }
 }
 
+@container (max-width: 280px) {
+    .hl-tours .ph {
+        flex-direction: column;
+        align-items: center;
+        gap: 0;
+        line-height: 1.5;
+    }
+}
+
 .hl-tour {
     fill: none;
     stroke: var(--hl-fig-series-1);

@@ -1,6 +1,13 @@
 # Analyzer architecture
 
-An analyzer is an immutable configuration node that creates one typed result per run and names the substitutions that place its collector. Traces use `TraceAnalyzer<TObservation, TValue> : Analyzer<Trace<TValue>>`. Accumulating analyses derive directly from `Analyzer<TResult>` and create their graphs, fronts or histories per run. [Analysis of algorithm runs](/guide/execution/observability-and-analysis) shows users how to pass analyzers to `CreateRun` and read their results.
+An analyzer specifies what to collect and where to observe it. The run owns the data. [Follow an evaluation](/guide/execution/observability-and-analysis#follow-one-evaluation) for the call sequence or [implement two recorders](/extend/observations-and-clocks) for a worked example.
+
+| What changes as observations arrive | Analyzer base                         | Result                             |
+| ----------------------------------- | ------------------------------------- | ---------------------------------- |
+| A series of retained values         | `TraceAnalyzer<TObservation, TValue>` | `Trace<TValue>`                    |
+| A graph, front or history           | `Analyzer<TResult>`                   | One accumulating `TResult` per run |
+
+## Placement checks
 
 `CreateRun` applies the whole substitution list in one call and validates the resulting graph unless the caller passes `validate: false`. It then checks the placement of each supplied configuration node whose expansion is not empty, such as an analyzer or a clock that observes. `AlgorithmRun.RequireHeld` fails a node unless a declared parameter reachable from the root holds it, or a reachable declared delegate could have placed it unseen. The placement check does not depend on graph validation, and `AlgorithmRun.Result` repeats it when a result is read. The same analyzer serves independent runs, including concurrent ones, each with independent state. Results belong to the root scope and span every Cycle turn, and a `Share` does not narrow an analyzer result ([Shared configurations](/contributing/architecture/execution-resolution#shared-configurations) states how recording and lookup treat it).
 

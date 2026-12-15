@@ -1,8 +1,15 @@
 # Operator implementation
 
-[Writing operators](/extend/writing-operators) is the authoring guide. This page states the rules behind the operator bases, for contributors who change an operator family or add a role.
+Choose the implementation path for an operator family or a new role. For a first custom operator, use the [authoring walkthrough](/extend/writing-operators).
 
 Operator configurations build their executors in a `CreateExecutor` hook that resolution calls for every build ([Execution nodes](/contributing/architecture/execution-nodes#construction-hooks)). Each construction resolves the executor's children through its scope, initializes its private fields and reads any configured run results.
+
+| Question                                           | Contract                                                      |
+| -------------------------------------------------- | ------------------------------------------------------------- |
+| What problem or search space can the operator see? | [Arities](#arities)                                           |
+| How does it receive children?                      | [Wrapping and multi operators](#wrapping-and-multi-operators) |
+| What does a new role need?                         | [Operations](#operations)                                     |
+| Which mistakes are diagnosed automatically?        | [Roslyn analyzer guardrails](#roslyn-analyzer-guardrails)     |
 
 ## Single-candidate bases
 

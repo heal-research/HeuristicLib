@@ -4,17 +4,31 @@ Define an operation when no role fits the step your algorithm needs. This page d
 
 ## The parts of an operation
 
-An operation has an executor interface with one named method, an operation type that implements `IOperation<TSelf>` and wraps that executor, and typed resolution extensions. Operators then implement `IOperator<TOperation, TCandidate>` for it, and naming, retry, choice, counting, timing and custom wrappers work without further code. A built-in operation is defined the same way.
+Build the contract in three pieces. A built-in operation follows the same pattern.
+
+| Piece                 | Responsibility in this example                                     |
+| --------------------- | ------------------------------------------------------------------ |
+| Executor interface    | Name the method that predicts objective values.                    |
+| Operation type        | Implement `IOperation<TSelf>` to recognize and wrap that executor. |
+| Resolution extensions | Return the typed executor to callers.                              |
+
+An operator implements `IOperator<TOperation, TCandidate>` for this contract. That gives it access to naming, retry, choice, counting, timing and wrappers.
+
+### Define the call
 
 The named method ends with the call's random number generator. The executor received its problem during construction, so the call carries neither search space nor problem:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Architecture/OperationDefinitionDocumentationSpecs.cs#operation-executor{csharp}
+
+### Describe wrapping and routing
 
 The operation implements the static members of `IOperation<TSelf>` explicitly. It recognizes its executor interface, wraps an executor in a private wrapping executor, and holds a private `Invocation` struct for one call. An item operation, marked with `IItemOperation<TSelf>`, also routes a call's items to several executors through a private routed executor. The library bases `WrappingExecutor<TExecutor, TWrapper>` and `RoutingExecutor<TExecutor>` hold the executors, the wrapper and the router, type them as the operation's executor interface:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Architecture/OperationDefinitionDocumentationSpecs.cs#operation-type{csharp}
 
 The invocation is what every wrapper receives: its `Random` and `Proceed`. An operation whose calls do not split into items implements `IOperation<TSelf>` instead and needs no routed executor. An operation with candidate work returns true from `SupportsCandidateWork` and implements `CountCandidateWork` on its invocation. The static members, the invocation and the two executors stay per operation: C# needs a nominal class for each executor interface, a struct has no base class, and the operation's static members are the only place that names the executor interface for the run's types.
+
+### Resolve the typed executor
 
 Resolution extensions cast the resolved executor to the operation's interface. Creation, crossover, evaluation, mutation, refinement, replacement and selection each declare one block for the untyped scope with an explicit problem and one for `ResolutionScope<TCandidate, TSearchSpace, TProblem>`. The typed block also serves four-argument scopes through their base class. Resolution uses the scope's search state even when a four-argument scope is held as a three-argument scope. A scope without a search-state argument uses `ISearchState`. Termination and interception retain their four-argument blocks because their executor interfaces name the search state.
 

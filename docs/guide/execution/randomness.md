@@ -1,21 +1,23 @@
 # Reproducible randomness
 
-Every HeuristicLib run receives an `IRandomNumberGenerator`. Create it from a recorded seed:
+Record a seed so you can replay a run. Create a fresh generator with that seed each time. Reusing the same generator object continues from its current position.
 
 ```csharp
 var random = RandomNumberGenerator.Create(seed: 123);
 var finalState = await algorithm.RunToCompletionAsync(problem, random);
 ```
 
-Keep the seed with the algorithm configuration, package version and problem data. The same inputs reproduce the same random sequence. Any seeds will do for repeated runs: neighboring seeds such as 1 and 2 give unrelated streams. The System profile is an exception, see [Choose an engine](#choose-an-engine).
+Save the seed, configuration, engine, package version and problem data. Neighboring seeds work for independent trials with the default and Philox profiles. See [System profile limitations](#choose-an-engine).
 
-Floating-point results can still differ in their last digits between processors, because the library computes with the widest vector instructions a processor offers. A search whose decisions hinge on such digits, such as symbolic regression with fitted constants, can then take another path on another machine. On one machine, the same inputs reproduce the same run.
+Processor-specific vector instructions can change the last digits of floating-point results. A close decision can then send a seeded search down another path.
+
+For repeated trials, use [experiments](/guide/execution/experiments#repeat-a-configuration). For independent work within a trial, [fork the stream](#fork-independent-streams) by the identity of the work.
 
 ## Draw values
 
 Methods such as `NextDouble()` and `NextInt(10)` advance the generator. Changing the order or number of calls changes every value that follows.
 
-The generator offers two basic draws: `NextDouble()` for a value in `[0, 1)` and `NextUInt64()` for 64 random bits. Ranged values, other value types, arrays and span fills are extension methods built on `NextDouble()`. Their array and span forms draw exactly like repeated single calls.
+`NextDouble()` samples `[0, 1)`. `NextUInt64()` draws 64 bits. Array and span extensions follow the same sequence as repeated scalar calls.
 
 Use the provided sampling helpers instead of implementing common distributions yourself:
 
@@ -36,7 +38,7 @@ Creators such as `UniformDistributedCreator` and `RandomPermutationCreator` use 
 
 An engine produces the raw 64-bit draws, and the generator derives every value from them the same way. `RandomNumberGenerator.Create(seed)` uses the PCG64-DXSM engine. Pass `RandomProfile.Philox` or `RandomProfile.System` as a second argument to select a different engine.
 
-`RandomProfile.System` fills eight bytes with `System.Random.NextBytes` for each raw draw. HeuristicLib uses the top 53 bits for `NextDouble()`, so its seeded doubles differ from those returned by `System.Random.NextDouble()`. The engine passes 32 bits derived from the seed and the fork keys to `System.Random`, which treats a seed and its negation alike. Different seeds or fork keys can therefore produce the same stream.
+`RandomProfile.System` derives a 32-bit seed from the seed and fork keys. `System.Random` treats opposite seeds alike, so streams can collide. HeuristicLib takes the top 53 bits of eight `NextBytes` bytes, producing different doubles from `System.Random.NextDouble()`.
 
 Record the profile alongside the seed and HeuristicLib version. To replay a System-profile run from a version that called `System.Random.NextDouble()` directly, use the original package version.
 
@@ -59,7 +61,7 @@ root.Fork(1) first draw: 0.9445
 root.Fork(0) again:      0.7457
 ```
 
-With the default and Philox profiles, different keys give unrelated streams, and with every profile the same key gives the same stream every time. Note that the third line repeats the first even though a fork happened in between: forking does not advance the parent, so the order in which you fork does not matter.
+Forking leaves the parent unchanged. Repeating a key reproduces its stream regardless of call order. Different keys yield unrelated streams with the default and Philox profiles.
 
 Use stable keys such as a trial index, iteration number, operator index or candidate index. The key can also be a name, which suits the operators of an algorithm:
 
@@ -83,7 +85,7 @@ def fork(seed, *keys):
 fork(123, 1, 17)  # like Create(seed: 123).Fork(1).Fork(17)
 ```
 
-Only the principle is the same. The two libraries hash seeds differently, so the numbers differ. NumPy's `spawn()` picks the next key by counting the children it already created. `Fork` keeps no such counter. It is therefore safe to call from several threads, and the same key used twice gives the same stream twice.
+NumPy hashes seeds differently and `spawn()` counts existing children. `Fork` uses an explicit key, needs no counter and supports concurrent calls.
 
 ## When to fork
 
@@ -94,7 +96,7 @@ Only the principle is the same. The two libraries hash seeds differently, so the
 | Sequential code inside one operator, such as a loop over genes or tournaments                     | Keep drawing from the same generator                                 |
 | A wrapper that makes a single child call                                                          | Pass the generator on                                                |
 
-Never pass one generator to two operator calls. Operators fork the generator they receive, for example once per candidate. Two calls with the same generator fork the same keys and draw the same numbers. Drawing a value between the calls does not help, because a fork does not depend on earlier draws. Fork once per call instead:
+Fork once per operator call. Reusing the generator repeats the operator’s child forks even if you draw from it between calls.
 
 ```csharp
 var children = crossover.Cross(parents, random.Fork(nameof(Crossover)));
@@ -109,11 +111,11 @@ The numbers a mutator draws after two different crossovers. With one generator f
 
 </StreamIsolation>
 
-This helps you trace and reproduce a run. It does not make a comparison of two crossovers more precise. The mutator draws the same numbers but receives other children, so the two runs drift apart within a few generations. Compare operators over many [repetitions](/guide/execution/experiments).
+Identical mutation draws can act on different offspring. Compare crossovers over [multiple trials](./experiments#repeat-a-configuration).
 
 ## Streams that algorithms pass to operators
 
-The built-in algorithms give every operator call of a step its own random stream. An iterative algorithm forks the run's generator once per iteration, keyed by the iteration index. From that fork it derives one stream each for the step, the interceptor and its own terminator.
+Iterative algorithms fork by iteration index, then separately for the step, interceptor and internal terminator.
 
 <ForkTree>
 
@@ -129,11 +131,9 @@ The streams inside one iteration of a genetic algorithm. Each strip is one rando
 
 </OperatorStreams>
 
-Every stream therefore has an address made of fork keys. The numbers of one crossover child follow from the seed, the iteration, the name `Crossover` and the child's position. Nothing else that ran before affects them. When only some children mutate, the mutation stream first draws which ones and is forked once more for their batch.
+A crossover child’s stream depends on seed, iteration, `Crossover` and position. For partial mutation, the algorithm draws which children to mutate before forking for their batch.
 
-A terminator added with `TerminatedBy` receives a stream forked from the run's generator under the name `Terminator` and then once per yielded state. In both placements a terminator that draws leaves the algorithm's random sequence unchanged. Several `TerminatedBy` calls on one algorithm use the same name, so terminators that draw would receive the same numbers. Combine such terminators in one `AnyTerminator`, which gives each its own stream.
-
-The two placements give the same terminator different random numbers. A terminator that draws can therefore stop the same seeded run at a different state when it moves between an algorithm's `Terminator` setting and `TerminatedBy`. The built-in terminators draw nothing and behave identically in both placements.
+`TerminatedBy` forks from the run under `Terminator`, then per yielded state. Moving a random terminator between placements changes its draws but leaves algorithm streams alone. Repeated `TerminatedBy` calls share keys. Use `AnyTerminator` for separate streams. Built-in terminators draw nothing.
 
 ## Parallel work
 
@@ -177,5 +177,5 @@ The [experiments API](/guide/execution/experiments#compare-problems-and-control-
 
 ## Next steps
 
-- [Analysis of algorithm runs](/guide/execution/observability-and-analysis) continues the guide with what a run records.
+- [Compare runs](./experiments) shows how to repeat a search across independent trials.
 - [Algorithm runs](/guide/execution/running-algorithms) covers run creation and cancellation.

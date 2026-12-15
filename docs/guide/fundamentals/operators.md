@@ -1,6 +1,8 @@
 # Operators
 
-Operators are focused search steps that algorithms combine. Most users configure built-in operators. You only need to create one when your representation or domain has a useful move that the library does not provide.
+Choose operators to control individual decisions in a search. A selector chooses parents, a crossover combines them and a mutator changes the offspring. The [operator catalog](/reference/operators) tells you which implementations accept your candidate type.
+
+[Try the operator playground](../operator-playground) to compare two mutations on the same route.
 
 ## Common operator roles
 
@@ -46,10 +48,10 @@ An interceptor is always algorithm owned. It transforms each new state before th
 
 Start with the candidate representation:
 
-- Real vectors use numerical crossover and mutation.
+- Real vectors use numerical crossover and mutation. For example, [`GaussianMutator`](/reference/operators#entry-real-vectors-gaussianmutator) adds normally distributed noise to selected positions.
 - Integer vectors need changes that preserve integral values and bounds.
 - Boolean vectors use bit based variation: `RandomBoolVectorCreator`, `BitUniformCrossover` and `BitFlipMutator`. Use `BitSwapMutator` instead of `BitFlipMutator` over `FixedCardinalityBoolVectorSearchSpace`, since a single flip changes the number of set bits and leaves that space.
-- Permutations need order aware operators that preserve every element exactly once.
+- Permutations need operators that preserve each element exactly once. [`SwapMutator`](/reference/operators#entry-permutations-swapmutator) exchanges two positions.
 
 Then consider how useful solutions differ from nearby solutions. Small Gaussian changes suit local refinement in continuous spaces. Swap or inversion mutation can preserve useful subsequences in routes. Tournament pressure affects how quickly a population concentrates around good candidates.
 
@@ -69,17 +71,27 @@ Values outside the usual range are interpreted, not rejected: a negative count c
 
 ## Call an operator directly
 
-Operators can also be useful outside a complete algorithm. Direct calls are helpful in tests and when assembling a custom workflow. Resolve the operator with the problem it should use and pass an explicit random source when calling the executor.
+For tests and custom workflows, resolve the operator against a problem and pass its executor an explicit random source.
 
-A selection executor takes `Select(population, count, random)`. A replacement executor takes `Replace(previousPopulation, offspringPopulation, count, random)`. Both use the objective of their bound problem. Static selector and replacer helpers that take an objective can be called directly with that objective.
+`Select(population, count, random)` and `Replace(previousPopulation, offspringPopulation, count, random)` use the bound objective. Static helpers take it explicitly.
 
 ### Vector and permutation variation
 
-`BitFlipMutator` flips the bits at its `Positions`. With `Positions = 1` it flips exactly one bit of a nonempty `BoolVector`. Without a setting it flips each bit with probability `1 / length`, so it may flip none or several. It does not preserve fixed cardinality.
+<script setup>
+import PositionChoice from "../../.vitepress/theme/figures/PositionChoice.vue";
+</script>
 
-For real vectors, `DiscreteCrossover` chooses a parent independently at each coordinate. Its static `Cross(parents, random)` accepts at least two parents of equal length. `LocalCrossover.Cross(parent1, parent2, random)` draws an independent convex weight at each coordinate and keeps the result between the two parental values. Local crossover requires finite parent values.
+<PositionChoice>
 
-`UniformMutator` in the real vector namespace resamples its `Positions`, one by default, within a `BoundedRealVectorSearchSpace`. Bounds must be finite and ordered and the parent must belong to the space. Bounds may be scalar or have one value per coordinate. Sampling may return the original value. The integer vector namespace has its own `UniformMutator`, so qualify the name when importing both namespaces.
+These are illustrative selections for three children sent to the mutator. A check marks a selected position. Resampling can still return the original value.
+
+</PositionChoice>
+
+`BitFlipMutator` flips one bit with `Positions = 1`. The default probability `1 / length` can flip none or several. Neither preserves fixed cardinality.
+
+`DiscreteCrossover.Cross(parents, random)` samples each coordinate from at least two equal-length parents. `LocalCrossover.Cross(parent1, parent2, random)` interpolates independently between finite parental values.
+
+Real `UniformMutator` resamples one position by default, possibly returning the same value. Supply an in-bounds parent and finite, ordered scalar or per-coordinate bounds. Qualify the namespace if importing integer mutation too.
 
 ```csharp
 using HEAL.HeuristicLib.Encodings.RealVectors;
@@ -91,23 +103,25 @@ var child = LocalCrossover.Cross([-2, 4, 6], [3, 1, -5], random);
 var mutant = UniformMutator.Mutate(child, random, space, positions: 1);
 ```
 
-`InsertionMutator` moves one permutation element to a sampled final position while keeping the other elements in order. The two sampled positions may coincide. Empty and singleton permutations are returned unchanged. Bit flip and real uniform mutation also return empty candidates unchanged. All these operations preserve their parent objects.
+`InsertionMutator` moves one item, preserving other items’ order. Positions can coincide. Singleton permutations and empty inputs remain unchanged. All operations preserve the parent.
 
-`NPointCrossover` alternates between binary parents at distinct cut positions between elements, so a child starts with the first element of the first parent. Set `NumberOfPoints`, which defaults to two. A count of at least the length minus one switches parents at every element after the first. Parents must have equal lengths, and empty parents give an empty child.
+`NPointCrossover` alternates equal-length binary parents at distinct internal cuts, starting with parent one. `NumberOfPoints` defaults to two and saturates at every gap. Empty parents yield an empty child.
 
 ### Real blend and scheduled mutation
 
-`BlendAlphaCrossover` samples an expanded parental interval at each coordinate. `BlendAlphaBetaCrossover` expands farther beyond the better parent using `Alpha` and beyond the worse parent using `Beta`. It expects `Parent1` to be the better parent. `HeuristicCrossover` uses the same parent ordering and extrapolates from the worse parent toward the better one with one random factor for the whole vector. These operators do not evaluate or sort parents. [Parent order](#parent-order) shows how to supply the order.
+`BlendAlphaCrossover` expands the interval between parents per coordinate. `BlendAlphaBetaCrossover` uses `Alpha` beyond the better parent and `Beta` beyond the worse. `HeuristicCrossover` extrapolates toward the better parent with one factor per vector. [Order parents](#parent-order) before using the latter two.
 
-`UniformArithmeticCrossover` computes the fixed weighted average `Alpha * Parent1 + (1 - Alpha) * Parent2` at its `Positions`, every position by default, and copies `Parent1` elsewhere. It is different from the sampled `BlendAlphaBetaCrossover`. `RandomConvexCrossover` draws one convex weight shared by all coordinates, while `LocalCrossover` draws a new weight for each coordinate.
+`UniformArithmeticCrossover` uses `Alpha * Parent1 + (1 - Alpha) * Parent2` at selected positions (default all), copying `Parent1` elsewhere. `RandomConvexCrossover` samples one weight per vector and `LocalCrossover` one per coordinate.
 
-Blend and heuristic crossover take a bounded search space and clamp their results. Parents and bounds must be finite and parents must lie within bounds. Heuristic parental differences must also be representable as finite doubles. Blend factors outside their usual range still apply: a negative factor narrows the interval, an infinite factor or an overflowing extension reaches the bound, and `NaN` adds no extension. Operators assume candidates satisfy the search space and declared input contracts. Direct calls with invalid candidates have no validation guarantee. Independent bounds parameters are validated before drawing randomness.
+::: details Bounds and unusual blend factors
+Blend and heuristic operators clamp results. Supply finite bounds and valid parents. Heuristic differences must remain finite. Negative factors narrow the interval, infinity or overflow reaches the bound, and `NaN` adds no extension. Independent bounds are validated before sampling. Direct calls need valid candidates.
+:::
 
-`GaussianMutator` adds normal noise with standard deviation `MutationStrength` to its `Positions`, then clamps to bounds. `PolynomialMutator` applies bounded polynomial mutation with distribution index `Eta`, whose distribution accounts for the distance to the bounds. Without a `Positions` setting it changes each position with probability `min(0.5, 1 / length)`.
+`GaussianMutator` adds normal noise with standard deviation `MutationStrength` and clamps the result. `PolynomialMutator` uses `Eta` and distance to bounds. Its default position probability is `min(0.5, 1 / length)`.
 
-`BreederGeneticAlgorithmMutator` moves each selected position up or down, with equal probability, by `SearchIntervalFactor` times the width of its bounds times a random fraction. The fraction is a sum of the powers of two from `1` down to `2^-15`, each included with probability `1/16`, so small steps are far more likely than large ones. Every selected position draws its own fraction. Without a `Positions` setting it changes each position with probability `1 / length`. It requires finite bounds and clamps its result.
+`BreederGeneticAlgorithmMutator` moves either way with equal probability and clamps to finite bounds. Step size is `SearchIntervalFactor` × range × a fraction sampled independently per position. Each power from 1 to 2^-15 enters the sum with probability 1/16, favoring small steps. Default position probability is `1 / length`.
 
-`NonUniformMutator` moves its `Positions`, one by default, toward a randomly selected bound. Its mutation strength decreases with progress. Each executor starts at iteration zero and advances once after each successful nonempty batch. Candidates in one batch share the same progress. Empty batches and failed calls leave progress at its current iteration. After `MaximumIterations` batches, mutation returns candidates unchanged. Child scopes that share the executor retain its progress. Independent executors start separate schedules.
+`NonUniformMutator` moves toward a random bound with decreasing strength, one position by default. Each executor advances from zero once per successful nonempty batch. Candidates in a batch share progress. Sharing the executor preserves the schedule.
 
 ```csharp
 var mutation = new NonUniformMutator(maximumIterations: 100)
@@ -121,11 +135,11 @@ var changed = NonUniformMutator.Mutate(
     currentIteration: 50, maximumIterations: 100, positions: 1, iterationDependency: 2);
 ```
 
-The schedule uses fractional progress. At the final iteration mutation stops even when `IterationDependency` is zero, and a `MaximumIterations` of zero or less starts with the schedule complete. Bounds must be finite and ordered and input candidates must belong to the search space.
+After `MaximumIterations` batches mutation stops, even for zero `IterationDependency`. Nonpositive limits disable mutation immediately. Supply finite ordered bounds and valid inputs.
 
 ### Parent order
 
-Algorithms pair the selected candidates in order, the first with the second, the third with the fourth and so on, and pass each pair to the crossover as `Parent1` and `Parent2`. The order carries no meaning unless an operator documents otherwise. `BlendAlphaBetaCrossover`, `HeuristicCrossover`, `RoundedBlendAlphaBetaCrossover` and `RoundedHeuristicCrossover` treat `Parent1` as the better parent. Wrap the selector with `OrderedParentPairs()` to put the better candidate of each pair first:
+Algorithms pair consecutive selections. Blend-alpha-beta and heuristic crossovers, including their rounded variants, expect the better candidate first. Use `OrderedParentPairs()` to enforce that order.
 
 ```csharp
 var algorithm = GeneticAlgorithm.Create(
@@ -135,7 +149,7 @@ var algorithm = GeneticAlgorithm.Create(
     selector: TournamentSelector.For(problem, tournamentSize: 2).OrderedParentPairs());
 ```
 
-`OrderedParentPairsSelector` compares each pair with the objective's total order. Without one, as in a multi-objective problem, a candidate counts as better only when it Pareto-dominates the other. Equal or mutually nondominated pairs keep their selected order, and an unpaired last candidate stays last. When you pair parents by hand, `ToParents(objective)` applies the same order. It composes with `DistinctParentPairs`, which asks its selector again when the two parents of a pair have equal objective vectors.
+`OrderedParentPairsSelector` uses the objective’s total order or Pareto dominance. Ties, incomparable pairs and an unpaired final candidate retain their order. `ToParents(objective)` does the same manually. Combine with `DistinctParentPairs` to resample equal objective vectors.
 
 ### Additional permutation operators
 
@@ -155,7 +169,7 @@ var algorithm = GeneticAlgorithm.Create(
 | TranslocationMutator          | Moves an inclusive segment within the remaining sequence.                                  |
 | TranslocationInversionMutator | Reverses the segment before moving it.                                                     |
 
-All permutation crossovers require equal parent lengths. Empty and singleton inputs return unchanged. `Swap3Mutator` also leaves length two unchanged and `MaximalPreservativeCrossover` leaves lengths below four unchanged. Inversion, scramble, translocation and `OrderCrossover2` draw the segment ends as two distinct positions, uniform over all pairs, and `SwapMutator` draws its two positions the same way. Scramble uses Fisher Yates. Swap3 and partially matched crossover use bounded sampling without rejection. Translocation permits insertion at the end of the remaining sequence.
+Permutation crossover requires equal lengths. Empty and singleton inputs stay unchanged, as do pairs for `Swap3Mutator` and lengths below four for `MaximalPreservativeCrossover`. Inversion, scramble, translocation, `OrderCrossover2` and swap sample distinct positions uniformly. Scramble uses Fisher–Yates. Swap3 and partially matched crossover avoid rejection sampling. Translocation allows insertion at the end.
 
 ## Next steps
 

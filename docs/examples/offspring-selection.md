@@ -1,18 +1,37 @@
 # Offspring selection
 
-An ordinary genetic algorithm keeps every offspring it creates. An offspring selection genetic algorithm (OSGA) compares each offspring with its own two parents and keeps creating offspring until enough of them are better. The number of attempts this takes shows how hard the search still finds it to improve. When improving becomes too expensive, the run ends.
+How hard is it to improve on the current population? An offspring selection genetic algorithm (OSGA) tests each offspring against its own parents. It keeps trying until enough offspring succeed or the pressure limit takes effect.
+
+[Test a single child against its parents](/guide/algorithms/offspring-selection) before measuring the cost of a full generation.
 
 ## Configure and run
 
-The examples use these imports:
+Start with a [console project](/guide/getting-started#create-the-project) and replace `Program.cs` with these two blocks. The built-in traveling salesperson problem has a single objective, the tour length.
+
+<ExampleFile name="Program.cs">
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/OffspringSelectionDocumentationSpecs.cs#osga-imports{csharp}
 
-`OffspringSelectionGeneticAlgorithm` is constructed like `GeneticAlgorithm` and takes the same operators. The trace records how many offspring each generation needed per population member:
+Use the same operators you would give a `GeneticAlgorithm`. Trace the attempts and divide each count by the population size to get **selection pressure**. Skip generation zero because it contains the initial population.
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/OffspringSelectionDocumentationSpecs.cs#osga-ordinary{csharp}
 
-The problem must have a single objective.
+</ExampleFile>
+
+### Read the pressure trace
+
+<script setup>
+import SelectionThreshold from "../.vitepress/theme/figures/SelectionThreshold.vue";
+import PressureBars from "../.vitepress/theme/figures/PressureBars.vue";
+</script>
+
+<PressureBars>
+
+The first generation takes 149 attempts to fill 30 places. In generation 3 the algorithm reaches the limit of 300 attempts, accepts the next nine offspring to fill the population and stops. That gives a final pressure of 309 ÷ 30 = 10.3.
+
+</PressureBars>
+
+The configured 20 generations are an upper bound. The [pressure limit](#when-the-run-ends) ends this run much earlier.
 
 ## How a generation is filled
 
@@ -24,7 +43,7 @@ Each generation repeats these steps in batches of `OffspringBatchSize`:
 
 The generation is complete when the population is full. `SuccessRatio` sets the share of places that only successful offspring can take. The remaining places go to the first unsuccessful offspring, as in HeuristicLab. The original papers choose them at random from all unsuccessful offspring instead. With the default of 1, every place needs a success.
 
-The best `Elites` of the previous population then replace the worst offspring. They are not evaluated again.
+The best `Elites` of the previous population then replace the worst offspring. Copying an elite costs no extra evaluation. If a [reevaluation trigger](/guide/fundamentals/algorithms#reevaluation) fires, the algorithm refreshes the parent scores once before selection and uses them across all batches in that generation.
 
 With `CompareBeforeMutation`, the comparison judges the offspring right after crossover. The refiner and evaluator run before the comparison, and again for every offspring that is mutated afterwards. The population receives the mutated offspring, but whether it succeeded was decided before mutation. This costs one more refinement and evaluation per mutated offspring.
 
@@ -49,6 +68,12 @@ Each state reports its generation:
 ## Set the comparison factor
 
 The comparison factor places the threshold between the parents. At 1, the default, an offspring must beat the better parent. At 0, beating the worse parent is enough. At 0.5, the threshold is halfway between their objective values.
+
+<SelectionThreshold>
+
+Minimize a score with parent values 2 and 10. The shaded interval shows scores between the parents that beat the threshold. At a factor of 0.5 the offspring ties the threshold of 6. A tie fails the strict improvement test.
+
+</SelectionThreshold>
 
 A `NaN` objective value counts as infinitely bad, so an offspring that has it never succeeds. An offspring with a finite value beats an infinitely bad parent. If only one parent is infinitely bad, a factor of 1 still compares with the other one, and any lower factor accepts every finite value.
 

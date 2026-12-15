@@ -213,6 +213,41 @@ public sealed class ObservabilityDocumentationSpecs
     }
 
     [Fact]
+    public async Task ResumingAPausedRunContinuesTheSameTrace()
+    {
+        var algorithm = CreateAlgorithm(maximumGenerations: 3);
+        var problem = Problem;
+        var random = RandomNumberGenerator.Create(seed: 42);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        #region run-pause
+        var quality = algorithm.Iterations.TracePopulationQuality();
+        var run = algorithm.CreateRun(problem, random, [quality], cancellationToken: cancellationToken);
+        var trace = run.Result(quality);
+
+        await foreach (var _ in run.Stream())
+        {
+            if (trace.SampleCount == 2)
+            {
+                break;
+            }
+        }
+        #endregion run-pause
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+        trace.SampleCount.ShouldBe(2);
+
+        #region run-resume
+        var final = await run.CompleteAsync();
+        #endregion run-resume
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+        run.Result(quality).ShouldBeSameAs(trace);
+        trace.SampleCount.ShouldBe(3);
+        final.Population.EvaluatedCandidates.Count.ShouldBe(4);
+    }
+
+    [Fact]
     public async Task TracesShareOneCandidateClock()
     {
         var algorithm = CreateAlgorithm(maximumGenerations: 3);
