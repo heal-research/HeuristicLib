@@ -83,8 +83,16 @@ public sealed class ChildResolutionCodeFixProvider : CodeFixProvider
         return CreateInvocation(scope, resolve, source);
     }
 
-    private static InvocationExpressionSyntax CreateInvocation(ExpressionSyntax scope, SimpleNameSyntax method, ExpressionSyntax source) =>
-        SyntaxFactory.InvocationExpression(
-            SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, scope.WithoutTrivia(), method),
+    private static InvocationExpressionSyntax CreateInvocation(ExpressionSyntax scope, SimpleNameSyntax method, ExpressionSyntax source)
+    {
+        // The syntax tree binds Resolve to the entire receiver. Preserve that binding when the editor reparses its text.
+        var receiver = scope.WithoutTrivia();
+        if (receiver is not (IdentifierNameSyntax or MemberAccessExpressionSyntax or InvocationExpressionSyntax
+            or ElementAccessExpressionSyntax or ParenthesizedExpressionSyntax or ThisExpressionSyntax))
+            receiver = SyntaxFactory.ParenthesizedExpression(receiver);
+
+        return SyntaxFactory.InvocationExpression(
+            SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, receiver, method),
             SyntaxFactory.ArgumentList(SyntaxFactory.SingletonSeparatedList(SyntaxFactory.Argument(source.WithoutTrivia()))));
+    }
 }

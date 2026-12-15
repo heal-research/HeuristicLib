@@ -44,6 +44,23 @@ public class ChildResolutionCodeFixTests
         await AssertCompilesWithoutDiagnosticAsync(fixedSource);
     }
 
+    [Theory]
+    [InlineData("scope ?? ResolutionScope.Create()")]
+    [InlineData("useParent ? scope : scope.CreateChildScope()")]
+    [InlineData("(ResolutionScope)other")]
+    public async Task FixedCode_BindsResolveToTheEntireScopeExpression(string expression)
+    {
+        var fixedSource = await ApplyFixAsync(Preamble + $$"""
+            file sealed record CustomConfiguration(bool useParent, object other) : IConfigurationNode<ICustomExecutor>
+            {
+                public required IConfigurationNode<ICustomExecutor> Child { get; init; }
+                public ICustomExecutor CreateExecutionNode(ResolutionScope scope) => Child.CreateExecutionNode({{expression}});
+            }
+            """);
+
+        await AssertCompilesWithoutDiagnosticAsync(fixedSource);
+    }
+
     [Fact]
     public async Task FixedCode_Compiles_ForDeferredResolutionThroughAScopeField()
     {
