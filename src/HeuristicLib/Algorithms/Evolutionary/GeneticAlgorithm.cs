@@ -36,13 +36,19 @@ public record GeneticAlgorithm<TCandidate>
     public double MutationRate { get; init; } = GeneticAlgorithmDefaults.MutationRate;
 
     public ISelector<TCandidate> Selector { get; init; } = GeneticAlgorithmDefaults.Selector<TCandidate>();
-    public override bool Fits(ExecutionSignature execution) => base.Fits(execution) && execution.Fits(Creator, Crossover, Mutator, Terminator, Evaluator, Refiner, Selector);
 
-    protected override ExecutionFactory<IterativeAlgorithmExecution<TCandidate, TRunSearchSpace, TRunProblem, PopulationState<TCandidate>>> CreateIterationFactory<TRunSearchSpace, TRunProblem>() =>
+    public override bool Fits(ExecutionSignature execution) => base.Fits(execution) &&
+                                                               execution.Fits(Creator, Crossover, Mutator, Terminator,
+                                                                   Evaluator, Refiner, Selector);
+
+    protected override
+        ExecutionFactory<IterativeAlgorithmExecution<TCandidate, TRunSearchSpace, TRunProblem,
+            PopulationState<TCandidate>>> CreateIterationFactory<TRunSearchSpace, TRunProblem>() =>
         scope =>
         {
             var typed = scope.For<TCandidate, TRunSearchSpace, TRunProblem, PopulationState<TCandidate>>();
-            return new Execution<TRunSearchSpace, TRunProblem>(typed.ResolveOptional(Interceptor), typed.Resolve(Evaluator), typed.Resolve(Creator), typed.Resolve(Crossover),
+            return new Execution<TRunSearchSpace, TRunProblem>(typed.ResolveOptional(Interceptor),
+                typed.Resolve(Evaluator), typed.Resolve(Creator), typed.Resolve(Crossover),
                 typed.Resolve(Mutator), typed.Resolve(Selector), typed.ResolveOptional(Terminator),
                 typed.ResolveOptional(Refiner), PopulationSize, MaximumGenerations, Elites, MutationRate);
         };
@@ -64,15 +70,19 @@ public record GeneticAlgorithm<TCandidate>
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : class, IProblem<TCandidate, TSearchSpace>
     {
-        private readonly WeightedRouter<IMutatorExecution<TCandidate, TSearchSpace, TProblem>?> mutationRouter = WeightedRouter.AtRate(mutator, mutationRate);
+        private readonly WeightedRouter<IMutatorExecution<TCandidate, TSearchSpace, TProblem>?> mutationRouter =
+            WeightedRouter.AtRate(mutator, mutationRate);
 
-        protected override bool HasCompleted(int yieldedStateCount, PopulationState<TCandidate>? previousState, TProblem problem) =>
+        protected override bool HasCompleted(int yieldedStateCount, PopulationState<TCandidate>? previousState,
+                                             TProblem problem) =>
             maximumGenerations is not null && yieldedStateCount >= maximumGenerations.Value;
 
-        protected override bool IsTerminalState(PopulationState<TCandidate> state, int yieldedStateCount, PopulationState<TCandidate>? previousState, TProblem problem) =>
+        protected override bool IsTerminalState(PopulationState<TCandidate> state, int yieldedStateCount,
+                                                PopulationState<TCandidate>? previousState, TProblem problem) =>
             terminator?.IsTerminalState(state, problem.SearchSpace, problem) == true;
 
-        protected override PopulationState<TCandidate> ExecuteStep(PopulationState<TCandidate>? previousState, TProblem problem, IRandomNumberGenerator random)
+        protected override PopulationState<TCandidate> ExecuteStep(PopulationState<TCandidate>? previousState,
+                                                                   TProblem problem, IRandomNumberGenerator random)
         {
             if (previousState is null)
             {
@@ -82,13 +92,16 @@ public record GeneticAlgorithm<TCandidate>
                     initialSolutions = refiner.Refine(initialSolutions, random, problem.SearchSpace, problem);
                 }
 
-                var initialObjectiveVectors = evaluator.Evaluate(initialSolutions, random, problem.SearchSpace, problem);
+                var initialObjectiveVectors =
+                    evaluator.Evaluate(initialSolutions, random, problem.SearchSpace, problem);
                 return Population.From(initialSolutions.ToEvaluated(initialObjectiveVectors)).ToPopulationState();
             }
 
             var oldPopulation = previousState.Population.EvaluatedCandidates;
             var parentCount = populationSize * 2;
-            var parents = selector.Select(oldPopulation, problem.Objective, parentCount, random, problem.SearchSpace, problem).Select(x => x.Candidate).ToList();
+            var parents = selector
+                          .Select(oldPopulation, problem.Objective, parentCount, random, problem.SearchSpace, problem)
+                          .Select(x => x.Candidate).ToList();
             var offspring = crossover.Cross(parents.ToParentPairs(), random, problem.SearchSpace, problem);
             offspring = mutationRouter.Route(offspring, random, (selected, batch) =>
                 selected is null ? batch : selected.Mutate(batch, random, problem.SearchSpace, problem));
@@ -97,8 +110,10 @@ public record GeneticAlgorithm<TCandidate>
                 offspring = refiner.Refine(offspring, random, problem.SearchSpace, problem);
             }
 
-            var offspringPopulation = offspring.ToEvaluated(evaluator.Evaluate(offspring, random, problem.SearchSpace, problem));
-            var newPopulation = ElitismReplacer.Replace(oldPopulation, offspringPopulation, problem.Objective, populationSize, elites);
+            var offspringPopulation =
+                offspring.ToEvaluated(evaluator.Evaluate(offspring, random, problem.SearchSpace, problem));
+            var newPopulation = ElitismReplacer.Replace(oldPopulation, offspringPopulation, problem.Objective,
+                populationSize, elites);
             return Population.From(newPopulation).ToPopulationState();
         }
     }
@@ -191,7 +206,7 @@ public static class GeneticAlgorithm
         mutator = recommendations.GetOrRecommend(nameof(mutator), mutator);
         recommendations.ThrowIfIncomplete(nameof(GeneticAlgorithm));
 
-        return new()
+        return new GeneticAlgorithm<TCandidate>
         {
             Creator = creator!,
             Crossover = crossover!,

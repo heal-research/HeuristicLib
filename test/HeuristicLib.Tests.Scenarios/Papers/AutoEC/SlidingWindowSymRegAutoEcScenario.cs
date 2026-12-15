@@ -81,6 +81,8 @@ public partial class AutoEcPaperScenarioTests
                     ["Selector"] = "TournamentSelector",
                     ["TournamentSize"] = "3",
                     ["Elites"] = "1",
+                    ["Refiner"] = nameof(NumericParameterFittingRefiner),
+                    ["FittingIterations"] = "5",
                     ["HypermutationRate"] = HypermutationRate.ToString("R"),
                     ["HypermutationDuration"] = HypermutationDuration.ToString(),
                     ["ChangeTriggeredImmigrantRate"] = ChangeTriggeredImmigrantRate.ToString("R")
@@ -98,19 +100,20 @@ public partial class AutoEcPaperScenarioTests
             var selector = TournamentSelector.For(problem, tournamentSize: 3);
             var populationSize = hyperParameters.Part2[0];
             var mutationRate = hyperParameters.Part1[0];
+            var refiner = new NumericParameterFittingRefiner { MaximumIterations = 5 };
             IInterceptor<ExpressionTree>? interceptor = null;
 
             return ChildAlgorithmKind switch
             {
                 AutoEcChildAlgorithmKind.HypermutationGeneticAlgorithm => HypermutationGeneticAlgorithm.Create<ExpressionTree, ExpressionTreeSearchSpace, SlidingWindowSymbolicRegressionProblem>(
                     creator, crossover, mutator, mutationRate, HypermutationRate, HypermutationDuration,
-                    selector, populationSize, evaluator, interceptor: interceptor),
+                    selector, populationSize, evaluator, interceptor: interceptor, refiner: refiner),
                 AutoEcChildAlgorithmKind.ChangeTriggeredRandomImmigrantGeneticAlgorithm =>
                     ChangeTriggeredRandomImmigrantGeneticAlgorithm.Create<ExpressionTree, ExpressionTreeSearchSpace, SlidingWindowSymbolicRegressionProblem>(
                         creator, crossover, mutator, mutationRate, ChangeTriggeredImmigrantRate,
-                        selector, populationSize, evaluator, interceptor: interceptor),
+                        selector, populationSize, evaluator, interceptor: interceptor, refiner: refiner),
                 _ => GeneticAlgorithm.Create(creator, crossover, mutator, selector, evaluator,
-                    populationSize: populationSize, mutationRate: mutationRate, interceptor: interceptor)
+                    populationSize: populationSize, mutationRate: mutationRate, interceptor: interceptor, refiner: refiner)
             };
         }
 

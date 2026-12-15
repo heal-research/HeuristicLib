@@ -23,7 +23,15 @@ public partial class AutoEcPaperScenarioTests
               .ShouldBeGreaterThanOrEqualTo(minQualityEpochs);
         result.Output.BestBeforeChange.Count.ShouldBeGreaterThanOrEqualTo(minBbcpChanges);
         double.IsFinite(result.Output.BestBeforeChangePerformance).ShouldBeTrue();
-        result.Output.RacingQualityTrace.Count.ShouldBeGreaterThan(0);
+        if (result.Input.Trace?.Mode == "EpochSummary")
+        {
+            result.Output.RacingQualityTrace.ShouldBeEmpty();
+            result.Output.QualityCurve.Count.ShouldBe(result.Output.QualityCurve.Select(point => point.Timing.Epoch).Distinct().Count());
+            result.Output.QualityCurve.ShouldAllBe(point => point.Candidate == string.Empty);
+            result.Output.BestBeforeChange.ShouldAllBe(point => point.Candidate == string.Empty);
+        }
+        else
+            result.Output.RacingQualityTrace.Count.ShouldBeGreaterThan(0);
         var expectedContenderSlots = Enumerable.Range(0, result.Input.Racer.NoRacers).ToArray();
         result.Output.RacingQualityTrace.ShouldAllBe(point =>
             point.ContenderIndex >= 0 && point.ContenderIndex < result.Input.Racer.NoRacers);
@@ -48,10 +56,13 @@ public partial class AutoEcPaperScenarioTests
 
     private static async Task<AutoEcScenarioResult> RunScenario<TCandidate, TSearchSpace, TProblem>(
         AutoEcPaperScenario<TCandidate, TSearchSpace, TProblem> scenario,
-        MetaOptimizationGenotype? initialConfiguration = null)
+        MetaOptimizationGenotype? initialConfiguration = null,
+        bool lowFootprint = false)
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : DynamicProblem<TProblem, TCandidate, TSearchSpace>
     {
+        if (lowFootprint)
+            return await RunCompactScenario(scenario, initialConfiguration);
         using var problem = scenario.CreateProblem();
         var evaluator = scenario.CreateEvaluator(problem);
         var racing = scenario.CreateRacingAlgorithm(problem, evaluator, initialConfiguration);
@@ -118,7 +129,9 @@ public partial class AutoEcPaperScenarioTests
         TProblem problem,
         PopulationState<TCandidate> finalState,
         IReadOnlyList<AutoEcQualityCurvePoint> qualityResult,
-        BestBeforeChangePerformanceAnalyzer<TCandidate, TSearchSpace, TProblem> bbcpResult)
+        BestBeforeChangePerformanceAnalyzer<TCandidate, TSearchSpace, TProblem> bbcpResult,
+        bool lowFootprint = false,
+        IReadOnlyDictionary<int, AutoEcEvaluationTiming>? retainedBestTimings = null)
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : DynamicProblem<TProblem, TCandidate, TSearchSpace>
     {
@@ -136,9 +149,12 @@ public partial class AutoEcPaperScenarioTests
                 scenario.MetaMutationStrength,
                 scenario.TargetEpochChanges),
             scenario.CreateBaseAlgorithmDescription(),
-            scenario.HyperParameterRanges);
+            scenario.HyperParameterRanges,
+            lowFootprint
+                ? new AutoEcTraceDescription("EpochSummary", "Last legal batch boundary per epoch with best-so-far quality", false, false)
+                : new AutoEcTraceDescription("Full", "Every batch boundary", true, true));
 
-        var bestTimingByEpoch = qualityResult.GroupBy(point => point.Timing.Epoch)
+        var bestTimingByEpoch = retainedBestTimings ?? qualityResult.GroupBy(point => point.Timing.Epoch)
             .ToDictionary(group => group.Key, group => group.MinBy(
                 point => new ObjectiveVector(point.ObjectiveVector), problem.Objective.TotalOrderComparer)!.Timing);
         var output = new AutoEcScenarioOutput(
@@ -151,7 +167,7 @@ public partial class AutoEcPaperScenarioTests
                 bestTimingByEpoch[point.Epoch],
                 AutoEcScenarioResultExport.Export(point.ObjectiveVector),
                 point.ObjectiveValue,
-                FormatCandidate(point.Candidate))).ToArray(),
+                lowFootprint ? string.Empty : FormatCandidate(point.Candidate))).ToArray(),
             scenario.QualityTrace.Points.Select(point => new AutoEcRacingQualityTracePoint(
                 point.Race,
                 point.Epoch,
@@ -235,30 +251,5 @@ public partial class AutoEcPaperScenarioTests
         }
 
         return null;
-    }
-
-    private static string? FindLocalQapFile(string fileName) =>
-        FindLocalFile("qap", fileName)
-        ?? FindLocalFile("qaplib", fileName)
-        ?? FindLocalFile("QAPLIB", fileName);
-
-    private static string BuildRunFileName(
-        string problemKind,
-        string problemInstance,
-        string baseAlgorithm,
-        int repetition,
-        string? qualifier = null)
-    {
-        var parts =
-            new[] { problemKind, problemInstance, baseAlgorithm, qualifier, $"rep-{repetition:00}" }.Where(part =>
-                !string.IsNullOrWhiteSpace(part));
-
-        return SanitizeFileName(string.Join("_", parts)) + ".json";
-    }
-
-    private static string SanitizeFileName(string value)
-    {
-        var invalidCharacters = Path.GetInvalidFileNameChars();
-        return string.Concat(value.Select(c => invalidCharacters.Contains(c) ? '_' : c));
     }
 }

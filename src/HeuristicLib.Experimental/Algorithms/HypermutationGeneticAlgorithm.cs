@@ -30,7 +30,8 @@ public static class HypermutationGeneticAlgorithm
         int populationSize,
         IEvaluator<TCandidate> evaluator,
         int elites = 1,
-        IInterceptor<TCandidate>? interceptor = null)
+        IInterceptor<TCandidate>? interceptor = null,
+        IRefiner<TCandidate>? refiner = null)
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : DynamicProblem<TProblem, TCandidate, TSearchSpace>
     {
@@ -43,6 +44,7 @@ public static class HypermutationGeneticAlgorithm
             mutationRate: 1.0,
             evaluator: evaluator,
             elites: elites,
-            interceptor: interceptor);
+            interceptor: interceptor,
+            refiner: refiner);
     }
 }

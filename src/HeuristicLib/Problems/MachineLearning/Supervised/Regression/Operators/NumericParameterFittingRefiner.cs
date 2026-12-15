@@ -30,7 +30,7 @@ namespace HEAL.HeuristicLib.Problems.MachineLearning;
 /// </para>
 /// </remarks>
 public sealed record NumericParameterFittingRefiner
-    : SingleCandidateRefiner<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>
+    : SingleCandidateRefiner<ExpressionTree, ExpressionTreeSearchSpace, IRegressionProblem<ExpressionTree, ExpressionTreeSearchSpace>>
 {
     /// <summary>
     /// The maximum number of Levenberg-Marquardt iterations spent on one candidate. Zero returns every candidate
@@ -62,14 +62,17 @@ public sealed record NumericParameterFittingRefiner
     /// </remarks>
     public RegressionData? FittingData { get; init; }
 
-    public override ExpressionTree RefineCandidate(ExpressionTree candidate, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, SymbolicRegressionProblem problem)
+    public override ExpressionTree RefineCandidate(ExpressionTree candidate, IRandomNumberGenerator random,
+                                                   ExpressionTreeSearchSpace searchSpace,
+                                                   IRegressionProblem<ExpressionTree, ExpressionTreeSearchSpace> problem)
     {
-        if (NumericParameterFitter.TryFit(candidate, FittingData ?? problem.TrainingData, MaximumIterations, out var fittedExpression, out var failure))
+        if (NumericParameterFitter.TryFit(candidate, FittingData ?? problem.TrainingData, MaximumIterations,
+                out var fittedExpression, out var failure))
         {
             return fittedExpression;
         }
 
-        // A solve that does not converge failed for this candidate alone, so it is left as it was. An undifferentiable
+        // A solver that does not converge failed for this candidate alone, so it is left as it was. An undifferentiable
         // operation or an unbound variable follows from the search space and the data, so every affected candidate
         // fails the same way and reporting it once is what keeps a misconfigured run from looking like an unlucky one.
         return failure is NumericParameterFittingFailure.NumericalOptimization

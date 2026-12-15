@@ -49,8 +49,9 @@ public record RandomImmigrantGeneticAlgorithm<TCandidate, TSearchSpace, TProblem
         IMutatorExecution<TCandidate, TSearchSpace, TProblem> mutator,
         ISelectorExecution<TCandidate, TSearchSpace, TProblem> selector,
         ITerminatorExecution<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>? terminator,
+        IRefinerExecution<TCandidate, TSearchSpace, TProblem>? refiner,
         int immigrantCount) =>
-        new Execution(state, interceptor, evaluator, creator, immigrantCreator, crossover, mutator, selector, terminator,
+        new Execution(state, interceptor, evaluator, creator, immigrantCreator, crossover, mutator, selector, terminator, refiner,
             PopulationSize, MaximumGenerations, Elites, immigrantCount, ImmigrantInterval, MutationRate);
 
     private sealed class Execution(
@@ -63,6 +64,7 @@ public record RandomImmigrantGeneticAlgorithm<TCandidate, TSearchSpace, TProblem
         IMutatorExecution<TCandidate, TSearchSpace, TProblem> mutator,
         ISelectorExecution<TCandidate, TSearchSpace, TProblem> selector,
         ITerminatorExecution<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>? terminator,
+        IRefinerExecution<TCandidate, TSearchSpace, TProblem>? refiner,
         int populationSize,
         int? maximumGenerations,
         int elites,
@@ -70,7 +72,7 @@ public record RandomImmigrantGeneticAlgorithm<TCandidate, TSearchSpace, TProblem
         int immigrantInterval,
         double mutationRate)
         : RandomImmigrantGeneticAlgorithmExecution<TCandidate, TSearchSpace, TProblem>(
-            state, interceptor, evaluator, creator, immigrantCreator, crossover, mutator, selector, terminator,
+            state, interceptor, evaluator, creator, immigrantCreator, crossover, mutator, selector, terminator, refiner,
             populationSize, maximumGenerations, elites, immigrantCount, mutationRate)
     {
         protected override bool ShouldInjectImmigrants(TProblem problem) =>
@@ -97,8 +99,9 @@ public record ChangeTriggeredRandomImmigrantGeneticAlgorithm<TCandidate, TSearch
         IMutatorExecution<TCandidate, TSearchSpace, TProblem> mutator,
         ISelectorExecution<TCandidate, TSearchSpace, TProblem> selector,
         ITerminatorExecution<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>? terminator,
+        IRefinerExecution<TCandidate, TSearchSpace, TProblem>? refiner,
         int immigrantCount) =>
-        new Execution(state, interceptor, evaluator, creator, immigrantCreator, crossover, mutator, selector, terminator,
+        new Execution(state, interceptor, evaluator, creator, immigrantCreator, crossover, mutator, selector, terminator, refiner,
             PopulationSize, MaximumGenerations, Elites, immigrantCount, MutationRate);
 
     private sealed class Execution(
@@ -111,13 +114,14 @@ public record ChangeTriggeredRandomImmigrantGeneticAlgorithm<TCandidate, TSearch
         IMutatorExecution<TCandidate, TSearchSpace, TProblem> mutator,
         ISelectorExecution<TCandidate, TSearchSpace, TProblem> selector,
         ITerminatorExecution<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>? terminator,
+        IRefinerExecution<TCandidate, TSearchSpace, TProblem>? refiner,
         int populationSize,
         int? maximumGenerations,
         int elites,
         int immigrantCount,
         double mutationRate)
         : RandomImmigrantGeneticAlgorithmExecution<TCandidate, TSearchSpace, TProblem>(
-            state, interceptor, evaluator, creator, immigrantCreator, crossover, mutator, selector, terminator,
+            state, interceptor, evaluator, creator, immigrantCreator, crossover, mutator, selector, terminator, refiner,
             populationSize, maximumGenerations, elites, immigrantCount, mutationRate)
     {
 
@@ -161,7 +165,8 @@ public static class RandomImmigrantGeneticAlgorithm
         int elites = 1,
         int immigrantInterval = 1,
         ICreator<TCandidate>? immigrantCreator = null,
-        IInterceptor<TCandidate>? interceptor = null)
+        IInterceptor<TCandidate>? interceptor = null,
+        IRefiner<TCandidate>? refiner = null)
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : class, IProblem<TCandidate, TSearchSpace>
     {
@@ -178,7 +183,8 @@ public static class RandomImmigrantGeneticAlgorithm
             Elites = elites,
             PopulationSize = populationSize,
             Evaluator = evaluator,
-            Interceptor = interceptor
+            Interceptor = interceptor,
+            Refiner = refiner
         };
     }
 }
@@ -197,7 +203,8 @@ public static class ChangeTriggeredRandomImmigrantGeneticAlgorithm
         IEvaluator<TCandidate> evaluator,
         int elites = 1,
         ICreator<TCandidate>? immigrantCreator = null,
-        IInterceptor<TCandidate>? interceptor = null)
+        IInterceptor<TCandidate>? interceptor = null,
+        IRefiner<TCandidate>? refiner = null)
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : DynamicProblem<TProblem, TCandidate, TSearchSpace>
     {
@@ -213,7 +220,8 @@ public static class ChangeTriggeredRandomImmigrantGeneticAlgorithm
             Elites = elites,
             PopulationSize = populationSize,
             Evaluator = evaluator,
-            Interceptor = interceptor
+            Interceptor = interceptor,
+            Refiner = refiner
         };
     }
 }
@@ -236,6 +244,10 @@ public abstract record RandomImmigrantGeneticAlgorithmBase<TSelf, TCandidate, TS
     public required IMutator<TCandidate> Mutator { get; init; }
     public ITerminator<TCandidate>? Terminator { get; init; }
     public IEvaluator<TCandidate> Evaluator { get; init; } = new ProblemEvaluator<TCandidate>();
+    public IRefiner<TCandidate>? Refiner { get; init; }
+
+    public override bool Fits(ExecutionSignature execution) =>
+        base.Fits(execution) && execution.Fits(Creator, ImmigrantCreator, Crossover, Mutator, Selector, Terminator, Evaluator, Refiner);
 
     /// <summary>
     /// Gets the generation limit, or <see langword="null"/> for no limit. The expected value is positive.
@@ -278,6 +290,7 @@ public abstract record RandomImmigrantGeneticAlgorithmBase<TSelf, TCandidate, TS
             scope.Resolve<TCandidate, TSearchSpace, TProblem>(Mutator),
             scope.Resolve<TCandidate, TSearchSpace, TProblem>(Selector),
             scope.ResolveOptional<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>(Terminator),
+            scope.ResolveOptional<TCandidate, TSearchSpace, TProblem>(Refiner),
             CalculateImmigrantCount(PopulationSize, ImmigrantRate));
     }
 
@@ -291,6 +304,7 @@ public abstract record RandomImmigrantGeneticAlgorithmBase<TSelf, TCandidate, TS
         IMutatorExecution<TCandidate, TSearchSpace, TProblem> mutator,
         ISelectorExecution<TCandidate, TSearchSpace, TProblem> selector,
         ITerminatorExecution<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>? terminator,
+        IRefinerExecution<TCandidate, TSearchSpace, TProblem>? refiner,
         int immigrantCount);
 
     private static int CalculateImmigrantCount(int populationSize, double immigrantRate)
@@ -321,6 +335,7 @@ public abstract class RandomImmigrantGeneticAlgorithmExecution<TCandidate, TSear
     IMutatorExecution<TCandidate, TSearchSpace, TProblem> mutator,
     ISelectorExecution<TCandidate, TSearchSpace, TProblem> selector,
     ITerminatorExecution<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>? terminator,
+        IRefinerExecution<TCandidate, TSearchSpace, TProblem>? refiner,
     int populationSize,
     int? maximumGenerations,
     int elites,
@@ -349,6 +364,8 @@ public abstract class RandomImmigrantGeneticAlgorithmExecution<TCandidate, TSear
         if (previousState is null)
         {
             var initialSolutions = creator.Create(populationSize, random, problem.SearchSpace, problem);
+            if (refiner is not null)
+                initialSolutions = refiner.Refine(initialSolutions, random, problem.SearchSpace, problem);
             var initialFitnesses = evaluator.Evaluate(initialSolutions, random, problem.SearchSpace, problem);
             result = Population.From(initialSolutions.ToEvaluated(initialFitnesses)).ToPopulationState();
         }
@@ -377,6 +394,8 @@ public abstract class RandomImmigrantGeneticAlgorithmExecution<TCandidate, TSear
                       .ToList();
         var offspring = crossover.Cross(parents.ToParentPairs(), random, problem.SearchSpace, problem);
         offspring = mutationRouter.Route(offspring, random, (selected, batch) => selected is null ? batch : selected.Mutate(batch, random, problem.SearchSpace, problem));
+        if (refiner is not null)
+            offspring = refiner.Refine(offspring, random, problem.SearchSpace, problem);
         var offspringFitnesses = evaluator.Evaluate(offspring, random, problem.SearchSpace, problem);
         var offspringPopulation = Population.From(offspring.ToEvaluated(offspringFitnesses)).EvaluatedCandidates;
 
@@ -392,6 +411,8 @@ public abstract class RandomImmigrantGeneticAlgorithmExecution<TCandidate, TSear
         }
 
         var immigrants = immigrantCreator.Create(activeImmigrantCount, random, problem.SearchSpace, problem);
+        if (refiner is not null)
+            immigrants = refiner.Refine(immigrants, random, problem.SearchSpace, problem);
         var immigrantFitnesses = evaluator.Evaluate(immigrants, random, problem.SearchSpace, problem);
         var immigrantPopulation = Population.From(immigrants.ToEvaluated(immigrantFitnesses)).EvaluatedCandidates;
         var candidatePopulation = offspringPopulation.Take(offspringSurvivorCount)

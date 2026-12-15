@@ -18,6 +18,11 @@ public interface IGroundTruthRegressorProvider<in TProblem>
 }
 
 /// <summary>Normalizes regression loss against the ground-truth regressor on the current epoch's data.</summary>
+/// <remarks>
+/// Each child evaluation batch must remain within one epoch. Defer environment changes to iteration boundaries
+/// when evaluating populations. A zero reference loss follows the explicitly selected zero-loss policy; the
+/// difference policy returns unscaled loss rather than a dimensionless ratio. No lower bound is imposed.
+/// </remarks>
 public sealed record DynamicRelativeQualityRegressionEvaluator<TCandidate, TSearchSpace, TProblem> : WrappingEvaluator<TCandidate>
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : DynamicRegressionProblem<TProblem, TCandidate, TSearchSpace>

@@ -17,6 +17,9 @@ public sealed record ReevaluationInterceptor<TCandidate, TSearchSpace, TProblem,
     public IEvaluator<TCandidate> Evaluator { get; init; }
     public TProblem SourceProblem { get; init; }
 
+    /// <summary>Optionally refines survivors against the new environment before reevaluating and retaining them.</summary>
+    public IRefiner<TCandidate>? Refiner { get; init; }
+
     public ReevaluationInterceptor(IEvaluator<TCandidate> evaluator, TProblem sourceProblem)
     {
         Evaluator = evaluator;
@@ -26,7 +29,8 @@ public sealed record ReevaluationInterceptor<TCandidate, TSearchSpace, TProblem,
     public override ExecutionFactory<InterceptorExecution<TCandidate, TSearchSpace, TProblem, TSearchState>> CreateExecutionFactory()
     {
         var state = new ExecutionState(SourceProblem.CurrentEpoch);
-        return scope => new Execution(scope.Resolve<TCandidate, TSearchSpace, TProblem>(Evaluator), SourceProblem, state);
+        return scope => new Execution(scope.Resolve<TCandidate, TSearchSpace, TProblem>(Evaluator),
+            scope.ResolveOptional<TCandidate, TSearchSpace, TProblem>(Refiner), SourceProblem, state);
     }
 
     private sealed class ExecutionState(int initialEpoch)
@@ -36,7 +40,8 @@ public sealed record ReevaluationInterceptor<TCandidate, TSearchSpace, TProblem,
         public bool ConsumeReevaluationRequest(int epoch) => Interlocked.Exchange(ref consumedEpoch, epoch) != epoch;
     }
 
-    private sealed class Execution(IEvaluatorExecution<TCandidate, TSearchSpace, TProblem> evaluator, TProblem sourceProblem, ExecutionState state)
+    private sealed class Execution(IEvaluatorExecution<TCandidate, TSearchSpace, TProblem> evaluator,
+        IRefinerExecution<TCandidate, TSearchSpace, TProblem>? refiner, TProblem sourceProblem, ExecutionState state)
         : InterceptorExecution<TCandidate, TSearchSpace, TProblem, TSearchState>
     {
         public override TSearchState Transform(TSearchState currentState, TSearchState? previousState, IRandomNumberGenerator random, TSearchSpace searchSpace, TProblem problem)
@@ -46,7 +51,9 @@ public sealed record ReevaluationInterceptor<TCandidate, TSearchSpace, TProblem,
                 return currentState;
             }
 
-            var candidates = currentState.Population.Candidates.ToArray();
+            IReadOnlyList<TCandidate> candidates = currentState.Population.Candidates.ToArray();
+            if (refiner is not null)
+                candidates = refiner.Refine(candidates, random, searchSpace, problem);
             var objectiveVectors = evaluator.Evaluate(candidates, random, searchSpace, problem);
             return currentState with { Population = Population.From(candidates.ToEvaluated(objectiveVectors)) };
         }

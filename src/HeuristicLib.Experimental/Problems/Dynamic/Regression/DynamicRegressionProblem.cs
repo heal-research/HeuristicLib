@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.MachineLearning;
 using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.Problems.MachineLearning;
 using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.SearchSpaces;
 
@@ -10,7 +11,7 @@ namespace HEAL.HeuristicLib.Problems.Dynamic.Regression;
 /// epoch.
 /// </summary>
 public abstract class DynamicRegressionProblem<TSelf, TCandidate, TSearchSpace>
-    : DynamicProblem<TSelf, TCandidate, TSearchSpace>
+    : DynamicProblem<TSelf, TCandidate, TSearchSpace>, IRegressionProblem<TCandidate, TSearchSpace>
     where TSelf : DynamicRegressionProblem<TSelf, TCandidate, TSearchSpace>
     where TSearchSpace : class, ISearchSpace<TCandidate>
 {
@@ -28,6 +29,8 @@ public abstract class DynamicRegressionProblem<TSelf, TCandidate, TSearchSpace>
     /// Gets the regression data used to evaluate candidates in the current epoch.
     /// </summary>
     public abstract RegressionData CurrentData { get; }
+
+    RegressionData IRegressionProblem<TCandidate, TSearchSpace>.TrainingData => CurrentData;
 
     /// <summary>
     /// Gets the prediction metrics used to evaluate candidates.

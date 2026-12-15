@@ -82,7 +82,8 @@ public partial class AutoEcPaperScenarioTests
             IAlgorithm<TCandidate, PopulationState<TCandidate>>> CreateRacingAlgorithm(
             TProblem problem,
             IEvaluator<TCandidate> evaluator,
-            MetaOptimizationGenotype? initialConfiguration = null)
+            MetaOptimizationGenotype? initialConfiguration = null,
+            bool lowFootprint = false)
         {
             var metaSpace = CreateHyperParameterSearchSpace();
             ICreator<MetaOptimizationGenotype> metaCreator = metaSpace.CombineCreators(
@@ -109,7 +110,7 @@ public partial class AutoEcPaperScenarioTests
                 HallOfFameStrength = HallOfFameStrength,
                 MinimumModelObservationCount = MinimumModelObservationCount,
                 ModelObservationInterval = ModelObservationInterval,
-                QualityTraceSinkFactory = CreateQualityTraceSink
+                QualityTraceSinkFactory = () => CreateQualityTraceSink(lowFootprint)
             };
         }
 
@@ -120,10 +121,10 @@ public partial class AutoEcPaperScenarioTests
             IEvaluator<TCandidate> evaluator,
             MetaOptimizationGenotype hyperParameters);
 
-        private DynamicRacingQualityTrace<TCandidate> CreateQualityTraceSink()
+        private IDynamicRacingQualityTraceSink<TCandidate> CreateQualityTraceSink(bool lowFootprint)
         {
             QualityTrace = new DynamicRacingQualityTrace<TCandidate>();
-            return QualityTrace;
+            return lowFootprint ? new RaceSummaryTraceSink<TCandidate>(QualityTrace) : QualityTrace;
         }
     }
 

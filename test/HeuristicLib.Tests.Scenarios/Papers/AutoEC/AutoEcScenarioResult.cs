@@ -19,7 +19,11 @@ public sealed record AutoEcScenarioBatchManifest(
     string BatchName,
     DateTimeOffset CreatedAt,
     int RunCount,
-    IReadOnlyList<AutoEcScenarioBatchRun> Runs);
+    IReadOnlyList<AutoEcScenarioBatchRun> Runs,
+    AutoEcExperimentDescription? Experiment = null);
+
+public sealed record AutoEcExperimentDescription(
+    int EpochLength, int TargetEpochChanges, bool LowFootprint, IReadOnlyList<string> ProblemFamilies);
 
 public sealed record AutoEcScenarioBatchRun(
     string ScenarioName,
@@ -35,7 +39,11 @@ public sealed record AutoEcScenarioInput(
     AutoEcSeedPlan Seeds,
     AutoEcRacerParameters Racer,
     AutoEcBaseAlgorithmDescription BaseAlgorithm,
-    IReadOnlyList<AutoEcParameterRange> HyperParameterSearchSpace);
+    IReadOnlyList<AutoEcParameterRange> HyperParameterSearchSpace,
+    AutoEcTraceDescription? Trace = null);
+
+public sealed record AutoEcTraceDescription(
+    string Mode, string QualityCurveRetention, bool IncludesCandidateStrings, bool IncludesRacingQualityTrace);
 
 public sealed record AutoEcProblemDescription(
     string Kind,

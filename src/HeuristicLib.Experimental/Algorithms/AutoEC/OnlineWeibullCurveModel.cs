@@ -3,7 +3,7 @@ using HEAL.HeuristicLib.Numerics;
 namespace HEAL.HeuristicLib.Algorithms.AutoEC;
 
 /// <summary>
-/// Incrementally fits an asymptotic convergence curve of the form y(x) = a + b * exp(c * x).
+/// Incrementally fits an asymptotic convergence curve of the form: y(x) = a + b * exp(c * x).
 /// </summary>
 public sealed class OnlineWeibullCurveModel
 {
@@ -58,8 +58,7 @@ public sealed class OnlineWeibullCurveModel
         var exponentialSum = exponentials.Sum();
         var normalMatrix = new[,]
         {
-            { observations.Count, exponentialSum },
-            { exponentialSum, exponentials.Sum(value => value * value) }
+            { observations.Count, exponentialSum }, { exponentialSum, exponentials.Sum(value => value * value) }
         };
         var normalVector = new[]
         {

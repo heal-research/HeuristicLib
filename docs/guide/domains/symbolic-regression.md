@@ -204,6 +204,23 @@ evaluation. Fixed constants are left alone. Structurally shared constant nodes a
 different points are fitted as independent parameters. The source expression is never
 modified.
 
+`NumericParameterFittingRefiner` accepts any problem implementing
+`IRegressionProblem<ExpressionTree, ExpressionTreeSearchSpace>`. That contract exposes
+`TrainingData`; the refiner reads it on every fit. `SymbolicRegressionProblem` implements
+it directly, and Experimental's `DynamicRegressionProblem` exposes its `CurrentData`
+through the same contract. A dynamic run therefore fits against the active epoch.
+An explicit `FittingData` setting remains fixed across epochs.
+
+The GA's `Refiner` retains fitted candidates in the population. Experimental's
+random-immigrant GA variants also refine initial candidates, offspring and immigrants
+before evaluation. `ReevaluationInterceptor.Refiner` optionally refits survivors when
+an epoch changes, retaining the new expressions before rescoring them. For generation
+boundaries, apply the environment update before this interceptor so the next parent
+selection sees scores and constants from the same environment.
+
+LM's internal model and Jacobian evaluations do not advance the problem evaluation
+counter. Record fitting iterations and runtime when comparing computational cost.
+
 Refinement commonly uses over 95 percent of total run time. The settings that matter
 most are how many candidates are
 refined and how many iterations each fit gets:
@@ -278,3 +295,57 @@ Series<double> predictions = regressor.Predict(testInputs);
 the compiled form. `ToBounded(lower, upper)` constrains outputs.
 `FitLinearScaling(data)` fits and retains affine scaling for later prediction. This
 carries search-time linear scaling into the final model.
+
+## Dynamic benchmark instances (Experimental)
+
+`HEAL.HeuristicLib.Problems.Dynamic.Regression` in the Experimental package provides
+`DynamicRegressionInstance` and `ConceptDriftSymbolicRegressionProblem`. An instance
+contains fixed input columns, target expressions, a repeating sequence of target
+indices, realized additive noise and generation provenance. The problem replaces all
+labels at an epoch boundary. Inputs and noise remain fixed, and returning to a target
+restores its dataset. Repeated target indices represent stationary intervals.
+
+`DynamicRegressionBenchmarks` supplies three nonlinear target structures, plus a
+polynomial control. Each drift family returns to earlier targets through an explicit
+concept sequence.
+
+| Factory                            | Initial target                                                   | Relevant inputs |
+| ---------------------------------- | ---------------------------------------------------------------- | --------------- |
+| `CreateFriedmanVariableDrift`      | Friedman's sine interaction, quadratic term and additive effects | 5               |
+| `CreateOscillatoryProductDrift`    | `5 sin(2πx1) sin(2πx2) + 2x3`                                    | 3               |
+| `CreateSaturatingInteractionDrift` | `10 aq(x1*x2, 3x3) + 5x4`, with `aq(a,b) = a/sqrt(1+b²)`         | 4               |
+
+The alternate targets permute the roles of relevant variables. `changeStrength`
+controls the interpolation toward the alternate function, and `epochsPerConcept`
+controls how long each endpoint is held. `transitionEpochs = 0` gives abrupt changes;
+positive values insert equally spaced interpolated target functions on the outward
+and return paths. These are incremental function changes, not mixtures of old and
+new labels within a dataset. Every epoch still has one ground-truth function.
+Intermediate targets can differ in variance and expression complexity from either endpoint.
+
+`irrelevantFeatureCount` adds independent uniform columns that never appear in a
+target. Changing this count preserves the existing relevant inputs and realized noise
+for a fixed seed and sample count. Friedman defaults to five distractors; both custom
+nonlinear families also default to five. Generation parameters and the full target
+sequence are included in the saved instance.
+
+`CreateFriedmanStationary` and `CreatePolynomialStructuralDrift` provide controls.
+The custom nonlinear families and epoch schedules do not reproduce published
+FriedmanDrift generators. Scenario difficulty, signal-to-noise ratio and change
+severity require separate evaluation. The analytic-quotient family needs that
+operation, or an equivalent expression, in the candidate grammar.
+
+Archive an instance using `DynamicRegressionInstanceJson.Serialize` and restore it
+with `Deserialize`. Schema version 1 stores actual input and noise values and explicit
+target syntax trees; replay does not regenerate data from the recorded seed. Supported
+standard operations have stable format identifiers. Unknown operations and schema
+versions are rejected. Constant values and variable names are preserved, while genotype
+mutation settings and display names are omitted. This format is for benchmark targets,
+rather than arbitrary evolved genotype persistence.
+
+Create a fresh problem from the restored instance for each run. Supply the prediction
+metric, candidate search space, epoch schedule and update policy separately, and record
+those settings with the experiment results. Install the iteration update aspect when
+using `UpdatePolicy.AfterEachIteration`. Linear scaling is disabled so coefficient
+changes remain part of the task. `CurrentTarget.ToRegressor()` supplies the current
+ground-truth reference; noisy reference loss is not a mathematical lower bound.

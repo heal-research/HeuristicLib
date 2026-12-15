@@ -6,6 +6,7 @@ using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Operators.Evaluators;
 using HEAL.HeuristicLib.Operators.Mutators;
+using HEAL.HeuristicLib.Operators.Refiners;
 using HEAL.HeuristicLib.Operators.Selectors;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using HEAL.HeuristicLib.Problems.Dynamic.Operators;
@@ -16,6 +17,39 @@ namespace HEAL.HeuristicLib.Tests.Algorithms;
 
 public class DynamicGeneticAlgorithmTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ImmigrantAlgorithms_PersistRefinementOfInitialOffspringAndImmigrantCandidates(bool changeTriggered)
+    {
+        using var problem = new IntegerDynamicProblem(epochLength: 10_000);
+        var refiner = new OffsetRefiner(-1);
+        IAlgorithm<int, PopulationState<int>> algorithm = changeTriggered
+            ? ChangeTriggeredRandomImmigrantGeneticAlgorithm.Create<int, IntegerSearchSpace, IntegerDynamicProblem>(
+                new ConstantCreator(100), new ConstantCrossover(1000), new OffsetMutator(0), 0, 0.5,
+                new RepeatSelector(), 4, new ProblemEvaluator<int>(), elites: 0, immigrantCreator: new ConstantCreator(10), refiner: refiner)
+                with
+            { MaximumGenerations = 3 }
+            : RandomImmigrantGeneticAlgorithm.Create<int, IntegerSearchSpace, IntegerDynamicProblem>(
+                new ConstantCreator(100), new ConstantCrossover(1000), new OffsetMutator(0), 0, 0.5,
+                new RepeatSelector(), 4, new ProblemEvaluator<int>(), elites: 0, immigrantCreator: new ConstantCreator(10), refiner: refiner)
+                with
+            { MaximumGenerations = 3 };
+        using var states = algorithm.Stream(problem, RandomNumberGenerator.Create(1), ct: TestContext.Current.CancellationToken).GetEnumerator();
+        states.MoveNext().ShouldBeTrue();
+        states.Current.Population.ShouldAllBe(candidate => candidate.Candidate == 99);
+        foreach (var candidate in states.Current.Population)
+            candidate.ObjectiveVector[0].ShouldBe(99, 1e-12);
+        states.MoveNext().ShouldBeTrue(); // Let the change-triggered variant observe the initial epoch.
+        problem.UpdateOnce();
+        states.MoveNext().ShouldBeTrue();
+        states.Current.Population.Select(candidate => candidate.Candidate).ShouldContain(999);
+        states.Current.Population.Select(candidate => candidate.Candidate).ShouldContain(9);
+        foreach (var candidate in states.Current.Population)
+            candidate.ObjectiveVector[0].ShouldBe(candidate.Candidate, 1e-12);
+        states.MoveNext().ShouldBeFalse();
+    }
+
     [Fact]
     public void RandomImmigrantGeneticAlgorithm_AddsCreatorGeneratedImmigrantsToReplacementPool()
     {
@@ -350,6 +384,11 @@ public class DynamicGeneticAlgorithmTests
         algorithm.ShouldBeOfType<GeneticAlgorithm<int>>();
         algorithm.MutationRate.ShouldBe(1.0);
         algorithm.Mutator.ShouldBeOfType<DynamicRateMutator<int, IntegerSearchSpace, IntegerDynamicProblem>>();
+    }
+
+    private sealed record OffsetRefiner(int Offset) : SingleCandidateRefiner<int>
+    {
+        public override int RefineCandidate(int candidate, IRandomNumberGenerator random) => candidate + Offset;
     }
 
     private sealed class IntegerSearchSpace : ISearchSpace<int>
