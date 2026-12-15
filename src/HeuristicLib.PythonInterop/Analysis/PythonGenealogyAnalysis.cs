@@ -27,47 +27,23 @@ public class PythonGenealogyAnalysis
     /// <remarks>Exceptions propagate into execution; captured mutable state is the caller's responsibility.</remarks>
     public delegate void GenerationCallback(object current);
 
-    #region public methods
-    #region BatchRuns
-    private static ExperimentResult<TCandidate>[]
-        RunConfigurableRepeated<TCandidate>(int repetitions, Func<int, ExperimentResult<TCandidate>> experiment,
-                                            int seed)
+    private static ExperimentResult<TCandidate>[] RunConfigurableRepeated<TCandidate>(
+        int repetitions, Func<int, ExperimentResult<TCandidate>> experiment, int seed)
     {
-        return BatchExecution.Parallel<ExperimentResult<TCandidate>>(repetitions, r => experiment(r.NextInt(int.MaxValue, inclusiveHigh: true)), RandomNumberGenerator.Create(seed))
-                             .ToArray();
+        return BatchExecution.Parallel<ExperimentResult<TCandidate>>(repetitions,
+            random => experiment(random.NextInt(int.MaxValue, inclusiveHigh: true)),
+            RandomNumberGenerator.Create(seed)).ToArray();
     }
 
     /// <summary>Runs independent seeded repetitions in parallel and returns one analysis result per repetition.</summary>
     /// <remarks>Each repetition gets its own analyzer definitions and results.</remarks>
     public static ExperimentResult<ExpressionTree>[] RunSymbolicRegressionConfigurable(
-        string file, SymRegExperimentParameters parameters, int repetitions) =>
-        RunConfigurableRepeated(
-            repetitions,
-            experiment: seed =>
-                RunSymbolicRegressionConfigurable(file, new SymRegExperimentParameters(parameters) { Seed = seed }),
+        string file, SymRegExperimentParameters parameters, int repetitions)
+    {
+        return RunConfigurableRepeated(repetitions,
+            seed => RunSymbolicRegressionConfigurable(file, new SymRegExperimentParameters(parameters) { Seed = seed }),
             parameters.Seed);
-
-    /// <summary>Runs independent seeded repetitions in parallel and returns one analysis result per repetition.</summary>
-    /// <remarks>Each repetition gets its own analyzer definitions and results.</remarks>
-    public static ExperimentResult<Permutation>[] RunTravelingSalesmanConfigurable(
-        string file, TravelingSalesmanExperimentParameters parameters, int repetitions) =>
-        RunConfigurableRepeated(
-            repetitions,
-            experiment: seed =>
-                RunTravelingSalesmanConfigurable(file,
-                    new TravelingSalesmanExperimentParameters(parameters) { Seed = seed }),
-            parameters.Seed);
-
-    /// <summary>Runs independent seeded repetitions in parallel and returns one analysis result per repetition.</summary>
-    /// <remarks>Each repetition gets its own analyzer definitions and results.</remarks>
-    public static ExperimentResult<RealVector>[] RunTestFunctionConfigurable(
-        string file, TestFunctionExperimentParameters parameters, int repetitions) =>
-        RunConfigurableRepeated(
-            repetitions,
-            experiment: seed =>
-                RunTestFunctionConfigurable(file, new TestFunctionExperimentParameters(parameters) { Seed = seed }),
-            parameters.Seed);
-    #endregion
+    }
 
     /// <summary>Runs one configured experiment and exports its quality curve and enabled population or genealogy analyses.</summary>
     /// <remarks>The optional callback receives each yielded population state; callback exceptions fail execution.</remarks>
@@ -93,6 +69,16 @@ public class PythonGenealogyAnalysis
         return RunAlgorithmConfigurable(problem, actionCallback, parameters, parameterFitting);
     }
 
+    /// <summary>Runs independent seeded repetitions in parallel and returns one analysis result per repetition.</summary>
+    /// <remarks>Each repetition gets its own analyzer definitions and results.</remarks>
+    public static ExperimentResult<Permutation>[] RunTravelingSalesmanConfigurable(
+        string file, TravelingSalesmanExperimentParameters parameters, int repetitions)
+    {
+        return RunConfigurableRepeated(repetitions,
+            seed => RunTravelingSalesmanConfigurable(file, new TravelingSalesmanExperimentParameters(parameters) { Seed = seed }),
+            parameters.Seed);
+    }
+
     /// <summary>Runs one configured experiment and exports its quality curve and enabled population or genealogy analyses.</summary>
     /// <remarks>The optional callback receives each yielded population state; callback exceptions fail execution.</remarks>
     public static ExperimentResult<Permutation> RunTravelingSalesmanConfigurable(
@@ -111,6 +97,16 @@ public class PythonGenealogyAnalysis
         var actionCallback = callback is null ? null : new Action<PopulationState<Permutation>>(callback);
 
         return RunAlgorithmConfigurable(problem, actionCallback, parameters);
+    }
+
+    /// <summary>Runs independent seeded repetitions in parallel and returns one analysis result per repetition.</summary>
+    /// <remarks>Each repetition gets its own analyzer definitions and results.</remarks>
+    public static ExperimentResult<RealVector>[] RunTestFunctionConfigurable(
+        string file, TestFunctionExperimentParameters parameters, int repetitions)
+    {
+        return RunConfigurableRepeated(repetitions,
+            seed => RunTestFunctionConfigurable(file, new TestFunctionExperimentParameters(parameters) { Seed = seed }),
+            parameters.Seed);
     }
 
     /// <summary>Runs one configured experiment and exports its quality curve and enabled population or genealogy analyses.</summary>
@@ -132,9 +128,7 @@ public class PythonGenealogyAnalysis
 
         return RunAlgorithmConfigurable(problem, actionCallback, parameters);
     }
-    #endregion
 
-    #region generic helpers
     /// <summary>Runs the selected algorithm and returns its collected analysis values after completion.</summary>
     /// <remarks>
     /// Required operators must be set in the parameters. A callback observes each yielded population synchronously.
@@ -150,84 +144,77 @@ public class PythonGenealogyAnalysis
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : class, IProblem<TCandidate, TSearchSpace>
     {
-        //var terminator = new AfterIterationsTerminator<TCandidate>(parameters.Iterations);
         if (parameters.NoChildren < 0)
-        {
             parameters.NoChildren = parameters.PopulationSize;
-        }
 
         switch (parameters.AlgorithmName.ToLower())
         {
             case "ga":
-                {
-                    var gaAlgorithm = GeneticAlgorithm.Create(
-                        RequireCreator(parameters),
-                        RequireCrossover(parameters),
-                        RequireMutator(parameters),
-                        selector: parameters.Selector,
-                        refiner: refiner,
-                        populationSize: parameters.PopulationSize,
-                        mutationRate: parameters.MutationRate,
-                        elites: parameters.Elites);
-                    var analyzers = CreateAnalyzers(parameters, gaAlgorithm, gaAlgorithm.Evaluator, gaAlgorithm.Crossover, gaAlgorithm.Mutator, callback);
-                    var gaRun = new AlgorithmRun<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>(
-                                               analyzers.AttachTo(gaAlgorithm.TerminatedAfterIterations(parameters.Iterations)),
-                                               problem, RandomNumberGenerator.Create(parameters.Seed));
-                    gaRun.Complete();
-                    return analyzers.ToExperimentResult(gaRun);
-                }
+                var ga = GeneticAlgorithm.Create(
+                    RequireCreator(), RequireCrossover(), RequireMutator(),
+                    selector: parameters.Selector,
+                    refiner: refiner,
+                    populationSize: parameters.PopulationSize,
+                    mutationRate: parameters.MutationRate,
+                    elites: parameters.Elites);
+                return RunPopulation(ga, ga.Evaluator, ga.Crossover, ga.Mutator);
             case "es":
-                {
-                    var esAlgorithm = EvolutionStrategy.Create(
-                        RequireCreator(parameters),
-                        RequireMutator(parameters),
-                        crossover: parameters.WithCrossover ? parameters.Crossover : null,
-                        selector: parameters.Selector,
-                        refiner: refiner,
-                        populationSize: parameters.PopulationSize,
-                        numberOfChildren: parameters.NoChildren,
-                        strategy: parameters.Strategy);
-                    var analyzers = CreateAnalyzers(parameters, esAlgorithm, esAlgorithm.Evaluator, esAlgorithm.Crossover, esAlgorithm.Mutator, callback);
-
-                    var esRun = new AlgorithmRun<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>(
-                                               analyzers.AttachTo(esAlgorithm.TerminatedAfterIterations(parameters.Iterations)),
-                                               problem, RandomNumberGenerator.Create(parameters.Seed));
-                    esRun.Complete();
-                    return analyzers.ToExperimentResult(esRun);
-                }
+                var es = EvolutionStrategy.Create(
+                    RequireCreator(), RequireMutator(),
+                    crossover: parameters.WithCrossover ? parameters.Crossover : null,
+                    selector: parameters.Selector,
+                    refiner: refiner,
+                    populationSize: parameters.PopulationSize,
+                    numberOfChildren: parameters.NoChildren,
+                    strategy: parameters.Strategy);
+                return RunPopulation(es, es.Evaluator, es.Crossover, es.Mutator);
+            case "nsga2":
+                var nsga2 = NSGA2.Create(
+                    RequireCreator(), RequireCrossover(), RequireMutator(),
+                    selector: parameters.Selector,
+                    refiner: refiner,
+                    populationSize: parameters.PopulationSize,
+                    mutationRate: parameters.MutationRate);
+                return RunPopulation(nsga2, nsga2.Evaluator, nsga2.Crossover, nsga2.Mutator);
             case "ls":
-                var lsAlgorithm = HillClimber.Create(
-                    RequireCreator(parameters),
-                    RequireMutator(parameters),
+                var hillClimber = HillClimber.Create(
+                    RequireCreator(), RequireMutator(),
                     refiner: refiner,
                     maxNeighbors: parameters.NoChildren,
                     batchSize: parameters.NoChildren);
 
-                var lsRun = new AlgorithmRun<TCandidate, TSearchSpace, TProblem, SingleSolutionState<TCandidate>>(
-                    lsAlgorithm.TerminatedAfterIterations(parameters.Iterations),
+                var run = new AlgorithmRun<TCandidate, TSearchSpace, TProblem, SingleSolutionState<TCandidate>>(
+                    hillClimber.TerminatedAfterIterations(parameters.Iterations),
                     problem, RandomNumberGenerator.Create(parameters.Seed));
-                lsRun.Complete();
+                run.Complete();
                 throw new NotSupportedException(
                     "Configured experiment result extraction is not implemented for local search in this analyzer pipeline.");
-            case "nsga2":
-                {
-                    var nsga2Algorithm = NSGA2.Create(
-                        RequireCreator(parameters),
-                        RequireCrossover(parameters),
-                        RequireMutator(parameters),
-                        selector: parameters.Selector,
-                        refiner: refiner,
-                        populationSize: parameters.PopulationSize,
-                        mutationRate: parameters.MutationRate);
-                    var analyzers = CreateAnalyzers(parameters, nsga2Algorithm, nsga2Algorithm.Evaluator, nsga2Algorithm.Crossover, nsga2Algorithm.Mutator, callback);
-                    var nsga2Run = new AlgorithmRun<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>(
-                                                     analyzers.AttachTo(nsga2Algorithm.TerminatedAfterIterations(parameters.Iterations)),
-                                                     problem, RandomNumberGenerator.Create(parameters.Seed));
-                    _ = nsga2Run.Complete();
-                    return analyzers.ToExperimentResult(nsga2Run);
-                }
             default:
                 throw new ArgumentException($"Algorithm '{parameters.AlgorithmName}' is not supported.");
+        }
+
+        // Python can omit any operator. Check only those the chosen algorithm requires.
+        IOperator<Creation, TCandidate> RequireCreator() =>
+            parameters.Creator ?? throw MissingOperator(parameters.AlgorithmName, nameof(parameters.Creator));
+
+        IOperator<Crossover, TCandidate> RequireCrossover() =>
+            parameters.Crossover ?? throw MissingOperator(parameters.AlgorithmName, nameof(parameters.Crossover));
+
+        IOperator<Mutation, TCandidate> RequireMutator() =>
+            parameters.Mutator ?? throw MissingOperator(parameters.AlgorithmName, nameof(parameters.Mutator));
+
+        ExperimentResult<TCandidate> RunPopulation(
+            IAlgorithm<TCandidate, PopulationState<TCandidate>> algorithm,
+            IOperator<Evaluation, TCandidate> evaluator,
+            IOperator<Crossover, TCandidate>? crossover,
+            IOperator<Mutation, TCandidate>? mutator)
+        {
+            var analyzers = CreateAnalyzers(parameters, algorithm, evaluator, crossover, mutator, callback);
+            var configured = analyzers.AttachTo(algorithm.TerminatedAfterIterations(parameters.Iterations));
+            var populationRun = new AlgorithmRun<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>(
+                configured, problem, RandomNumberGenerator.Create(parameters.Seed));
+            populationRun.Complete();
+            return analyzers.ToExperimentResult(populationRun);
         }
     }
 
@@ -241,21 +228,21 @@ public class PythonGenealogyAnalysis
     {
         public ExperimentResult<TCandidate> ToExperimentResult(AlgorithmRun run)
         {
-            var qRes = run.Result(Qualities).Snapshot().Select(entry => entry.Value).ToValueArray();
-
+            var qualities = run.Result(Qualities).Snapshot().Select(entry => entry.Value).ToValueArray();
             var rankGraph = string.Empty;
             ValueArray<ValueArray<double>> rankLines = [];
 
             if (RankAnalysis is not null)
             {
-                rankGraph = run.Result(RankAnalysis).Graph.ToGraphViz();
-                rankLines = run.Result(RankAnalysis).Ranks.Select(row => row.ToValueArray()).ToValueArray();
+                var ranks = run.Result(RankAnalysis);
+                rankGraph = ranks.Graph.ToGraphViz();
+                rankLines = ranks.Ranks.Select(row => row.ToValueArray()).ToValueArray();
             }
 
-            ValueArray<ValueArray<EvaluatedCandidate<TCandidate>>> apRes =
+            ValueArray<ValueArray<EvaluatedCandidate<TCandidate>>> populations =
                 AllPopulations is null ? [] : [.. run.Result(AllPopulations).Snapshot().Select(entry => entry.Value)];
 
-            return new ExperimentResult<TCandidate>(rankGraph, rankLines, qRes, apRes, [.. run.Result(QualityCurve)]);
+            return new ExperimentResult<TCandidate>(rankGraph, rankLines, qualities, populations, [.. run.Result(QualityCurve)]);
         }
 
         // All analysis definitions collect into their own result in this run.
@@ -272,31 +259,6 @@ public class PythonGenealogyAnalysis
             return algorithm.Substitute(analyzers);
         }
     }
-
-    /// <summary>
-    /// Reads an operator that the requested algorithm cannot run without, failing at the interop boundary with a
-    /// message naming the missing setting.
-    /// </summary>
-    /// <remarks>
-    /// The parameters arrive from Python, where every operator is optional and unset, so this is the boundary that has
-    /// to establish the contract the rest of the library relies on.
-    /// </remarks>
-    private static IOperator<Creation, TCandidate> RequireCreator<TCandidate, TSearchSpace>(
-        ExperimentParameters<TCandidate, TSearchSpace> parameters)
-        where TSearchSpace : class, ISearchSpace<TCandidate> =>
-        parameters.Creator ?? throw MissingOperator(parameters.AlgorithmName, nameof(parameters.Creator));
-
-    /// <inheritdoc cref="RequireCreator{TCandidate, TSearchSpace}"/>
-    private static IOperator<Crossover, TCandidate> RequireCrossover<TCandidate, TSearchSpace>(
-        ExperimentParameters<TCandidate, TSearchSpace> parameters)
-        where TSearchSpace : class, ISearchSpace<TCandidate> =>
-        parameters.Crossover ?? throw MissingOperator(parameters.AlgorithmName, nameof(parameters.Crossover));
-
-    /// <inheritdoc cref="RequireCreator{TCandidate, TSearchSpace}"/>
-    private static IOperator<Mutation, TCandidate> RequireMutator<TCandidate, TSearchSpace>(
-        ExperimentParameters<TCandidate, TSearchSpace> parameters)
-        where TSearchSpace : class, ISearchSpace<TCandidate> =>
-        parameters.Mutator ?? throw MissingOperator(parameters.AlgorithmName, nameof(parameters.Mutator));
 
     private static ArgumentException MissingOperator(string algorithmName, string operatorName) =>
         new($"Algorithm '{algorithmName}' requires '{operatorName}' to be set on the experiment parameters.");
@@ -315,13 +277,13 @@ public class PythonGenealogyAnalysis
         var rankAnalysis = parameters.TrackGenealogy
             ? Analyzer.Rank(algorithm, crossover, mutator, objectiveComparer: parameters.ObjectiveComparer)
             : null;
-        var qc = Analyzer.BestSoFar(evaluator, objectiveComparer: parameters.ObjectiveComparer);
-        var apt = parameters.TrackPopulations ? algorithm.Iterations.Trace(static observation => observation.State.Population.EvaluatedCandidates) : null;
-        var c = callback != null
+        var qualityCurve = Analyzer.BestSoFar(evaluator, objectiveComparer: parameters.ObjectiveComparer);
+        var populations = parameters.TrackPopulations
+            ? algorithm.Iterations.Trace(static observation => observation.State.Population.EvaluatedCandidates)
+            : null;
+        var callbackAnalyzer = callback is not null
             ? algorithm.Iterations.Observing(observation => callback(observation.State))
             : null;
-        return new MyAnalyzers<TCandidate>(qualities, rankAnalysis, qc, apt, c);
+        return new MyAnalyzers<TCandidate>(qualities, rankAnalysis, qualityCurve, populations, callbackAnalyzer);
     }
-
-    #endregion
 }

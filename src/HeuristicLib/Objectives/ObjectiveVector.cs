@@ -30,22 +30,7 @@ public sealed class ObjectiveVector : IReadOnlyList<double>, IEquatable<Objectiv
 
     public bool Equals(ObjectiveVector? other)
     {
-        if (other is null)
-        {
-            return false;
-        }
-
-        if (ReferenceEquals(this, other))
-        {
-            return true;
-        }
-
-        if (Count != other.Count)
-        {
-            return false;
-        }
-
-        return values.SequenceEqual(other.values);
+        return other is not null && (ReferenceEquals(this, other) || values.AsSpan().SequenceEqual(other.values));
     }
 
     public override bool Equals(object? obj) => Equals(obj as ObjectiveVector);

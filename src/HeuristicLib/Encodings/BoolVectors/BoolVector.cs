@@ -24,6 +24,8 @@ public sealed class BoolVector : Vector<bool>, IEquatable<BoolVector>
     /// </summary>
     public static BoolVector FromOwnedArray(bool[] elements) => new(TakeOwnership(elements));
 
+    private bool BroadcastAt(int dimension) => this[Count == 1 ? 0 : dimension];
+
     public static BoolVector And(BoolVector a, BoolVector b)
     {
         var length = BroadcastLength(a, b);
@@ -31,9 +33,7 @@ public sealed class BoolVector : Vector<bool>, IEquatable<BoolVector>
 
         for (var i = 0; i < length; i++)
         {
-            var aValue = a.Count == 1 ? a[0] : a[i];
-            var bValue = b.Count == 1 ? b[0] : b[i];
-            result[i] = aValue && bValue;
+            result[i] = a.BroadcastAt(i) && b.BroadcastAt(i);
         }
 
         return FromOwnedArray(result);
@@ -46,9 +46,7 @@ public sealed class BoolVector : Vector<bool>, IEquatable<BoolVector>
 
         for (var i = 0; i < length; i++)
         {
-            var aValue = a.Count == 1 ? a[0] : a[i];
-            var bValue = b.Count == 1 ? b[0] : b[i];
-            result[i] = aValue || bValue;
+            result[i] = a.BroadcastAt(i) || b.BroadcastAt(i);
         }
 
         return FromOwnedArray(result);
@@ -61,9 +59,7 @@ public sealed class BoolVector : Vector<bool>, IEquatable<BoolVector>
 
         for (var i = 0; i < length; i++)
         {
-            var aValue = a.Count == 1 ? a[0] : a[i];
-            var bValue = b.Count == 1 ? b[0] : b[i];
-            result[i] = aValue ^ bValue;
+            result[i] = a.BroadcastAt(i) ^ b.BroadcastAt(i);
         }
 
         return FromOwnedArray(result);
@@ -92,28 +88,13 @@ public sealed class BoolVector : Vector<bool>, IEquatable<BoolVector>
 
     public int TrueCount() => Elements.AsSpan().Count(true);
 
-    public bool Equals(BoolVector? other)
-    {
-        if (other is null)
-            return false;
-
-        return ReferenceEquals(this, other) || HasSameElements(other);
-    }
+    public bool Equals(BoolVector? other) =>
+        other is not null && (ReferenceEquals(this, other) || HasSameElements(other));
 
     public override bool Equals(object? obj) => obj is BoolVector other && Equals(other);
 
     public override int GetHashCode() => GetElementsHashCode();
 
-    public static bool operator ==(BoolVector? a, BoolVector? b)
-    {
-        if (ReferenceEquals(a, b))
-            return true;
-
-        if (a is null || b is null)
-            return false;
-
-        return a.Equals(b);
-    }
-
-    public static bool operator !=(BoolVector? a, BoolVector? b) => !(a == b);
+    public static bool operator ==(BoolVector? a, BoolVector? b) => Equals(a, b);
+    public static bool operator !=(BoolVector? a, BoolVector? b) => !Equals(a, b);
 }

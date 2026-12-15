@@ -195,21 +195,11 @@ public static class NSGA2
         mutator = recommendations.GetOrRecommend(nameof(mutator), mutator);
         recommendations.ThrowIfIncomplete(nameof(NSGA2));
 
-        return new()
-        {
-            Creator = creator!,
-            Crossover = crossover!,
-            Mutator = mutator!,
-            Selector = selector ?? NSGA2Defaults.Selector<TCandidate>(),
-            Replacer = replacer ?? NSGA2Defaults.Replacer<TCandidate>(),
-            Evaluator = evaluator ?? NSGA2Defaults.Evaluator<TCandidate>(),
-            Reevaluation = reevaluation,
-            Refiner = refiner,
-            Interceptor = interceptor,
-            PopulationSize = populationSize,
-            MaximumGenerations = maximumGenerations,
-            MutationRate = mutationRate
-        };
+        return Create(creator!, crossover!, mutator!, selector, replacer, evaluator, refiner, interceptor,
+            populationSize: populationSize,
+            maximumGenerations: maximumGenerations,
+            mutationRate: mutationRate,
+            reevaluation: reevaluation);
     }
 
     /// <summary>
@@ -242,21 +232,11 @@ public static class NSGA2
         mutator = recommendations.GetOrRecommend(nameof(mutator), mutator);
         recommendations.ThrowIfIncomplete(nameof(NSGA2));
 
-        return new()
-        {
-            Creator = creator!,
-            Crossover = crossover!,
-            Mutator = mutator!,
-            Selector = selector ?? NSGA2Defaults.Selector<TCandidate>(),
-            Replacer = replacer ?? NSGA2Defaults.Replacer<TCandidate>(),
-            Evaluator = evaluator ?? NSGA2Defaults.Evaluator<TCandidate>(),
-            Reevaluation = reevaluation,
-            Refiner = refiner,
-            Interceptor = interceptor,
-            PopulationSize = populationSize,
-            MaximumGenerations = maximumGenerations,
-            MutationRate = mutationRate
-        };
+        return Create(creator!, crossover!, mutator!, selector, replacer, evaluator, refiner, interceptor,
+            populationSize: populationSize,
+            maximumGenerations: maximumGenerations,
+            mutationRate: mutationRate,
+            reevaluation: reevaluation);
     }
 
     /// <summary>
@@ -275,8 +255,9 @@ public static class NSGA2
         int populationSize = NSGA2Defaults.PopulationSize,
         int? maximumGenerations = NSGA2Defaults.MaximumGenerations,
         double mutationRate = NSGA2Defaults.MutationRate,
-        ITrigger? reevaluation = null) =>
-        new()
+        ITrigger? reevaluation = null)
+    {
+        return new()
         {
             Creator = creator,
             Crossover = crossover,
@@ -291,5 +272,5 @@ public static class NSGA2
             MaximumGenerations = maximumGenerations,
             MutationRate = mutationRate
         };
-
+    }
 }

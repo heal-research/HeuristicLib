@@ -205,22 +205,12 @@ public static class GeneticAlgorithm
         mutator = recommendations.GetOrRecommend(nameof(mutator), mutator);
         recommendations.ThrowIfIncomplete(nameof(GeneticAlgorithm));
 
-        return new()
-        {
-            Creator = creator!,
-            Crossover = crossover!,
-            Mutator = mutator!,
-            Selector = selector ?? GeneticAlgorithmDefaults.Selector<TCandidate>(),
-            Evaluator = evaluator ?? GeneticAlgorithmDefaults.Evaluator<TCandidate>(),
-            Reevaluation = reevaluation,
-            Refiner = refiner,
-            Terminator = terminator,
-            Interceptor = interceptor,
-            PopulationSize = populationSize,
-            MaximumGenerations = maximumGenerations,
-            MutationRate = mutationRate,
-            Elites = elites
-        };
+        return Create(creator!, crossover!, mutator!, selector, evaluator, refiner, terminator, interceptor,
+            populationSize: populationSize,
+            maximumGenerations: maximumGenerations,
+            mutationRate: mutationRate,
+            elites: elites,
+            reevaluation: reevaluation);
     }
 
     /// <summary>
@@ -258,22 +248,12 @@ public static class GeneticAlgorithm
         mutator = recommendations.GetOrRecommend(nameof(mutator), mutator);
         recommendations.ThrowIfIncomplete(nameof(GeneticAlgorithm));
 
-        return new()
-        {
-            Creator = creator!,
-            Crossover = crossover!,
-            Mutator = mutator!,
-            Selector = selector ?? GeneticAlgorithmDefaults.Selector<TCandidate>(),
-            Evaluator = evaluator ?? GeneticAlgorithmDefaults.Evaluator<TCandidate>(),
-            Reevaluation = reevaluation,
-            Refiner = refiner,
-            Terminator = terminator,
-            Interceptor = interceptor,
-            PopulationSize = populationSize,
-            MaximumGenerations = maximumGenerations,
-            MutationRate = mutationRate,
-            Elites = elites
-        };
+        return Create(creator!, crossover!, mutator!, selector, evaluator, refiner, terminator, interceptor,
+            populationSize: populationSize,
+            maximumGenerations: maximumGenerations,
+            mutationRate: mutationRate,
+            elites: elites,
+            reevaluation: reevaluation);
     }
 
     /// <summary>
@@ -297,8 +277,9 @@ public static class GeneticAlgorithm
         int? maximumGenerations = GeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = GeneticAlgorithmDefaults.MutationRate,
         int elites = GeneticAlgorithmDefaults.Elites,
-        ITrigger? reevaluation = null) =>
-        new()
+        ITrigger? reevaluation = null)
+    {
+        return new()
         {
             Creator = creator,
             Crossover = crossover,
@@ -314,4 +295,5 @@ public static class GeneticAlgorithm
             MutationRate = mutationRate,
             Elites = elites
         };
+    }
 }
