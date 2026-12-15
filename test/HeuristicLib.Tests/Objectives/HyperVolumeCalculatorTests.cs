@@ -23,6 +23,22 @@ public class HyperVolumeCalculatorTests
     }
 
     [Fact]
+    public void Calculate_2D_MergedStripsCanSpanMoreThanDoubleMaxValue()
+    {
+        var points = new[] { Vec(-double.MaxValue, 0), Vec(0, -double.Epsilon) };
+        var reference = Vec(double.MaxValue, 0.25);
+        HyperVolumeCalculator.Calculate(points, reference, MultiObjective.Minimize(2)).ShouldBe(double.MaxValue / 2);
+    }
+
+    [Fact]
+    public void Calculate_2D_OverflowingHeightCanHaveFiniteAreaWithMaximization()
+    {
+        var reference = Vec(0.5, -double.MaxValue);
+        HyperVolumeCalculator.Calculate([Vec(0, double.MaxValue)], reference, MultiObjective.Create(false, true))
+            .ShouldBe(double.MaxValue);
+    }
+
+    [Fact]
     public void Calculate_2D_DuplicateWithInfiniteHeightAddsNoArea()
     {
         var point = Vec(0, 0);
@@ -75,6 +91,15 @@ public class HyperVolumeCalculatorTests
         var points = new[] { Vec(-1e200, -1e-200, -1), Vec(-1e-200, -1e200, -1) };
         // Each box has unit volume. Their overlap is smaller than double.Epsilon.
         HyperVolumeCalculator.Calculate(points, Vec(0, 0, 0), MultiObjective.Minimize(3)).ShouldBe(2, 1e-14);
+    }
+
+    [Fact]
+    public void Calculate_ExactProductsOutsideTheDoubleRangeRoundToZeroOrInfinity()
+    {
+        var points = new[] { Vec(0, 0, 0) };
+        var objective = MultiObjective.Minimize(3);
+        HyperVolumeCalculator.Calculate(points, Vec(double.Epsilon, double.Epsilon, 1), objective).ShouldBe(0);
+        HyperVolumeCalculator.Calculate(points, Vec(double.MaxValue, 2, 1), objective).ShouldBe(double.PositiveInfinity);
     }
 
     [Fact]

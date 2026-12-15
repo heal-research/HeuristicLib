@@ -81,7 +81,28 @@ public static class HyperVolumeCalculator
             height = nextHeight;
         }
 
-        return area + Math.Abs(start - reference[0]) * height;
+        area += Math.Abs(start - reference[0]) * height;
+        return double.IsFinite(area) ? area : CalculateExactArea(points, reference);
+    }
+
+    private static double CalculateExactArea(List<ObjectiveVector> points, ObjectiveVector reference)
+    {
+        // A strip can span more than double.MaxValue even when its area is finite.
+        // The sweep already sorted the rectangles from widest to narrowest.
+        var x = EpsilonUnits(reference[0]);
+        var y = EpsilonUnits(reference[1]);
+        var height = BigInteger.Zero;
+        var area = BigInteger.Zero;
+        foreach (var point in points)
+        {
+            var nextHeight = BigInteger.Abs(y - EpsilonUnits(point[1]));
+            if (nextHeight <= height)
+                continue;
+            area += BigInteger.Abs(x - EpsilonUnits(point[0])) * (nextHeight - height);
+            height = nextHeight;
+        }
+
+        return ToDouble(area, -2 * 1074);
     }
 
     private sealed class DimensionComparer(int dimension, ObjectiveDirection direction) : IComparer<ObjectiveVector>
@@ -130,7 +151,7 @@ public static class HyperVolumeCalculator
         for (var i = 0; i < points.Count; i++)
             boxes.Add(new BigInteger[reference.Count]);
 
-        var exponent = 0;
+        long exponent = 0;
         for (var axis = 0; axis < reference.Count; axis++)
         {
             var origin = EpsilonUnits(reference[axis]);
@@ -158,19 +179,25 @@ public static class HyperVolumeCalculator
         return new BigInteger(Math.ScaleB(value, -exponent)) << (exponent + 1074);
     }
 
-    private static double ToDouble(BigInteger volume, int exponent)
+    private static double ToDouble(BigInteger volume, long exponent)
     {
+        var leadingExponent = volume.GetBitLength() - 1 + exponent;
+        if (volume.IsZero || leadingExponent < -1075)
+            return 0;
+        if (leadingExponent > 1023)
+            return double.PositiveInfinity;
+
         // Round once to the nearest representable value, including subnormals.
-        var shift = Math.Max((int)volume.GetBitLength() - 53, -1074 - exponent);
+        var shift = checked((int)Math.Max(volume.GetBitLength() - 53, -1074 - exponent));
         if (shift <= 0)
-            return Math.ScaleB((double)volume, exponent);
+            return Math.ScaleB((double)volume, (int)exponent);
 
         var significand = volume >> shift;
         var remainder = volume - (significand << shift);
         var half = BigInteger.One << (shift - 1);
         if (remainder > half || (remainder == half && !significand.IsEven))
             significand++;
-        return Math.ScaleB((double)significand, exponent + shift);
+        return Math.ScaleB((double)significand, (int)(exponent + shift));
     }
 
     private static T UnionVolume<T>(List<T[]> boxes) where T : INumber<T>
