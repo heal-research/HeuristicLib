@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Numerics;
+
 namespace HEAL.HeuristicLib.Problems.QuadraticAssignment;
 
 public interface IQuadraticAssignmentProblemData
@@ -7,35 +9,31 @@ public interface IQuadraticAssignmentProblemData
     double GetDistance(int locationA, int locationB);
 }
 
-public sealed class QuadraticAssignmentProblemData : IQuadraticAssignmentProblemData
+public sealed record QuadraticAssignmentProblemData : IQuadraticAssignmentProblemData
 {
-    private readonly double[,] distances;
-    private readonly double[,] flows;
-
-    public QuadraticAssignmentProblemData(double[,] flows, double[,] distances)
+    public QuadraticAssignmentProblemData(RealMatrix flows, RealMatrix distances)
     {
         var flowSize = ValidateSquare(flows, nameof(flows));
         var distanceSize = ValidateSquare(distances, nameof(distances));
         if (flowSize != distanceSize)
             throw new ArgumentException("Flows and distances must have the same size.", nameof(distances));
 
-        this.flows = (double[,])flows.Clone();
-        this.distances = (double[,])distances.Clone();
-        Size = flowSize;
+        Flows = flows;
+        Distances = distances;
     }
 
-    public int Size { get; }
+    public RealMatrix Flows { get; }
+    public RealMatrix Distances { get; }
+    public int Size => Flows.Rows;
 
-    public double GetFlow(int facilityA, int facilityB) => flows[facilityA, facilityB];
-    public double GetDistance(int locationA, int locationB) => distances[locationA, locationB];
+    public double GetFlow(int facilityA, int facilityB) => Flows[facilityA, facilityB];
+    public double GetDistance(int locationA, int locationB) => Distances[locationA, locationB];
 
-    private static int ValidateSquare(double[,] matrix, string parameterName)
+    private static int ValidateSquare(RealMatrix matrix, string parameterName)
     {
-        var rowCount = matrix.GetLength(0);
-        var columnCount = matrix.GetLength(1);
-        if (rowCount != columnCount)
+        if (matrix.Rows != matrix.Columns)
             throw new ArgumentException("The matrix must be square.", parameterName);
 
-        return rowCount;
+        return matrix.Rows;
     }
 }

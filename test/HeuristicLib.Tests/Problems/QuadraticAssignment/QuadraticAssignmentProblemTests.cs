@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Problems.QuadraticAssignment;
 
 namespace HEAL.HeuristicLib.Tests.Problems.QuadraticAssignment;
@@ -9,14 +10,16 @@ public class QuadraticAssignmentProblemTests
     public void Constructor_ShouldExposeProblemData()
     {
         var data = new QuadraticAssignmentProblemData(
-          new double[,] {
-        { 0, 1 },
-        { 2, 0 }
-          },
-          new double[,] {
-        { 0, 3 },
-        { 4, 0 }
-          });
+            new RealMatrix(new double[,]
+            {
+                { 0, 1 },
+                { 2, 0 }
+            }),
+            new RealMatrix(new double[,]
+            {
+                { 0, 3 },
+                { 4, 0 }
+            }));
 
         var problem = new QuadraticAssignmentProblem(data);
 
@@ -27,14 +30,16 @@ public class QuadraticAssignmentProblemTests
     public void Evaluate_ShouldReturnExpectedCost_ForIdentityPermutation()
     {
         var data = new QuadraticAssignmentProblemData(
-          new double[,] {
-        { 0, 1 },
-        { 2, 0 }
-          },
-          new double[,] {
-        { 0, 10 },
-        { 20, 0 }
-          });
+            new RealMatrix(new double[,]
+            {
+                { 0, 1 },
+                { 2, 0 }
+            }),
+            new RealMatrix(new double[,]
+            {
+                { 0, 10 },
+                { 20, 0 }
+            }));
 
         var problem = new QuadraticAssignmentProblem(data);
         Permutation solution = [0, 1];
@@ -53,14 +58,16 @@ public class QuadraticAssignmentProblemTests
     public void Evaluate_ShouldReturnExpectedCost_ForSwappedPermutation()
     {
         var data = new QuadraticAssignmentProblemData(
-          new double[,] {
-        { 0, 1 },
-        { 2, 0 }
-          },
-          new double[,] {
-        { 0, 10 },
-        { 20, 0 }
-          });
+            new RealMatrix(new double[,]
+            {
+                { 0, 1 },
+                { 2, 0 }
+            }),
+            new RealMatrix(new double[,]
+            {
+                { 0, 10 },
+                { 20, 0 }
+            }));
 
         var problem = new QuadraticAssignmentProblem(data);
         Permutation solution = [1, 0];

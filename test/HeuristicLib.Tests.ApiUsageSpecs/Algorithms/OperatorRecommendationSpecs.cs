@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Analysis;
 using HEAL.HeuristicLib.Encodings.Permutations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Inspection;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
@@ -237,14 +238,14 @@ public class OperatorRecommendationSpecs
         hillClimber.Mutator.ShouldBeOfType<InversionMutator>();
     }
 
-    private static double[,] SymmetricMatrix() => new double[,]
+    private static RealMatrix SymmetricMatrix() => new(new double[,]
     {
         { 0, 1, 2, 3, 4 },
         { 1, 0, 1, 2, 3 },
         { 2, 1, 0, 1, 2 },
         { 3, 2, 1, 0, 1 },
         { 4, 3, 2, 1, 0 }
-    };
+    });
 
     private interface IConsumerOperator : IOperator;
 

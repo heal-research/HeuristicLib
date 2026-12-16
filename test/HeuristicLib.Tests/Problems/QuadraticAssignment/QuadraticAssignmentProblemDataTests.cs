@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Problems.QuadraticAssignment;
 
 namespace HEAL.HeuristicLib.Tests.Problems.QuadraticAssignment;
@@ -7,14 +8,16 @@ public class QuadraticAssignmentProblemDataTests
     [Fact]
     public void Constructor_ShouldSetSize_FromFlowsMatrix()
     {
-        var flows = new double[,] {
-      { 0, 1 },
-      { 2, 0 }
-    };
-        var distances = new double[,] {
-      { 0, 3 },
-      { 4, 0 }
-    };
+        var flows = new RealMatrix(new double[,]
+        {
+            { 0, 1 },
+            { 2, 0 }
+        });
+        var distances = new RealMatrix(new double[,]
+        {
+            { 0, 3 },
+            { 4, 0 }
+        });
 
         var data = new QuadraticAssignmentProblemData(flows, distances);
 
@@ -24,14 +27,16 @@ public class QuadraticAssignmentProblemDataTests
     [Fact]
     public void GetFlow_ShouldReturnMatrixEntry()
     {
-        var flows = new double[,] {
-      { 0, 1 },
-      { 2, 3 }
-    };
-        var distances = new double[,] {
-      { 0, 4 },
-      { 5, 6 }
-    };
+        var flows = new RealMatrix(new double[,]
+        {
+            { 0, 1 },
+            { 2, 3 }
+        });
+        var distances = new RealMatrix(new double[,]
+        {
+            { 0, 4 },
+            { 5, 6 }
+        });
 
         var data = new QuadraticAssignmentProblemData(flows, distances);
 
@@ -42,14 +47,16 @@ public class QuadraticAssignmentProblemDataTests
     [Fact]
     public void GetDistance_ShouldReturnMatrixEntry()
     {
-        var flows = new double[,] {
-      { 0, 1 },
-      { 2, 3 }
-    };
-        var distances = new double[,] {
-      { 0, 4 },
-      { 5, 6 }
-    };
+        var flows = new RealMatrix(new double[,]
+        {
+            { 0, 1 },
+            { 2, 3 }
+        });
+        var distances = new RealMatrix(new double[,]
+        {
+            { 0, 4 },
+            { 5, 6 }
+        });
 
         var data = new QuadraticAssignmentProblemData(flows, distances);
 
@@ -58,36 +65,36 @@ public class QuadraticAssignmentProblemDataTests
     }
 
     [Fact]
-    public void Constructor_ShouldSnapshotMatrices()
+    public void Equality_ComparesFlowsAndDistances()
     {
-        var flows = new double[,] {
-      { 0, 1 },
-      { 2, 3 }
-    };
-        var distances = new double[,] {
-      { 0, 4 },
-      { 5, 6 }
-    };
-        var data = new QuadraticAssignmentProblemData(flows, distances);
+        var a = new QuadraticAssignmentProblemData(
+            new RealMatrix(new double[,] { { 0, 1 }, { 2, 3 } }),
+            new RealMatrix(new double[,] { { 0, 4 }, { 5, 6 } }));
+        var same = new QuadraticAssignmentProblemData(
+            new RealMatrix(new double[,] { { 0, 1 }, { 2, 3 } }),
+            new RealMatrix(new double[,] { { 0, 4 }, { 5, 6 } }));
+        var different = new QuadraticAssignmentProblemData(
+            new RealMatrix(new double[,] { { 0, 1 }, { 2, 3 } }),
+            new RealMatrix(new double[,] { { 0, 4 }, { 5, 7 } }));
 
-        flows[1, 0] = 20;
-        distances[0, 1] = 40;
-
-        data.GetFlow(1, 0).ShouldBe(2);
-        data.GetDistance(0, 1).ShouldBe(4);
+        a.ShouldBe(same);
+        a.GetHashCode().ShouldBe(same.GetHashCode());
+        a.ShouldNotBe(different);
     }
 
     [Fact]
     public void Constructor_ShouldThrow_WhenFlowsIsNotSquare()
     {
-        var flows = new double[,] {
-      { 1, 2, 3 },
-      { 4, 5, 6 }
-    };
-        var distances = new double[,] {
-      { 0, 1 },
-      { 2, 3 }
-    };
+        var flows = new RealMatrix(new double[,]
+        {
+            { 1, 2, 3 },
+            { 4, 5, 6 }
+        });
+        var distances = new RealMatrix(new double[,]
+        {
+            { 0, 1 },
+            { 2, 3 }
+        });
 
         var ex = Should.Throw<ArgumentException>(() => new QuadraticAssignmentProblemData(flows, distances));
 
@@ -98,14 +105,16 @@ public class QuadraticAssignmentProblemDataTests
     [Fact]
     public void Constructor_ShouldThrow_WhenDistancesIsNotSquare()
     {
-        var flows = new double[,] {
-      { 0, 1 },
-      { 2, 3 }
-    };
-        var distances = new double[,] {
-      { 1, 2, 3 },
-      { 4, 5, 6 }
-    };
+        var flows = new RealMatrix(new double[,]
+        {
+            { 0, 1 },
+            { 2, 3 }
+        });
+        var distances = new RealMatrix(new double[,]
+        {
+            { 1, 2, 3 },
+            { 4, 5, 6 }
+        });
 
         var ex = Should.Throw<ArgumentException>(() => new QuadraticAssignmentProblemData(flows, distances));
 
@@ -116,15 +125,17 @@ public class QuadraticAssignmentProblemDataTests
     [Fact]
     public void Constructor_ShouldThrow_WhenFlowsAndDistancesHaveDifferentSizes()
     {
-        var flows = new double[,] {
-      { 0, 1 },
-      { 2, 3 }
-    };
-        var distances = new double[,] {
-      { 0, 1, 2 },
-      { 3, 4, 5 },
-      { 6, 7, 8 }
-    };
+        var flows = new RealMatrix(new double[,]
+        {
+            { 0, 1 },
+            { 2, 3 }
+        });
+        var distances = new RealMatrix(new double[,]
+        {
+            { 0, 1, 2 },
+            { 3, 4, 5 },
+            { 6, 7, 8 }
+        });
 
         var ex = Should.Throw<ArgumentException>(() => new QuadraticAssignmentProblemData(flows, distances));
 

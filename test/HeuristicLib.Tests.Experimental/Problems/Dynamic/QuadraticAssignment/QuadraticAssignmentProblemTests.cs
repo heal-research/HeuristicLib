@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using HEAL.HeuristicLib.Problems.QuadraticAssignment;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
@@ -10,8 +11,8 @@ public static class QuadraticAssignmentProblemHelper
     public static QuadraticAssignmentProblemData CreateDefaultA()
     {
         // Example flow and distance matrices for a small QAP instance
-        var flowMatrix = new double[,] { { 0, 2, 0, 1 }, { 2, 0, 3, 0 }, { 0, 3, 0, 4 }, { 1, 0, 4, 0 } };
-        var distanceMatrix = new double[,] { { 0, 1, 2, 3 }, { 1, 0, 1, 2 }, { 2, 1, 0, 1 }, { 3, 2, 1, 0 } };
+        var flowMatrix = new RealMatrix(new double[,] { { 0, 2, 0, 1 }, { 2, 0, 3, 0 }, { 0, 3, 0, 4 }, { 1, 0, 4, 0 } });
+        var distanceMatrix = new RealMatrix(new double[,] { { 0, 1, 2, 3 }, { 1, 0, 1, 2 }, { 2, 1, 0, 1 }, { 3, 2, 1, 0 } });
 
         return new QuadraticAssignmentProblemData(flowMatrix, distanceMatrix);
     }
@@ -19,8 +20,8 @@ public static class QuadraticAssignmentProblemHelper
     public static QuadraticAssignmentProblemData CreateDefaultB()
     {
         // Example flow and distance matrices for a small QAP instance
-        var flowMatrix = new double[,] { { 0, 0, 0, 0 }, { 1, 0, 0, 0 }, { 1, 1, 0, 0 }, { 1, 1, 1, 0 } };
-        var distanceMatrix = new double[,] { { 0, 1, 2, 3 }, { 1, 0, 1, 2 }, { 2, 1, 0, 1 }, { 3, 2, 1, 0 } };
+        var flowMatrix = new RealMatrix(new double[,] { { 0, 0, 0, 0 }, { 1, 0, 0, 0 }, { 1, 1, 0, 0 }, { 1, 1, 1, 0 } });
+        var distanceMatrix = new RealMatrix(new double[,] { { 0, 1, 2, 3 }, { 1, 0, 1, 2 }, { 2, 1, 0, 1 }, { 3, 2, 1, 0 } });
 
         return new QuadraticAssignmentProblemData(flowMatrix, distanceMatrix);
     }
@@ -30,8 +31,8 @@ public class QuadraticAssignmentProblemTests
 {
     public static QuadraticAssignmentProblem CreateDefault()
     {
-        var flows = new double[,] { { 0, 2, 0, 1 }, { 2, 0, 3, 0 }, { 0, 3, 0, 4 }, { 1, 0, 4, 0 } };
-        var distances = new double[,] { { 0, 1, 2, 3 }, { 1, 0, 1, 2 }, { 2, 1, 0, 1 }, { 3, 2, 1, 0 } };
+        var flows = new RealMatrix(new double[,] { { 0, 2, 0, 1 }, { 2, 0, 3, 0 }, { 0, 3, 0, 4 }, { 1, 0, 4, 0 } });
+        var distances = new RealMatrix(new double[,] { { 0, 1, 2, 3 }, { 1, 0, 1, 2 }, { 2, 1, 0, 1 }, { 3, 2, 1, 0 } });
 
         return new QuadraticAssignmentProblem(new QuadraticAssignmentProblemData(flows, distances));
     }

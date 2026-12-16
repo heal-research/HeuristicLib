@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.Problems.TestFunctions.MetaFunctions;
@@ -8,10 +9,11 @@ public class RotatedGradientTestFunctionTests
     [Fact]
     public void EvaluateGradient_ShouldReturnExpectedGradient_ForOrthogonalRotationAndSphere()
     {
-        var rotation = new double[,] {
-      { 0, -1 },
-      { 1, 0 }
-    };
+        var rotation = new RealMatrix(new double[,]
+        {
+            { 0, -1 },
+            { 1, 0 }
+        });
         var inner = new SphereFunction(2);
         var function = new RotatedGradientTestFunction(rotation, inner);
         RealVector x = [3.0, 4.0];

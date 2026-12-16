@@ -360,14 +360,14 @@ public class CMAEvolutionStrategyTests
     }
 
     // I - 2vvᵀ / vᵀv for v = (1, 2, ..., n) is orthogonal, and none of its elements is zero.
-    private static double[,] Reflection()
+    private static RealMatrix Reflection()
     {
         var squaredLength = Enumerable.Range(1, Dimension).Sum(i => i * i);
         var matrix = new double[Dimension, Dimension];
         for (var i = 0; i < Dimension; i++)
             for (var j = 0; j < Dimension; j++)
                 matrix[i, j] = (i == j ? 1 : 0) - (2.0 * (i + 1) * (j + 1) / squaredLength);
-        return matrix;
+        return new(matrix);
     }
 
     private static FuncProblem<RealVector, BoundedRealVectorSearchSpace> Problem(Func<RealVector, double> function, BoundedRealVectorSearchSpace searchSpace)

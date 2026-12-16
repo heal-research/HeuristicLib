@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 
 namespace HEAL.HeuristicLib.Problems.TestFunctions;
@@ -27,7 +28,7 @@ public static class TestFunctionExtensions
     {
         public ITestFunction Shifted(RealVector shiftVector) => new ShiftedTestFunction(shiftVector, inner);
 
-        public ITestFunction Rotated(double[,] rotationMatrix) => new RotatedTestFunction(rotationMatrix, inner);
+        public ITestFunction Rotated(RealMatrix rotationMatrix) => new RotatedTestFunction(rotationMatrix, inner);
 
         public ITestFunction Scaled(double[] inputScaling, double outputScaling) => new ScaledTestFunction(inputScaling, outputScaling, inner);
     }

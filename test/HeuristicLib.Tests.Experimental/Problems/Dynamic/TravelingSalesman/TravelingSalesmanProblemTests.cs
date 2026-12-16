@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using HEAL.HeuristicLib.Problems.TravelingSalesman;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
@@ -7,7 +8,7 @@ namespace HEAL.HeuristicLib.Tests.Problems.Dynamic.TravelingSalesman;
 
 public class TravelingSalesmanProblemTests
 {
-    private static readonly double[,] D = { { 0, 1, 2, 3 }, { 1, 0, 4, 5 }, { 2, 4, 0, 6 }, { 3, 5, 6, 0 } };
+    private static readonly RealMatrix D = new(new double[,] { { 0, 1, 2, 3 }, { 1, 0, 4, 5 }, { 2, 4, 0, 6 }, { 3, 5, 6, 0 } });
 
     [Fact]
     public void ActiveCitySnapshots_CannotChangeOutsideAnEpochUpdate()
@@ -105,13 +106,13 @@ public class TravelingSalesmanProblemTests
     [Fact]
     public void HeldKarpExactSolver_FindsBestTourForSmallInstance()
     {
-        double[,] distances =
+        var distances = new RealMatrix(new double[,]
         {
             { 0, 1, 5, 1 },
             { 1, 0, 1, 5 },
             { 5, 1, 0, 1 },
             { 1, 5, 1, 0 }
-        };
+        });
         var data = new TravelingSalesmanDistanceMatrixProblemData(distances);
         var solver = new HeldKarpTravelingSalesmanExactSolver();
 
@@ -125,13 +126,13 @@ public class TravelingSalesmanProblemTests
     [Fact]
     public void ExactSolverExtension_SolvesActiveSubproblemInOriginalCityIds()
     {
-        double[,] distances =
+        var distances = new RealMatrix(new double[,]
         {
             { 0, 1, 9, 5 },
             { 1, 0, 9, 2 },
             { 9, 9, 0, 9 },
             { 5, 2, 9, 0 }
-        };
+        });
         var data = new TravelingSalesmanDistanceMatrixProblemData(distances);
         var env = RandomNumberGenerator.Create(0);
         var problem = new ActivatedTravelingSalesmanProblem(data, env, [true, true, false, true], 0.0);
@@ -146,13 +147,13 @@ public class TravelingSalesmanProblemTests
     [Fact]
     public void DynamicRelativeQualityEvaluator_RefreshesBestKnownAfterEpochAdvance()
     {
-        double[,] distances =
+        var distances = new RealMatrix(new double[,]
         {
             { 0, 1, 9, 1 },
             { 1, 0, 9, 1 },
             { 9, 9, 0, 9 },
             { 1, 1, 9, 0 }
-        };
+        });
         var data = new TravelingSalesmanDistanceMatrixProblemData(distances);
         var env = RandomNumberGenerator.Create(0);
         var problem = new ActivatedTravelingSalesmanProblem(data, env, [true, true, true, false], 1.0);

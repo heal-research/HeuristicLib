@@ -1,59 +1,38 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.Problems.TestFunctions;
 
-public class RotatedTestFunction(double[,] rotation, ITestFunction inner) : MetaTestFunction(inner)
+/// <summary>Evaluates the inner function at the rotated point <c>R · x</c>.</summary>
+public class RotatedTestFunction : MetaTestFunction
 {
-    protected double[,] Rotation { get; } = rotation;
-    public override int Dimension => Rotation.GetLength(0);
-
-    public override double Evaluate(RealVector solution) => Inner.Evaluate(RealVector.FromOwnedArray(Rotate(Rotation, solution)));
-
-    public static double[] Rotate(double[,] r, IReadOnlyList<double> v)
+    public RotatedTestFunction(RealMatrix rotation, ITestFunction inner) : base(inner)
     {
-        var result = new double[r.GetLength(0)];
-        var nRows = r.GetLength(0);
-        var nCols = r.GetLength(1);
+        if (rotation.Rows != rotation.Columns)
+            throw new ArgumentException("The rotation matrix must be square.", nameof(rotation));
+        if (rotation.Rows != inner.Dimension)
+            throw new ArgumentException($"The rotation matrix size ({rotation.Rows}) must match the inner function dimension ({inner.Dimension}).", nameof(rotation));
 
-        ArgumentOutOfRangeException.ThrowIfNotEqual(v.Count, nCols);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(result.Length, nRows);
-
-        for (var i = 0; i < nRows; i++)
-        {
-            var sum = 0.0;
-            for (var j = 0; j < nCols; j++)
-            {
-                sum += r[i, j] * v[j];
-            }
-
-            result[i] = sum;
-        }
-
-        return result;
+        Rotation = rotation;
     }
+
+    protected RealMatrix Rotation { get; }
+    public override int Dimension => Rotation.Rows;
+
+    public override double Evaluate(RealVector solution) => Inner.Evaluate(Rotation * solution);
 }
 
-public class RotatedGradientTestFunction(double[,] rotation, IGradientTestFunction inner) : RotatedTestFunction(rotation, inner), IGradientTestFunction
+/// <summary>
+/// Evaluates the inner function at the rotated point <c>R · x</c> and transforms its gradient as <c>Rᵀ · ∇f(R · x)</c>.
+/// </summary>
+public class RotatedGradientTestFunction(RealMatrix rotation, IGradientTestFunction inner) : RotatedTestFunction(rotation, inner), IGradientTestFunction
 {
+    private readonly RealMatrix transposedRotation = rotation.Transpose();
+
     protected IGradientTestFunction GradientInner { get; } = inner;
 
     public RealVector EvaluateGradient(RealVector solution)
     {
-        var rotatedSolution = RealVector.FromOwnedArray(Rotate(Rotation, solution));
-        var gradInner = GradientInner.EvaluateGradient(rotatedSolution);
-        var nCols = Rotation.GetLength(1);
-        var rotatedGrad = new double[nCols];
-        var nRows = Rotation.GetLength(0);
-        for (var j = 0; j < nCols; j++)
-        {
-            var sum = 0.0;
-            for (var i = 0; i < nRows; i++)
-            {
-                sum += Rotation[i, j] * gradInner[i];
-            }
-            rotatedGrad[j] = sum;
-        }
-
-        return RealVector.FromOwnedArray(rotatedGrad);
+        return transposedRotation * GradientInner.EvaluateGradient(Rotation * solution);
     }
 }

@@ -1,6 +1,7 @@
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Inspection;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 
 namespace HEAL.HeuristicLib.Analysis;
@@ -10,13 +11,17 @@ namespace HEAL.HeuristicLib.Analysis;
 /// </summary>
 /// <remarks>
 /// <see cref="Matrix"/> is the raw similarity of every candidate pair, indexed in the order the candidates were ranked
-/// by the run's objective. Rows are immutable snapshots of the calculator output.
+/// by the run's objective.
 /// </remarks>
-public sealed record PopulationSimilarity(ValueArray<ValueArray<double>> Matrix, MinMeanMax Average);
+public sealed record PopulationSimilarity(RealMatrix Matrix, MinMeanMax Average);
 
 public interface ICandidateSimilarityCalculator<TCandidate>
 {
-    double[,] CalculateSimilarity(IReadOnlyList<EvaluatedCandidate<TCandidate>> candidate);
+    /// <summary>
+    /// Calculates the pairwise similarities of <paramref name="candidate"/>, returning a square matrix whose rows and
+    /// columns match the count and order of <paramref name="candidate"/>, with entries in <c>[0, 1]</c>.
+    /// </summary>
+    RealMatrix CalculateSimilarity(IReadOnlyList<EvaluatedCandidate<TCandidate>> candidate);
 }
 
 public static class PopulationSimilarityExtensions
@@ -34,6 +39,8 @@ public static class PopulationSimilarityExtensions
             var candidates = population.OrderBy(candidate => candidate.ObjectiveVector, objectiveComparer ?? objective.GetRequiredTotalOrder()).ToArray();
             var similarities = candidateSimilarity.CalculateSimilarity(candidates);
             var count = candidates.Length;
+            if (similarities.Rows != count || similarities.Columns != count)
+                throw new InvalidOperationException($"The similarity matrix must be {count} by {count}, but was {similarities.Rows} by {similarities.Columns}.");
             var minSimilarities = new double[count];
             var meanSimilarities = new double[count];
             var maxSimilarities = new double[count];
@@ -61,8 +68,7 @@ public static class PopulationSimilarityExtensions
             }
 
             return new PopulationSimilarity(
-                Enumerable.Range(0, count).Select(row =>
-                    Enumerable.Range(0, count).Select(column => similarities[row, column]).ToValueArray()).ToValueArray(),
+                similarities,
                 new MinMeanMax(minSimilarities.Average(), meanSimilarities.Average(), maxSimilarities.Average()));
         }
     }
