@@ -63,7 +63,7 @@ public class TsplibParserTests
             4 0 1
             EOF
             """;
-        var parser = new TsplibParser(new MemoryStream(Encoding.ASCII.GetBytes(instance)));
+        var parser = ParserFor(instance);
 
         parser.Parse();
 
@@ -98,7 +98,7 @@ public class TsplibParserTests
             EDGE_WEIGHT_SECTION
             0 1 2 3 0
             """;
-        var parser = new TsplibParser(new MemoryStream(Encoding.ASCII.GetBytes(instance)));
+        var parser = ParserFor(instance);
 
         Should.Throw<InvalidDataException>(parser.Parse);
     }
@@ -111,6 +111,199 @@ public class TsplibParserTests
         Should.Throw<InvalidDataException>(parser.Parse);
     }
 
+    // Header values: a TSPLIB keyword in any case; rejected otherwise, including a number, a comma-separated list of
+    // keywords and the name of the missing value. The one-city instance would read with any diagonal format.
+    [Theory]
+    [InlineData("EDGE_WEIGHT_FORMAT", "99")]
+    [InlineData("EDGE_WEIGHT_FORMAT", "6")]
+    [InlineData("EDGE_WEIGHT_FORMAT", "FULL_MATRIX, LOWER_ROW")]
+    [InlineData("EDGE_WEIGHT_TYPE", "99")]
+    [InlineData("NODE_COORD_TYPE", "99")]
+    [InlineData("NODE_COORD_TYPE", "UNKNOWN")]
+    [InlineData("DISPLAY_DATA_TYPE", "99")]
+    [InlineData("EDGE_DATA_FORMAT", "0")]
+    public void Parse_ShouldRejectAHeaderValue_ThatIsNoTsplibKeyword(string header, string value)
+    {
+        var parser = ParserFor("NAME : keywords\nTYPE : TSP\nDIMENSION : 1\nEDGE_WEIGHT_TYPE : EXPLICIT\n" +
+                               $"EDGE_WEIGHT_FORMAT : LOWER_DIAG_ROW\n{header} : {value}\nEDGE_WEIGHT_SECTION\n0\nEOF\n");
+
+        Should.Throw<InvalidDataException>(parser.Parse);
+    }
+
+    // TYPE: the keyword in any case, and Unknown for any other value.
+    [Theory]
+    [InlineData("atsp", TSPLIBTypes.Atsp)]
+    [InlineData("99", TSPLIBTypes.Unknown)]
+    [InlineData("TSP, ATSP", TSPLIBTypes.Unknown)]
+    public void Parse_ShouldReadTheType_OnlyFromATsplibKeyword(string type, TSPLIBTypes expected)
+    {
+        var parser = ParserFor($"NAME : types\nTYPE : {type}\nDIMENSION : 1\nEOF\n");
+
+        parser.Parse();
+
+        parser.Type.ShouldBe(expected);
+    }
+
+    // DIMENSION: rejected below 1.
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    public void Parse_ShouldRejectADimension_BelowOne(string dimension)
+    {
+        var parser = ParserFor($"NAME : empty\nTYPE : TSP\nDIMENSION : {dimension}\nEOF\n");
+
+        Should.Throw<InvalidDataException>(parser.Parse);
+    }
+
+    // A line that is only a number names no section, so the parser skips it like any other unknown line.
+    [Theory]
+    [InlineData("1")]
+    [InlineData("18")]
+    public void Parse_ShouldReadNoSection_FromANumericLine(string line)
+    {
+        var parser = ParserFor($"NAME : numbers\nTYPE : TSP\nDIMENSION : 1\n{line}\nNODE_COORD_SECTION\n1 2 3\nEOF\n");
+
+        parser.Parse();
+
+        parser.Vertices.ShouldBe(new double[,] { { 2, 3 } });
+    }
+
+    [Theory]
+    [InlineData("NODE_COORD_SECTION")]
+    [InlineData("DISPLAY_DATA_SECTION")]
+    [InlineData("DEMAND_SECTION")]
+    [InlineData("FIXED_EDGES_SECTION")]
+    public void Parse_ShouldRejectASection_ThatEndsWithTheInput(string section)
+    {
+        var parser = ParserFor($"NAME : truncated\nTYPE : TSP\nDIMENSION : 1\nDISPLAY_DATA_TYPE : TWOD_DISPLAY\n{section}\n");
+
+        Should.Throw<InvalidDataException>(parser.Parse);
+    }
+
+    // A data line names a node from 1 to DIMENSION and gives readable numbers.
+    [Theory]
+    [InlineData("NODE_COORD_SECTION", "0 0 0")]
+    [InlineData("NODE_COORD_SECTION", "2 0 0")]
+    [InlineData("NODE_COORD_SECTION", "1 0 x")]
+    [InlineData("DEMAND_SECTION", "")]
+    [InlineData("DEMAND_SECTION", "1")]
+    [InlineData("DEMAND_SECTION", "1 0 0")]
+    [InlineData("DEMAND_SECTION", "2 0")]
+    [InlineData("FIXED_EDGES_SECTION", "1 x")]
+    [InlineData("FIXED_EDGES_SECTION", "0 1\n-1")]
+    [InlineData("FIXED_EDGES_SECTION", "1 2\n-1")]
+    [InlineData("TOUR_SECTION", "1 x -1")]
+    [InlineData("TOUR_SECTION", "0 -1")]
+    [InlineData("TOUR_SECTION", "2 -1")]
+    public void Parse_ShouldRejectAMalformedDataLine(string section, string line)
+    {
+        var parser = ParserFor($"NAME : lines\nTYPE : TSP\nDIMENSION : 1\n{section}\n{line}\nEOF\n");
+
+        Should.Throw<InvalidDataException>(parser.Parse);
+    }
+
+    [Fact]
+    public void Parse_ShouldReadDemands_ByTheirNode()
+    {
+        var parser = ParserFor("NAME : demands\nTYPE : CVRP\nDIMENSION : 2\nDEMAND_SECTION\n2 7\n1 0\nEOF\n");
+
+        parser.Parse();
+
+        parser.Demands.ShouldBe([0, 7]);
+    }
+
+    [Fact]
+    public void Parse_ShouldReadFixedEdges_ByTheirNodes()
+    {
+        var parser = ParserFor("NAME : edges\nTYPE : TSP\nDIMENSION : 3\nFIXED_EDGES_SECTION\n1 3\n3 2\n-1\nEOF\n");
+
+        parser.Parse();
+
+        parser.FixedEdges.ShouldBe(new[,] { { 0, 2 }, { 2, 1 } });
+    }
+
+    // TSPLIB 95 ends each tour and then the section with -1. TSPLIB's own tour files use a single -1 before EOF.
+    [Theory]
+    [InlineData("1\n2\n3\n-1\n-1\nEOF\n")]
+    [InlineData("1\n2\n3\n-1\nEOF\n")]
+    [InlineData("1 2 3 -1 -1\n")]
+    [InlineData("1 2 3 -1\n")]
+    [InlineData("1 2 3 -1\n  eof\nDIMENSION : 0\n")]
+    public void Parse_ShouldReadATour_EndedBySingleOrDoubleTerminators(string section)
+    {
+        var parser = ParserFor($"NAME : tour\nTYPE : TOUR\nDIMENSION : 3\nTOUR_SECTION\n{section}");
+
+        parser.Parse();
+
+        parser.Tour.ShouldBe([[0, 1, 2]]);
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("-1 -1")]
+    public void Parse_ProcessesTheHeaderAfterATourSection(string ending)
+    {
+        var parser = ParserFor($"DIMENSION : 2\nTOUR_SECTION\n1 2 {ending}\nCOMMENT : next\nEOF\n");
+
+        parser.Parse();
+
+        parser.Tour.ShouldBe([[0, 1]]);
+        parser.Comment.Trim().ShouldBe("next");
+    }
+
+    [Theory]
+    [InlineData("1 2 -1 3 4 -1 -1\nEOF\n")]
+    [InlineData("1 2 -1 3 4 -1\nEOF\n")]
+    [InlineData("1 2 -1\n3 4 -1\n-1\nEOF\n")]
+    public void Parse_ShouldReadEveryTour_OnOneLineOrSeveral(string section)
+    {
+        var parser = ParserFor($"NAME : tours\nTYPE : TOUR\nDIMENSION : 4\nTOUR_SECTION\n{section}");
+
+        parser.Parse();
+
+        parser.Tour.ShouldBe([[0, 1], [2, 3]]);
+    }
+
+    [Theory]
+    [InlineData("-1\n-1\nEOF\n")]
+    [InlineData("-1\nEOF\n")]
+    [InlineData("-1 -1\n")]
+    [InlineData("-1\n")]
+    public void Parse_ShouldReadNoTour_FromAnEmptyTourSection(string section)
+    {
+        var parser = ParserFor($"NAME : tour\nTYPE : TOUR\nDIMENSION : 3\nTOUR_SECTION\n{section}");
+
+        parser.Parse();
+
+        parser.Tour.ShouldBeEmpty();
+    }
+
+    // Every tour, and an empty section, needs its -1 before the section ends with the input, at EOF or at a blank line.
+    [Theory]
+    [InlineData("")]
+    [InlineData("EOF\n")]
+    [InlineData("\nEOF\n")]
+    [InlineData("1 2 3 4\n")]
+    [InlineData("1 2 3 4\nEOF\n")]
+    [InlineData("1 2 3 4\n\nEOF\n")]
+    [InlineData("1 2 -1\n3 4\n")]
+    [InlineData("1 2 -1 3 4\nEOF\n")]
+    [InlineData("1 2 -1\n3 4\n\nEOF\n")]
+    public void Parse_ShouldRejectATourSection_ThatEndsBeforeATerminator(string section)
+    {
+        var parser = ParserFor($"NAME : tours\nTYPE : TOUR\nDIMENSION : 4\nTOUR_SECTION\n{section}");
+
+        Should.Throw<InvalidDataException>(parser.Parse);
+    }
+
+    [Fact]
+    public void Parse_ShouldRejectATourSection_WithNodesAfterItsEnd()
+    {
+        var parser = ParserFor("NAME : tours\nTYPE : TOUR\nDIMENSION : 4\nTOUR_SECTION\n1 2 -1 -1 3 4 -1 -1\nEOF\n");
+
+        Should.Throw<InvalidDataException>(parser.Parse);
+    }
+
     private static TsplibParser CreateParser(string format, int dimension, string weights)
     {
         var weightLines = weights.Length == 0 ? "" : weights + "\n";
@@ -118,6 +311,11 @@ public class TsplibParserTests
                        $"DIMENSION : {dimension}\nEDGE_WEIGHT_TYPE : EXPLICIT\nEDGE_WEIGHT_FORMAT : {format}\n" +
                        $"EDGE_WEIGHT_SECTION\n{weightLines}EOF\n";
 
+        return ParserFor(instance);
+    }
+
+    private static TsplibParser ParserFor(string instance)
+    {
         return new TsplibParser(new MemoryStream(Encoding.ASCII.GetBytes(instance)));
     }
 }
