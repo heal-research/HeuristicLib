@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Encodings.Permutations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Problems.QuadraticAssignment;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 
@@ -11,8 +12,8 @@ public sealed class ExperimentalUsageSpecs
     public void QuadraticAssignment_IsAvailableFromExperimental()
     {
         var data = new QuadraticAssignmentProblemData(
-            new double[,] { { 0, 1 }, { 2, 0 } },
-            new double[,] { { 0, 10 }, { 20, 0 } });
+            new RealMatrix(new double[,] { { 0, 1 }, { 2, 0 } }),
+            new RealMatrix(new double[,] { { 0, 10 }, { 20, 0 } }));
         var problem = new QuadraticAssignmentProblem(data);
 
         var objective = problem.Evaluate(new Permutation(0, 1), RandomNumberGenerator.Create(42), TestContext.Current.CancellationToken);

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using CsCheck;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Tests.TestSupport;
@@ -170,7 +171,7 @@ public sealed class MetaFunctionContractTests : SingleObjectiveTestFunctionContr
                 // scaling and orthogonal rotation retain zero. R is deliberately not symmetric.
                 RealVector shift = [1, -2, 0.5];
                 RealVector optimum = [-1, 2, -0.5];
-                double[,] rotation = { { 0.8, -0.6, 0 }, { 0.6, 0.8, 0 }, { 0, 0, 1 } };
+                var rotation = new RealMatrix(new double[,] { { 0.8, -0.6, 0 }, { 0.6, 0.8, 0 }, { 0, 0, 1 } });
                 examples[$"Shifted.{name}"] = new(new ShiftedTestFunction(shift, inner), optimum, 0, x => inner.Evaluate(x + shift));
                 examples[$"ShiftedGradient.{name}"] = new(new ShiftedGradientTestFunction(shift, inner), optimum, 0, x => inner.Evaluate(x + shift));
                 examples[$"Scaled.{name}"] = new(new ScaledTestFunction([2, 3, 0.5], 5, inner), [0, 0, 0], 0, x => 5 * inner.Evaluate(x * RealVector.Create(2, 3, 0.5)));
@@ -209,7 +210,7 @@ public sealed class MetaFunctionContractTests : SingleObjectiveTestFunctionContr
     public void IdentityRotationAndUnitScaling_ReduceToBase(string name)
     {
         IGradientTestFunction inner = name == "Sphere" ? new SphereFunction(3) : new RastriginFunction(3);
-        double[,] identity = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
+        var identity = RealMatrix.Identity(3);
         ITestFunction[] functions = [new ScaledTestFunction([1, 1, 1], 1, inner), new ScaledGradientTestFunction([1, 1, 1], 1, inner),
             new RotatedTestFunction(identity, inner), new RotatedGradientTestFunction(identity, inner)];
         Should.NotThrow(() => Points(inner).Sample(point =>

@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Problems.TravelingSalesman;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
@@ -9,10 +10,11 @@ public class TravelingSalesmanProblemTests
     [Fact]
     public void Constructor_ShouldExposeProblemData()
     {
-        var data = new TravelingSalesmanDistanceMatrixProblemData(new double[,] {
-      { 0, 1 },
-      { 1, 0 }
-    });
+        var data = new TravelingSalesmanDistanceMatrixProblemData(new RealMatrix(new double[,]
+        {
+            { 0, 1 },
+            { 1, 0 }
+        }));
 
         var problem = new TravelingSalesmanProblem(data);
 
@@ -22,11 +24,12 @@ public class TravelingSalesmanProblemTests
     [Fact]
     public void Evaluate_ShouldReturnExpectedTourLength()
     {
-        var data = new TravelingSalesmanDistanceMatrixProblemData(new double[,] {
-      { 0, 2, 9 },
-      { 1, 0, 6 },
-      { 15, 7, 0 }
-    });
+        var data = new TravelingSalesmanDistanceMatrixProblemData(new RealMatrix(new double[,]
+        {
+            { 0, 2, 9 },
+            { 1, 0, 6 },
+            { 15, 7, 0 }
+        }));
 
         var problem = new TravelingSalesmanProblem(data);
         Permutation solution = [0, 1, 2];
@@ -43,11 +46,12 @@ public class TravelingSalesmanProblemTests
     [Fact]
     public void Evaluate_ShouldIncludeReturnToStartingCity()
     {
-        var data = new TravelingSalesmanDistanceMatrixProblemData(new double[,] {
-      { 0, 5, 1 },
-      { 5, 0, 2 },
-      { 10, 2, 0 }
-    });
+        var data = new TravelingSalesmanDistanceMatrixProblemData(new RealMatrix(new double[,]
+        {
+            { 0, 5, 1 },
+            { 5, 0, 2 },
+            { 10, 2, 0 }
+        }));
 
         var problem = new TravelingSalesmanProblem(data);
         Permutation solution = [0, 2, 1];

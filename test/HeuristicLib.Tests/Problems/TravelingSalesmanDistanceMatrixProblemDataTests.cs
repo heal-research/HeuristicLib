@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Problems.TravelingSalesman;
 
 namespace HEAL.HeuristicLib.Tests.Problems;
@@ -7,10 +8,11 @@ public class TravelingSalesmanDistanceMatrixProblemDataTests
     [Fact]
     public void Constructor_ShouldSetNumberOfCities()
     {
-        var distances = new double[,] {
-      { 0, 1 },
-      { 1, 0 }
-    };
+        var distances = new RealMatrix(new double[,]
+        {
+            { 0, 1 },
+            { 1, 0 }
+        });
 
         var data = new TravelingSalesmanDistanceMatrixProblemData(distances);
 
@@ -20,13 +22,14 @@ public class TravelingSalesmanDistanceMatrixProblemDataTests
     [Fact]
     public void Constructor_ShouldThrow_WhenMatrixIsNotSquare()
     {
-        var distances = new double[,] {
-      { 0, 1, 2 },
-      { 3, 4, 5 }
-    };
+        var distances = new RealMatrix(new double[,]
+        {
+            { 0, 1, 2 },
+            { 3, 4, 5 }
+        });
 
         var ex = Should.Throw<ArgumentException>(() =>
-          new TravelingSalesmanDistanceMatrixProblemData(distances));
+            new TravelingSalesmanDistanceMatrixProblemData(distances));
 
         ex.Message.ShouldContain("must be square");
     }
@@ -34,10 +37,10 @@ public class TravelingSalesmanDistanceMatrixProblemDataTests
     [Fact]
     public void Constructor_ShouldThrow_WhenThereAreNoCities()
     {
-        var distances = new double[0, 0];
+        var distances = new RealMatrix(new double[0, 0]);
 
         var ex = Should.Throw<ArgumentException>(() =>
-          new TravelingSalesmanDistanceMatrixProblemData(distances));
+            new TravelingSalesmanDistanceMatrixProblemData(distances));
 
         ex.Message.ShouldContain("at least one city");
     }
@@ -45,10 +48,11 @@ public class TravelingSalesmanDistanceMatrixProblemDataTests
     [Fact]
     public void GetDistance_ShouldReturnMatrixEntry()
     {
-        var distances = new double[,] {
-      { 0, 7 },
-      { 9, 0 }
-    };
+        var distances = new RealMatrix(new double[,]
+        {
+            { 0, 7 },
+            { 9, 0 }
+        });
 
         var data = new TravelingSalesmanDistanceMatrixProblemData(distances);
 
@@ -57,32 +61,26 @@ public class TravelingSalesmanDistanceMatrixProblemDataTests
     }
 
     [Fact]
-    public void Constructor_ShouldCloneDistanceMatrix()
+    public void Equality_ComparesDistanceMatrices()
     {
-        var distances = new double[,] {
-      { 0, 7 },
-      { 9, 0 }
-    };
+        var a = new TravelingSalesmanDistanceMatrixProblemData(new RealMatrix(new double[,]
+        {
+            { 0, 7 },
+            { 9, 0 }
+        }));
+        var same = new TravelingSalesmanDistanceMatrixProblemData(new RealMatrix(new double[,]
+        {
+            { 0, 7 },
+            { 9, 0 }
+        }));
+        var different = new TravelingSalesmanDistanceMatrixProblemData(new RealMatrix(new double[,]
+        {
+            { 0, 8 },
+            { 9, 0 }
+        }));
 
-        var data = new TravelingSalesmanDistanceMatrixProblemData(distances);
-        distances[0, 1] = 123;
-
-        data.GetDistance(0, 1).ShouldBe(7.0);
-    }
-
-    [Fact]
-    public void Distances_ShouldReturnClonedView()
-    {
-        var data = new TravelingSalesmanDistanceMatrixProblemData(new double[,] {
-      { 0, 7 },
-      { 9, 0 }
-    });
-
-        var cloneA = data.Distances;
-        var cloneB = data.Distances;
-
-        cloneB.ShouldNotBeSameAs(cloneA);
-        cloneA[0, 1].ShouldBe(7.0);
-        cloneA[1, 0].ShouldBe(9.0);
+        a.ShouldBe(same);
+        a.GetHashCode().ShouldBe(same.GetHashCode());
+        a.ShouldNotBe(different);
     }
 }

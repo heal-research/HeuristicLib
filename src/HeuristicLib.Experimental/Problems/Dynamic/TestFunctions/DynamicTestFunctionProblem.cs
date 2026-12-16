@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Random;
@@ -16,14 +17,10 @@ public class DynamicTestFunctionProblem : DynamicProblem<DynamicTestFunctionProb
         environmentRandom, epochSchedule ?? new EvaluationCountSchedule(int.MaxValue), updatePolicy)
     {
         this.problem = problem;
-        var rot = new double[problem.SearchSpace.Length, problem.SearchSpace.Length];
+        var rot = RealMatrix.Identity(problem.SearchSpace.Length);
         var shift = new double[problem.SearchSpace.Length];
         var inputScaling = new double[problem.SearchSpace.Length];
-        for (var i = 0; i < problem.SearchSpace.Length; i++)
-        {
-            rot[i, i] = 1.0;
-            inputScaling[i] = 1.0;
-        }
+        Array.Fill(inputScaling, 1.0);
 
         CurrentState = new State(shift, rot, inputScaling, 1);
     }
@@ -33,7 +30,7 @@ public class DynamicTestFunctionProblem : DynamicProblem<DynamicTestFunctionProb
 
     protected override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random, int epoch)
     {
-        solution = RealVector.FromOwnedArray(RotatedTestFunction.Rotate(CurrentState.Rotation, solution));
+        solution = CurrentState.Rotation * solution;
         solution *= RealVector.Create(CurrentState.InputScaling);
         solution += RealVector.Create(CurrentState.Shift);
         var res = problem.Evaluate(solution, random);
@@ -95,30 +92,12 @@ public class DynamicTestFunctionProblem : DynamicProblem<DynamicTestFunctionProb
         return v;
     }
 
-    private static double[,] Multiply(double[,] a, double[,] b)
+    private static RealMatrix RandomRotationMatrix(RealMatrix rot, IRandomNumberGenerator rng, double theta)
     {
-        var n = a.GetLength(0);
-        var c = new double[n, n];
-        for (var i = 0; i < n; i++)
-        {
-            for (var j = 0; j < n; j++)
-            {
-                for (var k = 0; k < n; k++)
-                {
-                    c[i, j] += a[i, k] * b[k, j];
-                }
-            }
-        }
-
-        return c;
-    }
-
-    private static double[,] RandomRotationMatrix(double[,] rot, IRandomNumberGenerator rng, double theta)
-    {
-        var n = rot.GetLength(0);
+        var n = rot.Rows;
         // A proper rotation needs a plane. In one dimension the identity is the only rotation.
         if (n < 2)
-            return (double[,])rot.Clone();
+            return rot;
 
         double[] u, v;
         double norm;
@@ -144,29 +123,30 @@ public class DynamicTestFunctionProblem : DynamicProblem<DynamicTestFunctionProb
         var cos = Math.Cos(theta);
         var sin = Math.Sin(theta);
 
-        var p = new double[n, n];
+        var p = new double[n * n];
 
         for (var i = 0; i < n; i++)
         {
-            p[i, i] = 1.0;
+            p[(i * n) + i] = 1.0;
         }
 
         for (var i = 0; i < n; i++)
         {
+            var rowOffset = i * n;
             for (var j = 0; j < n; j++)
             {
-                p[i, j] += (cos - 1) * (u[i] * u[j] + v[i] * v[j])
-                           + sin * (v[i] * u[j] - u[i] * v[j]);
+                p[rowOffset + j] += (cos - 1) * (u[i] * u[j] + v[i] * v[j])
+                                    + sin * (v[i] * u[j] - u[i] * v[j]);
             }
         }
 
-        return Multiply(p, rot);
+        return RealMatrix.FromOwnedArray(n, n, p) * rot;
     }
 
-    public sealed class State(double[] Shift, double[,] Rotation, double[] InputScaling, double OutputScaling)
+    public sealed class State(double[] Shift, RealMatrix Rotation, double[] InputScaling, double OutputScaling)
     {
         public double[] Shift { get; init; } = Shift;
-        public double[,] Rotation { get; init; } = Rotation;
+        public RealMatrix Rotation { get; init; } = Rotation;
         public double[] InputScaling { get; init; } = InputScaling;
         public double OutputScaling { get; init; } = OutputScaling;
     }

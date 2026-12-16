@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Analysis.GenealogyAnalysis;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.Experimental.Analysis;
@@ -80,7 +81,7 @@ public class ObservationSourceRequirementTests
 
     private sealed class NoSimilarity : ICandidateSimilarityCalculator<RealVector>
     {
-        public double[,] CalculateSimilarity(IReadOnlyList<EvaluatedCandidate<RealVector>> candidate) =>
-            new double[candidate.Count, candidate.Count];
+        public RealMatrix CalculateSimilarity(IReadOnlyList<EvaluatedCandidate<RealVector>> candidate) =>
+            new(new double[candidate.Count, candidate.Count]);
     }
 }

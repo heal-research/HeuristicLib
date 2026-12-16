@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Numerics;
+
 namespace HEAL.HeuristicLib.Problems.TravelingSalesman;
 
 public class TspData
@@ -73,6 +75,6 @@ public class TspData
     {
         var distanceMatrix = GetDistanceMatrix();
 
-        return new TravelingSalesmanDistanceMatrixProblemData(distanceMatrix);
+        return new TravelingSalesmanDistanceMatrixProblemData(new RealMatrix(distanceMatrix));
     }
 }

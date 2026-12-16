@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Problems.TravelingSalesman;
 using HEAL.HeuristicLib.Random;
@@ -46,17 +47,19 @@ public class ActivatedTravelingSalesmanProblem : DynamicProblem<ActivatedTraveli
     public ITravelingSalesmanProblemData CreateActiveSubproblemData()
     {
         var activeCities = ActiveCities;
-        var distances = new double[activeCities.Length, activeCities.Length];
+        var count = activeCities.Length;
+        var distances = new double[count * count];
 
-        for (var i = 0; i < activeCities.Length; i++)
+        for (var i = 0; i < count; i++)
         {
-            for (var j = 0; j < activeCities.Length; j++)
+            var rowOffset = i * count;
+            for (var j = 0; j < count; j++)
             {
-                distances[i, j] = ProblemData.GetDistance(activeCities[i], activeCities[j]);
+                distances[rowOffset + j] = ProblemData.GetDistance(activeCities[i], activeCities[j]);
             }
         }
 
-        return new TravelingSalesmanDistanceMatrixProblemData(distances);
+        return new TravelingSalesmanDistanceMatrixProblemData(RealMatrix.FromOwnedArray(count, count, distances));
     }
 
     protected override ObjectiveVector Evaluate(Permutation solution, IRandomNumberGenerator random, int epoch)
