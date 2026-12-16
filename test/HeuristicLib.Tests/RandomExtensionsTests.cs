@@ -164,14 +164,24 @@ public sealed class RandomExtensionsTests
         destination.ShouldBe([true, false]);
     }
 
-    [Fact]
-    public void NextNormals_FillsDestinationSpan()
+    // Zero spread returns the mean. Nonzero spread distinguishes scaling and draw order.
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(2.0)]
+    public void NextNormals_FillsDestinationSpanAndArrayInDrawOrder(double sigma)
     {
+        // Polar pairs (0.75, 0.75) and (0.25, 0.75) yield standard deviates +sqrt(ln 2) and -sqrt(ln 2).
+        var shift = sigma * Math.Sqrt(Math.Log(2.0));
+        double[] draws = [0.75, 0.75, 0.25, 0.75];
         var destination = new double[2];
 
-        new SequenceRandomNumberGenerator(0.75, 0.5, 0.75, 0.5).NextNormals(destination, mu: 3, sigma: 0);
+        new SequenceRandomNumberGenerator(draws).NextNormals(destination, mu: 3, sigma: sigma);
+        var array = new SequenceRandomNumberGenerator(draws).NextNormals(2, mu: 3, sigma: sigma);
 
-        destination.ShouldBe([3, 3]);
+        destination[0].ShouldBe(3.0 + shift, 1e-12);
+        destination[1].ShouldBe(3.0 - shift, 1e-12);
+        array[0].ShouldBe(3.0 + shift, 1e-12);
+        array[1].ShouldBe(3.0 - shift, 1e-12);
     }
 
     [Fact]

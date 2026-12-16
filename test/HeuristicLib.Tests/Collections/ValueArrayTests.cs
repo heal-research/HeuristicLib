@@ -128,24 +128,17 @@ public sealed class ValueArrayTests
     }
 
     [Fact]
-    public void ToValueArray_FromMutableList_SnapshotsTheInput()
+    public void ToValueArray_SnapshotsTheListBehindAReadOnlyView()
     {
-        var source = new List<int> { 1, 2, 3 };
-        var value = source.ToValueArray();
+        var backing = new List<int> { 1, 2, 3 };
+        IReadOnlyList<int> view = backing;
 
-        source[0] = 99;
-        source.Add(4);
+        var snapshot = view.ToValueArray();
 
-        value.ShouldBe(ValueArray.Create(1, 2, 3));
-    }
+        backing[0] = 99;
+        backing.Add(4);
 
-    [Fact]
-    public void ToValueArray_FromReadOnlyListInterface_SnapshotsElementsRatherThanWrappingTheList()
-    {
-        // The shape every operator configuration uses: a params IReadOnlyList<T> parameter snapshotted into state.
-        IReadOnlyList<int> source = new List<int> { 1, 2, 3 };
-
-        source.ToValueArray().ShouldBe(ValueArray.Create(1, 2, 3));
+        snapshot.ShouldBe(ValueArray.Create(1, 2, 3));
     }
 
     [Fact]

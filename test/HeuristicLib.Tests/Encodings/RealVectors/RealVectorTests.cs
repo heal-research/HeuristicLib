@@ -224,13 +224,16 @@ public sealed class RealVectorTests
     }
 
     [Fact]
-    public void Clamp_BothBoundsNull_ReturnsSameInstance()
+    public void Clamp_HandlesNullInRangeOneSidedAndReversedBounds()
     {
-        RealVector input = RealVector.Create(1.0, 2.0, 3.0);
+        var input = RealVector.Create(-1.0, 2.0, 10.0);
 
-        var result = RealVector.Clamp(input, null, null);
-
-        result.ShouldBeSameAs(input);
+        RealVector.Clamp(input, null, null).ShouldBeSameAs(input);
+        RealVector.Clamp(input, -1.0, 10.0).ShouldBeSameAs(input);
+        RealVector.Clamp(input, 0.0, null).ToArray().ShouldBe([0.0, 2.0, 10.0]);
+        RealVector.Clamp(input, null, 5.0).ToArray().ShouldBe([-1.0, 2.0, 5.0]);
+        // Unlike ClampAt, Clamp applies the lower bound and then the upper bound even when they are reversed.
+        RealVector.Clamp(input, 5.0, 2.0).ToArray().ShouldBe([2.0, 2.0, 2.0]);
     }
 
     [Fact]

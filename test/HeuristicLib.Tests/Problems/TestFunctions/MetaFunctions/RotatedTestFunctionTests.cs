@@ -20,6 +20,7 @@ public class RotatedTestFunctionTests
     // The matrix must be square and match the dimension of the inner function.
     [Theory]
     [InlineData(2, 3)]
+    [InlineData(3, 2)]
     [InlineData(3, 3)]
     public void Constructor_RejectsMatricesThatDoNotFitTheInnerFunction(int rows, int columns)
     {

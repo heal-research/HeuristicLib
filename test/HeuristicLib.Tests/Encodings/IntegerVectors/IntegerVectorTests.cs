@@ -61,16 +61,16 @@ public sealed class IntegerVectorTests
     }
 
     [Fact]
-    public void Clamp_ScalarBounds_ClampsValues()
+    public void Clamp_AppliesOnlyTheSuppliedScalarBounds()
     {
-        IntegerVector input = IntegerVector.Create(-1, 2, 10);
-        IntegerVector min = 0;
-        IntegerVector max = 5;
+        var input = IntegerVector.Create(-1, 2, 10);
 
-        var result = IntegerVector.Clamp(input, min, max);
-
-        result.ToArray().ShouldBe(new[] { 0, 2, 5 });
-        result.ShouldNotBeSameAs(input);
+        IntegerVector.Clamp(input, 0, 5).ToArray().ShouldBe([0, 2, 5]);
+        input.ToArray().ShouldBe([-1, 2, 10]);
+        IntegerVector.Clamp(input, null, null).ShouldBeSameAs(input);
+        IntegerVector.Clamp(input, -1, 10).ShouldBeSameAs(input);
+        IntegerVector.Clamp(input, 0, null).ToArray().ShouldBe([0, 2, 10]);
+        IntegerVector.Clamp(input, null, 5).ToArray().ShouldBe([-1, 2, 5]);
     }
 
     [Fact]
