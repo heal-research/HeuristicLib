@@ -8,6 +8,35 @@ namespace HEAL.HeuristicLib.Tests.Problems.Dynamic;
 public class DynamicProblemTests
 {
     [Fact]
+    public void Rotation_RedrawsADirectionWithZeroLength()
+    {
+        // (0.75, 0.5) gives a positive standard normal value and (0.5, 0.75) an exact zero. The rotation angle is the
+        // positive value √(2 ln 4); the first direction draws two zeros and is drawn again, which gives e1, then e2.
+        var random = new SequenceRandomNumberGenerator(
+            0.75, 0.5, 0.75, 0.5, // shift
+            0.75, 0.5, // angle
+            0.5, 0.75, 0.5, 0.75, // zero direction
+            0.75, 0.5, 0.5, 0.75, // e1
+            0.5, 0.75, 0.75, 0.5, // e2
+            0.75, 0.5, 0.75, 0.5, 0.75, 0.5); // scalings
+        using var problem = new DynamicTestFunctionProblem(random, new TestFunctionProblem(new SphereFunction(2)))
+        {
+            DeviationSigma = new(0, 1, 0, 0)
+        };
+
+        problem.UpdateOnce();
+
+        // Rotating by θ in the plane of e1 and e2 turns e1 towards e2.
+        var theta = Math.Sqrt(2 * Math.Log(4));
+        var rotation = problem.CurrentState.Rotation;
+        rotation[0, 0].ShouldBe(Math.Cos(theta), 1e-12);
+        rotation[0, 1].ShouldBe(-Math.Sin(theta), 1e-12);
+        rotation[1, 0].ShouldBe(Math.Sin(theta), 1e-12);
+        rotation[1, 1].ShouldBe(Math.Cos(theta), 1e-12);
+        problem.Evaluate([[3.0, 4.0]], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0].ShouldBe(25, 1e-12);
+    }
+
+    [Fact]
     public void OneDimensionalUpdate_HasNoPlaneToRotate()
     {
         // Every pair gives a nonzero normal draw. A finite source also bounds a failed search for a plane.

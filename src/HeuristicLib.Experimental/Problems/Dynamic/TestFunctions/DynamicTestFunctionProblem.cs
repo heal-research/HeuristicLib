@@ -56,16 +56,21 @@ public class DynamicTestFunctionProblem : DynamicProblem<DynamicTestFunctionProb
         // The scaling factors may become zero or negative; this intentionally increases the dynamics.
     }
 
+    // A standard normal draw can be exactly zero, so all components can be zero. Such a vector has no direction and
+    // would normalize to NaN, so it is drawn again.
     private static double[] RandomUnitVector(int n, IRandomNumberGenerator rng)
     {
         var v = new double[n];
-        var norm = 0.0;
-
-        for (var i = 0; i < n; i++)
+        double norm;
+        do
         {
-            v[i] = rng.NextNormal();
-            norm += v[i] * v[i];
-        }
+            norm = 0;
+            for (var i = 0; i < n; i++)
+            {
+                v[i] = rng.NextNormal();
+                norm += v[i] * v[i];
+            }
+        } while (norm == 0);
 
         norm = Math.Sqrt(norm);
         for (var i = 0; i < n; i++)
