@@ -11,35 +11,21 @@ public class SingleCandidateRefinerTests
         new RandomOffsetRefiner().MaxDegreeOfParallelism.ShouldBe(1);
     }
 
-    [Fact]
-    public void Refine_WithConcurrentBatching_ProducesSequentialResults()
+    // Empty, singleton and two-item batches use the stream for each position in either execution mode.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Refine_UsesTheStreamForEachBatchPosition(int count)
     {
-        var candidates = Enumerable.Range(0, 64).ToArray();
+        int[] candidates = [10, 20];
+        var random = RandomNumberGenerator.Create(42);
+        var expected = Enumerable.Range(0, count).Select(i => candidates[i] + random.Fork(i).NextInt(0, 1000)).ToArray();
+        var sequential = new RandomOffsetRefiner();
+        var concurrent = sequential with { MaxDegreeOfParallelism = 2 };
 
-        var sequential = new RandomOffsetRefiner().Refine(candidates, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-        var concurrent = new RandomOffsetRefiner { MaxDegreeOfParallelism = 4 }
-            .Refine(candidates, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-
-        concurrent.ShouldBe(sequential);
-    }
-
-    [Fact]
-    public void Refine_WithEmptyBatch_ReturnsEmptyResult()
-    {
-        var refiner = new RandomOffsetRefiner { MaxDegreeOfParallelism = -1 };
-
-        refiner.Refine([], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void Refine_CallsRefineCandidateOncePerCandidate()
-    {
-        var candidates = new[] { 10, 20, 30 };
-
-        var refined = new RandomOffsetRefiner().Refine(candidates, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-
-        refined.Count.ShouldBe(candidates.Length);
-        refined.ShouldAllBe(candidate => candidate >= 10);
+        sequential.Refine(candidates[..count], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBe(expected);
+        concurrent.Refine(candidates[..count], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBe(expected);
     }
 
     private sealed record RandomOffsetRefiner : SingleCandidateRefiner<int, DummySearchSpace<int>>

@@ -24,59 +24,24 @@ public sealed class RandomByteDrawTests
         new SequenceRandomNumberGenerator(draw).NextByte().ShouldBe(expected);
     }
 
-    [Fact]
-    public void NextBytes_ReturnsTheSameBytesForTheSameSeed()
-    {
-        var first = RandomNumberGenerator.Create(17).NextBytes(32);
-        var second = RandomNumberGenerator.Create(17).NextBytes(32);
-
-        second.ShouldBe(first);
-    }
-
+    // Empty, singleton and two-byte outputs consume exactly one draw per byte, in order.
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
-    public void NextBytes_EqualsRepeatedSingleDraws(int length)
+    public void NextBytes_FillsBothFormsInDrawOrder(int length)
     {
-        var singles = RandomNumberGenerator.Create(5);
-        var expected = Enumerable.Range(0, length).Select(_ => singles.NextByte()).ToArray();
-
-        RandomNumberGenerator.Create(5).NextBytes(length).ShouldBe(expected);
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void NextBytes_FillsDestinationSpanLikeTheArrayForm(int length)
-    {
-        var expected = RandomNumberGenerator.Create(9).NextBytes(length);
+        double[] draws = [0.5, Boundaries.JustBelowOne, 0.25];
+        byte[] expected = [128, 255];
+        var arrayRandom = new SequenceRandomNumberGenerator(draws);
+        var spanRandom = new SequenceRandomNumberGenerator(draws);
         var destination = new byte[length];
 
-        RandomNumberGenerator.Create(9).NextBytes(destination);
+        arrayRandom.NextBytes(length).ShouldBe(expected[..length]);
+        spanRandom.NextBytes(destination);
 
-        destination.ShouldBe(expected);
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void NextBytes_TakesOneDrawPerByte(int length)
-    {
-        var random = new SequenceRandomNumberGenerator(Enumerable.Repeat(0.5, length).ToArray());
-
-        random.NextBytes(length).ShouldBe(Enumerable.Repeat((byte)128, length));
-        Should.Throw<InvalidOperationException>(() => random.NextDouble());
-    }
-
-    [Fact]
-    public void NextBytes_SeededDrawsCoverEveryByteValue()
-    {
-        // With a fixed seed, 10000 draws miss a given byte value with probability below 1e-16.
-        var values = RandomNumberGenerator.Create(3).NextBytes(10_000);
-
-        values.Distinct().Count().ShouldBe(256);
+        destination.ShouldBe(expected[..length]);
+        arrayRandom.NextDouble().ShouldBe(draws[length]);
+        spanRandom.NextDouble().ShouldBe(draws[length]);
     }
 }

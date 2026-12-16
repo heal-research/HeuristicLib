@@ -109,27 +109,17 @@ public class QuadraticAssignmentProblemTests
     }
 
     [Fact]
-    public void SigmaZero_EqualsBaseCost_Always()
+    public void SigmaZero_EqualsBaseCostBeforeAndAfterAnUpdate()
     {
         var baseData = QuadraticAssignmentProblemHelper.CreateDefaultA();
         var env = TestRandoms.SystemRandomGenerator(123);
 
-        var dyn = new NoisyFlowQuadraticAssignmentProblem(baseData, env, 0.0);
-        var stat = new QuadraticAssignmentProblem(baseData);
+        using var problem = new NoisyFlowQuadraticAssignmentProblem(baseData, env, 0.0);
+        var solution = Permutation.Range(baseData.Size);
+        var expected = new QuadraticAssignmentProblem(baseData).Evaluate(solution, TestRandoms.NoRandom, TestContext.Current.CancellationToken);
 
-        var sol = new Permutation(Enumerable.Range(0, baseData.Size).ToArray());
-        var c1 = dyn.Evaluate([sol], TestRandoms.NoRandom)[0];
-        var c2 = stat.Evaluate(sol, TestRandoms.NoRandom, TestContext.Current.CancellationToken);
-
-        c1.ShouldBe(c2);
-
-        // After many updates, still equal (since noise is zero)
-        for (var i = 0; i < 50; i++)
-        {
-            dyn.RequestUpdate();
-        }
-
-        var c3 = dyn.Evaluate([sol], TestRandoms.NoRandom)[0];
-        c3.ShouldBe(c2);
+        problem.Evaluate([solution], TestRandoms.NoRandom)[0].ShouldBe(expected);
+        problem.UpdateOnce();
+        problem.Evaluate([solution], TestRandoms.NoRandom)[0].ShouldBe(expected);
     }
 }

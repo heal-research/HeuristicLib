@@ -24,13 +24,15 @@ public sealed class NeighborhoodRandomStreamTests
     }
 
     [Fact]
-    public void RoarNetProblem_ReturnsAnotherRandomSolutionForEveryRequest()
+    public void RoarNetProblem_CreatesEachRandomSolutionWithItsOwnStream()
     {
-        var roarNet = CreateRoarNetProblem(new StreamRecorder(), RandomNumberGenerator.Create(42));
+        var recorder = new StreamRecorder();
+        var roarNet = CreateRoarNetProblem(recorder, RandomNumberGenerator.Create(42));
 
-        var solutions = Enumerable.Range(0, 10).Select(_ => roarNet.RandomSolution().Genotype).ToArray();
+        roarNet.RandomSolution();
+        roarNet.RandomSolution();
 
-        solutions.ShouldBeUnique();
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 2);
     }
 
     [Fact]
@@ -50,7 +52,7 @@ public sealed class NeighborhoodRandomStreamTests
     {
         var neighborhood = new MutationNeighborhood<int, UnrestrictedSearchSpace<int>, RecordingProblem>(new UnchangedMutator());
         return new(new RecordingProblem(recorder), new ProblemEvaluator<int>(), new ProblemEvaluator<int>(), neighborhood, neighborhood, neighborhood,
-            new RandomCreator(), new RandomCreator(), new RandomCreator(), random, ResolutionScope.Create());
+            new RecordingCreator(recorder), new RecordingCreator(recorder), new RecordingCreator(recorder), random, ResolutionScope.Create());
     }
 
     private sealed record RecordingNeighborhood(StreamRecorder Recorder) : Neighborhood<int, UnrestrictedSearchSpace<int>, RecordingProblem, int>
@@ -79,9 +81,12 @@ public sealed class NeighborhoodRandomStreamTests
         public override IReadOnlyList<int> Mutate(IReadOnlyList<int> parents, IRandomNumberGenerator random, UnrestrictedSearchSpace<int> searchSpace, RecordingProblem problem) => parents;
     }
 
-    // A single-candidate creator draws only from forks of the generator it receives.
-    private sealed record RandomCreator : SingleCandidateCreator<int>
+    private sealed record RecordingCreator(StreamRecorder Recorder) : SingleCandidateCreator<int>
     {
-        public override int CreateCandidate(IRandomNumberGenerator random) => random.NextInt(int.MaxValue);
+        public override int CreateCandidate(IRandomNumberGenerator random)
+        {
+            Recorder.Record(random);
+            return 0;
+        }
     }
 }

@@ -3,6 +3,7 @@ using HEAL.HeuristicLib.Encodings.Permutations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
+using HEAL.HeuristicLib.Tests.TestSupport.Random;
 using MixedCandidate = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
 using MixedSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace>;
 using SelfAdaptiveMixed = HEAL.HeuristicLib.Algorithms.SelfAdaptiveCandidate<HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>, HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
@@ -62,10 +63,11 @@ public class StepSizeSelfAdaptationTests
         var searchSpace = StepSizeSelfAdaptation.ForVectors().SearchSpace(new BoundedRealVectorSearchSpace(3, -1, 1));
         var mutator = ResolutionScope.Create().Resolve<SelfAdaptiveVector, SelfAdaptiveVectorSpace, IProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>>(
             new LogNormalSelfAdaptiveMutator(), new UnevaluatedProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>(searchSpace));
-        var parents = Enumerable.Repeat(new SelfAdaptiveVector([0.9, -0.9, 0], [1e-12, 10, 1]), 50).ToList();
+        SelfAdaptiveVector[] parents = [new([0.9, -0.9, 0], [1e-12, 10, 1]), new([-1, 1, 0], [10, 1e-12, 1])];
 
         var children = mutator.Mutate(parents, RandomNumberGenerator.Create(0));
 
+        children.Count.ShouldBe(parents.Length);
         children.ShouldAllBe(child => searchSpace.Contains(child));
     }
 
@@ -86,10 +88,13 @@ public class StepSizeSelfAdaptationTests
         var searchSpace = StepSizeSelfAdaptation.ForVectors().SearchSpace(new BoundedRealVectorSearchSpace(1, -1, 1));
         var parent = new SelfAdaptiveVector([0], [double.MaxValue]);
 
-        var children = Enumerable.Range(0, 20).Select(seed => LogNormalSelfAdaptiveMutator.Mutate(parent, RandomNumberGenerator.Create(seed), searchSpace)).ToList();
+        // Positive global noise overflows the step size. Zero object noise would then produce NaN without clamping.
+        var random = new SequenceRandomNumberGenerator(0.75, 0.5, 0.5, 0.75);
 
-        children.ShouldAllBe(child => double.IsFinite(child.StrategyParameters[0]) && double.IsFinite(child.ObjectParameters[0]));
-        children.ShouldContain(child => child.StrategyParameters[0] == double.MaxValue);
+        var child = LogNormalSelfAdaptiveMutator.Mutate(parent, random, searchSpace);
+
+        child.StrategyParameters[0].ShouldBe(double.MaxValue);
+        child.ObjectParameters[0].ShouldBe(0.0);
     }
 
     [Theory]

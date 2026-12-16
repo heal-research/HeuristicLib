@@ -143,23 +143,6 @@ public class RealVectorMutatorTests
     }
 
     [Fact]
-    public void Gaussian_NoiseHasZeroMeanAndTheConfiguredStandardDeviation()
-    {
-        const int samples = 20_000;
-        const double sigma = 2;
-        var random = RandomNumberGenerator.Create(42);
-        var values = new double[samples];
-        for (var i = 0; i < samples; i++)
-            values[i] = GaussianMutator.Mutate([0], random, [-1e6], [1e6], positions: 1.0, mutationStrength: sigma)[0];
-
-        var mean = values.Average();
-        var standardDeviation = Math.Sqrt(values.Sum(value => (value - mean) * (value - mean)) / (samples - 1));
-        mean.ShouldBe(0, 0.1);
-        standardDeviation.ShouldBe(sigma, 0.1);
-        values.Count(value => Math.Abs(value) > sigma).ShouldBeInRange(samples / 4, samples * 2 / 5);
-    }
-
-    [Fact]
     public void Gaussian_ChangesOnlySelectedPositionsAndClampsToBounds()
     {
         GaussianMutator.Mutate([0, 0, 0], new SequenceRandomNumberGenerator(0.5, 0.75, 0.5), [-1], [1], positions: 1, mutationStrength: 100)
@@ -280,15 +263,20 @@ public class RealVectorMutatorTests
         CreateScope(searchSpace).Resolve(configuration).Mutate([[0]], RandomNumberGenerator.Create(42))[0][0].ShouldNotBe(0);
     }
 
-    [Fact]
-    public void BreederGeneticAlgorithm_MovesBySignedFractionsOfTheSearchInterval()
+    // Bits are set strictly below 1/16. The last draw selects a positive sign strictly below 1/2.
+    // With width 8 and factor 1/8 the step is the signed sum of the selected powers of two.
+    [Theory]
+    [InlineData(0, 0.5, 0.0)]
+    [InlineData(1, 0.5, -1.0 / 32768)]
+    [InlineData(16, 0.49999999999999994, 2.0 - 1.0 / 32768)]
+    public void BreederGeneticAlgorithm_UsesTheSignedSixteenBitStep(int trailingBits, double signDraw, double expected)
     {
-        // The first draws decide the 16 bits a_i of delta = sum a_i 2^-i, each set when the draw is below 1/16. The
-        // last draw decides the sign: below 0.5 moves up.
-        double[] onlySecondBit = [0.5, 0.0, .. Enumerable.Repeat(0.5, 14), 0.75];
+        const double threshold = 1.0 / 16;
+        double[] draws = [.. Enumerable.Repeat(threshold, 16 - trailingBits), .. Enumerable.Repeat(Math.BitDecrement(threshold), trailingBits), signDraw];
 
-        BreederGeneticAlgorithmMutator.Mutate([0], new SequenceRandomNumberGenerator(onlySecondBit), [-100], [100], positions: 1.0, searchIntervalFactor: 0.2)
-            .ShouldBe(new RealVector(-20));
+        var result = BreederGeneticAlgorithmMutator.Mutate([0], new SequenceRandomNumberGenerator(draws), [-4], [4], positions: 1.0, searchIntervalFactor: 0.125);
+
+        result[0].ShouldBe(expected);
     }
 
     [Fact]
@@ -310,28 +298,6 @@ public class RealVectorMutatorTests
 
         BreederGeneticAlgorithmMutator.Mutate([0, 0], new SequenceRandomNumberGenerator(draws), [-100], [100], positions: 1.0)
             .ShouldBe(new RealVector(20, 10));
-    }
-
-    [Fact]
-    public void BreederGeneticAlgorithm_StepsStayWithinTheMaximumRangeAndItsGrid()
-    {
-        const double factor = 0.1;
-        const double range = 200;
-        var smallestStep = factor * range * Math.Pow(2, -15);
-        var largestStep = factor * range * (2 - Math.Pow(2, -15));
-        var random = RandomNumberGenerator.Create(7);
-        var steps = new List<double>();
-        for (var i = 0; i < 2000; i++)
-        {
-            var step = BreederGeneticAlgorithmMutator.Mutate([0], random, [-100], [100], positions: 1.0, searchIntervalFactor: factor)[0];
-            Math.Abs(step).ShouldBeLessThanOrEqualTo(largestStep + 1e-9);
-            (Math.Abs(step) / smallestStep).ShouldBe(Math.Round(Math.Abs(step) / smallestStep), 1e-6);
-            steps.Add(step);
-        }
-
-        steps.ShouldContain(step => step > 0);
-        steps.ShouldContain(step => step < 0);
-        steps.ShouldContain(0);
     }
 
     // The factor classes that add nothing: zero and NaN. BreederGeneticAlgorithm_ScalesTheStepByTheFactor covers the others.

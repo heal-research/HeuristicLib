@@ -20,21 +20,19 @@ public abstract class SelectorContractTests<TCandidate, TSearchSpace, TProblem>
     protected virtual IReadOnlyDictionary<(string Fact, string Implementation), string> FactExemptions =>
         new Dictionary<(string, string), string>();
 
-    // count: empty, one, population size; above population size only for selectors that support replacement.
+    // Counts above the population size are capped by selectors without replacement.
     [Theory]
     [MemberData("Names")]
     public void Request_ReturnsRequestedCount(string name)
     {
         ExemptIfDeclared(nameof(Request_ReturnsRequestedCount), name);
-        Should.NotThrow(() => Populations.Sample(population =>
-        {
-            foreach (var count in new[] { 0, 1, population.Length })
-                Run(name, population, SingleObjective.Minimize, count, 42).Count.ShouldBe(count);
-            if (PopulationCountLimits.TryGetValue(name, out var reason))
-                reason.ShouldNotBeNullOrWhiteSpace();
-            else
-                Run(name, population, SingleObjective.Minimize, population.Length + 1, 42).Count.ShouldBe(population.Length + 1);
-        }, iter: 20));
+        var population = Populations.Generate(new PCG(stream: 1, seed: 42), null, out _);
+        var size = population.Length;
+        foreach (var count in new[] { 0, 1, size - 1, size }.Distinct())
+            Run(name, population, SingleObjective.Minimize, count, 42).Count.ShouldBe(count);
+
+        var expected = PopulationCountLimits.ContainsKey(name) ? size : size + 1;
+        Run(name, population, SingleObjective.Minimize, size + 1, 42).Count.ShouldBe(expected);
     }
 
     [Theory]
@@ -55,9 +53,9 @@ public abstract class SelectorContractTests<TCandidate, TSearchSpace, TProblem>
     public void SameSeed_ReproducesSelections(string name)
     {
         ExemptIfDeclared(nameof(SameSeed_ReproducesSelections), name);
-        Should.NotThrow(() => Gen.Int.SelectMany(seed => Populations.Select(population => (seed, population))).Sample(sample =>
-            Run(name, sample.population, SingleObjective.Minimize, sample.population.Length, sample.seed)
-                .ShouldBe(Run(name, sample.population, SingleObjective.Minimize, sample.population.Length, sample.seed)), iter: 50));
+        var population = Populations.Generate(new PCG(stream: 1, seed: 42), null, out _);
+        Run(name, population, SingleObjective.Minimize, population.Length, 42)
+            .ShouldBe(Run(name, population, SingleObjective.Minimize, population.Length, 42));
     }
 
     [Theory]

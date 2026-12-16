@@ -15,35 +15,21 @@ public class SingleCandidateMutatorTests
         new RandomOffsetMutator().MaxDegreeOfParallelism.ShouldBe(1);
     }
 
-    [Fact]
-    public void Mutate_WithConcurrentBatching_ProducesSequentialResults()
+    // Empty, singleton and two-item batches use the stream for each position in either execution mode.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Mutate_UsesTheStreamForEachBatchPosition(int count)
     {
-        var parents = Enumerable.Range(0, 64).ToArray();
+        int[] parents = [10, 20];
+        var random = RandomNumberGenerator.Create(42);
+        var expected = Enumerable.Range(0, count).Select(i => parents[i] + random.Fork(i).NextInt(0, 1000)).ToArray();
+        var sequential = new RandomOffsetMutator();
+        var concurrent = sequential with { MaxDegreeOfParallelism = 2 };
 
-        var sequential = new RandomOffsetMutator().Mutate(parents, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-        var concurrent = new RandomOffsetMutator { MaxDegreeOfParallelism = 4 }
-            .Mutate(parents, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-
-        concurrent.ShouldBe(sequential);
-    }
-
-    [Fact]
-    public void Mutate_WithEmptyBatch_ReturnsEmptyResult()
-    {
-        var mutator = new RandomOffsetMutator { MaxDegreeOfParallelism = -1 };
-
-        mutator.Mutate([], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void Mutate_CallsMutateCandidateOncePerParent()
-    {
-        var parents = new[] { 10, 20, 30 };
-
-        var offspring = new RandomOffsetMutator().Mutate(parents, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-
-        offspring.Count.ShouldBe(parents.Length);
-        offspring.ShouldAllBe(candidate => candidate >= 10);
+        sequential.Mutate(parents[..count], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBe(expected);
+        concurrent.Mutate(parents[..count], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBe(expected);
     }
 
     private sealed record RandomOffsetMutator : SingleCandidateMutator<int, DummySearchSpace<int>>

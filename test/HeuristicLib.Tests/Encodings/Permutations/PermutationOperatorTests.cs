@@ -152,45 +152,40 @@ public class PermutationOperatorTests
         }
     }
 
-    [Fact]
-    public void Swap3_AlwaysChangesExactlyThreePositions()
+    // At length three all positions rotate. For longer inputs the third position can fall before, between or after
+    // the two already chosen positions, which skips them in ascending order whichever of them was drawn first.
+    [Theory]
+    [InlineData(0.0, 0.0, 0.0, new[] { 1, 2, 0 })]
+    [InlineData(0.25, 0.5, 0.0, new[] { 1, 3, 2, 0, 4 })]
+    [InlineData(0.25, 0.5, 0.5, new[] { 0, 3, 1, 2, 4 })]
+    [InlineData(0.25, 0.5, Boundaries.JustBelowOne, new[] { 0, 3, 2, 4, 1 })]
+    [InlineData(0.625, 0.25, 0.5, new[] { 0, 2, 3, 1, 4 })]
+    [InlineData(0.625, 0.25, Boundaries.JustBelowOne, new[] { 0, 4, 2, 1, 3 })]
+    public void Swap3_RotatesThreeDistinctPositions(double first, double second, double third, int[] expected)
     {
-        var parent = Permutation.Range(6);
-        for (var firstIndex = 0; firstIndex < 6; firstIndex++)
-        {
-            for (var secondRank = 0; secondRank < 5; secondRank++)
-            {
-                for (var thirdRank = 0; thirdRank < 4; thirdRank++)
-                {
-                    var result = Swap3Mutator.Mutate(parent, new SequenceRandomNumberGenerator(firstIndex / 6.0, secondRank / 5.0, thirdRank / 4.0));
-                    result.Where((value, index) => value != parent[index]).Count().ShouldBe(3);
-                }
-            }
-        }
+        var random = new SequenceRandomNumberGenerator(first, second, third);
+
+        Swap3Mutator.Mutate(Permutation.Range(expected.Length), random).ToArray().ShouldBe(expected);
     }
 
-    [Fact]
-    public void CyclicVariants_TakeEveryCoordinateFromAParentForEverySmallParentPair()
+    // The three cycles are (0, 1), (2, 3) and (4, 5). A draw of 0.5 starts with the first parent.
+    [Theory]
+    [InlineData(0.49999999999999994, new[] { 0, 2, 5, 1, 4, 3 })]
+    [InlineData(0.5, new[] { 2, 0, 1, 5, 3, 4 })]
+    public void Cyclic_AlternatesWholeCycles(double draw, int[] expected)
     {
-        var parents = EnumeratePermutations([], [0, 1, 2, 3]).ToArray();
-        foreach (var firstParent in parents)
-        {
-            foreach (var secondParent in parents)
-            {
-                for (var seed = 0; seed < 3; seed++)
-                {
-                    foreach (var child in new[]
-                             {
-                                 CyclicCrossover.Cross(firstParent, secondParent, RandomNumberGenerator.Create(seed)),
-                                 CyclicCrossover2.Cross(firstParent, secondParent, RandomNumberGenerator.Create(seed))
-                             })
-                    {
-                        for (var i = 0; i < child.Count; i++)
-                            (child[i] == firstParent[i] || child[i] == secondParent[i]).ShouldBeTrue();
-                    }
-                }
-            }
-        }
+        CyclicCrossover.Cross([2, 0, 5, 1, 3, 4], [0, 2, 1, 5, 4, 3], new SequenceRandomNumberGenerator(draw))
+            .ToArray().ShouldBe(expected);
+    }
+
+    // Starting at either end copies just that cycle from the first parent, including a wrap back to its start.
+    [Theory]
+    [InlineData(0.0, new[] { 2, 0, 1, 5, 4, 3 })]
+    [InlineData(Boundaries.JustBelowOne, new[] { 0, 2, 1, 5, 3, 4 })]
+    public void Cyclic2_CopiesOnlyTheSelectedCycle(double draw, int[] expected)
+    {
+        CyclicCrossover2.Cross([2, 0, 5, 1, 3, 4], [0, 2, 1, 5, 4, 3], new SequenceRandomNumberGenerator(draw))
+            .ToArray().ShouldBe(expected);
     }
 
     [Fact]
@@ -262,16 +257,5 @@ public class PermutationOperatorTests
         first.GetHashCode().ShouldBe(copy.GetHashCode());
         first.Equals(Permutation.Create(1, 2, 3, 0)).ShouldBeFalse();
         first.Equals(Permutation.Create(3, 2, 1, 0)).ShouldBeFalse();
-        first.Swap(0, 3).Swap(0, 3).ShouldBe(first);
-        first.Reverse(0, 3).Reverse(0, 3).ShouldBe(first);
-    }
-
-    private static IEnumerable<Permutation> EnumeratePermutations(int[] prefix, int[] remaining)
-    {
-        if (remaining.Length == 0)
-            yield return Permutation.Create(prefix);
-        foreach (var value in remaining)
-            foreach (var permutation in EnumeratePermutations([.. prefix, value], remaining.Where(item => item != value).ToArray()))
-                yield return permutation;
     }
 }

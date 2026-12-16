@@ -103,6 +103,7 @@ public sealed class ProportionalSamplingTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
+    [InlineData(3)]
     [InlineData(4)]
     public void SampleProportionalWithoutRepetition_ChoosesEachItemAtMostOnce(int count)
     {
@@ -113,6 +114,24 @@ public sealed class ProportionalSamplingTests
         chosen.Length.ShouldBe(Math.Min(count, items.Length));
         chosen.ShouldBeUnique();
         chosen.ShouldBeSubsetOf(items);
+    }
+
+    // Interior draws distinguish proportional from uniform picks when totals overflow or are tiny.
+    // With subnormal weights the first interval ends at 0.25, even when the unscaled product rounds up.
+    [Theory]
+    [InlineData(double.MaxValue, double.MaxValue / 2, 1.0, 0.6, 0)]
+    [InlineData(1e-300, 2e-300, 3e-300, 0.25, 1)]
+    [InlineData(double.Epsilon, 3 * double.Epsilon, 0.0, 0.2, 0)]
+    [InlineData(double.Epsilon, 3 * double.Epsilon, 0.0, 0.3, 1)]
+    public void SampleProportionalWithoutRepetition_PreservesWeightRatiosAtExtremeScales(
+        double first, double second, double third, double draw, int expected)
+    {
+        int[] positions = [0, 1, 2];
+        var random = new SequenceRandomNumberGenerator(draw);
+
+        var chosen = positions.SampleProportionalWithoutRepetition(random, 1, [first, second, third]).Single();
+
+        chosen.ShouldBe(expected);
     }
 
     // weights: every path of the sampler, including infinities, never-chosen values, equal weights, tiny and huge totals
@@ -134,12 +153,11 @@ public sealed class ProportionalSamplingTests
     {
         var positions = Enumerable.Range(0, weights.Length).ToArray();
 
-        for (ulong seed = 0; seed < 20; seed++)
-        {
-            var chosen = positions.SampleProportionalWithoutRepetition(RandomNumberGenerator.Create(seed), weights.Length, weights);
+        // Alternate the first and last selectable entries as the remaining set shrinks.
+        double[] draws = [0.0, Boundaries.JustBelowOne, 0.5, 0.0, Boundaries.JustBelowOne];
+        var chosen = positions.SampleProportionalWithoutRepetition(new SequenceRandomNumberGenerator(draws), weights.Length, weights);
 
-            chosen.ShouldBe(SamplerPicks(weights, RandomNumberGenerator.Create(seed)));
-        }
+        chosen.ShouldBe(SamplerPicks(weights, new SequenceRandomNumberGenerator(draws)));
     }
 
     [Fact]

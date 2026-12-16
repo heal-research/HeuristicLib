@@ -2,53 +2,18 @@ namespace HEAL.HeuristicLib.Tests.Optimization;
 
 public class CrowdingDistanceTests
 {
-    [Fact]
-    public void EmptyPopulation_ReturnsEmpty()
+    // Up to two points are all extremes. With three distinct points the middle spans the full range.
+    [Theory]
+    [InlineData(new double[0], new double[0])]
+    [InlineData(new[] { 5.0 }, new[] { double.PositiveInfinity })]
+    [InlineData(new[] { 0.0, 5.0 }, new[] { double.PositiveInfinity, double.PositiveInfinity })]
+    [InlineData(new[] { 5.0, 0.0, 10.0 }, new[] { 1.0, double.PositiveInfinity, double.PositiveInfinity })]
+    [InlineData(new[] { 5.0, 5.0, 5.0 }, new[] { 0.0, 0.0, 0.0 })]
+    public void SingleObjective_NormalizesInteriorDistancesInInputOrder(double[] values, double[] expected)
     {
-        var pop = Array.Empty<ObjectiveVector>();
+        var population = values.Select(value => OV(value)).ToArray();
 
-        var d = CrowdingDistance.CalculateCrowdingDistances(pop);
-
-        d.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void SingleIndividual_ReturnsInfinity()
-    {
-        var pop = new[] { OV(1.0, 2.0) };
-
-        var d = CrowdingDistance.CalculateCrowdingDistances(pop);
-
-        d.ShouldHaveSingleItem();
-        double.IsPositiveInfinity(d[0]).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void TwoIndividuals_ReturnBothInfinity()
-    {
-        var pop = new[] { OV(1.0), OV(2.0) };
-
-        var d = CrowdingDistance.CalculateCrowdingDistances(pop);
-
-        d.Length.ShouldBe(2);
-        double.IsPositiveInfinity(d[0]).ShouldBeTrue();
-        double.IsPositiveInfinity(d[1]).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void OneObjective_ThreeIndividuals_MinAndMaxAreInfinity_MiddleFinite()
-    {
-        // objective values: 0, 5, 10
-        var pop = new[] { OV(0.0), OV(5.0), OV(10.0) };
-
-        var d = CrowdingDistance.CalculateCrowdingDistances(pop);
-
-        double.IsPositiveInfinity(d[0]).ShouldBeTrue();
-        double.IsPositiveInfinity(d[1]).ShouldBeFalse();
-        double.IsPositiveInfinity(d[2]).ShouldBeTrue();
-
-        // middle should be (next-prev)/range = (10-0)/10 = 1.0
-        d[1].ShouldBe(1.0, 1e-12);
+        CrowdingDistance.CalculateCrowdingDistances(population).ShouldBe(expected);
     }
 
     [Fact]
@@ -71,33 +36,16 @@ public class CrowdingDistanceTests
     }
 
     [Fact]
-    public void TiedExtremes_AllIndividualsWithMinOrMaxShouldBeInfinity_PerObjective()
+    public void TiedExtremes_LeaveOneBoundaryPointPerEnd()
     {
-        // This test will likely FAIL with your current code:
-        // it only sets infinity for indices[0] and indices[^1],
-        // not for all points that share the min or max.
-        var pop = new[] {
-      OV(0.0), OV(0.0), // tied min
-      OV(5.0), OV(10.0), OV(10.0) // tied max
-    };
+        var population = new[] { OV(0), OV(0), OV(5), OV(10), OV(10) };
 
-        var d = CrowdingDistance.CalculateCrowdingDistances(pop);
+        var distances = CrowdingDistance.CalculateCrowdingDistances(population);
 
-        double.IsPositiveInfinity(d[0]).ShouldBeTrue();
-        // double.IsPositiveInfinity(d[1]).ShouldBeTrue(); // expected if "all extremes" should be infinite
-        double.IsPositiveInfinity(d[2]).ShouldBeFalse();
-        // double.IsPositiveInfinity(d[3]).ShouldBeTrue();
-        double.IsPositiveInfinity(d[4]).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void AllObjectiveValuesEqual_ReturnsZeroDistances()
-    {
-        var pop = new[] { OV(5.0), OV(5.0), OV(5.0) };
-
-        var d = CrowdingDistance.CalculateCrowdingDistances(pop);
-
-        d.ShouldBe([0.0, 0.0, 0.0]);
+        // Equal points can exchange places during sorting.
+        distances[..2].Order().ShouldBe([0.5, double.PositiveInfinity]);
+        distances[2].ShouldBe(1.0);
+        distances[3..].Order().ShouldBe([0.5, double.PositiveInfinity]);
     }
 
     private static ObjectiveVector OV(params double[] values) => new(values);

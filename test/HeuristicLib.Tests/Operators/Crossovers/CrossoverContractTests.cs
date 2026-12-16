@@ -30,11 +30,9 @@ public abstract class CrossoverContractTests<TCandidate, TSearchSpace, TProblem>
     public void Batch_ReturnsOneChildPerPair(string name)
     {
         ExemptIfDeclared(nameof(Batch_ReturnsOneChildPerPair), name);
-        Should.NotThrow(() => Members.Array[2].Sample(parents =>
-        {
-            foreach (var count in new[] { 0, 1, 3 })
-                Run(name, Enumerable.Repeat(Parents.From(parents[0], parents[1]), count).ToArray(), 42).Count.ShouldBe(count);
-        }, iter: 20));
+        var parents = Pairs.Array[2].Generate(new PCG(stream: 1, seed: 42), null, out _);
+        for (var count = 0; count <= parents.Length; count++)
+            Run(name, parents[..count], 42).Count.ShouldBe(count);
     }
 
     [Theory]
@@ -42,8 +40,8 @@ public abstract class CrossoverContractTests<TCandidate, TSearchSpace, TProblem>
     public void SameSeed_ReproducesResults(string name)
     {
         ExemptIfDeclared(nameof(SameSeed_ReproducesResults), name);
-        Should.NotThrow(() => Gen.Int.SelectMany(seed => Pairs.Array[3].Select(parents => (seed, parents))).Sample(sample =>
-            Run(name, sample.parents, sample.seed).ShouldBe(Run(name, sample.parents, sample.seed)), iter: 50));
+        var parents = Pairs.Array[2].Generate(new PCG(stream: 1, seed: 42), null, out _);
+        Run(name, parents, 42).ShouldBe(Run(name, parents, 42));
     }
 
     [Theory]

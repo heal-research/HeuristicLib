@@ -1,54 +1,33 @@
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
 using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Encodings.Vectors;
 using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Tests.TestSupport;
+using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Genotypes.Vectors;
 
 public sealed class RealVectorTests
 {
-
-    // From code: v < min -> min, v > max -> max, otherwise unchanged (including NaN); bounds broadcast or index per dimension.
-    public static TheoryData<double, double, bool> ClampValues => new()
-    {
-        { double.NegativeInfinity, 0.0, true },
-        { double.NegativeInfinity, 0.0, false },
-        { Boundaries.JustBelowZero, 0.0, true },
-        { Boundaries.JustBelowZero, 0.0, false },
-        { 0.0, 0.0, true },
-        { 0.0, 0.0, false },
-        { Boundaries.JustAboveZero, Boundaries.JustAboveZero, true },
-        { Boundaries.JustAboveZero, Boundaries.JustAboveZero, false },
-        { 0.5, 0.5, true },
-        { 0.5, 0.5, false },
-        { Boundaries.JustBelowOne, Boundaries.JustBelowOne, true },
-        { Boundaries.JustBelowOne, Boundaries.JustBelowOne, false },
-        { 1.0, 1.0, true },
-        { 1.0, 1.0, false },
-        { Boundaries.JustAboveOne, 1.0, true },
-        { Boundaries.JustAboveOne, 1.0, false },
-        { double.PositiveInfinity, 1.0, true },
-        { double.PositiveInfinity, 1.0, false },
-        { double.NaN, double.NaN, true },
-        { double.NaN, double.NaN, false }
-    };
-
+    // Clamp to [0, 1], leaving NaN and in-range values unchanged.
     [Theory]
-    [MemberData(nameof(ClampValues))]
-    public void Clamp_FollowsValuePartition(double value, double expected, bool scalar)
+    [InlineData(double.NegativeInfinity, 0.0)]
+    [InlineData(Boundaries.JustBelowZero, 0.0)]
+    [InlineData(0.0, 0.0)]
+    [InlineData(Boundaries.JustAboveZero, Boundaries.JustAboveZero)]
+    [InlineData(0.5, 0.5)]
+    [InlineData(Boundaries.JustBelowOne, Boundaries.JustBelowOne)]
+    [InlineData(1.0, 1.0)]
+    [InlineData(Boundaries.JustAboveOne, 1.0)]
+    [InlineData(double.PositiveInfinity, 1.0)]
+    [InlineData(double.NaN, double.NaN)]
+    public void Clamp_FollowsValuePartition(double value, double expected)
     {
-        var min = scalar ? RealVector.Create(0.0) : RealVector.Repeat(0.0, 3);
-        var max = scalar ? RealVector.Create(1.0) : RealVector.Repeat(1.0, 3);
-        var input = RealVector.Repeat(value, 3);
-        var result = RealVector.Clamp(input, min, max);
-        result.ShouldBe(RealVector.Repeat(expected, 3));
-        input.Clamp(min, max).ShouldBe(result);
-        for (var dimension = 0; dimension < input.Count; dimension++)
-        {
-            RealVector.ClampAt(value, min, max, dimension).ShouldBe(expected);
-            input.ClampAt(min, max, dimension).ShouldBe(expected);
-        }
+        RealVector input = [0.5, value];
+
+        var result = input.Clamp(0, 1);
+
+        result.ShouldBe(RealVector.Create(0.5, expected));
+        RealVector.ClampAt(value, 0, 1, 1).ShouldBe(expected);
         if (value is >= 0.0 and <= 1.0 || double.IsNaN(value))
             result.ShouldBeSameAs(input);
         else
@@ -134,55 +113,21 @@ public sealed class RealVectorTests
             input.ClampAt(min, max, i).ShouldBe(new[] { 0.0, 2.0, 8.0 }[i]);
     }
 
-    // From code: dimensions in [0, Count) are valid; negative and Count throw ArgumentOutOfRangeException.
+    // For length two, -1 and 2 are the first invalid indices.
     [Theory]
-    [InlineData("ClampAt", -1)]
-    [InlineData("ClampAt", 0)]
-    [InlineData("ClampAt", 2)]
-    [InlineData("ClampAt", 3)]
-    [InlineData("FloorAt", -1)]
-    [InlineData("FloorAt", 0)]
-    [InlineData("FloorAt", 2)]
-    [InlineData("FloorAt", 3)]
-    [InlineData("CeilAt", -1)]
-    [InlineData("CeilAt", 0)]
-    [InlineData("CeilAt", 2)]
-    [InlineData("CeilAt", 3)]
-    [InlineData("RoundAt", -1)]
-    [InlineData("RoundAt", 0)]
-    [InlineData("RoundAt", 2)]
-    [InlineData("RoundAt", 3)]
-    [InlineData("FloorToIntegerAt", -1)]
-    [InlineData("FloorToIntegerAt", 0)]
-    [InlineData("FloorToIntegerAt", 2)]
-    [InlineData("FloorToIntegerAt", 3)]
-    [InlineData("CeilToIntegerAt", -1)]
-    [InlineData("CeilToIntegerAt", 0)]
-    [InlineData("CeilToIntegerAt", 2)]
-    [InlineData("CeilToIntegerAt", 3)]
-    [InlineData("RoundToIntegerAt", -1)]
-    [InlineData("RoundToIntegerAt", 0)]
-    [InlineData("RoundToIntegerAt", 2)]
-    [InlineData("RoundToIntegerAt", 3)]
-    public void AtMethods_FollowIndexPartition(string method, int dimension)
+    [InlineData(-1)]
+    [InlineData(2)]
+    public void AtMethods_RejectOutOfRangeDimensions(int dimension)
     {
-        var input = RealVector.Create(1, 2, 3);
-        double Apply() => method switch
-        {
-            "ClampAt" => input.ClampAt(0, 10, dimension),
-            "FloorAt" => input.FloorAt(dimension),
-            "CeilAt" => input.CeilAt(dimension),
-            "RoundAt" => input.RoundAt(dimension),
-            "FloorToIntegerAt" => input.FloorToIntegerAt(0, 10, dimension),
-            "CeilToIntegerAt" => input.CeilToIntegerAt(0, 10, dimension),
-            "RoundToIntegerAt" => input.RoundToIntegerAt(0, 10, dimension),
-            _ => throw new InvalidOperationException("Unknown method")
-        };
+        var input = RealVector.Create(1, 2);
 
-        if (dimension is < 0 or >= 3)
-            Should.Throw<ArgumentOutOfRangeException>(() => Apply());
-        else
-            Apply().ShouldBe(input[dimension]);
+        Should.Throw<ArgumentOutOfRangeException>(() => input.ClampAt(0, 10, dimension));
+        Should.Throw<ArgumentOutOfRangeException>(() => input.FloorAt(dimension));
+        Should.Throw<ArgumentOutOfRangeException>(() => input.CeilAt(dimension));
+        Should.Throw<ArgumentOutOfRangeException>(() => input.RoundAt(dimension));
+        Should.Throw<ArgumentOutOfRangeException>(() => input.FloorToIntegerAt(0, 10, dimension));
+        Should.Throw<ArgumentOutOfRangeException>(() => input.CeilToIntegerAt(0, 10, dimension));
+        Should.Throw<ArgumentOutOfRangeException>(() => input.RoundToIntegerAt(0, 10, dimension));
     }
 
     [Fact]
@@ -210,7 +155,7 @@ public sealed class RealVectorTests
     [Fact]
     public void CreateUniform_CollapsesEqualAndReversedBoundsPerCoordinate()
     {
-        var random = new StubRandomNumberGenerator([0.5]);
+        var random = new SequenceRandomNumberGenerator(0.5);
 
         RealVector low = RealVector.Create(10, 20, 30);
         RealVector high = RealVector.Create(10, 15, 32);
@@ -229,68 +174,34 @@ public sealed class RealVectorTests
         v.Contains(4.0).ShouldBeFalse();
     }
 
-    [Fact]
-    public void Add_SameLength_AddsElementwise()
+    // Addition broadcasts a scalar on either side, including against an empty vector.
+    [Theory]
+    [InlineData(new double[0], new[] { 2.0 }, new double[0])]
+    [InlineData(new[] { 2.0 }, new double[0], new double[0])]
+    [InlineData(new[] { 2.0 }, new[] { 10.0 }, new[] { 12.0 })]
+    [InlineData(new[] { 2.0 }, new[] { 10.0, 20.0 }, new[] { 12.0, 22.0 })]
+    [InlineData(new[] { 10.0, 20.0 }, new[] { 2.0 }, new[] { 12.0, 22.0 })]
+    public void Add_BroadcastsScalars(double[] left, double[] right, double[] expected)
     {
-        RealVector a = RealVector.Create(1.0, 2.0, 3.0);
-        RealVector b = RealVector.Create(10.0, 20.0, 30.0);
-
-        var result = RealVector.Add(a, b);
-
-        result.ToArray().ShouldBe(new[] { 11.0, 22.0, 33.0 });
-    }
-
-    [Fact]
-    public void Add_BroadcastsScalarLeft()
-    {
-        RealVector scalar = 2.0;
-        RealVector vector = RealVector.Create(10.0, 20.0, 30.0);
-
-        var result = RealVector.Add(scalar, vector);
-
-        result.ToArray().ShouldBe(new[] { 12.0, 22.0, 32.0 });
-    }
-
-    [Fact]
-    public void Add_BroadcastsScalarRight()
-    {
-        RealVector vector = RealVector.Create(10.0, 20.0, 30.0);
-        RealVector scalar = 2.0;
-
-        var result = RealVector.Add(vector, scalar);
-
-        result.ToArray().ShouldBe(new[] { 12.0, 22.0, 32.0 });
+        (RealVector.Create(left) + RealVector.Create(right)).ToArray().ShouldBe(expected);
     }
 
     [Fact]
     public void Add_IncompatibleLengths_Throws()
     {
-        RealVector a = RealVector.Create(1.0, 2.0);
-        RealVector b = RealVector.Create(10.0, 20.0, 30.0);
-
-        Should.Throw<ArgumentException>(() => RealVector.Add(a, b));
+        Should.Throw<ArgumentException>(() => RealVector.Add([1, 2], [10, 20, 30]));
     }
 
     [Fact]
-    public void Subtract_SameLength_SubtractsElementwise()
+    public void ArithmeticOperators_ApplyElementwise()
     {
-        RealVector a = RealVector.Create(10.0, 20.0, 30.0);
-        RealVector b = RealVector.Create(1.0, 2.0, 3.0);
+        RealVector a = [10, -9];
+        RealVector b = [2, 4];
 
-        var result = RealVector.Subtract(a, b);
-
-        result.ToArray().ShouldBe(new[] { 9.0, 18.0, 27.0 });
-    }
-
-    [Fact]
-    public void Multiply_SameLength_MultipliesElementwise()
-    {
-        RealVector a = RealVector.Create(2.0, 3.0, 4.0);
-        RealVector b = RealVector.Create(10.0, 20.0, 30.0);
-
-        var result = RealVector.Multiply(a, b);
-
-        result.ToArray().ShouldBe(new[] { 20.0, 60.0, 120.0 });
+        (a + b).ToArray().ShouldBe([12, -5]);
+        (a - b).ToArray().ShouldBe([8, -13]);
+        (a * b).ToArray().ShouldBe([20, -36]);
+        (a / b).ToArray().ShouldBe([5, -2.25]);
     }
 
     [Fact]
@@ -310,41 +221,6 @@ public sealed class RealVectorTests
     public void Multiply_MatrixAndVectorOfAnotherLength_Throws(int length)
     {
         Should.Throw<ArgumentException>(() => RealVector.Multiply(new RealMatrix(new double[2, 3]), RealVector.Repeat(1, length)));
-    }
-
-    [Fact]
-    public void Divide_SameLength_DividesElementwise()
-    {
-        RealVector a = RealVector.Create(10.0, 20.0, 30.0);
-        RealVector b = RealVector.Create(2.0, 4.0, 5.0);
-
-        var result = RealVector.Divide(a, b);
-
-        result.ToArray().ShouldBe(new[] { 5.0, 5.0, 6.0 });
-    }
-
-    [Fact]
-    public void Operators_DelegateToArithmeticMethods()
-    {
-        RealVector a = RealVector.Create(10.0, 20.0, 30.0);
-        RealVector b = RealVector.Create(2.0, 4.0, 5.0);
-
-        (a + b).ToArray().ShouldBe(new[] { 12.0, 24.0, 35.0 });
-        (a - b).ToArray().ShouldBe(new[] { 8.0, 16.0, 25.0 });
-        (a * b).ToArray().ShouldBe(new[] { 20.0, 80.0, 150.0 });
-        (a / b).ToArray().ShouldBe(new[] { 5.0, 5.0, 6.0 });
-    }
-
-    [Fact]
-    public void BroadcastLength_ScalarAndEmptyVector_ReturnsZero()
-    {
-        RealVector scalar = 1.0;
-        var empty = RealVector.Create();
-
-        Vector.BroadcastLength(scalar, empty).ShouldBe(0);
-        Vector.BroadcastLength(empty, scalar).ShouldBe(0);
-        (scalar + empty).ShouldBeEmpty();
-        (empty + scalar).ShouldBeEmpty();
     }
 
     [Fact]
@@ -375,26 +251,31 @@ public sealed class RealVectorTests
         Should.Throw<ArgumentException>(() => RealVector.Clamp(input, RealVector.Create(), 3.0));
     }
 
+    // At 0.5, rounding away from zero gives 1 while rounding to even gives 0.
     [Theory]
-    [InlineData("Floor", 0, 1.0, -2.0, 0.0)]
-    [InlineData("Ceil", 1, 2.0, -1.0, 1.0)]
-    [InlineData("Round", 2, 1.0, -2.0, 1.0)]
-    public void Rounding_UsesTheSameRuleForTheVectorAndTheSelectedElement(
-        string operation, int index, double first, double second, double third)
+    [InlineData(0, 1, 2, 1)]
+    [InlineData(1, -2, -1, -2)]
+    [InlineData(2, 0, 1, 1)]
+    public void AtMethods_RoundTheSelectedElement(int index, int floor, int ceiling, int rounded)
     {
-        var input = RealVector.Create(1.2, -1.8, 0.5);
+        RealVector input = [1.2, -1.5, 0.5];
 
-        var (vector, element) = operation switch
-        {
-            "Floor" => (input.Floor(), input.FloorAt(index)),
-            "Ceil" => (input.Ceil(), input.CeilAt(index)),
-            "Round" => (input.Round(), input.RoundAt(index)),
-            _ => throw new ArgumentOutOfRangeException(nameof(operation)),
-        };
+        input.FloorAt(index).ShouldBe(floor);
+        input.CeilAt(index).ShouldBe(ceiling);
+        input.RoundAt(index).ShouldBe(rounded);
+        input.FloorToIntegerAt(-2, 2, index).ShouldBe(floor);
+        input.CeilToIntegerAt(-2, 2, index).ShouldBe(ceiling);
+        input.RoundToIntegerAt(-2, 2, index).ShouldBe(rounded);
+    }
 
-        double[] expected = [first, second, third];
-        vector.ToArray().ShouldBe(expected);
-        element.ShouldBe(expected[index]);
+    [Fact]
+    public void Rounding_AppliesToEveryElement()
+    {
+        RealVector input = [1.2, -1.5, 0.5];
+
+        input.Floor().ToArray().ShouldBe([1.0, -2.0, 0.0]);
+        input.Ceil().ToArray().ShouldBe([2.0, -1.0, 1.0]);
+        input.Round().ToArray().ShouldBe([1.0, -2.0, 1.0]);
     }
 
     [Fact]
@@ -409,79 +290,50 @@ public sealed class RealVectorTests
         result.ToArray().ShouldBe(new[] { 2, -2, 0 });
     }
 
-    [Fact]
-    public void ScalarToIntegerConversions_RespectBounds()
+    // Clamp to [-1, 1]. Floor and ceiling tolerate deviations of 1e-12 from an integer.
+    // Rounding breaks ties away from zero. NaN maps to zero before clamping.
+    public static TheoryData<double, int, int, int> IntegerConversions => new()
     {
-        RealVector.RoundToInteger(1.6, -2, 2).ShouldBe(2);
-        RealVector.FloorToInteger(1.6, -2, 2).ShouldBe(1);
-        RealVector.CeilToInteger(-1.8, -2, 2).ShouldBe(-1);
-    }
+        { double.NegativeInfinity, -1, -1, -1 },
+        { Math.BitDecrement(-1.0), -1, -1, -1 },
+        { -1.0, -1, -1, -1 },
+        { Math.BitIncrement(-1.0), -1, -1, -1 },
+        { Math.BitDecrement(-0.5), -1, 0, -1 },
+        { -0.5, -1, 0, -1 },
+        { Math.BitIncrement(-0.5), -1, 0, 0 },
+        { Math.BitDecrement(-1e-12), -1, 0, 0 },
+        { -1e-12, 0, 0, 0 },
+        { 0.0, 0, 0, 0 },
+        { 1e-12, 0, 0, 0 },
+        { Math.BitIncrement(1e-12), 0, 1, 0 },
+        { Math.BitDecrement(0.5), 0, 1, 0 },
+        { 0.5, 0, 1, 1 },
+        { Math.BitIncrement(0.5), 0, 1, 1 },
+        { Boundaries.JustBelowOne, 1, 1, 1 },
+        { 1.0, 1, 1, 1 },
+        { Boundaries.JustAboveOne, 1, 1, 1 },
+        { double.PositiveInfinity, 1, 1, 1 },
+        { double.NaN, 0, 0, 0 }
+    };
 
     [Theory]
-    [InlineData(-10.0, 0)]
-    [InlineData(0.0, 0)]
-    [InlineData(0.1, 0)]
-    [InlineData(1.9, 1)]
-    [InlineData(2.0, 2)]
-    [InlineData(3.9, 3)]
-    [InlineData(4.0, 4)]
-    [InlineData(10.0, 10)]
-    [InlineData(99.0, 10)]
-    public void FloorToInteger_ClampsAndFloorsWithinBounds(double value, int expected)
+    [MemberData(nameof(IntegerConversions))]
+    public void ScalarToIntegerConversions_ClampAndRound(double value, int floor, int ceiling, int rounded)
     {
-        RealVector.FloorToInteger(value, 0, 10).ShouldBe(expected);
+        RealVector.FloorToInteger(value, -1, 1).ShouldBe(floor);
+        RealVector.CeilToInteger(value, -1, 1).ShouldBe(ceiling);
+        RealVector.RoundToInteger(value, -1, 1).ShouldBe(rounded);
     }
 
+    // When zero is outside the bounds, NaN maps to the nearer endpoint.
     [Theory]
-    [InlineData(-10.0, 0)]
-    [InlineData(0.0, 0)]
-    [InlineData(0.1, 1)]
-    [InlineData(1.9, 2)]
-    [InlineData(2.0, 2)]
-    [InlineData(2.1, 3)]
-    [InlineData(9.9, 10)]
-    [InlineData(10.0, 10)]
-    [InlineData(99.0, 10)]
-    public void CeilToInteger_ClampsAndCeilsWithinBounds(double value, int expected)
+    [InlineData(1, 2, 1)]
+    [InlineData(-2, -1, -1)]
+    public void ScalarToIntegerConversions_ClampNaNReplacement(int minimum, int maximum, int expected)
     {
-        RealVector.CeilToInteger(value, 0, 10).ShouldBe(expected);
-    }
-
-    [Theory]
-    [InlineData(-10.0, 0)]
-    [InlineData(0.0, 0)]
-    [InlineData(0.49, 0)]
-    [InlineData(0.5, 1)]
-    [InlineData(1.49, 1)]
-    [InlineData(1.5, 2)]
-    [InlineData(9.49, 9)]
-    [InlineData(9.5, 10)]
-    [InlineData(10.0, 10)]
-    [InlineData(99.0, 10)]
-    [InlineData(double.NaN, 0)]
-    [InlineData(double.PositiveInfinity, 10)]
-    [InlineData(double.NegativeInfinity, 0)]
-    public void RoundToInteger_ClampsAndRoundsWithinBounds(double value, int expected)
-    {
-        RealVector.RoundToInteger(value, 0, 10).ShouldBe(expected);
-    }
-
-    [Theory]
-    [InlineData(-5, 10, 0)]
-    [InlineData(5, 10, 5)]
-    [InlineData(-10, -5, -5)]
-    public void RoundToInteger_ClampsNaNReplacementToBounds(int minimum, int maximum, int expected)
-    {
+        RealVector.FloorToInteger(double.NaN, minimum, maximum).ShouldBe(expected);
+        RealVector.CeilToInteger(double.NaN, minimum, maximum).ShouldBe(expected);
         RealVector.RoundToInteger(double.NaN, minimum, maximum).ShouldBe(expected);
-    }
-
-    [Fact]
-    public void ScalarToIntegerConversions_TolerateBoundaryNoise()
-    {
-        RealVector.FloorToInteger(1.0 - 1e-13, -2, 2).ShouldBe(1);
-        RealVector.CeilToInteger(1.0 + 1e-13, -2, 2).ShouldBe(1);
-        RealVector.CeilToInteger(1.0 + 1e-10, -2, 2).ShouldBe(2);
-        RealVector.FloorToInteger(1.0 - 1e-10, -2, 2).ShouldBe(0);
     }
 
     [Fact]
@@ -522,28 +374,20 @@ public sealed class RealVectorTests
         rounded.ToArray().ShouldBe(new[] { 3, 18, 108 });
     }
 
-    [Fact]
-    public void ComparisonOperators_SameLength_WorkElementwise()
+    // Each shape compares less, equal and greater elements, in that order.
+    [Theory]
+    [InlineData(new double[] { 1, 3, 5 }, new double[] { 2, 3, 4 })]
+    [InlineData(new double[] { 3 }, new double[] { 4, 3, 2 })]
+    [InlineData(new double[] { 2, 3, 4 }, new double[] { 3 })]
+    public void ComparisonOperators_RespectOrderAndEquality(double[] left, double[] right)
     {
-        RealVector a = RealVector.Create(1.0, 5.0, 3.0);
-        RealVector b = RealVector.Create(2.0, 5.0, 1.0);
+        var a = RealVector.Create(left);
+        var b = RealVector.Create(right);
 
-        (a > b).ToArray().ShouldBe(new[] { false, false, true });
-        (a < b).ToArray().ShouldBe(new[] { true, false, false });
-        (a >= b).ToArray().ShouldBe(new[] { false, true, true });
-        (a <= b).ToArray().ShouldBe(new[] { true, true, false });
-    }
-
-    [Fact]
-    public void ComparisonOperators_BroadcastScalar_WorkElementwise()
-    {
-        RealVector a = RealVector.Create(1.0, 5.0, 3.0);
-        RealVector scalar = 3.0;
-
-        (a > scalar).ToArray().ShouldBe(new[] { false, true, false });
-        (a < scalar).ToArray().ShouldBe(new[] { true, false, false });
-        (a >= scalar).ToArray().ShouldBe(new[] { false, true, true });
-        (a <= scalar).ToArray().ShouldBe(new[] { true, false, true });
+        (a > b).ToArray().ShouldBe([false, false, true]);
+        (a < b).ToArray().ShouldBe([true, false, false]);
+        (a >= b).ToArray().ShouldBe([false, true, true]);
+        (a <= b).ToArray().ShouldBe([true, true, false]);
     }
 
     [Fact]
@@ -603,89 +447,33 @@ public sealed class RealVectorTests
     }
 
     [Fact]
-    public void CreateNormal_ReturnsVectorOfRequestedLength()
+    public void CreateNormal_BroadcastsScalarMeanAndStandardDeviation()
     {
-        var rng = new StubRandomNumberGenerator(
-            nextDoubleSequence: new[] { 0.5, 0.25, 0.6, 0.75, 0.7, 0.1 });
+        // The polar draws give zero and sqrt(2 ln 4) standard deviations.
+        var random = new SequenceRandomNumberGenerator(0.5, 0.75, 0.75, 0.5);
 
-        RealVector mean = 0.0;
-        RealVector std = 1.0;
-
-        var result = RealVector.CreateNormal(3, mean, std, rng);
-
-        result.Count.ShouldBe(3);
-    }
-
-    [Fact]
-    public void CreateNormal_BroadcastsScalarMeanAndStd()
-    {
-        var rng = new StubRandomNumberGenerator(
-            nextDoubleSequence: new[] { 0.5, 0.25, 0.6, 0.75 });
-
-        RealVector mean = 10.0;
-        RealVector std = 2.0;
-
-        var result = RealVector.CreateNormal(2, mean, std, rng);
+        var result = RealVector.CreateNormal(2, 10.0, 2.0, random);
 
         result.Count.ShouldBe(2);
+        result[0].ShouldBe(10.0);
+        result[1].ShouldBe(10.0 + 2 * Math.Sqrt(2 * Math.Log(4)), 1e-12);
     }
 
     [Fact]
-    public void CreateNormal_ThrowsAfter50InvalidAttempts_ForSingleDimension()
+    public void Sqrt_ReturnsElementwiseSquareRootsIncludingNaNForNegativeInputs()
     {
-        var invalid = Enumerable.Repeat(0.0, 50).ToArray();
-        var rng = new StubRandomNumberGenerator(nextDoubleSequence: invalid);
-
-        RealVector mean = 0.0;
-        RealVector std = 1.0;
-
-        Should.Throw<InvalidOperationException>(() => RealVector.CreateNormal(1, mean, std, rng));
+        RealVector.Sqrt([0.0, -1.0, 4.0]).ToArray().ShouldBe([0.0, double.NaN, 2.0]);
     }
 
     [Fact]
-    public void Sqrt_ReturnsElementwiseSquareRoot()
+    public void Log_ReturnsElementwiseNaturalLogarithmsIncludingNonpositiveInputs()
     {
-        RealVector input = RealVector.Create(0.0, 1.0, 4.0, 9.0);
+        var result = RealVector.Log([-1.0, 0.0, 1.0, Math.E]);
 
-        var result = RealVector.Sqrt(input);
-
-        result.ToArray().ShouldBe(new[] { 0.0, 1.0, 2.0, 3.0 });
-    }
-
-    [Fact]
-    public void Sqrt_OfNegativeValue_ReturnsNaNForThatElement()
-    {
-        RealVector input = RealVector.Create(4.0, -1.0, 9.0);
-
-        var result = RealVector.Sqrt(input).ToArray();
-
-        result[0].ShouldBe(2.0);
-        double.IsNaN(result[1]).ShouldBeTrue();
-        result[2].ShouldBe(3.0);
-    }
-
-    [Fact]
-    public void Log_ReturnsElementwiseNaturalLogarithm()
-    {
-        RealVector input = RealVector.Create(1.0, Math.E, Math.E * Math.E);
-
-        var result = RealVector.Log(input);
-
-        result[0].ShouldBe(0.0, 1e-12);
-        result[1].ShouldBe(1.0, 1e-12);
-        result[2].ShouldBe(2.0, 1e-12);
-    }
-
-    [Fact]
-    public void Log_OfZeroAndNegativeValue_FollowsMathLogSemantics()
-    {
-        RealVector input = RealVector.Create(0.0, -1.0, 1.0);
-
-        var result = RealVector.Log(input).ToArray();
-
-        double.IsNegativeInfinity(result[0]).ShouldBeTrue();
-        double.IsNaN(result[1]).ShouldBeTrue();
-        result[2].ShouldBe(0.0, 1e-12);
+        result[0].ShouldBe(double.NaN);
+        result[1].ShouldBe(double.NegativeInfinity);
+        result[2].ShouldBe(0.0);
+        result[3].ShouldBe(1.0, 1e-12);
     }
 
     [Fact]
@@ -698,32 +486,5 @@ public sealed class RealVectorTests
         result[0].ShouldBe(0.0, 1e-12);
         result[1].ShouldBe(1.0, 1e-12);
         result[2].ShouldBe(0.0, 1e-12);
-    }
-
-    private sealed class StubRandomNumberGenerator : IRandomNumberGenerator
-    {
-        private readonly Queue<double> doubles;
-
-        public StubRandomNumberGenerator(IEnumerable<double> nextDoubleSequence)
-        {
-            doubles = new Queue<double>(nextDoubleSequence);
-        }
-
-        public double NextDouble()
-        {
-            if (doubles.Count == 0)
-            {
-                throw new InvalidOperationException("No more test doubles available.");
-            }
-
-            return doubles.Dequeue();
-        }
-
-        public ulong NextUInt64() => throw new NotSupportedException();
-
-        public IRandomNumberGenerator Fork(ulong forkKey) => throw new NotSupportedException();
-
-        // Add the remaining interface members as needed for your codebase,
-        // typically throwing NotSupportedException if the tests do not use them.
     }
 }

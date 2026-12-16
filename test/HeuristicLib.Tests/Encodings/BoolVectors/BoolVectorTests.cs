@@ -4,59 +4,26 @@ namespace HEAL.HeuristicLib.Tests.Genotypes.Vectors;
 
 public sealed class BoolVectorTests
 {
-    [Fact]
-    public void And_WithScalarAndEmptyVector_ReturnsEmpty()
+    // The four columns cover FF, FT, TF and TT. A scalar on either side broadcasts to both positions.
+    public static TheoryData<bool[], bool[], bool[], bool[], bool[]> BinaryCases => new()
     {
-        BoolVector scalar = true;
-        var empty = BoolVector.Create();
-
-        (scalar & empty).ShouldBeEmpty();
-        (empty & scalar).ShouldBeEmpty();
-    }
+        { [false, false, true, true], [false, true, false, true], [false, false, false, true], [false, true, true, true], [false, true, true, false] },
+        { [true], [true, false], [true, false], [true, true], [false, true] },
+        { [true, false], [false], [false, false], [true, false], [true, false] },
+        { [true], [], [], [], [] },
+        { [], [true], [], [], [] }
+    };
 
     [Theory]
-    [InlineData(false, false, false, true)]
-    [InlineData(false, true, false, false)]
-    [InlineData(true, false, false, false)]
-    [InlineData(true, true, true, false)]
-    public void And_MatchesTruthTable(bool left, bool right, bool expectedFirst, bool expectedSecond)
+    [MemberData(nameof(BinaryCases))]
+    public void BinaryOperators_ApplyTruthTablesElementwise(bool[] left, bool[] right, bool[] andResult, bool[] orResult, bool[] xorResult)
     {
-        BoolVector leftVector = [left, !left];
-        BoolVector rightVector = [right, !right];
-        bool[] expected = [expectedFirst, expectedSecond];
+        var a = BoolVector.Create(left);
+        var b = BoolVector.Create(right);
 
-        BoolVector.And(leftVector, rightVector).ToArray().ShouldBe(expected);
-        (leftVector & rightVector).ToArray().ShouldBe(expected);
-    }
-
-    [Theory]
-    [InlineData(false, false, false, true)]
-    [InlineData(false, true, true, true)]
-    [InlineData(true, false, true, true)]
-    [InlineData(true, true, true, false)]
-    public void Or_MatchesTruthTable(bool left, bool right, bool expectedFirst, bool expectedSecond)
-    {
-        BoolVector leftVector = [left, !left];
-        BoolVector rightVector = [right, !right];
-        bool[] expected = [expectedFirst, expectedSecond];
-
-        BoolVector.Or(leftVector, rightVector).ToArray().ShouldBe(expected);
-        (leftVector | rightVector).ToArray().ShouldBe(expected);
-    }
-
-    [Theory]
-    [InlineData(false, false, false)]
-    [InlineData(false, true, true)]
-    [InlineData(true, false, true)]
-    [InlineData(true, true, false)]
-    public void Xor_MatchesTruthTable(bool left, bool right, bool expectedValue)
-    {
-        BoolVector leftVector = [left, !left, true, false];
-        BoolVector rightVector = [right, !right, false, false];
-        bool[] expected = [expectedValue, expectedValue, true, false];
-
-        BoolVector.Xor(leftVector, rightVector).ToArray().ShouldBe(expected);
-        (leftVector ^ rightVector).ToArray().ShouldBe(expected);
+        (a & b).ToArray().ShouldBe(andResult);
+        (a | b).ToArray().ShouldBe(orResult);
+        (a ^ b).ToArray().ShouldBe(xorResult);
     }
 
     [Fact]
@@ -70,56 +37,13 @@ public sealed class BoolVectorTests
     }
 
     [Fact]
-    public void And_BroadcastsScalarOnEitherSide()
+    public void BinaryOperators_RejectIncompatibleLengths()
     {
-        BoolVector vector = [true, false, true];
-
-        BoolVector.And(true, vector).ToArray().ShouldBe(new[] { true, false, true });
-        BoolVector.And(vector, false).ToArray().ShouldBe(new[] { false, false, false });
-    }
-
-    [Fact]
-    public void Or_BroadcastsScalarOnEitherSide()
-    {
-        BoolVector vector = [true, false, true];
-
-        BoolVector.Or(false, vector).ToArray().ShouldBe(new[] { true, false, true });
-        BoolVector.Or(vector, true).ToArray().ShouldBe(new[] { true, true, true });
-    }
-
-    [Fact]
-    public void Xor_BroadcastsScalarOnEitherSide()
-    {
-        BoolVector vector = [true, false, true];
-
-        BoolVector.Xor(true, vector).ToArray().ShouldBe(new[] { false, true, false });
-        BoolVector.Xor(vector, false).ToArray().ShouldBe(new[] { true, false, true });
-    }
-
-    [Fact]
-    public void And_IncompatibleLengths_ThrowsArgumentException()
-    {
-        BoolVector a = new BoolVector(true, false);
-        BoolVector b = new BoolVector(true, false, true);
+        BoolVector a = [true, false];
+        BoolVector b = [true, false, true];
 
         Should.Throw<ArgumentException>(() => BoolVector.And(a, b));
-    }
-
-    [Fact]
-    public void Or_IncompatibleLengths_ThrowsArgumentException()
-    {
-        BoolVector a = new BoolVector(true, false);
-        BoolVector b = new BoolVector(true, false, true);
-
         Should.Throw<ArgumentException>(() => BoolVector.Or(a, b));
-    }
-
-    [Fact]
-    public void Xor_IncompatibleLengths_ThrowsArgumentException()
-    {
-        BoolVector a = new BoolVector(true, false);
-        BoolVector b = new BoolVector(true, false, true);
-
         Should.Throw<ArgumentException>(() => BoolVector.Xor(a, b));
     }
 

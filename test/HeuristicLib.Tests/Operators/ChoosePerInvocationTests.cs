@@ -7,6 +7,7 @@ using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.ExecutionInfrastructure.OperatorFoundation;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
+using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Operators;
 
@@ -51,10 +52,15 @@ public class ChoosePerInvocationTests
         Should.Throw<InvalidOperationException>(() => scope.Resolve(ChoosePerInvocation.Create([child, child], [1.0])));
     }
 
+    // Uniform and weighted choices forward the same child and the next untouched draw to both roles.
     [Theory]
-    [InlineData(new double[0])]
-    [InlineData(new[] { 1.0, 3.0, 0.5 })]
-    public void WholeCallChoiceMatchesAcrossOperationsAndPreservesDraws(double[] weights)
+    [InlineData(new double[0], 0.5, 1)]
+    [InlineData(new[] { 1.0, 2.0, 1.0 }, 0.0, 0)]
+    [InlineData(new[] { 1.0, 2.0, 1.0 }, 0.25, 1)]
+    [InlineData(new[] { 1.0, 2.0, 1.0 }, 0.75, 2)]
+    [InlineData(new[] { double.PositiveInfinity, 1.0, double.PositiveInfinity }, 0.5, 2)]
+    [InlineData(new[] { 0.0, double.NegativeInfinity, double.NaN }, 0.5, 1)]
+    public void WholeCallChoiceMatchesAcrossOperationsAndPreservesDraws(double[] weights, double draw, int expected)
     {
         var mutations = new List<(int Index, double NextDraw)>();
         var selections = new List<(int Index, double NextDraw)>();
@@ -62,38 +68,13 @@ public class ChoosePerInvocationTests
             Enumerable.Range(0, 3).Select(index => (IOperator<Mutation, int>)new IndexMutator(index, mutations.Add)).ToArray(), weights);
         var selector = ChoosePerInvocation.Create(
             Enumerable.Range(0, 3).Select(index => (IOperator<Selection, int>)new IndexSelector(index, selections.Add)).ToArray(), weights);
-        var mutation = CreateScope().Resolve(choice);
-        var selection = CreateScope().Resolve(selector);
         IReadOnlyList<EvaluatedCandidate<int>> population = [EvaluatedCandidate.From(0, new ObjectiveVector(0.0))];
 
-        for (var seed = 0; seed < 64; seed++)
-        {
-            mutation.Mutate([0], RandomNumberGenerator.Create(seed));
-            selection.Select(population, 1, RandomNumberGenerator.Create(seed));
-        }
+        CreateScope().Resolve(choice).Mutate([0], new SequenceRandomNumberGenerator(draw, 0.125));
+        CreateScope().Resolve(selector).Select(population, 1, new SequenceRandomNumberGenerator(draw, 0.125));
 
-        mutations.ShouldBe(selections);
-        mutations.Select(call => call.Index).Distinct().Count().ShouldBe(3);
-    }
-
-    // Weight classes: zero, negative, NaN and negative infinity never; positive finite weights compete; positive infinity overrides finite weights; nothing selectable falls back to uniform.
-    [Theory]
-    [InlineData(new[] { 0.0, 1.0 }, new[] { 1 })]
-    [InlineData(new[] { -1.0, double.NaN, 2.0, double.NegativeInfinity }, new[] { 2 })]
-    [InlineData(new[] { double.PositiveInfinity, 1.0, double.PositiveInfinity }, new[] { 0, 2 })]
-    [InlineData(new[] { 0.0, double.NegativeInfinity }, new[] { 0, 1 })]
-    public void WeightsFollowTheDocumentedUnusualValueSemantics(double[] weights, int[] chosen)
-    {
-        var calls = new List<(int Index, double NextDraw)>();
-        var choice = ChoosePerInvocation.Create(
-            Enumerable.Range(0, weights.Length).Select(index => (IOperator<Mutation, int>)new IndexMutator(index, calls.Add)).ToArray(), weights);
-        var executor = CreateScope().Resolve(choice);
-        var random = RandomNumberGenerator.Create(5);
-
-        for (var call = 0; call < 200; call++)
-            executor.Mutate([0], random);
-
-        calls.Select(call => call.Index).Distinct().Order().ShouldBe(chosen);
+        mutations.ShouldHaveSingleItem().ShouldBe((expected, 0.125));
+        selections.ShouldHaveSingleItem().ShouldBe((expected, 0.125));
     }
 
     [Fact]

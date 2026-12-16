@@ -1,36 +1,20 @@
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Encodings.Vectors;
+using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Genotypes.Vectors;
 
 public sealed class IntegerVectorTests
 {
-
-    // From code: dimensions in [0, Count) are valid; negative and Count throw ArgumentOutOfRangeException.
+    // For length two, -1 and 2 are the first invalid indices.
     [Theory]
-    [InlineData("ClampAt", -1)]
-    [InlineData("ClampAt", 0)]
-    [InlineData("ClampAt", 2)]
-    [InlineData("ClampAt", 3)]
-    [InlineData("ToRealAt", -1)]
-    [InlineData("ToRealAt", 0)]
-    [InlineData("ToRealAt", 2)]
-    [InlineData("ToRealAt", 3)]
-    public void AtMethods_FollowIndexPartition(string method, int dimension)
+    [InlineData(-1)]
+    [InlineData(2)]
+    public void AtMethods_RejectOutOfRangeDimensions(int dimension)
     {
-        var input = IntegerVector.Create(1, 2, 3);
-        double Apply() => method switch
-        {
-            "ClampAt" => input.ClampAt(0, 10, dimension),
-            "ToRealAt" => input.ToRealAt(dimension),
-            _ => throw new InvalidOperationException("Unknown method")
-        };
+        var input = IntegerVector.Create(1, 2);
 
-        if (dimension is < 0 or >= 3)
-            Should.Throw<ArgumentOutOfRangeException>(() => Apply());
-        else
-            Apply().ShouldBe(input[dimension]);
+        Should.Throw<ArgumentOutOfRangeException>(() => input.ClampAt(0, 10, dimension));
+        Should.Throw<ArgumentOutOfRangeException>(() => input.ToRealAt(dimension));
     }
 
     [Fact]
@@ -40,114 +24,40 @@ public sealed class IntegerVectorTests
 
         var result = input.ToRealVector();
 
-        result.ToArray().ShouldBe(new[] { 1.0, -2.0, 3.0 });
-    }
-
-    [Fact]
-    public void ToRealAt_ReturnsElementAsDouble()
-    {
-        IntegerVector input = IntegerVector.Create(1, -2, 3);
-
+        result.ToArray().ShouldBe([1.0, -2.0, 3.0]);
+        input.ToRealAt(0).ShouldBe(1.0);
         input.ToRealAt(1).ShouldBe(-2.0);
+        input.ToRealAt(2).ShouldBe(3.0);
     }
 
-    [Fact]
-    public void BroadcastLength_ScalarAndEmptyVector_ReturnsZero()
+    // Addition broadcasts a scalar on either side, including against an empty vector.
+    [Theory]
+    [InlineData(new int[0], new[] { 2 }, new int[0])]
+    [InlineData(new[] { 2 }, new int[0], new int[0])]
+    [InlineData(new[] { 2 }, new[] { 10 }, new[] { 12 })]
+    [InlineData(new[] { 2 }, new[] { 10, 20 }, new[] { 12, 22 })]
+    [InlineData(new[] { 10, 20 }, new[] { 2 }, new[] { 12, 22 })]
+    public void Add_BroadcastsScalars(int[] left, int[] right, int[] expected)
     {
-        IntegerVector scalar = 1;
-        var empty = IntegerVector.Create();
-
-        Vector.BroadcastLength(scalar, empty).ShouldBe(0);
-        Vector.BroadcastLength(empty, scalar).ShouldBe(0);
-        (scalar + empty).ShouldBeEmpty();
-        (empty + scalar).ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void Add_SameLength_AddsElementwise()
-    {
-        IntegerVector a = IntegerVector.Create(1, 2, 3);
-        IntegerVector b = IntegerVector.Create(10, 20, 30);
-
-        var result = IntegerVector.Add(a, b);
-
-        result.ToArray().ShouldBe(new[] { 11, 22, 33 });
-    }
-
-    [Fact]
-    public void Add_BroadcastsScalarLeft()
-    {
-        IntegerVector scalar = 2;
-        IntegerVector vector = IntegerVector.Create(10, 20, 30);
-
-        var result = IntegerVector.Add(scalar, vector);
-
-        result.ToArray().ShouldBe(new[] { 12, 22, 32 });
-    }
-
-    [Fact]
-    public void Add_BroadcastsScalarRight()
-    {
-        IntegerVector vector = IntegerVector.Create(10, 20, 30);
-        IntegerVector scalar = 2;
-
-        var result = IntegerVector.Add(vector, scalar);
-
-        result.ToArray().ShouldBe(new[] { 12, 22, 32 });
+        (IntegerVector.Create(left) + IntegerVector.Create(right)).ToArray().ShouldBe(expected);
     }
 
     [Fact]
     public void Add_IncompatibleLengths_Throws()
     {
-        IntegerVector a = IntegerVector.Create(1, 2);
-        IntegerVector b = IntegerVector.Create(10, 20, 30);
-
-        Should.Throw<ArgumentException>(() => IntegerVector.Add(a, b));
+        Should.Throw<ArgumentException>(() => IntegerVector.Add([1, 2], [10, 20, 30]));
     }
 
     [Fact]
-    public void Subtract_SameLength_SubtractsElementwise()
+    public void ArithmeticOperators_ApplyElementwise()
     {
-        IntegerVector a = IntegerVector.Create(10, 20, 30);
-        IntegerVector b = IntegerVector.Create(1, 2, 3);
+        IntegerVector a = [10, -9];
+        IntegerVector b = [2, 4];
 
-        var result = IntegerVector.Subtract(a, b);
-
-        result.ToArray().ShouldBe(new[] { 9, 18, 27 });
-    }
-
-    [Fact]
-    public void Multiply_SameLength_MultipliesElementwise()
-    {
-        IntegerVector a = IntegerVector.Create(2, 3, 4);
-        IntegerVector b = IntegerVector.Create(10, 20, 30);
-
-        var result = IntegerVector.Multiply(a, b);
-
-        result.ToArray().ShouldBe(new[] { 20, 60, 120 });
-    }
-
-    [Fact]
-    public void Divide_SameLength_DividesElementwise()
-    {
-        IntegerVector a = IntegerVector.Create(10, 20, 30);
-        IntegerVector b = IntegerVector.Create(2, 4, 5);
-
-        var result = IntegerVector.Divide(a, b);
-
-        result.ToArray().ShouldBe(new[] { 5, 5, 6 });
-    }
-
-    [Fact]
-    public void Operators_DelegateToArithmeticMethods()
-    {
-        IntegerVector a = IntegerVector.Create(10, 20, 30);
-        IntegerVector b = IntegerVector.Create(2, 4, 5);
-
-        (a + b).ToArray().ShouldBe(new[] { 12, 24, 35 });
-        (a - b).ToArray().ShouldBe(new[] { 8, 16, 25 });
-        (a * b).ToArray().ShouldBe(new[] { 20, 80, 150 });
-        (a / b).ToArray().ShouldBe(new[] { 5, 5, 6 });
+        (a + b).ToArray().ShouldBe([12, -5]);
+        (a - b).ToArray().ShouldBe([8, -13]);
+        (a * b).ToArray().ShouldBe([20, -36]);
+        (a / b).ToArray().ShouldBe([5, -2]);
     }
 
     [Fact]
@@ -193,50 +103,20 @@ public sealed class IntegerVectorTests
         input.ClampAt(min, max, 2).ShouldBe(8);
     }
 
+    // Each shape compares less, equal and greater elements, in that order.
     [Theory]
-    [InlineData(">", false, false, true)]
-    [InlineData("<", true, false, false)]
-    [InlineData(">=", false, true, true)]
-    [InlineData("<=", true, true, false)]
-    public void ComparisonOperators_SameLength_WorkElementwise(string comparison, bool less, bool equal, bool greater)
+    [InlineData(new[] { 1, 3, 5 }, new[] { 2, 3, 4 })]
+    [InlineData(new[] { 3 }, new[] { 4, 3, 2 })]
+    [InlineData(new[] { 2, 3, 4 }, new[] { 3 })]
+    public void ComparisonOperators_RespectOrderAndEquality(int[] left, int[] right)
     {
-        var left = IntegerVector.Create(1, 5, 3);
-        var right = IntegerVector.Create(4, 5, 1);
+        var a = IntegerVector.Create(left);
+        var b = IntegerVector.Create(right);
 
-        var result = comparison switch
-        {
-            ">" => left > right,
-            "<" => left < right,
-            ">=" => left >= right,
-            "<=" => left <= right,
-            _ => throw new ArgumentOutOfRangeException(nameof(comparison)),
-        };
-
-        result.ToArray().ShouldBe(new[] { less, equal, greater });
-    }
-
-    [Fact]
-    public void ComparisonOperators_BroadcastScalarLeft()
-    {
-        IntegerVector scalar = 3;
-        IntegerVector vector = IntegerVector.Create(1, 3, 5);
-
-        (scalar > vector).ToArray().ShouldBe(new[] { true, false, false });
-        (scalar < vector).ToArray().ShouldBe(new[] { false, false, true });
-        (scalar >= vector).ToArray().ShouldBe(new[] { true, true, false });
-        (scalar <= vector).ToArray().ShouldBe(new[] { false, true, true });
-    }
-
-    [Fact]
-    public void ComparisonOperators_BroadcastScalarRight()
-    {
-        IntegerVector vector = IntegerVector.Create(1, 3, 5);
-        IntegerVector scalar = 3;
-
-        (vector > scalar).ToArray().ShouldBe(new[] { false, false, true });
-        (vector < scalar).ToArray().ShouldBe(new[] { true, false, false });
-        (vector >= scalar).ToArray().ShouldBe(new[] { false, true, true });
-        (vector <= scalar).ToArray().ShouldBe(new[] { true, true, false });
+        (a > b).ToArray().ShouldBe([false, false, true]);
+        (a < b).ToArray().ShouldBe([true, false, false]);
+        (a >= b).ToArray().ShouldBe([false, true, true]);
+        (a <= b).ToArray().ShouldBe([true, true, false]);
     }
 
     [Fact]
@@ -252,22 +132,9 @@ public sealed class IntegerVectorTests
     }
 
     [Fact]
-    public void CreateUniform_ReturnsVectorOfRequestedLength()
-    {
-        var rng = new StubRandomNumberGenerator(0.1, 0.2, 0.3);
-
-        IntegerVector low = 0;
-        IntegerVector high = 10;
-
-        var result = IntegerVector.CreateUniform(3, low, high, rng);
-
-        result.Count.ShouldBe(3);
-    }
-
-    [Fact]
     public void CreateUniform_MapsUniformDrawsIntoScalarBounds()
     {
-        var rng = new StubRandomNumberGenerator(0.9, 0.5, 0.1);
+        var rng = new SequenceRandomNumberGenerator(0.9, 0.5, 0.1);
 
         IntegerVector low = 10;
         IntegerVector high = 12;
@@ -280,7 +147,7 @@ public sealed class IntegerVectorTests
     [Fact]
     public void CreateUniform_UsesElementwiseBounds()
     {
-        var rng = new StubRandomNumberGenerator(0.9, 0.9, 0.9);
+        var rng = new SequenceRandomNumberGenerator(0.9, 0.9, 0.9);
 
         IntegerVector low = IntegerVector.Create(10, 20, 30);
         IntegerVector high = IntegerVector.Create(12, 22, 32);
@@ -293,7 +160,7 @@ public sealed class IntegerVectorTests
     [Fact]
     public void CreateUniform_CollapsesEqualAndReversedBoundsPerCoordinate()
     {
-        var rng = new StubRandomNumberGenerator(0.5);
+        var rng = new SequenceRandomNumberGenerator(0.5);
 
         IntegerVector low = IntegerVector.Create(10, 20, 30);
         IntegerVector high = IntegerVector.Create(10, 15, 32);
@@ -303,53 +170,12 @@ public sealed class IntegerVectorTests
         result.ToArray().ShouldBe(new[] { 10, 20, 31 });
     }
 
-    [Fact]
-    public void CreateUniform_LowLengthMismatch_ThrowsArgumentException()
+    // A non-scalar bound must match the requested length on either side.
+    [Theory]
+    [InlineData(new[] { 0, 1 }, new[] { 10 })]
+    [InlineData(new[] { 0 }, new[] { 10, 11 })]
+    public void CreateUniform_RejectsMismatchedBoundsBeforeDrawing(int[] low, int[] high)
     {
-        var rng = new StubRandomNumberGenerator(0.1, 0.2, 0.3);
-
-        IntegerVector low = IntegerVector.Create(0, 1);
-        IntegerVector high = 10;
-
-        Should.Throw<ArgumentException>(() => IntegerVector.CreateUniform(3, low, high, rng));
-    }
-
-    [Fact]
-    public void CreateUniform_HighLengthMismatch_ThrowsArgumentException()
-    {
-        var rng = new StubRandomNumberGenerator(0.1, 0.2, 0.3);
-
-        IntegerVector low = 0;
-        IntegerVector high = IntegerVector.Create(10, 11);
-
-        Should.Throw<ArgumentException>(() => IntegerVector.CreateUniform(3, low, high, rng));
-    }
-
-    private sealed class StubRandomNumberGenerator : IRandomNumberGenerator
-    {
-        private readonly Queue<double> doubles;
-
-        public int NextDoubleCallCount { get; private set; }
-
-        public StubRandomNumberGenerator(params double[] nextDoubles)
-        {
-            doubles = new Queue<double>(nextDoubles);
-        }
-
-        public ulong NextUInt64() => throw new NotSupportedException();
-
-        public IRandomNumberGenerator Fork(ulong forkKey) => throw new NotSupportedException();
-
-        public double NextDouble()
-        {
-            NextDoubleCallCount++;
-
-            if (doubles.Count == 0)
-            {
-                throw new InvalidOperationException("No more test doubles available.");
-            }
-
-            return doubles.Dequeue();
-        }
+        Should.Throw<ArgumentException>(() => IntegerVector.CreateUniform(3, IntegerVector.Create(low), IntegerVector.Create(high), new SequenceRandomNumberGenerator()));
     }
 }

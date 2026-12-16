@@ -1,4 +1,3 @@
-using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
@@ -112,14 +111,27 @@ public sealed class RandomExtensionsTests
         new SequenceRandomNumberGenerator(0.1, 0.9).NextBools(2, probability).ShouldBe([first, second]);
     }
 
-    [Fact]
-    public void NextNormal_NegativeSigmaMirrorsTheSampleAroundTheMean()
+    // The polar method rejects the origin and points outside the unit disk. The circle itself is accepted.
+    [Theory]
+    [InlineData(0.5, 0.5)]
+    [InlineData(0.0, 0.0)]
+    public void NextNormal_RetriesInvalidPairsAndAcceptsTheUnitCircle(double first, double second)
     {
-        const double mean = 3;
-        var positive = new SequenceRandomNumberGenerator(0.75, 0.5).NextNormal(mean, sigma: 2);
-        var negative = new SequenceRandomNumberGenerator(0.75, 0.5).NextNormal(mean, sigma: -2);
+        var random = new SequenceRandomNumberGenerator(first, second, 0.0, 0.5, 0.25);
 
-        negative.ShouldBe((2 * mean) - positive, tolerance: 1e-12);
+        random.NextNormal(mu: 3).ShouldBe(3.0);
+        random.NextDouble().ShouldBe(0.25);
+    }
+
+    // At polar coordinates (0.5, 0.5) the standard deviate is sqrt(ln 2).
+    // Zero sigma returns the mean and negative sigma mirrors the sample.
+    [Theory]
+    [InlineData(-2.0, 1.3348907776846046)]
+    [InlineData(0.0, 3.0)]
+    [InlineData(2.0, 4.665109222315395)]
+    public void NextNormal_ScalesThePolarSampleAroundTheMean(double sigma, double expected)
+    {
+        new SequenceRandomNumberGenerator(0.75, 0.75).NextNormal(3, sigma).ShouldBe(expected, 1e-12);
     }
 
     [Fact]
@@ -188,53 +200,54 @@ public sealed class RandomExtensionsTests
         destination.ShouldBe([int.MinValue, 1073741824, int.MaxValue]);
     }
 
+    // Counts at or below zero select none, counts at or above the length select all, without a draw.
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(5)]
-    [InlineData(8)]
-    public void NextPositions_ACount_SelectsExactlyThatManyDistinctPositionsCappedAtTheLength(int length)
+    [InlineData(0, 1, new int[0])]
+    [InlineData(1, 1, new[] { 0 })]
+    [InlineData(2, int.MinValue, new int[0])]
+    [InlineData(2, -1, new int[0])]
+    [InlineData(2, 0, new int[0])]
+    [InlineData(2, 2, new[] { 0, 1 })]
+    [InlineData(2, 3, new[] { 0, 1 })]
+    [InlineData(2, int.MaxValue, new[] { 0, 1 })]
+    public void NextPositions_SelectsAllOrNoneWithoutDrawing(int length, int count, int[] expected)
     {
-        for (var count = 0; count <= 10; count++)
-        {
-            for (var seed = 0; seed < 20; seed++)
-            {
-                var positions = RandomNumberGenerator.Create(seed).NextPositions(count, length).ToArray();
-
-                positions.Length.ShouldBe(Math.Min(count, length));
-                positions.ShouldBe(positions.Distinct().Order().ToArray());
-                positions.ShouldAllBe(position => position >= 0 && position < length);
-            }
-        }
+        new SequenceRandomNumberGenerator().NextPositions(count, length).ShouldBe(expected);
     }
 
-    // Counts at most zero select no position and counts at least the length select every position, both without drawing.
+    // One remaining position is drawn directly. Skipping the first of three forces both remaining positions.
     [Theory]
-    [InlineData(int.MinValue, false)]
-    [InlineData(-1, false)]
-    [InlineData(0, false)]
-    [InlineData(3, true)]
-    [InlineData(4, true)]
-    [InlineData(int.MaxValue, true)]
-    public void NextPositions_ACountOutsideTheInterior_SelectsAllOrNoneWithoutDrawing(int count, bool all)
+    [InlineData(2, 1, 0.0, new[] { 0 })]
+    [InlineData(2, 1, Boundaries.JustBelowOne, new[] { 1 })]
+    [InlineData(3, 2, Boundaries.JustBelowOne, new[] { 1, 2 })]
+    public void NextPositions_UsesOneDrawWhenTheRestIsDetermined(int length, int count, double draw, int[] expected)
     {
-        new SequenceRandomNumberGenerator().NextPositions(count, 3).ShouldBe(all ? new[] { 0, 1, 2 } : []);
+        new SequenceRandomNumberGenerator(draw).NextPositions(count, length).ShouldBe(expected);
     }
 
     [Fact]
-    public void NextPositions_ACount_ChoosesEverySubsetOfThatSizeEquallyOften()
+    public void NextPositions_ChoosesEachPairOfPositionsEquallyOften()
     {
-        const int trials = 60_000;
-        var random = RandomNumberGenerator.Create(42);
-        var frequencies = new Dictionary<string, int>();
-        for (var trial = 0; trial < trials; trial++)
+        // With four positions the successive draws have 4, 3 and 2 equally likely bins.
+        // Each of the six sorted pairs must occur in four of the 24 equally likely paths.
+        var counts = new Dictionary<(int, int), int>();
+        for (var first = 0; first < 4; first++)
         {
-            var key = string.Join(",", random.NextPositions(2, 4));
-            frequencies[key] = frequencies.GetValueOrDefault(key) + 1;
+            for (var second = 0; second < 3; second++)
+            {
+                for (var third = 0; third < 2; third++)
+                {
+                    var random = new SequenceRandomNumberGenerator((first + 0.5) / 4, (second + 0.5) / 3, (third + 0.5) / 2);
+                    var positions = random.NextPositions(2, 4).ToArray();
+                    positions.Length.ShouldBe(2);
+                    var pair = (positions[0], positions[1]);
+                    counts[pair] = counts.GetValueOrDefault(pair) + 1;
+                }
+            }
         }
 
-        frequencies.Count.ShouldBe(6);
-        frequencies.Values.ShouldAllBe(frequency => Math.Abs(frequency / (double)trials - 1.0 / 6) < 0.01);
+        counts.Keys.Order().ShouldBe([(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]);
+        counts.Values.ShouldAllBe(count => count == 4);
     }
 
     [Fact]
@@ -252,33 +265,6 @@ public sealed class RandomExtensionsTests
         positions.MoveNext().ShouldBeFalse();
     }
 
-    [Fact]
-    public void NextPositions_ACountOfOne_DrawsOnePositionDirectly()
-    {
-        new SequenceRandomNumberGenerator(0.6).NextPositions(1, 4).ShouldBe([2]);
-    }
-
-    [Fact]
-    public void NextPositions_AFraction_SelectsEachPositionIndependentlyWithThatProbability()
-    {
-        const int trials = 20_000;
-        const int length = 10;
-        var random = RandomNumberGenerator.Create(7);
-        var frequencies = new int[length];
-        var sizes = new int[length + 1];
-        for (var trial = 0; trial < trials; trial++)
-        {
-            var positions = random.NextPositions(0.3, length).ToArray();
-            sizes[positions.Length]++;
-            foreach (var position in positions)
-                frequencies[position]++;
-        }
-
-        frequencies.ShouldAllBe(frequency => Math.Abs(frequency / (double)trials - 0.3) < 0.02);
-        sizes[0].ShouldBeGreaterThan(0);
-        sizes[length / 2].ShouldBeGreaterThan(0);
-    }
-
     // An interior fraction takes one strict draw per position: a draw just below the fraction selects, the fraction does not.
     [Theory]
     [InlineData(Boundaries.JustAboveZero)]
@@ -286,8 +272,10 @@ public sealed class RandomExtensionsTests
     [InlineData(Boundaries.JustBelowOne)]
     public void NextPositions_AnInteriorFraction_SelectsWhereTheDrawIsStrictlyBelowIt(double fraction)
     {
-        new SequenceRandomNumberGenerator(Math.BitDecrement(fraction), fraction, Math.BitDecrement(fraction))
-            .NextPositions(fraction, 3).ShouldBe([0, 2]);
+        var random = new SequenceRandomNumberGenerator(Math.BitDecrement(fraction), fraction, Math.BitDecrement(fraction), 0.25);
+
+        random.NextPositions(fraction, 3).ShouldBe([0, 2]);
+        random.NextDouble().ShouldBe(0.25);
     }
 
     // Following the threshold-rate semantics, NaN and fractions at most zero select none and fractions at least one select

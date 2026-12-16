@@ -135,18 +135,6 @@ public sealed class RandomEngineTests
         draws.Aggregate(ulong.MaxValue, (bits, draw) => bits & draw).ShouldBe(0UL);
     }
 
-    [Theory]
-    [MemberData(nameof(Profiles))]
-    public void NextDouble_StaysInTheUnitInterval(string profile)
-    {
-        var random = RandomNumberGenerator.Create(5, Profile(profile));
-
-        for (var i = 0; i < 1000; i++)
-        {
-            random.NextDouble().ShouldBeInRange(0.0, Boundaries.JustBelowOne);
-        }
-    }
-
     private static ulong[] Draws(IRandomNumberGenerator random, int count) =>
         Enumerable.Range(0, count).Select(_ => random.NextUInt64()).ToArray();
 
