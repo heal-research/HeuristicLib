@@ -306,14 +306,15 @@ public class RealVectorCrossoverTests
             .ShouldBe(new RealVector(2 * double.Epsilon));
     }
 
+    // At contiguity -1 a draw above 0.5 gives infinite spread. Equal parents still have zero distance.
     [Theory]
     [InlineData(double.Epsilon)]
     [InlineData(double.MaxValue)]
     [InlineData(-double.MaxValue)]
-    public void SimulatedBinary_KeepsEqualParentsAtTheExtremesOfTheRange(double value)
+    public void SimulatedBinary_KeepsEqualParentsEvenAtInfiniteSpread(double value)
     {
-        for (var seed = 0; seed < 16; seed++)
-            SimulatedBinaryCrossover.Cross(RandomNumberGenerator.Create(seed), [value], [value], 2).ShouldBe(new RealVector(value));
+        SimulatedBinaryCrossover.Cross(new SequenceRandomNumberGenerator(0.75, 0.5), [value], [value], -1)
+            .ShouldBe(new RealVector(value));
     }
 
     [Fact]

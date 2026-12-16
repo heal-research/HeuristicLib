@@ -6,60 +6,18 @@ namespace HEAL.HeuristicLib.Tests.Problems.QuadraticAssignment;
 public class QuadraticAssignmentProblemDataTests
 {
     [Fact]
-    public void Constructor_ShouldSetSize_FromFlowsMatrix()
+    public void Constructor_ExposesBothMatricesAndPreservesRowAndColumnOrder()
     {
-        var flows = new RealMatrix(new double[,]
-        {
-            { 0, 1 },
-            { 2, 0 }
-        });
-        var distances = new RealMatrix(new double[,]
-        {
-            { 0, 3 },
-            { 4, 0 }
-        });
+        var flows = new RealMatrix(new double[,] { { 0, 1 }, { 2, 3 } });
+        var distances = new RealMatrix(new double[,] { { 0, 4 }, { 5, 6 } });
 
         var data = new QuadraticAssignmentProblemData(flows, distances);
 
         data.Size.ShouldBe(2);
-    }
-
-    [Fact]
-    public void GetFlow_ShouldReturnMatrixEntry()
-    {
-        var flows = new RealMatrix(new double[,]
-        {
-            { 0, 1 },
-            { 2, 3 }
-        });
-        var distances = new RealMatrix(new double[,]
-        {
-            { 0, 4 },
-            { 5, 6 }
-        });
-
-        var data = new QuadraticAssignmentProblemData(flows, distances);
-
+        data.Flows.ShouldBe(flows);
+        data.Distances.ShouldBe(distances);
         data.GetFlow(1, 0).ShouldBe(2);
         data.GetFlow(1, 1).ShouldBe(3);
-    }
-
-    [Fact]
-    public void GetDistance_ShouldReturnMatrixEntry()
-    {
-        var flows = new RealMatrix(new double[,]
-        {
-            { 0, 1 },
-            { 2, 3 }
-        });
-        var distances = new RealMatrix(new double[,]
-        {
-            { 0, 4 },
-            { 5, 6 }
-        });
-
-        var data = new QuadraticAssignmentProblemData(flows, distances);
-
         data.GetDistance(0, 1).ShouldBe(4);
         data.GetDistance(1, 0).ShouldBe(5);
     }
@@ -82,63 +40,19 @@ public class QuadraticAssignmentProblemDataTests
         a.ShouldNotBe(different);
     }
 
-    [Fact]
-    public void Constructor_ShouldThrow_WhenFlowsIsNotSquare()
+    // Both matrices must be square and have the same size.
+    [Theory]
+    [InlineData(1, 2, 1, 1, "flows", "must be square")]
+    [InlineData(1, 1, 2, 1, "distances", "must be square")]
+    [InlineData(1, 1, 2, 2, "distances", "same size")]
+    public void Constructor_RejectsInvalidDimensions(int flowRows, int flowColumns, int distanceRows, int distanceColumns, string parameter, string reason)
     {
-        var flows = new RealMatrix(new double[,]
-        {
-            { 1, 2, 3 },
-            { 4, 5, 6 }
-        });
-        var distances = new RealMatrix(new double[,]
-        {
-            { 0, 1 },
-            { 2, 3 }
-        });
+        var flows = new RealMatrix(new double[flowRows, flowColumns]);
+        var distances = new RealMatrix(new double[distanceRows, distanceColumns]);
 
-        var ex = Should.Throw<ArgumentException>(() => new QuadraticAssignmentProblemData(flows, distances));
+        var error = Should.Throw<ArgumentException>(() => new QuadraticAssignmentProblemData(flows, distances));
 
-        ex.ParamName.ShouldBe("flows");
-        ex.Message.ShouldContain("must be square");
-    }
-
-    [Fact]
-    public void Constructor_ShouldThrow_WhenDistancesIsNotSquare()
-    {
-        var flows = new RealMatrix(new double[,]
-        {
-            { 0, 1 },
-            { 2, 3 }
-        });
-        var distances = new RealMatrix(new double[,]
-        {
-            { 1, 2, 3 },
-            { 4, 5, 6 }
-        });
-
-        var ex = Should.Throw<ArgumentException>(() => new QuadraticAssignmentProblemData(flows, distances));
-
-        ex.ParamName.ShouldBe("distances");
-        ex.Message.ShouldContain("must be square");
-    }
-
-    [Fact]
-    public void Constructor_ShouldThrow_WhenFlowsAndDistancesHaveDifferentSizes()
-    {
-        var flows = new RealMatrix(new double[,]
-        {
-            { 0, 1 },
-            { 2, 3 }
-        });
-        var distances = new RealMatrix(new double[,]
-        {
-            { 0, 1, 2 },
-            { 3, 4, 5 },
-            { 6, 7, 8 }
-        });
-
-        var ex = Should.Throw<ArgumentException>(() => new QuadraticAssignmentProblemData(flows, distances));
-
-        ex.Message.ShouldContain("same size");
+        error.ParamName.ShouldBe(parameter);
+        error.Message.ShouldContain(reason);
     }
 }

@@ -15,31 +15,20 @@ public class SingleCandidateCreatorTests
         new RandomValueCreator().MaxDegreeOfParallelism.ShouldBe(1);
     }
 
-    [Fact]
-    public void Create_WithConcurrentBatching_ProducesSequentialResults()
+    // Empty, singleton and two-item batches use the stream for each position in either execution mode.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Create_UsesTheStreamForEachBatchPosition(int count)
     {
-        var sequential = new RandomValueCreator().Create(64, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-        var concurrent = new RandomValueCreator { MaxDegreeOfParallelism = 4 }
-            .Create(64, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
+        var random = RandomNumberGenerator.Create(42);
+        var expected = Enumerable.Range(0, count).Select(i => random.Fork(i).NextInt(0, 1000)).ToArray();
+        var sequential = new RandomValueCreator();
+        var concurrent = sequential with { MaxDegreeOfParallelism = 2 };
 
-        concurrent.ShouldBe(sequential);
-    }
-
-    [Fact]
-    public void Create_WithZeroCount_ReturnsEmptyResult()
-    {
-        var creator = new RandomValueCreator { MaxDegreeOfParallelism = -1 };
-
-        creator.Create(0, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void Create_CallsCreateCandidateOncePerRequestedCandidate()
-    {
-        var candidates = new RandomValueCreator().Create(3, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-
-        candidates.Count.ShouldBe(3);
-        candidates.ShouldAllBe(candidate => candidate >= 0 && candidate < 1000);
+        sequential.Create(count, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBe(expected);
+        concurrent.Create(count, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBe(expected);
     }
 
     private sealed record RandomValueCreator : SingleCandidateCreator<int, DummySearchSpace<int>>

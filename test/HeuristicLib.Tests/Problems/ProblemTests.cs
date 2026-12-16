@@ -6,18 +6,14 @@ namespace HEAL.HeuristicLib.Tests.Problems;
 public class FuncProblemTests
 {
     [Fact]
-    public void Create_ShouldSetObjectiveAndSearchSpace()
+    public void Create_UsesTheGivenObjectiveAndSearchSpace()
     {
         var searchSpace = DummySearchSpace<int>.Instance;
-        var objective = SingleObjective.Minimize;
 
-        var problem = FuncProblem.Create(
-          evaluateFunc: (int x) => x,
-          encoding: searchSpace,
-          objective: objective);
+        var problem = FuncProblem.Create((int x) => x, searchSpace, SingleObjective.Maximize);
 
-        problem.Objective.ShouldBe(objective);
-        problem.SearchSpace.ShouldBe(searchSpace);
+        problem.Objective.ShouldBe(SingleObjective.Maximize);
+        problem.SearchSpace.ShouldBeSameAs(searchSpace);
     }
 
     [Theory]
@@ -30,73 +26,19 @@ public class FuncProblemTests
     }
 
     [Fact]
-    public void Create_ShouldReturnProblem_ThatUsesProvidedEvaluateFunction()
+    public void Evaluate_CallsTheFunctionForEveryRequestIncludingRepeatedSolutions()
     {
-        // Arrange
-        var searchSpace = DummySearchSpace<int>.Instance;
-        var objective = SingleObjective.Minimize;
-        var rng = DummyRandomNumberGenerator.Instance;
+        var calls = new List<int>();
+        var problem = FuncProblem.Create((int x) =>
+        {
+            calls.Add(x);
+            return x * 2.5;
+        }, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
 
-        var problem = FuncProblem.Create(
-          evaluateFunc: (int x) => x * 2.5,
-          encoding: searchSpace,
-          objective: objective);
-
-        // Act
-        var result = problem.Evaluate(4, rng, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.ShouldBe((ObjectiveVector)10.0);
-    }
-
-    [Fact]
-    public void Evaluate_ShouldCallEvaluateFunction_WithGivenSolution()
-    {
-        // Arrange
-        var searchSpace = DummySearchSpace<int>.Instance;
-        var objective = SingleObjective.Minimize;
-        var rng = DummyRandomNumberGenerator.Instance;
-
-        int? receivedSolution = null;
-
-        var problem = FuncProblem.Create(
-          evaluateFunc: (int x) =>
-          {
-              receivedSolution = x;
-              return 123.0;
-          },
-          encoding: searchSpace,
-          objective: objective);
-
-        // Act
-        var result = problem.Evaluate(42, rng, TestContext.Current.CancellationToken);
-
-        // Assert
-        receivedSolution.ShouldBe(42);
-        result.ShouldBe((ObjectiveVector)123.0);
-    }
-
-    [Fact]
-    public void Evaluate_ShouldCallFunctionEveryTime()
-    {
-        var searchSpace = DummySearchSpace<int>.Instance;
-        var objective = SingleObjective.Minimize;
-        var rng = DummyRandomNumberGenerator.Instance;
-
-        int calls = 0;
-
-        var problem = FuncProblem.Create(
-          evaluateFunc: (int x) =>
-          {
-              calls++;
-              return x;
-          },
-          encoding: searchSpace,
-          objective: objective);
-
-        problem.Evaluate(1, rng, TestContext.Current.CancellationToken);
-        problem.Evaluate(2, rng, TestContext.Current.CancellationToken);
-
-        calls.ShouldBe(2);
+        var random = DummyRandomNumberGenerator.Instance;
+        problem.Evaluate(4, random, TestContext.Current.CancellationToken).ShouldBe((ObjectiveVector)10.0);
+        problem.Evaluate(4, random, TestContext.Current.CancellationToken).ShouldBe((ObjectiveVector)10.0);
+        problem.Evaluate(-2, random, TestContext.Current.CancellationToken).ShouldBe((ObjectiveVector)(-5.0));
+        calls.ShouldBe([4, 4, -2]);
     }
 }

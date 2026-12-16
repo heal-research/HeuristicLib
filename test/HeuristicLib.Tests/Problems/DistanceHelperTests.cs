@@ -4,20 +4,34 @@ namespace HEAL.HeuristicLib.Tests.Problems;
 
 public class DistanceHelperTests
 {
-    [Fact]
-    public void GetDistance_Euclidean_ShouldReturnExpectedValue()
+    // Fractional differences distinguish rounding rules (including even midpoints such as 4.5 and 6.5).
+    // Either axis can determine Maximum and Chebyshev.
+    [Theory]
+    [InlineData(DistanceMeasure.Euclidean, 1, 1, 1.4142135623730951)]
+    [InlineData(DistanceMeasure.RoundedEuclidean, 1, 1, 1)]
+    [InlineData(DistanceMeasure.UpperEuclidean, 1, 1, 2)]
+    [InlineData(DistanceMeasure.Manhattan, 2.25, 4.25, 7)]
+    [InlineData(DistanceMeasure.Maximum, 4.5, 3, 5)]
+    [InlineData(DistanceMeasure.Maximum, 3, 4.5, 5)]
+    [InlineData(DistanceMeasure.Chebyshev, 4.5, 3, 4.5)]
+    [InlineData(DistanceMeasure.Chebyshev, 3, 4.5, 4.5)]
+    [InlineData(DistanceMeasure.Att, 2, 3, 2)]
+    public void CoordinateDistances_ApplyTheRequestedMeasure(DistanceMeasure measure, double dx, double dy, double expected)
     {
-        var result = DistanceHelper.GetDistance(DistanceMeasure.Euclidean, 0, 0, 3, 4);
-
-        result.ShouldBe(5.0, 1e-10);
+        CheckDistance(measure, 1, 2, 1 - dx, 2 + dy, expected);
     }
 
-    [Fact]
-    public void GetDistance_RoundedEuclidean_ShouldReturnRoundedValue()
+    // The pair and matrix APIs dispatch each measure independently.
+    private static void CheckDistance(DistanceMeasure measure, double x1, double y1, double x2, double y2, double expected)
     {
-        var result = DistanceHelper.GetDistance(DistanceMeasure.RoundedEuclidean, 0, 0, 1, 1);
+        double[,] coordinates = { { x1, y1 }, { x2, y2 } };
+        var matrix = DistanceHelper.GetDistanceMatrix(measure, coordinates, distances: null, dimension: 2);
 
-        result.ShouldBe(1.0);
+        DistanceHelper.GetDistance(measure, x1, y1, x2, y2).ShouldBe(expected, 1e-12);
+        matrix[0, 1].ShouldBe(expected, 1e-12);
+        matrix[1, 0].ShouldBe(expected, 1e-12);
+        matrix[0, 0].ShouldBe(0);
+        matrix[1, 1].ShouldBe(0);
     }
 
     // TSPLIB EUC_2D defines the distance as nint(sqrt(xd * xd + yd * yd)) with nint(x) = (int)(x + 0.5), so a distance
@@ -35,67 +49,7 @@ public class DistanceHelperTests
     [MemberData(nameof(HalfwayDistances))]
     public void GetDistance_RoundedEuclidean_ShouldRoundHalfDistancesUp_AsTsplibNint(double distance, double expected)
     {
-        var result = DistanceHelper.GetDistance(DistanceMeasure.RoundedEuclidean, 0, 0, distance, 0);
-
-        result.ShouldBe(expected);
-    }
-
-    [Fact]
-    public void GetDistanceMatrix_RoundedEuclidean_ShouldRoundHalfDistancesUp_AsTsplibNint()
-    {
-        var coordinates = new double[,] {
-      { 0, 0 },
-      { 2.5, 0 }
-    };
-
-        var result = DistanceHelper.GetDistanceMatrix(
-          DistanceMeasure.RoundedEuclidean,
-          coordinates: coordinates,
-          distances: null,
-          dimension: 2);
-
-        result[0, 1].ShouldBe(3.0);
-        result[1, 0].ShouldBe(3.0);
-    }
-
-    [Fact]
-    public void GetDistance_UpperEuclidean_ShouldReturnCeilingValue()
-    {
-        var result = DistanceHelper.GetDistance(DistanceMeasure.UpperEuclidean, 0, 0, 1, 1);
-
-        result.ShouldBe(2.0);
-    }
-
-    [Fact]
-    public void GetDistance_Manhattan_ShouldReturnExpectedValue()
-    {
-        var result = DistanceHelper.GetDistance(DistanceMeasure.Manhattan, 1, 2, 4, 6);
-
-        result.ShouldBe(7.0);
-    }
-
-    [Fact]
-    public void GetDistance_Maximum_ShouldReturnExpectedValue()
-    {
-        var result = DistanceHelper.GetDistance(DistanceMeasure.Maximum, 1, 2, 4, 8);
-
-        result.ShouldBe(6.0);
-    }
-
-    [Fact]
-    public void GetDistance_Chebyshev_ShouldReturnExpectedValue()
-    {
-        var result = DistanceHelper.GetDistance(DistanceMeasure.Chebyshev, 1, 2, 4, 8);
-
-        result.ShouldBe(6.0);
-    }
-
-    [Fact]
-    public void GetDistance_Att_ShouldReturnExpectedValue()
-    {
-        var result = DistanceHelper.GetDistance(DistanceMeasure.Att, 0, 0, 3, 4);
-
-        result.ShouldBe(2.0);
+        CheckDistance(DistanceMeasure.RoundedEuclidean, 0, 0, distance, 0, expected);
     }
 
     [Fact]
@@ -116,12 +70,11 @@ public class DistanceHelperTests
     }
 
     [Fact]
-    public void GetDistance_Geo_ShouldBeSymmetric()
+    public void GetDistance_Geo_MatchesTsplibReferenceAndIsSymmetric()
     {
-        var d1 = DistanceHelper.GetDistance(DistanceMeasure.Geo, 10.0, 20.0, 30.0, 40.0);
-        var d2 = DistanceHelper.GetDistance(DistanceMeasure.Geo, 30.0, 40.0, 10.0, 20.0);
-
-        d2.ShouldBe(d1);
+        // TSPLIB ulysses16 cities 1 and 2 in DDD.MM format (Reinelt 1995, TSPLIB 95, § 2.4).
+        CheckDistance(DistanceMeasure.Geo, 38.24, 20.42, 39.57, 26.15, 509);
+        DistanceHelper.GetDistance(DistanceMeasure.Geo, 39.57, 26.15, 38.24, 20.42).ShouldBe(509);
     }
 
     [Fact]
@@ -184,35 +137,6 @@ public class DistanceHelperTests
           distances: null,
           dimension: 3);
 
-        result[0, 0].ShouldBe(0.0);
-        result[1, 1].ShouldBe(0.0);
-        result[2, 2].ShouldBe(0.0);
-
-        result[0, 1].ShouldBe(5.0, 1e-10);
-        result[1, 0].ShouldBe(5.0, 1e-10);
-
-        result[0, 2].ShouldBe(10.0, 1e-10);
-        result[2, 0].ShouldBe(10.0, 1e-10);
-
-        result[1, 2].ShouldBe(5.0, 1e-10);
-        result[2, 1].ShouldBe(5.0, 1e-10);
-    }
-
-    [Fact]
-    public void GetDistanceMatrix_ShouldUseRequestedMeasure()
-    {
-        var coordinates = new double[,] {
-      { 0, 0 },
-      { 1, 1 }
-    };
-
-        var result = DistanceHelper.GetDistanceMatrix(
-          DistanceMeasure.UpperEuclidean,
-          coordinates: coordinates,
-          distances: null,
-          dimension: 2);
-
-        result[0, 1].ShouldBe(2.0);
-        result[1, 0].ShouldBe(2.0);
+        result.ShouldBe(new double[,] { { 0, 5, 10 }, { 5, 0, 5 }, { 10, 5, 0 } });
     }
 }

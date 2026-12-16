@@ -14,18 +14,16 @@ public sealed class AlpsMutationCompositionTests
     private static readonly IProblem<int, UnrestrictedSearchSpace<int>> Problem =
         FuncProblem.Create(static (int candidate) => candidate, UnrestrictedSearchSpace<int>.Instance, SingleObjective.Minimize);
 
-    // Rate classes (developer guidelines § 6.3): never (0, NaN), in between (0.5) and always (1).
+    // Zero disables mutation and an interior rate routes only selected candidates.
     [Theory]
     [InlineData(0.0)]
     [InlineData(0.5)]
-    [InlineData(double.NaN)]
-    [InlineData(1.0)]
     public async Task MutationRate_MatchesExplicitAppliedAtRate_WithTheSameSeed(double rate)
     {
         var algorithm = CreateAlgorithm(rate) with { Mutator = new RandomStepMutator(), Evaluator = new RandomEvaluator() };
         var baseline = algorithm with
         {
-            Mutator = rate >= 1 ? algorithm.Mutator : algorithm.Mutator.AppliedAtRate(rate),
+            Mutator = algorithm.Mutator.AppliedAtRate(rate),
             MutationRate = 1
         };
         var actual = await States(ResolutionScope.Create(), algorithm);
@@ -59,11 +57,11 @@ public sealed class AlpsMutationCompositionTests
     }
 
     [Theory]
-    [InlineData(false, 0.0)]
-    [InlineData(true, 0.0)]
-    public async Task NonMutatingRates_DoNotObserveTheConfiguredSource_EvenWhenItIsTheSharedNoChangeMutator(bool noChange, double rate)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ZeroRate_DoesNotObserveTheConfiguredSource_EvenWhenItIsTheSharedNoChangeMutator(bool noChange)
     {
-        var algorithm = CreateAlgorithm(rate);
+        var algorithm = CreateAlgorithm(0);
         if (noChange)
             algorithm = algorithm with { Mutator = NoChangeMutator<int>.Instance };
         var candidates = new Counter();

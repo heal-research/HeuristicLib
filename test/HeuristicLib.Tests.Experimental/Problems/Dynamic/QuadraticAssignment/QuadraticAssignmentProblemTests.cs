@@ -29,45 +29,18 @@ public static class QuadraticAssignmentProblemHelper
 
 public class QuadraticAssignmentProblemTests
 {
-    public static QuadraticAssignmentProblem CreateDefault()
-    {
-        var flows = new RealMatrix(new double[,] { { 0, 2, 0, 1 }, { 2, 0, 3, 0 }, { 0, 3, 0, 4 }, { 1, 0, 4, 0 } });
-        var distances = new RealMatrix(new double[,] { { 0, 1, 2, 3 }, { 1, 0, 1, 2 }, { 2, 1, 0, 1 }, { 3, 2, 1, 0 } });
-
-        return new QuadraticAssignmentProblem(new QuadraticAssignmentProblemData(flows, distances));
-    }
-
-    [Fact]
-    public void Evaluate_KnownToyInstance_ReturnsExpectedCost()
-    {
-        var problem = CreateDefault();
-        var rng = TestRandoms.SystemRandomGenerator(1);
-
-        // identity assignment: facility i -> location i
-        Permutation sol = [0, 1, 2, 3];
-
-        var cost = problem.Evaluate(sol, rng, TestContext.Current.CancellationToken)[0]; // adapt cast if ObjectiveVector differs
-
-        // Compute expected manually for the default matrices you used
-        // expected = sum_i sum_j F[i,j] * D[i,j]
-        const double expected = 0 * 0 + 2 * 1 + 0 * 2 + 1 * 3
-                                + 2 * 1 + 0 * 0 + 3 * 1 + 0 * 2
-                                + 0 * 2 + 3 * 1 + 0 * 0 + 4 * 1
-                                + 1 * 3 + 0 * 2 + 4 * 1 + 0 * 0;
-
-        cost.ShouldBe(expected, 1e-10);
-    }
-
     [Fact]
     public void Alpha0_EqualsInstanceA()
     {
         var rng = TestRandoms.SystemRandomGenerator(1);
         var a = QuadraticAssignmentProblemHelper.CreateDefaultA();
         var b = QuadraticAssignmentProblemHelper.CreateDefaultB();
-        var dyn = new InterpolatedQuadraticAssignmentProblem(a, b, rng, 0.0, 0.1, true);
-        var sol = new Permutation(Enumerable.Range(0, a.Size).ToArray());
+        using var dyn = new InterpolatedQuadraticAssignmentProblem(a, b, rng, 0.0, 0.1, true);
+        var sol = Permutation.Range(a.Size);
         var costDyn = dyn.Evaluate([sol], TestRandoms.NoRandom)[0];
         var costA = new QuadraticAssignmentProblem(a).Evaluate(sol, TestRandoms.NoRandom, TestContext.Current.CancellationToken);
+        // Each nonzero flow contributes in both directions for the identity assignment.
+        costA[0].ShouldBe(2 * (2 + 3 + 4 + 3));
         costDyn.ShouldBe(costA);
     }
 
@@ -77,59 +50,42 @@ public class QuadraticAssignmentProblemTests
         var rng = TestRandoms.SystemRandomGenerator(1);
         var a = QuadraticAssignmentProblemHelper.CreateDefaultA();
         var b = QuadraticAssignmentProblemHelper.CreateDefaultB();
-        var dyn = new InterpolatedQuadraticAssignmentProblem(a, b, rng, 0.0, 1.0, true, false);
+        using var dyn = new InterpolatedQuadraticAssignmentProblem(a, b, rng, 0.0, 1.0, true, false);
 
         dyn.UpdateOnce();
-        var sol = new Permutation(Enumerable.Range(0, a.Size).ToArray());
+        var sol = Permutation.Range(a.Size);
         var costDyn = dyn.Evaluate([sol], TestRandoms.NoRandom)[0];
         var costB = new QuadraticAssignmentProblem(b).Evaluate(sol, TestRandoms.NoRandom, TestContext.Current.CancellationToken);
         costDyn.ShouldBe(costB);
     }
 
     [Fact]
-    public void PingPongAlpha_ReturnsFromOneTowardZero()
+    public void PingPongAlpha_ReflectsAtBothEnds()
     {
-        var rng = TestRandoms.SystemRandomGenerator(1);
         var a = QuadraticAssignmentProblemHelper.CreateDefaultA();
         var b = QuadraticAssignmentProblemHelper.CreateDefaultB();
-        var dyn = new InterpolatedQuadraticAssignmentProblem(a, b, rng, 0.0, 0.25, true);
+        using var problem = new InterpolatedQuadraticAssignmentProblem(a, b, TestRandoms.NoRandom,
+            alphaStart: 0, alphaStep: 0.25, pingPong: true);
 
-        dyn.UpdateOnce();
-        dyn.Alpha.ShouldBe(0.25);
-        dyn.UpdateOnce();
-        dyn.Alpha.ShouldBe(0.5);
-        dyn.UpdateOnce();
-        dyn.Alpha.ShouldBe(0.75);
-        dyn.UpdateOnce();
-        dyn.Alpha.ShouldBe(1.0);
-        dyn.UpdateOnce();
-        dyn.Alpha.ShouldBe(0.75);
-        dyn.UpdateOnce();
-        dyn.Alpha.ShouldBe(0.5);
+        foreach (var expected in new[] { 0.25, 0.5, 0.75, 1.0, 0.75, 0.5, 0.25, 0.0, 0.25 })
+        {
+            problem.UpdateOnce();
+            problem.Alpha.ShouldBe(expected);
+        }
     }
 
     [Fact]
-    public void SigmaZero_EqualsBaseCost_Always()
+    public void SigmaZero_EqualsBaseCostBeforeAndAfterAnUpdate()
     {
         var baseData = QuadraticAssignmentProblemHelper.CreateDefaultA();
         var env = TestRandoms.SystemRandomGenerator(123);
 
-        var dyn = new NoisyFlowQuadraticAssignmentProblem(baseData, env, 0.0);
-        var stat = new QuadraticAssignmentProblem(baseData);
+        using var problem = new NoisyFlowQuadraticAssignmentProblem(baseData, env, 0.0);
+        var solution = Permutation.Range(baseData.Size);
+        var expected = new QuadraticAssignmentProblem(baseData).Evaluate(solution, TestRandoms.NoRandom, TestContext.Current.CancellationToken);
 
-        var sol = new Permutation(Enumerable.Range(0, baseData.Size).ToArray());
-        var c1 = dyn.Evaluate([sol], TestRandoms.NoRandom)[0];
-        var c2 = stat.Evaluate(sol, TestRandoms.NoRandom, TestContext.Current.CancellationToken);
-
-        c1.ShouldBe(c2);
-
-        // After many updates, still equal (since noise is zero)
-        for (var i = 0; i < 50; i++)
-        {
-            dyn.RequestUpdate();
-        }
-
-        var c3 = dyn.Evaluate([sol], TestRandoms.NoRandom)[0];
-        c3.ShouldBe(c2);
+        problem.Evaluate([solution], TestRandoms.NoRandom)[0].ShouldBe(expected);
+        problem.UpdateOnce();
+        problem.Evaluate([solution], TestRandoms.NoRandom)[0].ShouldBe(expected);
     }
 }

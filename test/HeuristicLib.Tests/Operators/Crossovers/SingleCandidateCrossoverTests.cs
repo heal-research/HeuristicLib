@@ -14,35 +14,21 @@ public class SingleCandidateCrossoverTests
         new RandomBlendCrossover().MaxDegreeOfParallelism.ShouldBe(1);
     }
 
-    [Fact]
-    public void Cross_WithConcurrentBatching_ProducesSequentialResults()
+    // Empty, singleton and two-item batches use the stream for each position in either execution mode.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Cross_UsesTheStreamForEachBatchPosition(int count)
     {
-        var parents = Enumerable.Range(0, 64).Select(i => new Parents<int>(i, i + 1000)).ToArray();
+        Parents<int>[] parents = [new(10, 20), new(30, 40)];
+        var random = RandomNumberGenerator.Create(42);
+        var expected = Enumerable.Range(0, count).Select(i => random.Fork(i).NextDouble() < 0.5 ? parents[i].Parent1 : parents[i].Parent2).ToArray();
+        var sequential = new RandomBlendCrossover();
+        var concurrent = sequential with { MaxDegreeOfParallelism = 2 };
 
-        var sequential = new RandomBlendCrossover().Cross(parents, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-        var concurrent = new RandomBlendCrossover { MaxDegreeOfParallelism = 4 }
-            .Cross(parents, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-
-        concurrent.ShouldBe(sequential);
-    }
-
-    [Fact]
-    public void Cross_WithEmptyBatch_ReturnsEmptyResult()
-    {
-        var crossover = new RandomBlendCrossover { MaxDegreeOfParallelism = -1 };
-
-        crossover.Cross([], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void Cross_CallsCrossParentsOncePerParentGroup()
-    {
-        Parents<int>[] parents = [new(10, 20), new(30, 40), new(50, 60)];
-
-        var offspring = new RandomBlendCrossover().Cross(parents, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-
-        offspring.Count.ShouldBe(parents.Length);
-        offspring.ShouldAllBe(candidate => candidate >= 10);
+        sequential.Cross(parents[..count], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBe(expected);
+        concurrent.Cross(parents[..count], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBe(expected);
     }
 
     private sealed record RandomBlendCrossover : SingleCandidateCrossover<int, DummySearchSpace<int>>

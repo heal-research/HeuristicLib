@@ -3,6 +3,7 @@ using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Operators.BoolVectors;
@@ -24,12 +25,18 @@ public class NPointCrossoverTests
         second[4].ShouldBeFalse();
     }
 
-    [Fact]
-    public void Cross_CutsOnlyBetweenElements()
+    // Lengths zero and one have no cuts. Length two has just one, even when more are requested.
+    [Theory]
+    [InlineData(0, new bool[0])]
+    [InlineData(1, new[] { false })]
+    [InlineData(2, new[] { false, true })]
+    public void Cross_CutsOnlyBetweenElements(int length, bool[] expected)
     {
-        NPointCrossover.Cross([false], [true], new SequenceRandomNumberGenerator(), 1).ShouldBe(new BoolVector(false));
-        NPointCrossover.Cross([false, false, false], [true, true, true], new SequenceRandomNumberGenerator(0.99, 0.99), 3)
-            .ShouldBe(new BoolVector(false, true, false));
+        var first = new BoolVector(Enumerable.Repeat(false, length));
+        var second = new BoolVector(Enumerable.Repeat(true, length));
+        var random = length < 2 ? new SequenceRandomNumberGenerator() : new SequenceRandomNumberGenerator(0.0);
+
+        NPointCrossover.Cross(first, second, random, 2).ToArray().ShouldBe(expected);
     }
 
     // Parents of length three have two positions between elements, so the count is clamped to [0, 2], and each zero
@@ -51,12 +58,6 @@ public class NPointCrossoverTests
     }
 
     [Fact]
-    public void Cross_EmptyParentsGiveAnEmptyChildWithoutDrawing()
-    {
-        NPointCrossover.Cross([], [], new SequenceRandomNumberGenerator(), 2).ShouldBeEmpty();
-    }
-
-    [Fact]
     public void Configuration_ResolvesANonpositiveCutCountAndCopiesTheFirstParent()
     {
         var problem = FuncProblem.Create((BoolVector candidate) => candidate.TrueCount(), new BoolVectorSearchSpace(2), SingleObjective.Minimize);
@@ -67,28 +68,19 @@ public class NPointCrossoverTests
             .ShouldHaveSingleItem().ShouldBe(new BoolVector(false, false));
     }
 
-    [Fact]
-    public void Cross_UsesExactlyTheRequestedNumberOfDistinctCutsBetweenElementsAcrossSeeds()
+    // Repeatedly drawing the first or last available cut must select distinct positions.
+    [Theory]
+    [InlineData(2, 0.0, new[] { false, true, false, false, false })]
+    [InlineData(2, Boundaries.JustBelowOne, new[] { false, false, false, true, false })]
+    [InlineData(3, 0.0, new[] { false, true, false, true, true })]
+    [InlineData(3, Boundaries.JustBelowOne, new[] { false, false, true, false, true })]
+    public void Cross_CutsAtDistinctPositionsEvenWhenDrawsRepeat(int cuts, double draw, bool[] expected)
     {
-        for (var length = 2; length <= 12; length++)
-        {
-            var first = new BoolVector(Enumerable.Repeat(false, length));
-            var second = new BoolVector(Enumerable.Repeat(true, length));
-            for (var cuts = 1; cuts < length; cuts++)
-            {
-                for (var seed = 0; seed < 20; seed++)
-                {
-                    var child = NPointCrossover.Cross(first, second, RandomNumberGenerator.Create(seed), cuts);
-                    child[0].ShouldBeFalse();
-                    var transitions = 0;
-                    for (var i = 1; i < length; i++)
-                        if (child[i] != child[i - 1])
-                            transitions++;
-                    transitions.ShouldBe(cuts);
-                    var reversed = NPointCrossover.Cross(second, first, RandomNumberGenerator.Create(seed), cuts);
-                    reversed.ShouldBe(new BoolVector(child.Select(bit => !bit)));
-                }
-            }
-        }
+        BoolVector first = [false, false, false, false, false];
+        BoolVector second = [true, true, true, true, true];
+
+        var draws = Enumerable.Repeat(draw, cuts).ToArray();
+        NPointCrossover.Cross(first, second, new SequenceRandomNumberGenerator(draws), cuts).ToArray().ShouldBe(expected);
+        NPointCrossover.Cross(second, first, new SequenceRandomNumberGenerator(draws), cuts).ToArray().ShouldBe(expected.Select(bit => !bit).ToArray());
     }
 }

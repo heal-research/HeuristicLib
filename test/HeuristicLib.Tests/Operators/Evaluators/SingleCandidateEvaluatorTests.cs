@@ -11,38 +11,40 @@ public class SingleCandidateEvaluatorTests
         new RandomEvaluator().MaxDegreeOfParallelism.ShouldBe(1);
     }
 
-    // Valid values are -1 and positive ones, as for ParallelOptions.MaxDegreeOfParallelism.
+    [Theory]
+    [InlineData(-2, false)]
+    [InlineData(-1, true)]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    public void MaxDegreeOfParallelism_AcceptsOnlyMinusOneOrPositiveValues(int degree, bool valid)
+    {
+        var evaluator = new RandomEvaluator { MaxDegreeOfParallelism = degree };
+        var result = SearchConfigurationValidation.Validate(evaluator, DummySearchSpace<int>.Instance);
+
+        result.IsValid.ShouldBe(valid);
+        if (valid)
+            return;
+
+        var diagnostic = result.Diagnostics.ShouldHaveSingleItem();
+        diagnostic.Path.ShouldBe("MaxDegreeOfParallelism");
+        diagnostic.Message.ShouldBe($"must be positive or -1, but is {degree}");
+    }
+
+    // Empty, singleton and two-item batches use the stream for each position in either execution mode.
     [Theory]
     [InlineData(0)]
-    [InlineData(-2)]
-    public void AnInvalidMaxDegreeOfParallelism_FailsValidation(int maxDegreeOfParallelism)
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Evaluate_UsesTheStreamForEachBatchPosition(int count)
     {
-        var evaluator = new RandomEvaluator { MaxDegreeOfParallelism = maxDegreeOfParallelism };
+        int[] candidates = [10, 20];
+        var random = RandomNumberGenerator.Create(42);
+        var expected = Enumerable.Range(0, count).Select(i => new ObjectiveVector(random.Fork(i).NextInt(0, 1000))).ToArray();
+        var sequential = new RandomEvaluator();
+        var concurrent = sequential with { MaxDegreeOfParallelism = 2 };
 
-        var diagnostic = SearchConfigurationValidation.Validate(evaluator, DummySearchSpace<int>.Instance).Diagnostics.ShouldHaveSingleItem();
-
-        diagnostic.Path.ShouldBe("MaxDegreeOfParallelism");
-        diagnostic.Message.ShouldBe($"must be positive or -1, but is {maxDegreeOfParallelism}");
-        SearchConfigurationValidation.Validate(evaluator with { MaxDegreeOfParallelism = -1 }, DummySearchSpace<int>.Instance).IsValid.ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Evaluate_WithConcurrentBatching_ProducesSequentialResults()
-    {
-        var candidates = Enumerable.Range(0, 64).ToArray();
-        var sequential = new RandomEvaluator().Evaluate(candidates, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-        var concurrent = new RandomEvaluator { MaxDegreeOfParallelism = 4 }
-            .Evaluate(candidates, RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance);
-
-        concurrent.ShouldBe(sequential);
-    }
-
-    [Fact]
-    public void Evaluate_WithEmptyBatch_ReturnsEmptyResult()
-    {
-        new RandomEvaluator { MaxDegreeOfParallelism = -1 }
-            .Evaluate([], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance)
-            .ShouldBeEmpty();
+        sequential.Evaluate(candidates[..count], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBe(expected);
+        concurrent.Evaluate(candidates[..count], RandomNumberGenerator.Create(42), DummySearchSpace<int>.Instance).ShouldBe(expected);
     }
 
     [Fact]

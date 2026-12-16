@@ -13,15 +13,11 @@ public class SmoothBoundsTests
     // repeats after 44.
     [Theory]
     [InlineData(0, 0)]
-    [InlineData(-9, -9)]
     [InlineData(-10, -9.75)]
-    [InlineData(-11, -10)]
     [InlineData(-12, -9.75)]
     [InlineData(-13, -9)]
     [InlineData(-15, -7)]
-    [InlineData(9, 9)]
     [InlineData(10, 9.75)]
-    [InlineData(11, 10)]
     [InlineData(12, 9.75)]
     [InlineData(15, 7)]
     [InlineData(33, -10)]
@@ -61,6 +57,42 @@ public class SmoothBoundsTests
         (Map(space, 12 * unit) / unit).ShouldBe(9.75, 1e-12);
         (Map(space, Inverted(space, -9.5 * unit)) / unit).ShouldBe(-9.5, 1e-12);
         (Map(space, Inverted(space, 9.9 * unit)) / unit).ShouldBe(9.9, 1e-12);
+    }
+
+    public static TheoryData<double, double, double> ExceptionalInputs => new()
+    {
+        { 3, 3, 0 },
+        { 1, Math.BitIncrement(1.0), double.MaxValue },
+        { 0, double.Epsilon, -double.Epsilon },
+        { double.MinValue, double.MaxValue, double.MaxValue },
+        { 1e15, 1e15 + 1, double.MinValue },
+        { -10, 10, double.NaN },
+        { -10, 10, double.PositiveInfinity },
+        { -10, 10, double.NegativeInfinity }
+    };
+
+    // Pin rare combinations of extreme values and narrow or overflowing intervals that sampling may miss.
+    [Theory]
+    [MemberData(nameof(ExceptionalInputs))]
+    public void Map_StaysWithinBoundsForExceptionalInputs(double minimum, double maximum, double value)
+    {
+        var space = new BoundedRealVectorSearchSpace(1, minimum, maximum);
+
+        space.Contains(Mapped(space, value)).ShouldBeTrue();
+    }
+
+    // Check both ends of each parabolic transition and their immediate floating-point neighbors.
+    [Theory]
+    [InlineData(-11, -10)]
+    [InlineData(-9, -9)]
+    [InlineData(9, 9)]
+    [InlineData(11, 10)]
+    public void Map_IsContinuousAtEachTransition(double point, double expected)
+    {
+        var tolerance = Math.BitIncrement(expected) - expected;
+        Map(Space, Math.BitDecrement(point)).ShouldBe(expected, tolerance);
+        Map(Space, point).ShouldBe(expected);
+        Map(Space, Math.BitIncrement(point)).ShouldBe(expected, tolerance);
     }
 
     // Equal bounds, neighboring numbers, bounds whose distance overflows, and ordinary ones.

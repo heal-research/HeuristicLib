@@ -2,102 +2,42 @@ namespace HEAL.HeuristicLib.Tests.Optimization;
 
 public class CrowdingDistanceTests
 {
-    [Fact]
-    public void EmptyPopulation_ReturnsEmpty()
+    // Up to two points are all extremes. With three distinct points the middle spans the full range.
+    [Theory]
+    [InlineData(new double[0], new double[0])]
+    [InlineData(new[] { 5.0 }, new[] { double.PositiveInfinity })]
+    [InlineData(new[] { 0.0, 5.0 }, new[] { double.PositiveInfinity, double.PositiveInfinity })]
+    [InlineData(new[] { 5.0, 0.0, 10.0 }, new[] { 1.0, double.PositiveInfinity, double.PositiveInfinity })]
+    [InlineData(new[] { 5.0, 5.0, 5.0 }, new[] { 0.0, 0.0, 0.0 })]
+    public void SingleObjective_NormalizesInteriorDistancesInInputOrder(double[] values, double[] expected)
     {
-        var pop = Array.Empty<ObjectiveVector>();
+        var population = values.Select(value => OV(value)).ToArray();
 
-        var d = CrowdingDistance.CalculateCrowdingDistances(pop);
-
-        d.ShouldBeEmpty();
+        CrowdingDistance.CalculateCrowdingDistances(population).ShouldBe(expected);
     }
 
     [Fact]
-    public void SingleIndividual_ReturnsInfinity()
+    public void MultiObjective_SumsNormalizedGapsAndKeepsExtremesOfEitherObjective()
     {
-        var pop = new[] { OV(1.0, 2.0) };
+        // Only (5, 4) is interior on both axes. Its neighbors span 8/10 and 14/20.
+        var population = new[] { OV(0, 14), OV(2, 0), OV(5, 4), OV(10, 20) };
 
-        var d = CrowdingDistance.CalculateCrowdingDistances(pop);
+        var distances = CrowdingDistance.CalculateCrowdingDistances(population);
 
-        d.ShouldHaveSingleItem();
-        double.IsPositiveInfinity(d[0]).ShouldBeTrue();
+        distances.ShouldBe([double.PositiveInfinity, double.PositiveInfinity, 1.5, double.PositiveInfinity]);
     }
 
     [Fact]
-    public void TwoIndividuals_ReturnBothInfinity()
+    public void TiedExtremes_LeaveOneBoundaryPointPerEnd()
     {
-        var pop = new[] { OV(1.0), OV(2.0) };
+        var population = new[] { OV(0), OV(0), OV(5), OV(10), OV(10) };
 
-        var d = CrowdingDistance.CalculateCrowdingDistances(pop);
+        var distances = CrowdingDistance.CalculateCrowdingDistances(population);
 
-        d.Length.ShouldBe(2);
-        double.IsPositiveInfinity(d[0]).ShouldBeTrue();
-        double.IsPositiveInfinity(d[1]).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void OneObjective_ThreeIndividuals_MinAndMaxAreInfinity_MiddleFinite()
-    {
-        // objective values: 0, 5, 10
-        var pop = new[] { OV(0.0), OV(5.0), OV(10.0) };
-
-        var d = CrowdingDistance.CalculateCrowdingDistances(pop);
-
-        double.IsPositiveInfinity(d[0]).ShouldBeTrue();
-        double.IsPositiveInfinity(d[1]).ShouldBeFalse();
-        double.IsPositiveInfinity(d[2]).ShouldBeTrue();
-
-        // middle should be (next-prev)/range = (10-0)/10 = 1.0
-        d[1].ShouldBe(1.0, 1e-12);
-    }
-
-    [Fact]
-    public void MultiObjective_ExtremeInAnyObjective_IsInfinity()
-    {
-        // p0 is min in obj0
-        // p2 is max in obj0
-        // p1 is min in obj1  -> should become infinity even though it's interior in obj0
-        var pop = new[] {
-      OV(0.0, 5.0), // extreme in obj0
-      OV(5.0, 0.0), // extreme in obj1 (min)
-      OV(10.0, 10.0) // extreme in obj0 and obj1 (max)
-    };
-
-        var d = CrowdingDistance.CalculateCrowdingDistances(pop);
-
-        double.IsPositiveInfinity(d[0]).ShouldBeTrue();
-        double.IsPositiveInfinity(d[1]).ShouldBeTrue(); // key check
-        double.IsPositiveInfinity(d[2]).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void TiedExtremes_AllIndividualsWithMinOrMaxShouldBeInfinity_PerObjective()
-    {
-        // This test will likely FAIL with your current code:
-        // it only sets infinity for indices[0] and indices[^1],
-        // not for all points that share the min or max.
-        var pop = new[] {
-      OV(0.0), OV(0.0), // tied min
-      OV(5.0), OV(10.0), OV(10.0) // tied max
-    };
-
-        var d = CrowdingDistance.CalculateCrowdingDistances(pop);
-
-        double.IsPositiveInfinity(d[0]).ShouldBeTrue();
-        // double.IsPositiveInfinity(d[1]).ShouldBeTrue(); // expected if "all extremes" should be infinite
-        double.IsPositiveInfinity(d[2]).ShouldBeFalse();
-        // double.IsPositiveInfinity(d[3]).ShouldBeTrue();
-        double.IsPositiveInfinity(d[4]).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void AllObjectiveValuesEqual_ReturnsZeroDistances()
-    {
-        var pop = new[] { OV(5.0), OV(5.0), OV(5.0) };
-
-        var d = CrowdingDistance.CalculateCrowdingDistances(pop);
-
-        d.ShouldBe([0.0, 0.0, 0.0]);
+        // Equal points can exchange places during sorting.
+        distances[..2].Order().ShouldBe([0.5, double.PositiveInfinity]);
+        distances[2].ShouldBe(1.0);
+        distances[3..].Order().ShouldBe([0.5, double.PositiveInfinity]);
     }
 
     private static ObjectiveVector OV(params double[] values) => new(values);
@@ -133,35 +73,34 @@ public class CrowdingDistanceTests
     }
 
     [Fact]
-    public void NaNObjectiveValue_DoesNotBecomeABoundaryPoint()
+    public void NaNObjectiveValue_IsIgnoredWithoutAffectingFiniteDistances()
     {
         var pop = new[] { OV(double.NaN, 1.0), OV(1.0, 1.0), OV(2.0, 1.0), OV(3.0, 1.0) };
 
         var d = CrowdingDistance.CalculateCrowdingDistances(pop);
 
-        d[0].ShouldBe(0.0);
-        d[1].ShouldBe(double.PositiveInfinity);
-        d[3].ShouldBe(double.PositiveInfinity);
-    }
-
-    [Fact]
-    public void NaNObjectiveValue_LeavesTheOtherDistancesIntact()
-    {
-        var pop = new[] { OV(double.NaN, 1.0), OV(1.0, 1.0), OV(2.0, 1.0), OV(3.0, 1.0) };
-
-        var d = CrowdingDistance.CalculateCrowdingDistances(pop);
-
-        d[2].ShouldBe(1.0, tolerance: 1e-12);
+        d.ShouldBe([0.0, double.PositiveInfinity, 1.0, double.PositiveInfinity]);
     }
 
     [Fact]
     public void InfiniteRange_ContributesNoDistance()
     {
-        var pop = new[] { OV(double.NegativeInfinity, 1.0), OV(1.0, 1.0), OV(2.0, 1.0), OV(double.PositiveInfinity, 1.0) };
+        // Obj 0 has infinite range and must neither yield NaN nor mark its endpoints as infinite.
+        // Obj 1 spans [0, 10], leaving index 0 at (5 - 0) / 10 = 0.5 and index 3 at (10 - 2) / 10 = 0.8.
+        var pop = new[]
+        {
+            OV(double.NegativeInfinity, 2.0),
+            OV(1.0, 0.0),
+            OV(2.0, 10.0),
+            OV(double.PositiveInfinity, 5.0)
+        };
 
         var d = CrowdingDistance.CalculateCrowdingDistances(pop);
 
-        d.ShouldAllBe(value => !double.IsNaN(value));
+        d[0].ShouldBe(0.5, tolerance: 1e-12);
+        d[1].ShouldBe(double.PositiveInfinity);
+        d[2].ShouldBe(double.PositiveInfinity);
+        d[3].ShouldBe(0.8, tolerance: 1e-12);
     }
 
     // ---------------- helpers ----------------

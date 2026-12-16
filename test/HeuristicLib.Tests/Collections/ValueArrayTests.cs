@@ -1,68 +1,51 @@
 using System.Runtime.InteropServices;
-using CsCheck;
 
 namespace HEAL.HeuristicLib.Tests.Collections;
 
 public sealed class ValueArrayTests
 {
-    private static Gen<int[]> Elements => Gen.Int.Array[0, 6];
-
     private sealed record Element(int Value);
 
-    private sealed record Holder
+    // Empty, singleton and multi-element arrays compare by length and ordered contents.
+    [Theory]
+    [InlineData(new int[0])]
+    [InlineData(new[] { 1 })]
+    [InlineData(new[] { 1, 2 })]
+    public void EqualityOperators_AgreeWithEqualsForIndependentArrays(int[] elements)
     {
-        public ValueArray<int> Items { get; init; }
+        var value = ValueArray.Create(elements);
+        var copy = ValueArray.Create(elements);
+        var longer = ValueArray.Create<int>([.. elements, 0]);
+
+        value.Equals(copy).ShouldBeTrue();
+        value.Equals((object)copy).ShouldBeTrue();
+        (value == copy).ShouldBeTrue();
+        (value != copy).ShouldBeFalse();
+        value.GetHashCode().ShouldBe(copy.GetHashCode());
+
+        value.Equals(longer).ShouldBeFalse();
+        longer.Equals(value).ShouldBeFalse();
+        (value == longer).ShouldBeFalse();
+        (value != longer).ShouldBeTrue();
+    }
+
+    // Changing the first or last item or swapping the order breaks equality.
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(1, 0)]
+    [InlineData(2, 1)]
+    public void Equals_DistinguishesOrderedContents(int first, int second)
+    {
+        ValueArray.Create(1, 2).Equals(ValueArray.Create(first, second)).ShouldBeFalse();
     }
 
     [Fact]
-    public void Equality_IsConsistentWithHashCode()
+    public void HashCode_DependsOnElementValuesAndOrder()
     {
-        Should.NotThrow(() => Elements.Select(elements => ValueArray.Create(elements)).Equality());
-    }
-
-    [Fact]
-    public void EqualityOperators_AgreeWithEqualsForIndependentArrays()
-    {
-        Elements.Sample(elements =>
-        {
-            var value = ValueArray.Create(elements);
-            var copy = ValueArray.Create(elements);
-            var longer = ValueArray.Create<int>([.. elements, 0]);
-
-            value.Equals(copy).ShouldBeTrue();
-            value.Equals((object)copy).ShouldBeTrue();
-            (value == copy).ShouldBeTrue();
-            (value != copy).ShouldBeFalse();
-            value.GetHashCode().ShouldBe(copy.GetHashCode());
-
-            value.Equals(longer).ShouldBeFalse();
-            longer.Equals(value).ShouldBeFalse();
-            (value == longer).ShouldBeFalse();
-            (value != longer).ShouldBeTrue();
-        });
-    }
-
-    [Fact]
-    public void Equals_DistinguishesChangesAtEachPosition()
-    {
-        Gen.Int.Array[1, 6].Sample(elements =>
-        {
-            var value = ValueArray.Create(elements);
-            var changed = (int[])elements.Clone();
-
-            for (var index = 0; index < elements.Length; index++)
-            {
-                changed[index] = ~elements[index];
-                value.Equals(ValueArray.Create(changed)).ShouldBeFalse();
-                changed[index] = elements[index];
-            }
-        });
-    }
-
-    [Fact]
-    public void Equals_WithReorderedContents_IsNotEqual()
-    {
-        ValueArray.Create(1, 2, 3).ShouldNotBe(ValueArray.Create(3, 2, 1));
+        // Individual pairs may collide. Changing a value or reversing the order should affect some hashes.
+        var values = Enumerable.Range(1, 8);
+        values.Any(i => ValueArray.Create(0, i).GetHashCode() != ValueArray.Create(0, i + 1).GetHashCode()).ShouldBeTrue();
+        values.Any(i => ValueArray.Create(0, i).GetHashCode() != ValueArray.Create(i, 0).GetHashCode()).ShouldBeTrue();
     }
 
     [Fact]
@@ -145,24 +128,17 @@ public sealed class ValueArrayTests
     }
 
     [Fact]
-    public void ToValueArray_FromMutableList_SnapshotsTheInput()
+    public void ToValueArray_SnapshotsTheListBehindAReadOnlyView()
     {
-        var source = new List<int> { 1, 2, 3 };
-        var value = source.ToValueArray();
+        var backing = new List<int> { 1, 2, 3 };
+        IReadOnlyList<int> view = backing;
 
-        source[0] = 99;
-        source.Add(4);
+        var snapshot = view.ToValueArray();
 
-        value.ShouldBe(ValueArray.Create(1, 2, 3));
-    }
+        backing[0] = 99;
+        backing.Add(4);
 
-    [Fact]
-    public void ToValueArray_FromReadOnlyListInterface_SnapshotsElementsRatherThanWrappingTheList()
-    {
-        // The shape every operator configuration uses: a params IReadOnlyList<T> parameter snapshotted into state.
-        IReadOnlyList<int> source = new List<int> { 1, 2, 3 };
-
-        source.ToValueArray().ShouldBe(ValueArray.Create(1, 2, 3));
+        snapshot.ShouldBe(ValueArray.Create(1, 2, 3));
     }
 
     [Fact]
@@ -282,22 +258,5 @@ public sealed class ValueArrayTests
         left.ShouldBe(right);
         left.GetHashCode().ShouldBe(right.GetHashCode());
         left.ShouldNotBe(ValueArray.Create(ValueArray.Create(1), ValueArray.Create(2, 3)));
-    }
-
-    [Fact]
-    public void RecordHoldingValueArray_ComparesStructurallyWithoutAnyAttribute()
-    {
-        var left = new Holder { Items = ValueArray.Create(1, 2, 3) };
-        var right = new Holder { Items = ValueArray.Create(1, 2, 3) };
-
-        left.ShouldBe(right);
-        left.GetHashCode().ShouldBe(right.GetHashCode());
-        left.ShouldNotBe(new Holder { Items = ValueArray.Create(1, 2) });
-    }
-
-    [Fact]
-    public void RecordHoldingValueArray_TreatsDefaultAndEmptyAlike()
-    {
-        new Holder().ShouldBe(new Holder { Items = ValueArray<int>.Empty });
     }
 }

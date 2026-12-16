@@ -49,18 +49,14 @@ public sealed class MutatorSelectionTests
         selected.ShouldAllBe(selection => scope.Results.Result(selection.Count).CurrentCount > 0);
     }
 
-    // Rate classes (developer guidelines § 6.3): never (0, NaN), in between (0.5) and always (1, positive infinity), for GA and NSGA-II.
+    // Both algorithms forward to WeightedRouter.AtRate, which owns the threshold boundaries.
     [Theory]
     [InlineData(false, 0.0)]
     [InlineData(false, 0.5)]
-    [InlineData(false, double.NaN)]
     [InlineData(false, 1.0)]
-    [InlineData(false, double.PositiveInfinity)]
     [InlineData(true, 0.0)]
     [InlineData(true, 0.5)]
-    [InlineData(true, double.NaN)]
     [InlineData(true, 1.0)]
-    [InlineData(true, double.PositiveInfinity)]
     public async Task MutationRate_MatchesExplicitAppliedAtRate_WithTheSameSeed(bool nsga, double rate)
     {
         IOperator<Mutation, int> source = new RandomStepMutator();
@@ -131,46 +127,29 @@ public sealed class MutatorSelectionTests
         observed.CurrentCount.ShouldBe(counted);
     }
 
-    // Never classes (developer guidelines § 6.3): zero, just below zero, negative infinity and NaN, for GA and NSGA-II,
-    // with a distinct source and with the shared no-change mutator.
-    public static TheoryData<bool, bool, double> NonMutatingRates => new(
-        from nsga in new[] { false, true }
-        from noChange in new[] { false, true }
-        from rate in new[] { 0.0, Boundaries.JustBelowZero, double.NegativeInfinity, double.NaN }
-        select (nsga, noChange, rate));
-
     [Theory]
-    [MemberData(nameof(NonMutatingRates))]
-    public async Task NonMutatingRates_DoNotObserveTheConfiguredSource_EvenWhenItIsTheSharedNoChangeMutator(bool nsga, bool noChange, double rate)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ZeroRate_DoesNotObserveTheConfiguredSource_EvenWhenItIsTheSharedNoChangeMutator(bool nsga, bool noChange)
     {
         IOperator<Mutation, int> source = noChange ? NoChangeMutator<int>.Instance : new StepMutator(1);
         var scope = ResolutionScope.Create();
-        var algorithm = Algorithm(source) with { MutationRate = rate };
+        var algorithm = Algorithm(source) with { MutationRate = 0 };
         IAlgorithm<int, PopulationState<int>> root = nsga ? AsNsga2(algorithm) : algorithm;
         await RunToCompletion(scope, root.Counting(source, out var counter, OperatorCountMetric.Invocations));
         scope.Results.Result(counter).CurrentCount.ShouldBe(0);
     }
 
-    // Rate classes (developer guidelines § 6.3): never (zero, just below zero, negative infinity, NaN) and always (one,
-    // just above one, positive infinity) draw nothing. The interior rate 0.5 is the control that draws, for GA and NSGA-II.
-    // Every other operator of the run is deterministic, so any draw comes from the mutation routing.
+    // The other operators are deterministic. Only an interior rate requires a draw.
     [Theory]
     [InlineData(false, 0.0, false)]
-    [InlineData(false, Boundaries.JustBelowZero, false)]
-    [InlineData(false, double.NegativeInfinity, false)]
-    [InlineData(false, double.NaN, false)]
     [InlineData(false, 0.5, true)]
     [InlineData(false, 1.0, false)]
-    [InlineData(false, Boundaries.JustAboveOne, false)]
-    [InlineData(false, double.PositiveInfinity, false)]
     [InlineData(true, 0.0, false)]
-    [InlineData(true, Boundaries.JustBelowZero, false)]
-    [InlineData(true, double.NegativeInfinity, false)]
-    [InlineData(true, double.NaN, false)]
     [InlineData(true, 0.5, true)]
     [InlineData(true, 1.0, false)]
-    [InlineData(true, Boundaries.JustAboveOne, false)]
-    [InlineData(true, double.PositiveInfinity, false)]
     public async Task MutationRate_DrawsFromTheRandomNumberGeneratorOnlyBetweenItsExtremes(bool nsga, double rate, bool draws)
     {
         var algorithm = Algorithm(new StepMutator(1)) with { MutationRate = rate, Selector = new FirstSelector() };

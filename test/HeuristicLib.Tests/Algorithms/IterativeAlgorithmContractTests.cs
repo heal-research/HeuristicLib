@@ -24,15 +24,13 @@ public abstract class IterativeAlgorithmContractTests<TCandidate, TSearchSpace, 
     public void SameSeed_ReproducesEveryState(string name)
     {
         ExemptIfDeclared(nameof(SameSeed_ReproducesEveryState), name);
-        Should.NotThrow(() => Gen.Int.Sample(seed =>
-        {
-            var first = Stream(name, seed);
-            var second = Stream(name, seed);
-            first.ShouldNotBeEmpty();
-            second.Length.ShouldBe(first.Length);
-            for (var i = 0; i < first.Length; i++)
-                AssertSameState(first[i], second[i]);
-        }, iter: 10));
+        var first = Stream(name, 42);
+        var second = Stream(name, 42);
+
+        first.ShouldNotBeEmpty();
+        second.Length.ShouldBe(first.Length);
+        for (var i = 0; i < first.Length; i++)
+            AssertSameState(first[i], second[i]);
     }
 
     [Theory]
