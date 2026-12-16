@@ -54,15 +54,15 @@ public class TsplibParser
 
         try
         {
-            do
+            var line = NextLine();
+            while (line is not null)
             {
-                var line = NextLine();
                 var section = GetSection(line, out var value);
                 if (section == TSPLIBSections.Eof)
                     break;
 
-                ReadSection(section, value, line);
-            } while (!source.EndOfStream);
+                line = ReadSection(section, value, line);
+            }
         }
         finally
         {
@@ -70,7 +70,8 @@ public class TsplibParser
         }
     }
 
-    private void ReadSection(TSPLIBSections section, string value, string? line)
+    // Return the next unprocessed line, including any header read ahead by a tour section.
+    private string? ReadSection(TSPLIBSections section, string value, string line)
     {
         switch (section)
         {
@@ -80,14 +81,17 @@ public class TsplibParser
                 Name += value.Trim();
                 break;
             case TSPLIBSections.Type:
-                Type = Enum.TryParse(value.Trim(), true, out TSPLIBTypes type) ? type : TSPLIBTypes.Unknown;
+                Type = Keyword<TSPLIBTypes>(value);
                 break;
             case TSPLIBSections.Comment:
                 Comment += value.Trim() + Environment.NewLine;
                 break;
             case TSPLIBSections.Dimension:
-                if (!int.TryParse(value.Trim(), out var dimension))
-                    throw new InvalidDataException($"Parsing the dimension in line {currentLineNumber} failed. It is not recognized as an integer number.");
+                if (!int.TryParse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var dimension) || dimension < 1)
+                {
+                    throw new InvalidDataException($"Parsing the dimension in line {currentLineNumber} failed. It is not recognized as a positive integer number.");
+                }
+
                 Dimension = dimension;
                 break;
             case TSPLIBSections.Capacity:
@@ -102,9 +106,7 @@ public class TsplibParser
                 edgeWeightFormat = ParseHeader<TSPLIBEdgeWeightFormats>(value, "edge weight format");
                 break;
             case TSPLIBSections.EdgeDataFormat:
-                if (!Enum.TryParse(value.Trim().ToUpper(), out TSPLIBEdgeWeightDataFormats _))
-                    throw UnsupportedHeader("edge weight data format", value);
-                break;
+                throw UnsupportedHeader("edge data format", value);
             case TSPLIBSections.NodeCoordType:
                 nodeCoordType = ParseHeader<TslplibNodeCoordTypes>(value, "node coordinates type");
                 break;
@@ -129,14 +131,15 @@ public class TsplibParser
                 ReadDisplayDataSection();
                 break;
             case TSPLIBSections.TourSection:
-                ReadTourSection();
-                break;
+                return ReadTourSection();
             case TSPLIBSections.EdgeWeightSection:
                 ReadEdgeWeightSection();
                 break;
             default:
                 throw new InvalidDataException($"Input file contains unknown or unsupported section ({line}) in line {currentLineNumber}");
         }
+
+        return NextLine();
     }
 
     private string? NextLine()
@@ -159,21 +162,30 @@ public class TsplibParser
             line = line[..separator];
         }
 
-        var name = line.Trim().Replace("_", "");
-        return Enum.TryParse(name, true, out TSPLIBSections section) ? section : TSPLIBSections.Unknown;
+        return Keyword<TSPLIBSections>(line.Replace("_", ""));
+    }
+
+    // The member a TSPLIB keyword names, in any case, and the default Unknown for any other value. Unlike
+    // Enum.TryParse, this reads no numbers or comma-separated lists of names as members.
+    private static T Keyword<T>(string value) where T : struct, Enum
+    {
+        var name = value.Trim();
+
+        return Enum.GetValues<T>().FirstOrDefault(keyword => keyword.ToString().Equals(name, StringComparison.OrdinalIgnoreCase));
     }
 
     private T ParseHeader<T>(string value, string name) where T : struct, Enum
     {
-        if (!Enum.TryParse(value.Trim(), true, out T parsed))
+        var keyword = Keyword<T>(value);
+        if (keyword.Equals(default(T)))
             throw UnsupportedHeader(name, value);
 
-        return parsed;
+        return keyword;
     }
 
     private InvalidDataException UnsupportedHeader(string name, string value)
     {
-        return new InvalidDataException($"Input file contains an unsupported {name} ({value}) in line {currentLineNumber}.");
+        return new InvalidDataException($"Input file contains an unsupported {name} ({value.Trim()}) in line {currentLineNumber}.");
     }
 
     private void RequireDimension()
@@ -182,7 +194,22 @@ public class TsplibParser
             throw new InvalidDataException("Input file does not contain dimension information.");
     }
 
-    private string[] NextItems() => NextLine()!.Split(ItemSeparator, StringSplitOptions.RemoveEmptyEntries);
+    private string[] NextItems()
+    {
+        var line = NextLine() ?? throw new InvalidDataException(
+            $"Input file ends after line {currentLineNumber - 1}, before the section is complete.");
+
+        return line.Split(ItemSeparator, StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    // The zero-based index of a node that a data line names by its one-based number.
+    private int NodeIndex(string token)
+    {
+        if (!int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var node) || node < 1 || node > Dimension)
+            throw new InvalidDataException($"Input file does not specify a valid node ({token}) in line {currentLineNumber}.");
+
+        return node - 1;
+    }
 
     private void ReadNodeCoordsSection()
     {
@@ -221,11 +248,15 @@ public class TsplibParser
             var tokens = NextItems();
             if (tokens.Length != coordinates + 1)
                 throw new InvalidDataException($"Input file contains invalid number of {kind} coordinates in line {currentLineNumber}.");
-            if (!int.TryParse(tokens[0], out var node))
-                throw new InvalidDataException($"Input file does not specify a valid node in line {currentLineNumber}.");
 
+            var node = NodeIndex(tokens[0]);
             for (var j = 0; j < coordinates; j++)
-                vertices[node - 1, j] = double.Parse(tokens[j + 1], CultureInfo.InvariantCulture);
+            {
+                if (!double.TryParse(tokens[j + 1], CultureInfo.InvariantCulture, out var coordinate))
+                    throw new InvalidDataException($"Input file contains an unreadable {kind} coordinate ({tokens[j + 1]}) in line {currentLineNumber}.");
+
+                vertices[node, j] = coordinate;
+            }
         }
     }
 
@@ -252,12 +283,14 @@ public class TsplibParser
         for (var i = 0; i < Dimension; i++)
         {
             var tokens = NextItems();
-            if (!int.TryParse(tokens[0], out var node))
-                throw new InvalidDataException($"Input file contains invalid node information in line {currentLineNumber}.");
+            if (tokens.Length != 2)
+                throw new InvalidDataException($"Input file contains an error in line {currentLineNumber}, exactly a node and its demand need to be given in each line.");
+
+            var node = NodeIndex(tokens[0]);
             if (!double.TryParse(tokens[1], NumberStyles.Any, CultureInfo.InvariantCulture, out var demand))
                 throw new InvalidDataException($"Input file contains invalid demand information in line {currentLineNumber}.");
 
-            Demands[node - 1] = demand;
+            Demands[node] = demand;
         }
     }
 
@@ -277,11 +310,11 @@ public class TsplibParser
             }
 
             if (tokens.Length != 2)
+            {
                 throw new InvalidDataException($"Input file contains an error in line {currentLineNumber}, exactly two nodes need to be given in each line.");
+            }
 
-            var from = int.Parse(tokens[0], CultureInfo.InvariantCulture) - 1;
-            var to = int.Parse(tokens[1], CultureInfo.InvariantCulture) - 1;
-            edges.Add((from, to));
+            edges.Add((NodeIndex(tokens[0]), NodeIndex(tokens[1])));
         }
 
         FixedEdges = new int[edges.Count, 2];
@@ -293,52 +326,59 @@ public class TsplibParser
     ///   Parses the tour section.
     /// </summary>
     /// <remarks>
-    ///   Unfortunately, none of the given files for the TSP follow the description
-    ///   in the TSPLIB documentation.
-    ///   The faulty files use only one -1 to terminate the section as well as the tour
-    ///   whereas the documentation says that one -1 terminates the tour and another -1
-    ///   terminates the section.
-    ///   So the parser peeks at the next character after a -1. If the next character
-    ///   is an E as in EOF or the stream ends, the parser ends. Otherwise it will
-    ///   continue to read tours until a -1 is followed by a -1.
+    ///   TSPLIB 95 terminates every tour with a -1 and the section with another -1, so an empty section is a single
+    ///   -1. Some tour files omit the second -1. Accept a single terminator before a header, a blank line or
+    ///   the end of input. Every tour still needs its own terminator.
     /// </remarks>
-    private void ReadTourSection()
+    private string? ReadTourSection()
     {
         RequireDimension();
-        var tours = new List<List<int>>();
+        var tours = new List<int[]>();
+        var tour = new List<int>();
+        // Whether the last token was a -1, after which the section may end.
+        var terminated = false;
         var finished = false;
-        while (!finished && NextLine() is { Length: > 0 } line)
+        while (!finished)
         {
-            var nodes = line.Split(ItemSeparator, StringSplitOptions.RemoveEmptyEntries);
-            if (nodes.Length == 0)
-                break;
-
-            foreach (var token in nodes)
+            var line = NextLine()?.TrimStart();
+            if (string.IsNullOrEmpty(line) || (char.IsAsciiLetter(line[0]) && GetSection(line, out _) != TSPLIBSections.Unknown))
             {
-                var node = int.Parse(token, CultureInfo.InvariantCulture);
-                if (node == -1)
+                if (!terminated)
                 {
-                    // An empty tour means this is the second consecutive -1, ending the section.
-                    finished = tours.Count > 0 && tours[^1].Count == 0
-                        || source.BaseStream.CanSeek && source.Peek() == -1
-                        || source.Peek() == 'E';
-                    if (finished)
-                        break;
+                    throw new InvalidDataException($"Input file ends the tour section in line {currentLineNumber} before a -1 terminates it.");
+                }
 
-                    tours.Add([]);
+                Tour = tours.ToArray();
+                return line;
+            }
+
+            foreach (var token in line.Split(ItemSeparator, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (finished)
+                {
+                    throw new InvalidDataException($"Input file continues after the end of the tour section in line {currentLineNumber}.");
+                }
+
+                if (!int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) || number != -1)
+                {
+                    tour.Add(NodeIndex(token));
+                    terminated = false;
                     continue;
                 }
 
-                if (tours.Count == 0)
-                    tours.Add([]);
-                tours[^1].Add(node - 1);
+                // A second consecutive -1 ends the section.
+                finished = terminated;
+                terminated = true;
+                if (tour.Count > 0)
+                {
+                    tours.Add(tour.ToArray());
+                    tour.Clear();
+                }
             }
         }
 
-        if (tours[^1].Count == 0)
-            tours.RemoveAt(tours.Count - 1);
-
-        Tour = tours.Select(tour => tour.ToArray()).ToArray();
+        Tour = tours.ToArray();
+        return NextLine();
     }
 
     private void ReadEdgeWeightSection()
@@ -461,8 +501,6 @@ public class TsplibParser
         UPPER_DIAG_COL = 9,
         LOWER_DIAG_COL = 10
     }
-
-    private enum TSPLIBEdgeWeightDataFormats;
 
     private enum TslplibNodeCoordTypes
     {
