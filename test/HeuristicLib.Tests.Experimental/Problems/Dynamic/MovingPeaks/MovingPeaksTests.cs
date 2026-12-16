@@ -174,6 +174,25 @@ public class MovingPeaksTests
         peaks[1].Width.ShouldBe(parameters.MinWidth);
     }
 
+    // A shift of +1 moves the center from 50 to 51. A center read before the update keeps 50, and the problem scores
+    // against the moved one: its height 50 at 51, and 50 - 5 * 1 at 50.
+    [Fact]
+    public void Update_MovesTheCenter_AndLeavesARetainedCenterUnchanged()
+    {
+        var parameters = new MovingPeaksParameters(1, 1, 0, 100, 30, 70, 1, 12, 1, 0, 0);
+        double[] draws = [0.75, .. NormalDraws(1), .. NormalDraws(1)];
+        using var problem = new MovingPeaksProblem(parameters, new SequenceRandomNumberGenerator(draws),
+            [(center: [50.0], height: 50.0, width: 5.0)]);
+        var before = problem.Peaks().Single().Center;
+
+        problem.UpdateOnce();
+
+        before.ShouldBe([50.0]);
+        problem.Peaks().Single().Center[0].ShouldBe(51.0, 1e-12);
+        problem.Evaluate([[51.0], [50.0]], TestRandoms.NoRandom, TestContext.Current.CancellationToken).Select(objectives => objectives[0])
+            .ShouldBe([50.0, 45.0], 1e-12);
+    }
+
     [Fact]
     public void Update_ShiftsCenters_ByAtMostShiftSeverity()
     {

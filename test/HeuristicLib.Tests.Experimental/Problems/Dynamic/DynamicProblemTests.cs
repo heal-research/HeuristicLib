@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Problems.Dynamic;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
@@ -34,6 +35,46 @@ public class DynamicProblemTests
         rotation[1, 0].ShouldBe(Math.Sin(theta), 1e-12);
         rotation[1, 1].ShouldBe(Math.Cos(theta), 1e-12);
         problem.Evaluate([[3.0, 4.0]], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0].ShouldBe(25, 1e-12);
+    }
+
+    [Fact]
+    public void Update_LeavesARetainedStateUnchanged()
+    {
+        using var problem = new DynamicTestFunctionProblem(RandomNumberGenerator.Create(1),
+            new TestFunctionProblem(new SphereFunction(2)))
+        {
+            DeviationSigma = new(1, 1, 1, 1)
+        };
+        var initial = problem.CurrentState;
+
+        problem.UpdateOnce();
+
+        problem.CurrentState.Shift.ShouldNotBe([0.0, 0.0]);
+        initial.Shift.ShouldBe([0.0, 0.0]);
+        initial.Rotation.ShouldBe(RealMatrix.Identity(2));
+        initial.InputScaling.ShouldBe([1.0, 1.0]);
+        initial.OutputScaling.ShouldBe(1.0);
+    }
+
+    // The state scores x as OutputScaling * f(InputScaling ⊙ (Rotation x) + Shift); the expectation composes the
+    // sphere by hand from the state's entries.
+    [Fact]
+    public void Evaluate_ScoresTheTransformationOfTheCurrentState()
+    {
+        using var problem = new DynamicTestFunctionProblem(RandomNumberGenerator.Create(1),
+            new TestFunctionProblem(new SphereFunction(2)))
+        {
+            DeviationSigma = new(0.5, 0.3, 0.2, 0.1)
+        };
+        problem.UpdateOnce();
+        var state = problem.CurrentState;
+        double[] x = [3.0, -4.0];
+
+        var expected = state.OutputScaling * Enumerable.Range(0, 2)
+            .Select(i => (state.InputScaling[i] * ((state.Rotation[i, 0] * x[0]) + (state.Rotation[i, 1] * x[1]))) + state.Shift[i])
+            .Sum(y => y * y);
+
+        problem.Evaluate([[.. x]], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0].ShouldBe(expected, 1e-12);
     }
 
     [Fact]
