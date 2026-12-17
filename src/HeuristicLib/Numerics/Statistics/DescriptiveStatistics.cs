@@ -70,6 +70,17 @@ public static class DescriptiveStatistics
         return Math.Clamp(interpolated, Math.Min(mean, otherMean), Math.Max(mean, otherMean));
     }
 
+    // Keep the usual rounding unless the square or the count-weighted numerator overflows.
+    internal static double MergeVarianceTerm(double delta, double firstCount, double secondCount, double combinedCount)
+    {
+        var term = delta * delta * firstCount * secondCount / combinedCount;
+        if (!double.IsInfinity(term))
+            return term;
+
+        var weight = firstCount * secondCount / combinedCount;
+        return delta * (delta * weight);
+    }
+
     /// <summary>Multiplies the deviations of two values from their means by a weight.</summary>
     /// <remarks>
     /// A deviation of finite values can exceed the double range while the weighted product does not, or meets a zero
@@ -85,6 +96,10 @@ public static class DescriptiveStatistics
         {
             return product;
         }
+
+        // A merge weight below one can bring an overflowing product of finite deviations back into range.
+        if (weight < 1.0 && double.IsFinite(deviationX) && double.IsFinite(deviationY))
+            return deviationX * (deviationY * weight);
 
         var exponent = 0;
         if (double.IsInfinity(deviationX))

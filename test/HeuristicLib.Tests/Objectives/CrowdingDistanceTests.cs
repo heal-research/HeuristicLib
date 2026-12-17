@@ -85,7 +85,7 @@ public class CrowdingDistanceTests
     [Fact]
     public void FiniteRangeWiderThanTheDoubleRange_NormalizesWideAndNarrowGaps()
     {
-        // The range is twice MaxValue. The interior neighbors span a quarter and three eighths of it.
+        // The range is twice MaxValue. The interior neighbors span half and three quarters of it.
         var population = new[] { OV(double.MinValue), OV(double.MinValue / 2), OV(0.0), OV(double.MaxValue) };
 
         var distances = CrowdingDistance.CalculateCrowdingDistances(population);

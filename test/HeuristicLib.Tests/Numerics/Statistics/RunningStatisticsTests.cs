@@ -394,6 +394,46 @@ public sealed class RunningStatisticsTests
         }
     }
 
+    [Fact]
+    public void Merge_WeightsTheCovarianceBeforeTheProductOverflows()
+    {
+        var first = new RunningCovariance();
+        first.Add(double.MaxValue, 1.5);
+        var second = new RunningCovariance();
+        second.Add(0.0, 0.0);
+
+        first.Merge(second);
+
+        first.PopulationCovariance.ShouldBe(double.MaxValue * 0.375);
+    }
+
+    // Two singletons overflow the square. Two pairs overflow only after multiplying by the counts.
+    [Theory]
+    [InlineData(1, 1.5e154)]
+    [InlineData(2, 1e154)]
+    public void Merge_KeepsRepresentableVarianceWhenIntermediateProductsOverflow(int size, double gap)
+    {
+        var zeros = new double[size];
+        var values = Enumerable.Repeat(gap, size).ToArray();
+        var variance = new RunningMeanVariance();
+        var moments = new RunningMoments();
+        var paired = new RunningCovariance();
+
+        variance.AddRange(zeros);
+        variance.AddRange(values);
+        moments.AddRange(zeros);
+        moments.AddRange(values);
+        paired.AddRange(zeros, values);
+        paired.AddRange(values, zeros);
+
+        var expected = (gap / 2) * (gap / 2);
+        variance.PopulationVariance.ShouldBe(expected);
+        moments.PopulationVariance.ShouldBe(expected);
+        paired.PopulationVarianceX.ShouldBe(expected);
+        paired.PopulationVarianceY.ShouldBe(expected);
+        paired.PopulationCovariance.ShouldBe(-expected);
+    }
+
     // scale: the product of the squared sums is normal at 1, subnormal at 1e-80, zero at 1e-100 and infinite at 1e100
     [Theory]
     [InlineData(1.0)]

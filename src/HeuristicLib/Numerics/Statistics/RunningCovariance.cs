@@ -72,10 +72,8 @@ public sealed class RunningCovariance
 
         var combinedCount = count + other.Count;
         var factor = (double)count * other.Count / combinedCount;
-        var deltaX = other.MeanX - meanX;
-        var deltaY = other.MeanY - meanY;
-        secondCentralMomentSumX += other.SecondCentralMomentSumX + deltaX * deltaX * factor;
-        secondCentralMomentSumY += other.SecondCentralMomentSumY + deltaY * deltaY * factor;
+        secondCentralMomentSumX += other.SecondCentralMomentSumX + DescriptiveStatistics.WeightedDeviationProduct(other.MeanX, meanX, other.MeanX, meanX, factor);
+        secondCentralMomentSumY += other.SecondCentralMomentSumY + DescriptiveStatistics.WeightedDeviationProduct(other.MeanY, meanY, other.MeanY, meanY, factor);
         crossDeviationSum += other.CrossDeviationSum + DescriptiveStatistics.WeightedDeviationProduct(other.MeanX, meanX, other.MeanY, meanY, factor);
         meanX = DescriptiveStatistics.MergeMean(meanX, other.MeanX, other.Count, combinedCount);
         meanY = DescriptiveStatistics.MergeMean(meanY, other.MeanY, other.Count, combinedCount);

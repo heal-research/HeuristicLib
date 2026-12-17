@@ -114,7 +114,7 @@ public sealed class RunningMoments
                                  (combinedCount * combinedCount) +
                                  3.0 * delta * (firstCount * other.SecondCentralMomentSum - secondCount * firstSecondCentralMomentSum) / combinedCount;
 
-        secondCentralMomentSum += other.SecondCentralMomentSum + deltaSquared * firstCount * secondCount / combinedCount;
+        secondCentralMomentSum += other.SecondCentralMomentSum + DescriptiveStatistics.MergeVarianceTerm(delta, firstCount, secondCount, combinedCount);
         mean = DescriptiveStatistics.MergeMean(mean, other.Mean, other.Count, count + other.Count);
         count += other.Count;
     }
