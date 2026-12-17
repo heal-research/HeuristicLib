@@ -139,24 +139,31 @@ public static class ProportionalSelector
             }
         }
 
-        var qualitySum = list.Sum();
+        // Turn the shares into running totals once. The last total is the sum of all shares.
+        var qualitySum = 0.0;
+        for (var i = 0; i < list.Length; i++)
+        {
+            qualitySum += list[i];
+            list[i] = qualitySum;
+        }
 
         var selected = new EvaluatedCandidate<TCandidate>[count];
         for (var i = 0; i < selected.Length; i++)
         {
             var selectedQuality = random.NextDouble() * qualitySum;
-            var index = 0;
-            var currentQuality = list[index];
 
-            // Advance past every entry whose cumulative share has not yet passed the draw. The comparison has to be
-            // inclusive: a candidate with no share leaves the cumulative sum unchanged and must be stepped over.
-            while (currentQuality <= selectedQuality && index < list.Length - 1)
+            // Find the first running total above the draw, or the last entry. The comparison has to be inclusive: a
+            // candidate with no share repeats the previous total and must be stepped over. Each step halves the range
+            // that holds the total and adds the comparison instead of branching on it, which avoids a mispredicted jump.
+            var index = 0;
+            for (var length = list.Length; length > 1; length -= length / 2)
             {
-                index++;
-                currentQuality += list[index];
+                var half = length / 2;
+                index += (list[index + half] <= selectedQuality ? 1 : 0) * half;
             }
 
-            selected[i] = population[index];
+            index += list[index] <= selectedQuality ? 1 : 0;
+            selected[i] = population[Math.Min(index, list.Length - 1)];
         }
 
         return selected;

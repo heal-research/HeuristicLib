@@ -113,6 +113,39 @@ public class ProportionalSelectorTests
         selected.Select(candidate => candidate.Candidate).ShouldBe(["best", "worst"]);
     }
 
+    // Running totals 0, 1, 1, 1, 2, 2: a draw at a total goes to the next candidate with a share, never to a zero share.
+    [Fact]
+    public void ExactDraws_SkipEveryZeroShareAndUseOneDrawPerParent()
+    {
+        var population = new[]
+        {
+            Candidate("zero", 0), Candidate("left", 1), Candidate("gap", 0),
+            Candidate("nan", double.NaN), Candidate("right", 1), Candidate("end", 0)
+        };
+        var random = new SequenceRandomNumberGenerator(0, double.BitDecrement(0.5), 0.5, double.BitDecrement(1), 0.25);
+
+        var selected = ProportionalSelector.Select(population, SingleObjective.Maximize, 4, random);
+
+        selected.Select(candidate => candidate.Candidate).ShouldBe(["left", "left", "right", "right"]);
+        random.NextDouble().ShouldBe(0.25);
+    }
+
+    // Shares 0, 1, 0, 1, ... give candidate 2k + 1 the interval [k, k + 1). Draws hit every total and every midpoint.
+    [Fact]
+    public void ExactDraws_SelectTheFirstRunningTotalAboveTheDrawForEveryWheelSize()
+    {
+        for (var size = 2; size <= 9; size++)
+        {
+            var population = Enumerable.Range(0, size).Select(i => Candidate($"{i}", i % 2)).ToArray();
+            var total = size / 2;
+            var draws = Enumerable.Range(0, 2 * total).Select(step => step / (2.0 * total)).ToArray();
+
+            var selected = ProportionalSelector.Select(population, SingleObjective.Maximize, draws.Length, new SequenceRandomNumberGenerator(draws));
+
+            selected.Select(candidate => candidate.Candidate).ShouldBe(draws.Select(draw => $"{(2 * (int)(draw * total)) + 1}"));
+        }
+    }
+
     private static EvaluatedCandidate<string> Candidate(string name, double fitness) =>
         new(name, new ObjectiveVector(fitness));
 }
