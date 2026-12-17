@@ -43,6 +43,14 @@ public sealed class HeldKarpTravelingSalesmanExactSolver(int maximumCities = 18)
                                                                 CancellationToken cancellationToken)
     {
         var cityCount = cities.Count;
+        if (!AreTablesRepresentable(cityCount))
+        {
+            throw new ArgumentOutOfRangeException(nameof(cities), cityCount,
+                "The dynamic programming tables for this number of cities exceed the maximum array length.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
         var stateCount = 1 << cityCount;
         var startMask = 1;
         var fullMask = stateCount - 1;
@@ -51,6 +59,8 @@ public sealed class HeldKarpTravelingSalesmanExactSolver(int maximumCities = 18)
 
         for (var mask = 0; mask < stateCount; mask++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             for (var city = 0; city < cityCount; city++)
             {
                 costs[mask, city] = double.PositiveInfinity;
@@ -126,5 +136,11 @@ public sealed class HeldKarpTravelingSalesmanExactSolver(int maximumCities = 18)
         tour[0] = cities[0];
 
         return new TravelingSalesmanExactSolution(ValueArray.FromOwnedArray(tour), bestQuality);
+    }
+
+    // The subset count must fit in a positive int, and each table must fit in a single array.
+    private static bool AreTablesRepresentable(int cityCount)
+    {
+        return cityCount < 31 && (1L << cityCount) * cityCount <= Array.MaxLength;
     }
 }

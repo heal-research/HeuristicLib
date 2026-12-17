@@ -123,6 +123,39 @@ public class TravelingSalesmanProblemTests
         CanonicalizeCycle(solution.Tour).ShouldBe(CanonicalizeCycle([0, 1, 2, 3]));
     }
 
+    // The table exceeds Array.MaxLength at 27, the int sign bit is set at 31, and the long shift wraps at 64.
+    [Theory]
+    [InlineData(27)]
+    [InlineData(31)]
+    [InlineData(64)]
+    public void HeldKarpExactSolver_RejectsCityCountsWithUnrepresentableTables(int cityCount)
+    {
+        var data = new TravelingSalesmanDistanceMatrixProblemData(new RealMatrix(new double[cityCount, cityCount]));
+        var solver = new HeldKarpTravelingSalesmanExactSolver(cityCount);
+        IReadOnlyList<int> cities = [.. Enumerable.Range(0, cityCount)];
+
+        var exception = Should.Throw<ArgumentOutOfRangeException>(
+            () => solver.Solve(data, cities, TestContext.Current.CancellationToken));
+
+        exception.ParamName.ShouldBe("cities");
+    }
+
+    [Fact]
+    public void HeldKarpExactSolver_ObservesCancellationBeforeAllocatingTables()
+    {
+        var data = new TravelingSalesmanDistanceMatrixProblemData(new RealMatrix(new double[18, 18]));
+        var solver = new HeldKarpTravelingSalesmanExactSolver();
+        IReadOnlyList<int> cities = [.. Enumerable.Range(0, 18)];
+        var canceled = new CancellationToken(canceled: true);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Should.Throw<OperationCanceledException>(() => solver.Solve(data, cities, canceled));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // The tables for 18 cities take 2^18 * 18 * 12 bytes, about 54 MiB.
+        allocated.ShouldBeLessThan(1 << 20);
+    }
+
     [Fact]
     public void ExactSolverExtension_SolvesActiveSubproblemInOriginalCityIds()
     {

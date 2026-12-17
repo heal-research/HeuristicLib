@@ -201,14 +201,15 @@ public sealed class LayerDependencyTests
     }
 
     [Theory]
-    [InlineData("new RunResults(TimeProvider.System)")]
-    [InlineData("ResolutionScope.Create(TimeProvider.System)")]
-    public void SemanticCheckKeepsResultStorageOutOfContent(string operation)
+    [InlineData("RunResults", "new RunResults(TimeProvider.System)")]
+    [InlineData("RunResults", "new(TimeProvider.System)")]
+    [InlineData("ResolutionScope", "ResolutionScope.Create(TimeProvider.System)")]
+    public void SemanticCheckKeepsResultStorageOutOfContent(string type, string operation)
     {
         var repositoryRoot = FindRepositoryRoot();
         var (compilation, _) = CreateMainCompilation(repositoryRoot);
         var probe = CSharpSyntaxTree.ParseText(
-            $"namespace HEAL.HeuristicLib.Execution; internal class HostProbe {{ object Value => {operation}; }}",
+            $"namespace HEAL.HeuristicLib.Execution; internal class HostProbe {{ {type} Value => {operation}; }}",
             SourceParseOptions,
             Path.Combine(repositoryRoot, MainRoot, "Operators", "HostProbe.cs"),
             cancellationToken: TestContext.Current.CancellationToken);
@@ -296,7 +297,7 @@ public sealed class LayerDependencyTests
 
         foreach (var node in root.DescendantNodes())
         {
-            if (node is not (SimpleNameSyntax or ObjectCreationExpressionSyntax or UsingDirectiveSyntax))
+            if (node is not (SimpleNameSyntax or BaseObjectCreationExpressionSyntax or UsingDirectiveSyntax))
                 continue;
 
             var symbol = model.GetSymbolInfo(node).Symbol;

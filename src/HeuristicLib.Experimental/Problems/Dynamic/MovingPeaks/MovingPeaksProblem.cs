@@ -28,7 +28,8 @@ public sealed class MovingPeaksProblem
 {
     private double[] peakHeights = null!;
 
-    private double[][] peakPositions = null!;
+    // An update replaces a center rather than changing it, so a center handed out keeps its position.
+    private RealVector[] peakPositions = null!;
     private double[] peakWidths = null!;
     private double[][] previousShifts = null!;
 
@@ -61,14 +62,14 @@ public sealed class MovingPeaksProblem
         Validate(parameters);
         Parameters = parameters;
         ArgumentOutOfRangeException.ThrowIfNotEqual(peaks.Length, parameters.NumberOfPeaks);
-        peakPositions = new double[parameters.NumberOfPeaks][];
+        peakPositions = new RealVector[parameters.NumberOfPeaks];
         peakHeights = new double[parameters.NumberOfPeaks];
         peakWidths = new double[parameters.NumberOfPeaks];
         for (var i = 0; i < parameters.NumberOfPeaks; i++)
         {
             var center = peaks[i].center;
             ArgumentOutOfRangeException.ThrowIfNotEqual(center.Length, parameters.Dimension);
-            peakPositions[i] = center.ToArray();
+            peakPositions[i] = RealVector.Create(center);
             peakHeights[i] = peaks[i].height;
             peakWidths[i] = peaks[i].width;
         }
@@ -97,7 +98,11 @@ public sealed class MovingPeaksProblem
         }
     }
 
-    public IEnumerable<(double[] Center, double Height, double Width)> Peaks()
+    /// <summary>
+    /// The peaks of the environment in effect while the sequence is enumerated. An update gives each peak a new center,
+    /// so a center that was read keeps the position it had.
+    /// </summary>
+    public IEnumerable<(RealVector Center, double Height, double Width)> Peaks()
     {
         for (var i = 0; i < Parameters.NumberOfPeaks; i++)
         {
@@ -128,16 +133,20 @@ public sealed class MovingPeaksProblem
         for (var i = 0; i < Parameters.NumberOfPeaks; i++)
         {
             var shift = CorrelatedShift(previousShifts[i]);
+            var center = peakPositions[i];
+            var moved = new double[Parameters.Dimension];
             for (var d = 0; d < Parameters.Dimension; d++)
             {
                 var (position, mirrored) = ReflectIntoBounds(
-                    peakPositions[i][d] + shift[d],
+                    center[d] + shift[d],
                     Parameters.LowerBound,
                     Parameters.UpperBound
                 );
-                peakPositions[i][d] = position;
+                moved[d] = position;
                 previousShifts[i][d] = mirrored ? -shift[d] : shift[d];
             }
+
+            peakPositions[i] = RealVector.FromOwnedArray(moved);
         }
 
         // Change heights
@@ -157,17 +166,19 @@ public sealed class MovingPeaksProblem
 
     private void InitializePeaks()
     {
-        peakPositions = new double[Parameters.NumberOfPeaks][];
+        peakPositions = new RealVector[Parameters.NumberOfPeaks];
         peakHeights = new double[Parameters.NumberOfPeaks];
         peakWidths = new double[Parameters.NumberOfPeaks];
 
         for (var i = 0; i < Parameters.NumberOfPeaks; i++)
         {
-            peakPositions[i] = new double[Parameters.Dimension];
+            var center = new double[Parameters.Dimension];
             for (var d = 0; d < Parameters.Dimension; d++)
             {
-                peakPositions[i][d] = EnvironmentRandom.NextDouble(Parameters.LowerBound, Parameters.UpperBound);
+                center[d] = EnvironmentRandom.NextDouble(Parameters.LowerBound, Parameters.UpperBound);
             }
+
+            peakPositions[i] = RealVector.FromOwnedArray(center);
 
             peakHeights[i] = Parameters.InitialHeight ?? EnvironmentRandom.NextDouble(Parameters.MinHeight, Parameters.MaxHeight);
             peakWidths[i] = EnvironmentRandom.NextDouble(Parameters.MinWidth, Parameters.MaxWidth);
@@ -216,10 +227,10 @@ public sealed class MovingPeaksProblem
         return shift;
     }
 
-    private static double EuclideanDistance(RealVector x, double[] p)
+    private static double EuclideanDistance(RealVector x, RealVector p)
     {
         var sumSq = 0.0;
-        for (var d = 0; d < p.Length; d++)
+        for (var d = 0; d < p.Count; d++)
         {
             var diff = x[d] - p[d];
             sumSq += diff * diff;

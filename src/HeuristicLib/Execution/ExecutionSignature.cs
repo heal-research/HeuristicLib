@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace HEAL.HeuristicLib.Execution;
 
@@ -76,7 +77,19 @@ public readonly record struct ExecutionSignature(Type SearchSpace, Type Problem,
     internal static string Name(Type type)
     {
         if (type.IsArray)
-            return $"{Name(type.GetElementType()!)}[]";
+        {
+            // Ranks read outermost first, as C# writes them: a vector of matrices is Double[][,], which the runtime
+            // names Double[,][]. Each rank keeps the runtime's notation, such as [,] for a matrix.
+            var ranks = new StringBuilder();
+            var element = type;
+            while (element.IsArray)
+            {
+                ranks.Append(element.Name.AsSpan(element.Name.LastIndexOf('[')));
+                element = element.GetElementType()!;
+            }
+
+            return $"{Name(element)}{ranks}";
+        }
 
         var tick = type.Name.IndexOf('`');
         if (tick < 0)

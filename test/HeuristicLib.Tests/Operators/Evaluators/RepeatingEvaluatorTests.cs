@@ -65,6 +65,20 @@ public class RepeatingEvaluatorTests
         concurrentResult.ShouldBe(sequentialResult);
     }
 
+    // The first candidate's aggregation cancels the run, so the second candidate is not aggregated.
+    [Fact]
+    public void Evaluate_StopsAggregatingOnceCanceled()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var aggregator = new CancelingAggregator(cancellation);
+        var executor = ResolutionScope.Create(cancellation.Token)
+            .Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(new CandidateEvaluator().AsRepeated(2, aggregator), CreateProblem());
+
+        Should.Throw<OperationCanceledException>(() => executor.Evaluate([1, 2], RandomNumberGenerator.Create(42)))
+            .CancellationToken.ShouldBe(cancellation.Token);
+        aggregator.Calls.ShouldBe(1);
+    }
+
     // Rejected class: zero and below. One is the smallest valid count.
     [Theory]
     [InlineData(0)]
@@ -99,5 +113,19 @@ public class RepeatingEvaluatorTests
     {
         public override ObjectiveVector EvaluateCandidate(int candidate, IRandomNumberGenerator random, DummySearchSpace<int> searchSpace) =>
             new(random.NextDouble());
+    }
+
+    private sealed class CancelingAggregator(CancellationTokenSource cancellation) : IObjectiveVectorAggregator
+    {
+        public int Calls { get; private set; }
+
+        public bool RequiresTotalOrder => false;
+
+        public ObjectiveVector Aggregate(IReadOnlyList<ObjectiveVector> objectiveVectors, ObjectiveDirections objectiveDirections)
+        {
+            Calls++;
+            cancellation.Cancel();
+            return objectiveVectors[0];
+        }
     }
 }

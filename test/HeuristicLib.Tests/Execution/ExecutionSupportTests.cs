@@ -21,6 +21,16 @@ public class ExecutionSupportTests
         where TSearchSpace : class, ISearchSpace<int> =>
         ExecutionSignature.For<TSearchSpace, IProblem<int, TSearchSpace>, ISearchState>();
 
+    // A rank-one array with a lower bound other than zero is not a vector, and C# cannot name it.
+    [Fact]
+    public void ExecutionDescription_PreservesArrayRanks()
+    {
+        ExecutionSignature.Describe(typeof(ISearchSpace<double[,]>), typeof(double[][,]), typeof(PopulationState<List<int>[,,]>))
+            .ShouldBe("ISearchSpace<Double[,]> with Double[][,] producing PopulationState<List<Int32>[,,]>");
+        ExecutionSignature.Describe(typeof(int[]), typeof(int).MakeArrayType(1))
+            .ShouldBe("Int32[] with Int32[*]");
+    }
+
     [Fact]
     public void AnUnsetOptionalSlot_IsSupported()
     {
