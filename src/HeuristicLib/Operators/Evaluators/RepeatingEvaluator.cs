@@ -73,6 +73,7 @@ public sealed record RepeatingEvaluator<TCandidate>
             return Enumerable.Range(0, candidates.Count)
                 .Select(candidateIndex =>
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var objectiveVectors = new ObjectiveVector[repetitions];
                     for (var repetition = 0; repetition < repetitions; repetition++)
                         objectiveVectors[repetition] = repetitionResults[repetition][candidateIndex];
