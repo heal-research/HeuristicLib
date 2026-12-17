@@ -21,6 +21,7 @@ public sealed class RunningCovariance
     public double PopulationCovariance => count > 0 ? crossDeviationSum / count : double.NaN;
     public double SampleCovariance => count > 1 ? crossDeviationSum / (count - 1) : double.NaN;
 
+    /// <summary>Pearson correlation, or NaN if either sum of squared deviations is zero or nonfinite.</summary>
     public double Correlation => DescriptiveStatistics.Correlation(count, secondCentralMomentSumX, secondCentralMomentSumY, crossDeviationSum);
 
     public void Add(double x, double y)

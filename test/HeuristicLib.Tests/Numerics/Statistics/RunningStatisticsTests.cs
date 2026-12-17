@@ -372,6 +372,11 @@ public sealed class RunningStatisticsTests
         var expectedSmallMean = (first + 2.0 * rest) / 3.0;
         var expectedSmallVariance = 2.0 * (first - rest) * (first - rest) / 9.0;
         var expectedCovarianceRatio = 4.0 * (first - rest) / 9.0;
+        // A finite covariance cannot recover the correlation once either sum of squared deviations overflows.
+        scalar.Correlation.ShouldBe(double.NaN);
+        merged.Correlation.ShouldBe(double.NaN);
+        batch.Correlation.ShouldBe(double.NaN);
+
         foreach (var (meanX, meanY, varianceX, varianceY, covariance) in new[]
                  {
                      (scalar.MeanX, scalar.MeanY, scalar.PopulationVarianceX, scalar.PopulationVarianceY, scalar.PopulationCovariance),

@@ -104,7 +104,8 @@ public static class DescriptiveStatistics
 
     internal static double Correlation(long count, double secondCentralMomentSumX, double secondCentralMomentSumY, double crossDeviationSum)
     {
-        if (count <= 1 || !(secondCentralMomentSumX > 0.0) || !(secondCentralMomentSumY > 0.0))
+        if (count <= 1 || !double.IsFinite(secondCentralMomentSumX) || !double.IsFinite(secondCentralMomentSumY) ||
+            secondCentralMomentSumX <= 0.0 || secondCentralMomentSumY <= 0.0)
         {
             return double.NaN;
         }
@@ -321,6 +322,7 @@ public readonly record struct CovarianceStatistics
     public double PopulationCovariance => Count > 0 ? accumulator.CrossDeviationSum / Count : double.NaN;
     public double SampleCovariance => Count > 1 ? accumulator.CrossDeviationSum / (Count - 1) : double.NaN;
 
+    /// <summary>Pearson correlation, or NaN if either sum of squared deviations is zero or nonfinite.</summary>
     public double Correlation => DescriptiveStatistics.Correlation(Count, accumulator.SecondCentralMomentSumX, accumulator.SecondCentralMomentSumY, accumulator.CrossDeviationSum);
 }
 
