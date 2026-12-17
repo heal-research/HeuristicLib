@@ -127,6 +127,8 @@ Four rules apply:
 - **The view is the same scope, not a child scope.** Executors resolved through it sit beside the executors of the run's problem, and sharing and run results behave as before.
 - **Declare the signature of the child on its parameter.** The resolution is typed by the delegating problem, so the parameter's `ChildExecution` names the same types. It also tells validation that the child runs on another problem, so a selector that needs a total order is not rejected because the run's own objective has none. Declare it for that reason even when the other problem has the types of the run's problem.
 
+`ObjectiveProjectingSelector`, which `selector.OnObjective(index)` creates, is the built-in use of this pattern: it resolves its selector under a single-objective view of the problem.
+
 This binds an operator to one fixed objective. An objective that changes during a run is not an argument of an operator: see [an objective that changes during a run](/extend/writing-algorithms#an-objective-that-changes-during-a-run).
 
 ## Check your own settings

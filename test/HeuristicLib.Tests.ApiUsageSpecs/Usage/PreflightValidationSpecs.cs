@@ -303,6 +303,29 @@ public class PreflightValidationSpecs
             .IsValid.ShouldBeTrue();
     }
 
+    /// <summary>
+    /// A selector that serves one objective only selects on one objective of a problem with several through
+    /// <c>OnObjective</c>. An index of an objective the problem does not have is reported on the setting to change.
+    /// </summary>
+    [Fact]
+    public void ASelectorForOneObjective_SelectsOnOneObjectiveOfSeveral()
+    {
+        var problem = FuncProblem.Create((BoolVector _) => 0.0, Constrained, MultiObjective.Create(ObjectiveDirection.Minimize, ObjectiveDirection.Maximize));
+        var algorithm = new GeneticAlgorithm<BoolVector>
+        {
+            Creator = new FixedCardinalityCreator(),
+            Crossover = new FirstParentCrossover(),
+            Mutator = new BitSwapMutator(),
+            Selector = new ProportionalSelector<BoolVector>(),
+            Elites = 0
+        };
+
+        algorithm.Validate(problem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Selector");
+        (algorithm with { Selector = new ProportionalSelector<BoolVector>().OnObjective(1) }).Validate(problem).IsValid.ShouldBeTrue();
+        (algorithm with { Selector = new ProportionalSelector<BoolVector>().OnObjective(2) }).Validate(problem)
+            .Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Selector.Objective");
+    }
+
     private sealed record RepeatedSwapMutator(int Swaps) : SingleCandidateMutator<BoolVector, FixedCardinalityBoolVectorSearchSpace>
     {
         public static Parameter<RepeatedSwapMutator, int> SwapsParameter { get; } =

@@ -62,6 +62,8 @@ public class InferenceConstructionSpecs
         var fluentEliteSelector = algorithm.Selector.CombinedWithElites(elites: 1);
         var genderSpecificSelector = GenderSpecificSelector.Create(algorithm.Selector, algorithm.Selector);
         var fluentGenderSpecificSelector = algorithm.Selector.PairWith(algorithm.Selector);
+        var objectiveProjectingSelector = ObjectiveProjectingSelector.Create(algorithm.Selector, objective: 0);
+        var fluentObjectiveProjectingSelector = algorithm.Selector.OnObjective(0);
         var distinctParentPairsSelector = DistinctParentPairsSelector.Create(algorithm.Selector, maximumAttempts: 3);
         var fluentDistinctParentPairsSelector = algorithm.Selector.DistinctParentPairs(maximumAttempts: 3);
         var predefinedCreator = PredefinedCandidatesCreator.Create([RealVector.Create(0.0)], algorithm.Creator);
@@ -130,6 +132,8 @@ public class InferenceConstructionSpecs
         fluentEliteSelector.SelectorForRemaining.ShouldBeSameAs(algorithm.Selector);
         genderSpecificSelector.FemaleSelector.ShouldBeSameAs(algorithm.Selector);
         fluentGenderSpecificSelector.MaleSelector.ShouldBeSameAs(algorithm.Selector);
+        objectiveProjectingSelector.Selector.ShouldBeSameAs(algorithm.Selector);
+        fluentObjectiveProjectingSelector.Selector.ShouldBeSameAs(algorithm.Selector);
         distinctParentPairsSelector.MaxAttempts.ShouldBe(3);
         fluentDistinctParentPairsSelector.MaxAttempts.ShouldBe(3);
         predefinedCreator.PredefinedCandidates.Count.ShouldBe(1);
