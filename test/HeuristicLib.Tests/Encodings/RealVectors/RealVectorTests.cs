@@ -204,6 +204,21 @@ public sealed class RealVectorTests
         (a / b).ToArray().ShouldBe([5, -2.25]);
     }
 
+    // A single element broadcasts on either side and keeps its place as the left or the right operand.
+    [Fact]
+    public void ArithmeticOperators_BroadcastASingleElementOnEitherSide()
+    {
+        RealVector single = [8];
+        RealVector vector = [2, -4];
+
+        (single - vector).ToArray().ShouldBe([6, 12]);
+        (vector - single).ToArray().ShouldBe([-6, -12]);
+        (single * vector).ToArray().ShouldBe([16, -32]);
+        (vector * single).ToArray().ShouldBe([16, -32]);
+        (single / vector).ToArray().ShouldBe([4, -2]);
+        (vector / single).ToArray().ShouldBe([0.25, -0.5]);
+    }
+
     [Fact]
     public void Multiply_MatrixAndVector_SumsEachRowTimesTheVector()
     {

@@ -186,11 +186,23 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     public static RealVector Add(RealVector a, RealVector b)
     {
-        var length = BroadcastLength(a, b);
-        var result = new double[length];
-        for (var i = 0; i < length; i++)
+        var result = new double[BroadcastLength(a, b)];
+        var x = a.Elements.AsSpan();
+        var y = b.Elements.AsSpan();
+        if (x.Length == y.Length)
         {
-            result[i] = a.BroadcastAt(i) + b.BroadcastAt(i);
+            for (var i = 0; i < result.Length; i++)
+                result[i] = x[i] + y[i];
+        }
+        else if (x.Length == 1)
+        {
+            for (var i = 0; i < result.Length; i++)
+                result[i] = x[0] + y[i];
+        }
+        else
+        {
+            for (var i = 0; i < result.Length; i++)
+                result[i] = x[i] + y[0];
         }
 
         return FromOwnedArray(result);
@@ -198,11 +210,23 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     public static RealVector Subtract(RealVector a, RealVector b)
     {
-        var length = BroadcastLength(a, b);
-        var result = new double[length];
-        for (var i = 0; i < length; i++)
+        var result = new double[BroadcastLength(a, b)];
+        var x = a.Elements.AsSpan();
+        var y = b.Elements.AsSpan();
+        if (x.Length == y.Length)
         {
-            result[i] = a.BroadcastAt(i) - b.BroadcastAt(i);
+            for (var i = 0; i < result.Length; i++)
+                result[i] = x[i] - y[i];
+        }
+        else if (x.Length == 1)
+        {
+            for (var i = 0; i < result.Length; i++)
+                result[i] = x[0] - y[i];
+        }
+        else
+        {
+            for (var i = 0; i < result.Length; i++)
+                result[i] = x[i] - y[0];
         }
 
         return FromOwnedArray(result);
@@ -210,11 +234,23 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     public static RealVector Multiply(RealVector a, RealVector b)
     {
-        var length = BroadcastLength(a, b);
-        var result = new double[length];
-        for (var i = 0; i < length; i++)
+        var result = new double[BroadcastLength(a, b)];
+        var x = a.Elements.AsSpan();
+        var y = b.Elements.AsSpan();
+        if (x.Length == y.Length)
         {
-            result[i] = a.BroadcastAt(i) * b.BroadcastAt(i);
+            for (var i = 0; i < result.Length; i++)
+                result[i] = x[i] * y[i];
+        }
+        else if (x.Length == 1)
+        {
+            for (var i = 0; i < result.Length; i++)
+                result[i] = x[0] * y[i];
+        }
+        else
+        {
+            for (var i = 0; i < result.Length; i++)
+                result[i] = x[i] * y[0];
         }
 
         return FromOwnedArray(result);
@@ -243,11 +279,23 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     public static RealVector Divide(RealVector a, RealVector b)
     {
-        var length = BroadcastLength(a, b);
-        var result = new double[length];
-        for (var i = 0; i < length; i++)
+        var result = new double[BroadcastLength(a, b)];
+        var x = a.Elements.AsSpan();
+        var y = b.Elements.AsSpan();
+        if (x.Length == y.Length)
         {
-            result[i] = a.BroadcastAt(i) / b.BroadcastAt(i);
+            for (var i = 0; i < result.Length; i++)
+                result[i] = x[i] / y[i];
+        }
+        else if (x.Length == 1)
+        {
+            for (var i = 0; i < result.Length; i++)
+                result[i] = x[0] / y[i];
+        }
+        else
+        {
+            for (var i = 0; i < result.Length; i++)
+                result[i] = x[i] / y[0];
         }
 
         return FromOwnedArray(result);
