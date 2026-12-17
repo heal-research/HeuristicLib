@@ -207,6 +207,19 @@ public class TraceCompositionTests
     }
 
     [Fact]
+    public void MinMeanMax_MeanStaysRepresentableWhenTheSumOverflows()
+    {
+        double[] identical = [double.MaxValue, double.MaxValue];
+        // The prefix overflows before the negative extreme arrives. The exact mean is MaxValue / 3.
+        double[] mixed = [double.MaxValue, double.MaxValue, double.MinValue];
+        double[] infinite = [double.PositiveInfinity, 1.0];
+
+        identical.MinMeanMax().Mean.ShouldBe(double.MaxValue);
+        mixed.MinMeanMax().Mean.ShouldBe(double.MaxValue / 3);
+        infinite.MinMeanMax().Mean.ShouldBe(double.PositiveInfinity);
+    }
+
+    [Fact]
     public async Task CustomFunction_ComposesForACrossoverSource()
     {
         var problem = CreateProblem();

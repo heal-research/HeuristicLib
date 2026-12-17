@@ -40,11 +40,43 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     public double Angle(RealVector other)
     {
-        var cosine = Dot(other) / (Norm() * other.Norm());
+        var length = Norm();
+        var otherLength = other.Norm();
+        var lengthProduct = length * otherLength;
+        var cosine = Dot(other) / lengthProduct;
+
+        // A length or their product outside the normal range loses the direction. Rescaling each vector keeps it.
+        if (!double.IsNormal(lengthProduct) || double.IsSubnormal(length) || double.IsSubnormal(otherLength))
+        {
+            var magnitude = MaximumMagnitude();
+            var otherMagnitude = other.MaximumMagnitude();
+            if (magnitude > 0.0 && double.IsFinite(magnitude) && otherMagnitude > 0.0 && double.IsFinite(otherMagnitude))
+            {
+                cosine = ScaledCosine(other, -Math.ILogB(magnitude), -Math.ILogB(otherMagnitude));
+            }
+        }
+
         return Math.Acos(Math.Clamp(cosine, -1.0, 1.0));
     }
 
-    public double Norm() => Math.Sqrt(Dot(this));
+    public double Norm()
+    {
+        var sumOfSquares = Dot(this);
+        if (double.IsNormal(sumOfSquares) || double.IsNaN(sumOfSquares))
+        {
+            return Math.Sqrt(sumOfSquares);
+        }
+
+        // The squares overflowed or underflowed. Scaling by a power of two keeps the significands of normal elements.
+        var magnitude = MaximumMagnitude();
+        if (magnitude == 0.0 || double.IsInfinity(magnitude))
+        {
+            return magnitude;
+        }
+
+        var exponent = Math.ILogB(magnitude);
+        return Math.ScaleB(Math.Sqrt(ScaledSumOfSquares(-exponent)), exponent);
+    }
 
     public RealVector Clamp(RealVector? min, RealVector? max) => Clamp(this, min, max);
 
@@ -115,6 +147,40 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     public static RealVector CreateUniform(int length, RealVector low, RealVector high, IRandomNumberGenerator random) =>
         random.NextRealVectorUniform(low, high, length);
+
+    private double MaximumMagnitude()
+    {
+        var maximum = 0.0;
+        foreach (var element in Elements)
+        {
+            maximum = Math.Max(maximum, Math.Abs(element));
+        }
+
+        return maximum;
+    }
+
+    private double ScaledSumOfSquares(int exponent)
+    {
+        var sum = 0.0;
+        foreach (var element in Elements)
+        {
+            var scaled = Math.ScaleB(element, exponent);
+            sum += scaled * scaled;
+        }
+
+        return sum;
+    }
+
+    private double ScaledCosine(RealVector other, int exponent, int otherExponent)
+    {
+        var dot = 0.0;
+        for (var i = 0; i < Elements.Length; i++)
+        {
+            dot += Math.ScaleB(Elements[i], exponent) * Math.ScaleB(other.Elements[i], otherExponent);
+        }
+
+        return dot / (Math.Sqrt(ScaledSumOfSquares(exponent)) * Math.Sqrt(other.ScaledSumOfSquares(otherExponent)));
+    }
 
     private double BroadcastAt(int dimension) => this[Count == 1 ? 0 : dimension];
 

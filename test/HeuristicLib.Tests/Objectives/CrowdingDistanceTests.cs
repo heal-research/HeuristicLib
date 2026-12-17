@@ -83,6 +83,32 @@ public class CrowdingDistanceTests
     }
 
     [Fact]
+    public void FiniteRangeWiderThanTheDoubleRange_NormalizesWideAndNarrowGaps()
+    {
+        // The range is twice MaxValue. The interior neighbors span half and three quarters of it.
+        var population = new[] { OV(double.MinValue), OV(double.MinValue / 2), OV(0.0), OV(double.MaxValue) };
+
+        var distances = CrowdingDistance.CalculateCrowdingDistances(population);
+
+        distances.ShouldBe([double.PositiveInfinity, 0.5, 0.75, double.PositiveInfinity]);
+    }
+
+    [Fact]
+    public void Replace_WhenAFiniteFrontIsWiderThanTheDoubleRange_KeepsBothExtremes()
+    {
+        var offspring = new[]
+        {
+            EvaluatedCandidate.From("middle", new ObjectiveVector(0.0, 0.0)),
+            EvaluatedCandidate.From("left", new ObjectiveVector(double.MinValue, double.MaxValue)),
+            EvaluatedCandidate.From("right", new ObjectiveVector(double.MaxValue, double.MinValue))
+        };
+
+        var result = ParetoCrowdingReplacer.Replace([], offspring, MultiObjective.Minimize(2), 2, dominateOnEqualities: false);
+
+        result.Select(candidate => candidate.Candidate).ShouldBe(["left", "right"], ignoreOrder: true);
+    }
+
+    [Fact]
     public void InfiniteRange_ContributesNoDistance()
     {
         // Obj 0 has infinite range and must neither yield NaN nor mark its endpoints as infinite.

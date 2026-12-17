@@ -40,7 +40,9 @@ public static class CrowdingDistance
 
             var minVal = population[indices[0]][obj];
             var maxVal = population[indices[orderedCount - 1]][obj];
-            var range = maxVal - minVal;
+            // A finite range wider than the double range is normalized at half scale, which keeps every gap's ratio.
+            var scale = double.IsFinite(minVal) && double.IsFinite(maxVal) && double.IsInfinity(maxVal - minVal) ? 0.5 : 1.0;
+            var range = maxVal * scale - minVal * scale;
 
             // A non-finite range cannot normalize a difference: every internal distance would collapse to zero or NaN.
             if (range <= 0.0 || !double.IsFinite(range))
@@ -59,7 +61,7 @@ public static class CrowdingDistance
                 var next = population[indices[j + 1]][obj];
 
                 // Normalize difference and add to crowding distance
-                distances[indices[j]] += (next - prev) / range;
+                distances[indices[j]] += (next * scale - prev * scale) / range;
             }
         }
 

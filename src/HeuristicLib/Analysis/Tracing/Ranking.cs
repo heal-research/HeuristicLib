@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 
 namespace HEAL.HeuristicLib.Analysis;
@@ -53,7 +54,13 @@ public static class Ranking
             if (numbers.Count == 0)
                 throw new InvalidOperationException("There are no values, cannot determine minimum, mean and maximum.");
 
-            return new MinMeanMax(numbers.Min(), numbers.Average(), numbers.Max());
+            var mean = numbers.Average();
+            if (!double.IsFinite(mean))
+            {
+                mean = DescriptiveStatistics.MeanAfterOverflow(numbers as double[] ?? numbers.ToArray(), mean);
+            }
+
+            return new MinMeanMax(numbers.Min(), mean, numbers.Max());
         }
     }
 }

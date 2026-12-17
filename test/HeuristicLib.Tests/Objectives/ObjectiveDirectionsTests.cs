@@ -65,6 +65,21 @@ public class ObjectiveDirectionsTests
     }
 
     [Fact]
+    public void Mean_StaysRepresentableWhenACoordinateSumOverflows()
+    {
+        // Coordinates: identical maxima, a mixed-sign sequence whose prefix overflows (exact mean MaxValue / 3),
+        // ordinary values and a genuine infinity.
+        ObjectiveVector[] values =
+        [
+            new(double.MaxValue, double.MaxValue, 1.0, double.PositiveInfinity),
+            new(double.MaxValue, double.MaxValue, 2.0, 1.0),
+            new(double.MaxValue, double.MinValue, 6.0, 1.0)
+        ];
+
+        values.Mean().ShouldBe(new ObjectiveVector(double.MaxValue, double.MaxValue / 3, 3.0, double.PositiveInfinity));
+    }
+
+    [Fact]
     public void ObjectiveVectorSequenceExtensions_EmptySequence_Throw()
     {
         var objective = new ObjectiveDirections(

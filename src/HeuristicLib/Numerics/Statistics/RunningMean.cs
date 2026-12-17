@@ -13,7 +13,7 @@ public sealed class RunningMean
     public void Add(double value)
     {
         count++;
-        mean += (value - mean) / count;
+        mean = DescriptiveStatistics.MergeMean(mean, value, 1, count);
     }
 
     public void AddRange(ReadOnlySpan<double> values)
@@ -42,7 +42,7 @@ public sealed class RunningMean
         }
 
         var combinedCount = count + otherCount;
-        mean += (otherMean - mean) * otherCount / combinedCount;
+        mean = DescriptiveStatistics.MergeMean(mean, otherMean, otherCount, combinedCount);
         count = combinedCount;
     }
 

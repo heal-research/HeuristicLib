@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.Objectives;
 
@@ -73,7 +74,13 @@ public static class ObjectiveExtensions
                 throw new InvalidOperationException("Sequence contains no elements.");
 
             var dimension = arr.Max(v => v.Count);
-            return new ObjectiveVector(Enumerable.Range(0, dimension).Select(i => arr.Average(v => v[i])));
+            return new ObjectiveVector(Enumerable.Range(0, dimension).Select(CoordinateMean));
+
+            double CoordinateMean(int index)
+            {
+                var mean = arr.Average(vector => vector[index]);
+                return double.IsFinite(mean) ? mean : DescriptiveStatistics.MeanAfterOverflow(arr.Select(vector => vector[index]).ToArray(), mean);
+            }
         }
     }
 }
