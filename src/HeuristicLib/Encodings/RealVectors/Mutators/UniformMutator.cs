@@ -49,7 +49,7 @@ public record UniformMutator : SingleCandidateMutator<RealVector, BoundedRealVec
     public static RealVector Mutate(RealVector candidate, IRandomNumberGenerator random, RealVector minimum, RealVector maximum, CountOrFraction positions)
     {
         BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(candidate.Count, minimum, maximum);
-        var result = candidate.ToArray();
+        double[] result = [.. candidate];
         foreach (var index in random.NextPositions(positions, candidate.Count))
         {
             var low = minimum[minimum.Count == 1 ? 0 : index];

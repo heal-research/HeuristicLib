@@ -26,7 +26,7 @@ public record PartiallyMatchedCrossover : SingleCandidateCrossover<Permutation>
         var start = random.NextInt(length - 1);
         var maximumEnd = length < 4 ? length - 1 : Math.Min(length - 1, start + length - 3);
         var end = random.NextInt(start + 1, maximumEnd + 1);
-        var result = parent2.ToArray();
+        int[] result = [.. parent2];
         // The position of each value in result, kept current while values are exchanged.
         var positions = new int[length];
         for (var i = 0; i < length; i++)

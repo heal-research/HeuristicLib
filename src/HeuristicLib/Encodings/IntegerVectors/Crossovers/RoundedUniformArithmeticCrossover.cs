@@ -67,7 +67,7 @@ public record RoundedUniformArithmeticCrossover : SingleCandidateCrossover<Integ
         if (parent1.Count != parent2.Count)
             throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         IntegerVectorSearchSpace.ThrowIfInvalidBounds(parent1.Count, minimum, maximum);
-        var result = parent1.ToArray();
+        int[] result = [.. parent1];
         foreach (var index in random.NextPositions(positions, result.Length))
         {
             var value = UniformArithmeticCrossover.WeightedAverage(parent1[index], parent2[index], alpha);

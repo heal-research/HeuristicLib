@@ -71,7 +71,7 @@ public record BitSwapMutator
             return candidate;
         }
 
-        var elements = candidate.ToArray();
+        bool[] elements = [.. candidate];
 
         if (clearOne)
         {

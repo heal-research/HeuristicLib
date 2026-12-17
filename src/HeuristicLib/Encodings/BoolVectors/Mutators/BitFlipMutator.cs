@@ -52,7 +52,7 @@ public record BitFlipMutator : SingleCandidateMutator<BoolVector, BoolVectorSear
     {
         var length = candidate.Count;
         var selectedPositions = random.NextPositions(positions ?? CountOrFraction.FromFraction(1.0 / length), length);
-        var elements = candidate.ToArray();
+        bool[] elements = [.. candidate];
         foreach (var index in selectedPositions)
             elements[index] = !elements[index];
 

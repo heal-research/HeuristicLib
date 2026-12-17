@@ -145,7 +145,7 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
             return candidate;
 
         var exponent = Math.Pow(1.0 - (double)iteration / maximumIterations, double.IsNaN(iterationDependency) ? 0 : iterationDependency);
-        var result = candidate.ToArray();
+        double[] result = [.. candidate];
         foreach (var index in selectedPositions)
         {
             var fraction = 1 - Math.Pow(random.NextDouble(), exponent);

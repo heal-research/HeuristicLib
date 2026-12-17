@@ -34,7 +34,7 @@ public record OrderBasedCrossover : SingleCandidateCrossover<Permutation>
         }
         var ordered = parent1.Where(value => selected[value]).ToArray();
         var next = 0;
-        var result = parent2.ToArray();
+        int[] result = [.. parent2];
         for (var i = 0; i < result.Length; i++)
         {
             if (selected[result[i]])

@@ -70,7 +70,7 @@ public record BreederGeneticAlgorithmMutator : SingleCandidateMutator<RealVector
         if (length == 0 || searchIntervalFactor == 0 || double.IsNaN(searchIntervalFactor))
             return candidate;
 
-        var result = candidate.ToArray();
+        double[] result = [.. candidate];
         foreach (var index in selectedPositions)
         {
             var delta = 0.0;

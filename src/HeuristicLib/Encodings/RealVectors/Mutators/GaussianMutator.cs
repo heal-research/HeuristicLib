@@ -95,7 +95,7 @@ public record GaussianMutator
         if (!Vector.AreBroadcastableTo(candidate.Count, minimum, maximum))
             throw new ArgumentException("Minimum and maximum must each have length 1 or match the candidate length.");
 
-        var newElements = candidate.ToArray();
+        double[] newElements = [.. candidate];
         foreach (var index in random.NextPositions(positions, candidate.Count))
         {
             // NaN comes from a NaN strength, an infinite strength times a zero sample, or opposite infinities in the

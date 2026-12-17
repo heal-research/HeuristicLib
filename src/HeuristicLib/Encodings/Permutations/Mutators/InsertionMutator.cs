@@ -25,7 +25,7 @@ public record InsertionMutator : SingleCandidateMutator<Permutation>
         if (source == destination)
             return candidate;
 
-        var elements = candidate.ToArray();
+        int[] elements = [.. candidate];
         var moved = elements[source];
         if (source < destination)
             Array.Copy(elements, source + 1, elements, source, destination - source);

@@ -140,8 +140,8 @@ public static class Sbx
         var xu = searchSpace.Maximum;
 
         // Children start as copies (preserve parents where crossover does not apply)
-        var c1 = p1.ToArray();
-        var c2 = p2.ToArray();
+        double[] c1 = [.. p1];
+        double[] c2 = [.. p2];
 
         for (var v = 0; v < nVar; v++)
         {
