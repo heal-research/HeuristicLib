@@ -13,7 +13,10 @@ public sealed class RunningMean
     public void Add(double value)
     {
         count++;
-        mean += (value - mean) / count;
+        var delta = value - mean;
+        mean = double.IsInfinity(delta) && double.IsFinite(value) && double.IsFinite(mean)
+            ? Interpolate(mean, value, 1.0 / count)
+            : mean + delta / count;
     }
 
     public void AddRange(ReadOnlySpan<double> values)
@@ -42,7 +45,10 @@ public sealed class RunningMean
         }
 
         var combinedCount = count + otherCount;
-        mean += (otherMean - mean) * otherCount / combinedCount;
+        var weightedDelta = (otherMean - mean) * otherCount;
+        mean = double.IsInfinity(weightedDelta) && double.IsFinite(otherMean) && double.IsFinite(mean)
+            ? Interpolate(mean, otherMean, (double)otherCount / combinedCount)
+            : mean + weightedDelta / combinedCount;
         count = combinedCount;
     }
 
@@ -51,4 +57,8 @@ public sealed class RunningMean
         count = 0;
         mean = 0.0;
     }
+
+    // Finite means can have a difference beyond the double range. Their weighted average cannot leave their range.
+    private static double Interpolate(double mean, double otherMean, double otherWeight) =>
+        Math.Clamp(double.Lerp(mean, otherMean, otherWeight), Math.Min(mean, otherMean), Math.Max(mean, otherMean));
 }

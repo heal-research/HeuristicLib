@@ -121,6 +121,25 @@ public sealed class RunningStatisticsTests
     }
 
     [Fact]
+    public void RunningMean_StaysRepresentableWhenAWeightedDifferenceOverflows()
+    {
+        var scalar = new RunningMean();
+        scalar.Add(double.MaxValue);
+        scalar.Add(double.MinValue);
+        var maxima = new RunningMean();
+        maxima.AddRange([double.MaxValue, double.MaxValue]);
+        var merged = new RunningMean();
+        merged.Add(0.0);
+
+        merged.Merge(maxima);
+
+        // Exact means: 0 for the opposite extremes and two thirds of MaxValue for zero merged with two maxima.
+        scalar.Mean.ShouldBe(0.0);
+        merged.Count.ShouldBe(3);
+        (merged.Mean / double.MaxValue).ShouldBe(2.0 / 3.0, tolerance: 1e-15);
+    }
+
+    [Fact]
     public void RunningMeanVariance_CalculatesKnownStatistics()
     {
         var statistics = new RunningMeanVariance();
