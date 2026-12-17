@@ -439,6 +439,64 @@ public sealed class RealVectorTests
         x.Angle(y).ShouldBe(Math.PI / 2.0, 1e-12);
     }
 
+    // exponent: the squares overflow at 1000 and underflow at -1070, while the length is representable
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(-1070)]
+    public void Norm_RescalesWhenSquaresLeaveTheDoubleRange(int exponent)
+    {
+        RealVector v = [Math.ScaleB(3.0, exponent), Math.ScaleB(4.0, exponent)];
+
+        v.Norm().ShouldBe(Math.ScaleB(5.0, exponent));
+    }
+
+    [Fact]
+    public void Norm_KeepsZeroAndNonfiniteLengths()
+    {
+        RealVector zero = [0.0, 0.0];
+        RealVector infinite = [double.NegativeInfinity, 1.0];
+        RealVector undefined = [double.PositiveInfinity, double.NaN];
+
+        zero.Norm().ShouldBe(0.0);
+        infinite.Norm().ShouldBe(double.PositiveInfinity);
+        undefined.Norm().ShouldBe(double.NaN);
+    }
+
+    // magnitude: the squared lengths overflow at MaxValue and underflow at Epsilon
+    [Theory]
+    [InlineData(double.MaxValue)]
+    [InlineData(double.Epsilon)]
+    public void Angle_RescalesWhenLengthsLeaveTheNormalRange(double magnitude)
+    {
+        RealVector axis = [magnitude, 0.0];
+        RealVector opposite = [-magnitude, 0.0];
+        RealVector diagonal = [magnitude, magnitude];
+
+        axis.Angle(opposite).ShouldBe(Math.PI);
+        axis.Angle(diagonal).ShouldBe(Math.PI / 4.0, 1e-15);
+    }
+
+    [Fact]
+    public void Angle_RescalesASubnormalLengthEvenWhenTheLengthProductIsNormal()
+    {
+        // The diagonal's length rounds to Epsilon, so the normal product with MaxValue would report parallel vectors.
+        RealVector diagonal = [double.Epsilon, double.Epsilon];
+        RealVector axis = [double.MaxValue, 0.0];
+
+        diagonal.Angle(axis).ShouldBe(Math.PI / 4.0, 1e-15);
+    }
+
+    [Fact]
+    public void Angle_IsUndefinedForZeroAndInfiniteVectors()
+    {
+        RealVector axis = [1.0, 0.0];
+        RealVector zero = [0.0, 0.0];
+        RealVector infinite = [double.PositiveInfinity, 0.0];
+
+        zero.Angle(axis).ShouldBe(double.NaN);
+        infinite.Angle(axis).ShouldBe(double.NaN);
+    }
+
     [Fact]
     public void AsIntegerVector_RoundsElements()
     {
