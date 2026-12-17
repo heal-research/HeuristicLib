@@ -78,12 +78,14 @@ public static class ProportionalSelector
         }
         else if (windowing)
         {
+            // A finite window wider than the double range is taken at half scale, which keeps the ratios of the shares.
+            var scale = double.IsFinite(minQuality) && double.IsFinite(maxQuality) && double.IsInfinity(maxQuality - minQuality) ? 0.5 : 1.0;
             for (var i = 0; i < list.Length; i++)
             {
-                var fitness = list[i];
+                var fitness = list[i] * scale;
                 var quality = singleObjective == ObjectiveDirection.Maximize
-                    ? fitness - minQuality
-                    : maxQuality - fitness;
+                    ? fitness - minQuality * scale
+                    : maxQuality * scale - fitness;
 
                 // NaN, and the equal infinities that a window of infinite width subtracts to NaN, both describe a
                 // candidate at the worst end of the population. It gets no share of the wheel.
@@ -97,10 +99,13 @@ public static class ProportionalSelector
                 throw new InvalidOperationException("Proportional selection without windowing does not work with quality values < 0.");
             }
 
-            var limit = Math.Min(maxQuality * 2, double.MaxValue);
+            // When twice a finite maximum overflows, the maximum minus half of each fitness is the same weighting at half scale.
+            var halve = singleObjective == ObjectiveDirection.Minimize && double.IsFinite(maxQuality) && double.IsInfinity(maxQuality * 2);
+            var limit = halve ? maxQuality : Math.Min(maxQuality * 2, double.MaxValue);
+            var scale = halve ? 0.5 : 1.0;
             for (var i = 0; i < list.Length; i++)
             {
-                var fitness = list[i];
+                var fitness = list[i] * scale;
                 var quality = singleObjective == ObjectiveDirection.Minimize ? limit - fitness : fitness;
 
                 // An infinitely bad fitness drives the minimized form below zero, which is not a share of anything.

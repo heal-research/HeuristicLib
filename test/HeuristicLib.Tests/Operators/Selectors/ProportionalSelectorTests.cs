@@ -79,6 +79,40 @@ public class ProportionalSelectorTests
         selected[0].Candidate.ShouldBe("good");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AWindowWiderThanTheDoubleRange_KeepsTheMiddleCandidatesShare(bool minimize)
+    {
+        var best = minimize ? double.MinValue : double.MaxValue;
+        var population = new[] { Candidate("worst", -best), Candidate("middle", 0.0), Candidate("best", best) };
+
+        // Distances from the worst are in the ratio 0 : 1 : 2, so the middle owns the first third of the wheel.
+        var selected = ProportionalSelector.Select(
+            population,
+            minimize ? SingleObjective.Minimize : SingleObjective.Maximize,
+            count: 2,
+            new SequenceRandomNumberGenerator(0.3, 0.34));
+
+        selected.Select(candidate => candidate.Candidate).ShouldBe(["middle", "best"]);
+    }
+
+    [Fact]
+    public void WithoutWindowing_MinimizedScoresBeyondHalfTheDoubleRangeKeepTheirRatio()
+    {
+        var population = new[] { Candidate("best", 0.0), Candidate("worst", double.MaxValue) };
+
+        // Twice the maximum minus each score gives shares in the ratio 2 : 1, so the best owns two thirds of the wheel.
+        var selected = ProportionalSelector.Select(
+            population,
+            SingleObjective.Minimize,
+            count: 2,
+            new SequenceRandomNumberGenerator(0.65, 0.68),
+            windowing: false);
+
+        selected.Select(candidate => candidate.Candidate).ShouldBe(["best", "worst"]);
+    }
+
     private static EvaluatedCandidate<string> Candidate(string name, double fitness) =>
         new(name, new ObjectiveVector(fitness));
 }
