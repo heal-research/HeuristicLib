@@ -23,7 +23,34 @@ public static class DescriptiveStatistics
         for (; index < values.Length; index++)
             deviationSum += values[index] - origin;
 
-        return origin + deviationSum / values.Length;
+        var mean = origin + deviationSum / values.Length;
+        return double.IsFinite(mean) ? mean : MeanAfterOverflow(values, mean);
+    }
+
+    /// <summary>Recomputes a nonfinite mean of finite values whose deviations or sum overflowed.</summary>
+    /// <remarks>
+    /// Each value is scaled by the same power of two, so the scaled sum cannot overflow. The scaling is exact except for
+    /// values close to the subnormal range. Clamping keeps rounding within the range of the values. A nonfinite value
+    /// keeps <paramref name="mean"/>.
+    /// </remarks>
+    internal static double MeanAfterOverflow(ReadOnlySpan<double> values, double mean)
+    {
+        var exponent = BitOperations.Log2((uint)values.Length) + 2;
+        var scaledSum = 0.0;
+        double minimum = double.PositiveInfinity, maximum = double.NegativeInfinity;
+        foreach (var value in values)
+        {
+            if (!double.IsFinite(value))
+            {
+                return mean;
+            }
+
+            scaledSum += Math.ScaleB(value, -exponent);
+            minimum = Math.Min(minimum, value);
+            maximum = Math.Max(maximum, value);
+        }
+
+        return Math.Clamp(Math.ScaleB(scaledSum / values.Length, exponent), minimum, maximum);
     }
 
     public static MeanVarianceStatistics MeanVariance(ReadOnlySpan<double> values) => new(AccumulateMeanVariance(values));

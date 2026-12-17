@@ -81,6 +81,17 @@ public sealed class RunningStatisticsTests
     }
 
     [Fact]
+    public void Mean_StaysRepresentableWhenDeviationsFromTheFirstValueOverflow()
+    {
+        // Exact means: 0, MaxValue / 3, and 1 once the opposite extremes cancel.
+        DescriptiveStatistics.Mean([double.MaxValue, double.MinValue, double.MaxValue, double.MinValue]).ShouldBe(0.0);
+        DescriptiveStatistics.Mean([double.MinValue, double.MaxValue, double.MaxValue]).ShouldBe(double.MaxValue / 3);
+        DescriptiveStatistics.Mean([double.MaxValue, double.MinValue, 3.0]).ShouldBe(1.0);
+        DescriptiveStatistics.MeanVariance([double.MaxValue, double.MinValue]).Mean.ShouldBe(0.0);
+        DescriptiveStatistics.Mean([double.MaxValue, double.MinValue, double.NaN]).ShouldBe(double.NaN);
+    }
+
+    [Fact]
     public void RunningMean_AccumulatesRangesAndResets()
     {
         var statistics = new RunningMean();
