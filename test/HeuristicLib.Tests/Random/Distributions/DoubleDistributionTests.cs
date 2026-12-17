@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Random.Distributions;
@@ -119,6 +120,23 @@ public sealed class DoubleDistributionTests
 
         sampler.Sample(new SequenceRandomNumberGenerator(0.2)).ShouldBe(0);
         sampler.Sample(new SequenceRandomNumberGenerator(0.9)).ShouldBe(1);
+    }
+
+    // Odd and even lengths with trailing zeros. The eighth total is 8 of 64, followed by a plateau through index 15.
+    // Draws of 1 and NaN force the fallback to the last positive weight.
+    [Theory]
+    [InlineData(73)]
+    [InlineData(74)]
+    public void WeightedIndexSampler_LongWeightsSelectTheFirstTotalAboveTheDraw(int length)
+    {
+        var weights = Enumerable.Range(0, length).Select(i => i switch { < 8 => 1.0, < 16 => 0.0, 16 => 2.0, < 71 => 1.0, _ => 0.0 });
+        var sampler = new WeightedIndexSampler([.. weights]);
+        var random = new SequenceRandomNumberGenerator(0.0, Math.BitDecrement(0.125), 0.125, Boundaries.JustBelowOne, 1.0, double.NaN, 0.5);
+
+        var picks = Enumerable.Range(0, 6).Select(_ => sampler.Sample(random)).ToArray();
+
+        picks.ShouldBe([0, 7, 16, 70, 70, 70]);
+        random.NextDouble().ShouldBe(0.5);
     }
 
     // Weights whose sum overflows or is subnormal are compared relative to the largest weight.

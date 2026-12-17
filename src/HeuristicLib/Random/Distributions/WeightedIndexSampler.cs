@@ -153,12 +153,33 @@ public sealed record WeightedIndexSampler : IDistribution<int>
     private int SampleWeightedIndex(double sample)
     {
         var scaledSample = sample * totalWeight;
-        for (var i = 0; i < cumulativeWeights.Length; i++)
+
+        // The last running total is the total itself. A draw at or above it, or an invalid NaN draw, selects the last
+        // entry with a positive weight.
+        if (!(scaledSample < totalWeight))
+            return GetLastPositiveWeightIndex();
+
+        // Find the first running total above the draw. A zero weight repeats the previous total, so the search moves
+        // past totals equal to the draw. Each step halves the range and adds the comparison instead of branching on it.
+        var index = 0;
+        var length = cumulativeWeights.Length;
+
+        // Restrict the search when the first eight entries hold most of the weight. The 64-entry cutoff is a
+        // heuristic to avoid the extra comparison on small tables.
+        if (length > 64 && scaledSample < cumulativeWeights[7])
+            length = 8;
+
+        for (; length > 1; length -= length / 2)
         {
-            if (scaledSample < cumulativeWeights[i])
-                return i;
+            var half = length / 2;
+            index += (cumulativeWeights[index + half] <= scaledSample ? 1 : 0) * half;
         }
 
+        return index + (cumulativeWeights[index] <= scaledSample ? 1 : 0);
+    }
+
+    private int GetLastPositiveWeightIndex()
+    {
         for (var i = cumulativeWeights.Length - 1; i > 0; i--)
         {
             if (cumulativeWeights[i] > cumulativeWeights[i - 1])
