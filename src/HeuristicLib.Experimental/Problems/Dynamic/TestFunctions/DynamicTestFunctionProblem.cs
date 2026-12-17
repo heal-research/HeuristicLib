@@ -6,6 +6,13 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Problems.Dynamic;
 
+/// <remarks>
+/// Each update multiplies the rotation on the left by a random rotation in one plane. The composition is not
+/// reorthogonalized, so rounding errors accumulate and the rotation drifts slowly away from orthogonality over many
+/// updates. A seed reproduces the same states and scores within one version. A version that changes the order of the
+/// floating-point operations can change seeded rotations and scores in their last digits, and the difference can grow
+/// over the epochs of a run.
+/// </remarks>
 public class DynamicTestFunctionProblem : DynamicProblem<DynamicTestFunctionProblem, RealVector, BoundedRealVectorSearchSpace>
 {
     private readonly TestFunctionProblem problem;
@@ -124,24 +131,33 @@ public class DynamicTestFunctionProblem : DynamicProblem<DynamicTestFunctionProb
         var cos = Math.Cos(theta);
         var sin = Math.Sin(theta);
 
-        var p = new double[n * n];
-
-        for (var i = 0; i < n; i++)
+        // The plane rotation is P = I + c (u u^T + v v^T) + sin (v u^T - u v^T) with c = cos - 1; it turns u towards v.
+        // With a = u^T R and b = v^T R, P R = R + u (c a - sin b) + v (c b + sin a): only the projections of each
+        // column onto the plane change, so the composition takes O(n^2) instead of a dense O(n^3) product.
+        var alongU = new double[n];
+        var alongV = new double[n];
+        for (var k = 0; k < n; k++)
         {
-            p[(i * n) + i] = 1.0;
-        }
-
-        for (var i = 0; i < n; i++)
-        {
-            var rowOffset = i * n;
             for (var j = 0; j < n; j++)
             {
-                p[rowOffset + j] += (cos - 1) * (u[i] * u[j] + v[i] * v[j])
-                                    + sin * (v[i] * u[j] - u[i] * v[j]);
+                var element = rot[k, j];
+                alongU[j] += u[k] * element;
+                alongV[j] += v[k] * element;
             }
         }
 
-        return RealMatrix.FromOwnedArray(n, n, p) * rot;
+        var result = new double[n * n];
+        for (var j = 0; j < n; j++)
+        {
+            var deltaU = (cos - 1) * alongU[j] - sin * alongV[j];
+            var deltaV = (cos - 1) * alongV[j] + sin * alongU[j];
+            for (var i = 0; i < n; i++)
+            {
+                result[(i * n) + j] = rot[i, j] + deltaU * u[i] + deltaV * v[i];
+            }
+        }
+
+        return RealMatrix.FromOwnedArray(n, n, result);
     }
 
     /// <summary>
