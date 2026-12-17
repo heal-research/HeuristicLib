@@ -23,8 +23,9 @@ namespace HEAL.HeuristicLib.Execution;
 /// does. Once an item fails, no further item starts, but items already running finish.
 /// </para>
 /// <para>
-/// The <c>Execute</c> methods check their cancellation token before each item. A canceled batch throws an
-/// <see cref="OperationCanceledException"/> and returns no partial result, also when it runs concurrently.
+/// Empty batches return an empty result even when canceled. For nonempty batches, <c>Execute</c> checks cancellation
+/// before allocating the output and before each item. If it observes cancellation, it throws an
+/// <see cref="OperationCanceledException"/> without returning a partial result.
 /// </para>
 /// </remarks>
 public static class BatchExecution
@@ -90,6 +91,9 @@ public static class BatchExecution
         where TBatch : struct, IBatch<TOut>
     {
         ThrowIfInvalidMaxDegreeOfParallelism(maxDegreeOfParallelism);
+        if (count == 0)
+            return [];
+        cancellationToken.ThrowIfCancellationRequested();
 
         return maxDegreeOfParallelism == 1
             ? RunSequentially<TBatch, TOut>(count, batch, random, cancellationToken)
@@ -115,9 +119,6 @@ public static class BatchExecution
     private static TOut[] RunConcurrently<TBatch, TOut>(int count, TBatch batch, IRandomNumberGenerator random, int maxDegreeOfParallelism, CancellationToken cancellationToken)
         where TBatch : struct, IBatch<TOut>
     {
-        if (count == 0)
-            return [];
-
         var workerCount = Math.Min(maxDegreeOfParallelism == -1 ? Environment.ProcessorCount : maxDegreeOfParallelism, count);
         var options = new ParallelOptions { MaxDegreeOfParallelism = workerCount, CancellationToken = cancellationToken };
         var result = new TOut[count];

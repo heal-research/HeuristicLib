@@ -16,6 +16,20 @@ public class BatchExecutionTests
         started.ShouldBe(0);
     }
 
+    // A count beyond Array.MaxLength fails at allocation without reserving storage, so only an earlier check passes.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(-1)]
+    public void PreCanceledBatch_ThrowsBeforeAllocatingItsOutput(int maxDegreeOfParallelism)
+    {
+        var token = new CancellationToken(canceled: true);
+
+        Should.Throw<OperationCanceledException>(() => BatchExecution.Execute(Array.MaxLength + 1, _ => 0, RandomNumberGenerator.Create(42), maxDegreeOfParallelism, token))
+            .CancellationToken.ShouldBe(token);
+        BatchExecution.Execute(0, _ => 0, RandomNumberGenerator.Create(42), maxDegreeOfParallelism, token).ShouldBeEmpty();
+    }
+
     [Fact]
     public void CanceledSequentialBatch_StartsNoFurtherItem()
     {
