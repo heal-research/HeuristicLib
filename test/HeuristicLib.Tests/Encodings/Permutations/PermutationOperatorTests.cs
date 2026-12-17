@@ -248,6 +248,20 @@ public class PermutationOperatorTests
         result.Take(7).ShouldBe([0, 9, 8, 3, 2, 1, city]);
     }
 
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(2, 0)]
+    [InlineData(1, 3)]
+    [InlineData(3, 1)]
+    [InlineData(4, 5)]
+    [InlineData(5, 4)]
+    public void EdgeRecombination_RejectsParentsOfDifferentLengthsWithoutDrawing(int firstLength, int secondLength)
+    {
+        Should.Throw<ArgumentException>(() =>
+                EdgeRecombinationCrossover.Cross(Permutation.Range(firstLength), Permutation.Range(secondLength), new SequenceRandomNumberGenerator()))
+            .ParamName.ShouldBe("parent2");
+    }
+
     [Fact]
     public void PermutationEquality_IsPositionalRatherThanTourEquivalence()
     {
