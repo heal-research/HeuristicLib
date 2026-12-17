@@ -386,8 +386,11 @@ internal static partial class ParameterPathResolution
             throw Malformed(path);
         if (open < 0)
             return new ParameterStep(name, null, null);
-        if (!segment.EndsWith(']') ||
-            !int.TryParse(segment.AsSpan(open + 1, segment.Length - open - 2), NumberStyles.None, CultureInfo.InvariantCulture, out var index))
+        if (!segment.EndsWith(']'))
+            throw Malformed(path);
+        // Integer parsing tolerates trailing NUL characters, so the digits are checked first.
+        var digits = segment.AsSpan(open + 1, segment.Length - open - 2);
+        if (digits.ContainsAnyExceptInRange('0', '9') || !int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var index))
             throw Malformed(path);
         return new ParameterStep(name, null, index);
     }

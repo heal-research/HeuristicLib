@@ -274,6 +274,7 @@ public class ParameterPathTests
     [InlineData("Algorithms[2]", "which holds 2 configurations")]
     [InlineData("Algorithms[0]..PopulationSize", "is not a parameter path")]
     [InlineData("Algorithms[x]", "is not a parameter path")]
+    [InlineData("Algorithms[0\0]", "is not a parameter path")]
     [InlineData("Mutator.Positions]", "is not a parameter path")]
     [InlineData("[0]", "is not a parameter path")]
     public void GetParameterValue_ReportsWhereThePathFails(string path, string reason)
