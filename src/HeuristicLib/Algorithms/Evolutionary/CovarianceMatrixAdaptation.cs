@@ -209,14 +209,21 @@ internal sealed class CovarianceMatrixAdaptation
         {
             // For many variables and samples, this is the longest part of a generation.
             cancellationToken.ThrowIfCancellationRequested();
+            var row = updated.AsSpan(i * dimension, i + 1);
             for (var j = 0; j <= i; j++)
+                row[j] = (decay * covariance[i, j]) + (RankOneRate * covariancePath[i] * covariancePath[j]);
+
+            // Each sample adds to the whole row in turn, so every element still sums the samples in rank order.
+            for (var k = 0; k < factors.Length; k++)
             {
-                var value = (decay * covariance[i, j]) + (RankOneRate * covariancePath[i] * covariancePath[j]);
-                for (var k = 0; k < factors.Length; k++)
-                    value += factors[k] * ranked[k].Y[i] * ranked[k].Y[j];
-                updated[(i * dimension) + j] = value;
-                updated[(j * dimension) + i] = value;
+                var y = ranked[k].Y;
+                var scaled = factors[k] * y[i];
+                for (var j = 0; j <= i; j++)
+                    row[j] += scaled * y[j];
             }
+
+            for (var j = 0; j < i; j++)
+                updated[(j * dimension) + i] = row[j];
         }
 
         return RealMatrix.FromOwnedArray(dimension, dimension, updated);

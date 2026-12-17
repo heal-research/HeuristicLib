@@ -94,6 +94,32 @@ public class CovarianceMatrixAdaptationTests
         Should.Throw<OperationCanceledException>(() => new CovarianceMatrixAdaptation(2, 4).Update(distribution, samples, new CancellationToken(canceled: true)));
     }
 
+    // The update computes the lower triangle and mirrors it. Later generations also carry correlations of the old matrix.
+    [Fact]
+    public void Update_KeepsTheCovarianceExactlySymmetric()
+    {
+        const int dimension = 4;
+        var adaptation = new CovarianceMatrixAdaptation(dimension, 8);
+        var distribution = CovarianceMatrixAdaptation.CreateInitial(RealVector.Repeat(0, dimension), RealVector.Repeat(1, dimension));
+        var random = RandomNumberGenerator.Create(42);
+        for (var generation = 0; generation < 3; generation++)
+        {
+            var eigensystem = CovarianceMatrixAdaptation.Decompose(distribution)!;
+            var samples = Enumerable.Range(0, 8).Select(_ => CovarianceMatrixAdaptation.Draw(eigensystem, random)).ToArray();
+            distribution = adaptation.Update(distribution, samples, CancellationToken.None);
+        }
+
+        var covariance = distribution.Covariance;
+        for (var i = 0; i < dimension; i++)
+        {
+            for (var j = 0; j < i; j++)
+            {
+                covariance[i, j].ShouldNotBe(0);
+                covariance[j, i].ShouldBe(covariance[i, j]);
+            }
+        }
+    }
+
     private static double[] Rates(CovarianceMatrixAdaptation adaptation)
     {
         return [adaptation.EffectiveParents, adaptation.StepSizePathRate, adaptation.StepSizeDamping, adaptation.CovariancePathRate, adaptation.RankOneRate, adaptation.RankMuRate];
