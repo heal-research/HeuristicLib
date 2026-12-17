@@ -124,6 +124,7 @@ These operators work for every candidate type.
 | `DistinctParentPairsSelector`      | Asks another selector again when both parents of a pair have equal objective vectors |
 | `OrderedParentPairsSelector`       | Puts the better candidate of each parent pair first                                  |
 | `GenderSpecificSelector`           | Pairs one candidate from each of two selectors                                       |
+| `ObjectiveProjectingSelector`      | Runs another selector on one objective of a problem with several objectives          |
 
 ### Replacers
 

@@ -293,7 +293,7 @@ Some compositions express a role specific policy rather than a general choose on
 
 1. `PredefinedCandidatesCreator` emits configured candidates before delegating remaining requests to a fallback creator.
 2. Evaluator wrappers provide caching, repeated evaluation and evaluation limits. These policies rely on objective vectors remaining aligned with their input candidates.
-3. Selector wrappers provide policies such as elite inclusion and avoiding parent pairs with equal objective vectors.
+3. Selector wrappers provide policies such as elite inclusion, avoiding parent pairs with equal objective vectors and selecting on one objective of several.
 4. `GenderSpecificSelector` requests half of the candidates from its female selector and half from its male selector, then returns consecutive female and male pairs.
 5. Domain specific operators may provide narrower composition, such as selecting among symbolic expression tree mutations.
 
@@ -311,6 +311,9 @@ var fluentPairedSelector = femaleSelector.PairWith(maleSelector);
 
 var distinctParentPairsSelector = DistinctParentPairsSelector.Create(selector, maximumAttempts: 10);
 var fluentDistinctParentPairsSelector = selector.DistinctParentPairs(maximumAttempts: 10);
+
+var objectiveSelector = ObjectiveProjectingSelector.Create(selector, objective: 1);
+var fluentObjectiveSelector = selector.OnObjective(1);
 ```
 
 Each of these follows its own rule for the candidates it returns:
@@ -319,6 +322,7 @@ Each of these follows its own rule for the candidates it returns:
 - `EliteSelector` takes up to `elites` best candidates and asks its selector only for the remaining count. When the elites fill the request, the selector is not called and consumes no random draws.
 - `GenderSpecificSelector` returns female 0, male 0, female 1, male 1 and so on. For an odd requested count, the female selector supplies the last candidate.
 - For requests of complete parent pairs, `DistinctParentPairsSelector` asks its child selector up to `maximumAttempts` times. It keeps pairs whose objective vectors differ and fills any remaining places with equal-vector pairs from the last attempt. A limit of zero or less asks once, like one.
+- `ObjectiveProjectingSelector` runs its selector on one objective of the problem, in that objective's direction, and returns the selected candidates with their complete objective vectors. A selector that needs a single objective, such as `ProportionalSelector`, then serves a problem with several objectives. Validation rejects an index of an objective the problem does not have. Its selector must not be written for a specific search space or problem type, because it runs on a single-objective view of the problem. The selector must return the population members it receives: a member it builds itself is rejected when it is selected.
 
 ## Budgets on operator work
 

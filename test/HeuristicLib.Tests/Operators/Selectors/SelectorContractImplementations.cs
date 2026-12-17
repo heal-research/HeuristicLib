@@ -21,7 +21,8 @@ public sealed class SingleObjectiveSelectorContractTests
             ["DistinctParentPairs"] = () => new DistinctParentPairsSelector<int>(new RandomSelector<int>(), 3),
             ["OrderedParentPairs"] = () => new OrderedParentPairsSelector<int>(new RandomSelector<int>()),
             ["GenderSpecific"] = () => new GenderSpecificSelector<int>(new TournamentSelector<int>(3), new RandomSelector<int>()),
-            ["ParetoCrowdingTournament"] = () => new ParetoCrowdingTournamentSelector<int>(false) { TournamentSize = 3 }
+            ["ParetoCrowdingTournament"] = () => new ParetoCrowdingTournamentSelector<int>(false) { TournamentSize = 3 },
+            ["ObjectiveProjecting"] = () => new TournamentSelector<int>(3).OnObjective(0)
         };
 
     public static TheoryData<string> Names => new(Selectors.Keys);
@@ -41,7 +42,7 @@ public sealed class SingleObjectiveSelectorContractTests
     // the composites inherit these properties. In one objective Pareto fronts are ranks, with ties.
     protected override IReadOnlySet<string> OrderBasedImplementations { get; } = new HashSet<string>
     {
-        "Best", "Worst", "Random", "Tournament", "LinearRank", "GeneralizedRank", "Elite", "DistinctParentPairs", "OrderedParentPairs", "GenderSpecific", "ParetoCrowdingTournament"
+        "Best", "Worst", "Random", "Tournament", "LinearRank", "GeneralizedRank", "Elite", "DistinctParentPairs", "OrderedParentPairs", "GenderSpecific", "ParetoCrowdingTournament", "ObjectiveProjecting"
     };
 
     // Code-derived limit: Take(count) truncates these selections at population size; it does not reject.
