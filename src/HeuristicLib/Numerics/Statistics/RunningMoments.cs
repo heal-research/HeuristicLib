@@ -39,6 +39,14 @@ public sealed class RunningMoments
         var previousCount = count;
         count++;
 
+        // A first observation has no deviations. The general update would multiply the overflowing square of a large
+        // finite value by zero.
+        if (previousCount == 0 && double.IsFinite(value))
+        {
+            mean = value;
+            return;
+        }
+
         var delta = value - mean;
         var normalizedDelta = delta / count;
         var normalizedDeltaSquared = normalizedDelta * normalizedDelta;
@@ -50,7 +58,7 @@ public sealed class RunningMoments
                                   4.0 * normalizedDelta * thirdCentralMomentSum;
         thirdCentralMomentSum += term * normalizedDelta * (currentCount - 2.0) - 3.0 * normalizedDelta * secondCentralMomentSum;
         secondCentralMomentSum += term;
-        mean += normalizedDelta;
+        mean = DescriptiveStatistics.MergeMean(mean, value, 1, count);
     }
 
     public void AddRange(ReadOnlySpan<double> values)
@@ -107,7 +115,7 @@ public sealed class RunningMoments
                                  3.0 * delta * (firstCount * other.SecondCentralMomentSum - secondCount * firstSecondCentralMomentSum) / combinedCount;
 
         secondCentralMomentSum += other.SecondCentralMomentSum + deltaSquared * firstCount * secondCount / combinedCount;
-        mean += delta * secondCount / combinedCount;
+        mean = DescriptiveStatistics.MergeMean(mean, other.Mean, other.Count, count + other.Count);
         count += other.Count;
     }
 

@@ -53,6 +53,55 @@ public static class DescriptiveStatistics
         return Math.Clamp(Math.ScaleB(scaledSum / values.Length, exponent), minimum, maximum);
     }
 
+    /// <summary>Combines a mean with another mean that represents <paramref name="otherCount"/> of <paramref name="combinedCount"/> observations.</summary>
+    /// <remarks>
+    /// Finite means can have a weighted difference beyond the double range. Their weighted average cannot leave their
+    /// range, so it is interpolated instead. Nonfinite means keep the ordinary update.
+    /// </remarks>
+    internal static double MergeMean(double mean, double otherMean, long otherCount, long combinedCount)
+    {
+        var weightedDelta = (otherMean - mean) * otherCount;
+        if (!double.IsInfinity(weightedDelta) || !double.IsFinite(mean) || !double.IsFinite(otherMean))
+        {
+            return mean + weightedDelta / combinedCount;
+        }
+
+        var interpolated = double.Lerp(mean, otherMean, (double)otherCount / combinedCount);
+        return Math.Clamp(interpolated, Math.Min(mean, otherMean), Math.Max(mean, otherMean));
+    }
+
+    /// <summary>Multiplies the deviations of two values from their means by a weight.</summary>
+    /// <remarks>
+    /// A deviation of finite values can exceed the double range while the weighted product does not, or meets a zero
+    /// deviation. Such a deviation is halved and the product rescaled. Nonfinite operands keep the ordinary product.
+    /// </remarks>
+    internal static double WeightedDeviationProduct(double x, double meanX, double y, double meanY, double weight)
+    {
+        var deviationX = x - meanX;
+        var deviationY = y - meanY;
+        var product = deviationX * deviationY * weight;
+        if (double.IsFinite(product) || !double.IsFinite(x) || !double.IsFinite(meanX) || !double.IsFinite(y) || !double.IsFinite(meanY) ||
+            !double.IsFinite(weight))
+        {
+            return product;
+        }
+
+        var exponent = 0;
+        if (double.IsInfinity(deviationX))
+        {
+            deviationX = x * 0.5 - meanX * 0.5;
+            exponent++;
+        }
+
+        if (double.IsInfinity(deviationY))
+        {
+            deviationY = y * 0.5 - meanY * 0.5;
+            exponent++;
+        }
+
+        return Math.ScaleB(deviationX * deviationY * weight, exponent);
+    }
+
     internal static double Correlation(long count, double secondCentralMomentSumX, double secondCentralMomentSumY, double crossDeviationSum)
     {
         if (count <= 1 || !(secondCentralMomentSumX > 0.0) || !(secondCentralMomentSumY > 0.0))
@@ -175,7 +224,31 @@ public static class DescriptiveStatistics
             crossDeviationSum += deviationX * deviationY;
         }
 
+        if (!double.IsFinite(crossDeviationSum))
+        {
+            crossDeviationSum = CrossDeviationSumAfterOverflow(xValues, yValues, meanX, meanY, crossDeviationSum);
+        }
+
         return new CovarianceAccumulator(xValues.Length, meanX, meanY, secondCentralMomentSumX, secondCentralMomentSumY, crossDeviationSum);
+    }
+
+    /// <summary>Recomputes a nonfinite cross-deviation sum of finite pairs whose deviations overflowed.</summary>
+    /// <remarks>A nonfinite value keeps <paramref name="crossDeviationSum"/>.</remarks>
+    private static double CrossDeviationSumAfterOverflow(
+        ReadOnlySpan<double> xValues, ReadOnlySpan<double> yValues, double meanX, double meanY, double crossDeviationSum)
+    {
+        var sum = 0.0;
+        for (var index = 0; index < xValues.Length; index++)
+        {
+            if (!double.IsFinite(xValues[index]) || !double.IsFinite(yValues[index]))
+            {
+                return crossDeviationSum;
+            }
+
+            sum += WeightedDeviationProduct(xValues[index], meanX, yValues[index], meanY, 1.0);
+        }
+
+        return sum;
     }
 }
 

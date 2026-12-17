@@ -4,6 +4,9 @@ public sealed class RunningStatisticsTests
 {
     private static readonly double[] Values = [2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0];
 
+    // Differences between the first value and the others exceed the double range in both directions.
+    private static readonly double[] ExtremeValues = [double.MaxValue, double.MinValue, double.MinValue];
+
     [Fact]
     public void Statistics_CalculatesMeanVarianceAndMoments()
     {
@@ -185,6 +188,41 @@ public sealed class RunningStatisticsTests
     }
 
     [Fact]
+    public void RunningMeanVariance_StaysRepresentableWhenDifferencesOverflow()
+    {
+        var pair = new RunningMeanVariance();
+        pair.Add(double.MaxValue);
+        pair.Add(double.MinValue);
+        var scalar = new RunningMeanVariance();
+        foreach (var value in ExtremeValues)
+        {
+            scalar.Add(value);
+        }
+
+        var merged = new RunningMeanVariance();
+        merged.Add(ExtremeValues[0]);
+        merged.AddRange(ExtremeValues.AsSpan(1));
+        var weighted = new RunningMeanVariance();
+        weighted.Add(0.0);
+        var maxima = new RunningMeanVariance();
+        maxima.AddRange([double.MaxValue, double.MaxValue]);
+        weighted.Merge(maxima);
+        var batch = DescriptiveStatistics.MeanVariance(ExtremeValues);
+
+        // Exact means: 0, -MaxValue / 3 and 2 MaxValue / 3. Every exact variance exceeds the double range.
+        pair.Mean.ShouldBe(0.0);
+        pair.PopulationVariance.ShouldBe(double.PositiveInfinity);
+        (batch.Mean / double.MaxValue).ShouldBe(-1.0 / 3.0, tolerance: 1e-15);
+        batch.PopulationVariance.ShouldBe(double.PositiveInfinity);
+        (scalar.Mean / double.MaxValue).ShouldBe(-1.0 / 3.0, tolerance: 1e-15);
+        scalar.SampleVariance.ShouldBe(double.PositiveInfinity);
+        (merged.Mean / double.MaxValue).ShouldBe(-1.0 / 3.0, tolerance: 1e-15);
+        merged.SampleVariance.ShouldBe(double.PositiveInfinity);
+        (weighted.Mean / double.MaxValue).ShouldBe(2.0 / 3.0, tolerance: 1e-15);
+        weighted.PopulationVariance.ShouldBe(double.PositiveInfinity);
+    }
+
+    [Fact]
     public void RunningMoments_CalculatesKnownStatistics()
     {
         var statistics = new RunningMoments();
@@ -221,6 +259,40 @@ public sealed class RunningStatisticsTests
         actual.PopulationVariance.ShouldBe(expected.PopulationVariance, tolerance: 1e-12);
         actual.PopulationSkewness.ShouldBe(expected.PopulationSkewness, tolerance: 1e-12);
         actual.PopulationExcessKurtosis.ShouldBe(expected.PopulationExcessKurtosis, tolerance: 1e-12);
+    }
+
+    [Fact]
+    public void RunningMoments_StaysRepresentableWhenDifferencesOverflow()
+    {
+        var single = new RunningMoments();
+        single.Add(double.MaxValue);
+        var scalar = new RunningMoments();
+        foreach (var value in ExtremeValues)
+        {
+            scalar.Add(value);
+        }
+
+        var merged = new RunningMoments();
+        merged.Add(ExtremeValues[0]);
+        merged.AddRange(ExtremeValues.AsSpan(1));
+        var weighted = new RunningMoments();
+        weighted.Add(0.0);
+        var maxima = new RunningMoments();
+        maxima.AddRange([double.MaxValue, double.MaxValue]);
+        weighted.Merge(maxima);
+        var batch = DescriptiveStatistics.Moments(ExtremeValues);
+
+        // A single observation has no variance. Exact means: -MaxValue / 3 and 2 MaxValue / 3, with variances beyond the double range.
+        single.Mean.ShouldBe(double.MaxValue);
+        single.PopulationVariance.ShouldBe(0.0);
+        (batch.Mean / double.MaxValue).ShouldBe(-1.0 / 3.0, tolerance: 1e-15);
+        batch.PopulationVariance.ShouldBe(double.PositiveInfinity);
+        (scalar.Mean / double.MaxValue).ShouldBe(-1.0 / 3.0, tolerance: 1e-15);
+        scalar.SampleVariance.ShouldBe(double.PositiveInfinity);
+        (merged.Mean / double.MaxValue).ShouldBe(-1.0 / 3.0, tolerance: 1e-15);
+        merged.SampleVariance.ShouldBe(double.PositiveInfinity);
+        (weighted.Mean / double.MaxValue).ShouldBe(2.0 / 3.0, tolerance: 1e-15);
+        weighted.PopulationVariance.ShouldBe(double.PositiveInfinity);
     }
 
     [Fact]
@@ -272,6 +344,49 @@ public sealed class RunningStatisticsTests
         var statistics = new RunningCovariance();
 
         Should.Throw<ArgumentException>(() => statistics.AddRange([1.0], [1.0, 2.0]));
+    }
+
+    // Extreme values on one axis pair with (first, rest, rest) on the other: zero deviations when first == rest,
+    // a finite covariance of 4 MaxValue (first - rest) / 9 although deviations of the extremes overflow otherwise.
+    [Theory]
+    [InlineData(0.5, 0.5, false)]
+    [InlineData(0.5, 0.5, true)]
+    [InlineData(0.0, 0.5, false)]
+    [InlineData(0.0, 0.5, true)]
+    public void RunningCovariance_StaysRepresentableWhenDifferencesOverflow(double first, double rest, bool extremesOnY)
+    {
+        double[] small = [first, rest, rest];
+        var x = extremesOnY ? small : ExtremeValues;
+        var y = extremesOnY ? ExtremeValues : small;
+        var scalar = new RunningCovariance();
+        for (var i = 0; i < x.Length; i++)
+        {
+            scalar.Add(x[i], y[i]);
+        }
+
+        var merged = new RunningCovariance();
+        merged.Add(x[0], y[0]);
+        merged.AddRange(x.AsSpan(1), y.AsSpan(1));
+        var batch = DescriptiveStatistics.Covariance(x, y);
+
+        var expectedSmallMean = (first + 2.0 * rest) / 3.0;
+        var expectedSmallVariance = 2.0 * (first - rest) * (first - rest) / 9.0;
+        var expectedCovarianceRatio = 4.0 * (first - rest) / 9.0;
+        foreach (var (meanX, meanY, varianceX, varianceY, covariance) in new[]
+                 {
+                     (scalar.MeanX, scalar.MeanY, scalar.PopulationVarianceX, scalar.PopulationVarianceY, scalar.PopulationCovariance),
+                     (merged.MeanX, merged.MeanY, merged.PopulationVarianceX, merged.PopulationVarianceY, merged.PopulationCovariance),
+                     (batch.MeanX, batch.MeanY, batch.PopulationVarianceX, batch.PopulationVarianceY, batch.PopulationCovariance)
+                 })
+        {
+            var (extremeMean, smallMean) = extremesOnY ? (meanY, meanX) : (meanX, meanY);
+            var (extremeVariance, smallVariance) = extremesOnY ? (varianceY, varianceX) : (varianceX, varianceY);
+            (extremeMean / double.MaxValue).ShouldBe(-1.0 / 3.0, tolerance: 1e-15);
+            extremeVariance.ShouldBe(double.PositiveInfinity);
+            smallMean.ShouldBe(expectedSmallMean, tolerance: 1e-15);
+            smallVariance.ShouldBe(expectedSmallVariance, tolerance: 1e-15);
+            (covariance / double.MaxValue).ShouldBe(expectedCovarianceRatio, tolerance: 1e-15);
+        }
     }
 
     // scale: the product of the squared sums is normal at 1, subnormal at 1e-80, zero at 1e-100 and infinite at 1e100

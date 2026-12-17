@@ -19,7 +19,7 @@ public sealed class RunningMeanVariance
     {
         count++;
         var delta = value - mean;
-        mean += delta / count;
+        mean = DescriptiveStatistics.MergeMean(mean, value, 1, count);
         secondCentralMomentSum += delta * (value - mean);
     }
 
@@ -53,7 +53,7 @@ public sealed class RunningMeanVariance
         var combinedCount = count + other.Count;
         var delta = other.Mean - mean;
         secondCentralMomentSum += other.SecondCentralMomentSum + delta * delta * count * other.Count / combinedCount;
-        mean += delta * other.Count / combinedCount;
+        mean = DescriptiveStatistics.MergeMean(mean, other.Mean, other.Count, combinedCount);
         count = combinedCount;
     }
 

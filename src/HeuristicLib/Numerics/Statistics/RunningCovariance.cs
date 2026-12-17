@@ -26,13 +26,14 @@ public sealed class RunningCovariance
     public void Add(double x, double y)
     {
         count++;
+        var previousMeanX = meanX;
         var deltaX = x - meanX;
         var deltaY = y - meanY;
-        meanX += deltaX / count;
-        meanY += deltaY / count;
+        meanX = DescriptiveStatistics.MergeMean(meanX, x, 1, count);
+        meanY = DescriptiveStatistics.MergeMean(meanY, y, 1, count);
         secondCentralMomentSumX += deltaX * (x - meanX);
         secondCentralMomentSumY += deltaY * (y - meanY);
-        crossDeviationSum += deltaX * (y - meanY);
+        crossDeviationSum += DescriptiveStatistics.WeightedDeviationProduct(x, previousMeanX, y, meanY, 1.0);
     }
 
     public void AddRange(ReadOnlySpan<double> xValues, ReadOnlySpan<double> yValues)
@@ -74,9 +75,9 @@ public sealed class RunningCovariance
         var deltaY = other.MeanY - meanY;
         secondCentralMomentSumX += other.SecondCentralMomentSumX + deltaX * deltaX * factor;
         secondCentralMomentSumY += other.SecondCentralMomentSumY + deltaY * deltaY * factor;
-        crossDeviationSum += other.CrossDeviationSum + deltaX * deltaY * factor;
-        meanX += deltaX * other.Count / combinedCount;
-        meanY += deltaY * other.Count / combinedCount;
+        crossDeviationSum += other.CrossDeviationSum + DescriptiveStatistics.WeightedDeviationProduct(other.MeanX, meanX, other.MeanY, meanY, factor);
+        meanX = DescriptiveStatistics.MergeMean(meanX, other.MeanX, other.Count, combinedCount);
+        meanY = DescriptiveStatistics.MergeMean(meanY, other.MeanY, other.Count, combinedCount);
         count = combinedCount;
     }
 
