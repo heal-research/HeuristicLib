@@ -146,14 +146,23 @@ public class DynamicTestFunctionProblem : DynamicProblem<DynamicTestFunctionProb
             }
         }
 
-        var result = new double[n * n];
+        // The projections become the changes along u and v, so the result is written row by row.
         for (var j = 0; j < n; j++)
         {
-            var deltaU = (cos - 1) * alongU[j] - sin * alongV[j];
-            var deltaV = (cos - 1) * alongV[j] + sin * alongU[j];
-            for (var i = 0; i < n; i++)
+            var projectionU = alongU[j];
+            var projectionV = alongV[j];
+            alongU[j] = (cos - 1) * projectionU - sin * projectionV;
+            alongV[j] = (cos - 1) * projectionV + sin * projectionU;
+        }
+
+        var result = new double[n * n];
+        for (var i = 0; i < n; i++)
+        {
+            var ui = u[i];
+            var vi = v[i];
+            for (var j = 0; j < n; j++)
             {
-                result[(i * n) + j] = rot[i, j] + deltaU * u[i] + deltaV * v[i];
+                result[(i * n) + j] = rot[i, j] + alongU[j] * ui + alongV[j] * vi;
             }
         }
 
