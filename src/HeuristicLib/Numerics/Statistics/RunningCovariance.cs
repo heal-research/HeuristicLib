@@ -21,9 +21,7 @@ public sealed class RunningCovariance
     public double PopulationCovariance => count > 0 ? crossDeviationSum / count : double.NaN;
     public double SampleCovariance => count > 1 ? crossDeviationSum / (count - 1) : double.NaN;
 
-    public double Correlation => count > 1 && secondCentralMomentSumX > 0.0 && secondCentralMomentSumY > 0.0
-        ? Math.Clamp(crossDeviationSum / Math.Sqrt(secondCentralMomentSumX * secondCentralMomentSumY), -1.0, 1.0)
-        : double.NaN;
+    public double Correlation => DescriptiveStatistics.Correlation(count, secondCentralMomentSumX, secondCentralMomentSumY, crossDeviationSum);
 
     public void Add(double x, double y)
     {

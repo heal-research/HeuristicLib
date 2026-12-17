@@ -274,6 +274,33 @@ public sealed class RunningStatisticsTests
         Should.Throw<ArgumentException>(() => statistics.AddRange([1.0], [1.0, 2.0]));
     }
 
+    // scale: the product of the squared sums is normal at 1, subnormal at 1e-80, zero at 1e-100 and infinite at 1e100
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1e-80)]
+    [InlineData(1e-100)]
+    [InlineData(1e100)]
+    public void Correlation_IsInvariantUnderRescaling(double scale)
+    {
+        double[] x = [-scale, 0.0, scale];
+        double[] y = [0.0, scale, -scale];
+        var scalar = new RunningCovariance();
+        for (var i = 0; i < x.Length; i++)
+        {
+            scalar.Add(x[i], y[i]);
+        }
+
+        var merged = new RunningCovariance();
+        merged.AddRange(x.AsSpan(0, 2), y.AsSpan(0, 2));
+        var last = new RunningCovariance();
+        last.Add(x[2], y[2]);
+        merged.Merge(last);
+
+        DescriptiveStatistics.Covariance(x, y).Correlation.ShouldBe(-0.5, tolerance: 1e-14);
+        scalar.Correlation.ShouldBe(-0.5, tolerance: 1e-14);
+        merged.Correlation.ShouldBe(-0.5, tolerance: 1e-14);
+    }
+
     [Fact]
     public void BatchUpdatesMatchScalarUpdatesForLargeInputs()
     {

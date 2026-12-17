@@ -53,6 +53,21 @@ public static class DescriptiveStatistics
         return Math.Clamp(Math.ScaleB(scaledSum / values.Length, exponent), minimum, maximum);
     }
 
+    internal static double Correlation(long count, double secondCentralMomentSumX, double secondCentralMomentSumY, double crossDeviationSum)
+    {
+        if (count <= 1 || !(secondCentralMomentSumX > 0.0) || !(secondCentralMomentSumY > 0.0))
+        {
+            return double.NaN;
+        }
+
+        // The product of both sums can overflow, or lose precision below the normal range, while each sum is representable.
+        var product = secondCentralMomentSumX * secondCentralMomentSumY;
+        var correlation = double.IsNormal(product)
+            ? crossDeviationSum / Math.Sqrt(product)
+            : crossDeviationSum / Math.Sqrt(secondCentralMomentSumX) / Math.Sqrt(secondCentralMomentSumY);
+        return Math.Clamp(correlation, -1.0, 1.0);
+    }
+
     public static MeanVarianceStatistics MeanVariance(ReadOnlySpan<double> values) => new(AccumulateMeanVariance(values));
 
     public static MomentStatistics Moments(ReadOnlySpan<double> values) => new(AccumulateMoments(values));
@@ -233,9 +248,7 @@ public readonly record struct CovarianceStatistics
     public double PopulationCovariance => Count > 0 ? accumulator.CrossDeviationSum / Count : double.NaN;
     public double SampleCovariance => Count > 1 ? accumulator.CrossDeviationSum / (Count - 1) : double.NaN;
 
-    public double Correlation => Count > 1 && accumulator.SecondCentralMomentSumX > 0.0 && accumulator.SecondCentralMomentSumY > 0.0
-        ? Math.Clamp(accumulator.CrossDeviationSum / Math.Sqrt(accumulator.SecondCentralMomentSumX * accumulator.SecondCentralMomentSumY), -1.0, 1.0)
-        : double.NaN;
+    public double Correlation => DescriptiveStatistics.Correlation(Count, accumulator.SecondCentralMomentSumX, accumulator.SecondCentralMomentSumY, accumulator.CrossDeviationSum);
 }
 
 internal readonly record struct MeanVarianceAccumulator(
