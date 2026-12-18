@@ -95,6 +95,16 @@ With `var experiment = algorithm.Repeat(20);`, start trials on an explicit run t
 
 `maxDegreeOfParallelism` limits concurrent trials. The default `1` preserves trial order. Larger limits allow out-of-order completion. `-1` allows one trial per processor core. Other values throw `ArgumentOutOfRangeException`. Trials and [batch items](./running-algorithms#run-batches-in-parallel) share cores, so usually parallelize just one level.
 
+## Monitor trial progress
+
+Use `Stream` when you need every iteration state or want to pause the experiment. Workers keep running while you read, so unread states can accumulate without a fixed limit. Limiting concurrent trials does not bound that queue.
+
+For a dashboard that can skip intermediate values, use `StartTrials` with `TraceRetention.LatestOnly()`. This example computes the minimum objective value in each generation and retains just the latest minimum and iteration number per trial. It refreshes the display whenever a trial finishes. A dashboard can read the same traces on a timer.
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-monitor-trials{csharp}
+
+`Latest` is null until a trial records its first observation. Each reading pairs a value with its own iteration number. Trials can be at different iterations when you read them.
+
 ## Pause or cancel an experiment
 
 During `Stream`, call `RequestPause()` to stop scheduling new trials and receive each active iteration’s final state. Active trials pause. Queued trials stay `Ready`. Resume with `Stream`, `StartTrials` or `Complete`.

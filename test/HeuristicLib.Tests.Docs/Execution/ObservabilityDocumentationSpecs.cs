@@ -150,6 +150,44 @@ public sealed class ObservabilityDocumentationSpecs
     }
 
     [Fact]
+    public async Task MonitorLatestQualityPerTrial()
+    {
+        var ga = CreateAlgorithm(maximumGenerations: 4);
+        var problem = Problem;
+        var random = RandomNumberGenerator.Create(42);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        #region observability-monitor-trials
+        var iterations = new Counter();
+        var quality = ga.Iterations.Trace(
+            static observation => observation.State.Population.EvaluatedCandidates
+                .Min(candidate => candidate.ObjectiveVector[0]),
+            [iterations.Clock], TraceRetention.LatestOnly());
+        var run = ga.Repeat(3).CreateRun(problem, random,
+            [quality, ga.Iterations.Counting(iterations)], cancellationToken: cancellationToken);
+        var traces = run.Trials.Select(trial => trial.Run.Result(quality)).ToArray();
+
+        var tasks = run.StartTrials(maxDegreeOfParallelism: 2);
+        await foreach (var task in Task.WhenEach(tasks))
+        {
+            await task;
+            // Refresh all three readings whenever a trial finishes.
+            for (var i = 0; i < traces.Length; i++)
+            {
+                if (traces[i].Latest is TraceEntry<double> point)
+                {
+                    Console.WriteLine($"Trial {i}, iteration {point.At(iterations.Clock)}, minimum {point.Value}");
+                }
+            }
+        }
+        #endregion observability-monitor-trials
+
+        traces.Length.ShouldBe(3);
+        foreach (var trace in traces)
+            trace.Snapshot().ShouldHaveSingleItem().At(iterations.Clock).ShouldBe(4);
+    }
+
+    [Fact]
     public async Task AnalyzedGridReportsItsSettingsAndResults()
     {
         var ga = CreateAlgorithm(maximumGenerations: 4);

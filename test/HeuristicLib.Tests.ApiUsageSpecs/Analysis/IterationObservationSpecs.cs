@@ -25,14 +25,18 @@ public class IterationObservationSpecs
         var quality = algorithm.Iterations.TracePopulationCandidates([iterations.Clock]);
         var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 42), [quality, algorithm.Iterations.Counting(iterations)], cancellationToken: TestContext.Current.CancellationToken);
 
+        var trace = run.Result(quality);
+        var generation = 0;
         await foreach (var state in run.Stream())
         {
-            run.Result(quality).Latest.ShouldNotBeNull();
-            var current = run.Result(quality).Snapshot();
-            current.Count.ShouldBeGreaterThan(0);
+            generation++;
+            trace.SampleCount.ShouldBe(generation);
+            trace.RequireLatestValue().Best.ObjectiveVector[0].ShouldBe(
+                state.Population.EvaluatedCandidates.Min(candidate => candidate.ObjectiveVector[0]));
         }
 
-        run.Result(quality).By(iterations.Clock).Count.ShouldBe(3);
+        trace.By(iterations.Clock).Select(point => point.Time).ShouldBe([1L, 2L, 3L]);
+        run.Result(quality).ShouldBeSameAs(trace);
     }
 
     [Fact]
