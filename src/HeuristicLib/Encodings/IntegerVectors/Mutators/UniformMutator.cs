@@ -44,7 +44,7 @@ public record UniformMutator
             throw new ArgumentException("Minimum and maximum must each have length 1 or match the candidate length.");
 
         IntegerVectorSearchSpace.ThrowIfInvalidBounds(candidate.Count, minimum, maximum);
-        var result = candidate.ToArray();
+        int[] result = [.. candidate];
         foreach (var index in random.NextPositions(positions, candidate.Count))
         {
             result[index] = random.NextIntegerVectorUniformAt(minimum, maximum, index);

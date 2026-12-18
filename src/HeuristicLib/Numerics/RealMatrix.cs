@@ -11,7 +11,7 @@ public sealed class RealMatrix : IEquatable<RealMatrix>
 
     /// <summary>Creates a matrix from a copy of <paramref name="elements"/>, indexed by row and column.</summary>
     public RealMatrix(double[,] elements)
-        : this(elements.GetLength(0), elements.GetLength(1), [.. elements.Cast<double>()])
+        : this(elements.GetLength(0), elements.GetLength(1), Copy(elements))
     {
     }
 
@@ -30,15 +30,25 @@ public sealed class RealMatrix : IEquatable<RealMatrix>
     {
         get
         {
-            // A wrong row leaves the array, which throws. A wrong column would silently read another row.
-            // As unsigned numbers, negative columns are large, so one comparison covers both ends. It is measurably faster.
+            // Check both coordinates before flattening so an invalid row cannot wrap into the array.
             if ((uint)column >= (uint)Columns)
                 throw new ArgumentOutOfRangeException(nameof(column));
+            if ((uint)row >= (uint)Rows)
+                throw new ArgumentOutOfRangeException(nameof(row));
             return elements[(row * Columns) + column];
         }
     }
 
-    internal ReadOnlySpan<double> GetRow(int row) => elements.AsSpan(row * Columns, Columns);
+    /// <summary>Returns the elements of a row, in column order, without copying them.</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="row"/> is negative or not less than <see cref="Rows"/>.</exception>
+    public ReadOnlySpan<double> GetRow(int row)
+    {
+        // The row is checked before it is multiplied: a large product wraps around into the matrix, and in a matrix
+        // without columns every product is zero.
+        if ((uint)row >= (uint)Rows)
+            throw new ArgumentOutOfRangeException(nameof(row));
+        return elements.AsSpan(row * Columns, Columns);
+    }
 
     /// <summary>Copies a column, because its elements are not next to each other.</summary>
     internal ReadOnlySpan<double> GetColumn(int column)
@@ -219,6 +229,21 @@ public sealed class RealMatrix : IEquatable<RealMatrix>
     {
         if (a.Rows != b.Rows || a.Columns != b.Columns)
             throw new ArgumentException($"A matrix of {a.Rows} rows and {a.Columns} columns cannot be combined element by element with one of {b.Rows} rows and {b.Columns} columns.", nameof(b));
+    }
+
+    // Enumerates the elements row by row without boxing them, whatever the lower bounds of the array.
+    private static ImmutableArray<double> Copy(double[,] elements)
+    {
+        // The upper bound of an empty dimension is one below its lower bound. From int.MinValue it wraps around to
+        // int.MaxValue, so enumerating such an array would read elements it does not have.
+        if (elements.Length == 0)
+            return ImmutableArray<double>.Empty;
+
+        var copy = new double[elements.Length];
+        var index = 0;
+        foreach (var element in elements)
+            copy[index++] = element;
+        return ImmutableCollectionsMarshal.AsImmutableArray(copy);
     }
 }
 

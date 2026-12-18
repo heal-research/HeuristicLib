@@ -17,7 +17,13 @@ public class SphereFunction(int dimension) : IGradientTestFunction
     public RealVector Max { get; } = 5.12;
     public ObjectiveDirection Objective => ObjectiveDirection.Minimize;
 
-    public double Evaluate(RealVector solution) => solution.Sum(x => x * x);
+    public double Evaluate(RealVector solution)
+    {
+        var sum = 0.0;
+        foreach (var x in solution)
+            sum += x * x;
+        return sum;
+    }
 
     public RealVector EvaluateGradient(RealVector solution)
     {

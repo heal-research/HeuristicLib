@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Random;
 
@@ -21,6 +22,9 @@ public sealed class QuadraticAssignmentProblem(IQuadraticAssignmentProblemData p
     public override ObjectiveVector Evaluate(Permutation solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
         // solution[facility] = location
+        if (ProblemData is QuadraticAssignmentProblemData data && solution.Count == data.Size)
+            return Evaluate(solution, data.Flows, data.Distances);
+
         var n = ProblemData.Size;
         var cost = 0.0;
         for (var i = 0; i < n; i++)
@@ -31,6 +35,21 @@ public sealed class QuadraticAssignmentProblem(IQuadraticAssignmentProblemData p
                 var lj = solution[j];
                 cost += ProblemData.GetFlow(i, j) * ProblemData.GetDistance(li, lj);
             }
+        }
+
+        return cost;
+    }
+
+    // Reads the built-in matrices by row instead of through the interface, with the same products in the same order.
+    private static double Evaluate(Permutation solution, RealMatrix flows, RealMatrix distances)
+    {
+        var cost = 0.0;
+        for (var i = 0; i < solution.Count; i++)
+        {
+            var flowRow = flows.GetRow(i);
+            var distanceRow = distances.GetRow(solution[i]);
+            for (var j = 0; j < flowRow.Length; j++)
+                cost += flowRow[j] * distanceRow[solution[j]];
         }
 
         return cost;

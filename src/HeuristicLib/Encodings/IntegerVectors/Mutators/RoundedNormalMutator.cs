@@ -65,7 +65,7 @@ public record RoundedNormalMutator
         IntegerVectorSearchSpace.ThrowIfInvalidBounds(candidate.Count, minimum, maximum);
 
         var length = candidate.Count;
-        var result = candidate.ToArray();
+        int[] result = [.. candidate];
         foreach (var i in random.NextPositions(positions, length))
         {
             var s = sigma.Count == 1 ? sigma[0] : sigma[i];

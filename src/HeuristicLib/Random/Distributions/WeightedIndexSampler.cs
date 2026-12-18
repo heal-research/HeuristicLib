@@ -38,7 +38,7 @@ public sealed record WeightedIndexSampler : IDistribution<int>
                 throw new ArgumentException("Weights must have one entry for each sampled entry.", nameof(value));
 
             field = value;
-            CompileWeights(value, out totalWeight, out cumulativeWeights, out selectableIndices);
+            CompileWeights(value, out totalWeight, out cumulativeWeights, out firstEntryShortcut, out selectableIndices);
         }
     }
 
@@ -47,6 +47,11 @@ public sealed record WeightedIndexSampler : IDistribution<int>
 
     private readonly double totalWeight;
     private readonly double[] cumulativeWeights = [];
+
+    // A draw below this total selects the first entry without a search. It is the first running total when that entry
+    // holds at least three quarters of the weight, and zero otherwise, because a branch taken about half of the time
+    // is mispredicted so often that it costs more than the search it skips.
+    private readonly double firstEntryShortcut;
     private readonly int[] selectableIndices = [];
 
     /// <summary>
@@ -68,10 +73,11 @@ public sealed record WeightedIndexSampler : IDistribution<int>
     {
     }
 
-    private static void CompileWeights(ValueArray<double> weights, out double totalWeight, out double[] cumulativeWeights, out int[] selectableIndices)
+    private static void CompileWeights(ValueArray<double> weights, out double totalWeight, out double[] cumulativeWeights, out double firstEntryShortcut, out int[] selectableIndices)
     {
         totalWeight = 0;
         cumulativeWeights = [];
+        firstEntryShortcut = 0;
         selectableIndices = [];
 
         var positiveInfinityCount = 0;
@@ -122,6 +128,9 @@ public sealed record WeightedIndexSampler : IDistribution<int>
 
             cumulativeWeights[i] = totalWeight;
         }
+
+        if (cumulativeWeights[0] >= 0.75 * totalWeight)
+            firstEntryShortcut = cumulativeWeights[0];
     }
 
     private static int GetWeightCount(IReadOnlyList<double> weights)
@@ -153,12 +162,37 @@ public sealed record WeightedIndexSampler : IDistribution<int>
     private int SampleWeightedIndex(double sample)
     {
         var scaledSample = sample * totalWeight;
-        for (var i = 0; i < cumulativeWeights.Length; i++)
+
+        // Like the search, the shortcut moves past a running total equal to the draw. A NaN draw never takes it.
+        if (scaledSample < firstEntryShortcut)
+            return 0;
+
+        // The last running total is the total itself. A draw at or above it, or an invalid NaN draw, selects the last
+        // entry with a positive weight.
+        if (!(scaledSample < totalWeight))
+            return GetLastPositiveWeightIndex();
+
+        // Find the first running total above the draw. A zero weight repeats the previous total, so the search moves
+        // past totals equal to the draw. Each step halves the range and adds the comparison instead of branching on it.
+        var index = 0;
+        var length = cumulativeWeights.Length;
+
+        // Restrict the search when the first eight entries hold most of the weight. The 64-entry cutoff is a
+        // heuristic to avoid the extra comparison on small tables.
+        if (length > 64 && scaledSample < cumulativeWeights[7])
+            length = 8;
+
+        for (; length > 1; length -= length / 2)
         {
-            if (scaledSample < cumulativeWeights[i])
-                return i;
+            var half = length / 2;
+            index += (cumulativeWeights[index + half] <= scaledSample ? 1 : 0) * half;
         }
 
+        return index + (cumulativeWeights[index] <= scaledSample ? 1 : 0);
+    }
+
+    private int GetLastPositiveWeightIndex()
+    {
         for (var i = cumulativeWeights.Length - 1; i > 0; i--)
         {
             if (cumulativeWeights[i] > cumulativeWeights[i - 1])

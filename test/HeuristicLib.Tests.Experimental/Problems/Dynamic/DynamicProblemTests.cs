@@ -38,6 +38,86 @@ public class DynamicProblemTests
     }
 
     [Fact]
+    public void Rotation_ComposesEachPlaneRotationOnTheLeft()
+    {
+        // (0.75, 0.5) gives the positive standard normal value √(2 ln 4), which is also each angle θ, and (0.5, 0.75)
+        // an exact zero. The first update turns e1 towards e2 by θ, the second e2 towards e3.
+        double[] p = [0.75, 0.5];
+        double[] z = [0.5, 0.75];
+        var random = new SequenceRandomNumberGenerator([
+            .. p, .. p, .. p, .. p, // shift, angle
+            .. p, .. z, .. z, .. z, .. p, .. z, // e1, e2
+            .. p, .. p, .. p, .. p, // scalings
+            .. p, .. p, .. p, .. p, // shift, angle
+            .. z, .. p, .. z, .. z, .. z, .. p, // e2, e3
+            .. p, .. p, .. p, .. p]); // scalings
+        using var problem = new DynamicTestFunctionProblem(random, new TestFunctionProblem(new SphereFunction(3)))
+        {
+            DeviationSigma = new(0, 1, 0, 0)
+        };
+
+        problem.UpdateOnce();
+        var first = problem.CurrentState;
+        problem.UpdateOnce();
+
+        // The planes do not commute, so the second rotation times the first differs from the reverse order, and from
+        // either rotation turning the other way.
+        var theta = Math.Sqrt(2 * Math.Log(4));
+        var (c, s) = (Math.Cos(theta), Math.Sin(theta));
+        ShouldBeClose(problem.CurrentState.Rotation, new[,]
+        {
+            { c, -s, 0 },
+            { s * c, c * c, -s },
+            { s * s, s * c, c },
+        });
+        ShouldBeClose(first.Rotation, new[,]
+        {
+            { c, -s, 0 },
+            { s, c, 0 },
+            { 0, 0, 1 },
+        });
+
+        static void ShouldBeClose(RealMatrix actual, double[,] expected)
+        {
+            for (var i = 0; i < expected.GetLength(0); i++)
+            {
+                for (var j = 0; j < expected.GetLength(1); j++)
+                {
+                    actual[i, j].ShouldBe(expected[i, j], 1e-12);
+                }
+            }
+        }
+    }
+
+    // Composition does not reorthogonalize, so rounding errors accumulate. The bound leaves room for rounding, but not
+    // for a wrong or unnormalized plane.
+    [Fact]
+    public void Rotation_StaysOrthogonalOverManyUpdates()
+    {
+        const int dimension = 8;
+        using var problem = new DynamicTestFunctionProblem(RandomNumberGenerator.Create(42),
+            new TestFunctionProblem(new SphereFunction(dimension)))
+        {
+            DeviationSigma = new(0, 1, 0, 0)
+        };
+
+        for (var update = 0; update < 1_000; update++)
+        {
+            problem.UpdateOnce();
+        }
+
+        var rotation = problem.CurrentState.Rotation;
+        var gram = rotation.Transpose() * rotation;
+        for (var i = 0; i < dimension; i++)
+        {
+            for (var j = 0; j < dimension; j++)
+            {
+                gram[i, j].ShouldBe(i == j ? 1.0 : 0.0, 1e-12);
+            }
+        }
+    }
+
+    [Fact]
     public void Update_LeavesARetainedStateUnchanged()
     {
         using var problem = new DynamicTestFunctionProblem(RandomNumberGenerator.Create(1),

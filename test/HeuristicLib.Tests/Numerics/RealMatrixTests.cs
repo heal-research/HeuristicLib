@@ -21,6 +21,34 @@ public sealed class RealMatrixTests
         matrix[1, 0].ShouldBe(4);
     }
 
+    // The rows start at index 1 and the columns at index -2, so reading from index zero would fail or shift the elements.
+    [Fact]
+    public void Constructor_ReadsArraysWhoseIndicesDoNotStartAtZero()
+    {
+        var elements = (double[,])Array.CreateInstance(typeof(double), [2, 3], [1, -2]);
+        for (var row = 0; row < 2; row++)
+        {
+            for (var column = 0; column < 3; column++)
+                elements[row + 1, column - 2] = (3 * row) + column + 1;
+        }
+
+        new RealMatrix(elements).ShouldBe(Wide);
+    }
+
+    // An empty dimension that starts at int.MinValue ends one below it, which wraps around to int.MaxValue.
+    [Theory]
+    [InlineData(1, 0, 0, int.MinValue)]
+    [InlineData(0, 1, int.MinValue, 0)]
+    public void Constructor_KeepsTheShapeOfEmptyArraysWhoseIndicesStartAtTheSmallestInteger(int rows, int columns, int firstRow, int firstColumn)
+    {
+        var elements = (double[,])Array.CreateInstance(typeof(double), [rows, columns], [firstRow, firstColumn]);
+
+        var matrix = new RealMatrix(elements);
+
+        (matrix.Rows, matrix.Columns).ShouldBe((rows, columns));
+        Enumerable.Range(0, rows).Select(row => matrix.GetRow(row).Length).ShouldAllBe(length => length == 0);
+    }
+
     [Fact]
     public void FromOwnedArray_TakesOneRowAfterTheOther()
     {
@@ -37,15 +65,17 @@ public sealed class RealMatrixTests
         Should.Throw<ArgumentException>(() => RealMatrix.FromOwnedArray(rows, columns, new double[length]));
     }
 
-    // The elements are stored in one array, where a column outside the matrix is an element of a neighboring row.
+    // Invalid columns can reach a neighboring row, and large row offsets can wrap into the backing array.
     [Theory]
     [InlineData(-1, 0)]
     [InlineData(2, 0)]
+    [InlineData(1431655766, 0)]
+    [InlineData(-1431655765, 0)]
     [InlineData(1, -1)]
     [InlineData(0, 3)]
     public void Indexer_OutsideTheMatrix_Throws(int row, int column)
     {
-        Should.Throw<Exception>(() => Wide[row, column]);
+        Should.Throw<ArgumentOutOfRangeException>(() => Wide[row, column]);
     }
 
     [Fact]
@@ -55,13 +85,34 @@ public sealed class RealMatrixTests
         Wide.GetColumn(1).ToArray().ShouldBe([2.0, 5.0]);
     }
 
+    // row: in the matrix for 0 <= row < 2. Times three columns, 1431655766 wraps around to the element index 2.
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(2)]
+    [InlineData(1431655766)]
+    [InlineData(int.MinValue)]
+    [InlineData(int.MaxValue)]
+    public void GetRow_OutsideTheMatrix_Throws(int row)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => Wide.GetRow(row).ToArray());
+    }
+
+    // Without columns, every row starts at element index zero, so only the number of rows tells which rows exist.
+    [Fact]
+    public void GetRow_OfAMatrixWithoutColumns_ChecksTheRow()
+    {
+        var matrix = new RealMatrix(new double[2, 0]);
+
+        matrix.GetRow(1).Length.ShouldBe(0);
+        Should.Throw<ArgumentOutOfRangeException>(() => matrix.GetRow(2).ToArray());
+    }
+
     [Theory]
     [InlineData(-1)]
     [InlineData(3)]
-    public void GetRowAndGetColumn_OutsideTheMatrix_Throw(int index)
+    public void GetColumn_OutsideTheMatrix_Throws(int column)
     {
-        Should.Throw<Exception>(() => Wide.GetRow(index).ToArray());
-        Should.Throw<Exception>(() => Wide.GetColumn(index).ToArray());
+        Should.Throw<Exception>(() => Wide.GetColumn(column).ToArray());
     }
 
     [Fact]

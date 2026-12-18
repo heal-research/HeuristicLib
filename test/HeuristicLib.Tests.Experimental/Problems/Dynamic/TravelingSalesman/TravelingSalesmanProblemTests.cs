@@ -123,12 +123,47 @@ public class TravelingSalesmanProblemTests
         CanonicalizeCycle(solution.Tour).ShouldBe(CanonicalizeCycle([0, 1, 2, 3]));
     }
 
-    // The table exceeds Array.MaxLength at 27, the int sign bit is set at 31, and the long shift wraps at 64.
+    // Only the directed cycle 2 → 3 → 1 → 0 → 2 avoids every edge of length 9.
+    [Fact]
+    public void HeldKarpExactSolver_ReconstructsDirectedEdgesFromANonzeroStartingCity()
+    {
+        var distances = new RealMatrix(new double[,]
+        {
+            { 0, 9, 1, 9 },
+            { 1, 0, 9, 9 },
+            { 9, 9, 0, 1 },
+            { 9, 1, 9, 0 }
+        });
+        var data = new TravelingSalesmanDistanceMatrixProblemData(distances);
+        var solver = new HeldKarpTravelingSalesmanExactSolver();
+
+        var solution = solver.Solve(data, [2, 0, 1, 3], TestContext.Current.CancellationToken);
+
+        solution.Tour.ShouldBe([2, 3, 1, 0]);
+        solution.Quality.ShouldBe(4);
+    }
+
+    // Subsets that omit the starting city are unreachable, so 16 cities need tables over 2^15 subsets, about 6 MiB.
+    [Fact]
+    public void HeldKarpExactSolver_StoresOnlySubsetsContainingTheStartingCity()
+    {
+        var data = new TravelingSalesmanDistanceMatrixProblemData(new RealMatrix(new double[16, 16]));
+        var solver = new HeldKarpTravelingSalesmanExactSolver();
+        IReadOnlyList<int> cities = [.. Enumerable.Range(0, 16)];
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        solver.Solve(data, cities, TestContext.Current.CancellationToken);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        allocated.ShouldBeLessThan((1L << 15) * 16 * 12 + (1 << 20));
+    }
+
+    // 2^n * n exceeds Array.MaxLength at 27, the int sign bit is set at 31, and the long shift wraps at 64.
     [Theory]
     [InlineData(27)]
     [InlineData(31)]
     [InlineData(64)]
-    public void HeldKarpExactSolver_RejectsCityCountsWithUnrepresentableTables(int cityCount)
+    public void HeldKarpExactSolver_RejectsUnsupportedCityCountsEvenWithRaisedLimit(int cityCount)
     {
         var data = new TravelingSalesmanDistanceMatrixProblemData(new RealMatrix(new double[cityCount, cityCount]));
         var solver = new HeldKarpTravelingSalesmanExactSolver(cityCount);
@@ -152,7 +187,7 @@ public class TravelingSalesmanProblemTests
         Should.Throw<OperationCanceledException>(() => solver.Solve(data, cities, canceled));
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        // The tables for 18 cities take 2^18 * 18 * 12 bytes, about 54 MiB.
+        // The tables for 18 cities take 2^17 * 18 * 12 bytes, about 27 MiB.
         allocated.ShouldBeLessThan(1 << 20);
     }
 

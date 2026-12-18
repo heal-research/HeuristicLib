@@ -71,7 +71,7 @@ public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedReal
         if (length == 0)
             return candidate;
 
-        var result = candidate.ToArray();
+        double[] result = [.. candidate];
         var mutationExponent = 1.0 / (eta + 1.0);
 
         foreach (var i in selectedPositions)

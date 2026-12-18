@@ -7,7 +7,9 @@ namespace HEAL.HeuristicLib.Encodings.Permutations;
 /// <summary>
 /// Builds a child from the union of both parents' edges. It starts at the first city of a randomly chosen parent and
 /// moves to the neighbor with the fewest remaining edges, breaking ties uniformly. When the current city has no
-/// remaining edge, it continues at a uniformly drawn unvisited city. Inputs shorter than two are returned unchanged.
+/// remaining edge, it continues at a uniformly drawn unvisited city. Parents must have equal lengths; otherwise an
+/// <see cref="ArgumentException"/> is thrown before any random draw. Empty and singleton inputs are returned unchanged
+/// without random draws.
 /// </summary>
 /// <remarks>
 /// Described as edge recombination by Whitley, Starkweather and Fuquay (1989), Scheduling Problems and Traveling
@@ -21,6 +23,8 @@ public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator random)
     {
+        if (parent1.Count != parent2.Count)
+            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         if (parent1.Count < 2)
             return parent1;
 
@@ -28,34 +32,30 @@ public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
         var result = new int[length];
         var edgeList = new int[length, 4];
         var remainingNumbers = new bool[length];
-        int index;
+        Array.Fill(remainingNumbers, true);
 
-        for (var i = 0; i < length; i++)
+        // A city's neighbors in parent1 fill its first two slots, in that order. Its neighbors in parent2 fill the
+        // last two, or -1 where parent1 already has that edge. Both passes walk a parent once, cyclically.
+        var previous = parent1[length - 1];
+        var city = parent1[0];
+        for (var index = 0; index < length; index++)
         {
-            // generate edge list for every number
-            remainingNumbers[i] = true;
+            var next = parent1[index + 1 < length ? index + 1 : 0];
+            edgeList[city, 0] = previous;
+            edgeList[city, 1] = next;
+            previous = city;
+            city = next;
+        }
 
-            index = 0;
-            while (index < length && parent1[index] != i)
-            {
-                // search edges in parent1
-                index++;
-            }
-
-            edgeList[i, 0] = parent1[(index - 1 + length) % length];
-            edgeList[i, 1] = parent1[(index + 1) % length];
-            index = 0;
-            while (index < length && parent2[index] != i)
-            {
-                // search edges in parent2
-                index++;
-            }
-
-            var currentEdge = parent2[(index - 1 + length) % length];
-            edgeList[i, 2] = edgeList[i, 0] != currentEdge && edgeList[i, 1] != currentEdge ? currentEdge : -1; // new edge found ?
-
-            currentEdge = parent2[(index + 1) % length];
-            edgeList[i, 3] = edgeList[i, 0] != currentEdge && edgeList[i, 1] != currentEdge ? currentEdge : -1; // new edge found ?
+        previous = parent2[length - 1];
+        city = parent2[0];
+        for (var index = 0; index < length; index++)
+        {
+            var next = parent2[index + 1 < length ? index + 1 : 0];
+            edgeList[city, 2] = edgeList[city, 0] != previous && edgeList[city, 1] != previous ? previous : -1;
+            edgeList[city, 3] = edgeList[city, 0] != next && edgeList[city, 1] != next ? next : -1;
+            previous = city;
+            city = next;
         }
 
         var currentNumber = random.NextBool() ? parent1[0] : parent2[0];

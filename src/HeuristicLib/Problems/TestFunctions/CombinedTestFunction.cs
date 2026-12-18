@@ -25,7 +25,13 @@ public class CombinedTestFunction : IMultiObjectiveTestFunction
     public RealVector Max { get; }
     public ObjectiveDirections Objective { get; }
 
-    public RealVector Evaluate(RealVector solution) => new(Functions.Select(x => x.Evaluate(solution)));
+    public RealVector Evaluate(RealVector solution)
+    {
+        var objectives = new double[Functions.Length];
+        for (var i = 0; i < objectives.Length; i++)
+            objectives[i] = Functions[i].Evaluate(solution);
+        return RealVector.FromOwnedArray(objectives);
+    }
 
     private static RealVector Combine(RealVector a, RealVector b, Func<double, double, double> combine)
     {

@@ -19,7 +19,7 @@ public record ScrambleMutator : SingleCandidateMutator<Permutation>
         if (candidate.Count < 2)
             return candidate;
         var (start, end) = random.NextSegment(candidate.Count);
-        var result = candidate.ToArray();
+        int[] result = [.. candidate];
         for (var i = end; i > start; i--)
         {
             var other = random.NextInt(start, i + 1);

@@ -21,7 +21,7 @@ public record Swap3Mutator : SingleCandidateMutator<Permutation>
             third++;
         if (third >= Math.Max(first, second))
             third++;
-        var result = candidate.ToArray();
+        int[] result = [.. candidate];
         (result[first], result[second], result[third]) = (result[second], result[third], result[first]);
         return Permutation.FromOwnedArray(result);
     }

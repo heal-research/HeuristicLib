@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Random;
@@ -32,6 +33,9 @@ public class TravelingSalesmanProblem(ITravelingSalesmanProblemData problemData)
 
     public override ObjectiveVector Evaluate(Permutation solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
+        if (ProblemData is TravelingSalesmanDistanceMatrixProblemData data)
+            return Evaluate(solution, data.Distances);
+
         var totalDistance = 0.0;
         for (var i = 0; i < solution.Count - 1; i++)
         {
@@ -41,6 +45,16 @@ public class TravelingSalesmanProblem(ITravelingSalesmanProblemData problemData)
         totalDistance += ProblemData.GetDistance(solution[^1], solution[0]); // Return to the starting city
 
         return totalDistance;
+    }
+
+    // Reads the built-in matrix directly instead of through the interface, with the same distances in the same order.
+    private static double Evaluate(Permutation solution, RealMatrix distances)
+    {
+        var totalDistance = 0.0;
+        for (var i = 0; i < solution.Count - 1; i++)
+            totalDistance += distances[solution[i], solution[i + 1]];
+
+        return totalDistance + distances[solution[^1], solution[0]];
     }
 
     private static PermutationSearchSpace GetEncoding(ITravelingSalesmanProblemData problemData) => new(problemData.NumberOfCities);

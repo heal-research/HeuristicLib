@@ -31,7 +31,7 @@ public record CosaCrossover : SingleCandidateCrossover<Permutation>
         var successor = parent2[(inverse2[parent1[cut]] + 1) % length];
         var end = inverse1[successor];
         var count = (end - start + length) % length + 1;
-        var result = parent1.ToArray();
+        int[] result = [.. parent1];
         for (var offset = 0; offset < count; offset++)
             result[(start + offset) % length] = parent1[(start + count - 1 - offset) % length];
         return Permutation.FromOwnedArray(result);

@@ -43,16 +43,16 @@ public sealed class HeldKarpTravelingSalesmanExactSolver(int maximumCities = 18)
                                                                 CancellationToken cancellationToken)
     {
         var cityCount = cities.Count;
-        if (!AreTablesRepresentable(cityCount))
+        if (!IsSupportedCityCount(cityCount))
         {
             throw new ArgumentOutOfRangeException(nameof(cities), cityCount,
-                "The dynamic programming tables for this number of cities exceed the maximum array length.");
+                "The city count exceeds the size limit supported by the Held-Karp solver.");
         }
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var stateCount = 1 << cityCount;
-        var startMask = 1;
+        // Every path starts at cities[0], so a subset records only the other cities: bit i - 1 stands for cities[i].
+        var stateCount = 1 << (cityCount - 1);
         var fullMask = stateCount - 1;
         var costs = new double[stateCount, cityCount];
         var parents = new int[stateCount, cityCount];
@@ -68,16 +68,11 @@ public sealed class HeldKarpTravelingSalesmanExactSolver(int maximumCities = 18)
             }
         }
 
-        costs[startMask, 0] = 0.0;
+        costs[0, 0] = 0.0;
 
         for (var mask = 0; mask < stateCount; mask++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-
-            if ((mask & startMask) == 0)
-            {
-                continue;
-            }
 
             for (var last = 0; last < cityCount; last++)
             {
@@ -89,7 +84,7 @@ public sealed class HeldKarpTravelingSalesmanExactSolver(int maximumCities = 18)
 
                 for (var next = 1; next < cityCount; next++)
                 {
-                    var nextBit = 1 << next;
+                    var nextBit = 1 << (next - 1);
                     if ((mask & nextBit) != 0)
                     {
                         continue;
@@ -129,7 +124,7 @@ public sealed class HeldKarpTravelingSalesmanExactSolver(int maximumCities = 18)
         {
             tour[position] = cities[current];
             var parent = parents[currentMask, current];
-            currentMask &= ~(1 << current);
+            currentMask &= ~(1 << (current - 1));
             current = parent;
         }
 
@@ -138,8 +133,8 @@ public sealed class HeldKarpTravelingSalesmanExactSolver(int maximumCities = 18)
         return new TravelingSalesmanExactSolution(ValueArray.FromOwnedArray(tour), bestQuality);
     }
 
-    // The subset count must fit in a positive int, and each table must fit in a single array.
-    private static bool AreTablesRepresentable(int cityCount)
+    // Keep the full-table limit so compact storage does not change which city counts the solver accepts.
+    private static bool IsSupportedCityCount(int cityCount)
     {
         return cityCount < 31 && (1L << cityCount) * cityCount <= Array.MaxLength;
     }
