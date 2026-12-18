@@ -11,7 +11,7 @@ public sealed class RealMatrix : IEquatable<RealMatrix>
 
     /// <summary>Creates a matrix from a copy of <paramref name="elements"/>, indexed by row and column.</summary>
     public RealMatrix(double[,] elements)
-        : this(elements.GetLength(0), elements.GetLength(1), [.. elements.Cast<double>()])
+        : this(elements.GetLength(0), elements.GetLength(1), Copy(elements))
     {
     }
 
@@ -219,6 +219,16 @@ public sealed class RealMatrix : IEquatable<RealMatrix>
     {
         if (a.Rows != b.Rows || a.Columns != b.Columns)
             throw new ArgumentException($"A matrix of {a.Rows} rows and {a.Columns} columns cannot be combined element by element with one of {b.Rows} rows and {b.Columns} columns.", nameof(b));
+    }
+
+    // Enumerates the elements row by row without boxing them, whatever the lower bounds of the array.
+    private static ImmutableArray<double> Copy(double[,] elements)
+    {
+        var copy = new double[elements.Length];
+        var index = 0;
+        foreach (var element in elements)
+            copy[index++] = element;
+        return ImmutableCollectionsMarshal.AsImmutableArray(copy);
     }
 }
 

@@ -21,6 +21,20 @@ public sealed class RealMatrixTests
         matrix[1, 0].ShouldBe(4);
     }
 
+    // The rows start at index 1 and the columns at index -2, so reading from index zero would fail or shift the elements.
+    [Fact]
+    public void Constructor_ReadsArraysWhoseIndicesDoNotStartAtZero()
+    {
+        var elements = (double[,])Array.CreateInstance(typeof(double), [2, 3], [1, -2]);
+        for (var row = 0; row < 2; row++)
+        {
+            for (var column = 0; column < 3; column++)
+                elements[row + 1, column - 2] = (3 * row) + column + 1;
+        }
+
+        new RealMatrix(elements).ShouldBe(Wide);
+    }
+
     [Fact]
     public void FromOwnedArray_TakesOneRowAfterTheOther()
     {
