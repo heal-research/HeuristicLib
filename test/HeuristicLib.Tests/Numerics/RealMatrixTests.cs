@@ -65,15 +65,17 @@ public sealed class RealMatrixTests
         Should.Throw<ArgumentException>(() => RealMatrix.FromOwnedArray(rows, columns, new double[length]));
     }
 
-    // The elements are stored in one array, where a column outside the matrix is an element of a neighboring row.
+    // Invalid columns can reach a neighboring row, and large row offsets can wrap into the backing array.
     [Theory]
     [InlineData(-1, 0)]
     [InlineData(2, 0)]
+    [InlineData(1431655766, 0)]
+    [InlineData(-1431655765, 0)]
     [InlineData(1, -1)]
     [InlineData(0, 3)]
     public void Indexer_OutsideTheMatrix_Throws(int row, int column)
     {
-        Should.Throw<Exception>(() => Wide[row, column]);
+        Should.Throw<ArgumentOutOfRangeException>(() => Wide[row, column]);
     }
 
     [Fact]

@@ -30,10 +30,11 @@ public sealed class RealMatrix : IEquatable<RealMatrix>
     {
         get
         {
-            // A wrong row leaves the array, which throws. A wrong column would silently read another row.
-            // As unsigned numbers, negative columns are large, so one comparison covers both ends. It is measurably faster.
+            // Check both coordinates before flattening so an invalid row cannot wrap into the array.
             if ((uint)column >= (uint)Columns)
                 throw new ArgumentOutOfRangeException(nameof(column));
+            if ((uint)row >= (uint)Rows)
+                throw new ArgumentOutOfRangeException(nameof(row));
             return elements[(row * Columns) + column];
         }
     }
