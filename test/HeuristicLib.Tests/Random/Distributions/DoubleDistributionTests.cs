@@ -139,6 +139,20 @@ public sealed class DoubleDistributionTests
         random.NextDouble().ShouldBe(0.5);
     }
 
+    // The first entry holds three quarters of the weight and is followed by a zero plateau. A draw at its running total
+    // moves past the plateau, and draws of 1 and NaN fall back to the last positive weight.
+    [Fact]
+    public void WeightedIndexSampler_FirstHeavyWeightsSelectTheFirstTotalAboveTheDraw()
+    {
+        var sampler = new WeightedIndexSampler([3.0, 0.0, 0.0, 1.0, 0.0]);
+        var random = new SequenceRandomNumberGenerator(0.0, Math.BitDecrement(0.75), 0.75, Boundaries.JustBelowOne, 1.0, double.NaN, 0.5);
+
+        var picks = Enumerable.Range(0, 6).Select(_ => sampler.Sample(random)).ToArray();
+
+        picks.ShouldBe([0, 0, 3, 3, 3, 3]);
+        random.NextDouble().ShouldBe(0.5);
+    }
+
     // Weights whose sum overflows or is subnormal are compared relative to the largest weight.
     [Theory]
     [InlineData(double.MaxValue, double.MaxValue / 2, 0.6, 0.7)]
