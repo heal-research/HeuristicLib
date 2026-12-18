@@ -35,6 +35,20 @@ public sealed class RealMatrixTests
         new RealMatrix(elements).ShouldBe(Wide);
     }
 
+    // An empty dimension that starts at int.MinValue ends one below it, which wraps around to int.MaxValue.
+    [Theory]
+    [InlineData(1, 0, 0, int.MinValue)]
+    [InlineData(0, 1, int.MinValue, 0)]
+    public void Constructor_KeepsTheShapeOfEmptyArraysWhoseIndicesStartAtTheSmallestInteger(int rows, int columns, int firstRow, int firstColumn)
+    {
+        var elements = (double[,])Array.CreateInstance(typeof(double), [rows, columns], [firstRow, firstColumn]);
+
+        var matrix = new RealMatrix(elements);
+
+        (matrix.Rows, matrix.Columns).ShouldBe((rows, columns));
+        Enumerable.Range(0, rows).Select(row => matrix.GetRow(row).Length).ShouldAllBe(length => length == 0);
+    }
+
     [Fact]
     public void FromOwnedArray_TakesOneRowAfterTheOther()
     {

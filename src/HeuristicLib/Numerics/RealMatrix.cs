@@ -224,6 +224,11 @@ public sealed class RealMatrix : IEquatable<RealMatrix>
     // Enumerates the elements row by row without boxing them, whatever the lower bounds of the array.
     private static ImmutableArray<double> Copy(double[,] elements)
     {
+        // The upper bound of an empty dimension is one below its lower bound. From int.MinValue it wraps around to
+        // int.MaxValue, so enumerating such an array would read elements it does not have.
+        if (elements.Length == 0)
+            return ImmutableArray<double>.Empty;
+
         var copy = new double[elements.Length];
         var index = 0;
         foreach (var element in elements)
