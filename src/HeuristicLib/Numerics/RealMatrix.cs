@@ -38,7 +38,16 @@ public sealed class RealMatrix : IEquatable<RealMatrix>
         }
     }
 
-    internal ReadOnlySpan<double> GetRow(int row) => elements.AsSpan(row * Columns, Columns);
+    /// <summary>Returns the elements of a row, in column order, without copying them.</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="row"/> is negative or not less than <see cref="Rows"/>.</exception>
+    public ReadOnlySpan<double> GetRow(int row)
+    {
+        // The row is checked before it is multiplied: a large product wraps around into the matrix, and in a matrix
+        // without columns every product is zero.
+        if ((uint)row >= (uint)Rows)
+            throw new ArgumentOutOfRangeException(nameof(row));
+        return elements.AsSpan(row * Columns, Columns);
+    }
 
     /// <summary>Copies a column, because its elements are not next to each other.</summary>
     internal ReadOnlySpan<double> GetColumn(int column)

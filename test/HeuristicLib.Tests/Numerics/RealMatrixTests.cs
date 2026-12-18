@@ -83,13 +83,34 @@ public sealed class RealMatrixTests
         Wide.GetColumn(1).ToArray().ShouldBe([2.0, 5.0]);
     }
 
+    // row: in the matrix for 0 <= row < 2. Times three columns, 1431655766 wraps around to the element index 2.
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(2)]
+    [InlineData(1431655766)]
+    [InlineData(int.MinValue)]
+    [InlineData(int.MaxValue)]
+    public void GetRow_OutsideTheMatrix_Throws(int row)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => Wide.GetRow(row).ToArray());
+    }
+
+    // Without columns, every row starts at element index zero, so only the number of rows tells which rows exist.
+    [Fact]
+    public void GetRow_OfAMatrixWithoutColumns_ChecksTheRow()
+    {
+        var matrix = new RealMatrix(new double[2, 0]);
+
+        matrix.GetRow(1).Length.ShouldBe(0);
+        Should.Throw<ArgumentOutOfRangeException>(() => matrix.GetRow(2).ToArray());
+    }
+
     [Theory]
     [InlineData(-1)]
     [InlineData(3)]
-    public void GetRowAndGetColumn_OutsideTheMatrix_Throw(int index)
+    public void GetColumn_OutsideTheMatrix_Throws(int column)
     {
-        Should.Throw<Exception>(() => Wide.GetRow(index).ToArray());
-        Should.Throw<Exception>(() => Wide.GetColumn(index).ToArray());
+        Should.Throw<Exception>(() => Wide.GetColumn(column).ToArray());
     }
 
     [Fact]
