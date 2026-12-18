@@ -21,14 +21,14 @@ public static class ExpressionInterpreter
         var workspaceLength = GetWorkspaceLength(expression, data.RowCount);
         if (workspaceLength == 0)
         {
-            Interpret(expression, variables, data.RowCount, destination, []);
+            Interpret(expression, variables, data.RowCount, destination, [], workspaceLength);
             return;
         }
 
         var workspace = ArrayPool<double>.Shared.Rent(workspaceLength);
         try
         {
-            Interpret(expression, variables, data.RowCount, destination, workspace.AsSpan(0, workspaceLength));
+            Interpret(expression, variables, data.RowCount, destination, workspace.AsSpan(0, workspaceLength), workspaceLength);
         }
         finally
         {
@@ -38,17 +38,19 @@ public static class ExpressionInterpreter
 
     public static void Interpret(CompiledExpression expression, DataFrame data, Span<double> destination, Span<double> workspace)
     {
-        Interpret(expression, ResolveVariables(expression, data), data.RowCount, destination, workspace);
+        Interpret(expression, ResolveVariables(expression, data), data.RowCount, destination, workspace, knownWorkspaceLength: null);
     }
 
     public static int GetWorkspaceLength(CompiledExpression expression, DataFrame data) => GetWorkspaceLength(expression, data.RowCount);
 
-    private static void Interpret(CompiledExpression expression, ReadOnlyMemory<double>[] variables, int rowCount, Span<double> destination, Span<double> workspace)
+    // A rented workspace passes the length it was sized to, so that the instructions are not walked twice. A caller's
+    // workspace passes null and is measured after the destination check.
+    private static void Interpret(CompiledExpression expression, ReadOnlyMemory<double>[] variables, int rowCount, Span<double> destination, Span<double> workspace, int? knownWorkspaceLength)
     {
         if (destination.Length < rowCount)
             throw new ArgumentException($"Destination must contain at least {rowCount} values but contains {destination.Length}.", nameof(destination));
 
-        var workspaceLength = GetWorkspaceLength(expression, rowCount);
+        var workspaceLength = knownWorkspaceLength ?? GetWorkspaceLength(expression, rowCount);
         if (workspace.Length < workspaceLength)
             throw new ArgumentException($"Workspace must contain at least {workspaceLength} values but contains {workspace.Length}.", nameof(workspace));
 

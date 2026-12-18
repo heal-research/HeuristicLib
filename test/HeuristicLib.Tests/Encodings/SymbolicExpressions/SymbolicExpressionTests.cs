@@ -705,6 +705,18 @@ public sealed class SymbolicExpressionTests
         destination.ShouldBe([1.0, 2.0]);
     }
 
+    // With both buffers too short the destination is reported first, and a rented workspace is never too short.
+    [Fact]
+    public void Evaluate_ChecksTheDestinationBeforeTheWorkspace()
+    {
+        var data = new DataFrame([Series<double>.FromOwnedArray("x0", [1.0, 2.0])]);
+        var compiled = (Variable("x0") + FixedConstant(2.0)).Build().Compile();
+
+        Should.Throw<ArgumentException>(() => compiled.Evaluate(data, new double[1])).ParamName.ShouldBe("destination");
+        Should.Throw<ArgumentException>(() => compiled.Evaluate(data, new double[1], [])).ParamName.ShouldBe("destination");
+        Should.Throw<ArgumentException>(() => compiled.Evaluate(data, new double[2], [])).ParamName.ShouldBe("workspace");
+    }
+
     [Fact]
     public void Evaluate_RejectsDestinationAndWorkspaceBuffersThatAreTooSmall()
     {
