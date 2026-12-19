@@ -67,9 +67,9 @@ var reloaded = catalog.Build<IAlgorithm<RealVector>>(ConfigurationJson.Read(save
 
 Construction uses the requested slot to infer type arguments. It checks declared parameters, required properties and public constructors. Omitted optional settings take their C# defaults. Export writes the effective settings and assigns local identifiers to repeated references. The example uses explicit operators because the problem may have no recommendations. Execution compatibility still depends on the problem and the normal run validation.
 
-## Compare authoring and construction
+## Optional typed parameter generation
 
-The [generator](../ConfigurationGeneration/ConfigurationGenerator.cs) runs only in the prototype projects. It supplies an internal `[Parameter]` attribute. The first marked property on an opted-in record enables generation. A configuration with handwritten declarations such as `ConsumerOffset` can still participate unchanged.
+The [generator](../../analyzers/HeuristicLib.Analyzers/ParameterGenerator.cs) runs in projects that reference HLib's analyzer. `[Parameter]` selects generation independently of external discovery. [LocalOffset](../ConfigurationConsumer/LocalOffset.cs) can be edited through a typed descriptor or a path without becoming available to a document.
 
 The [consumer example](../ConfigurationConsumer/TaggedTournament.cs) adds one setting to a generic library selector. This is the entire declaration.
 
@@ -89,14 +89,9 @@ public sealed partial record TaggedTournament<TCandidate> : TournamentSelector<T
 
 The generated partial record supplies a typed `LabelParameter`, the static list of local parameters and an override that includes the base parameters. The host infers `TCandidate` from the requested slot. It finds `TournamentSize` on the base, passes that value to the constructor and sets `Label` through the generated descriptor. The consumer assembly has no dependency on the document reader.
 
-The [construction tests](GeneratedConstructionTests.cs) use the same documents and configuration types for two paths.
+The [construction tests](GeneratedParameterTests.cs) use a single reader for generated and handwritten declarations. It reflects over public constructors, required properties and static parameter lists after binding the requested slot. It applies any remaining settings through typed descriptors. This preserves initializer defaults for omitted values. The object returned by the constructor can still lack required init settings until those updates complete.
 
-- `Build<T>` reflects over constructors, required properties and static parameter lists. Both handwritten and generated descriptors work. The reader invokes the constructor before applying any remaining required properties through immutable updates. A constructor alone therefore does not produce the final configuration in this path.
-- `BuildGenerated<T>` first tries a generated C# constructor call with a required member initializer. It applies optional settings only when supplied, preserving defaults without copying their expressions. Direct calls cover non-generic records without a base record in the assembly containing `ConfigurationInputs`. Other nodes use the existing reader. One test disables fallback for an entire graph to exercise both generated factories.
-
-Both paths share catalog filtering, generic binding, reference identity, value conversion and export. The experiment still uses reflection for discovery. The direct factory does not solve dispatch to an arbitrary closed generic type or a separately compiled consumer assembly.
-
-Generation here requires a top-level public sealed partial record. Supported slots are simple scalar settings and individual configuration children. For participating records, diagnostic `CFG001` rejects unsupported shapes such as an unmarked public init property, a list or a hidden base setting. Direct factories also require one public constructor with mandatory arguments matching the property names and types. A fully unmarked type remains outside this check, so generation cannot replace the completeness checks discussed in [#25](https://github.com/heal-research/HeuristicLib/issues/25).
+The earlier comparison at `e13d3424` also exercised direct generated factories. They handled simple records in the host assembly. Generic types and configurations from other assemblies still needed a binding strategy. Keeping one reader avoids duplicating the construction rules.
 
 ### How much is repetitive?
 
@@ -109,8 +104,6 @@ dotnet run --file prototypes/ParameterInventory.cs -- --exceptions
 At `20a35bb7`, the scan found 282 static descriptor properties in 129 type declarations across `src`. Of those properties, 263 used a matching `nameof`, getter and single-property `with` expression without further customization. They occupied 526 lines excluding comments. In 112 type declarations every descriptor followed this pattern. Of the 129 declarations, 124 override `GetParameters()` and 86 are generic. Those groups overlap.
 
 These are syntax counts. They cannot establish that a property is portable, that its type fits this generator or that the constructor can be inferred. For example, `SharingAlgorithm.Shared` references nodes that live elsewhere, whereas `CycleAlgorithm.Algorithms` contains child positions. `ObjectiveProjectingSelector.Selector` changes the child's execution and search space. Keep these semantics explicit.
-
-**Recommendation for discussion.** Keep typed parameter declarations as the shared contract. Use the same construction conventions for authored and generated declarations. Keep completeness diagnostics independent of opt-in and use code fixes for repetitive declarations under the current contributor rules. An optional generator could remove repeated declaration maintenance for consumers willing to use partial records. A production generator, reflection boundary or change to the authoring rules needs a separate decision.
 
 ## Boundaries of the experiment
 

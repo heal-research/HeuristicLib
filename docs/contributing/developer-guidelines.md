@@ -167,6 +167,11 @@ only words an exception message is acceptable. Architecture and arity tests read
 the architecture tests build, and reading assembly references from metadata remains acceptable. A check that must see
 undeclared members belongs in a Roslyn analyzer, because only source shows what a declaration omits.
 
+The configuration integration layer may use reflection for discovery and construction. A host selects the assemblies
+to inspect and filters the types that opt in with `[Configuration]`. Bind a document through that catalog. Use the same
+declared parameters for generated and handwritten configurations. Keep reflection out of traversal, validation,
+substitution and execution.
+
 ## § 4 Configuration and execution ownership
 
 See [execution resolution](/contributing/architecture/execution-resolution) for executor construction, state sharing and contextual node binding.
@@ -291,6 +296,10 @@ A single-candidate base seals the batch operation and exposes `int MaxDegreeOfPa
 ### § 4.16 Keep operator scaffolding out of the build
 
 Operator scaffolding remains checked in source. Do not add source generators, IDE actions or scaffolding commands for operator families. Coding agents may prepare ordinary source. Review, test and maintain it like handwritten code.
+
+For ordinary configuration properties, authors may opt into [typed parameter generation](/contributing/architecture/operator-implementation#optional-parameter-generation)
+with `[Parameter]` on a partial record. This generates only parameter declarations. Keep construction hooks, executors,
+child mappings and other execution behavior in source. Choosing generation and opting into external discovery are independent.
 
 ### § 4.17 Give algorithms explicit executors
 

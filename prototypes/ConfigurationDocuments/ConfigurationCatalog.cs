@@ -34,16 +34,10 @@ internal sealed class ConfigurationCatalog
     public ConfigurationCatalog Where(Func<string, Type, bool> include) =>
         new(Types.Where(pair => include(pair.Key, pair.Value)).Select(pair => (pair.Key, pair.Value)));
 
-    public T Build<T>(ConfigurationDocument document) where T : class, IConfigurationNode =>
-        Build<T>(document, new ConfigurationReader(Types, document));
-
-    public T BuildGenerated<T>(ConfigurationDocument document) where T : class, IConfigurationNode =>
-        Build<T>(document, new ConfigurationReader(Types, document, GeneratedConfigurations.Construct));
-
-    private T Build<T>(ConfigurationDocument document, ConfigurationReader reader) where T : class, IConfigurationNode
+    public T Build<T>(ConfigurationDocument document) where T : class, IConfigurationNode
     {
         document.ValidateReferences().ThrowIfInvalid();
-        var root = (T)reader.Read(document.Root, typeof(T), "root");
+        var root = (T)new ConfigurationReader(Types, document).Read(document.Root, typeof(T), "root");
         // A constructor can supply a child that the document omitted, such as the GA's default selector.
         foreach (var (path, _, value) in root.GetParameterValues())
         {

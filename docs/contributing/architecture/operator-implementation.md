@@ -82,6 +82,29 @@ The repository's Roslyn analyzers assist with common mistakes in every construct
 
 Both rules are errors in the `Architecture` category. These diagnostics are guardrails, not a proof that every invariant is satisfied. They cannot reliably identify every indirect mutation through a referenced collection, helper object or delegate.
 
+## Optional parameter generation
+
+Projects that reference `HeuristicLib.Analyzers` as a Roslyn analyzer can generate parameter declarations. The current NuGet package does not include that analyzer. Import `HEAL.HeuristicLib.Execution` for the assembly-local `[Parameter]` attribute. A property annotation selects generation for the record. Use `[property: Parameter]` on a positional record parameter.
+
+```csharp
+public sealed partial record LocalOffset([property: Parameter] double Offset)
+    : IConfigurationNode<IAdaptation>
+{
+    public IAdaptation CreateExecutionNode(ResolutionScope scope) =>
+        new AdaptedOffset { Offset = Offset };
+}
+```
+
+The generated partial declaration adds `LocalOffset.OffsetParameter`, the static `Parameters` list and `GetParameters()`. A derived record includes the base parameters first. The typed descriptor supports `LocalOffset.OffsetParameter.With(offset, 0.75)`. Generation leaves discovery unchanged. Only a separate `[Configuration("stable-id")]` declaration opts a concrete type into discovery.
+
+Use a public or internal top-level partial record implementing `IConfigurationNode`. Mark each public init property. The generator uses `SettingParameter` for supported scalar settings, including nullable values, enums and `CountOrFraction`, and `Parameter` for a single child configuration. Keep a record's declarations handwritten for collections, references, callbacks, unconstrained setting types, custom child execution or search space mappings.
+
+- `HLib0009` is a generation error. It reports unsupported marked records, omitted public init annotations, conflicts with handwritten declarations and hidden base properties.
+- `HLib0004` warns when a stored member is absent from the returned parameters. It checks configuration records, structs and classes with parameter declarations, including inherited ones. Classes without declarations can represent identity-based leaves such as counters.
+- `HLib0005` warns when a `GetParameters()` override omits the call to `base.GetParameters()`.
+
+The two warnings apply independently of generation. They follow simple return expressions, collection expressions, static lists and descriptors named with `nameof` or string literals. A helper that assembles a list or a method with complex control flow needs review. A computed property without storage needs no declaration. Explain any intentional omission when suppressing a warning.
+
 ## Algorithms use the explicit path
 
 Algorithms coordinate operators and execution flow, so they always use a configuration paired with an explicitly authored executor. See [Writing algorithms](/extend/writing-algorithms) for the public authoring model.

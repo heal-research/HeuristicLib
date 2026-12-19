@@ -1,6 +1,5 @@
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Prototypes.Documents;
 
 namespace HEAL.HeuristicLib.Prototypes.Consumer;
 

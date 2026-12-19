@@ -6,8 +6,8 @@ using Value = HEAL.HeuristicLib.Prototypes.Documents.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Prototypes.Documents.Tests;
 
-/// <summary>Generated construction builds and rejects documents as reflection does.</summary>
-public sealed class GeneratedConstructionTests
+/// <summary>The same reader constructs configurations with generated and handwritten descriptors.</summary>
+public sealed class GeneratedParameterTests
 {
     private static readonly ConfigurationCatalog Catalog =
         ConfigurationCatalog.Discover(typeof(GaussianMutator).Assembly, typeof(AnnotatedChain).Assembly, typeof(TaggedTournament<>).Assembly);
@@ -22,15 +22,28 @@ public sealed class GeneratedConstructionTests
     ]));
 
     [Fact]
-    public void GeneratedFactoriesConstructBothLevelsWithoutReflectionFallback()
+    public void GeneratingParametersDoesNotOptTheRecordIntoDiscovery()
+    {
+        var offset = new LocalOffset(0.25);
+        var mutator = new GaussianMutator(1, 0.5) { MutationStrengthAdaptation = offset };
+
+        var tuned = LocalOffset.OffsetParameter.With(offset, 0.75);
+        var updated = mutator.WithParameterValue("MutationStrengthAdaptation.Offset", 0.75);
+
+        updated.MutationStrengthAdaptation.ShouldBe(tuned);
+        offset.Offset.ShouldBe(0.25);
+        Catalog.Types.Values.ShouldNotContain(typeof(LocalOffset));
+        Should.Throw<InvalidOperationException>(() => Catalog.Export(mutator)).Message.ShouldContain("MutationStrengthAdaptation");
+    }
+
+    [Fact]
+    public void TwoGeneratedSlotsShareOneChildAfterConstruction()
     {
         var document = Draft.WithParameterValue("First", new ConfigurationValue.Reference("shared"))
             .WithParameterValue("Second", new ConfigurationValue.Reference("shared"))
             .WithDefinition("shared", new ConfigurationDefinition("Consumer.AnnotatedOffset", [("Offset", 0.25)]));
-        var reader = new ConfigurationReader(Catalog.Types, document, (type, inputs) =>
-            GeneratedConfigurations.Construct(type, inputs) ?? throw new InvalidOperationException($"Missing factory for {type}."));
 
-        var chain = reader.Read(document.Root, typeof(AnnotatedChain), "root").ShouldBeOfType<AnnotatedChain>();
+        var chain = Catalog.Build<AnnotatedChain>(document);
 
         chain.First.ShouldBeSameAs(chain.Second);
         chain.Second.Offset.ShouldBe(0.25);
@@ -44,7 +57,7 @@ public sealed class GeneratedConstructionTests
         var selector = new TaggedTournament<RealVector>(3) { Label = "parents" };
         var document = Catalog.Export(selector);
 
-        var rebuilt = Catalog.BuildGenerated<IOperator<Selection, RealVector>>(document)
+        var rebuilt = Catalog.Build<IOperator<Selection, RealVector>>(document)
             .ShouldBeOfType<TaggedTournament<RealVector>>();
 
         rebuilt.ShouldBe(selector);
@@ -77,10 +90,8 @@ public sealed class GeneratedConstructionTests
     }
 
     // A manual mutator holds a generated chain whose two slots hold one generated offset.
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ExportedGraphRebuildsWithTheOffsetBothSlotsShare(bool generated)
+    [Fact]
+    public void ExportedGraphRebuildsWithTheOffsetBothSlotsShare()
     {
         var shared = new AnnotatedOffset(0.25);
         var mutator = new GaussianMutator(1, 0.1)
@@ -96,17 +107,15 @@ public sealed class GeneratedConstructionTests
         };
 
         var document = ConfigurationJson.Read(ConfigurationJson.Write(Catalog.Export(mutator)));
-        var rebuilt = Build<GaussianMutator>(generated, document);
+        var rebuilt = Catalog.Build<GaussianMutator>(document);
 
         rebuilt.ShouldBe(mutator);
         var chain = rebuilt.MutationStrengthAdaptation.ShouldBeOfType<AnnotatedChain>();
         chain.First.ShouldBeSameAs(chain.Second);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void OmittedSettingsKeepTheirInitializers(bool generated)
+    [Fact]
+    public void OmittedSettingsKeepTheirInitializers()
     {
         var expected = new AnnotatedChain(new ConsumerOffset(1.0), 2)
         {
@@ -114,13 +123,13 @@ public sealed class GeneratedConstructionTests
             Weight = 0.5
         };
 
-        Build<AnnotatedChain>(generated, Draft).ShouldBe(expected);
+        Catalog.Build<AnnotatedChain>(Draft).ShouldBe(expected);
         // An explicit null replaces a default that is not null.
         var unlimited = Draft.WithParameterValue("Limit", Value.Null);
-        Build<AnnotatedChain>(generated, unlimited).ShouldBe(expected with { Limit = null });
+        Catalog.Build<AnnotatedChain>(unlimited).ShouldBe(expected with { Limit = null });
     }
 
-    // Each row breaks one slot of the draft. Both constructions report it by its path with the same message.
+    // Each row breaks one slot of the draft. The reader reports its path.
     [Theory]
     [InlineData(Edit.Remove, "Rounds")] // constructor argument
     [InlineData(Edit.Remove, "Weight")] // required member
@@ -130,7 +139,7 @@ public sealed class GeneratedConstructionTests
     [InlineData(Edit.Fraction, "Digits")] // nullable count
     [InlineData(Edit.Fraction, "Strength")] // unknown setting
     [InlineData(Edit.ManualOffset, "Second")] // configuration that does not fit the concrete slot
-    public void GeneratedConstructionReportsTheInvalidSlotLikeReflection(Edit edit, string path)
+    public void ReaderReportsThePathOfTheInvalidSlot(Edit edit, string path)
     {
         var invalid = edit switch
         {
@@ -140,10 +149,7 @@ public sealed class GeneratedConstructionTests
             _ => Draft.WithParameterValue(path, new ConfigurationDefinition("Consumer.FixedOffset", [("Offset", 0.5)]))
         };
 
-        var reflected = Should.Throw<InvalidOperationException>(() => Catalog.Build<AnnotatedChain>(invalid));
-        reflected.Message.ShouldContain(path);
-        Should.Throw<InvalidOperationException>(() => Catalog.BuildGenerated<AnnotatedChain>(invalid))
-            .Message.ShouldBe(reflected.Message);
+        Should.Throw<InvalidOperationException>(() => Catalog.Build<AnnotatedChain>(invalid)).Message.ShouldContain(path);
     }
 
     // A host's selection also applies to generated configurations, at the root and below it.
@@ -154,10 +160,7 @@ public sealed class GeneratedConstructionTests
     {
         var catalog = Catalog.Where((id, _) => id != excluded);
 
-        var reflected = Should.Throw<InvalidOperationException>(() => catalog.Build<AnnotatedChain>(Draft));
-        reflected.Message.ShouldContain(excluded);
-        Should.Throw<InvalidOperationException>(() => catalog.BuildGenerated<AnnotatedChain>(Draft))
-            .Message.ShouldBe(reflected.Message);
+        Should.Throw<InvalidOperationException>(() => catalog.Build<AnnotatedChain>(Draft)).Message.ShouldContain(excluded);
     }
 
     public enum Edit
@@ -166,11 +169,6 @@ public sealed class GeneratedConstructionTests
         Null,
         Fraction,
         ManualOffset
-    }
-
-    private static T Build<T>(bool generated, ConfigurationDocument document) where T : class, IConfigurationNode
-    {
-        return generated ? Catalog.BuildGenerated<T>(document) : Catalog.Build<T>(document);
     }
 }
 
