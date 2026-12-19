@@ -3,9 +3,9 @@ using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Inspection;
-using Value = HEAL.HeuristicLib.Prototypes.Documents.ConfigurationValue;
+using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
-namespace HEAL.HeuristicLib.Prototypes.Documents;
+namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>One construction, with one instance per reachable named definition.</summary>
 internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> types, ConfigurationDocument document)

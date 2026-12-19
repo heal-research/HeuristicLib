@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace HEAL.HeuristicLib.Prototypes.Documents;
+namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>A portable value independent of the installed configuration types.</summary>
 public abstract record ConfigurationValue

@@ -1,8 +1,8 @@
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Inspection;
-using Value = HEAL.HeuristicLib.Prototypes.Documents.ConfigurationValue;
+using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
-namespace HEAL.HeuristicLib.Prototypes.Documents;
+namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>Export the effective graph, including inherited defaults, by configuration identity.</summary>
 internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> identifiers)

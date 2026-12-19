@@ -1,0 +1,13 @@
+# HEAL.HeuristicLib.Analyzers
+
+This optional package adds Roslyn diagnostics, a parameter source generator and a code fix to C# projects that use [HeuristicLib](https://heuristiclib.github.io/).
+
+Reference `HEAL.HeuristicLib` separately. Add the following reference to the same project, replacing `VERSION` with the matching HeuristicLib version. `PrivateAssets="all"` keeps the tools local to that project.
+
+```xml
+<PackageReference Include="HEAL.HeuristicLib.Analyzers" Version="VERSION" PrivateAssets="all" />
+```
+
+The analyzers flag child configurations resolved outside the scope (`HLib0001`), configuration mutation (`HLib0003`) and missing configuration parameters (`HLib0004`, `HLib0005`). For eligible `HLib0001` violations, the IDE offers **Resolve child through the scope**.
+
+To generate parameter declarations, mark public init properties with `[Parameter]` from `HEAL.HeuristicLib.Execution` on a top-level partial configuration record. Use `[property: Parameter]` on positional record parameters. If generation fails, `HLib0009` identifies the unsupported declaration and explains why.

@@ -1,6 +1,6 @@
-namespace HEAL.HeuristicLib.Prototypes.Documents;
+namespace HEAL.HeuristicLib.Configuration;
 
-/// <summary>Matches exact CLR signatures for the discovery prototype without constructing configurations.</summary>
+/// <summary>Matches exact CLR signatures for configuration discovery without constructing configurations.</summary>
 internal static class GenericBinding
 {
     internal static Type Bind(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs)

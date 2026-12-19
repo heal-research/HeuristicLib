@@ -1,7 +1,7 @@
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Prototypes.Consumer;
+namespace HEAL.HeuristicLib.Tests.Consumer;
 
 /// <summary>A consumer adds a label to a library selector. The inherited setting reaches the base constructor.</summary>
 [Configuration("Consumer.TaggedTournament")]

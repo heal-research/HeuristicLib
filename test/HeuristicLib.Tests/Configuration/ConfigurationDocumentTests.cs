@@ -1,6 +1,7 @@
-using static HEAL.HeuristicLib.Prototypes.Documents.ConfigurationValue;
+using HEAL.HeuristicLib.Configuration;
+using static HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
-namespace HEAL.HeuristicLib.Prototypes.Documents.Tests;
+namespace HEAL.HeuristicLib.Tests.Configuration;
 
 public class ConfigurationDocumentTests
 {

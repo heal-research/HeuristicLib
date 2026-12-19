@@ -1,8 +1,9 @@
+using HEAL.HeuristicLib.Configuration;
 using System.Numerics;
 using System.Text.Json;
-using Value = HEAL.HeuristicLib.Prototypes.Documents.ConfigurationValue;
+using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
-namespace HEAL.HeuristicLib.Prototypes.Documents.Tests;
+namespace HEAL.HeuristicLib.Tests.Configuration;
 
 public sealed class ConfigurationJsonTests
 {

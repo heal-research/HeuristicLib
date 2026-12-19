@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
@@ -5,9 +6,9 @@ using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Random;
-using Value = HEAL.HeuristicLib.Prototypes.Documents.ConfigurationValue;
+using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
-namespace HEAL.HeuristicLib.Prototypes.Documents.Tests;
+namespace HEAL.HeuristicLib.Tests.Configuration;
 
 /// <summary>Discover opted-in types, export live configurations and build them back from documents.</summary>
 public sealed class ConfigurationCatalogTests

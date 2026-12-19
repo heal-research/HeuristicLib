@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="HEAL.HeuristicLib" Version="$(HeuristicLibVersion)" />
+        <PackageReference Include="HEAL.HeuristicLib.Analyzers" Version="$(HeuristicLibVersion)" PrivateAssets="all" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Include="../Roundtrip.cs" />
+    </ItemGroup>
+</Project>

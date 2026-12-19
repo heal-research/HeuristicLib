@@ -1,16 +1,17 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Prototypes.Consumer;
-using Value = HEAL.HeuristicLib.Prototypes.Documents.ConfigurationValue;
+using HEAL.HeuristicLib.Tests.Consumer;
+using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
-namespace HEAL.HeuristicLib.Prototypes.Documents.Tests;
+namespace HEAL.HeuristicLib.Tests.Configuration;
 
 /// <summary>The same reader constructs configurations with generated and handwritten descriptors.</summary>
 public sealed class GeneratedParameterTests
 {
     private static readonly ConfigurationCatalog Catalog =
-        ConfigurationCatalog.Discover(typeof(GaussianMutator).Assembly, typeof(AnnotatedChain).Assembly, typeof(TaggedTournament<>).Assembly);
+        ConfigurationCatalog.Discover(typeof(GaussianMutator).Assembly, typeof(AnnotatedChain).Assembly, typeof(ConsumerOffset).Assembly);
 
     // Only constructor arguments and required members, with a manual configuration in the first slot.
     private static readonly ConfigurationDocument Draft = new(new ConfigurationDefinition("Consumer.AnnotatedChain",
@@ -169,62 +170,5 @@ public sealed class GeneratedParameterTests
         Null,
         Fraction,
         ManualOffset
-    }
-}
-
-/// <summary>A generated leaf. Its one setting reaches the constructor.</summary>
-[Configuration("Consumer.AnnotatedOffset")]
-public sealed partial record AnnotatedOffset : IConfigurationNode<IAdaptation>
-{
-    public AnnotatedOffset(double offset)
-    {
-        Offset = offset;
-    }
-
-    [Parameter]
-    public double Offset { get; init; }
-
-    public IAdaptation CreateExecutionNode(ResolutionScope scope) => new AdaptedOffset { Offset = Offset };
-}
-
-/// <summary>A generated composite with an interface slot and a concrete slot, which can hold the same offset.</summary>
-/// <remarks>It covers constructor arguments, required members, initializer defaults and nullable settings.</remarks>
-[Configuration("Consumer.AnnotatedChain")]
-public sealed partial record AnnotatedChain : IConfigurationNode<IAdaptation>
-{
-    public AnnotatedChain(IConfigurationNode<IAdaptation> first, int rounds)
-    {
-        First = first;
-        Rounds = rounds;
-    }
-
-    [Parameter]
-    public IConfigurationNode<IAdaptation> First { get; init; }
-
-    /// <summary>How often the second adaptation follows the first.</summary>
-    [Parameter]
-    public int Rounds { get; init; }
-
-    [Parameter]
-    public required AnnotatedOffset Second { get; init; }
-
-    /// <summary>The share of the chained change added to the base value.</summary>
-    [Parameter]
-    public required double Weight { get; init; }
-
-    [Parameter]
-    public bool Enabled { get; init; } = true;
-
-    /// <summary>The largest result, or none when null.</summary>
-    [Parameter]
-    public double? Limit { get; init; } = 100.0;
-
-    /// <summary>The decimal digits to round the result to, or none when null.</summary>
-    [Parameter]
-    public int? Digits { get; init; }
-
-    public IAdaptation CreateExecutionNode(ResolutionScope scope)
-    {
-        throw new NotSupportedException("Only its construction is under test.");
     }
 }

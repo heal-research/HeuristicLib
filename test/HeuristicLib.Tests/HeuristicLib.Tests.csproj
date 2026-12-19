@@ -11,6 +11,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\HeuristicLib\HeuristicLib.csproj" />
+        <ProjectReference Include="..\ConfigurationConsumer\ConfigurationConsumer.csproj" />
         <ProjectReference Include="..\..\analyzers\HeuristicLib.Analyzers\HeuristicLib.Analyzers.csproj" />
         <ProjectReference Include="..\..\analyzers\HeuristicLib.Analyzers.CodeFixes\HeuristicLib.Analyzers.CodeFixes.csproj" />
     </ItemGroup>

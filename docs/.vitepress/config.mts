@@ -132,7 +132,10 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                 },
                 {
                     text: "Interop",
-                    items: [{ text: "Python", link: "/guide/interop/python" }],
+                    items: [
+                        { text: "Configuration documents", link: "/guide/interop/configuration" },
+                        { text: "Python", link: "/guide/interop/python" },
+                    ],
                 },
             ],
             "/examples/": [

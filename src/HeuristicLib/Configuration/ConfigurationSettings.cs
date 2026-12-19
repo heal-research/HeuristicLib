@@ -2,11 +2,11 @@ using System.Numerics;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Numerics;
-using Value = HEAL.HeuristicLib.Prototypes.Documents.ConfigurationValue;
+using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
-namespace HEAL.HeuristicLib.Prototypes.Documents;
+namespace HEAL.HeuristicLib.Configuration;
 
-/// <summary>Portable settings used by the examples, including choices encoded by a type argument.</summary>
+/// <summary>Portable settings and semantic choices encoded by a type argument.</summary>
 internal static class ConfigurationSettings
 {
     private static readonly Dictionary<string, Type> Observations = new(StringComparer.Ordinal)

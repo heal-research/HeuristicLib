@@ -1,11 +1,12 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Operators;
-using static HEAL.HeuristicLib.Prototypes.Documents.GenericBinding;
+using static HEAL.HeuristicLib.Configuration.GenericBinding;
 
-namespace HEAL.HeuristicLib.Prototypes.Documents.Tests;
+namespace HEAL.HeuristicLib.Tests.Configuration;
 
 /// <summary>
 /// Experiment with exact generic type matches before selecting a discovery mechanism.

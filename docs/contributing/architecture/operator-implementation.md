@@ -84,7 +84,9 @@ Both rules are errors in the `Architecture` category. These diagnostics are guar
 
 ## Optional parameter generation
 
-Projects that reference `HeuristicLib.Analyzers` as a Roslyn analyzer can generate parameter declarations. The current NuGet package does not include that analyzer. Import `HEAL.HeuristicLib.Execution` for the assembly-local `[Parameter]` attribute. A property annotation selects generation for the record. Use `[property: Parameter]` on a positional record parameter.
+Add the optional `HEAL.HeuristicLib.Analyzers` package to the project that declares the record. Use the same version as `HEAL.HeuristicLib` and set `PrivateAssets="all"` to keep the tooling local. The core package works independently, including [configuration documents](/guide/interop/configuration).
+
+Import `HEAL.HeuristicLib.Execution` for the assembly-local `[Parameter]` attribute. A property annotation selects generation for the record. Use `[property: Parameter]` on a positional record parameter.
 
 ```csharp
 public sealed partial record LocalOffset([property: Parameter] double Offset)

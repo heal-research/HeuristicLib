@@ -130,17 +130,27 @@ public sealed class LayerDependencyTests
         var repositoryRoot = FindRepositoryRoot();
         var (compilation, _) = CreateMainCompilation(repositoryRoot);
         var probe = CSharpSyntaxTree.ParseText(
-            "namespace HEAL.HeuristicLib.Operators; internal class LayerProbe { private HEAL.HeuristicLib.Analysis.TraceAnalyzer<int, int>? analyzer; }",
+            """
+            namespace HEAL.HeuristicLib.Operators;
+            internal class LayerProbe
+            {
+                private HEAL.HeuristicLib.Analysis.TraceAnalyzer<int, int>? analyzer;
+                private HEAL.HeuristicLib.Configuration.ConfigurationCatalog? catalog;
+            }
+            """,
             SourceParseOptions,
             Path.Combine(repositoryRoot, MainRoot, "Operators", "LayerProbe.cs"),
             cancellationToken: TestContext.Current.CancellationToken);
         compilation = compilation.AddSyntaxTrees(probe);
 
-        ScanTree(compilation, probe, repositoryRoot).ShouldContain("src/HeuristicLib/Operators/LayerProbe.cs | Operators -> Analysis");
+        var violations = ScanTree(compilation, probe, repositoryRoot);
+        violations.ShouldContain("src/HeuristicLib/Operators/LayerProbe.cs | Operators -> Analysis");
+        violations.ShouldContain("src/HeuristicLib/Operators/LayerProbe.cs | Operators -> Configuration");
     }
 
     [Theory]
     [InlineData("Inspection", "Inspection")]
+    [InlineData("Configuration", "Configuration")]
     [InlineData("Encodings/Permutations", "Encodings.Permutations")]
     [InlineData("Execution", "Execution")]
     public void SemanticCheck_KeepsInspectionEncodingsAndResolutionFreeOfAnalysis(string folder, string concept)
@@ -310,9 +320,13 @@ public sealed class LayerDependencyTests
             var targetNamespace = (symbol as INamespaceSymbol)?.ToDisplayString() ??
                                   targetType?.ContainingNamespace.ToDisplayString() ?? string.Empty;
 
-            if (sourceKind is "Operators" or "Algorithms" or "Problems" or "Encodings" or "Inspection" or "Execution" or "Hosting" &&
+            if (sourceKind is "Operators" or "Algorithms" or "Problems" or "Encodings" or "Inspection" or "Execution" or "Hosting" or "Configuration" &&
                 targetNamespace.StartsWith("HEAL.HeuristicLib.Analysis", StringComparison.Ordinal))
                 found.Add($"{path} | {sourceKind} -> Analysis");
+
+            if (sourceKind is "Operators" or "Algorithms" or "Problems" or "Encodings" or "Inspection" or "Execution" &&
+                targetNamespace == "HEAL.HeuristicLib.Configuration")
+                found.Add($"{path} | {sourceKind} -> Configuration");
 
             if (targetType is not null && IsDomainReference(node, model, targetType))
                 found.Add($"{path} | Domain -> {Concept(targetType)}");
@@ -415,6 +429,8 @@ public sealed class LayerDependencyTests
             return "Encodings";
         if (path.StartsWith(MainRoot + "Inspection/", StringComparison.Ordinal))
             return "Inspection";
+        if (path.StartsWith(MainRoot + "Configuration/", StringComparison.Ordinal))
+            return "Configuration";
         if (path.StartsWith(MainRoot + "Execution/Runs/", StringComparison.Ordinal))
             return "Hosting";
         // Resolution, substitution and composition contracts; hosting is classified above.

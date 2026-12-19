@@ -1,0 +1,18 @@
+<Project>
+    <!-- Consumers build without the repository's settings and see HeuristicLib only through its packages. -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <!-- Advisories for third-party dependencies would make the result depend on the day of the run. -->
+        <NuGetAudit>false</NuGetAudit>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <!-- CI packs this version into the local feed that NuGet.config names. -->
+        <HeuristicLibVersion>0.0.0-local</HeuristicLibVersion>
+        <!-- The packed version stays out of the global package folder, which would keep an earlier pack of it. -->
+        <RestorePackagesPath>$(MSBuildThisFileDirectory)../../artifacts/package-consumer/packages</RestorePackagesPath>
+    </PropertyGroup>
+</Project>

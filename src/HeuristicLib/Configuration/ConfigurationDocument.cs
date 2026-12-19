@@ -1,8 +1,7 @@
-using System.Globalization;
 using HEAL.HeuristicLib.Execution;
-using static HEAL.HeuristicLib.Prototypes.Documents.ConfigurationValue;
+using static HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
-namespace HEAL.HeuristicLib.Prototypes.Documents;
+namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>One immutable draft or complete configuration with document-local references.</summary>
 /// <remarks>Each inline occurrence is independent. Only a reference establishes shared identity.</remarks>
@@ -56,20 +55,16 @@ public sealed record ConfigurationDocument
 
     private (string? Id, Stack<Slot> Slots) Locate(string path)
     {
-        // ParameterPath exposes the validated text publicly. Its parsed steps are internal to core.
-        var segments = ParameterPath.Parse(path).Text.Split('.');
+        var steps = ParameterPath.Parse(path).Steps;
         var owner = Root;
         var slots = new Stack<Slot>();
         string? id = null;
-        for (var i = 0; i < segments.Length; i++)
+        for (var i = 0; i < steps.Count; i++)
         {
-            var segment = segments[i];
-            var bracket = segment.IndexOf('[');
-            var slot = bracket < 0
-                ? new Slot(owner, segment, null)
-                : new Slot(owner, segment[..bracket], int.Parse(segment.AsSpan()[(bracket + 1)..^1], CultureInfo.InvariantCulture));
+            var step = steps[i];
+            var slot = new Slot(owner, step.Name, step.Index);
             slots.Push(slot);
-            if (i == segments.Length - 1)
+            if (i == steps.Count - 1)
                 break;
 
             var child = slot.Read(path);
@@ -84,7 +79,7 @@ public sealed record ConfigurationDocument
             else
             {
                 owner = child as ConfigurationDefinition
-                    ?? throw new ArgumentException($"'{segment}' in '{path}' does not hold a configuration.", nameof(path));
+                    ?? throw new ArgumentException($"'{ParameterPathResolution.Format([step])}' in '{path}' does not hold a configuration.", nameof(path));
             }
         }
         return (id, slots);
