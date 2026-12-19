@@ -7,6 +7,7 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Algorithms;
 
+[Configuration("GeneticAlgorithm")]
 public record GeneticAlgorithm<TCandidate>
     : IterativeAlgorithm<GeneticAlgorithm<TCandidate>, TCandidate, PopulationState<TCandidate>>
 {

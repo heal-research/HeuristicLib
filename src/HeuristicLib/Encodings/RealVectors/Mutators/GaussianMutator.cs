@@ -19,6 +19,7 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 /// Optimization of Computer Models, Wiley. Mutating all positions with fixed step sizes follows Beyer and Schwefel
 /// (2002), Evolution Strategies: A Comprehensive Introduction, Natural Computing 1(1).
 /// </remarks>
+[Configuration("RealVector.GaussianMutator")]
 public record GaussianMutator
     : Mutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {

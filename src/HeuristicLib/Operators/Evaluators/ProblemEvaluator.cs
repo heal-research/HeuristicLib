@@ -34,6 +34,7 @@ public record ProblemEvaluator<TCandidate, TSearchSpace, TProblem>
     }
 }
 
+[Configuration("ProblemEvaluator")]
 public record ProblemEvaluator<TCandidate>
     : ProblemEvaluator<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>>;
 

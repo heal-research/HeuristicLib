@@ -1,0 +1,116 @@
+using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Inspection;
+using HEAL.HeuristicLib.Operators;
+using static HEAL.HeuristicLib.Prototypes.Documents.GenericBinding;
+
+namespace HEAL.HeuristicLib.Prototypes.Documents.Tests;
+
+/// <summary>
+/// Experiment with exact generic type matches before selecting a discovery mechanism.
+/// Reflection here inspects the open CLR signatures that a generator would see in source.
+/// No assembly scanning, configuration construction or implicit choice between alternatives.
+/// </summary>
+public sealed class GenericBindingTests
+{
+    [Fact]
+    public void TheProblemDeterminesTheCandidateAndTheAlgorithmDeterminesTheSearchState()
+    {
+        var ga = Bind(typeof(GeneticAlgorithm<>), typeof(IAlgorithm<RealVector>));
+        ga.ShouldBe(typeof(GeneticAlgorithm<RealVector>));
+        var interceptor = GeneticAlgorithm<RealVector>.InterceptorParameter.ValueType;
+        Bind(typeof(IdentityInterceptor<,>), interceptor).ShouldBe(typeof(IdentityInterceptor<RealVector, PopulationState<RealVector>>));
+    }
+
+    [Fact]
+    public void TheSameWrapperCanBeValidForOneOperationAndInvalidForAnother()
+    {
+        var mutation = GeneticAlgorithm<RealVector>.MutatorParameter.ValueType;
+        var selection = GeneticAlgorithm<RealVector>.SelectorParameter.ValueType;
+
+        Bind(typeof(ChoosePerItem<,>), mutation).ShouldBe(typeof(ChoosePerItem<Mutation, RealVector>));
+        Should.Throw<InvalidOperationException>(() => Bind(typeof(ChoosePerItem<,>), selection)).Message.ShouldContain("constraints");
+        Should.Throw<InvalidOperationException>(() => Bind(typeof(TournamentSelector<>), mutation));
+    }
+
+    [Fact]
+    public void TheCacheStaysOpenUntilTheSelectedStrategyDeterminesItsKeyType()
+    {
+        var slot = GeneticAlgorithm<RealVector>.EvaluatorParameter.ValueType;
+        var cache = typeof(CachingEvaluator<,>);
+
+        var partial = Infer(cache, slot);
+        partial[0].ShouldBe(typeof(RealVector));
+        partial[1].IsGenericParameter.ShouldBeTrue();
+
+        var selector = cache.GetProperty(nameof(CachingEvaluator<RealVector, int>.KeySelector))!.PropertyType;
+        Bind(cache, slot, (selector, typeof(ICacheKeySelector<RealVector, int>))).ShouldBe(typeof(CachingEvaluator<RealVector, int>));
+        Should.Throw<InvalidOperationException>(() => Bind(cache, slot, (selector, typeof(ICacheKeySelector<string, int>))));
+    }
+
+    [Fact]
+    public void TheSlotCannotChooseBetweenTwoObservableBehaviors()
+    {
+        var slot = typeof(IAlgorithm<RealVector, PopulationState<RealVector>>);
+        var counted = typeof(CountedAlgorithm<,,>);
+        var observation = Infer(counted, slot)[2];
+
+        observation.IsGenericParameter.ShouldBeTrue();
+        var calls = typeof(AlgorithmCallObservation<RealVector, PopulationState<RealVector>>);
+        var iterations = typeof(AlgorithmObservation<RealVector, PopulationState<RealVector>>);
+        Bind(counted, slot, (observation, calls)).ShouldNotBe(Bind(counted, slot, (observation, iterations)));
+    }
+
+    [Fact]
+    public void AConcreteMutatorMustFitTheSlot()
+    {
+        Bind(typeof(UniformMutator), GeneticAlgorithm<RealVector>.MutatorParameter.ValueType).ShouldBe(typeof(UniformMutator));
+        Should.Throw<InvalidOperationException>(() => Bind(typeof(UniformMutator), GeneticAlgorithm<RealVector>.SelectorParameter.ValueType));
+    }
+
+    [Fact]
+    public void AConfigurationNodeSlotLeavesTheCandidateForAnExplicitInput()
+    {
+        var algorithm = typeof(GeneticAlgorithm<>);
+        var slot = typeof(IConfigurationNode);
+        var candidate = algorithm.GetGenericArguments().Single();
+
+        Infer(algorithm, slot).Single().ShouldBe(candidate);
+        Should.Throw<InvalidOperationException>(() => Bind(algorithm, slot)).Message.ShouldContain(candidate.Name);
+        Bind(algorithm, slot, (candidate, typeof(RealVector))).ShouldBe(typeof(GeneticAlgorithm<RealVector>));
+    }
+
+    [Fact]
+    public void TheChildSuppliesTheSearchStateButTheObservationStillNeedsAChoice()
+    {
+        var counted = typeof(CountedAlgorithm<,,>);
+        var slot = typeof(IAlgorithm<RealVector>);
+        var child = counted.GetProperty(nameof(WrappingAlgorithm<RealVector, PopulationState<RealVector>>.ChildAlgorithm))!.PropertyType;
+        var input = (child, typeof(GeneticAlgorithm<RealVector>));
+        var observation = Infer(counted, slot, input)[2];
+
+        observation.IsGenericParameter.ShouldBeTrue();
+        Should.Throw<InvalidOperationException>(() => Bind(counted, slot, input)).Message.ShouldContain(observation.Name);
+        Bind(counted, slot, input, (observation, typeof(AlgorithmCallObservation<RealVector, PopulationState<RealVector>>)))
+            .ShouldBe(typeof(CountedAlgorithm<RealVector, PopulationState<RealVector>, AlgorithmCallObservation<RealVector, PopulationState<RealVector>>>));
+    }
+
+    [Fact]
+    public void MultipleStructuralMatchesRequireAnExplicitChoice()
+    {
+        var configuration = typeof(Alternatives<>);
+        var slot = typeof(IChoice<List<int>>);
+        Should.Throw<InvalidOperationException>(() => Bind(configuration, slot)).Message.ShouldContain("Ambiguous");
+
+        var item = configuration.GetGenericArguments().Single();
+        Bind(configuration, slot, (item, typeof(int))).ShouldBe(typeof(Alternatives<int>));
+    }
+
+    private interface IChoice<T>
+    {
+        Type ItemType => typeof(T);
+    }
+
+    private sealed class Alternatives<T> : IChoice<T>, IChoice<List<T>>;
+}

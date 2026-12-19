@@ -5,6 +5,7 @@ namespace HEAL.HeuristicLib.Inspection;
 
 /// <summary>Counts one boundary of its child algorithm, such as the states it yields or the calls that start, into a counter.</summary>
 /// <remarks><typeparamref name="TObservation"/> says which boundary is counted. A terminator reading the same counter sees these counts wherever the wrapper is placed.</remarks>
+[Configuration("CountedAlgorithm")]
 public sealed record CountedAlgorithm<TCandidate, TSearchState, TObservation> : WrappingAlgorithm<TCandidate, TSearchState>
     where TSearchState : class, ISearchState
     where TObservation : IAlgorithmObservation<TCandidate, TSearchState, TObservation>

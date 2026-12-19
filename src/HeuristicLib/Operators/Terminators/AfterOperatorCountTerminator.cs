@@ -15,6 +15,7 @@ namespace HEAL.HeuristicLib.Operators;
 /// on the root algorithm to stop the run. A maximum count of zero or less is already reached by a count that is not
 /// negative, so the terminator is terminal at its first check unless something subtracted from the counter.
 /// </remarks>
+[Configuration("AfterOperatorCountTerminator")]
 public sealed record AfterOperatorCountTerminator<TCandidate> : Terminator<TCandidate>
 {
     public AfterOperatorCountTerminator(IConfigurationNode<CountAccumulator> counter, int maximumCount)

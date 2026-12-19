@@ -10,6 +10,7 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// Every turn resolves its algorithm in a new child scope, so private executor data such as terminator counts restarts
 /// each turn. Share a configuration through <c>Sharing</c> on the Cycle to keep one executor for it across turns.
 /// </remarks>
+[Configuration("CycleAlgorithm")]
 public record CycleAlgorithm<TCandidate, TSearchState>
     : Algorithm<CycleAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState

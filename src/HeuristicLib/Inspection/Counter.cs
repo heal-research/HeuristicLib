@@ -17,6 +17,7 @@ namespace HEAL.HeuristicLib.Inspection;
 /// zero, also when a trace reads it.
 /// </para>
 /// </remarks>
+[Configuration("Counter")]
 public sealed class Counter : IConfigurationNode<CountAccumulator>
 {
     /// <summary>Creates a counter whose count each run accumulates from zero.</summary>

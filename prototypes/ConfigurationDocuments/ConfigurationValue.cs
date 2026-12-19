@@ -1,0 +1,88 @@
+using System.Numerics;
+
+namespace HEAL.HeuristicLib.Prototypes.Documents;
+
+/// <summary>A portable value independent of the installed configuration types.</summary>
+public abstract record ConfigurationValue
+{
+    private protected ConfigurationValue() { }
+
+    /// <summary>An explicit null. Omit a key to leave a setting unspecified.</summary>
+    public static ConfigurationValue Null { get; } = new NullValue();
+
+    private sealed record NullValue : ConfigurationValue;
+    public sealed record Boolean(bool Value) : ConfigurationValue;
+    public sealed record Integer(BigInteger Value) : ConfigurationValue;
+    public sealed record Real(double Value) : ConfigurationValue
+    {
+        // ImmutableDictionary keeps the old value when it compares equal. A sign change at zero must survive an edit.
+        private long Bits => BitConverter.DoubleToInt64Bits(double.IsNaN(Value) ? double.NaN : Value);
+
+        public bool Equals(Real? other) => other is not null && Bits == other.Bits;
+
+        public override int GetHashCode() => Bits.GetHashCode();
+    }
+    public sealed record DecimalNumber(decimal Value) : ConfigurationValue;
+
+    public sealed record Text(string Value) : ConfigurationValue
+    {
+        public string Value { get; } = Value ?? throw new ArgumentNullException(nameof(Value));
+    }
+
+    /// <summary>A link to a named definition in the containing document.</summary>
+    public sealed record Reference(string Id) : ConfigurationValue
+    {
+        public string Id { get; } = RequireName(Id);
+    }
+
+    public sealed record Sequence(ValueArray<ConfigurationValue> Items) : ConfigurationValue
+    {
+        public ValueArray<ConfigurationValue> Items { get; } = Items.Any(item => item is null)
+            ? throw new ArgumentException("Use ConfigurationValue.Null for a null item.", nameof(Items))
+            : Items;
+    }
+
+    /// <summary>Structured data, even when a field happens to be called "type".</summary>
+    public sealed record Data(ValueMap<string, ConfigurationValue> Fields) : ConfigurationValue
+    {
+        public ValueMap<string, ConfigurationValue> Fields { get; } = CheckValues(Fields, nameof(Fields));
+    }
+
+    public static implicit operator ConfigurationValue(bool value) => new Boolean(value);
+    public static implicit operator ConfigurationValue(int value) => new Integer(value);
+    public static implicit operator ConfigurationValue(uint value) => new Integer(value);
+    public static implicit operator ConfigurationValue(long value) => new Integer(value);
+    public static implicit operator ConfigurationValue(ulong value) => new Integer(value);
+    public static implicit operator ConfigurationValue(double value) => new Real(value);
+    public static implicit operator ConfigurationValue(decimal value) => new DecimalNumber(value);
+    public static implicit operator ConfigurationValue(string value) => new Text(value);
+
+    internal static string RequireName(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return name;
+    }
+
+    internal static ValueMap<string, ConfigurationValue> CheckValues(ValueMap<string, ConfigurationValue> values, string argument)
+    {
+        foreach (var (_, value) in values)
+            if (value is null)
+                throw new ArgumentException("Use ConfigurationValue.Null for a null value.", argument);
+        return values;
+    }
+}
+
+/// <summary>A configuration supplied as data. Its type or some of its settings can still be unknown to the host.</summary>
+public sealed record ConfigurationDefinition : ConfigurationValue
+{
+    public string Type { get; }
+    public ValueMap<string, ConfigurationValue> Parameters { get; }
+
+    public ConfigurationDefinition(string type, ValueMap<string, ConfigurationValue> parameters = default)
+    {
+        Type = RequireName(type);
+        foreach (var (name, _) in parameters)
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        Parameters = CheckValues(parameters, nameof(parameters));
+    }
+}

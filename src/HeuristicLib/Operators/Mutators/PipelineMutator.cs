@@ -8,6 +8,7 @@ namespace HEAL.HeuristicLib.Operators;
 
 /// <summary>Mutates with each child mutator in turn, each on the result of the one before.</summary>
 /// <remarks>Each child mutator draws from its own random stream, forked by its position.</remarks>
+[Configuration("PipelineMutator")]
 public sealed record PipelineMutator<TCandidate> : MultiOperator<Mutation, TCandidate>
 {
     public PipelineMutator(IReadOnlyList<IOperator<Mutation, TCandidate>> childMutators)

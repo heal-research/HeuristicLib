@@ -12,6 +12,7 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// configurations share a child only when that child is shared too. Resolving this algorithm in another scope, for
 /// example in the next Cycle turn or another run, creates new shared executors.
 /// </remarks>
+[Configuration("SharingAlgorithm")]
 public sealed record SharingAlgorithm<TCandidate, TSearchState> : WrappingAlgorithm<TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {

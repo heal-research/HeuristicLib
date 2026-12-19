@@ -8,6 +8,7 @@ namespace HEAL.HeuristicLib.Inspection;
 /// A terminator reading the same counter sees these calls wherever the wrapper is placed. A candidate counter on an
 /// operation without candidate work fails when this configuration is built.
 /// </remarks>
+[Configuration("Counted")]
 public sealed record Counted<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {
