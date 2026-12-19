@@ -8,7 +8,8 @@ using Value = HEAL.HeuristicLib.Prototypes.Documents.ConfigurationValue;
 namespace HEAL.HeuristicLib.Prototypes.Documents;
 
 /// <summary>One construction, with one instance per reachable named definition.</summary>
-internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> types, ConfigurationDocument document)
+internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> types, ConfigurationDocument document,
+    Func<Type, ConfigurationInputs, IConfigurationNode?>? factory = null)
 {
     private readonly Dictionary<string, IConfigurationNode> instances = new(StringComparer.Ordinal);
     private readonly NullabilityInfoContext nullability = new();
@@ -30,7 +31,8 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             throw new InvalidOperationException($"{path}: expected a configuration.");
         try
         {
-            return Construct(definition, Close(definition, slot));
+            var type = Close(definition, slot);
+            return factory?.Invoke(type, new ConfigurationInputs(this, definition)) ?? Construct(definition, type);
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or TargetInvocationException)
         {
@@ -78,7 +80,7 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         return GenericBinding.Bind(open, slot, state, (open.GetGenericArguments()[2], observation));
     }
 
-    private static Value Required(ConfigurationDefinition definition, string name) =>
+    internal static Value Required(ConfigurationDefinition definition, string name) =>
         definition.Parameters.TryGetValue(name, out var supplied) ? supplied
             : throw new InvalidOperationException($"{name}: missing required setting.");
 
@@ -152,7 +154,7 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
     private static bool IsListOf(Type type, Type element) => type.IsGenericType
         && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>) && type.GetGenericArguments()[0] == element;
 
-    private object? Decode(Value value, Type type, string path, NullabilityState nullable)
+    internal object? Decode(Value value, Type type, string path, NullabilityState nullable)
     {
         if (value == Value.Null)
         {
