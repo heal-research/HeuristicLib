@@ -101,6 +101,11 @@ def _curve(xs, ys):
 # Regression subprocess
 # ---------------------------------------------------------------------------
 
+# Fits run in a fresh interpreter that loads its own .NET runtime. The spawn context ensures
+# that on every platform, also when this module is imported rather than run.
+_SPAWN = mp.get_context("spawn")
+
+
 def _run_regression(points_json: str, params_json: str, result_queue: mp.Queue, running: mp.Event):
     """Run symbolic regression via HeuristicLib in a child process.
 
@@ -342,10 +347,10 @@ async def websocket_endpoint(websocket: WebSocket):
         _kill_process()
         last_points = points_json
         last_params = params_json
-        result_queue = mp.Queue()
-        running = mp.Event()
+        result_queue = _SPAWN.Queue()
+        running = _SPAWN.Event()
         running.set()
-        process = mp.Process(
+        process = _SPAWN.Process(
             target=_run_regression,
             args=(points_json, params_json, result_queue, running),
             daemon=True,
@@ -424,5 +429,4 @@ async def websocket_endpoint(websocket: WebSocket):
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    mp.set_start_method("spawn", force=True)
     uvicorn.run(app, host="0.0.0.0", port=8765)

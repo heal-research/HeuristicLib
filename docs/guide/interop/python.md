@@ -36,28 +36,7 @@ The command writes the loadable assemblies to `src/HeuristicLib.PythonInterop/bi
 
 Run this script from the repository root:
 
-```python
-from pathlib import Path
-import sys
-
-from pythonnet import load
-
-load("coreclr")
-
-import clr
-
-publish_dir = Path(
-    "src/HeuristicLib.PythonInterop/bin/Release/net10.0/publish"
-).resolve()
-sys.path.append(str(publish_dir))
-
-clr.AddReference("HEAL.HeuristicLib.PythonInterop")
-
-from HEAL.HeuristicLib.PythonInterop import InteractiveSymbolicRegression
-
-symbols = list(InteractiveSymbolicRegression.GetAvailableSymbols())
-print(symbols)
-```
+<<< ../../../python-samples/Documentation/python_interop.py#load{python}
 
 Call `load("coreclr")` before importing `clr`. Add the publish directory to `sys.path` before calling `clr.AddReference`.
 
@@ -75,30 +54,13 @@ Once the symbol list prints, continue in the same process or prepend the setup a
 
 pythonnet can convert many Python values automatically. Create explicit .NET arrays when a method signature requires them:
 
-```python
-from System import Array, Double
-from HEAL.HeuristicLib.PythonInterop import InteractiveSymbolicRegression
-
-x = Array[Double]([-2.0, -1.0, 0.0, 1.0, 2.0])
-y = Array[Double]([5.0, 2.0, 1.0, 2.0, 5.0])
-
-data = InteractiveSymbolicRegression.CreateRegressionDataFromArrays(x, y)
-```
+<<< ../../../python-samples/Documentation/python_interop.py#pass-data{python}
 
 ## Change settings by path
 
 Python changes an algorithm's settings by [parameter path](/guide/fundamentals/configurations#settings-by-path), such as `PopulationSize` or `Selector.TournamentSize`. `WithParameterValue` returns a changed copy and converts a Python number to the declared numeric type when nothing is lost:
 
-```python
-from HEAL.HeuristicLib.Execution import ParameterPathExtensions
-
-algorithm = InteractiveSymbolicRegression.CreateAlgorithm()
-for path, value in {"PopulationSize": 100, "MaximumGenerations": 30}.items():
-    algorithm = ParameterPathExtensions.WithParameterValue(algorithm, path, value)
-
-for entry in ParameterPathExtensions.GetParameterValues(algorithm):
-    print(entry.Path, entry.Value)
-```
+<<< ../../../python-samples/Documentation/python_interop.py#settings-by-path{python}
 
 Call these methods on `ParameterPathExtensions` with the configuration as the first argument. pythonnet cannot infer a generic type argument, so it calls the form that returns `IConfigurationNode`; pass the result on unchanged.
 

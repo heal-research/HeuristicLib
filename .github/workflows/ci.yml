@@ -62,6 +62,42 @@ jobs:
       - name: Test
         run: dotnet test --configuration "${{ env.CONFIGURATION }}" --no-restore
 
+  python-samples:
+    name: Python samples
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: python-samples
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          global-json-file: global.json
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          # The uv version of the PythonInteroperability devcontainer, which maintains uv.lock.
+          version: "0.13.9"
+          python-version: "3.12"
+
+      # The samples load the assemblies from the Release publish directory.
+      - name: Publish the interop assembly
+        working-directory: .
+        run: dotnet publish src/HeuristicLib.PythonInterop --configuration Release
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Test
+        run: uv run pytest
+
   docs:
     name: Documentation
     runs-on: ubuntu-latest

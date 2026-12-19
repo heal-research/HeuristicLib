@@ -38,6 +38,8 @@ The suite compiles and runs that code, and the build fails when a path or region
 - When a page quotes output, the spec asserts the same text.
 - Output that differs between processors, such as a tree that genetic programming finds, is shown as an example. The spec asserts its properties instead, such as an error below a bound, and compares computed numbers with a tolerance.
 
+Python code comes from the scripts in `python-samples/Documentation`. Mark a region with `# region name` and `# endregion`. The tests in `python-samples/tests` run each script from the repository root, where the pages tell readers to run it.
+
 ### Offer a runnable file
 
 Wrap the code blocks that form one complete source file in `<ExampleFile name="Program.cs">` and `</ExampleFile>`. Leave a blank line between the tags and the Markdown. The download joins the C# blocks in reading order. A name ending in `.py` selects Python blocks. Explanations and console output stay on the page.

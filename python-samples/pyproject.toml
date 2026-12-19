@@ -22,7 +22,23 @@ notebooks = [
     "ipykernel",
     "ipympl",
 ]
+test = [
+    { include-group = "demonstrator" },
+    { include-group = "notebooks" },
+    # starlette.testclient sends its requests through httpx2
+    "httpx2",
+    "nbclient",
+    "pytest",
+    "pytest-timeout",
+]
 
 [tool.uv]
 package = false
 default-groups = "all"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Lets the tests and the regression processes that the demonstrator spawns import app.py as app.
+pythonpath = ["PythonInteractiveDemonstrator"]
+# Seconds per test, so a sample that hangs fails instead of blocking the run.
+timeout = 300
