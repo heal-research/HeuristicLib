@@ -15,6 +15,8 @@ internal static class ConfigurationSettings
         ["Iterations"] = typeof(AlgorithmObservation<,>)
     };
 
+    internal static ValueArray<string> ObservationNames { get; } = [.. Observations.Keys];
+
     internal static Type ObservationType(Value value, Type candidate, Type state, string path) =>
         value is Value.Text text && Observations.TryGetValue(text.Value, out var type)
             ? type.MakeGenericType(candidate, state)

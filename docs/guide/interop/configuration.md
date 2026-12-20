@@ -64,6 +64,27 @@ var reloaded = catalog.Build<IAlgorithm<RealVector>>(ConfigurationJson.Read(save
 
 Construction uses the requested slot to infer type arguments. It checks declared parameters, required properties and public constructors. Omitted optional settings take their C# defaults. Export writes the effective settings and assigns local identifiers to repeated references. The example uses explicit operators because the problem may have no recommendations. Execution compatibility still depends on the problem and the normal run validation.
 
+## Inspect a configuration before constructing it
+
+Use the same catalog to inspect the available inputs and bind a configuration to the type of a slot. For example, an editor can ask which settings a pipeline mutator would need in a real-vector genetic algorithm.
+
+```csharp
+var open = catalog.Describe("GeneticAlgorithm");
+var ga = open.Bind<IAlgorithm<RealVector>>();
+var slot = ga.Parameters["Mutator"];
+var pipeline = catalog.Describe("PipelineMutator").Bind(slot.ValueType);
+var children = pipeline.Parameters["ChildOperators"];
+```
+
+The constructor calls its input `childMutators`. Use the inherited document key `ChildOperators` when editing the document. For a list, `ValueType` describes one element. `ConstructorArgument` identifies the argument and its full input type.
+
+- `IsRequired` means the document must supply the key. `IsNullable` tells you whether explicit null is accepted.
+- Check `HasKnownDefault` before using `DefaultValue`. A constructor can specify a known null default. An optional property such as `PopulationSize` receives its initializer during construction, so its default is unknown to the description.
+- `Bind` returns a description with the inferred `TypeArguments`. An unbound argument remains a generic parameter. For example, binding `CountedAlgorithm` to an algorithm slot can leave the observation type unresolved. Its required `Observation` input offers `Calls` and `Iterations` through `Choices`.
+- `IsBound` only describes generic binding. Settings may still be missing, and execution support still depends on the problem and the configured children.
+
+Open generic types cannot expose the values of their static parameter lists. Descriptions infer their inputs from public static typed members named `<Name>Parameter` beside each `Parameters` list, including inherited lists. Use that convention when writing generic configurations. Once bound, the static lists supply the actual `IParameter` objects. A semantic input such as `Observation` selects a type argument and has no corresponding instance parameter.
+
 ## Authoring and limits
 
 A handwritten configuration can participate through its static parameter declarations and a public constructor. Match constructor argument names to the declared settings, ignoring case. Mark the concrete record with `[Configuration("stable-id")]`. The optional [parameter generator](/contributing/architecture/operator-implementation#optional-parameter-generation) can supply the declarations. Generating them alone leaves the type out of discovery.

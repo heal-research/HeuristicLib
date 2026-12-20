@@ -6,6 +6,11 @@ internal static class GenericBinding
     internal static Type Bind(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs)
     {
         var arguments = Infer(configuration, slot, inputs);
+        return Close(configuration, slot, arguments);
+    }
+
+    internal static Type Close(Type configuration, Type slot, Type[] arguments)
+    {
         if (!configuration.ContainsGenericParameters)
             return configuration;
 

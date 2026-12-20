@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Inspection;
@@ -11,7 +10,6 @@ namespace HEAL.HeuristicLib.Configuration;
 internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> types, ConfigurationDocument document)
 {
     private readonly Dictionary<string, IConfigurationNode> instances = new(StringComparer.Ordinal);
-    private readonly NullabilityInfoContext nullability = new();
 
     internal IConfigurationNode Read(Value value, Type slot, string path)
     {
@@ -84,79 +82,38 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
 
     private IConfigurationNode Construct(ConfigurationDefinition definition, Type type)
     {
-        var parameters = Declared(type).ToArray();
+        var description = new ConfigurationDescription(definition.Type, type);
         var supplied = definition.Parameters;
-        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(CountedAlgorithm<,,>))
-            supplied = supplied.Remove("Observation");
         foreach (var (name, _) in supplied)
-            if (!parameters.Any(parameter => parameter.Name == name))
+            if (!description.Parameters.ContainsKey(name))
                 throw new InvalidOperationException($"{name}: unknown setting on '{definition.Type}'.");
 
-        foreach (var property in type.GetProperties().Where(p => p.IsDefined(typeof(RequiredMemberAttribute))))
-            Required(definition, property.Name);
-
-        var matches = type.GetConstructors().Select(ctor => (Constructor: ctor,
-            Arguments: ctor.GetParameters().Select(arg => (Argument: arg, Parameter: FindParameter(arg, parameters))).ToArray()))
-            .Where(c => c.Arguments.All(a => a.Parameter != null)).ToArray();
-        if (matches.Length != 1)
-            throw new InvalidOperationException($"'{definition.Type}' needs one unambiguous constructor, found {matches.Length}.");
-
-        var (constructor, arguments) = matches[0];
-        var values = new object?[arguments.Length];
-        for (var i = 0; i < arguments.Length; i++)
+        var arguments = new object?[description.Constructor.GetParameters().Length];
+        foreach (var parameter in description.Parameters.Values)
         {
-            var (argument, parameter) = arguments[i];
-            var name = parameter!.Name;
-            values[i] = !supplied.ContainsKey(name) && argument.HasDefaultValue
-                ? argument.DefaultValue
-                : Decode(Required(definition, name), argument.ParameterType, name, nullability.Create(argument).ReadState);
-            supplied = supplied.Remove(name);
+            if (parameter.IsRequired)
+                Required(definition, parameter.Name);
+            if (parameter.ConstructorArgument is not { } argument)
+                continue;
+            arguments[argument.Position] = supplied.TryGetValue(parameter.Name, out var value)
+                ? Decode(value, argument.ParameterType, parameter.Name, parameter.IsNullable)
+                : parameter.DefaultValue;
         }
 
-        var node = (IConfigurationNode)constructor.Invoke(values);
-        // Use the descriptor order, independent of JSON key order or the map's enumeration order.
-        foreach (var parameter in parameters)
+        var node = (IConfigurationNode)description.Constructor.Invoke(arguments);
+        foreach (var parameter in description.Parameters.Values)
         {
-            var name = parameter.Name;
-            if (!supplied.TryGetValue(name, out var value))
-                continue;
-            var property = type.GetProperty(name);
-            var nullable = property is null ? NullabilityState.Unknown : nullability.Create(property).WriteState;
-            node = node.WithParameterValue(name, Decode(value, parameter.ValueType, name, nullable));
+            if (parameter.ConstructorArgument == null && parameter.Parameter != null && supplied.TryGetValue(parameter.Name, out var value))
+                node = node.WithParameterValue(parameter.Name, Decode(value, parameter.ValueType, parameter.Name, parameter.IsNullable));
         }
         return node;
     }
 
-    private static IEnumerable<IParameter> Declared(Type type)
-    {
-        const BindingFlags flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        for (Type? current = type; current != null; current = current.BaseType)
-            if (current.GetProperty("Parameters", flags)?.GetValue(null) is IReadOnlyList<IParameter> declared)
-                foreach (var parameter in declared)
-                    yield return parameter;
-    }
-
-    private static IParameter? FindParameter(ParameterInfo argument, IEnumerable<IParameter> parameters)
-    {
-        var compatible = parameters.Where(p => argument.ParameterType.IsAssignableFrom(p.ValueType)
-            || IsListOf(argument.ParameterType, p.ValueType));
-        var exact = compatible.SingleOrDefault(p => p.Name.Equals(argument.Name, StringComparison.OrdinalIgnoreCase));
-        if (exact != null)
-            return exact;
-        // A role-specific constructor name such as childMutators can forward the inherited ChildOperators slot.
-        if (argument.Name?.StartsWith("child", StringComparison.Ordinal) != true)
-            return null;
-        return compatible.SingleOrDefault(p => p.Name is "ChildOperator" or "ChildOperators");
-    }
-
-    private static bool IsListOf(Type type, Type element) => type.IsGenericType
-        && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>) && type.GetGenericArguments()[0] == element;
-
-    private object? Decode(Value value, Type type, string path, NullabilityState nullable)
+    private object? Decode(Value value, Type type, string path, bool nullable)
     {
         if (value == Value.Null)
         {
-            if (Nullable.GetUnderlyingType(type) != null || (!type.IsValueType && nullable == NullabilityState.Nullable))
+            if (nullable)
                 return null;
             throw new InvalidOperationException($"{path}: null is not permitted.");
         }

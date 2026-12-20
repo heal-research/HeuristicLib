@@ -39,6 +39,12 @@ public sealed class ConfigurationCatalog
     public ConfigurationCatalog Where(Func<string, Type, bool> include) =>
         new(Types.Where(pair => include(pair.Key, pair.Value)).Select(pair => (pair.Key, pair.Value)));
 
+    /// <summary>Describes a selected configuration without constructing it. Bind a slot to refine generic inputs.</summary>
+    public ConfigurationDescription Describe(string id) =>
+        Types.TryGetValue(id, out var type)
+            ? new ConfigurationDescription(id, type)
+            : throw new InvalidOperationException($"Unknown configuration '{id}'.");
+
     /// <summary>Constructs the root and its children, preserving identity for references to the same definition.</summary>
     /// <typeparam name="T">Expected configuration or slot type used to infer generic arguments.</typeparam>
     /// <remarks>Execution compatibility must still be checked in the context of the problem and run.</remarks>
