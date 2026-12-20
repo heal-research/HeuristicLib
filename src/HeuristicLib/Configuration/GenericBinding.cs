@@ -28,11 +28,17 @@ internal static class GenericBinding
         }
     }
 
-    internal static Type[] Infer(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs) =>
-        InferSlot(configuration, slot, inputs) ?? throw new InvalidOperationException($"{configuration} is incompatible with slot {slot}.");
-
-    internal static Type[]? InferSlot(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs)
+    internal static Type[] Infer(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs)
     {
+        var arguments = InferSlot(configuration, slot, out var ambiguous, inputs);
+        if (ambiguous)
+            throw new InvalidOperationException($"Ambiguous binding for {configuration} in {slot}. Multiple contracts match.");
+        return arguments ?? throw new InvalidOperationException($"{configuration} is incompatible with slot {slot}.");
+    }
+
+    internal static Type[]? InferSlot(Type configuration, Type slot, out bool ambiguous, params (Type Pattern, Type Actual)[] inputs)
+    {
+        ambiguous = false;
         var parameters = configuration.GetGenericArguments();
         var matches = new List<Type[]>();
         foreach (var contract in Contracts(configuration))
@@ -63,9 +69,8 @@ internal static class GenericBinding
             matches = alternatives;
         }
 
-        if (matches.Count > 1)
-            throw new InvalidOperationException($"Ambiguous binding for {configuration} in {slot}. Multiple contracts match.");
-        return matches[0];
+        ambiguous = matches.Count > 1;
+        return ambiguous ? null : matches[0];
 
         bool Match(Type pattern, Type actual, Type[] arguments)
         {

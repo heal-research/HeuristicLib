@@ -43,11 +43,13 @@ opened.ValidateReferences().ThrowIfInvalid();
 
 The envelope contains a positive integer `version`, a `root` definition and optional named `definitions`. A definition has a `type` and optional `parameters`. A link uses `{"$ref":"mutation"}`. The writer sorts keys ordinally and escapes structured data containing reserved fields with `$data`. Unknown configuration types and settings survive editing. Extra envelope fields and duplicate keys are errors.
 
-Integers within JavaScript's safe range and finite nonintegral doubles use JSON numbers. The writer tags integral doubles (including negative zero) and nonfinite doubles with `$real`, larger integers with `$integer` and decimals with `$decimal`. For example, `1` and `{"$real":"1"}` preserve the count and fraction alternatives even after a JavaScript client rewrites the JSON. These tags are experimental. A version number is preserved without applying migrations.
+Integers within JavaScript's safe range and finite nonintegral doubles use JSON numbers. The writer tags integral doubles (including negative zero) and nonfinite doubles with `$real`, larger integers with `$integer` and decimals with `$decimal`. For example, `1` and `{"$real":"1"}` preserve the count and fraction alternatives even after a JavaScript client rewrites the JSON. These tags are experimental. The editor preserves positive version numbers without applying migrations. Only version `1` can currently be built.
 
 ## Discover and construct
 
 Only public configuration types that declare their own `[Configuration("id")]` participate. A derived configuration needs its own identifier. A host selects the assemblies to scan and can restrict the resulting catalog with `Where`. Discovery passes identifiers and types to the catalog. Construction never looks up an assembly or CLR type name supplied by the document.
+
+Call `catalog.Validate()` after filtering to check declarations. Each diagnostic identifies an entry by its catalog identifier. Duplicate identifiers still fail discovery because the catalog cannot distinguish them. An open declaration may need additional checks after binding.
 
 Complete the draft and bind the algorithm to a real-vector candidate type.
 
@@ -58,12 +60,16 @@ var complete = opened
     .WithParameterValue("Crossover", new ConfigurationDefinition("RealVector.DiscreteCrossover"))
     .WithParameterValue("MaximumGenerations", 8);
 
+var report = catalog.CheckBuild<GeneticAlgorithm<RealVector>>(complete);
+report.ThrowIfInvalid();
 var algorithm = catalog.Build<GeneticAlgorithm<RealVector>>(complete);
 var saved = ConfigurationJson.Write(catalog.Export(algorithm));
 var reloaded = catalog.Build<IAlgorithm<RealVector>>(ConfigurationJson.Read(saved));
 ```
 
-Construction uses the requested slot to infer type arguments. It checks declared parameters, required properties and public constructors. Omitted optional settings take their C# defaults. Export writes the effective settings and assigns local identifiers to repeated references. The example uses explicit operators because the problem may have no recommendations. Execution compatibility still depends on the problem and the normal run validation.
+Use `CheckBuild<T>` to display diagnostics before construction. It checks the version and references first, then checks reachable declarations, inputs and bindings. It uses the host's converters, so use trusted implementations. It leaves configuration constructors and property initializers untouched. A constructor can still reject the values, and an initializer can supply a child that the host excluded. Call `Build<T>` directly when you only need the constructed graph.
+
+Construction infers type arguments from the requested slot and the supplied children. For example, a consumer wrapper accepting an `IAlgorithm<TCandidate, TSearchState>` child can infer its search state from that child when the root slot specifies only the candidate. A shared definition can get its type arguments from a typed use elsewhere in the graph, even if a reference list comes first. Diagnostics use `root.Mutator` for a slot and `definitions[id]` for a named definition. It checks declared parameters, required properties and public constructors. Omitted optional settings take their C# defaults. Export writes the effective settings and assigns local identifiers to repeated references. The example uses explicit operators because the problem may have no recommendations. Execution compatibility still depends on the problem and the normal run validation.
 
 ## Inspect a configuration before constructing it
 
@@ -98,7 +104,7 @@ var choices = matches.Where(match => match.Compatibility != ConfigurationCompati
     .Select(match => match.ToPortable()).ToArray();
 ```
 
-If you already have the slot description, call `catalog.FindCompatible(ga.Parameters["Mutator"], execution)`. Both queries include every exposed catalog entry, ordered by identifier. Each match includes the candidate description with any bindings inferred from the slot. The portable result contains the identifier, decision and reason.
+If you already have the slot description, call `catalog.FindCompatible(ga.Parameters["Mutator"], execution)`. Both queries return describable entries ordered by identifier. Use `catalog.Validate()` to see why an entry was skipped. Multiple possible contracts remain conditional until the slot is refined. Each match includes the candidate description with any bindings inferred from the slot. The portable result contains the identifier, decision and reason.
 
 - **Compatible** means the declared slot and known execution requirements fit. For example, a Gaussian mutator fits this bounded real-vector execution.
 - **Conditional** means a decision depends on unresolved type arguments, missing execution information, selected children or an instance's own support check. A pipeline can require further checks for each mutator it contains.

@@ -73,6 +73,15 @@ public sealed class ExportReportTests
         catalog.WithConverter(new KelvinConverter()).CheckExport(mutator).Diagnostics.ShouldBeEmpty();
     }
 
+    [Fact]
+    public void MissingListElementsAreReportedAtTheirIndex()
+    {
+        var pipeline = new PipelineMutator<RealVector>([new GaussianMutator(1, 0.1), null!]);
+
+        Catalog.CheckExport(pipeline).Diagnostics.Single().Path.ShouldBe("ChildOperators[1]");
+        Should.Throw<InvalidOperationException>(() => Catalog.Export(pipeline)).Message.ShouldContain("root.ChildOperators[1]");
+    }
+
     private static GeneticAlgorithm<RealVector> Algorithm()
     {
         return GeneticAlgorithm.Create(new UniformDistributedCreator(), new DiscreteCrossover(), new GaussianMutator(1, 0.1),

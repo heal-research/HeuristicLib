@@ -18,8 +18,6 @@ public sealed class ConfigurationCatalog
         var types = new Dictionary<string, Type>(StringComparer.Ordinal);
         foreach (var (id, type) in declarations)
         {
-            if (type.IsAbstract || !typeof(IConfigurationNode).IsAssignableFrom(type))
-                throw new InvalidOperationException($"'{id}' must identify a concrete configuration, found {type}.");
             if (!types.TryAdd(id, type))
                 throw new InvalidOperationException($"'{id}' identifies both {types[id]} and {type}.");
             identifiers.Add(type, id);
@@ -29,21 +27,52 @@ public sealed class ConfigurationCatalog
 
     /// <summary>Collects public types that declare their own <see cref="ConfigurationAttribute"/> in the selected assemblies.</summary>
     /// <remarks>Only select trusted assemblies. Construction invokes the exposed types' code.</remarks>
-    /// <exception cref="InvalidOperationException">An identifier is ambiguous or identifies an invalid configuration type.</exception>
-    public static ConfigurationCatalog Discover(params Assembly[] assemblies) =>
-        new(from assembly in assemblies.Distinct()
-            from type in assembly.GetExportedTypes()
-            let declaration = type.GetCustomAttribute<ConfigurationAttribute>(inherit: false)
-            where declaration != null
-            select (declaration.Id, type), new ConfigurationSettings());
+    /// <exception cref="InvalidOperationException">An identifier is ambiguous.</exception>
+    public static ConfigurationCatalog Discover(params Assembly[] assemblies)
+    {
+        ArgumentNullException.ThrowIfNull(assemblies);
+        foreach (var assembly in assemblies)
+            ArgumentNullException.ThrowIfNull(assembly);
+        return new(from assembly in assemblies.Distinct()
+                   from type in assembly.GetExportedTypes()
+                   let declaration = type.GetCustomAttribute<ConfigurationAttribute>(inherit: false)
+                   where declaration != null
+                   select (declaration.Id, type), new ConfigurationSettings());
+    }
 
     /// <summary>Returns a catalog with a converter for an additional setting type. Built-in conversions are fixed.</summary>
     public ConfigurationCatalog WithConverter<T>(IConfigurationValueConverter<T> converter) =>
         new(Types.Select(pair => (pair.Key, pair.Value)), settings.With(converter));
 
     /// <summary>Restricts discovery, construction and export to a subset of this catalog.</summary>
-    public ConfigurationCatalog Where(Func<string, Type, bool> include) =>
-        new(Types.Where(pair => include(pair.Key, pair.Value)).Select(pair => (pair.Key, pair.Value)), settings);
+    public ConfigurationCatalog Where(Func<string, Type, bool> include)
+    {
+        ArgumentNullException.ThrowIfNull(include);
+        return new(Types.Where(pair => include(pair.Key, pair.Value)).Select(pair => (pair.Key, pair.Value)), settings);
+    }
+
+    /// <summary>Checks the declarations retained by this host. Paths identify catalog entries.</summary>
+    /// <remarks>Open declarations may need further checks after binding a concrete slot.</remarks>
+    public ValidationReport Validate()
+    {
+        var diagnostics = new List<ValidationDiagnostic>();
+        foreach (var id in Types.Keys.Order(StringComparer.Ordinal))
+            TryDescribe(id, diagnostics);
+        return new ValidationReport(diagnostics.ToValueArray());
+    }
+
+    private ConfigurationDescription? TryDescribe(string id, List<ValidationDiagnostic>? diagnostics = null)
+    {
+        try
+        {
+            return Describe(id);
+        }
+        catch (Exception exception) when (ConfigurationDescription.IsDeclarationError(exception))
+        {
+            diagnostics?.Add(new ValidationDiagnostic(id, exception.GetBaseException().Message));
+            return null;
+        }
+    }
 
     /// <summary>Describes a selected configuration without constructing it. Bind a slot to refine generic inputs.</summary>
     public ConfigurationDescription Describe(string id) =>
@@ -51,7 +80,7 @@ public sealed class ConfigurationCatalog
             ? new ConfigurationDescription(id, type, settings)
             : throw new InvalidOperationException($"Unknown configuration '{id}'.");
 
-    /// <summary>Checks every exposed candidate for a child slot, including conditional and incompatible matches.</summary>
+    /// <summary>Checks every describable candidate for a child slot, including conditional and incompatible matches.</summary>
     /// <param name="slot">The child or child list to populate. A reference selects an existing node instead.</param>
     /// <param name="execution">The execution at this slot, after any parent mappings, if known.</param>
     public ValueArray<ConfigurationMatch> FindCompatible(ParameterDescription slot, ExecutionSignature? execution = null)
@@ -59,7 +88,11 @@ public sealed class ConfigurationCatalog
         ArgumentNullException.ThrowIfNull(slot);
         if (slot.Participation != ParameterParticipation.Child)
             throw new ArgumentException($"'{slot.Name}' is not a child slot.", nameof(slot));
-        return [.. Types.Keys.Order(StringComparer.Ordinal).Select(id => ConfigurationMatch.For(Describe(id), slot.ValueType, execution))];
+        var matches = new List<ConfigurationMatch>();
+        foreach (var id in Types.Keys.Order(StringComparer.Ordinal))
+            if (TryDescribe(id) is { } candidate)
+                matches.Add(ConfigurationMatch.For(candidate, slot.ValueType, execution));
+        return matches.ToValueArray();
     }
 
     /// <summary>Inspects a child slot in a draft. Only the owners along the path need to be present.</summary>
@@ -67,6 +100,7 @@ public sealed class ConfigurationCatalog
     public ValueArray<ConfigurationMatch> FindCompatible<TRoot>(ConfigurationDocument document, string path, ExecutionSignature? execution = null)
         where TRoot : class, IConfigurationNode
     {
+        ArgumentNullException.ThrowIfNull(document);
         var type = typeof(TRoot);
         ParameterDescription? slot = null;
         foreach (var step in document.Trace(path))
@@ -79,13 +113,29 @@ public sealed class ConfigurationCatalog
         return FindCompatible(slot ?? throw new ArgumentException("Expected a child path.", nameof(path)), execution);
     }
 
+    /// <summary>Checks a document against a root slot without invoking configuration constructors.</summary>
+    /// <remarks>Uses the host's converters. Constructors, property defaults and execution validation can still fail separately.</remarks>
+    public ValidationReport CheckBuild<T>(ConfigurationDocument document) where T : class, IConfigurationNode
+    {
+        var report = CheckDocument(document);
+        return report.IsValid ? new ConfigurationReader(Types, document, settings).Check(typeof(T)) : report;
+    }
+
+    private static ValidationReport CheckDocument(ConfigurationDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return document.Version == ConfigurationDocument.CurrentVersion
+            ? document.ValidateReferences()
+            : new ValidationReport([new ValidationDiagnostic("version", $"Unsupported configuration document version {document.Version}.")]);
+    }
+
     /// <summary>Constructs the root and its children, preserving identity for references to the same definition.</summary>
     /// <typeparam name="T">Expected configuration or slot type used to infer generic arguments.</typeparam>
     /// <remarks>Execution compatibility must still be checked in the context of the problem and run.</remarks>
     public T Build<T>(ConfigurationDocument document) where T : class, IConfigurationNode
     {
-        document.ValidateReferences().ThrowIfInvalid();
-        var root = (T)new ConfigurationReader(Types, document, settings).Read(document.Root, typeof(T), "root");
+        CheckDocument(document).ThrowIfInvalid();
+        var root = (T)new ConfigurationReader(Types, document, settings).Build(typeof(T));
         // A constructor can supply a child that the document omitted, such as the GA's default selector.
         foreach (var (path, parameter, value) in root.GetParameterValues())
         {
@@ -108,9 +158,17 @@ public sealed class ConfigurationCatalog
     }
 
     /// <summary>Checks whether the current graph can be exported by this catalog, independently of run validation.</summary>
-    public ValidationReport CheckExport(IConfigurationNode root) => new ConfigurationWriter(identifiers, settings).Check(root);
+    public ValidationReport CheckExport(IConfigurationNode root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        return new ConfigurationWriter(identifiers, settings).Check(root);
+    }
 
     /// <summary>Captures the effective settings of a configuration graph, including defaults and shared references.</summary>
     /// <exception cref="InvalidOperationException">A type is unavailable or a value cannot be represented in a document.</exception>
-    public ConfigurationDocument Export(IConfigurationNode root) => new ConfigurationWriter(identifiers, settings).Write(root);
+    public ConfigurationDocument Export(IConfigurationNode root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        return new ConfigurationWriter(identifiers, settings).Write(root);
+    }
 }

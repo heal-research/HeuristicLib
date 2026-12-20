@@ -51,4 +51,16 @@ public sealed class ConfigurationDescriptionSpecs
         choices.ShouldContain(new PortableConfigurationMatch("RealVector.GaussianMutator", ConfigurationCompatibility.Compatible, null));
         choices.Single(choice => choice.Id == "PipelineMutator").Compatibility.ShouldBe(ConfigurationCompatibility.Conditional);
     }
+
+    [Fact]
+    public void CheckAnIncompleteDraftBeforeCallingItsConstructors()
+    {
+        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+        catalog.Validate().ThrowIfInvalid();
+        var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm"));
+
+        var report = catalog.CheckBuild<IAlgorithm<RealVector>>(draft);
+
+        report.Diagnostics.Select(d => d.Path).ShouldContain("root.Mutator");
+    }
 }

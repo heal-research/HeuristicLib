@@ -39,6 +39,8 @@ public sealed class ConfigurationDescription
 
     private ConfigurationDescription(string id, Type type, ConfigurationSettings settings, ValueArray<Type> arguments)
     {
+        if (type.IsAbstract || !typeof(IConfigurationNode).IsAssignableFrom(type))
+            throw new InvalidOperationException($"'{id}' must identify a concrete configuration, found {type}.");
         this.settings = settings;
         Id = id;
         ConfigurationType = type;
@@ -131,6 +133,9 @@ public sealed class ConfigurationDescription
         }
     }
 
+    internal static bool IsDeclarationError(Exception error) =>
+        error is InvalidOperationException or ArgumentException or AmbiguousMatchException or TargetInvocationException or TypeInitializationException;
+
     private sealed record Declaration(string Name, Type ValueType, IParameter? Parameter, Type Descriptor);
 
     private static IEnumerable<Declaration> Declarations(Type type)
@@ -145,7 +150,11 @@ public sealed class ConfigurationDescription
             {
                 if (list.GetValue(null) is IReadOnlyList<IParameter> parameters)
                     foreach (var p in parameters)
+                    {
+                        if (p == null)
+                            throw new InvalidOperationException($"A parameter declaration on {current} is null.");
                         yield return new Declaration(p.Name, p.ValueType, p, p.GetType());
+                    }
                 continue;
             }
 

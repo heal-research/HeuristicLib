@@ -110,11 +110,33 @@ internal sealed class ConfigurationSettings
         };
     }
 
-    internal object Decode(Value value, Type target, string path)
+    internal object? Decode(Value value, Type target, string path, List<ValidationDiagnostic> diagnostics)
+    {
+        try
+        {
+            if ((Nullable.GetUnderlyingType(target) ?? target) == typeof(RealVector) && value is Value.Sequence elements)
+            {
+                var coordinates = new double[elements.Items.Count];
+                var before = diagnostics.Count;
+                for (var i = 0; i < coordinates.Length; i++)
+                    if (Decode(elements.Items[i], typeof(double), $"{path}[{i}]", diagnostics) is double coordinate)
+                        coordinates[i] = coordinate;
+                return diagnostics.Count == before ? new RealVector(coordinates) : null;
+            }
+            return DecodeScalar(value, target);
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or FormatException or OverflowException)
+        {
+            diagnostics.Add(new ValidationDiagnostic(path, error.Message));
+            return null;
+        }
+    }
+
+    private object DecodeScalar(Value value, Type target)
     {
         var type = Nullable.GetUnderlyingType(target) ?? target;
         if (conversions.TryGetValue(type, out var conversion))
-            return ConvertSetting(() => conversion.Decode(value), path);
+            return conversion.Decode(value) ?? throw new InvalidOperationException("The converter returned null.");
         if (type == typeof(CountOrFraction))
         {
             if (value is Value.Real rate)
@@ -122,8 +144,6 @@ internal sealed class ConfigurationSettings
             if (value is Value.Integer count && count.Value >= int.MinValue && count.Value <= int.MaxValue)
                 return CountOrFraction.FromCount((int)count.Value);
         }
-        if (type == typeof(RealVector) && value is Value.Sequence elements)
-            return new RealVector(elements.Items.Select((item, i) => (double)Decode(item, typeof(double), $"{path}[{i}]")));
 
         return value switch
         {
@@ -136,19 +156,7 @@ internal sealed class ConfigurationSettings
                 && new BigInteger((double)n.Value) == n.Value => (double)n.Value,
             Value.Real number when type == typeof(double) => number.Value,
             Value.DecimalNumber number when type == typeof(decimal) => number.Value,
-            _ => throw new InvalidOperationException($"{path}: value does not fit {target}.")
+            _ => throw new InvalidOperationException($"value does not fit {target}.")
         };
-    }
-
-    private static T ConvertSetting<T>(Func<T?> convert, string path) where T : class
-    {
-        try
-        {
-            return convert() ?? throw new InvalidOperationException("The converter returned null.");
-        }
-        catch (Exception error) when (error is ArgumentException or InvalidOperationException or FormatException or OverflowException)
-        {
-            throw new InvalidOperationException($"{path}: {error.Message}", error);
-        }
     }
 }

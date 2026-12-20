@@ -22,7 +22,16 @@ public sealed record ConfigurationMatch(ConfigurationDescription Description, Co
 
     internal static ConfigurationMatch For(ConfigurationDescription candidate, Type slot, ExecutionSignature? execution)
     {
-        var arguments = GenericBinding.InferSlot(candidate.ConfigurationType, slot);
+        if (slot.IsGenericParameter)
+        {
+            foreach (var constraint in slot.GetGenericParameterConstraints())
+                if (GenericBinding.InferSlot(candidate.ConfigurationType, constraint, out var multiple) == null && !multiple)
+                    return new(candidate, ConfigurationCompatibility.Incompatible, "The configuration does not satisfy the slot constraints.");
+            return new(candidate, ConfigurationCompatibility.Conditional, "The slot type remains unresolved.");
+        }
+        var arguments = GenericBinding.InferSlot(candidate.ConfigurationType, slot, out var ambiguous);
+        if (ambiguous)
+            return new(candidate, ConfigurationCompatibility.Conditional, "Multiple contracts match. Refine the slot to select one.");
         if (arguments == null)
             return new(candidate, ConfigurationCompatibility.Incompatible, "The configuration does not implement the slot contract.");
 
@@ -34,6 +43,10 @@ public sealed record ConfigurationMatch(ConfigurationDescription Description, Co
         catch (InvalidOperationException error) when (error.InnerException is ArgumentException)
         {
             return new(candidate, ConfigurationCompatibility.Incompatible, "The inferred arguments violate a generic constraint.");
+        }
+        catch (Exception error) when (ConfigurationDescription.IsDeclarationError(error))
+        {
+            return new(candidate, ConfigurationCompatibility.Incompatible, "The bound declaration cannot be described.");
         }
 
         if (!bound.IsBound || slot.ContainsGenericParameters)

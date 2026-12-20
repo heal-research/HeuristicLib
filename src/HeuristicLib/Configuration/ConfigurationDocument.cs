@@ -7,11 +7,13 @@ namespace HEAL.HeuristicLib.Configuration;
 /// <remarks>Each inline occurrence is independent. Only a reference establishes shared identity.</remarks>
 public sealed record ConfigurationDocument
 {
+    internal const int CurrentVersion = 1;
+
     public ConfigurationDefinition Root { get; }
     public ValueMap<string, ConfigurationDefinition> Definitions { get; }
     public int Version { get; }
 
-    public ConfigurationDocument(ConfigurationDefinition root, ValueMap<string, ConfigurationDefinition> definitions = default, int version = 1)
+    public ConfigurationDocument(ConfigurationDefinition root, ValueMap<string, ConfigurationDefinition> definitions = default, int version = CurrentVersion)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(version);

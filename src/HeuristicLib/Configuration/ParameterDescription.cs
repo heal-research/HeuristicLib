@@ -43,7 +43,8 @@ public sealed class ParameterDescription
     public bool IsNullable { get; }
 
     /// <summary>Whether a default can be read without constructing the configuration.</summary>
-    public bool HasKnownDefault => !IsRequired && ConstructorArgument?.HasDefaultValue == true;
+    public bool HasKnownDefault => !IsRequired && ConstructorArgument is { HasDefaultValue: true } &&
+        (IsNullable || ConstructorArgument.DefaultValue != null);
 
     /// <summary>The declared constructor default. Check <see cref="HasKnownDefault"/> to distinguish a known null from an unknown default.</summary>
     public object? DefaultValue => HasKnownDefault ? ConstructorArgument!.DefaultValue : null;
@@ -87,7 +88,7 @@ public sealed class ParameterDescription
             shape = new ParameterShape.Sequence(shape);
 
         ConfigurationValue? known = null;
-        if (HasKnownDefault && (DefaultValue == null || shape is not (ParameterShape.Unknown or ParameterShape.Runtime)))
+        if (HasKnownDefault && shape is not ParameterShape.Runtime && (DefaultValue == null || shape is not ParameterShape.Unknown))
         {
             try
             {

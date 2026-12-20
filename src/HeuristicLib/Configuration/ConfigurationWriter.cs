@@ -59,7 +59,8 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> iden
                     break;
                 case IReadOnlyList<IConfigurationNode> list:
                     for (var i = 0; i < list.Count; i++)
-                        CountUses(list[i], $"{location}[{i}]");
+                        if (list[i] is { } item)
+                            CountUses(item, $"{location}[{i}]");
                     break;
             }
         }
@@ -102,8 +103,10 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> iden
         return new ConfigurationDefinition(id ?? type.Name, settings);
     }
 
-    private Value Child(IConfigurationNode child, string path)
+    private Value Child(IConfigurationNode? child, string path)
     {
+        if (child == null)
+            return Report(path, "expected a configuration.");
         if (names[child] is not { } id)
             return Describe(child, path);
         // Inside a cycle a check stores a placeholder first. The outer description replaces it.
