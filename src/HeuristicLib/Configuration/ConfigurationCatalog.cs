@@ -96,7 +96,11 @@ public sealed class ConfigurationCatalog
     }
 
     /// <summary>Inspects a child slot in a draft. Only the owners along the path need to be present.</summary>
-    /// <remarks>The optional execution describes the target slot. No constructor or instance mapping is invoked.</remarks>
+    /// <remarks>
+    /// The matches describe what can replace the slot's current child, so that child does not constrain them. Siblings and
+    /// other uses of a referenced definition still do. The optional execution describes the target slot. No constructor or
+    /// instance mapping is invoked.
+    /// </remarks>
     public ValueArray<ConfigurationMatch> FindCompatible<TRoot>(ConfigurationDocument document, string path, ExecutionSignature? execution = null)
         where TRoot : class, IConfigurationNode => FindCompatible(document, path, typeof(TRoot), execution);
 
@@ -105,7 +109,7 @@ public sealed class ConfigurationCatalog
     {
         ArgumentNullException.ThrowIfNull(document);
         RequireRootType(rootType);
-        var slot = new ConfigurationReader(Types, document, settings).ResolveSlot(rootType, path);
+        var slot = new ConfigurationReader(Types, document.WithoutOccurrence(path), settings).ResolveSlot(rootType, path);
         return FindCompatible(slot, execution);
     }
 

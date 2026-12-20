@@ -5,7 +5,8 @@ namespace HEAL.HeuristicLib.Configuration;
 /// A match lists the configuration's arguments in declaration order. An unbound argument remains the configuration's own
 /// generic parameter. Any other generic parameter, such as one that a partially bound slot leaves open, stands for an unknown
 /// type: it fits anything and binds nothing, while the known parts around it still have to agree. A slot typed by a generic
-/// parameter accepts what all of its type constraints accept.
+/// parameter accepts what all of its type constraints accept. Inference unifies type arguments exactly. A closed configuration
+/// in a closed slot has nothing to infer and fits by CLR assignability, which includes declared variance.
 /// </remarks>
 internal static class GenericBinding
 {
@@ -57,6 +58,8 @@ internal static class GenericBinding
     {
         var parameters = configuration.GetGenericArguments();
         List<Type[]> matches = [known?.ToArray() ?? parameters];
+        if (!configuration.ContainsGenericParameters && !slot.ContainsGenericParameters)
+            return slot.IsAssignableFrom(configuration) ? matches : [];
         foreach (var target in Targets(slot))
             matches = [.. matches.SelectMany(match => Contracts(configuration)
                 .Select(contract => Match(parameters, contract, target, match))).OfType<Type[]>()];
@@ -85,8 +88,7 @@ internal static class GenericBinding
     }
 
     /// <summary>Whether a configuration type, possibly open, can fill the slot.</summary>
-    internal static bool Fits(Type type, Type slot) =>
-        type.ContainsGenericParameters || slot.ContainsGenericParameters ? Matches(type, slot).Count > 0 : slot.IsAssignableFrom(type);
+    internal static bool Fits(Type type, Type slot) => Matches(type, slot).Count > 0;
 
     private static List<Type[]> Distinct(IEnumerable<Type[]> matches)
     {

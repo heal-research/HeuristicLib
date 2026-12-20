@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using HEAL.HeuristicLib.Execution;
 using static HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
@@ -45,6 +46,28 @@ public sealed record ConfigurationDocument
 
     /// <summary>Remove a supplied setting or list item. Use an explicit null to keep a setting present.</summary>
     public ConfigurationDocument WithoutParameterValue(string path) => Change(path, null);
+
+    /// <summary>Removes the value at the path, if any, so that it does not constrain the slot it would vacate.</summary>
+    /// <remarks>
+    /// Like <see cref="WithoutParameterValue"/>, this removes one occurrence: a referenced definition keeps its other uses,
+    /// and a path through a referenced definition edits it for all uses. An absent target or a path that cannot be followed
+    /// leaves the draft unchanged.
+    /// </remarks>
+    internal ConfigurationDocument WithoutOccurrence(string path)
+    {
+        var remaining = ParameterPath.Parse(path).Steps.Count;
+        foreach (var slot in Trace(path))
+        {
+            // An absent target leaves nothing to remove. Before the target, the caller reports a path the trace cannot follow.
+            if (!slot.TryRead(out var value))
+                return this;
+            if (--remaining == 0)
+                return WithoutParameterValue(path);
+            if (value is Reference link ? !Definitions.ContainsKey(link.Id) : value is not ConfigurationDefinition)
+                return this;
+        }
+        return this;
+    }
 
     private ConfigurationDocument Change(string path, ConfigurationValue? value)
     {
@@ -104,6 +127,18 @@ public sealed record ConfigurationDocument
     {
         public ConfigurationValue Read(string path) =>
             Index is int i ? Items(path, i)[i] : StoredValue(path);
+
+        public bool TryRead([NotNullWhen(true)] out ConfigurationValue? value)
+        {
+            value = null;
+            if (!Owner.Parameters.TryGetValue(Name, out var stored))
+                return false;
+            if (Index is not int i)
+                value = stored;
+            else if (stored is Sequence sequence && i < sequence.Items.Count)
+                value = sequence.Items[i];
+            return value is not null;
+        }
 
         private ConfigurationValue StoredValue(string path) =>
             Owner.Parameters.TryGetValue(Name, out var value) ? value

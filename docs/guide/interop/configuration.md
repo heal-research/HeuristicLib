@@ -103,6 +103,12 @@ The constructor calls its input `childMutators`. Use the inherited document key 
 
 Open generic types cannot expose the values of their static parameter lists. Descriptions infer their inputs from public static typed members named `<Name>Parameter` beside each `Parameters` list, including inherited lists. Use that convention when writing generic configurations. Once bound, the static lists supply the actual `IParameter` objects. A semantic input such as `Observation` selects a type argument and has no corresponding instance parameter.
 
+### Generic matching limits
+
+When both the candidate and the slot have fully specified types, the catalog uses CLR assignability. For example, an `IConfigurationNode<AdaptedScale>` fits an `IConfigurationNode<IAdaptation>` slot because the node's type parameter is covariant and `AdaptedScale` implements `IAdaptation`. This applies whether the document stores the child inline or by reference.
+
+For open types, inference matches type arguments exactly. It does not search for a common base type through variance or infer an argument from an array element type such as `T[]`. A candidate query can leave constraints such as `class`, `struct`, `new()` or constraints involving another type parameter unresolved. Check the completed draft with `CheckBuild` before construction.
+
 ## Find candidates for a child slot
 
 Query the catalog when a user opens a child selector. An incomplete draft is sufficient. The following example asks about the genetic algorithm's mutation slot before any children have been selected.
@@ -121,7 +127,9 @@ If you already have the slot description, call `catalog.FindCompatible(ga.Parame
 - **Conditional** means a decision depends on unresolved type arguments, missing execution information, selected children or an instance's own support check. A pipeline can require further checks for each mutator it contains.
 - **Incompatible** means a declared requirement fails. A selector cannot fill a mutation slot. A Gaussian mutator requires more than a general real-vector search space.
 
-Paths can cross references and list entries, such as `Mutator.ChildOperators[0]`. The owners along the path must exist. Supplied children and typed references can refine the slot. For example, the first algorithm in a cycle can determine the search state when choosing the next one. The target can be absent. For a reference list, offer existing nodes from the graph. Use candidate discovery for child slots only.
+Paths can cross references and list entries, such as `Mutator.ChildOperators[0]`. The owners along the path must exist. The target can be absent. For a reference list, offer existing nodes from the graph. Use candidate discovery for child slots only.
+
+When the target already has a child, `FindCompatible` asks what could replace it. The query ignores that child's contribution to type inference. Siblings, other list entries and other uses of a shared definition still constrain the result. For example, replacing the only algorithm in a cycle can leave its search state open and yield a **Conditional** match. If another algorithm remains in the cycle, it can determine the required search state. The query leaves the draft unchanged.
 
 Supply the execution **at the slot** when known. A parent can map its children to a different execution. Discovery never constructs the parent to evaluate its mappings. Omit the execution if the mapping is unknown.
 

@@ -10,7 +10,10 @@ public sealed class DraftSlotTests
     private static readonly ConfigurationCatalog Catalog =
         ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly, typeof(CatalogValidationTests).Assembly)
             .Where((id, type) => type.Assembly == typeof(GeneticAlgorithm<>).Assembly ||
-                id is "Review.Constrained" or "Review.Dual" or "Consumer.CoolingOffset");
+                id is "Review.Constrained" or "Review.Dual" or "Consumer.CoolingOffset" || id.StartsWith("Draft.", StringComparison.Ordinal));
+
+    private static readonly ConfigurationDefinition Int = new("Draft.IntRole");
+    private static readonly ConfigurationDefinition Text = new("Draft.TextRole");
 
     [Fact]
     public void ABareConstrainedSlotBindsACandidateThroughItsConstraint()
@@ -124,6 +127,132 @@ public sealed class DraftSlotTests
         Portable(matches).ShouldBe(Portable(Catalog.FindCompatible(Catalog.Describe("Counted").Parameters["Counter"])));
     }
 
+    // The open root leaves the argument to the children, so only the current child closes the queried slot.
+    [Theory]
+    [InlineData("inline")]
+    [InlineData("reference")]
+    [InlineData("list item")]
+    [InlineData("through a reference")]
+    public void TheCurrentChildDoesNotConstrainItsReplacement(string occupant)
+    {
+        var (draft, path) = occupant switch
+        {
+            "inline" => (Draft(HolderOf(Int)), "Main"),
+            "reference" => (Draft(HolderOf(new Value.Reference("x")), ("x", Int)), "Main"),
+            "list item" => (Draft(ManyOf(Int)), "Items[0]"),
+            _ => (Draft(HolderOf(new Value.Reference("h")), ("h", HolderOf(Int))), "Main.Main")
+        };
+
+        var matches = Catalog.FindCompatible<IConfigurationNode>(draft, path);
+
+        Compatibility(matches, "Draft.TextRole").ShouldBe(ConfigurationCompatibility.Conditional);
+        Compatibility(matches, "Draft.GenericRole").ShouldBe(ConfigurationCompatibility.Conditional);
+        Catalog.CheckBuild<IConfigurationNode>(draft.WithParameterValue(path, Text)).Diagnostics.ShouldBeEmpty();
+    }
+
+    // Only an int role at the path lets each draft build, whatever the current child is.
+    [Theory]
+    [InlineData("sibling")]
+    [InlineData("list sibling")]
+    [InlineData("other use of the reference")]
+    [InlineData("broken reference")]
+    [InlineData("owner typed by its use")]
+    public void OtherChildrenStillConstrainTheReplacement(string constraint)
+    {
+        var (draft, path) = constraint switch
+        {
+            "sibling" => (Draft(HolderOf(Int, Int)), "Main"),
+            "list sibling" => (Draft(ManyOf(Text, Int)), "Items[0]"),
+            "other use of the reference" => (Draft(HolderOf(new Value.Reference("x"), new Value.Reference("x")), ("x", Int)), "Main"),
+            "broken reference" => (Draft(HolderOf(new Value.Reference("missing"), new Value.Reference("x")), ("x", Int)), "Main"),
+            _ => (Draft(ManyOf(new Value.Reference("h"), Int), ("h", HolderOf(Text))), "Items[0].Main")
+        };
+
+        var matches = Catalog.FindCompatible<IConfigurationNode>(draft, path);
+
+        Compatibility(matches, "Draft.TextRole").ShouldBe(ConfigurationCompatibility.Incompatible);
+        var generic = matches.Single(match => match.Description.Id == "Draft.GenericRole");
+        generic.Compatibility.ShouldBe(ConfigurationCompatibility.Compatible);
+        generic.Description.TypeArguments.ShouldBe([typeof(int)]);
+        Catalog.CheckBuild<IConfigurationNode>(draft.WithParameterValue(path, Text)).IsValid.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ACountedOperatorUnderAnOpenRootCanCountAnotherOperation()
+    {
+        var draft = Draft(new ConfigurationDefinition("Counted",
+        [
+            ("ChildOperator", new ConfigurationDefinition("RealVector.GaussianMutator", [("Positions", 1), ("MutationStrength", 0.1)])),
+            ("Counter", new ConfigurationDefinition("Counter"))
+        ]));
+        var crossover = new ConfigurationDefinition("RealVector.DiscreteCrossover");
+
+        var matches = Catalog.FindCompatible<IConfigurationNode>(draft, "ChildOperator");
+
+        Compatibility(matches, crossover.Type).ShouldNotBe(ConfigurationCompatibility.Incompatible);
+        Catalog.Build<IConfigurationNode>(draft.WithParameterValue("ChildOperator", crossover))
+            .ShouldBeOfType<Counted<Crossover, RealVector>>();
+    }
+
+    private static ConfigurationDocument Draft(ConfigurationDefinition root, params (string Id, ConfigurationDefinition Definition)[] definitions) =>
+        new(root, [.. definitions]);
+
+    private static ConfigurationDefinition HolderOf(Value main, Value? hint = null) =>
+        new("Draft.Holder", hint is null ? [("Main", main)] : [("Main", main), ("Hint", hint)]);
+
+    private static ConfigurationDefinition ManyOf(params Value[] items) => new("Draft.Many", [("Items", new Value.Sequence([.. items]))]);
+
+    private static ConfigurationCompatibility Compatibility(ValueArray<ConfigurationMatch> matches, string id) =>
+        matches.Single(match => match.Description.Id == id).Compatibility;
+
     private static PortableConfigurationMatch[] Portable(ValueArray<ConfigurationMatch> matches) =>
         [.. matches.Select(match => match.ToPortable())];
+
+    public interface IRole<T> : IConfigurationNode
+    {
+        Type ItemType => typeof(T);
+    }
+
+    [Configuration("Draft.IntRole")]
+    public sealed record IntRole : IRole<int>;
+
+    [Configuration("Draft.TextRole")]
+    public sealed record TextRole : IRole<string>;
+
+    [Configuration("Draft.GenericRole")]
+    public sealed record GenericRole<T> : IRole<T>;
+
+    // Main and Hint constrain the same argument.
+    [Configuration("Draft.Holder")]
+    public sealed record Holder<T>(IRole<T> Main, IRole<T>? Hint = null) : IRole<T>
+    {
+        public static Parameter<Holder<T>, IRole<T>> MainParameter { get; } =
+            new(nameof(Main), static holder => holder.Main, static (holder, value) => holder with { Main = value });
+
+        public static Parameter<Holder<T>, IRole<T>?> HintParameter { get; } =
+            new(nameof(Hint), static holder => holder.Hint, static (holder, value) => holder with { Hint = value });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [MainParameter, HintParameter];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    // The items constrain each other, as the algorithms of a cycle do.
+    [Configuration("Draft.Many")]
+    public sealed record Many<T> : IRole<T>
+    {
+        public Many(IReadOnlyList<IRole<T>> items)
+        {
+            Items = [.. items];
+        }
+
+        public ValueArray<IRole<T>> Items { get; init; }
+
+        public static ListParameter<Many<T>, IRole<T>> ItemsParameter { get; } =
+            new(nameof(Items), static many => many.Items, static (many, items) => many with { Items = [.. items] });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [ItemsParameter];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
 }

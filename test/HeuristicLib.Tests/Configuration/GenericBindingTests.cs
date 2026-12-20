@@ -9,7 +9,7 @@ using static HEAL.HeuristicLib.Configuration.GenericBinding;
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
 /// <summary>
-/// Experiment with exact generic type matches before selecting a discovery mechanism.
+/// Open generic types match exactly, and closed types by CLR assignability.
 /// Reflection here inspects the open CLR signatures that a generator would see in source.
 /// No assembly scanning, configuration construction or implicit choice between alternatives.
 /// </summary>
@@ -95,6 +95,24 @@ public sealed class GenericBindingTests
         Should.Throw<InvalidOperationException>(() => Bind(counted, slot, input)).Message.ShouldContain(observation.Name);
         Bind(counted, slot, input, (observation, typeof(AlgorithmCallObservation<RealVector, PopulationState<RealVector>>)))
             .ShouldBe(typeof(CountedAlgorithm<RealVector, PopulationState<RealVector>, AlgorithmCallObservation<RealVector, PopulationState<RealVector>>>));
+    }
+
+    // fit: CLR assignability of a closed configuration to a closed slot. Out widens reference-type arguments only.
+    [Theory]
+    [InlineData(typeof(CovariantScale), typeof(IConfigurationNode<IAdaptation>), true)] // library contract
+    [InlineData(typeof(TextVariant), typeof(IVariant<object>), true)] // consumer contract
+    [InlineData(typeof(InvariantScale), typeof(IInvariantAdaptation<IAdaptation>), false)] // invariant parameter
+    [InlineData(typeof(BroadAdaptation), typeof(IConfigurationNode<AdaptedScale>), false)] // narrowing direction
+    [InlineData(typeof(NumberVariant), typeof(IVariant<object>), false)] // value-type argument, although object accepts int
+    public void AClosedConfigurationFitsAClosedSlotByAssignability(Type configuration, Type slot, bool fits)
+    {
+        Matches(configuration, slot).Count.ShouldBe(fits ? 1 : 0);
+    }
+
+    [Fact]
+    public void OpenInferenceBindsTheArgumentOfACovariantSlotExactly()
+    {
+        Infer(typeof(GenericVariant<>), typeof(IVariant<object>)).ShouldBe([typeof(object)]);
     }
 
     [Fact]
