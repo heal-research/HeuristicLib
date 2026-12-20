@@ -11,6 +11,7 @@ using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Problems.TestFunctions;
 
 var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm",
 [
@@ -84,6 +85,39 @@ The constructor calls its input `childMutators`. Use the inherited document key 
 - `IsBound` only describes generic binding. Settings may still be missing, and execution support still depends on the problem and the configured children.
 
 Open generic types cannot expose the values of their static parameter lists. Descriptions infer their inputs from public static typed members named `<Name>Parameter` beside each `Parameters` list, including inherited lists. Use that convention when writing generic configurations. Once bound, the static lists supply the actual `IParameter` objects. A semantic input such as `Observation` selects a type argument and has no corresponding instance parameter.
+
+## Find candidates for a child slot
+
+Query the catalog when a user opens a child selector. An incomplete draft is sufficient. The following example asks about the genetic algorithm's mutation slot before any children have been selected.
+
+```csharp
+var empty = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm"));
+var execution = ExecutionSignature.For<BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>();
+var matches = catalog.FindCompatible<IAlgorithm<RealVector>>(empty, "Mutator", execution);
+var choices = matches.Where(match => match.Compatibility != ConfigurationCompatibility.Incompatible)
+    .Select(match => match.ToPortable()).ToArray();
+```
+
+If you already have the slot description, call `catalog.FindCompatible(ga.Parameters["Mutator"], execution)`. Both queries include every exposed catalog entry, ordered by identifier. Each match includes the candidate description with any bindings inferred from the slot. The portable result contains the identifier, decision and reason.
+
+- **Compatible** means the declared slot and known execution requirements fit. For example, a Gaussian mutator fits this bounded real-vector execution.
+- **Conditional** means a decision depends on unresolved type arguments, missing execution information, selected children or an instance's own support check. A pipeline can require further checks for each mutator it contains.
+- **Incompatible** means a declared requirement fails. A selector cannot fill a mutation slot. A Gaussian mutator requires more than a general real-vector search space.
+
+Paths can cross references and list entries, such as `Mutator.ChildOperators[0]`. The owners along the path must exist. The target can be absent. For a reference list, offer existing nodes from the graph. Use candidate discovery for child slots only.
+
+Supply the execution **at the slot** when known. A parent can map its children to a different execution. Discovery never constructs the parent to evaluate its mappings. Omit the execution if the mapping is unknown.
+
+## Check a configured graph
+
+```csharp
+var problem = new TestFunctionProblem(new SphereFunction(4));
+var persistence = catalog.CheckExport(algorithm);
+var support = SearchConfigurationValidation.Validate(algorithm, execution);
+var validation = SearchConfigurationValidation.Validate<RealVector>(algorithm, problem, execution);
+```
+
+Each result is a `ValidationReport`. Export checks the actual values and catalog visibility, including runtime dependencies. The signature check follows execution mappings and checks the selected children. Full validation also checks settings and problem requirements. An algorithm with a population size of zero can be saved and reopened for repair even though it fails full validation. For an incomplete document, use `ValidateReferences()` and save the draft directly.
 
 ## Send a description to a client
 

@@ -28,7 +28,10 @@ internal static class GenericBinding
         }
     }
 
-    internal static Type[] Infer(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs)
+    internal static Type[] Infer(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs) =>
+        InferSlot(configuration, slot, inputs) ?? throw new InvalidOperationException($"{configuration} is incompatible with slot {slot}.");
+
+    internal static Type[]? InferSlot(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs)
     {
         var parameters = configuration.GetGenericArguments();
         var matches = new List<Type[]>();
@@ -39,7 +42,7 @@ internal static class GenericBinding
                 matches.Add(arguments);
         }
         if (matches.Count == 0)
-            throw new InvalidOperationException($"{configuration} is incompatible with slot {slot}.");
+            return null;
 
         foreach (var (pattern, actual) in inputs)
         {
@@ -66,7 +69,8 @@ internal static class GenericBinding
 
         bool Match(Type pattern, Type actual, Type[] arguments)
         {
-            if (pattern == actual)
+            // A draft slot may still have an unknown candidate or search state.
+            if (pattern == actual || actual.IsGenericParameter)
                 return true;
             if (pattern.IsGenericParameter)
             {

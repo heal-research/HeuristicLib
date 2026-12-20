@@ -1,7 +1,9 @@
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Problems.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Execution;
 
@@ -33,5 +35,20 @@ public sealed class ConfigurationDescriptionSpecs
         input.Participation.ShouldBe(ParameterParticipation.Child);
         input.Shape.ShouldBe(new ParameterShape.Configuration("Mutation"));
         description.ToJson().ShouldContain("\"role\":\"Mutation\"");
+    }
+
+    [Fact]
+    public void OfferMutatorsBeforeTheRequiredChildrenHaveBeenChosen()
+    {
+        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+        var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm"));
+        var execution = ExecutionSignature.For<BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>();
+
+        var choices = catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", execution)
+            .Where(match => match.Compatibility != ConfigurationCompatibility.Incompatible)
+            .Select(match => match.ToPortable()).ToArray();
+
+        choices.ShouldContain(new PortableConfigurationMatch("RealVector.GaussianMutator", ConfigurationCompatibility.Compatible, null));
+        choices.Single(choice => choice.Id == "PipelineMutator").Compatibility.ShouldBe(ConfigurationCompatibility.Conditional);
     }
 }

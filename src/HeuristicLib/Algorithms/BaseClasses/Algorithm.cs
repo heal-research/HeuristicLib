@@ -23,7 +23,9 @@ public abstract record Algorithm<TSelf, TCandidate, TSearchState>
     /// Agnostic in the search space and problem, so this base answers on the search state alone, which
     /// <see cref="IAlgorithmExecutor{TSearchState}"/> is invariant in.
     /// </summary>
-    public virtual bool Supports(ExecutionSignature execution) => execution.SearchState == typeof(TSearchState);
+    public virtual bool Supports(ExecutionSignature execution) => SupportsExecution(execution);
+
+    internal static bool SupportsExecution(ExecutionSignature execution) => execution.SearchState == typeof(TSearchState);
 
     /// <inheritdoc cref="IConfigurationNode.ChildExecution"/>
     public virtual ExecutionSignature ChildExecution(ExecutionSignature execution) => execution;
@@ -60,8 +62,10 @@ public abstract record Algorithm<TSelf, TCandidate, TSearchSpace, TProblem, TSea
     where TProblem : class, IProblem<TCandidate, TSearchSpace>
     where TSearchState : class, ISearchState
 {
-    public override bool Supports(ExecutionSignature execution) =>
-        base.Supports(execution)
+    public override bool Supports(ExecutionSignature execution) => SupportsExecution(execution);
+
+    internal new static bool SupportsExecution(ExecutionSignature execution) =>
+        Algorithm<TSelf, TCandidate, TSearchState>.SupportsExecution(execution)
         && execution.SearchSpace.IsAssignableTo(typeof(TSearchSpace))
         && execution.Problem.IsAssignableTo(typeof(TProblem));
 

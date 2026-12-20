@@ -16,7 +16,10 @@ internal sealed class ConfigurationSettings
 
     internal ConfigurationSettings() : this(ImmutableDictionary<Type, Conversion>.Empty) { }
 
-    private ConfigurationSettings(ImmutableDictionary<Type, Conversion> conversions) => this.conversions = conversions;
+    private ConfigurationSettings(ImmutableDictionary<Type, Conversion> conversions)
+    {
+        this.conversions = conversions;
+    }
 
     internal ConfigurationSettings With<T>(IConfigurationValueConverter<T> converter)
     {
@@ -35,13 +38,20 @@ internal sealed class ConfigurationSettings
         var type = Nullable.GetUnderlyingType(target) ?? target;
         if (conversions.TryGetValue(type, out var conversion))
             return conversion.Shape;
-        if (type == typeof(bool)) return new ParameterShape.Boolean();
-        if (type == typeof(string)) return new ParameterShape.Text();
-        if (type == typeof(int) || type == typeof(long)) return new ParameterShape.Integer();
-        if (type == typeof(double)) return new ParameterShape.Real();
-        if (type == typeof(decimal)) return new ParameterShape.Decimal();
-        if (type.IsEnum) return new ParameterShape.Enumeration([.. Enum.GetNames(type)]);
-        if (type == typeof(RealVector)) return new ParameterShape.Sequence(new ParameterShape.Real());
+        if (type == typeof(bool))
+            return new ParameterShape.Boolean();
+        if (type == typeof(string))
+            return new ParameterShape.Text();
+        if (type == typeof(int) || type == typeof(long))
+            return new ParameterShape.Integer();
+        if (type == typeof(double))
+            return new ParameterShape.Real();
+        if (type == typeof(decimal))
+            return new ParameterShape.Decimal();
+        if (type.IsEnum)
+            return new ParameterShape.Enumeration([.. Enum.GetNames(type)]);
+        if (type == typeof(RealVector))
+            return new ParameterShape.Sequence(new ParameterShape.Real());
         if (type == typeof(CountOrFraction))
             return new ParameterShape.Choice([("Count", new ParameterShape.Integer()), ("Fraction", new ParameterShape.Real())]);
         if (type == typeof(CancellationToken) || typeof(Delegate).IsAssignableFrom(type))
@@ -62,28 +72,28 @@ internal sealed class ConfigurationSettings
             ? type.MakeGenericType(candidate, state)
             : throw new InvalidOperationException($"{path}: expected Calls or Iterations.");
 
-    internal static string ObservationName(Type type, string path)
+    internal static string ObservationName(Type type)
     {
         foreach (var (name, definition) in Observations)
             if (type.IsGenericType && type.GetGenericTypeDefinition() == definition)
                 return name;
-        throw new InvalidOperationException($"{path}.Observation: unsupported observation {type}.");
+        throw new InvalidOperationException($"unsupported observation {type}.");
     }
 
-    internal Value Encode(object? value, Type target, string path)
+    internal Value Encode(object? value, Type target)
     {
         if (value == null)
             return Value.Null;
         var type = Nullable.GetUnderlyingType(target) ?? target;
         if (conversions.TryGetValue(type, out var conversion))
         {
-            var encoded = ConvertSetting(() => conversion.Encode(value), path);
+            var encoded = conversion.Encode(value) ?? throw new InvalidOperationException("The converter returned null.");
             if (encoded == Value.Null)
-                throw new InvalidOperationException($"{path}: a non-null setting cannot encode as null.");
+                throw new InvalidOperationException("a non-null setting cannot encode as null.");
             return encoded;
         }
         if (type != value.GetType())
-            throw new InvalidOperationException($"{path}: no portable representation for {target}.");
+            throw new InvalidOperationException($"no portable representation for {target}.");
         return value switch
         {
             bool flag => flag,
@@ -96,7 +106,7 @@ internal sealed class ConfigurationSettings
             CountOrFraction { Fraction: double fraction } => new Value.Real(fraction),
             RealVector vector => new Value.Sequence([.. vector.Select(v => (Value)v)]),
             Enum choice when Enum.GetName(choice.GetType(), choice) is { } name => name,
-            _ => throw new InvalidOperationException($"{path}: no portable representation for {value.GetType()}.")
+            _ => throw new InvalidOperationException($"no portable representation for {value.GetType()}.")
         };
     }
 

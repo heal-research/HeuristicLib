@@ -51,6 +51,34 @@ public sealed class ConfigurationCatalog
             ? new ConfigurationDescription(id, type, settings)
             : throw new InvalidOperationException($"Unknown configuration '{id}'.");
 
+    /// <summary>Checks every exposed candidate for a child slot, including conditional and incompatible matches.</summary>
+    /// <param name="slot">The child or child list to populate. A reference selects an existing node instead.</param>
+    /// <param name="execution">The execution at this slot, after any parent mappings, if known.</param>
+    public ValueArray<ConfigurationMatch> FindCompatible(ParameterDescription slot, ExecutionSignature? execution = null)
+    {
+        ArgumentNullException.ThrowIfNull(slot);
+        if (slot.Participation != ParameterParticipation.Child)
+            throw new ArgumentException($"'{slot.Name}' is not a child slot.", nameof(slot));
+        return [.. Types.Keys.Order(StringComparer.Ordinal).Select(id => ConfigurationMatch.For(Describe(id), slot.ValueType, execution))];
+    }
+
+    /// <summary>Inspects a child slot in a draft. Only the owners along the path need to be present.</summary>
+    /// <remarks>The optional execution describes the target slot. No constructor or instance mapping is invoked.</remarks>
+    public ValueArray<ConfigurationMatch> FindCompatible<TRoot>(ConfigurationDocument document, string path, ExecutionSignature? execution = null)
+        where TRoot : class, IConfigurationNode
+    {
+        var type = typeof(TRoot);
+        ParameterDescription? slot = null;
+        foreach (var step in document.Trace(path))
+        {
+            var owner = Describe(step.Owner.Type).Bind(type);
+            if (!owner.Parameters.TryGetValue(step.Name, out slot) || (step.Index != null && !slot.IsList))
+                throw new ArgumentException($"Unknown slot '{step.Name}' in '{path}'.", nameof(path));
+            type = slot.ValueType;
+        }
+        return FindCompatible(slot ?? throw new ArgumentException("Expected a child path.", nameof(path)), execution);
+    }
+
     /// <summary>Constructs the root and its children, preserving identity for references to the same definition.</summary>
     /// <typeparam name="T">Expected configuration or slot type used to infer generic arguments.</typeparam>
     /// <remarks>Execution compatibility must still be checked in the context of the problem and run.</remarks>
@@ -78,6 +106,9 @@ public sealed class ConfigurationCatalog
         if (!identifiers.ContainsKey(type.IsGenericType ? type.GetGenericTypeDefinition() : type))
             throw new InvalidOperationException($"{path}: {type} is not exposed by this catalog.");
     }
+
+    /// <summary>Checks whether the current graph can be exported by this catalog, independently of run validation.</summary>
+    public ValidationReport CheckExport(IConfigurationNode root) => new ConfigurationWriter(identifiers, settings).Check(root);
 
     /// <summary>Captures the effective settings of a configuration graph, including defaults and shared references.</summary>
     /// <exception cref="InvalidOperationException">A type is unavailable or a value cannot be represented in a document.</exception>

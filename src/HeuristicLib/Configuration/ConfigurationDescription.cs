@@ -93,6 +93,12 @@ public sealed class ConfigurationDescription
         var fixedArguments = type.GetGenericArguments().Zip(TypeArguments, (pattern, actual) => (pattern, actual))
             .Where(pair => pair.pattern != pair.actual).ToArray();
         var inferred = GenericBinding.Infer(type, slot, fixedArguments);
+        return BindArguments(slot, inferred);
+    }
+
+    internal ConfigurationDescription BindArguments(Type slot, Type[] inferred)
+    {
+        var type = ConfigurationType;
         if (TypeArguments.SequenceEqual(inferred))
             return this;
         if (!inferred.Any(t => t.ContainsGenericParameters))

@@ -24,7 +24,9 @@ public abstract record WrappingAlgorithm<TCandidate, TSearchState>(IAlgorithm<TC
     {
     }
 
-    public virtual bool Supports(ExecutionSignature execution) => execution.SearchState == typeof(TSearchState);
+    public virtual bool Supports(ExecutionSignature execution) => SupportsExecution(execution);
+
+    internal static bool SupportsExecution(ExecutionSignature execution) => execution.SearchState == typeof(TSearchState);
 
     IAlgorithmExecutor<TSearchState> IAlgorithm<TCandidate, TSearchState>.CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope) => CreateExecutor(scope);

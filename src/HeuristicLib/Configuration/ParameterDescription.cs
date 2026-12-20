@@ -64,8 +64,10 @@ public sealed class ParameterDescription
 
     private static ParameterParticipation Classify(Type? kind, Type valueType)
     {
-        if (kind == typeof(ReferenceListParameter<>)) return ParameterParticipation.Reference;
-        if (kind == typeof(SettingParameter<,>)) return ParameterParticipation.Setting;
+        if (kind == typeof(ReferenceListParameter<>))
+            return ParameterParticipation.Reference;
+        if (kind == typeof(SettingParameter<,>))
+            return ParameterParticipation.Setting;
         if (kind == typeof(ListParameter<,>) || typeof(IConfigurationNode).IsAssignableFrom(valueType) ||
             valueType.GetInterfaces().Contains(typeof(IConfigurationNode)))
             return ParameterParticipation.Child;
@@ -86,28 +88,51 @@ public sealed class ParameterDescription
 
         ConfigurationValue? known = null;
         if (HasKnownDefault && (DefaultValue == null || shape is not (ParameterShape.Unknown or ParameterShape.Runtime)))
-            known = settings.Encode(DefaultValue, ValueType, Name);
+        {
+            try
+            {
+                known = settings.Encode(DefaultValue, ValueType);
+            }
+            catch (Exception error) when (error is InvalidOperationException or ArgumentException or FormatException or OverflowException)
+            {
+                throw new InvalidOperationException($"{Name}: {error.Message}", error);
+            }
+        }
         return new PortableParameterDescription(Name, IsRequired, IsNullable, Participation, shape, known);
     }
 
     private static string? Role(Type type)
     {
-        if (typeof(ITrigger).IsAssignableFrom(type)) return "Trigger";
-        if (typeof(IConfigurationNode<CountAccumulator>).IsAssignableFrom(type)) return "Counter";
-        if (typeof(IConfigurationNode<IAdaptation>).IsAssignableFrom(type)) return "Adaptation";
-        if (!type.IsGenericType) return null;
+        if (typeof(ITrigger).IsAssignableFrom(type))
+            return "Trigger";
+        if (typeof(IConfigurationNode<CountAccumulator>).IsAssignableFrom(type))
+            return "Counter";
+        if (typeof(IConfigurationNode<IAdaptation>).IsAssignableFrom(type))
+            return "Adaptation";
+        if (!type.IsGenericType)
+            return null;
         var contract = type.GetGenericTypeDefinition();
-        if (contract == typeof(IAlgorithm<>) || contract == typeof(IAlgorithm<,>)) return "Algorithm";
-        if (contract != typeof(IOperator<,>)) return null;
+        if (contract == typeof(IAlgorithm<>) || contract == typeof(IAlgorithm<,>))
+            return "Algorithm";
+        if (contract != typeof(IOperator<,>))
+            return null;
         var operation = type.GetGenericArguments()[0];
-        if (operation == typeof(Creation)) return "Creation";
-        if (operation == typeof(Crossover)) return "Crossover";
-        if (operation == typeof(Mutation)) return "Mutation";
-        if (operation == typeof(Evaluation)) return "Evaluation";
-        if (operation == typeof(Selection)) return "Selection";
-        if (operation == typeof(Termination)) return "Termination";
-        if (operation == typeof(Refinement)) return "Refinement";
-        if (operation.IsGenericType && operation.GetGenericTypeDefinition() == typeof(Interception<>)) return "Interception";
+        if (operation == typeof(Creation))
+            return "Creation";
+        if (operation == typeof(Crossover))
+            return "Crossover";
+        if (operation == typeof(Mutation))
+            return "Mutation";
+        if (operation == typeof(Evaluation))
+            return "Evaluation";
+        if (operation == typeof(Selection))
+            return "Selection";
+        if (operation == typeof(Termination))
+            return "Termination";
+        if (operation == typeof(Refinement))
+            return "Refinement";
+        if (operation.IsGenericType && operation.GetGenericTypeDefinition() == typeof(Interception<>))
+            return "Interception";
         return null;
     }
 }

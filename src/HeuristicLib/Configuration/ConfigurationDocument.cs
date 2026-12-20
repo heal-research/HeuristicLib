@@ -55,26 +55,40 @@ public sealed record ConfigurationDocument
 
     private (string? Id, Stack<Slot> Slots) Locate(string path)
     {
+        var slots = new Stack<Slot>();
+        string? id = null;
+        foreach (var slot in Trace(path))
+        {
+            if (slot.Definition != null)
+            {
+                id = slot.Definition;
+                slots.Clear();
+            }
+            slots.Push(slot);
+        }
+        return (id, slots);
+    }
+
+    internal IEnumerable<Slot> Trace(string path)
+    {
         var steps = ParameterPath.Parse(path).Steps;
         var owner = Root;
-        var slots = new Stack<Slot>();
         string? id = null;
         for (var i = 0; i < steps.Count; i++)
         {
             var step = steps[i];
-            var slot = new Slot(owner, step.Name, step.Index);
-            slots.Push(slot);
+            var slot = new Slot(owner, step.Name, step.Index, id);
+            yield return slot;
             if (i == steps.Count - 1)
-                break;
+                yield break;
 
+            id = null;
             var child = slot.Read(path);
             if (child is Reference link)
             {
                 if (!Definitions.TryGetValue(link.Id, out owner))
                     throw new KeyNotFoundException($"'{path}' refers to missing definition '{link.Id}'.");
-                // Edits propagate back to the last named definition. All links to that definition stay intact.
                 id = link.Id;
-                slots.Clear();
             }
             else
             {
@@ -82,10 +96,9 @@ public sealed record ConfigurationDocument
                     ?? throw new ArgumentException($"'{ParameterPathResolution.Format([step])}' in '{path}' does not hold a configuration.", nameof(path));
             }
         }
-        return (id, slots);
     }
 
-    private readonly record struct Slot(ConfigurationDefinition Owner, string Name, int? Index)
+    internal readonly record struct Slot(ConfigurationDefinition Owner, string Name, int? Index, string? Definition)
     {
         public ConfigurationValue Read(string path) =>
             Index is int i ? Items(path, i)[i] : StoredValue(path);

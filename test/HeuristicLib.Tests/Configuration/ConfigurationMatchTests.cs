@@ -1,0 +1,119 @@
+using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.SearchSpaces;
+using static HEAL.HeuristicLib.Configuration.ConfigurationCompatibility;
+using Candidate = (string Id, HEAL.HeuristicLib.Configuration.ConfigurationCompatibility Compatibility);
+using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
+
+namespace HEAL.HeuristicLib.Tests.Configuration;
+
+/// <summary>Report how each catalog entry can fill a child slot, with or without an execution context.</summary>
+public sealed class ConfigurationMatchTests
+{
+    private static readonly ConfigurationCatalog Catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+
+    private static readonly ExecutionSignature Bounded =
+        ExecutionSignature.For<BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>();
+
+    private static readonly ExecutionSignature Broad =
+        ExecutionSignature.For<ISearchSpace<RealVector>, IProblem<RealVector, ISearchSpace<RealVector>>, PopulationState<RealVector>>();
+
+    private static ConfigurationDescription Algorithm => Catalog.Describe("GeneticAlgorithm").Bind<IAlgorithm<RealVector>>();
+
+    private static ParameterDescription MutatorSlot => Algorithm.Parameters["Mutator"];
+
+    // Every other core entry is incompatible with a real-vector mutation slot.
+    private static readonly Candidate[] BoundedMutators =
+        [("RealVector.GaussianMutator", Compatible), ("PipelineMutator", Conditional), ("Counted", Conditional)];
+
+    private static ExecutionSignature? Context(string? name) => name switch
+    {
+        nameof(Bounded) => Bounded,
+        nameof(Broad) => Broad,
+        _ => null
+    };
+
+    private static ConfigurationCompatibility CompatibilityOf(IEnumerable<ConfigurationMatch> matches, string id) =>
+        matches.Single(match => match.Description.Id == id).Compatibility;
+
+    private static Candidate[] Candidates(IEnumerable<ConfigurationMatch> matches) =>
+        [.. matches.Where(match => match.Compatibility != Incompatible).Select(match => (match.Description.Id, match.Compatibility))];
+
+    [Theory]
+    [InlineData(nameof(Bounded))]
+    [InlineData(nameof(Broad))]
+    [InlineData(null)]
+    public void EveryEntryIsReportedAndOnlyACompatibleOneHasNoReason(string? context)
+    {
+        var matches = Catalog.FindCompatible(MutatorSlot, Context(context));
+
+        matches.Select(match => match.Description.Id).ShouldBe<string>(Catalog.Types.Keys, ignoreOrder: true);
+        matches.ShouldAllBe(match => match.Compatibility == Compatible
+            ? match.Reason == null
+            : !string.IsNullOrWhiteSpace(match.Reason));
+    }
+
+    // An absent optional adaptation does not make the bounded answer conditional.
+    [Theory]
+    [InlineData(nameof(Bounded), Compatible)]
+    [InlineData(nameof(Broad), Incompatible)]
+    [InlineData(null, Conditional)]
+    public void GaussianMutationNeedsABoundedSearchSpace(string? context, ConfigurationCompatibility expected)
+    {
+        Catalog.Describe("RealVector.GaussianMutator").Parameters["MutationStrengthAdaptation"].IsRequired.ShouldBeFalse();
+
+        CompatibilityOf(Catalog.FindCompatible(MutatorSlot, Context(context)), "RealVector.GaussianMutator").ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(nameof(Bounded))]
+    [InlineData(nameof(Broad))]
+    [InlineData(null)]
+    public void WrappersDependOnTheirChildrenAndOtherRolesDoNotFit(string? context)
+    {
+        var matches = Catalog.FindCompatible(MutatorSlot, Context(context));
+
+        CompatibilityOf(matches, "PipelineMutator").ShouldBe(Conditional);
+        CompatibilityOf(matches, "Counted").ShouldBe(Conditional);
+        CompatibilityOf(matches, "TournamentSelector").ShouldBe(Incompatible);
+    }
+
+    [Fact]
+    public void AFilteredCatalogReportsOnlyItsOwnEntries()
+    {
+        Candidates(Catalog.FindCompatible(MutatorSlot, Bounded)).ShouldBe(BoundedMutators, ignoreOrder: true);
+
+        var restricted = Catalog.Where((_, type) => type != typeof(GaussianMutator));
+        var matches = restricted.FindCompatible(MutatorSlot, Bounded);
+        matches.Select(match => match.Description.Id).ShouldBe<string>(restricted.Types.Keys, ignoreOrder: true);
+        Candidates(matches).ShouldBe<Candidate>([("PipelineMutator", Conditional), ("Counted", Conditional)], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void ADraftPathFollowsDefinitionReferencesToTheSlotItNames()
+    {
+        var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm"));
+        var nested = draft.WithParameterValue("Mutator", new Value.Reference("mutation"))
+            .WithDefinition("mutation", new ConfigurationDefinition("PipelineMutator",
+                [("ChildOperators", new Value.Sequence([new ConfigurationDefinition("RealVector.GaussianMutator")]))]));
+
+        Candidates(Catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Bounded))
+            .ShouldBe(BoundedMutators, ignoreOrder: true);
+        Candidates(Catalog.FindCompatible<IAlgorithm<RealVector>>(nested, "Mutator.ChildOperators[0]", Bounded))
+            .ShouldBe(BoundedMutators, ignoreOrder: true);
+    }
+
+    [Fact]
+    public void OnlyAChildSlotCanBeMatched()
+    {
+        var shared = Catalog.Describe("SharingAlgorithm").Bind<SharingAlgorithm<RealVector, PopulationState<RealVector>>>()
+            .Parameters["Shared"];
+        var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm"));
+
+        Should.Throw<ArgumentException>(() => Catalog.FindCompatible(Algorithm.Parameters["PopulationSize"], Bounded));
+        Should.Throw<ArgumentException>(() => Catalog.FindCompatible(shared, Bounded));
+        Should.Throw<ArgumentException>(() => Catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "PopulationSize", Bounded));
+    }
+}
