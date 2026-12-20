@@ -6,11 +6,12 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Configuration;
 
-/// <summary>Checks or constructs one document. Construction runs the same checks and bindings as the constructor-free check.</summary>
+/// <summary>Infers the types in one document to resolve a draft slot, check the document or construct it.</summary>
 /// <remarks>
 /// A definition's slot binds its type arguments. The children in its declared child slots supply the arguments the slot
 /// leaves open. A referenced definition takes the one type its uses determine, wherever they occur, and construction creates
 /// one instance for it. Paths start at <c>root</c>. Findings inside a referenced definition use <c>definitions[id]</c>.
+/// A check and a construction need a document whose references all resolve without a cycle.
 /// </remarks>
 internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> types, ConfigurationDocument document, ConfigurationSettings settings)
 {
@@ -29,7 +30,7 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
 
     private readonly Dictionary<string, (ConfigurationDescription? Description, string? Error)> descriptions = new(StringComparer.Ordinal);
     private readonly Dictionary<Type, ConfigurationDescription> closed = [];
-    // Valid for the current set of resolved references.
+    // Valid for the current set of resolved references. An inline definition binds the same in every occurrence with the same slot.
     private readonly Dictionary<(ConfigurationDefinition, Type), Binding> bindings = new(new IdentityComparer());
     private readonly Dictionary<string, Type> referenced = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Type[]> conflicts = new(StringComparer.Ordinal);
@@ -37,9 +38,40 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
     private readonly List<ValidationDiagnostic> diagnostics = [];
     private readonly Dictionary<string, object?> visited = new(StringComparer.Ordinal);
     private Dictionary<string, List<Type>> uses = new(StringComparer.Ordinal);
-    // Check and construction visit the same settings in declaration order, once per named definition.
-    private readonly Queue<object> decoded = new();
+    // Keep the definition id separate because it can itself contain path syntax such as "].ChildOperators[0".
+    private readonly Dictionary<(string? Definition, string Path), object?> decoded = [];
+    private string? currentDefinition;
+    // Inference follows references only when they all resolve without a cycle.
+    private bool follow = true;
     private Mode mode;
+
+    /// <summary>Describes the child slot at the path, bound as far as the draft determines it. Reports and constructs nothing.</summary>
+    /// <remarks>
+    /// Each owner along the path binds as in a check, from its slot, its children and the uses of a referenced definition.
+    /// An ambiguous or misfitting owner keeps its partial binding. With a missing or cyclic reference anywhere in the draft,
+    /// inference does not follow references, and an owner reached through one binds in the slot that refers to it.
+    /// </remarks>
+    internal ParameterDescription ResolveSlot(Type root, string path)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        follow = document.ValidateReferences().IsValid;
+        if (follow && document.Definitions.Count > 0)
+            Resolve(root);
+
+        var slot = root;
+        ParameterDescription? parameter = null;
+        foreach (var step in document.Trace(path))
+        {
+            if (step.Definition is { } id && referenced.TryGetValue(id, out var type))
+                slot = type;
+            var binding = Bind(step.Owner, slot);
+            var owner = binding.Description ?? throw new InvalidOperationException(binding.Error);
+            if (!owner.Parameters.TryGetValue(step.Name, out parameter) || (step.Index != null && !parameter.IsList))
+                throw new ArgumentException($"Unknown slot '{step.Name}' in '{path}'.", nameof(path));
+            slot = parameter.ValueType;
+        }
+        return parameter ?? throw new ArgumentException("Expected a child path.", nameof(path));
+    }
 
     /// <summary>Reports every finding for the root in the slot without invoking a configuration constructor.</summary>
     internal ValidationReport Check(Type slot)
@@ -145,17 +177,22 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             if (Bind(definition, slot).Type is { } candidate && !candidates.Contains(candidate))
                 candidates.Add(candidate);
         }
-        if (type != null && !slot.ContainsGenericParameters && !slot.IsAssignableFrom(type))
+
+        // A use that the definition cannot fill explains why the definition stays unresolved.
+        var start = diagnostics.Count;
+        if (mode != Mode.Collect && (type ?? types.GetValueOrDefault(definition.Type)) is { } actual && !GenericBinding.Fits(actual, slot))
             Report(path, $"'{id}' does not fit {ExecutionSignature.Name(slot)}.");
         if (visited.TryGetValue(id, out var instance))
             return instance;
 
         visited.Add(id, null);
         var at = $"definitions[{id}]";
-        var start = diagnostics.Count;
         if (conflicts.TryGetValue(id, out var alternatives))
             Report(at, $"Its uses require different types: {string.Join(", ", alternatives.Select(ExecutionSignature.Name))}.");
+        var parent = currentDefinition;
+        currentDefinition = id;
         instance = Definition(definition, type ?? typeof(IConfigurationNode), at, start);
+        currentDefinition = parent;
         visited[id] = instance;
         return instance;
     }
@@ -239,10 +276,10 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         // An open setting type is reported as an unresolved argument of its owner.
         if (mode == Mode.Collect || parameter.ValueType.ContainsGenericParameters)
             return null;
+        // Construction follows a successful check, which decoded every setting that it reaches.
         if (mode == Mode.Construct)
-            return decoded.Dequeue();
-        if (settings.Decode(value, parameter.ValueType, path, diagnostics) is { } result)
-            decoded.Enqueue(result);
+            return decoded[(currentDefinition, path)];
+        decoded[(currentDefinition, path)] = settings.Decode(value, parameter.ValueType, path, diagnostics);
         return null;
     }
 
@@ -300,74 +337,87 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         if (description == null)
             return new Binding(null, null, error);
 
-        var target = Target(slot);
-        var inputs = new List<(Type Pattern, Type Actual)>();
-        var solution = Solve(open, target, inputs);
-        if (solution.Arguments == null && !solution.Ambiguous)
+        var matches = GenericBinding.Matches(open, slot);
+        if (matches.Count == 0)
             return new Binding(description, null, $"'{definition.Type}' does not fit {ExecutionSignature.Name(slot)}.");
 
-        var parameters = open.GetGenericArguments();
-        var arguments = solution.Arguments ?? parameters;
-        var ambiguous = solution.Ambiguous;
-        string? conflict = null;
+        var (arguments, ambiguous) = GenericBinding.Summarize(open, matches);
+        // The child that made an unambiguous binding ambiguous. Without one, the slot leaves the choice.
+        string? cause = null;
+        var seen = new HashSet<(Type, Type)>();
         var progressed = true;
         // Each step binds at least one more argument, until the children supply nothing new.
-        while (progressed && conflict == null && arguments.Any(IsOpen))
+        while (progressed && arguments.Any(IsOpen))
         {
             progressed = false;
-            foreach (var input in Inputs(definition, description, Partial(description, slot, arguments), arguments))
+            foreach (var (name, pattern, actual) in Inputs(definition, description, Partial(description, slot, arguments)))
             {
-                if (inputs.Contains(input))
+                if (!seen.Add((pattern, actual)))
                     continue;
-                inputs.Add(input);
-                solution = Solve(open, target, inputs);
-                if ((conflict = solution.Conflict) != null)
-                    break;
-                ambiguous = solution.Ambiguous;
-                if (solution.Arguments == null || solution.Arguments.SequenceEqual(arguments))
+                var refined = GenericBinding.Refine(open, matches, pattern, actual);
+                // A child that contradicts the others is reported where it does not fit once its owner is bound.
+                if (refined.Count == 0)
                     continue;
-                arguments = solution.Arguments;
+                matches = refined;
+                var (next, multiple) = GenericBinding.Summarize(open, matches);
+                if (multiple && !ambiguous)
+                    cause = name;
+                ambiguous = multiple;
+                if (next.SequenceEqual(arguments))
+                    continue;
+                arguments = next;
                 progressed = true;
                 break;
             }
         }
 
-        // The slot can bind every argument and still disagree with the semantic choice.
-        if (conflict == null && !arguments.Any(IsOpen) && Choice(definition, open, arguments) is { } choice && !inputs.Contains(choice))
+        // The counted boundary is chosen by a setting, which can still disagree with a slot that binds it.
+        if (Choice(definition, open, arguments) is { } choice)
         {
-            inputs.Add(choice);
-            conflict = Solve(open, target, inputs).Conflict;
+            matches = GenericBinding.Refine(open, matches, choice.Pattern, choice.Actual);
+            if (matches.Count == 0)
+                return new Binding(Partial(description, slot, arguments), null,
+                    $"Observation '{choice.Name}' of '{definition.Type}' does not fit {ExecutionSignature.Name(slot)}.");
+            (arguments, ambiguous) = GenericBinding.Summarize(open, matches);
         }
 
-        if (conflict != null)
-            return new Binding(Partial(description, slot, arguments), null, conflict);
         if (arguments.Any(IsOpen))
         {
-            var missing = string.Join(", ", parameters.Where((_, i) => IsOpen(arguments[i])).Select(p => p.Name));
-            var reason = ambiguous
-                ? $"'{definition.Type}' implements {ExecutionSignature.Name(slot)} more than once. Its children do not select one."
-                : $"Cannot infer {missing} for '{definition.Type}'.";
+            var missing = string.Join(", ", open.GetGenericArguments().Where((_, i) => IsOpen(arguments[i])).Select(p => p.Name));
+            var reason = $"Cannot infer {missing} for '{definition.Type}'.";
+            if (ambiguous)
+                reason += cause == null ? " Multiple bindings match the slot." : $" Its {cause} fits in more than one way.";
             return new Binding(Partial(description, slot, arguments), null, Unresolved: reason);
         }
+
+        Type type;
         try
         {
-            var type = GenericBinding.Close(open, slot, arguments);
-            if (!closed.TryGetValue(type, out var bound))
+            type = GenericBinding.Close(open, slot, arguments);
+        }
+        catch (InvalidOperationException)
+        {
+            return new Binding(description, null, $"'{definition.Type}' does not fit {ExecutionSignature.Name(slot)}. " +
+                $"Its constraints reject {string.Join(", ", arguments.Select(ExecutionSignature.Name))}.");
+        }
+        if (!closed.TryGetValue(type, out var bound))
+        {
+            try
             {
                 bound = description.BindArguments(slot, arguments);
-                closed.Add(type, bound);
             }
-            return new Binding(bound, type);
+            catch (Exception failure) when (ConfigurationDescription.IsDeclarationError(failure))
+            {
+                return new Binding(description, null, Detail(failure));
+            }
+            closed.Add(type, bound);
         }
-        catch (Exception failure) when (ConfigurationDescription.IsDeclarationError(failure))
-        {
-            return new Binding(description, null, Detail(failure));
-        }
+        return new Binding(bound, type);
     }
 
-    // Each closed child type supplies the arguments in its declared slot. A list supplies one input per item.
-    private IEnumerable<(Type Pattern, Type Actual)> Inputs(ConfigurationDefinition definition, ConfigurationDescription description,
-        ConfigurationDescription partial, Type[] arguments)
+    // Each child of a known type supplies the arguments in its declared slot. A list supplies one input per item.
+    private IEnumerable<(string Name, Type Pattern, Type Actual)> Inputs(ConfigurationDefinition definition,
+        ConfigurationDescription description, ConfigurationDescription partial)
     {
         foreach (var (name, declared) in description.Parameters)
         {
@@ -378,12 +428,10 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
                 continue;
             foreach (var item in Items(value, declared.IsList))
             {
-                if (TypeOf(item, slot) is { ContainsGenericParameters: false } actual)
-                    yield return (declared.ValueType, Contract(declared.ValueType, actual));
+                if (TypeOf(item, slot) is { } actual)
+                    yield return (name, declared.ValueType, actual);
             }
         }
-        if (Choice(definition, description.ConfigurationType, arguments) is { } choice)
-            yield return choice;
     }
 
     private static IEnumerable<Value> Items(Value value, bool list)
@@ -394,14 +442,15 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
     }
 
     // The counted boundary is a semantic choice of a type argument, available once the child has bound the candidate and state.
-    private static (Type Pattern, Type Actual)? Choice(ConfigurationDefinition definition, Type open, Type[] arguments)
+    private static (string Name, Type Pattern, Type Actual)? Choice(ConfigurationDefinition definition, Type open, Type[] arguments)
     {
         if (open != typeof(CountedAlgorithm<,,>) || IsOpen(arguments[0]) || IsOpen(arguments[1]) ||
-            !definition.Parameters.TryGetValue("Observation", out var choice))
+            !definition.Parameters.TryGetValue("Observation", out var choice) || choice is not Value.Text text)
             return null;
         try
         {
-            return (open.GetGenericArguments()[2], ConfigurationSettings.ObservationType(choice, arguments[0], arguments[1], "Observation"));
+            var observation = ConfigurationSettings.ObservationType(choice, arguments[0], arguments[1], "Observation");
+            return (text.Value, open.GetGenericArguments()[2], observation);
         }
         catch (Exception error) when (error is InvalidOperationException or ArgumentException)
         {
@@ -410,10 +459,12 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         }
     }
 
+    // A referenced type supplies arguments only where it fits, so that its use reports the misfit.
     private Type? TypeOf(Value value, Type slot) => value switch
     {
         ConfigurationDefinition definition => Bind(definition, slot).Type,
-        Value.Reference link when referenced.TryGetValue(link.Id, out var type) => type,
+        Value.Reference when !follow => null,
+        Value.Reference link when referenced.TryGetValue(link.Id, out var type) => GenericBinding.Fits(type, slot) ? type : null,
         Value.Reference link when document.Definitions.TryGetValue(link.Id, out var target) => Bind(target, slot).Type,
         _ => null
     };
@@ -444,61 +495,6 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         {
             return description;
         }
-    }
-
-    // Without a conflict, missing arguments mean that the slot does not fit or that several of its contracts match.
-    private static (Type[]? Arguments, bool Ambiguous, string? Conflict) Solve(Type open, Type slot, List<(Type Pattern, Type Actual)> inputs)
-    {
-        try
-        {
-            var arguments = GenericBinding.InferSlot(open, slot, out var ambiguous, [.. inputs]);
-            return (arguments, ambiguous, null);
-        }
-        catch (InvalidOperationException conflict)
-        {
-            return (null, false, conflict.Message);
-        }
-    }
-
-    // A generic parameter slot accepts what its constraint accepts. In a partial slot, every argument that is not closed
-    // matches anything, so a partial argument such as PopulationState<TCandidate> cannot contradict a closed child.
-    private static Type Target(Type slot)
-    {
-        if (slot.IsGenericParameter)
-            return slot.GetGenericParameterConstraints().FirstOrDefault(c => !c.ContainsGenericParameters && typeof(IConfigurationNode).IsAssignableFrom(c))
-                ?? typeof(IConfigurationNode);
-        if (!slot.IsGenericType || !slot.ContainsGenericParameters || slot.IsGenericTypeDefinition)
-            return slot;
-        var definition = slot.GetGenericTypeDefinition();
-        var wildcards = definition.GetGenericArguments();
-        var arguments = slot.GetGenericArguments();
-        for (var i = 0; i < arguments.Length; i++)
-        {
-            if (arguments[i].ContainsGenericParameters && !arguments[i].IsGenericParameter)
-                arguments[i] = wildcards[i];
-        }
-        try
-        {
-            return definition.MakeGenericType(arguments);
-        }
-        catch (ArgumentException)
-        {
-            return definition;
-        }
-    }
-
-    // A class slot binds through the child's matching base type. An interface slot considers all of the child's contracts.
-    private static Type Contract(Type pattern, Type actual)
-    {
-        if (pattern.IsInterface || !pattern.IsGenericType)
-            return actual;
-        var definition = pattern.GetGenericTypeDefinition();
-        for (var current = actual; current != null; current = current.BaseType)
-        {
-            if (current.IsGenericType && current.GetGenericTypeDefinition() == definition)
-                return current;
-        }
-        return actual;
     }
 
     private static bool IsOpen(Type type) => type.ContainsGenericParameters;

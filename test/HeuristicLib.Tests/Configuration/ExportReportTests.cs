@@ -79,6 +79,7 @@ public sealed class ExportReportTests
         var pipeline = new PipelineMutator<RealVector>([new GaussianMutator(1, 0.1), null!]);
 
         Catalog.CheckExport(pipeline).Diagnostics.Single().Path.ShouldBe("ChildOperators[1]");
+        Should.Throw<InvalidOperationException>(() => pipeline.GetParameterValues()).Message.ShouldContain("ChildOperators[1]");
         Should.Throw<InvalidOperationException>(() => Catalog.Export(pipeline)).Message.ShouldContain("root.ChildOperators[1]");
     }
 

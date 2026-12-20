@@ -22,18 +22,13 @@ public sealed record ConfigurationMatch(ConfigurationDescription Description, Co
 
     internal static ConfigurationMatch For(ConfigurationDescription candidate, Type slot, ExecutionSignature? execution)
     {
-        if (slot.IsGenericParameter)
-        {
-            foreach (var constraint in slot.GetGenericParameterConstraints())
-                if (GenericBinding.InferSlot(candidate.ConfigurationType, constraint, out var multiple) == null && !multiple)
-                    return new(candidate, ConfigurationCompatibility.Incompatible, "The configuration does not satisfy the slot constraints.");
-            return new(candidate, ConfigurationCompatibility.Conditional, "The slot type remains unresolved.");
-        }
-        var arguments = GenericBinding.InferSlot(candidate.ConfigurationType, slot, out var ambiguous);
-        if (ambiguous)
-            return new(candidate, ConfigurationCompatibility.Conditional, "Multiple contracts match. Refine the slot to select one.");
-        if (arguments == null)
-            return new(candidate, ConfigurationCompatibility.Incompatible, "The configuration does not implement the slot contract.");
+        var matches = GenericBinding.Matches(candidate.ConfigurationType, slot, candidate.TypeArguments);
+        if (matches.Count == 0)
+            return new(candidate, ConfigurationCompatibility.Incompatible, slot.IsGenericParameter
+                ? "The configuration does not satisfy the slot constraints."
+                : "The configuration does not implement the slot contract.");
+        // With several matches, the description keeps the arguments they agree on.
+        var (arguments, _) = GenericBinding.Summarize(candidate.ConfigurationType, matches);
 
         ConfigurationDescription bound;
         try
@@ -49,8 +44,13 @@ public sealed record ConfigurationMatch(ConfigurationDescription Description, Co
             return new(candidate, ConfigurationCompatibility.Incompatible, "The bound declaration cannot be described.");
         }
 
-        if (!bound.IsBound || slot.ContainsGenericParameters)
+        // A configuration can fill an open slot in several ways, each binding that slot differently.
+        if (matches.Count > 1)
+            return new(bound, ConfigurationCompatibility.Conditional, "Multiple contracts match. Refine the slot to select one.");
+        if (!bound.IsBound)
             return new(bound, ConfigurationCompatibility.Conditional, "Type arguments remain unresolved.");
+        if (slot.ContainsGenericParameters)
+            return new(bound, ConfigurationCompatibility.Conditional, "The slot type remains unresolved.");
 
         var support = DeclaredSupport(bound.ConfigurationType, execution);
         if (support == false)

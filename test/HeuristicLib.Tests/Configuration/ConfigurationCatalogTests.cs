@@ -1,5 +1,5 @@
-using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Inspection;
@@ -115,6 +115,16 @@ public sealed class ConfigurationCatalogTests
     private static ConfigurationDocument RoundTrip(ConfigurationCatalog catalog, IConfigurationNode root)
     {
         return ConfigurationJson.Read(ConfigurationJson.Write(catalog.Export(root)));
+    }
+
+    [Theory]
+    [InlineData(typeof(string))]
+    [InlineData(typeof(IAlgorithm<>))]
+    public void RuntimeContractsMustBeClosedConfigurationTypes(Type rootType)
+    {
+        Should.Throw<ArgumentException>(() => Catalog.CheckBuild(Draft, rootType)).ParamName.ShouldBe("rootType");
+        Should.Throw<ArgumentException>(() => Catalog.Build(Draft, rootType)).ParamName.ShouldBe("rootType");
+        Should.Throw<ArgumentException>(() => Catalog.FindCompatible(Draft, "Mutator", rootType)).ParamName.ShouldBe("rootType");
     }
 
     private static GeneticAlgorithm<RealVector> Configure(Counter calls)

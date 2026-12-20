@@ -139,6 +139,43 @@ public sealed class PortableDescriptionTests
         Should.Throw<ArgumentException>(() => converted.WithConverter(new KelvinConverter()));
     }
 
+    [Fact]
+    public void NullableEnumDefaultsUseTheSameNameAsAnExplicitSetting()
+    {
+        var catalog = ConfigurationCatalog.Discover(typeof(OptionalOffset).Assembly);
+        var description = catalog.Describe("Consumer.OptionalOffset");
+        var unit = Input(description.ToPortable(), "Unit");
+
+        description.Parameters["Unit"].DefaultValue.ShouldBe(OffsetUnit.Absolute);
+        unit.DefaultValue.ShouldBe(new ConfigurationValue.Text("Absolute"));
+        var draft = new ConfigurationDocument(new ConfigurationDefinition(description.Id, [("Label", ConfigurationValue.Null)]));
+        var omitted = catalog.Build<OptionalOffset>(draft);
+        omitted.Unit.ShouldBe(OffsetUnit.Absolute);
+        catalog.Build<OptionalOffset>(draft.WithParameterValue("Unit", unit.DefaultValue!)).ShouldBe(omitted);
+        catalog.Build<OptionalOffset>(draft.WithParameterValue("Unit", ConfigurationValue.Null)).Unit.ShouldBeNull();
+    }
+
+    [Fact]
+    public void MissingConverterFieldsAreReportedAtTheSettingAndCancellationPropagates()
+    {
+        var catalog = ConfigurationCatalog.Discover(typeof(CoolingOffset).Assembly);
+        var draft = new ConfigurationDocument(new ConfigurationDefinition("Consumer.CoolingOffset",
+            [("Start", new ConfigurationValue.Data([]))]));
+        var invalid = catalog.WithConverter(new RejectingConverter(new KeyNotFoundException("Missing kelvin.")));
+
+        invalid.CheckBuild<CoolingOffset>(draft).Diagnostics.Single().ShouldBe(new ValidationDiagnostic("root.Start", "Missing kelvin."));
+        invalid.CheckExport(new CoolingOffset(new Temperature(1))).Diagnostics.Single().Path.ShouldBe("Start");
+        var cancelled = catalog.WithConverter(new RejectingConverter(new OperationCanceledException()));
+        Should.Throw<OperationCanceledException>(() => cancelled.CheckBuild<CoolingOffset>(draft));
+    }
+
+    private sealed class RejectingConverter(Exception error) : IConfigurationValueConverter<Temperature>
+    {
+        public ParameterShape Describe() => new ParameterShape.Object([("kelvin", new ParameterShape.Real())]);
+        public ConfigurationValue Encode(Temperature value) => throw error;
+        public Temperature Decode(ConfigurationValue value) => throw error;
+    }
+
     private static PortableParameterDescription Input(PortableConfigurationDescription description, string key) =>
         description.Parameters.Single(parameter => parameter.Key == key);
 

@@ -8,7 +8,7 @@ Reference `HEAL.HeuristicLib` separately. Add the following reference to the sam
 <PackageReference Include="HEAL.HeuristicLib.Analyzers" Version="VERSION" PrivateAssets="all" />
 ```
 
-The tools are built against Roslyn 5.9 and need a compiler of that version or later, as shipped with the .NET SDK 10.0.400. Older compilers skip them and report warning `CS9057`, so no diagnostics appear and no parameters are generated.
+The tools are built against Roslyn 5.9 and need a compiler of that version or later, as shipped with the .NET SDK 10.0.400. Older compilers skip them and report warning `CS9057`, so HLib diagnostics and parameter generation are unavailable. Code using `[Parameter]` can then fail to compile with `CS0246` because the generator supplies the attribute itself.
 
 The analyzers flag child configurations resolved outside the scope (`HLib0001`), configuration mutation (`HLib0003`) and missing configuration parameters (`HLib0004`, `HLib0005`). For eligible `HLib0001` violations, the IDE offers **Resolve child through the scope**.
 

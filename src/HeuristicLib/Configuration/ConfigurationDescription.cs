@@ -15,6 +15,7 @@ public sealed class ConfigurationDescription
     public Type ConfigurationType { get; }
 
     /// <summary>Inferred arguments in declaration order. An unresolved argument remains a generic parameter.</summary>
+    /// <remarks>A partly inferred argument, such as one bound from a partially bound slot, still contains that slot's open parameters.</remarks>
     public ValueArray<Type> TypeArguments { get; }
 
     /// <summary>Whether all generic arguments have been resolved. Execution support still depends on the configured graph.</summary>
@@ -88,14 +89,23 @@ public sealed class ConfigurationDescription
     public ConfigurationDescription Bind<TSlot>() where TSlot : class, IConfigurationNode => Bind(typeof(TSlot));
 
     /// <summary>Refines the generic arguments using a slot such as a child parameter's value type.</summary>
+    /// <remarks>
+    /// The parts that the slot leaves open leave the corresponding arguments open, so a later, more specific slot can refine them.
+    /// A slot typed by a generic parameter binds through its constraints.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// The configuration does not fit the slot, fits it in more than one way or violates a constraint.
+    /// </exception>
     public ConfigurationDescription Bind(Type slot)
     {
         ArgumentNullException.ThrowIfNull(slot);
-        var type = ConfigurationType;
-        var fixedArguments = type.GetGenericArguments().Zip(TypeArguments, (pattern, actual) => (pattern, actual))
-            .Where(pair => pair.pattern != pair.actual).ToArray();
-        var inferred = GenericBinding.Infer(type, slot, fixedArguments);
-        return BindArguments(slot, inferred);
+        var matches = GenericBinding.Matches(ConfigurationType, slot, TypeArguments);
+        if (matches.Count == 0)
+            throw new InvalidOperationException($"'{Id}' does not fit {ExecutionSignature.Name(slot)}.");
+        var (arguments, ambiguous) = GenericBinding.Summarize(ConfigurationType, matches);
+        if (ambiguous)
+            throw new InvalidOperationException($"'{Id}' fits {ExecutionSignature.Name(slot)} in more than one way.");
+        return BindArguments(slot, arguments);
     }
 
     internal ConfigurationDescription BindArguments(Type slot, Type[] inferred)

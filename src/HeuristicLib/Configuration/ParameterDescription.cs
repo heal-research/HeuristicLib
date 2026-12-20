@@ -47,7 +47,19 @@ public sealed class ParameterDescription
         (IsNullable || ConstructorArgument.DefaultValue != null);
 
     /// <summary>The declared constructor default. Check <see cref="HasKnownDefault"/> to distinguish a known null from an unknown default.</summary>
-    public object? DefaultValue => HasKnownDefault ? ConstructorArgument!.DefaultValue : null;
+    public object? DefaultValue
+    {
+        get
+        {
+            if (!HasKnownDefault)
+                return null;
+            var value = ConstructorArgument!.DefaultValue;
+            // Reflection can return the underlying integral constant for a nullable enum.
+            if (value != null && Nullable.GetUnderlyingType(ValueType) is { IsEnum: true } type && value.GetType() != type)
+                return Enum.ToObject(type, value);
+            return value;
+        }
+    }
 
     /// <summary>Named alternatives for a semantic type selection, empty for an ordinary declaration.</summary>
     public ValueArray<string> Choices { get; }
@@ -94,7 +106,7 @@ public sealed class ParameterDescription
             {
                 known = settings.Encode(DefaultValue, ValueType);
             }
-            catch (Exception error) when (error is InvalidOperationException or ArgumentException or FormatException or OverflowException)
+            catch (Exception error) when (ConfigurationSettings.IsConversionError(error))
             {
                 throw new InvalidOperationException($"{Name}: {error.Message}", error);
             }

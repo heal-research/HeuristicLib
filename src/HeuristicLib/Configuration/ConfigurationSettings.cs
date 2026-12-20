@@ -80,6 +80,9 @@ internal sealed class ConfigurationSettings
         throw new InvalidOperationException($"unsupported observation {type}.");
     }
 
+    internal static bool IsConversionError(Exception error) =>
+        error is ArgumentException or InvalidOperationException or FormatException or OverflowException or KeyNotFoundException;
+
     internal Value Encode(object? value, Type target)
     {
         if (value == null)
@@ -125,7 +128,7 @@ internal sealed class ConfigurationSettings
             }
             return DecodeScalar(value, target);
         }
-        catch (Exception error) when (error is ArgumentException or InvalidOperationException or FormatException or OverflowException)
+        catch (Exception error) when (ConfigurationSettings.IsConversionError(error))
         {
             diagnostics.Add(new ValidationDiagnostic(path, error.Message));
             return null;

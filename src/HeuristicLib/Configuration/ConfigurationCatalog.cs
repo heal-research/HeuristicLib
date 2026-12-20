@@ -98,27 +98,35 @@ public sealed class ConfigurationCatalog
     /// <summary>Inspects a child slot in a draft. Only the owners along the path need to be present.</summary>
     /// <remarks>The optional execution describes the target slot. No constructor or instance mapping is invoked.</remarks>
     public ValueArray<ConfigurationMatch> FindCompatible<TRoot>(ConfigurationDocument document, string path, ExecutionSignature? execution = null)
-        where TRoot : class, IConfigurationNode
+        where TRoot : class, IConfigurationNode => FindCompatible(document, path, typeof(TRoot), execution);
+
+    /// <summary>Inspects a draft slot for a root contract selected by the host at runtime.</summary>
+    public ValueArray<ConfigurationMatch> FindCompatible(ConfigurationDocument document, string path, Type rootType, ExecutionSignature? execution = null)
     {
         ArgumentNullException.ThrowIfNull(document);
-        var type = typeof(TRoot);
-        ParameterDescription? slot = null;
-        foreach (var step in document.Trace(path))
-        {
-            var owner = Describe(step.Owner.Type).Bind(type);
-            if (!owner.Parameters.TryGetValue(step.Name, out slot) || (step.Index != null && !slot.IsList))
-                throw new ArgumentException($"Unknown slot '{step.Name}' in '{path}'.", nameof(path));
-            type = slot.ValueType;
-        }
-        return FindCompatible(slot ?? throw new ArgumentException("Expected a child path.", nameof(path)), execution);
+        RequireRootType(rootType);
+        var slot = new ConfigurationReader(Types, document, settings).ResolveSlot(rootType, path);
+        return FindCompatible(slot, execution);
+    }
+
+    private static void RequireRootType(Type rootType)
+    {
+        ArgumentNullException.ThrowIfNull(rootType);
+        if (rootType.ContainsGenericParameters || rootType.IsValueType || !typeof(IConfigurationNode).IsAssignableFrom(rootType))
+            throw new ArgumentException("Expected a closed configuration class or interface.", nameof(rootType));
     }
 
     /// <summary>Checks a document against a root slot without invoking configuration constructors.</summary>
     /// <remarks>Uses the host's converters. Constructors, property defaults and execution validation can still fail separately.</remarks>
-    public ValidationReport CheckBuild<T>(ConfigurationDocument document) where T : class, IConfigurationNode
+    public ValidationReport CheckBuild<T>(ConfigurationDocument document) where T : class, IConfigurationNode =>
+        CheckBuild(document, typeof(T));
+
+    /// <summary>Checks a document without constructing it for a root contract selected by the host at runtime.</summary>
+    public ValidationReport CheckBuild(ConfigurationDocument document, Type rootType)
     {
+        RequireRootType(rootType);
         var report = CheckDocument(document);
-        return report.IsValid ? new ConfigurationReader(Types, document, settings).Check(typeof(T)) : report;
+        return report.IsValid ? new ConfigurationReader(Types, document, settings).Check(rootType) : report;
     }
 
     private static ValidationReport CheckDocument(ConfigurationDocument document)
@@ -132,10 +140,15 @@ public sealed class ConfigurationCatalog
     /// <summary>Constructs the root and its children, preserving identity for references to the same definition.</summary>
     /// <typeparam name="T">Expected configuration or slot type used to infer generic arguments.</typeparam>
     /// <remarks>Execution compatibility must still be checked in the context of the problem and run.</remarks>
-    public T Build<T>(ConfigurationDocument document) where T : class, IConfigurationNode
+    public T Build<T>(ConfigurationDocument document) where T : class, IConfigurationNode =>
+        (T)Build(document, typeof(T));
+
+    /// <summary>Constructs a document for a root contract selected by the host at runtime.</summary>
+    public IConfigurationNode Build(ConfigurationDocument document, Type rootType)
     {
+        RequireRootType(rootType);
         CheckDocument(document).ThrowIfInvalid();
-        var root = (T)new ConfigurationReader(Types, document, settings).Build(typeof(T));
+        var root = new ConfigurationReader(Types, document, settings).Build(rootType);
         // A constructor can supply a child that the document omitted, such as the GA's default selector.
         foreach (var (path, parameter, value) in root.GetParameterValues())
         {
@@ -150,8 +163,10 @@ public sealed class ConfigurationCatalog
         return root;
     }
 
-    private void RequireExposed(IConfigurationNode node, string path)
+    private void RequireExposed(IConfigurationNode? node, string path)
     {
+        if (node == null)
+            throw new InvalidOperationException($"{path}: expected a configuration.");
         var type = node.GetType();
         if (!identifiers.ContainsKey(type.IsGenericType ? type.GetGenericTypeDefinition() : type))
             throw new InvalidOperationException($"{path}: {type} is not exposed by this catalog.");

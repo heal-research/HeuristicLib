@@ -43,7 +43,7 @@ opened.ValidateReferences().ThrowIfInvalid();
 
 The envelope contains a positive integer `version`, a `root` definition and optional named `definitions`. A definition has a `type` and optional `parameters`. A link uses `{"$ref":"mutation"}`. The writer sorts keys ordinally and escapes structured data containing reserved fields with `$data`. Unknown configuration types and settings survive editing. Extra envelope fields and duplicate keys are errors.
 
-Integers within JavaScript's safe range and finite nonintegral doubles use JSON numbers. The writer tags integral doubles (including negative zero) and nonfinite doubles with `$real`, larger integers with `$integer` and decimals with `$decimal`. For example, `1` and `{"$real":"1"}` preserve the count and fraction alternatives even after a JavaScript client rewrites the JSON. These tags are experimental. The editor preserves positive version numbers without applying migrations. Only version `1` can currently be built.
+Integers within JavaScript's safe range and finite nonintegral doubles use JSON numbers. The writer tags integral doubles (including negative zero) and nonfinite doubles with `$real`, larger integers with `$integer` and decimals with `$decimal`. For example, `1` and `{"$real":"1"}` preserve the count and fraction alternatives even after a JavaScript client rewrites the JSON. These tags are experimental. The editor preserves positive version numbers when the document uses the current JSON structure. A newer format that adds envelope or definition fields can still fail to parse. HLib does not migrate documents. Only version `1` can currently be built.
 
 ## Discover and construct
 
@@ -67,9 +67,20 @@ var saved = ConfigurationJson.Write(catalog.Export(algorithm));
 var reloaded = catalog.Build<IAlgorithm<RealVector>>(ConfigurationJson.Read(saved));
 ```
 
-Use `CheckBuild<T>` to display diagnostics before construction. It checks the version and references first, then checks reachable declarations, inputs and bindings. It uses the host's converters, so use trusted implementations. It leaves configuration constructors and property initializers untouched. A constructor can still reject the values, and an initializer can supply a child that the host excluded. Call `Build<T>` directly when you only need the constructed graph.
+Use `CheckBuild<T>` to display diagnostics before construction. It checks the version and references first, then checks reachable declarations, inputs and bindings. It uses the host's converters, so use trusted implementations. It does not run instance constructors or instance property initializers. Reading static parameter declarations can run type initializers. A constructor can still reject the values, and an initializer can supply a child that the host excluded. Call `Build<T>` directly when you only need the constructed graph.
 
 Construction infers type arguments from the requested slot and the supplied children. For example, a consumer wrapper accepting an `IAlgorithm<TCandidate, TSearchState>` child can infer its search state from that child when the root slot specifies only the candidate. A shared definition can get its type arguments from a typed use elsewhere in the graph, even if a reference list comes first. Diagnostics use `root.Mutator` for a slot and `definitions[id]` for a named definition. It checks declared parameters, required properties and public constructors. Omitted optional settings take their C# defaults. Export writes the effective settings and assigns local identifiers to repeated references. The example uses explicit operators because the problem may have no recommendations. Execution compatibility still depends on the problem and the normal run validation.
+
+### Select the root type at runtime
+
+A host can choose a closed configuration class or interface from its own allowed types and pass it directly. Keep the choice in the host so clients only need catalog identifiers.
+
+```csharp
+Type rootType = typeof(IAlgorithm<RealVector>);
+var candidates = catalog.FindCompatible(complete, "Mutator", rootType);
+catalog.CheckBuild(complete, rootType).ThrowIfInvalid();
+IConfigurationNode root = catalog.Build(complete, rootType);
+```
 
 ## Inspect a configuration before constructing it
 
@@ -110,7 +121,7 @@ If you already have the slot description, call `catalog.FindCompatible(ga.Parame
 - **Conditional** means a decision depends on unresolved type arguments, missing execution information, selected children or an instance's own support check. A pipeline can require further checks for each mutator it contains.
 - **Incompatible** means a declared requirement fails. A selector cannot fill a mutation slot. A Gaussian mutator requires more than a general real-vector search space.
 
-Paths can cross references and list entries, such as `Mutator.ChildOperators[0]`. The owners along the path must exist. The target can be absent. For a reference list, offer existing nodes from the graph. Use candidate discovery for child slots only.
+Paths can cross references and list entries, such as `Mutator.ChildOperators[0]`. The owners along the path must exist. Supplied children and typed references can refine the slot. For example, the first algorithm in a cycle can determine the search state when choosing the next one. The target can be absent. For a reference list, offer existing nodes from the graph. Use candidate discovery for child slots only.
 
 Supply the execution **at the slot** when known. A parent can map its children to a different execution. Discovery never constructs the parent to evaluate its mappings. Omit the execution if the mapping is unknown.
 
@@ -159,7 +170,7 @@ Implement `IConfigurationValueConverter<T>` for a host-specific setting. Return 
 var hostCatalog = catalog.WithConverter(new KelvinConverter());
 ```
 
-Use the returned catalog for description, export and construction. Filtering it retains the converter. The original catalog stays unchanged. Register once for the exact declared type, using the underlying type for nullable values. The library handles null and reserves built-in conversions. Derived catalogs share converter instances, so keep them thread-safe.
+Use the returned catalog for description, export and construction. Filtering it retains the converter. The original catalog stays unchanged. Register once for the exact declared type, using the underlying type for nullable values. The library handles null and reserves built-in conversions. Derived catalogs share converter instances, so keep them thread-safe. Signal invalid values with `ArgumentException`, `InvalidOperationException`, `FormatException`, `OverflowException` or `KeyNotFoundException`. The checks report those errors at the setting path. Other exceptions, including cancellation, propagate.
 
 ## Authoring and limits
 

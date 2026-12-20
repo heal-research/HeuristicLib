@@ -63,4 +63,18 @@ public sealed class ConfigurationDescriptionSpecs
 
         report.Diagnostics.Select(d => d.Path).ShouldContain("root.Mutator");
     }
+
+    [Fact]
+    public void UseAHostSelectedRootContract()
+    {
+        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+        var rootType = typeof(IAlgorithm<RealVector>);
+        var algorithm = GeneticAlgorithm.Create(new UniformDistributedCreator(), new DiscreteCrossover(), new GaussianMutator(1, 0.1));
+        var document = catalog.Export(algorithm);
+
+        catalog.CheckBuild(document, rootType).ThrowIfInvalid();
+        catalog.Build(document, rootType).ShouldBe(algorithm);
+        var matches = catalog.FindCompatible(document, "Mutator", rootType);
+        matches.Select(m => m.ToPortable()).ShouldBe(catalog.FindCompatible<IAlgorithm<RealVector>>(document, "Mutator").Select(m => m.ToPortable()));
+    }
 }

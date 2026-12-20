@@ -121,7 +121,7 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> iden
         {
             return encode();
         }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or FormatException or OverflowException)
+        catch (Exception error) when (ConfigurationSettings.IsConversionError(error))
         {
             return Report(path, error.Message, error);
         }

@@ -1,6 +1,12 @@
 namespace HEAL.HeuristicLib.Configuration;
 
-/// <summary>Matches exact CLR signatures for configuration discovery without constructing configurations.</summary>
+/// <summary>Matches CLR signatures structurally for description binding, catalog matches and document reading.</summary>
+/// <remarks>
+/// A match lists the configuration's arguments in declaration order. An unbound argument remains the configuration's own
+/// generic parameter. Any other generic parameter, such as one that a partially bound slot leaves open, stands for an unknown
+/// type: it fits anything and binds nothing, while the known parts around it still have to agree. A slot typed by a generic
+/// parameter accepts what all of its type constraints accept.
+/// </remarks>
 internal static class GenericBinding
 {
     internal static Type Bind(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs)
@@ -30,70 +36,71 @@ internal static class GenericBinding
 
     internal static Type[] Infer(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs)
     {
-        var arguments = InferSlot(configuration, slot, out var ambiguous, inputs);
-        if (ambiguous)
-            throw new InvalidOperationException($"Ambiguous binding for {configuration} in {slot}. Multiple contracts match.");
-        return arguments ?? throw new InvalidOperationException($"{configuration} is incompatible with slot {slot}.");
-    }
-
-    internal static Type[]? InferSlot(Type configuration, Type slot, out bool ambiguous, params (Type Pattern, Type Actual)[] inputs)
-    {
-        ambiguous = false;
-        var parameters = configuration.GetGenericArguments();
-        var matches = new List<Type[]>();
-        foreach (var contract in Contracts(configuration))
-        {
-            Type[] arguments = [.. parameters];
-            if (Match(contract, slot, arguments))
-                matches.Add(arguments);
-        }
+        var matches = Matches(configuration, slot);
         if (matches.Count == 0)
-            return null;
-
+            throw new InvalidOperationException($"{configuration} is incompatible with slot {slot}.");
         foreach (var (pattern, actual) in inputs)
         {
-            // A selected child can supply its concrete type or its declared interface.
-            IEnumerable<Type> contracts = pattern.IsInterface ? Contracts(actual) : [actual];
-            var alternatives = new List<Type[]>();
-            foreach (var match in matches)
-            {
-                foreach (var contract in contracts)
-                {
-                    Type[] arguments = [.. match];
-                    if (Match(pattern, contract, arguments))
-                        alternatives.Add(arguments);
-                }
-            }
-            if (alternatives.Count == 0)
+            matches = Refine(configuration, matches, pattern, actual);
+            if (matches.Count == 0)
                 throw new InvalidOperationException($"{actual} conflicts with {pattern} for {configuration} in {slot}.");
-            matches = alternatives;
         }
+        var (arguments, ambiguous) = Summarize(configuration, matches);
+        return ambiguous
+            ? throw new InvalidOperationException($"Ambiguous binding for {configuration} in {slot}. Multiple contracts match.")
+            : arguments;
+    }
 
-        ambiguous = matches.Count > 1;
-        return ambiguous ? null : matches[0];
+    /// <summary>One match per contract of the configuration that fits the slot, starting from the arguments already known.</summary>
+    /// <remarks>Several matches can agree on every argument. They still differ in how they would bind the slot's open parts.</remarks>
+    internal static List<Type[]> Matches(Type configuration, Type slot, IReadOnlyList<Type>? known = null)
+    {
+        var parameters = configuration.GetGenericArguments();
+        List<Type[]> matches = [known?.ToArray() ?? parameters];
+        foreach (var target in Targets(slot))
+            matches = [.. matches.SelectMany(match => Contracts(configuration)
+                .Select(contract => Match(parameters, contract, target, match))).OfType<Type[]>()];
+        return matches;
+    }
 
-        bool Match(Type pattern, Type actual, Type[] arguments)
-        {
-            // A draft slot may still have an unknown candidate or search state.
-            if (pattern == actual || actual.IsGenericParameter)
-                return true;
-            if (pattern.IsGenericParameter)
-            {
-                var index = Array.IndexOf(parameters, pattern);
-                if (index < 0 || (arguments[index] != pattern && arguments[index] != actual))
-                    return false;
-                arguments[index] = actual;
-                return true;
-            }
-            if (!pattern.IsGenericType || !actual.IsGenericType || pattern.GetGenericTypeDefinition() != actual.GetGenericTypeDefinition())
-                return false;
-            foreach (var (child, argument) in pattern.GetGenericArguments().Zip(actual.GetGenericArguments()))
-            {
-                if (!Match(child, argument, arguments))
-                    return false;
-            }
-            return true;
-        }
+    /// <summary>Narrows the matches by a child of a known type in a slot declared with the configuration's arguments.</summary>
+    /// <remarks>A child bound to an argument supplies its own type. A declared contract binds through any matching contract of the child.</remarks>
+    internal static List<Type[]> Refine(Type configuration, List<Type[]> matches, Type pattern, Type actual)
+    {
+        var parameters = configuration.GetGenericArguments();
+        IEnumerable<Type> contracts = pattern.IsGenericParameter ? [actual] : Contracts(actual);
+        return Distinct(matches.SelectMany(match => contracts
+            .Select(contract => Match(parameters, pattern, contract, match))).OfType<Type[]>());
+    }
+
+    /// <summary>The arguments that every match agrees on. Ambiguous when the matches disagree on any argument.</summary>
+    internal static (Type[] Arguments, bool Ambiguous) Summarize(Type configuration, List<Type[]> matches)
+    {
+        var distinct = Distinct(matches);
+        if (distinct.Count == 1)
+            return (distinct[0], false);
+        var parameters = configuration.GetGenericArguments();
+        var arguments = parameters.Select((parameter, i) => distinct.All(match => match[i] == distinct[0][i]) ? distinct[0][i] : parameter);
+        return ([.. arguments], true);
+    }
+
+    /// <summary>Whether a configuration type, possibly open, can fill the slot.</summary>
+    internal static bool Fits(Type type, Type slot) =>
+        type.ContainsGenericParameters || slot.ContainsGenericParameters ? Matches(type, slot).Count > 0 : slot.IsAssignableFrom(type);
+
+    private static List<Type[]> Distinct(IEnumerable<Type[]> matches)
+    {
+        var distinct = new List<Type[]>();
+        foreach (var match in matches.Where(match => !distinct.Any(known => known.SequenceEqual(match))))
+            distinct.Add(match);
+        return distinct;
+    }
+
+    private static IEnumerable<Type> Targets(Type slot)
+    {
+        if (!slot.IsGenericParameter)
+            return [slot];
+        return slot.GetGenericParameterConstraints().SelectMany(Targets);
     }
 
     private static IEnumerable<Type> Contracts(Type type)
@@ -102,5 +109,68 @@ internal static class GenericBinding
             yield return current;
         foreach (var contract in type.GetInterfaces())
             yield return contract;
+    }
+
+    // Returns the refined arguments, or null when the pattern cannot match.
+    private static Type[]? Match(Type[] parameters, Type pattern, Type actual, Type[] known)
+    {
+        var arguments = (Type[])known.Clone();
+        return Unify(pattern, actual) ? arguments : null;
+
+        bool Unify(Type pattern, Type actual)
+        {
+            if (pattern == actual)
+                return true;
+            var index = pattern.IsGenericParameter ? Array.IndexOf(parameters, pattern) : -1;
+            if (index >= 0)
+            {
+                if (Merge(arguments[index], actual) is not { } merged)
+                    return false;
+                arguments[index] = merged;
+                return true;
+            }
+            if (pattern.IsGenericParameter || actual.IsGenericParameter)
+                return true;
+            if (!pattern.IsGenericType || !actual.IsGenericType || pattern.GetGenericTypeDefinition() != actual.GetGenericTypeDefinition())
+                return false;
+            foreach (var (child, argument) in pattern.GetGenericArguments().Zip(actual.GetGenericArguments()))
+            {
+                if (!Unify(child, argument))
+                    return false;
+            }
+            return true;
+        }
+    }
+
+    // Combines what two partial bindings of one argument know. A generic parameter on either side is unknown.
+    private static Type? Merge(Type known, Type actual)
+    {
+        if (known == actual || actual.IsGenericParameter)
+            return known;
+        if (known.IsGenericParameter)
+            return actual;
+        if (!known.IsGenericType || !actual.IsGenericType || known.GetGenericTypeDefinition() != actual.GetGenericTypeDefinition())
+            return null;
+        var pairs = known.GetGenericArguments().Zip(actual.GetGenericArguments()).ToArray();
+        var arguments = new Type[pairs.Length];
+        for (var i = 0; i < pairs.Length; i++)
+        {
+            if (Merge(pairs[i].First, pairs[i].Second) is not { } merged)
+                return null;
+            arguments[i] = merged;
+        }
+        try
+        {
+            return known.GetGenericTypeDefinition().MakeGenericType(arguments);
+        }
+        catch (ArgumentException) when (arguments.Any(argument => argument.ContainsGenericParameters))
+        {
+            // An open argument may not show that it satisfies a constraint yet. Keep what was known.
+            return known;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
     }
 }
