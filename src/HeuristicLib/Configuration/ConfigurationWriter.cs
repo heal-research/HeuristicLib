@@ -5,7 +5,7 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>Export the effective graph, including inherited defaults, by configuration identity.</summary>
-internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> identifiers)
+internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> identifiers, ConfigurationSettings conversions)
 {
     private readonly Dictionary<IConfigurationNode, string?> names = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<string, ConfigurationDefinition> definitions = new(StringComparer.Ordinal);
@@ -34,6 +34,8 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> iden
             {
                 case CancellationToken or Delegate:
                     throw new InvalidOperationException($"{location}: runtime-only value. Supply it when starting the run.");
+                case var _ when ParameterDescription.IsSetting(parameter):
+                    break;
                 case IConfigurationNode child:
                     CountUses(child, location);
                     break;
@@ -60,9 +62,11 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> iden
             var location = $"{path}.{parameter.Name}";
             var value = parameter.GetValue(node) switch
             {
+                var setting when ParameterDescription.IsSetting(parameter) => conversions.Encode(setting, parameter.ValueType, location),
                 IConfigurationNode child => Child(child, location),
                 IReadOnlyList<IConfigurationNode> list => new Value.Sequence([.. list.Select((item, i) => Child(item, $"{location}[{i}]"))]),
-                var scalar => ConfigurationSettings.Encode(scalar, location)
+                null => Value.Null,
+                _ => throw new InvalidOperationException($"{location}: expected a configuration.")
             };
             settings = settings.SetItem(parameter.Name, value);
         }

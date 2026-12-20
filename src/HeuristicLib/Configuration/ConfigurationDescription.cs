@@ -26,13 +26,20 @@ public sealed class ConfigurationDescription
     /// <summary>The constructor selected by matching its arguments to declared inputs.</summary>
     public ConstructorInfo Constructor { get; }
 
-    internal ConfigurationDescription(string id, Type type)
-        : this(id, type, [.. type.GetGenericArguments()])
+    private readonly ConfigurationSettings settings;
+
+    /// <summary>Projects the current bindings and host's value conversions into portable metadata.</summary>
+    public PortableConfigurationDescription ToPortable() =>
+        new(Id, IsBound, [.. Parameters.Values.Select(parameter => parameter.ToPortable(settings))]);
+
+    internal ConfigurationDescription(string id, Type type, ConfigurationSettings settings)
+        : this(id, type, settings, [.. type.GetGenericArguments()])
     {
     }
 
-    private ConfigurationDescription(string id, Type type, ValueArray<Type> arguments)
+    private ConfigurationDescription(string id, Type type, ConfigurationSettings settings, ValueArray<Type> arguments)
     {
+        this.settings = settings;
         Id = id;
         ConfigurationType = type;
         TypeArguments = arguments;
@@ -62,7 +69,7 @@ public sealed class ConfigurationDescription
             else if (property != null)
                 state = nullability.Create(property).WriteState;
             var nullable = Nullable.GetUnderlyingType(inputType) != null || (!inputType.IsValueType && state == NullabilityState.Nullable);
-            if (!inputs.TryAdd(name, new ParameterDescription(name, Substitute(declaration.ValueType), declaration.Parameter, argument, required, nullable)))
+            if (!inputs.TryAdd(name, new ParameterDescription(name, Substitute(declaration.ValueType), declaration.Parameter, argument, required, nullable, declaration.Descriptor)))
                 throw new InvalidOperationException($"{name}: duplicate parameter on '{id}'.");
         }
         var missing = type.GetProperties().FirstOrDefault(p => p.IsDefined(typeof(RequiredMemberAttribute)) && !inputs.ContainsKey(p.Name));
@@ -70,7 +77,7 @@ public sealed class ConfigurationDescription
             throw new InvalidOperationException($"{missing.Name}: required member has no declared parameter.");
 
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(CountedAlgorithm<,,>))
-            inputs.Add("Observation", new ParameterDescription("Observation", typeof(string), null, null, true, false,
+            inputs.Add("Observation", new ParameterDescription("Observation", typeof(string), null, null, true, false, null,
                 ConfigurationSettings.ObservationNames));
         Parameters = inputs.AsReadOnly();
     }
@@ -90,7 +97,7 @@ public sealed class ConfigurationDescription
             return this;
         if (!inferred.Any(t => t.ContainsGenericParameters))
             type = GenericBinding.Close(type, slot, inferred);
-        return new ConfigurationDescription(Id, type, [.. inferred]);
+        return new ConfigurationDescription(Id, type, settings, [.. inferred]);
     }
 
     // Only close the member types that can be represented. The owner's constraints can depend on missing arguments.
@@ -118,7 +125,7 @@ public sealed class ConfigurationDescription
         }
     }
 
-    private sealed record Declaration(string Name, Type ValueType, IParameter? Parameter);
+    private sealed record Declaration(string Name, Type ValueType, IParameter? Parameter, Type Descriptor);
 
     private static IEnumerable<Declaration> Declarations(Type type)
     {
@@ -132,7 +139,7 @@ public sealed class ConfigurationDescription
             {
                 if (list.GetValue(null) is IReadOnlyList<IParameter> parameters)
                     foreach (var p in parameters)
-                        yield return new Declaration(p.Name, p.ValueType, p);
+                        yield return new Declaration(p.Name, p.ValueType, p, p.GetType());
                 continue;
             }
 
@@ -150,7 +157,7 @@ public sealed class ConfigurationDescription
                     continue;
                 var valueType = descriptor.GetGenericTypeDefinition() == typeof(ReferenceListParameter<>)
                     ? typeof(IConfigurationNode) : descriptor.GetGenericArguments()[^1];
-                yield return new Declaration(member.Name[..^"Parameter".Length], valueType, null);
+                yield return new Declaration(member.Name[..^"Parameter".Length], valueType, null, descriptor);
             }
         }
     }

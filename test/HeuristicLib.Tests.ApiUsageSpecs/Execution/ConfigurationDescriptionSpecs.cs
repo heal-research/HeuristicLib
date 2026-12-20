@@ -21,4 +21,17 @@ public sealed class ConfigurationDescriptionSpecs
         children.ValueType.ShouldBe(slot.ValueType);
         pipeline.ConfigurationType.ShouldBe(typeof(PipelineMutator<RealVector>));
     }
+
+    [Fact]
+    public void DescribeARequiredChildToAnExternalEditor()
+    {
+        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+        var description = catalog.Describe("GeneticAlgorithm").ToPortable();
+        var input = description.Parameters.Single(parameter => parameter.Key == "Mutator");
+
+        input.Required.ShouldBeTrue();
+        input.Participation.ShouldBe(ParameterParticipation.Child);
+        input.Shape.ShouldBe(new ParameterShape.Configuration("Mutation"));
+        description.ToJson().ShouldContain("\"role\":\"Mutation\"");
+    }
 }

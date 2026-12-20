@@ -85,6 +85,42 @@ The constructor calls its input `childMutators`. Use the inherited document key 
 
 Open generic types cannot expose the values of their static parameter lists. Descriptions infer their inputs from public static typed members named `<Name>Parameter` beside each `Parameters` list, including inherited lists. Use that convention when writing generic configurations. Once bound, the static lists supply the actual `IParameter` objects. A semantic input such as `Observation` selects a type argument and has no corresponding instance parameter.
 
+## Send a description to a client
+
+A Python client or browser can inspect a description without loading HLib. Export the open description or bind it first to include what the host knows about the slot.
+
+```csharp
+var description = catalog.Describe("GeneticAlgorithm").ToPortable();
+var json = description.ToJson();
+```
+
+The description has its own format version, currently `1`. Its `id`, `isBound` and `parameters` describe one catalog entry. For example, a client can read the mutation slot from the JSON.
+
+```python
+import json
+
+description = json.loads(payload)
+mutator = next(p for p in description["parameters"] if p["key"] == "Mutator")
+assert mutator["required"] and mutator["participation"] == "child"
+assert mutator["shape"] == {"kind": "configuration", "role": "Mutation"}
+```
+
+- `participation` distinguishes a setting, a child and a reference. Both a pipeline's children and a sharing wrapper's references have sequence shapes.
+- `shape.kind` describes the value. An enumeration lists `choices`. A choice maps named `alternatives` to shapes. For example, Gaussian mutation accepts an integer count or a real fraction for `Positions`. The names describe the alternatives. Supply the numeric value in the document.
+- A configuration shape can include a semantic `role`. An open operator slot may gain its role after binding. The role alone cannot establish compatibility with a candidate or search space.
+- An absent `defaultValue` means the portable default is unknown. A known null default appears as JSON null. Defaults use the same value encoding as configuration documents.
+- `runtime` identifies a host dependency such as a callback. `unknown` means the current binding and catalog cannot describe the value.
+
+### Add a setting type
+
+Implement `IConfigurationValueConverter<T>` for a host-specific setting. Return the portable shape from `Describe`, write a document value in `Encode`, and validate that representation in `Decode`. For example, a temperature converter could describe a real number and encode the temperature in kelvin.
+
+```csharp
+var hostCatalog = catalog.WithConverter(new KelvinConverter());
+```
+
+Use the returned catalog for description, export and construction. Filtering it retains the converter. The original catalog stays unchanged. Register once for the exact declared type, using the underlying type for nullable values. The library handles null and reserves built-in conversions. Derived catalogs share converter instances, so keep them thread-safe.
+
 ## Authoring and limits
 
 A handwritten configuration can participate through its static parameter declarations and a public constructor. Match constructor argument names to the declared settings, ignoring case. Mark the concrete record with `[Configuration("stable-id")]`. The optional [parameter generator](/contributing/architecture/operator-implementation#optional-parameter-generation) can supply the declarations. Generating them alone leaves the type out of discovery.

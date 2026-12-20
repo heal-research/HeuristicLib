@@ -6,13 +6,15 @@ namespace HEAL.HeuristicLib.Configuration;
 /// <summary>One host's selection. Only discovery reads attributes. Construction and export use the resulting pairs.</summary>
 public sealed class ConfigurationCatalog
 {
+    private readonly ConfigurationSettings settings;
     private readonly Dictionary<Type, string> identifiers = [];
 
     /// <summary>Case-sensitive identifiers mapped to the exposed types, including open generic definitions.</summary>
     public IReadOnlyDictionary<string, Type> Types { get; }
 
-    private ConfigurationCatalog(IEnumerable<(string Id, Type Type)> declarations)
+    private ConfigurationCatalog(IEnumerable<(string Id, Type Type)> declarations, ConfigurationSettings settings)
     {
+        this.settings = settings;
         var types = new Dictionary<string, Type>(StringComparer.Ordinal);
         foreach (var (id, type) in declarations)
         {
@@ -33,16 +35,20 @@ public sealed class ConfigurationCatalog
             from type in assembly.GetExportedTypes()
             let declaration = type.GetCustomAttribute<ConfigurationAttribute>(inherit: false)
             where declaration != null
-            select (declaration.Id, type));
+            select (declaration.Id, type), new ConfigurationSettings());
+
+    /// <summary>Returns a catalog with a converter for an additional setting type. Built-in conversions are fixed.</summary>
+    public ConfigurationCatalog WithConverter<T>(IConfigurationValueConverter<T> converter) =>
+        new(Types.Select(pair => (pair.Key, pair.Value)), settings.With(converter));
 
     /// <summary>Restricts discovery, construction and export to a subset of this catalog.</summary>
     public ConfigurationCatalog Where(Func<string, Type, bool> include) =>
-        new(Types.Where(pair => include(pair.Key, pair.Value)).Select(pair => (pair.Key, pair.Value)));
+        new(Types.Where(pair => include(pair.Key, pair.Value)).Select(pair => (pair.Key, pair.Value)), settings);
 
     /// <summary>Describes a selected configuration without constructing it. Bind a slot to refine generic inputs.</summary>
     public ConfigurationDescription Describe(string id) =>
         Types.TryGetValue(id, out var type)
-            ? new ConfigurationDescription(id, type)
+            ? new ConfigurationDescription(id, type, settings)
             : throw new InvalidOperationException($"Unknown configuration '{id}'.");
 
     /// <summary>Constructs the root and its children, preserving identity for references to the same definition.</summary>
@@ -51,10 +57,12 @@ public sealed class ConfigurationCatalog
     public T Build<T>(ConfigurationDocument document) where T : class, IConfigurationNode
     {
         document.ValidateReferences().ThrowIfInvalid();
-        var root = (T)new ConfigurationReader(Types, document).Read(document.Root, typeof(T), "root");
+        var root = (T)new ConfigurationReader(Types, document, settings).Read(document.Root, typeof(T), "root");
         // A constructor can supply a child that the document omitted, such as the GA's default selector.
-        foreach (var (path, _, value) in root.GetParameterValues())
+        foreach (var (path, parameter, value) in root.GetParameterValues())
         {
+            if (ParameterDescription.IsSetting(parameter))
+                continue;
             if (value is IConfigurationNode node)
                 RequireExposed(node, path);
             if (value is IReadOnlyList<IConfigurationNode> list)
@@ -73,5 +81,5 @@ public sealed class ConfigurationCatalog
 
     /// <summary>Captures the effective settings of a configuration graph, including defaults and shared references.</summary>
     /// <exception cref="InvalidOperationException">A type is unavailable or a value cannot be represented in a document.</exception>
-    public ConfigurationDocument Export(IConfigurationNode root) => new ConfigurationWriter(identifiers).Write(root);
+    public ConfigurationDocument Export(IConfigurationNode root) => new ConfigurationWriter(identifiers, settings).Write(root);
 }

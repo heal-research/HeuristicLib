@@ -1,5 +1,8 @@
 using System.Reflection;
+using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Inspection;
+using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Configuration;
 
@@ -7,7 +10,7 @@ namespace HEAL.HeuristicLib.Configuration;
 public sealed class ParameterDescription
 {
     internal ParameterDescription(string name, Type valueType, IParameter? parameter, ParameterInfo? argument,
-        bool required, bool nullable, ValueArray<string> choices = default)
+        bool required, bool nullable, Type? descriptor, ValueArray<string> choices = default)
     {
         Name = name;
         ValueType = valueType;
@@ -16,6 +19,9 @@ public sealed class ParameterDescription
         IsRequired = required;
         IsNullable = nullable;
         Choices = choices;
+        var kind = descriptor?.IsGenericType == true ? descriptor.GetGenericTypeDefinition() : descriptor;
+        IsList = kind == typeof(ListParameter<,>) || kind == typeof(ReferenceListParameter<>);
+        Participation = Classify(kind, valueType);
     }
 
     /// <summary>The case-sensitive document key.</summary>
@@ -44,4 +50,64 @@ public sealed class ParameterDescription
 
     /// <summary>Named alternatives for a semantic type selection, empty for an ordinary declaration.</summary>
     public ValueArray<string> Choices { get; }
+
+    /// <summary>How the input participates in the configuration graph.</summary>
+    public ParameterParticipation Participation { get; }
+
+    internal bool IsList { get; }
+
+    internal static bool IsSetting(IParameter parameter)
+    {
+        var type = parameter.GetType();
+        return Classify(type.IsGenericType ? type.GetGenericTypeDefinition() : type, parameter.ValueType) == ParameterParticipation.Setting;
+    }
+
+    private static ParameterParticipation Classify(Type? kind, Type valueType)
+    {
+        if (kind == typeof(ReferenceListParameter<>)) return ParameterParticipation.Reference;
+        if (kind == typeof(SettingParameter<,>)) return ParameterParticipation.Setting;
+        if (kind == typeof(ListParameter<,>) || typeof(IConfigurationNode).IsAssignableFrom(valueType) ||
+            valueType.GetInterfaces().Contains(typeof(IConfigurationNode)))
+            return ParameterParticipation.Child;
+        return ParameterParticipation.Setting;
+    }
+
+    internal PortableParameterDescription ToPortable(ConfigurationSettings settings)
+    {
+        ParameterShape shape;
+        if (Participation != ParameterParticipation.Setting)
+            shape = new ParameterShape.Configuration(Role(ValueType));
+        else if (Choices.Count != 0)
+            shape = new ParameterShape.Enumeration(Choices);
+        else
+            shape = settings.Shape(ValueType);
+        if (IsList)
+            shape = new ParameterShape.Sequence(shape);
+
+        ConfigurationValue? known = null;
+        if (HasKnownDefault && (DefaultValue == null || shape is not (ParameterShape.Unknown or ParameterShape.Runtime)))
+            known = settings.Encode(DefaultValue, ValueType, Name);
+        return new PortableParameterDescription(Name, IsRequired, IsNullable, Participation, shape, known);
+    }
+
+    private static string? Role(Type type)
+    {
+        if (typeof(ITrigger).IsAssignableFrom(type)) return "Trigger";
+        if (typeof(IConfigurationNode<CountAccumulator>).IsAssignableFrom(type)) return "Counter";
+        if (typeof(IConfigurationNode<IAdaptation>).IsAssignableFrom(type)) return "Adaptation";
+        if (!type.IsGenericType) return null;
+        var contract = type.GetGenericTypeDefinition();
+        if (contract == typeof(IAlgorithm<>) || contract == typeof(IAlgorithm<,>)) return "Algorithm";
+        if (contract != typeof(IOperator<,>)) return null;
+        var operation = type.GetGenericArguments()[0];
+        if (operation == typeof(Creation)) return "Creation";
+        if (operation == typeof(Crossover)) return "Crossover";
+        if (operation == typeof(Mutation)) return "Mutation";
+        if (operation == typeof(Evaluation)) return "Evaluation";
+        if (operation == typeof(Selection)) return "Selection";
+        if (operation == typeof(Termination)) return "Termination";
+        if (operation == typeof(Refinement)) return "Refinement";
+        if (operation.IsGenericType && operation.GetGenericTypeDefinition() == typeof(Interception<>)) return "Interception";
+        return null;
+    }
 }

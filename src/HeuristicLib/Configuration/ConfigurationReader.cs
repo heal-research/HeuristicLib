@@ -7,7 +7,7 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>One construction, with one instance per reachable named definition.</summary>
-internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> types, ConfigurationDocument document)
+internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> types, ConfigurationDocument document, ConfigurationSettings settings)
 {
     private readonly Dictionary<string, IConfigurationNode> instances = new(StringComparer.Ordinal);
 
@@ -82,7 +82,7 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
 
     private IConfigurationNode Construct(ConfigurationDefinition definition, Type type)
     {
-        var description = new ConfigurationDescription(definition.Type, type);
+        var description = new ConfigurationDescription(definition.Type, type, settings);
         var supplied = definition.Parameters;
         foreach (var (name, _) in supplied)
             if (!description.Parameters.ContainsKey(name))
@@ -96,7 +96,7 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             if (parameter.ConstructorArgument is not { } argument)
                 continue;
             arguments[argument.Position] = supplied.TryGetValue(parameter.Name, out var value)
-                ? Decode(value, argument.ParameterType, parameter.Name, parameter.IsNullable)
+                ? Decode(value, parameter)
                 : parameter.DefaultValue;
         }
 
@@ -104,29 +104,32 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         foreach (var parameter in description.Parameters.Values)
         {
             if (parameter.ConstructorArgument == null && parameter.Parameter != null && supplied.TryGetValue(parameter.Name, out var value))
-                node = node.WithParameterValue(parameter.Name, Decode(value, parameter.ValueType, parameter.Name, parameter.IsNullable));
+                node = node.WithParameterValue(parameter.Name, Decode(value, parameter));
         }
         return node;
     }
 
-    private object? Decode(Value value, Type type, string path, bool nullable)
+    private object? Decode(Value value, ParameterDescription parameter)
     {
+        var path = parameter.Name;
+        var type = parameter.ValueType;
         if (value == Value.Null)
         {
-            if (nullable)
+            if (parameter.IsNullable)
                 return null;
             throw new InvalidOperationException($"{path}: null is not permitted.");
         }
-        if (typeof(IConfigurationNode).IsAssignableFrom(type))
+        if (parameter.Participation == ParameterParticipation.Setting)
+            return settings.Decode(value, type, path);
+        if (!parameter.IsList)
             return Read(value, type, path);
-        if (value is Value.Sequence list && type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>))
+        if (value is Value.Sequence list)
         {
-            var element = type.GetGenericArguments()[0];
-            var array = Array.CreateInstance(element, list.Items.Count);
+            var array = Array.CreateInstance(type, list.Items.Count);
             for (var i = 0; i < array.Length; i++)
-                array.SetValue(Read(list.Items[i], element, $"{path}[{i}]"), i);
+                array.SetValue(Read(list.Items[i], type, $"{path}[{i}]"), i);
             return array;
         }
-        return ConfigurationSettings.Decode(value, type, path);
+        throw new InvalidOperationException($"{path}: expected a configuration list.");
     }
 }

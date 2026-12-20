@@ -41,7 +41,7 @@ public static class ConfigurationJson
         writer.WriteEndObject();
     }
 
-    private static void WriteValue(Utf8JsonWriter writer, Value value)
+    internal static void WriteValue(Utf8JsonWriter writer, Value value)
     {
         switch (value)
         {

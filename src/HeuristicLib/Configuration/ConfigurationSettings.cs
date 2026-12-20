@@ -1,5 +1,6 @@
 using System.Numerics;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Numerics;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
@@ -7,8 +8,47 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>Portable settings and semantic choices encoded by a type argument.</summary>
-internal static class ConfigurationSettings
+internal sealed class ConfigurationSettings
 {
+    private sealed record Conversion(ParameterShape Shape, Func<object, Value> Encode, Func<Value, object?> Decode);
+
+    private readonly ImmutableDictionary<Type, Conversion> conversions;
+
+    internal ConfigurationSettings() : this(ImmutableDictionary<Type, Conversion>.Empty) { }
+
+    private ConfigurationSettings(ImmutableDictionary<Type, Conversion> conversions) => this.conversions = conversions;
+
+    internal ConfigurationSettings With<T>(IConfigurationValueConverter<T> converter)
+    {
+        ArgumentNullException.ThrowIfNull(converter);
+        var type = typeof(T);
+        if (Nullable.GetUnderlyingType(type) != null || typeof(IConfigurationNode).IsAssignableFrom(type) ||
+            conversions.ContainsKey(type) || Shape(type) is not ParameterShape.Unknown)
+            throw new ArgumentException($"Cannot register a converter for {type}.", nameof(converter));
+        var shape = converter.Describe() ?? throw new ArgumentException("Missing converter shape.", nameof(converter));
+        var conversion = new Conversion(shape, value => converter.Encode((T)value), value => converter.Decode(value));
+        return new ConfigurationSettings(conversions.Add(type, conversion));
+    }
+
+    internal ParameterShape Shape(Type target)
+    {
+        var type = Nullable.GetUnderlyingType(target) ?? target;
+        if (conversions.TryGetValue(type, out var conversion))
+            return conversion.Shape;
+        if (type == typeof(bool)) return new ParameterShape.Boolean();
+        if (type == typeof(string)) return new ParameterShape.Text();
+        if (type == typeof(int) || type == typeof(long)) return new ParameterShape.Integer();
+        if (type == typeof(double)) return new ParameterShape.Real();
+        if (type == typeof(decimal)) return new ParameterShape.Decimal();
+        if (type.IsEnum) return new ParameterShape.Enumeration([.. Enum.GetNames(type)]);
+        if (type == typeof(RealVector)) return new ParameterShape.Sequence(new ParameterShape.Real());
+        if (type == typeof(CountOrFraction))
+            return new ParameterShape.Choice([("Count", new ParameterShape.Integer()), ("Fraction", new ParameterShape.Real())]);
+        if (type == typeof(CancellationToken) || typeof(Delegate).IsAssignableFrom(type))
+            return new ParameterShape.Runtime();
+        return new ParameterShape.Unknown();
+    }
+
     private static readonly Dictionary<string, Type> Observations = new(StringComparer.Ordinal)
     {
         ["Calls"] = typeof(AlgorithmCallObservation<,>),
@@ -30,25 +70,41 @@ internal static class ConfigurationSettings
         throw new InvalidOperationException($"{path}.Observation: unsupported observation {type}.");
     }
 
-    internal static Value Encode(object? value, string path) => value switch
+    internal Value Encode(object? value, Type target, string path)
     {
-        null => Value.Null,
-        bool flag => flag,
-        string text => text,
-        int count => count,
-        long count => count,
-        double number => number,
-        decimal number => number,
-        CountOrFraction { Count: int count } => new Value.Integer(count),
-        CountOrFraction { Fraction: double fraction } => new Value.Real(fraction),
-        RealVector vector => new Value.Sequence([.. vector.Select(v => (Value)v)]),
-        Enum choice when Enum.GetName(choice.GetType(), choice) is { } name => name,
-        _ => throw new InvalidOperationException($"{path}: no portable representation for {value.GetType()}.")
-    };
+        if (value == null)
+            return Value.Null;
+        var type = Nullable.GetUnderlyingType(target) ?? target;
+        if (conversions.TryGetValue(type, out var conversion))
+        {
+            var encoded = ConvertSetting(() => conversion.Encode(value), path);
+            if (encoded == Value.Null)
+                throw new InvalidOperationException($"{path}: a non-null setting cannot encode as null.");
+            return encoded;
+        }
+        if (type != value.GetType())
+            throw new InvalidOperationException($"{path}: no portable representation for {target}.");
+        return value switch
+        {
+            bool flag => flag,
+            string text => text,
+            int count => count,
+            long count => count,
+            double number => number,
+            decimal number => number,
+            CountOrFraction { Count: int count } => new Value.Integer(count),
+            CountOrFraction { Fraction: double fraction } => new Value.Real(fraction),
+            RealVector vector => new Value.Sequence([.. vector.Select(v => (Value)v)]),
+            Enum choice when Enum.GetName(choice.GetType(), choice) is { } name => name,
+            _ => throw new InvalidOperationException($"{path}: no portable representation for {value.GetType()}.")
+        };
+    }
 
-    internal static object Decode(Value value, Type target, string path)
+    internal object Decode(Value value, Type target, string path)
     {
         var type = Nullable.GetUnderlyingType(target) ?? target;
+        if (conversions.TryGetValue(type, out var conversion))
+            return ConvertSetting(() => conversion.Decode(value), path);
         if (type == typeof(CountOrFraction))
         {
             if (value is Value.Real rate)
@@ -72,5 +128,17 @@ internal static class ConfigurationSettings
             Value.DecimalNumber number when type == typeof(decimal) => number.Value,
             _ => throw new InvalidOperationException($"{path}: value does not fit {target}.")
         };
+    }
+
+    private static T ConvertSetting<T>(Func<T?> convert, string path) where T : class
+    {
+        try
+        {
+            return convert() ?? throw new InvalidOperationException("The converter returned null.");
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or FormatException or OverflowException)
+        {
+            throw new InvalidOperationException($"{path}: {error.Message}", error);
+        }
     }
 }
