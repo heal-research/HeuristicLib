@@ -7,6 +7,7 @@
         <PackageId>HEAL.HeuristicLib.Analyzers</PackageId>
         <Description>Roslyn analyzers, parameter source generator and code fixes for C# projects using HeuristicLib.</Description>
         <IncludeBuildOutput>false</IncludeBuildOutput>
+        <DevelopmentDependency>true</DevelopmentDependency>
         <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
         <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     </PropertyGroup>

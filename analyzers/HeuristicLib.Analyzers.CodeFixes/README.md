@@ -2,11 +2,13 @@
 
 This optional package adds Roslyn diagnostics, a parameter source generator and a code fix to C# projects that use [HeuristicLib](https://heuristiclib.github.io/).
 
-Reference `HEAL.HeuristicLib` separately. Add the following reference to the same project, replacing `VERSION` with the matching HeuristicLib version. `PrivateAssets="all"` keeps the tools local to that project.
+Reference `HEAL.HeuristicLib` separately. Add the following reference to the same project, replacing `VERSION` with the matching HeuristicLib version. The package is a development dependency: `PrivateAssets="all"` keeps the tools local to that project, so they do not flow to projects or packages that depend on it.
 
 ```xml
 <PackageReference Include="HEAL.HeuristicLib.Analyzers" Version="VERSION" PrivateAssets="all" />
 ```
+
+The tools are built against Roslyn 5.9 and need a compiler of that version or later, as shipped with the .NET SDK 10.0.400. Older compilers skip them and report warning `CS9057`, so no diagnostics appear and no parameters are generated.
 
 The analyzers flag child configurations resolved outside the scope (`HLib0001`), configuration mutation (`HLib0003`) and missing configuration parameters (`HLib0004`, `HLib0005`). For eligible `HLib0001` violations, the IDE offers **Resolve child through the scope**.
 

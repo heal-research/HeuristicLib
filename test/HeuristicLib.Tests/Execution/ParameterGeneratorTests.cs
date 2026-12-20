@@ -7,6 +7,8 @@ namespace HEAL.HeuristicLib.Tests.Execution;
 
 public sealed class ParameterGeneratorTests
 {
+    private const string Consumer = "ParameterGeneratorConsumer";
+
     private const string Preamble = """
         using System.Collections.Generic;
         using HEAL.HeuristicLib.Execution;
@@ -20,6 +22,9 @@ public sealed class ParameterGeneratorTests
         """;
 
     private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.Preview);
+
+    private static readonly CSharpCompilationOptions CompilationOptions =
+        new(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable);
 
     private static readonly MetadataReference[] References =
     [
@@ -179,6 +184,106 @@ public sealed class ParameterGeneratorTests
         ShouldStayAsDeclared(output, "Ordinary");
     }
 
+    [Fact]
+    public void RecordSplitAcrossFiles_GetsOneDeclarationSet()
+    {
+        ShouldGenerateCleanly(Create(Preamble + """
+            public sealed partial record Settings : IConfigurationNode
+            {
+                [Parameter]
+                public double Rate { get; init; }
+            }
+            """, """
+            using System.Collections.Generic;
+            using HEAL.HeuristicLib.Execution;
+
+            namespace Consumer;
+
+            public sealed partial record Settings
+            {
+                [Parameter]
+                public int Limit { get; init; }
+            }
+
+            file static class Usage
+            {
+                public static IReadOnlyList<IParameter> Declared(Settings settings)
+                {
+                    SettingParameter<Settings, double> rate = Settings.RateParameter;
+                    SettingParameter<Settings, int> limit = Settings.LimitParameter;
+                    return [rate, limit, .. Settings.Parameters, .. settings.GetParameters()];
+                }
+            }
+            """));
+    }
+
+    // Each assembly embeds its generated attribute, so a friend that also generates binds [Parameter] to its own copy
+    // instead of reporting CS0436 for the one visible through InternalsVisibleTo.
+    [Fact]
+    public void InternalsVisibleToFriend_GeneratesWithItsOwnAttribute()
+    {
+        var (library, diagnostics) = Run(Create($$"""
+            using System.Runtime.CompilerServices;
+            using HEAL.HeuristicLib.Execution;
+
+            [assembly: InternalsVisibleTo("{{Consumer}}")]
+
+            namespace Library;
+
+            public abstract partial record Sized : IConfigurationNode
+            {
+                [Parameter]
+                public int Size { get; init; }
+            }
+            """).WithAssemblyName("ParameterGeneratorLibrary"));
+        diagnostics.ShouldBeEmpty();
+        ShouldCompileCleanly(library);
+        using var image = new MemoryStream();
+        library.Emit(image, cancellationToken: TestContext.Current.CancellationToken).Success.ShouldBeTrue();
+
+        ShouldGenerateCleanly("""
+            public sealed partial record Scaled : Library.Sized
+            {
+                [Parameter]
+                public double Factor { get; init; }
+            }
+
+            file static class Usage
+            {
+                public static IReadOnlyList<IParameter> Declared(Scaled scaled)
+                {
+                    SettingParameter<Library.Sized, int> size = Library.Sized.SizeParameter;
+                    SettingParameter<Scaled, double> factor = Scaled.FactorParameter;
+                    return [size, factor, .. Scaled.Parameters, .. scaled.GetParameters()];
+                }
+            }
+            """, MetadataReference.CreateFromImage(image.ToArray()));
+    }
+
+    // Results compare by value, so an edit outside a record reuses its generated source instead of regenerating it.
+    [Fact]
+    public void EditOutsideMarkedRecords_ReusesGeneratedSources()
+    {
+        var compilation = Create(Preamble + """
+            public sealed partial record Settings : IConfigurationNode
+            {
+                [Parameter]
+                public double Rate { get; init; }
+            }
+            """, "namespace Consumer; public static class Unrelated { public const int Value = 1; }");
+        var token = TestContext.Current.CancellationToken;
+        var unrelated = compilation.SyntaxTrees.Last();
+        var edited = compilation.ReplaceSyntaxTree(unrelated, CSharpSyntaxTree.ParseText(
+            "namespace Consumer; public static class Unrelated { public const int Value = 2; }", ParseOptions, cancellationToken: token));
+
+        var driver = Driver(trackSteps: true).RunGenerators(compilation, token).RunGenerators(edited, token);
+
+        var outputs = driver.GetRunResult().Results.ShouldHaveSingleItem().TrackedOutputSteps
+            .SelectMany(static steps => steps.Value).SelectMany(static step => step.Outputs).ToArray();
+        outputs.ShouldNotBeEmpty();
+        outputs.ShouldAllBe(output => output.Reason == IncrementalStepRunReason.Cached);
+    }
+
     // Each shape breaks one rule, and the report names the declaration to change.
     [Theory]
     [InlineData(InvalidShape.UnmarkedInitProperty, "Label")]
@@ -274,22 +379,31 @@ public sealed class ParameterGeneratorTests
         ManualGetParameters
     }
 
-    private static (Compilation Output, ImmutableArray<Diagnostic> Diagnostics) Generate(string source)
+    private static CSharpCompilation Create(params string[] sources) =>
+        CSharpCompilation.Create(
+            Consumer, sources.Select(static source => CSharpSyntaxTree.ParseText(source, ParseOptions)), References,
+            CompilationOptions);
+
+    private static GeneratorDriver Driver(bool trackSteps = false) =>
+        CSharpGeneratorDriver.Create(
+            [new ParameterGenerator().AsSourceGenerator()], parseOptions: ParseOptions,
+            driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackSteps));
+
+    private static (Compilation Output, ImmutableArray<Diagnostic> Diagnostics) Run(Compilation compilation)
     {
-        var compilation = CSharpCompilation.Create(
-            "ParameterGeneratorConsumer",
-            [CSharpSyntaxTree.ParseText(Preamble + source, ParseOptions)],
-            References,
-            new CSharpCompilationOptions(
-                OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
-        CSharpGeneratorDriver.Create([new ParameterGenerator().AsSourceGenerator()], parseOptions: ParseOptions)
-            .RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
+        Driver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
         return (output, diagnostics);
     }
 
-    private static Compilation ShouldGenerateCleanly(string source)
+    private static (Compilation Output, ImmutableArray<Diagnostic> Diagnostics) Generate(string source) =>
+        Run(Create(Preamble + source));
+
+    private static Compilation ShouldGenerateCleanly(string source, params MetadataReference[] friends) =>
+        ShouldGenerateCleanly(Create(Preamble + source).AddReferences(friends));
+
+    private static Compilation ShouldGenerateCleanly(Compilation compilation)
     {
-        var (output, diagnostics) = Generate(source);
+        var (output, diagnostics) = Run(compilation);
         diagnostics.ShouldBeEmpty();
         ShouldCompileCleanly(output);
         return output;
