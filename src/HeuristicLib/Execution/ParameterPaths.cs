@@ -308,11 +308,7 @@ internal static partial class ParameterPathResolution
         {
             values.Add(new ParameterValue(Combine(path, parameter.Name), parameter, parameter.GetValue(node)));
             foreach (var (child, childPath) in Children(node, parameter, path))
-            {
-                if (child == null)
-                    throw new InvalidOperationException($"{childPath}: expected a configuration.");
                 Collect(child, childPath, values, listed);
-            }
         }
     }
 

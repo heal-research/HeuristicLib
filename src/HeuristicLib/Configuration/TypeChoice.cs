@@ -1,4 +1,5 @@
 using System.Reflection;
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Configuration;
@@ -28,9 +29,11 @@ internal sealed class TypeChoice(string name, Type parameter, ValueMap<string, T
     }
 
     /// <summary>Whether the owner's other arguments that the constraints read are known, so an option can be closed.</summary>
-    internal bool IsReady(IReadOnlyList<Type> arguments) =>
-        Parameter.GetGenericParameterConstraints().SelectMany(OwnerParameters)
+    internal bool IsReady(IReadOnlyList<Type> arguments)
+    {
+        return Parameter.GetGenericParameterConstraints().SelectMany(OwnerParameters)
             .All(parameter => parameter == Parameter || !arguments[parameter.GenericParameterPosition].ContainsGenericParameters);
+    }
 
     /// <summary>Closes an option for the owner's arguments, or explains why it cannot be closed.</summary>
     /// <returns>Neither a type nor an error when the option does not satisfy the constraints for these arguments.</returns>

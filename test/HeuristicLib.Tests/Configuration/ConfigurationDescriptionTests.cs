@@ -71,7 +71,7 @@ public sealed class ConfigurationDescriptionTests
         var child = counted.Parameters["ChildOperator"];
         var metric = counted.Parameters["Metric"];
 
-        counted.ConfigurationType.ShouldBe(typeof(Counted<Mutation, RealVector>));
+        counted.ConfigurationType.ShouldBe(typeof(CountedOperator<Mutation, RealVector>));
         child.Parameter.ShouldBeSameAs(WrappingOperator<Mutation, RealVector>.ChildOperatorParameter);
         child.ConstructorArgument.ShouldNotBeNull().Name.ShouldBe("childOperator");
         child.IsRequired.ShouldBeTrue();
@@ -82,17 +82,17 @@ public sealed class ConfigurationDescriptionTests
         var draft = new ConfigurationDefinition("Counted",
             [("ChildOperator", Algorithm.Parameters["Mutator"]), ("Counter", new ConfigurationDefinition("Counter"))]);
         var built = Catalog.Build<IOperator<Mutation, RealVector>>(new ConfigurationDocument(draft));
-        built.ShouldBeOfType<Counted<Mutation, RealVector>>().Metric.ShouldBe(metric.DefaultValue);
+        built.ShouldBeOfType<CountedOperator<Mutation, RealVector>>().Metric.ShouldBe(metric.DefaultValue);
     }
 
     [Fact]
-    public void AListInputMatchesTheConstructorArgumentThatNamesIt()
+    public void AListInputMatchesTheConstructorArgumentOfItsName()
     {
         var children = Catalog.Describe("PipelineMutator").Bind(MutatorSlot).Parameters["ChildOperators"];
 
         children.Parameter.ShouldBeSameAs(MultiOperator<Mutation, RealVector>.ChildOperatorsParameter);
         children.ValueType.ShouldBe(typeof(IOperator<Mutation, RealVector>));
-        children.ConstructorArgument.ShouldNotBeNull().Name.ShouldBe("childMutators");
+        children.ConstructorArgument.ShouldNotBeNull().Name.ShouldBe("childOperators");
         children.IsRequired.ShouldBeTrue();
     }
 

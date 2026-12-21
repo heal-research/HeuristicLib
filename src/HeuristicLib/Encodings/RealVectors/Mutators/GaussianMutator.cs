@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Encodings.Vectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Numerics;

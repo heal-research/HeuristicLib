@@ -51,7 +51,9 @@ public static class ReplacementObservations
             ObservationSource.Create<Replacement, TCandidate, ReplacementObservation<TCandidate>>(replacer);
 
         /// <summary>Records this replacer's successful calls into the receiver, wherever this configuration is placed.</summary>
-        public Observed<Replacement, TCandidate, ReplacementObservation<TCandidate>> Observed(IObservationReceiver<ReplacementObservation<TCandidate>> receiver) =>
-            new(replacer, receiver);
+        public ObservedOperator<Replacement, TCandidate, ReplacementObservation<TCandidate>> Observed(IObservationReceiver<ReplacementObservation<TCandidate>> receiver)
+        {
+            return new(replacer, receiver);
+        }
     }
 }

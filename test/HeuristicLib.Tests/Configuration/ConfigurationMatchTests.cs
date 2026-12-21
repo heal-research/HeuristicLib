@@ -47,18 +47,25 @@ public sealed class ConfigurationMatchTests
     private static readonly Candidate[] BoundedMutators =
         [("RealVector.GaussianMutator", Compatible), ("PipelineMutator", Conditional), ("Counted", Conditional)];
 
-    private static ExecutionSignature? Context(string? name) => name switch
+    private static ExecutionSignature? Context(string? name)
     {
-        nameof(Bounded) => Bounded,
-        nameof(Broad) => Broad,
-        _ => null
-    };
+        return name switch
+        {
+            nameof(Bounded) => Bounded,
+            nameof(Broad) => Broad,
+            _ => null
+        };
+    }
 
-    private static ConfigurationCompatibility CompatibilityOf(IEnumerable<ConfigurationMatch> matches, string id) =>
-        matches.Single(match => match.Description.Id == id).Compatibility;
+    private static ConfigurationCompatibility CompatibilityOf(IEnumerable<ConfigurationMatch> matches, string id)
+    {
+        return matches.Single(match => match.Description.Id == id).Compatibility;
+    }
 
-    private static Candidate[] Candidates(IEnumerable<ConfigurationMatch> matches) =>
-        [.. matches.Where(match => match.Compatibility != Incompatible).Select(match => (match.Description.Id, match.Compatibility))];
+    private static Candidate[] Candidates(IEnumerable<ConfigurationMatch> matches)
+    {
+        return [.. matches.Where(match => match.Compatibility != Incompatible).Select(match => (match.Description.Id, match.Compatibility))];
+    }
 
     [Theory]
     [InlineData(nameof(Bounded))]

@@ -5,17 +5,17 @@ namespace HEAL.HeuristicLib.Inspection;
 
 /// <summary>Adds the time spent in each call of its child, including calls that fail, to a duration. Uses the run's time provider.</summary>
 /// <remarks>A terminator reading the same duration sees this time wherever the wrapper is placed.</remarks>
-public sealed record Timed<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
+public sealed record TimedOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {
-    public Timed(IOperator<TOperation, TCandidate> childOperator, Duration duration) : base(childOperator)
+    public TimedOperator(IOperator<TOperation, TCandidate> childOperator, Duration duration) : base(childOperator)
     {
         Duration = duration;
     }
 
     public Duration Duration { get; init; }
 
-    public static Parameter<Timed<TOperation, TCandidate>, Duration> DurationParameter { get; } =
+    public static Parameter<TimedOperator<TOperation, TCandidate>, Duration> DurationParameter { get; } =
         new(nameof(Duration), static timed => timed.Duration, static (timed, value) => timed with { Duration = value });
 
     public new static IReadOnlyList<IParameter> Parameters { get; } = [DurationParameter];
@@ -36,7 +36,7 @@ public static class TimedOperatorExtensions
         where TOperation : IOperation<TOperation>
     {
         /// <summary>Adds the time spent in this operator's calls, including calls that fail, to the duration. Uses the run's time provider.</summary>
-        public Timed<TOperation, TCandidate> Timed(Duration duration) => new(source, duration);
+        public TimedOperator<TOperation, TCandidate> Timed(Duration duration) => new(source, duration);
     }
 
     extension<TRoot>(TRoot root) where TRoot : class, IConfigurationNode

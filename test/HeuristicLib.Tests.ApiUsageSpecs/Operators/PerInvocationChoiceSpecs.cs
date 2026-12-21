@@ -17,7 +17,7 @@ public sealed class PerInvocationChoiceSpecs
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 3));
         var fineTuning = new GaussianMutator(positions: 0.3, mutationStrength: 0.1);
         var exploring = new GaussianMutator(positions: 1.0, mutationStrength: 2.0);
-        var mutator = ChoosePerInvocation.Create([fineTuning, exploring], weights: [3.0, 1.0]);
+        var mutator = ChoosePerInvocationOperator.Create([fineTuning, exploring], weights: [3.0, 1.0]);
         var algorithm = GeneticAlgorithm.For(problem,
             creator: new UniformDistributedCreator(problem.SearchSpace),
             crossover: new UniformArithmeticCrossover(),

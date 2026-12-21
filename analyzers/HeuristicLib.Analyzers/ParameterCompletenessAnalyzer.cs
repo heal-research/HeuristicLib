@@ -103,8 +103,10 @@ public sealed class ParameterCompletenessAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-    private static bool IsBaseCall(InvocationExpressionSyntax call) =>
-        call.Expression is MemberAccessExpressionSyntax { Expression: BaseExpressionSyntax, Name.Identifier.ValueText: "GetParameters" };
+    private static bool IsBaseCall(InvocationExpressionSyntax call)
+    {
+        return call.Expression is MemberAccessExpressionSyntax { Expression: BaseExpressionSyntax, Name.Identifier.ValueText: "GetParameters" };
+    }
 
     // Follow the returned collection through static lists and typed descriptors to their declared names.
     private static bool Read(ExpressionSyntax expression, SymbolAnalysisContext context, HashSet<string> names, HashSet<ISymbol> visited)

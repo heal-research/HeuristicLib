@@ -1,4 +1,4 @@
-namespace HEAL.HeuristicLib.Execution;
+namespace HEAL.HeuristicLib.Configuration.Declarations;
 
 /// <summary>Names the declared parameter that a constructor argument initializes when the argument has a name of its own.</summary>
 /// <remarks>

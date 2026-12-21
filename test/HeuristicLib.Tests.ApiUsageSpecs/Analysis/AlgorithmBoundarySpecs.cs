@@ -40,8 +40,10 @@ public class AlgorithmBoundarySpecs
     {
         static IAlgorithmExecutor<State> IAlgorithmObservation<RealVector, State, FinalStateObservation>.Wrap(
             IAlgorithmExecutor<State> executor, IAlgorithm<RealVector, State> source, Action<FinalStateObservation> record,
-            IProblem<RealVector, ISearchSpace<RealVector>> problem) =>
-            new Executor(executor, record);
+            IProblem<RealVector, ISearchSpace<RealVector>> problem)
+        {
+            return new Executor(executor, record);
+        }
 
         private sealed class Executor(IAlgorithmExecutor<State> childAlgorithm, Action<FinalStateObservation> record)
             : WrappingAlgorithmExecutor<State>(childAlgorithm)
@@ -61,8 +63,9 @@ public class AlgorithmBoundarySpecs
         }
     }
 
-    private static GeneticAlgorithm<RealVector> CreateGeneticAlgorithm(TestFunctionProblem problem, int maximumGenerations) =>
-        new()
+    private static GeneticAlgorithm<RealVector> CreateGeneticAlgorithm(TestFunctionProblem problem, int maximumGenerations)
+    {
+        return new()
         {
             PopulationSize = 16,
             MaximumGenerations = maximumGenerations,
@@ -73,4 +76,5 @@ public class AlgorithmBoundarySpecs
             MutationRate = 0.2,
             Elites = 1
         };
+    }
 }

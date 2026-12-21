@@ -5,7 +5,7 @@ import HlFigure from "./HlFigure.vue";
 const pitch = 174;
 const panels = [
     {
-        root: "ChoosePerItem",
+        root: "ChoosePerItemOperator",
         children: [
             ["uniformCreator", "0.75"],
             ["normalCreator", "0.25"],
@@ -50,7 +50,7 @@ const childY = (index: number) => 46.5 + index * 38;
             class="hl-dg"
             viewBox="-14 -14 720 226"
             role="img"
-            aria-label="Four compositions as trees. ChoosePerItem holds a uniform creator weighted 0.75 and a normal creator weighted 0.25. AppliedAtRate 0.2 holds the mutator and a no change mutator. PipelineRefiner holds repair, simplification and parameter fitting in order. TransformedCrossover holds a base crossover followed by a repair mutator."
+            aria-label="Four compositions as trees. ChoosePerItemOperator holds a uniform creator weighted 0.75 and a normal creator weighted 0.25. AppliedAtRate 0.2 holds the mutator and a no change mutator. PipelineRefiner holds repair, simplification and parameter fitting in order. TransformedCrossover holds a base crossover followed by a repair mutator."
         >
             <g v-for="panel in panels" :key="panel.root">
                 <rect class="node primary" :x="panel.x" y="0.5" :width="rootWidth" height="30" rx="8" />

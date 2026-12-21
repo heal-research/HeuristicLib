@@ -1,4 +1,4 @@
-namespace HEAL.HeuristicLib.Execution;
+namespace HEAL.HeuristicLib.Configuration.Declarations;
 
 /// <summary>Opts a configuration type into discovery under a stable, case-sensitive identifier.</summary>
 /// <remarks>

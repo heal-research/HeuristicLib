@@ -121,7 +121,7 @@ public class AdaptableMutationStrengthTests
         var first = new GaussianMutator(1.0, 3.0) { MutationStrengthAdaptation = adaptation };
         var second = new GaussianMutator(1.0, 3.0) { MutationStrengthAdaptation = adaptation };
         var calls = new[] { new Counter(), new Counter() };
-        var choice = ChoosePerInvocation.Create<Mutation, RealVector>(first.Counted(calls[0]), second.Counted(calls[1]));
+        var choice = ChoosePerInvocationOperator.Create<Mutation, RealVector>(first.Counted(calls[0]), second.Counted(calls[1]));
         var problem = CreateProblem(new BoundedRealVectorSearchSpace(1, -10.0, 10.0));
         var algorithm = CreateAlgorithm(choice, problem) with { MutationStrengthAdaptation = adaptation };
         var scope = ResolutionScope.Create();

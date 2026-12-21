@@ -47,7 +47,9 @@ public static class MutationObservations
             ObservationSource.Create<Mutation, TCandidate, MutationObservation<TCandidate>>(mutator);
 
         /// <summary>Records this mutator's successful calls into the receiver, wherever this configuration is placed.</summary>
-        public Observed<Mutation, TCandidate, MutationObservation<TCandidate>> Observed(IObservationReceiver<MutationObservation<TCandidate>> receiver) =>
-            new(mutator, receiver);
+        public ObservedOperator<Mutation, TCandidate, MutationObservation<TCandidate>> Observed(IObservationReceiver<MutationObservation<TCandidate>> receiver)
+        {
+            return new(mutator, receiver);
+        }
     }
 }

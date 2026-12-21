@@ -84,7 +84,7 @@ public sealed class InvocationSource<TOperation, TCandidate, TObservation> : Obs
 
     /// <inheritdoc/>
     public override Substitution RecordingInto(IObservationReceiver<TObservation> receiver) =>
-        Substitution.Of(Operator, node => new Observed<TOperation, TCandidate, TObservation>(node, receiver));
+        Substitution.Of(Operator, node => new ObservedOperator<TOperation, TCandidate, TObservation>(node, receiver));
 }
 
 public static class ObservationSource
@@ -105,8 +105,10 @@ public static class ObservationSource
     /// <param name="configuration">The observed algorithm, matched by reference.</param>
     public static AlgorithmSource<TCandidate, TSearchState, TObservation> Create<TCandidate, TSearchState, TObservation>(IAlgorithm<TCandidate, TSearchState> configuration)
         where TSearchState : class, ISearchState
-        where TObservation : IAlgorithmObservation<TCandidate, TSearchState, TObservation> =>
-        new(configuration);
+        where TObservation : IAlgorithmObservation<TCandidate, TSearchState, TObservation>
+    {
+        return new(configuration);
+    }
 
     /// <summary>Creates the source of the observations of a role of your own, such as a cooling schedule.</summary>
     /// <remarks>

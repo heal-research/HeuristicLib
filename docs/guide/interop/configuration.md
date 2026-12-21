@@ -56,7 +56,7 @@ The document stores a value independently of the setting that will receive it. F
 
 ## Discover and construct
 
-Only public configuration types that declare their own `[Configuration("id")]` participate. A derived configuration needs its own identifier. A host selects the assemblies to scan and can restrict the resulting catalog with `Where`. Discovery passes identifiers and types to the catalog. Construction never looks up an assembly or CLR type name supplied by the document.
+Only public configuration types that declare their own `[Configuration("id")]` participate. A derived configuration needs its own identifier. Import `HEAL.HeuristicLib.Configuration.Declarations` for `[Configuration]`, `[ConfigurationOption]`, `[ConfigurationChoice]` and `[ConfigurationArgument]`. That namespace holds only these declarations, so a configuration can opt in without depending on documents or catalogs. A host selects the assemblies to scan and can restrict the resulting catalog with `Where`. Discovery passes identifiers and types to the catalog. Construction never looks up an assembly or CLR type name supplied by the document.
 
 Call `catalog.Validate()` after filtering to check declarations. Each diagnostic identifies an entry by its catalog identifier. Duplicate identifiers still fail discovery because the catalog cannot distinguish them. An open declaration may need additional checks after binding.
 
@@ -103,7 +103,7 @@ var pipeline = catalog.Describe("PipelineMutator").Bind(slot.ValueType);
 var children = pipeline.Parameters["ChildOperators"];
 ```
 
-The constructor calls its input `childMutators` and maps it to the inherited `ChildOperators` with `[ConfigurationArgument]`. Use the document key `ChildOperators` when editing the document. When `IsList` is true, `ValueType` describes one element. `ConstructorArgument` identifies the argument and its full input type.
+The constructor's `childOperators` argument initializes the inherited `ChildOperators`. Use the document key `ChildOperators` when editing the document. When `IsList` is true, `ValueType` describes one element. `ConstructorArgument` identifies the argument and its full input type.
 
 - `IsRequired` means the document must supply the key. `IsNullable` tells you whether explicit null is accepted.
 - Check `HasKnownDefault` before using `DefaultValue`. A constructor can specify a known null default. An optional property such as `PopulationSize` receives its initializer during construction, so its default is unknown to the description.

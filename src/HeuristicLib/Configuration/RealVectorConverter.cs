@@ -1,5 +1,4 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Configuration;
 
@@ -13,7 +12,6 @@ public sealed class RealVectorConverter : IConfigurationValueConverter<RealVecto
 
     public ConfigurationValue Encode(RealVector value)
     {
-        ArgumentNullException.ThrowIfNull(value);
         return new ConfigurationValue.Sequence([.. value.Select(coordinate => (ConfigurationValue)coordinate)]);
     }
 

@@ -28,13 +28,18 @@ public sealed class TypeChoiceTests
         ("PopulationSize", 10), ("MaximumGenerations", 4)
     ]);
 
-    private static ConfigurationDocument Counted(string observation) => new(new ConfigurationDefinition("CountedAlgorithm",
-    [
-        ("Observation", observation), ("ChildAlgorithm", Algorithm), ("Counter", new ConfigurationDefinition("Counter"))
-    ]));
+    private static ConfigurationDocument Counted(string observation)
+    {
+        return new(new ConfigurationDefinition("CountedAlgorithm",
+        [
+            ("Observation", observation), ("ChildAlgorithm", Algorithm), ("Counter", new ConfigurationDefinition("Counter"))
+        ]));
+    }
 
-    private static ConfigurationDocument Scaled(string scaling) =>
-        new(new ConfigurationDefinition("Consumer.ScaledOffset", [("Scaling", scaling), ("Offset", 1.5)]));
+    private static ConfigurationDocument Scaled(string scaling)
+    {
+        return new(new ConfigurationDefinition("Consumer.ScaledOffset", [("Scaling", scaling), ("Offset", 1.5)]));
+    }
 
     [Fact]
     public void EachScannedAssemblyContributesTheOptionsThatFitTheConstraints()

@@ -16,8 +16,10 @@ public sealed class ConverterDiscoveryTests
 
     private static readonly ConfigurationCatalog Consumer = ConfigurationCatalog.Discover(typeof(WaypointOffset).Assembly);
 
-    private static ConfigurationDocument Waypoint(Value target) =>
-        new(new ConfigurationDefinition("Consumer.WaypointOffset", [("Target", target)]));
+    private static ConfigurationDocument Waypoint(Value target)
+    {
+        return new(new ConfigurationDefinition("Consumer.WaypointOffset", [("Target", target)]));
+    }
 
     [Fact]
     public void WholeCoordinatesCanArriveAsJsonIntegers()

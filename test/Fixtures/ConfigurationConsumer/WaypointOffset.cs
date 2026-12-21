@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -15,10 +16,12 @@ public sealed class WaypointConverter : IConfigurationValueConverter<Waypoint>
 
     public ConfigurationValue Encode(Waypoint value) => new ConfigurationValue.Sequence([value.X, value.Y]);
 
-    public Waypoint Decode(ConfigurationValue value) =>
-        value is ConfigurationValue.Sequence { Items: { Count: 2 } items }
+    public Waypoint Decode(ConfigurationValue value)
+    {
+        return value is ConfigurationValue.Sequence { Items: { Count: 2 } items }
             ? new Waypoint(Coordinate(items[0]), Coordinate(items[1]))
             : throw new InvalidOperationException("expected two coordinates.");
+    }
 
     private static double Coordinate(ConfigurationValue value)
     {

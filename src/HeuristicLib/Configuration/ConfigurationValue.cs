@@ -26,7 +26,7 @@ public abstract record ConfigurationValue
 
     public sealed record Text(string Value) : ConfigurationValue
     {
-        public string Value { get; } = Value ?? throw new ArgumentNullException(nameof(Value));
+        public string Value { get; } = Value;
     }
 
     /// <summary>A link to a named definition in the containing document.</summary>
@@ -37,15 +37,13 @@ public abstract record ConfigurationValue
 
     public sealed record Sequence(ValueArray<ConfigurationValue> Items) : ConfigurationValue
     {
-        public ValueArray<ConfigurationValue> Items { get; } = Items.Any(item => item is null)
-            ? throw new ArgumentException("Use ConfigurationValue.Null for a null item.", nameof(Items))
-            : Items;
+        public ValueArray<ConfigurationValue> Items { get; } = Items;
     }
 
     /// <summary>Structured data, even when a field happens to be called "type".</summary>
     public sealed record Data(ValueMap<string, ConfigurationValue> Fields) : ConfigurationValue
     {
-        public ValueMap<string, ConfigurationValue> Fields { get; } = CheckValues(Fields, nameof(Fields));
+        public ValueMap<string, ConfigurationValue> Fields { get; } = Fields;
     }
 
     public static implicit operator ConfigurationValue(bool value) => new Boolean(value);
@@ -66,22 +64,19 @@ public abstract record ConfigurationValue
     public static implicit operator ConfigurationValue(double value) => new Real(value);
     public static implicit operator ConfigurationValue(decimal value) => new DecimalNumber(value);
     /// <summary>Stores one non-surrogate UTF-16 code unit as text.</summary>
-    public static implicit operator ConfigurationValue(char value) =>
-        char.IsSurrogate(value) ? throw new InvalidOperationException("a surrogate is not a whole character.") : new Text(value.ToString());
+    public static implicit operator ConfigurationValue(char value)
+    {
+        if (char.IsSurrogate(value))
+            throw new InvalidOperationException("a surrogate is not a whole character.");
+        return new Text(value.ToString());
+    }
+
     public static implicit operator ConfigurationValue(string value) => new Text(value);
 
     internal static string RequireName(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         return name;
-    }
-
-    internal static ValueMap<string, ConfigurationValue> CheckValues(ValueMap<string, ConfigurationValue> values, string argument)
-    {
-        foreach (var (_, value) in values)
-            if (value is null)
-                throw new ArgumentException("Use ConfigurationValue.Null for a null value.", argument);
-        return values;
     }
 }
 
@@ -96,6 +91,6 @@ public sealed record ConfigurationDefinition : ConfigurationValue
         Type = RequireName(type);
         foreach (var (name, _) in parameters)
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        Parameters = CheckValues(parameters, nameof(parameters));
+        Parameters = parameters;
     }
 }

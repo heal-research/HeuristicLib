@@ -47,7 +47,9 @@ public static class RefinementObservations
             ObservationSource.Create<Refinement, TCandidate, RefinementObservation<TCandidate>>(refiner);
 
         /// <summary>Records this refiner's successful calls into the receiver, wherever this configuration is placed.</summary>
-        public Observed<Refinement, TCandidate, RefinementObservation<TCandidate>> Observed(IObservationReceiver<RefinementObservation<TCandidate>> receiver) =>
-            new(refiner, receiver);
+        public ObservedOperator<Refinement, TCandidate, RefinementObservation<TCandidate>> Observed(IObservationReceiver<RefinementObservation<TCandidate>> receiver)
+        {
+            return new(refiner, receiver);
+        }
     }
 }

@@ -30,8 +30,8 @@ public sealed class GenericBindingTests
         var mutation = GeneticAlgorithm<RealVector>.MutatorParameter.ValueType;
         var selection = GeneticAlgorithm<RealVector>.SelectorParameter.ValueType;
 
-        Bind(typeof(ChoosePerItem<,>), mutation).ShouldBe(typeof(ChoosePerItem<Mutation, RealVector>));
-        Should.Throw<InvalidOperationException>(() => Bind(typeof(ChoosePerItem<,>), selection)).Message.ShouldContain("constraints");
+        Bind(typeof(ChoosePerItemOperator<,>), mutation).ShouldBe(typeof(ChoosePerItemOperator<Mutation, RealVector>));
+        Should.Throw<InvalidOperationException>(() => Bind(typeof(ChoosePerItemOperator<,>), selection)).Message.ShouldContain("constraints");
         Should.Throw<InvalidOperationException>(() => Bind(typeof(TournamentSelector<>), mutation));
     }
 

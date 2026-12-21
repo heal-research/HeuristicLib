@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Tests.Consumer;
@@ -14,6 +15,8 @@ public sealed record LoggedAlgorithm<TCandidate, TSearchState> : WrappingAlgorit
     }
 
     protected override IAlgorithmExecutor<TSearchState> CreateExecutor<TSearchSpace, TProblem>(
-        ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope) =>
-        scope.Resolve(ChildAlgorithm);
+        ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
+    {
+        return scope.Resolve(ChildAlgorithm);
+    }
 }

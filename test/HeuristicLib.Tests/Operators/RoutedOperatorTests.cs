@@ -24,19 +24,19 @@ public class RoutedOperatorTests
         var second = new AddOffsetMutator(2);
         var mutators = new List<IOperator<Mutation, int>> { first, second };
         var weightValues = new[] { 1.0, 2.0 };
-        var configuration = ChoosePerItem.Create(mutators, weightValues);
+        var configuration = ChoosePerItemOperator.Create(mutators, weightValues);
 
         mutators.Clear();
         weightValues[0] = 100.0;
 
         configuration.ChildOperators.ShouldBe([first, second]);
         configuration.Weights.ShouldBe([1.0, 2.0]);
-        var equal = ChoosePerItem.Create([first, second], [1.0, 2.0]);
+        var equal = ChoosePerItemOperator.Create([first, second], [1.0, 2.0]);
         configuration.ShouldBe(equal);
         configuration.GetHashCode().ShouldBe(equal.GetHashCode());
         configuration.ShouldNotBe(configuration with { Weights = [2.0, 1.0] });
 
-        var unweighted = ChoosePerItem.Create(first, second);
+        var unweighted = ChoosePerItemOperator.Create(first, second);
         unweighted.Weights.ShouldBeEmpty();
         unweighted.ShouldNotBe(unweighted with { Weights = [0.5, 0.5] });
     }
@@ -44,7 +44,7 @@ public class RoutedOperatorTests
     [Fact]
     public void ChoosePerItemCreation_ShouldPreserveAssignmentOrder()
     {
-        var creator = ChoosePerItem.Create(
+        var creator = ChoosePerItemOperator.Create(
             [new ConstantCreator(100), new ConstantCreator(200)],
             [1.0, 1.0]);
         var executor = ResolutionScope.Create().ResolveCreator(creator);
@@ -79,7 +79,7 @@ public class RoutedOperatorTests
     [Fact]
     public void ChoosePerItemMutation_ShouldPreserveOriginalOrder()
     {
-        var mutator = ChoosePerItem.Create(
+        var mutator = ChoosePerItemOperator.Create(
             [new AddOffsetMutator(100), new AddOffsetMutator(200)],
             [1.0, 1.0]);
 
@@ -94,7 +94,7 @@ public class RoutedOperatorTests
     [Fact]
     public void ChoosePerItemEvaluation_ShouldPreserveOriginalOrder()
     {
-        var evaluator = ChoosePerItem.Create(
+        var evaluator = ChoosePerItemOperator.Create(
             [new OffsetEvaluator(100), new OffsetEvaluator(200)],
             [1.0, 1.0]);
         var executor = ResolutionScope.Create().ResolveEvaluator(evaluator);
@@ -107,7 +107,7 @@ public class RoutedOperatorTests
     [Fact]
     public void ChoosePerInvocationSelector_ShouldChooseOneSelectorForCompleteCall()
     {
-        var selector = ChoosePerInvocation.Create(
+        var selector = ChoosePerInvocationOperator.Create(
             [new FirstCandidatesSelector(), new LastCandidatesSelector()],
             [1.0, 1.0]);
         var population = CreateEvaluatedCandidates(1, 2, 3);
@@ -121,7 +121,7 @@ public class RoutedOperatorTests
     [Fact]
     public void ChoosePerInvocationReplacer_ShouldChooseOneReplacerForCompleteCall()
     {
-        var replacer = ChoosePerInvocation.Create(
+        var replacer = ChoosePerInvocationOperator.Create(
             [new PreviousCandidatesReplacer(), new OffspringCandidatesReplacer()],
             [1.0, 1.0]);
         var executor = ResolutionScope.Create().ResolveReplacer(replacer);
@@ -139,21 +139,21 @@ public class RoutedOperatorTests
         ImmutableArray<IOperator<Mutation, int>> mutators = [new AddOffsetMutator(100), new AddOffsetMutator(200)];
         ImmutableArray<IOperator<Selection, int>> selectors = [new FirstCandidatesSelector(), new LastCandidatesSelector()];
         ImmutableArray<IOperator<Replacement, int>> replacers = [new PreviousCandidatesReplacer(), new OffspringCandidatesReplacer()];
-        var creatorFromFactory = ChoosePerItem.Create(new ConstantCreator(100), new ConstantCreator(200));
-        var crossoverFromFactory = ChoosePerItem.Create(new FirstParentCrossover(100), new SecondParentCrossover(200));
-        var mutatorFromFactory = ChoosePerItem.Create(new AddOffsetMutator(100), new AddOffsetMutator(200));
-        var selectorFromFactory = ChoosePerInvocation.Create(new FirstCandidatesSelector(), new LastCandidatesSelector());
-        var replacerFromFactory = ChoosePerInvocation.Create(new PreviousCandidatesReplacer(), new OffspringCandidatesReplacer());
+        var creatorFromFactory = ChoosePerItemOperator.Create(new ConstantCreator(100), new ConstantCreator(200));
+        var crossoverFromFactory = ChoosePerItemOperator.Create(new FirstParentCrossover(100), new SecondParentCrossover(200));
+        var mutatorFromFactory = ChoosePerItemOperator.Create(new AddOffsetMutator(100), new AddOffsetMutator(200));
+        var selectorFromFactory = ChoosePerInvocationOperator.Create(new FirstCandidatesSelector(), new LastCandidatesSelector());
+        var replacerFromFactory = ChoosePerInvocationOperator.Create(new PreviousCandidatesReplacer(), new OffspringCandidatesReplacer());
 
-        new ChoosePerItem<Creation, int>(creators).Weights.ShouldBeEmpty();
+        new ChoosePerItemOperator<Creation, int>(creators).Weights.ShouldBeEmpty();
         creatorFromFactory.Weights.ShouldBeEmpty();
-        new ChoosePerItem<Crossover, int>(crossovers).Weights.ShouldBeEmpty();
+        new ChoosePerItemOperator<Crossover, int>(crossovers).Weights.ShouldBeEmpty();
         crossoverFromFactory.Weights.ShouldBeEmpty();
-        new ChoosePerItem<Mutation, int>(mutators).Weights.ShouldBeEmpty();
+        new ChoosePerItemOperator<Mutation, int>(mutators).Weights.ShouldBeEmpty();
         mutatorFromFactory.Weights.ShouldBeEmpty();
-        new ChoosePerInvocation<Selection, int>(selectors).Weights.ShouldBeEmpty();
+        new ChoosePerInvocationOperator<Selection, int>(selectors).Weights.ShouldBeEmpty();
         selectorFromFactory.Weights.ShouldBeEmpty();
-        new ChoosePerInvocation<Replacement, int>(replacers).Weights.ShouldBeEmpty();
+        new ChoosePerInvocationOperator<Replacement, int>(replacers).Weights.ShouldBeEmpty();
         replacerFromFactory.Weights.ShouldBeEmpty();
     }
 
@@ -167,8 +167,8 @@ public class RoutedOperatorTests
         };
 
         ImmutableArray<double> defaultWeights = default;
-        var emptyWeightsMutator = new ChoosePerItem<Mutation, int>(mutators) { Weights = [] };
-        var defaultWeightsMutator = new ChoosePerItem<Mutation, int>(mutators) { Weights = defaultWeights.ToValueArray() };
+        var emptyWeightsMutator = new ChoosePerItemOperator<Mutation, int>(mutators) { Weights = [] };
+        var defaultWeightsMutator = new ChoosePerItemOperator<Mutation, int>(mutators) { Weights = defaultWeights.ToValueArray() };
 
         emptyWeightsMutator.Weights.ShouldBeEmpty();
         defaultWeightsMutator.Weights.ShouldBeEmpty();
@@ -274,17 +274,17 @@ public class RoutedOperatorTests
     {
         // Weights are an optional setting rather than a constructor argument, so a count that disagrees with the
         // children is detected when the executor is built rather than when the configuration is created.
-        var tooManyWeights = ChoosePerItem.Create([new AddOffsetMutator(100)], [1.0, 1.0]);
-        var tooFewWeights = ChoosePerItem.Create([new ConstantCreator(100), new ConstantCreator(200)], [1.0]);
+        var tooManyWeights = ChoosePerItemOperator.Create([new AddOffsetMutator(100)], [1.0, 1.0]);
+        var tooFewWeights = ChoosePerItemOperator.Create([new ConstantCreator(100), new ConstantCreator(200)], [1.0]);
 
         Should.Throw<InvalidOperationException>(() => ResolutionScope.Create().ResolveMutator(tooManyWeights));
         Should.Throw<InvalidOperationException>(() => ResolutionScope.Create().ResolveCreator(tooFewWeights));
 
-        var emptyCreator = ChoosePerItem.Create<Creation, int>();
-        var emptyCrossover = ChoosePerItem.Create<Crossover, int>();
-        var emptyMutator = ChoosePerItem.Create<Mutation, int>();
-        var emptySelector = ChoosePerInvocation.Create<Selection, int>();
-        var emptyReplacer = ChoosePerInvocation.Create<Replacement, int>();
+        var emptyCreator = ChoosePerItemOperator.Create<Creation, int>();
+        var emptyCrossover = ChoosePerItemOperator.Create<Crossover, int>();
+        var emptyMutator = ChoosePerItemOperator.Create<Mutation, int>();
+        var emptySelector = ChoosePerInvocationOperator.Create<Selection, int>();
+        var emptyReplacer = ChoosePerInvocationOperator.Create<Replacement, int>();
         var scope = ResolutionScope.Create();
 
         emptyCreator.ChildOperators.ShouldBeEmpty();
@@ -302,11 +302,11 @@ public class RoutedOperatorTests
     [Fact]
     public void RoutedOperators_ShouldRejectChildrenRemovedByReconfiguration()
     {
-        var creator = ChoosePerItem.Create(new ConstantCreator(1)) with { ChildOperators = [] };
-        var crossover = ChoosePerItem.Create(new FirstParentCrossover(1)) with { ChildOperators = [] };
-        var mutator = ChoosePerItem.Create(new AddOffsetMutator(1)) with { ChildOperators = [] };
-        var selector = ChoosePerInvocation.Create(new FirstCandidatesSelector()) with { ChildOperators = [] };
-        var replacer = ChoosePerInvocation.Create(new PreviousCandidatesReplacer()) with { ChildOperators = [] };
+        var creator = ChoosePerItemOperator.Create(new ConstantCreator(1)) with { ChildOperators = [] };
+        var crossover = ChoosePerItemOperator.Create(new FirstParentCrossover(1)) with { ChildOperators = [] };
+        var mutator = ChoosePerItemOperator.Create(new AddOffsetMutator(1)) with { ChildOperators = [] };
+        var selector = ChoosePerInvocationOperator.Create(new FirstCandidatesSelector()) with { ChildOperators = [] };
+        var replacer = ChoosePerInvocationOperator.Create(new PreviousCandidatesReplacer()) with { ChildOperators = [] };
         var scope = ResolutionScope.Create();
 
         Should.Throw<InvalidOperationException>(() => scope.ResolveCreator(creator));
@@ -347,7 +347,7 @@ public class RoutedOperatorTests
     [Fact]
     public void ChoosePerItemCrossover_ShouldPreserveOriginalOrder()
     {
-        var crossover = ChoosePerItem.Create(
+        var crossover = ChoosePerItemOperator.Create(
             [new FirstParentCrossover(100), new SecondParentCrossover(200)],
             [1.0, 1.0]);
 
@@ -466,7 +466,7 @@ public class RoutedOperatorTests
     public void ChoosePerItemMutation_RepeatedChildMutator_SharesOneExecutor()
     {
         var innerOperator = new CountingExecutionMutator();
-        var chooseOne = ChoosePerItem.Create(innerOperator, innerOperator);
+        var chooseOne = ChoosePerItemOperator.Create(innerOperator, innerOperator);
 
         _ = ResolutionScope.Create().ResolveMutator(chooseOne);
 
@@ -625,10 +625,10 @@ public class RoutedOperatorTests
         var inputs = Enumerable.Range(0, count).ToArray();
         return role switch
         {
-            "creation" => scope.Resolve(new ChoosePerItem<Creation, int>([(IOperator<Creation, int>)source])).Create(count, random),
-            "crossover" => scope.Resolve(new ChoosePerItem<Crossover, int>([(IOperator<Crossover, int>)source])).Cross(inputs.Select(x => Parents.From(x, x)).ToArray(), random),
-            "mutation" => scope.Resolve(new ChoosePerItem<Mutation, int>([(IOperator<Mutation, int>)source])).Mutate(inputs, random),
-            "refinement" => scope.Resolve(new ChoosePerItem<Refinement, int>([(IOperator<Refinement, int>)source])).Refine(inputs, random),
+            "creation" => scope.Resolve(new ChoosePerItemOperator<Creation, int>([(IOperator<Creation, int>)source])).Create(count, random),
+            "crossover" => scope.Resolve(new ChoosePerItemOperator<Crossover, int>([(IOperator<Crossover, int>)source])).Cross(inputs.Select(x => Parents.From(x, x)).ToArray(), random),
+            "mutation" => scope.Resolve(new ChoosePerItemOperator<Mutation, int>([(IOperator<Mutation, int>)source])).Mutate(inputs, random),
+            "refinement" => scope.Resolve(new ChoosePerItemOperator<Refinement, int>([(IOperator<Refinement, int>)source])).Refine(inputs, random),
             _ => throw new ArgumentOutOfRangeException(nameof(role))
         };
     }
@@ -641,10 +641,10 @@ public class RoutedOperatorTests
         IReadOnlyList<double> weights = suppliedWeights ?? [1, 3];
         IReadOnlyList<int> result = role switch
         {
-            "creation" => scope.Resolve(ChoosePerItem.Create([new DrawingCreator(100) { MaxDegreeOfParallelism = maxDegreeOfParallelism }, new DrawingCreator(200) { MaxDegreeOfParallelism = maxDegreeOfParallelism }], weights)).Create(32, random),
-            "crossover" => scope.Resolve(ChoosePerItem.Create([new DrawingCrossover(100) { MaxDegreeOfParallelism = maxDegreeOfParallelism }, new DrawingCrossover(200) { MaxDegreeOfParallelism = maxDegreeOfParallelism }], weights)).Cross(inputs.Select(x => Parents.From(x, x)).ToArray(), random),
-            "mutation" => scope.Resolve(ChoosePerItem.Create([new DrawingMutator(100) { MaxDegreeOfParallelism = maxDegreeOfParallelism }, new DrawingMutator(200) { MaxDegreeOfParallelism = maxDegreeOfParallelism }], weights)).Mutate(inputs, random),
-            "refinement" => scope.Resolve(ChoosePerItem.Create([new DrawingRefiner(100) { MaxDegreeOfParallelism = maxDegreeOfParallelism }, new DrawingRefiner(200) { MaxDegreeOfParallelism = maxDegreeOfParallelism }], weights)).Refine(inputs, random),
+            "creation" => scope.Resolve(ChoosePerItemOperator.Create([new DrawingCreator(100) { MaxDegreeOfParallelism = maxDegreeOfParallelism }, new DrawingCreator(200) { MaxDegreeOfParallelism = maxDegreeOfParallelism }], weights)).Create(32, random),
+            "crossover" => scope.Resolve(ChoosePerItemOperator.Create([new DrawingCrossover(100) { MaxDegreeOfParallelism = maxDegreeOfParallelism }, new DrawingCrossover(200) { MaxDegreeOfParallelism = maxDegreeOfParallelism }], weights)).Cross(inputs.Select(x => Parents.From(x, x)).ToArray(), random),
+            "mutation" => scope.Resolve(ChoosePerItemOperator.Create([new DrawingMutator(100) { MaxDegreeOfParallelism = maxDegreeOfParallelism }, new DrawingMutator(200) { MaxDegreeOfParallelism = maxDegreeOfParallelism }], weights)).Mutate(inputs, random),
+            "refinement" => scope.Resolve(ChoosePerItemOperator.Create([new DrawingRefiner(100) { MaxDegreeOfParallelism = maxDegreeOfParallelism }, new DrawingRefiner(200) { MaxDegreeOfParallelism = maxDegreeOfParallelism }], weights)).Refine(inputs, random),
             _ => throw new ArgumentOutOfRangeException(nameof(role))
         };
         return (result, random.NextInt(int.MaxValue));

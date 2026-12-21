@@ -120,7 +120,7 @@ public sealed class ContextualRefinementDesignSpecs
         var algorithm = GeneticAlgorithm.Create(
                 creator: problem.SearchSpace.CombineCreators(new RandomPermutationCreator(), new RandomBoolVectorCreator()),
                 crossover: problem.SearchSpace.CombineCrossovers(new OrderCrossover(), new BitUniformCrossover()),
-                mutator: ChoosePerItem.Create(new SwapMutator().On(ThiefSpace.Part1).KeepOthers(), new BitFlipMutator().On(ThiefSpace.Part2).KeepOthers()),
+                mutator: ChoosePerItemOperator.Create(new SwapMutator().On(ThiefSpace.Part1).KeepOthers(), new BitFlipMutator().On(ThiefSpace.Part2).KeepOthers()),
                 populationSize: 10,
                 maximumGenerations: 5)
             with

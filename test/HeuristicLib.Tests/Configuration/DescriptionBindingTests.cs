@@ -18,7 +18,7 @@ public sealed class DescriptionBindingTests
         Type[] closed =
         [
             typeof(GeneticAlgorithm<RealVector>), typeof(CycleAlgorithm<RealVector, State>),
-            typeof(SharingAlgorithm<RealVector, State>), typeof(Counted<Mutation, RealVector>),
+            typeof(SharingAlgorithm<RealVector, State>), typeof(CountedOperator<Mutation, RealVector>),
             typeof(CountedAlgorithm<RealVector, State, AlgorithmCallObservation<RealVector, State>>),
             typeof(AfterOperatorCountTerminator<RealVector>), typeof(TournamentSelector<RealVector>),
             typeof(ProblemEvaluator<RealVector>), typeof(PipelineMutator<RealVector>)

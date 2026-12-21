@@ -12,9 +12,9 @@ namespace HEAL.HeuristicLib.Tests.Scenarios.GenealogyAnalysis;
 public class GenealogyGraphTests
 {
     private static
-        ChoosePerItem<Mutation, SymbolicExpressionTree> CreateSymRegAllMutator()
+        ChoosePerItemOperator<Mutation, SymbolicExpressionTree> CreateSymRegAllMutator()
     {
-        var symRegAllMutator = ChoosePerItem.Create(
+        var symRegAllMutator = ChoosePerItemOperator.Create(
             new ChangeNodeTypeManipulation(),
             new FullTreeShaker(),
             new OnePointShaker(),

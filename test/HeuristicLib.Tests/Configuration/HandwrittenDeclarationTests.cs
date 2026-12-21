@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;

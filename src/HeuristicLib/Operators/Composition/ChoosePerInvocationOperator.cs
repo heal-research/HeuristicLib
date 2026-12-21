@@ -11,10 +11,10 @@ namespace HEAL.HeuristicLib.Operators;
 /// Each call samples its child with the call's random number generator and then runs on that child with the same
 /// generator. Per-item routing, which splits one call's items among children, is a different composition.
 /// </remarks>
-public sealed record ChoosePerInvocation<TOperation, TCandidate> : MultiOperator<TOperation, TCandidate>
+public sealed record ChoosePerInvocationOperator<TOperation, TCandidate> : MultiOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {
-    public ChoosePerInvocation(IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators)
+    public ChoosePerInvocationOperator(IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators)
         : base(childOperators)
     {
     }
@@ -26,7 +26,7 @@ public sealed record ChoosePerInvocation<TOperation, TCandidate> : MultiOperator
     /// </remarks>
     public ValueArray<double> Weights { get; init; }
 
-    public static Parameter<ChoosePerInvocation<TOperation, TCandidate>, ValueArray<double>> WeightsParameter { get; } =
+    public static Parameter<ChoosePerInvocationOperator<TOperation, TCandidate>, ValueArray<double>> WeightsParameter { get; } =
         new(nameof(Weights), static choice => choice.Weights, static (choice, value) => choice with { Weights = value });
 
     public new static IReadOnlyList<IParameter> Parameters { get; } = [WeightsParameter];
@@ -49,11 +49,13 @@ public sealed record ChoosePerInvocation<TOperation, TCandidate> : MultiOperator
 /// <summary>Runs each call on a child sampled with the call's random number generator.</summary>
 file readonly struct ChoiceWrapper(WeightedItemSampler<IExecutor> sampler) : IInvocationWrapper
 {
-    public TResult Invoke<TInvocation, TResult>(TInvocation invocation) where TInvocation : struct, IInvocation<TResult> =>
-        invocation.Proceed(sampler.Sample(invocation.Random));
+    public TResult Invoke<TInvocation, TResult>(TInvocation invocation) where TInvocation : struct, IInvocation<TResult>
+    {
+        return invocation.Proceed(sampler.Sample(invocation.Random));
+    }
 }
 
-/// <summary>What <see cref="ChoosePerInvocation{TOperation, TCandidate}"/> and <see cref="ChoosePerItem{TOperation, TCandidate}"/> share.</summary>
+/// <summary>What <see cref="ChoosePerInvocationOperator{TOperation, TCandidate}"/> and <see cref="ChoosePerItemOperator{TOperation, TCandidate}"/> share.</summary>
 internal static class WeightedChoice
 {
     /// <summary>Resolves every child in child order.</summary>
@@ -72,11 +74,11 @@ internal static class WeightedChoice
     }
 }
 
-public static class ChoosePerInvocation
+public static class ChoosePerInvocationOperator
 {
-    public static ChoosePerInvocation<TOperation, TCandidate> Create<TOperation, TCandidate>(params IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators)
+    public static ChoosePerInvocationOperator<TOperation, TCandidate> Create<TOperation, TCandidate>(params IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators)
         where TOperation : IOperation<TOperation> => new(childOperators);
 
-    public static ChoosePerInvocation<TOperation, TCandidate> Create<TOperation, TCandidate>(IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators, IReadOnlyList<double> weights)
+    public static ChoosePerInvocationOperator<TOperation, TCandidate> Create<TOperation, TCandidate>(IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators, IReadOnlyList<double> weights)
         where TOperation : IOperation<TOperation> => new(childOperators) { Weights = weights.ToValueArray() };
 }

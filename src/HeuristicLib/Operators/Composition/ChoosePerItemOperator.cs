@@ -12,13 +12,13 @@ namespace HEAL.HeuristicLib.Operators;
 /// one child run as one call on it, in item order and with that child's own fork of the generator; a child assigned every
 /// item receives the original call. Each child must return one result per item it receives. Only operations marked with
 /// <see cref="IItemOperation{TSelf}"/> support this.
-/// Per-invocation choice is <see cref="ChoosePerInvocation{TOperation, TCandidate}"/>. The choice exposes no controls of its
-/// children.
+/// Per-invocation choice is <see cref="ChoosePerInvocationOperator{TOperation, TCandidate}"/>. The choice exposes no
+/// controls of its children.
 /// </remarks>
-public sealed record ChoosePerItem<TOperation, TCandidate> : MultiOperator<TOperation, TCandidate>
+public sealed record ChoosePerItemOperator<TOperation, TCandidate> : MultiOperator<TOperation, TCandidate>
     where TOperation : IItemOperation<TOperation>
 {
-    public ChoosePerItem(IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators)
+    public ChoosePerItemOperator(IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators)
         : base(childOperators)
     {
     }
@@ -30,7 +30,7 @@ public sealed record ChoosePerItem<TOperation, TCandidate> : MultiOperator<TOper
     /// </remarks>
     public ValueArray<double> Weights { get; init; }
 
-    public static Parameter<ChoosePerItem<TOperation, TCandidate>, ValueArray<double>> WeightsParameter { get; } =
+    public static Parameter<ChoosePerItemOperator<TOperation, TCandidate>, ValueArray<double>> WeightsParameter { get; } =
         new(nameof(Weights), static choice => choice.Weights, static (choice, value) => choice with { Weights = value });
 
     public new static IReadOnlyList<IParameter> Parameters { get; } = [WeightsParameter];
@@ -50,35 +50,41 @@ public sealed record ChoosePerItem<TOperation, TCandidate> : MultiOperator<TOper
     }
 }
 
-public static class ChoosePerItem
+public static class ChoosePerItemOperator
 {
-    public static ChoosePerItem<TOperation, TCandidate> Create<TOperation, TCandidate>(params IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators)
+    public static ChoosePerItemOperator<TOperation, TCandidate> Create<TOperation, TCandidate>(params IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators)
         where TOperation : IItemOperation<TOperation> => new(childOperators);
 
-    public static ChoosePerItem<TOperation, TCandidate> Create<TOperation, TCandidate>(IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators, IReadOnlyList<double> weights)
+    public static ChoosePerItemOperator<TOperation, TCandidate> Create<TOperation, TCandidate>(IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators, IReadOnlyList<double> weights)
         where TOperation : IItemOperation<TOperation> => new(childOperators) { Weights = weights.ToValueArray() };
 }
 
-public static class ChoosePerItemExtensions
+public static class ChoosePerItemOperatorExtensions
 {
     extension<TCandidate>(IOperator<Crossover, TCandidate> crossover)
     {
         /// <summary>Crosses each parent group with the given probability and otherwise keeps its first parent.</summary>
-        public ChoosePerItem<Crossover, TCandidate> AppliedAtRate(double crossoverRate) =>
-            ChoosePerItem.Create([crossover, SelectFirstParentCrossover<TCandidate>.Instance], WeightedRouter.RateWeights(crossoverRate));
+        public ChoosePerItemOperator<Crossover, TCandidate> AppliedAtRate(double crossoverRate)
+        {
+            return ChoosePerItemOperator.Create([crossover, SelectFirstParentCrossover<TCandidate>.Instance], WeightedRouter.RateWeights(crossoverRate));
+        }
     }
 
     extension<TCandidate>(IOperator<Mutation, TCandidate> mutator)
     {
         /// <summary>Mutates each parent with the given probability and otherwise keeps it unchanged.</summary>
-        public ChoosePerItem<Mutation, TCandidate> AppliedAtRate(double mutationRate) =>
-            ChoosePerItem.Create([mutator, new NoChangeMutator<TCandidate>()], WeightedRouter.RateWeights(mutationRate));
+        public ChoosePerItemOperator<Mutation, TCandidate> AppliedAtRate(double mutationRate)
+        {
+            return ChoosePerItemOperator.Create([mutator, new NoChangeMutator<TCandidate>()], WeightedRouter.RateWeights(mutationRate));
+        }
     }
 
     extension<TCandidate>(IOperator<Refinement, TCandidate> refiner)
     {
         /// <summary>Refines each candidate with the given probability and otherwise keeps it unchanged.</summary>
-        public ChoosePerItem<Refinement, TCandidate> AppliedAtRate(double refinementRate) =>
-            ChoosePerItem.Create([refiner, NoChangeRefiner<TCandidate>.Instance], WeightedRouter.RateWeights(refinementRate));
+        public ChoosePerItemOperator<Refinement, TCandidate> AppliedAtRate(double refinementRate)
+        {
+            return ChoosePerItemOperator.Create([refiner, NoChangeRefiner<TCandidate>.Instance], WeightedRouter.RateWeights(refinementRate));
+        }
     }
 }

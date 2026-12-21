@@ -54,7 +54,6 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
     /// </remarks>
     internal ParameterDescription ResolveSlot(Type root, string path)
     {
-        ArgumentNullException.ThrowIfNull(root);
         follow = document.ValidateReferences().IsValid;
         if (follow && document.Definitions.Count > 0)
             Resolve(root);
@@ -77,7 +76,6 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
     /// <summary>Reports every finding for the root in the slot without invoking a configuration constructor.</summary>
     internal ValidationReport Check(Type slot)
     {
-        ArgumentNullException.ThrowIfNull(slot);
         if (document.Definitions.Count > 0)
             Resolve(slot);
         Walk(Mode.Check, slot);
@@ -320,8 +318,10 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
 
     private static string Join(string path, string name) => $"{path}.{name}";
 
-    private static string Detail(Exception error) =>
-        error is TargetInvocationException or TypeInitializationException ? error.GetBaseException().Message : error.Message;
+    private static string Detail(Exception error)
+    {
+        return error is TargetInvocationException or TypeInitializationException ? error.GetBaseException().Message : error.Message;
+    }
 
     private Binding Bind(ConfigurationDefinition definition, Type slot)
     {
@@ -465,14 +465,17 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
     }
 
     // A referenced type supplies arguments only where it fits, so that its use reports the misfit.
-    private Type? TypeOf(Value value, Type slot) => value switch
+    private Type? TypeOf(Value value, Type slot)
     {
-        ConfigurationDefinition definition => Bind(definition, slot).Type,
-        Value.Reference when !follow => null,
-        Value.Reference link when referenced.TryGetValue(link.Id, out var type) => GenericBinding.Fits(type, slot) ? type : null,
-        Value.Reference link when document.Definitions.TryGetValue(link.Id, out var target) => Bind(target, slot).Type,
-        _ => null
-    };
+        return value switch
+        {
+            ConfigurationDefinition definition => Bind(definition, slot).Type,
+            Value.Reference when !follow => null,
+            Value.Reference link when referenced.TryGetValue(link.Id, out var type) => GenericBinding.Fits(type, slot) ? type : null,
+            Value.Reference link when document.Definitions.TryGetValue(link.Id, out var target) => Bind(target, slot).Type,
+            _ => null
+        };
+    }
 
     private (ConfigurationDescription? Description, string? Error) Describe(string id, Type open)
     {
@@ -506,10 +509,14 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
 
     private sealed class IdentityComparer : IEqualityComparer<(ConfigurationDefinition Definition, Type Slot)>
     {
-        public bool Equals((ConfigurationDefinition Definition, Type Slot) x, (ConfigurationDefinition Definition, Type Slot) y) =>
-            ReferenceEquals(x.Definition, y.Definition) && x.Slot == y.Slot;
+        public bool Equals((ConfigurationDefinition Definition, Type Slot) x, (ConfigurationDefinition Definition, Type Slot) y)
+        {
+            return ReferenceEquals(x.Definition, y.Definition) && x.Slot == y.Slot;
+        }
 
-        public int GetHashCode((ConfigurationDefinition Definition, Type Slot) key) =>
-            HashCode.Combine(RuntimeHelpers.GetHashCode(key.Definition), key.Slot);
+        public int GetHashCode((ConfigurationDefinition Definition, Type Slot) key)
+        {
+            return HashCode.Combine(RuntimeHelpers.GetHashCode(key.Definition), key.Slot);
+        }
     }
 }

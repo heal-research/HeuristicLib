@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
@@ -185,14 +186,20 @@ public sealed class PortableDescriptionTests
         public Temperature Decode(ConfigurationValue value) => throw error;
     }
 
-    private static PortableParameterDescription Input(PortableConfigurationDescription description, string key) =>
-        description.Parameters.Single(parameter => parameter.Key == key);
+    private static PortableParameterDescription Input(PortableConfigurationDescription description, string key)
+    {
+        return description.Parameters.Single(parameter => parameter.Key == key);
+    }
 
-    private static JsonNode Parameter(string json, string key) =>
-        JsonNode.Parse(json)!["parameters"]!.AsArray().Single(parameter => parameter!["key"]!.GetValue<string>() == key)!;
+    private static JsonNode Parameter(string json, string key)
+    {
+        return JsonNode.Parse(json)!["parameters"]!.AsArray().Single(parameter => parameter!["key"]!.GetValue<string>() == key)!;
+    }
 
-    private static PortableParameterDescription Start(ConfigurationCatalog catalog) =>
-        Input(catalog.Describe("Consumer.CoolingOffset").Bind<IConfigurationNode<IAdaptation>>().ToPortable(), "Start");
+    private static PortableParameterDescription Start(ConfigurationCatalog catalog)
+    {
+        return Input(catalog.Describe("Consumer.CoolingOffset").Bind<IConfigurationNode<IAdaptation>>().ToPortable(), "Start");
+    }
 }
 
 /// <summary>A consumer's setting type that the library has no portable representation for.</summary>
@@ -205,8 +212,10 @@ public sealed class KelvinConverter : IConfigurationValueConverter<Temperature>
 
     public ConfigurationValue Encode(Temperature value) => value.Kelvin;
 
-    public Temperature Decode(ConfigurationValue value) =>
-        value is ConfigurationValue.Real kelvin ? new Temperature(kelvin.Value) : throw new InvalidOperationException("Expected kelvin.");
+    public Temperature Decode(ConfigurationValue value)
+    {
+        return value is ConfigurationValue.Real kelvin ? new Temperature(kelvin.Value) : throw new InvalidOperationException("Expected kelvin.");
+    }
 }
 
 /// <summary>A consumer's adaptation whose manually declared setting needs a converter.</summary>

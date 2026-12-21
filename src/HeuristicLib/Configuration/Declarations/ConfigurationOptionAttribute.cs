@@ -1,4 +1,4 @@
-namespace HEAL.HeuristicLib.Execution;
+namespace HEAL.HeuristicLib.Configuration.Declarations;
 
 /// <summary>Offers a type, possibly a generic definition, as a named alternative for configuration choices.</summary>
 /// <remarks>

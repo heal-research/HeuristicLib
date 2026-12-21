@@ -1,5 +1,6 @@
 using System.Numerics;
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Execution;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
@@ -142,7 +143,10 @@ public sealed class ScalarSettingTests
 
     [Theory]
     [MemberData(nameof(Rounded))]
-    public void AFiniteRealRoundsToTheNearestNarrowerValue<T>(T nearest, double real) => Build<T>(real).ShouldBe(nearest);
+    public void AFiniteRealRoundsToTheNearestNarrowerValue<T>(T nearest, double real)
+    {
+        Build<T>(real).ShouldBe(nearest);
+    }
 
     [Fact]
     public void ARealThatOverflowsOrVanishesInANarrowerTypeDoesNotFit()
@@ -237,7 +241,9 @@ public sealed class ScalarSettingTests
 
         public Value Encode(ValueArray<decimal> value) => new Value.Sequence([.. value.Select(item => (Value)item)]);
 
-        public ValueArray<decimal> Decode(Value value) =>
-            [.. ((Value.Sequence)value).Items.Select(item => item is Value.Integer integer ? (decimal)integer.Value : ((Value.DecimalNumber)item).Value)];
+        public ValueArray<decimal> Decode(Value value)
+        {
+            return [.. ((Value.Sequence)value).Items.Select(item => item is Value.Integer integer ? (decimal)integer.Value : ((Value.DecimalNumber)item).Value)];
+        }
     }
 }

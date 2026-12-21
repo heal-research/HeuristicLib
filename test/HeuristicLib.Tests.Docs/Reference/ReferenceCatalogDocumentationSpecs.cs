@@ -10,8 +10,8 @@ namespace HEAL.HeuristicLib.Tests.Docs.Reference;
 /// row names a type that exists.
 /// </summary>
 /// <remarks>
-/// Operators that wrap another operator of any operation, such as <c>Named</c> or <c>Counted</c>, belong to the
-/// composition and analysis pages and are left out.
+/// Operators that wrap another operator of any operation, such as <c>NamedOperator</c> or <c>CountedOperator</c>, belong
+/// to the composition and analysis pages and are left out.
 /// </remarks>
 public sealed partial class ReferenceCatalogDocumentationSpecs
 {

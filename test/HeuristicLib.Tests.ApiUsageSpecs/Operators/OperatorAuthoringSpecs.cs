@@ -526,7 +526,7 @@ public class OperatorAuthoringSpecs
     {
         IOperator<Selection, RealVector> childSelector = new FirstSelector();
         var counting = new Counter();
-        var chooseOne = ChoosePerInvocation.Create(childSelector, new LastSelector());
+        var chooseOne = ChoosePerInvocationOperator.Create(childSelector, new LastSelector());
         childSelector.Substitute(childSelector.Invocations.Counting(counting)).ShouldNotBeSameAs(childSelector);
         chooseOne.ChildOperators[0].ShouldBeSameAs(childSelector);
     }

@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -9,10 +10,10 @@ namespace HEAL.HeuristicLib.Inspection;
 /// operation without candidate work fails when this configuration is built.
 /// </remarks>
 [Configuration("Counted")]
-public sealed record Counted<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
+public sealed record CountedOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {
-    public Counted(IOperator<TOperation, TCandidate> childOperator, IConfigurationNode<CountAccumulator> counter, OperatorCountMetric metric = OperatorCountMetric.Invocations)
+    public CountedOperator(IOperator<TOperation, TCandidate> childOperator, IConfigurationNode<CountAccumulator> counter, OperatorCountMetric metric = OperatorCountMetric.Invocations)
         : base(childOperator)
     {
         Counter = counter;
@@ -24,10 +25,10 @@ public sealed record Counted<TOperation, TCandidate> : WrappingOperator<TOperati
     /// <summary>Whether the wrapper counts successful calls or their candidate work.</summary>
     public OperatorCountMetric Metric { get; init; }
 
-    public static Parameter<Counted<TOperation, TCandidate>, IConfigurationNode<CountAccumulator>> CounterParameter { get; } =
+    public static Parameter<CountedOperator<TOperation, TCandidate>, IConfigurationNode<CountAccumulator>> CounterParameter { get; } =
         new(nameof(Counter), static counted => counted.Counter, static (counted, value) => counted with { Counter = value });
 
-    public static Parameter<Counted<TOperation, TCandidate>, OperatorCountMetric> MetricParameter { get; } =
+    public static Parameter<CountedOperator<TOperation, TCandidate>, OperatorCountMetric> MetricParameter { get; } =
         new(nameof(Metric), static counted => counted.Metric, static (counted, value) => counted with { Metric = value });
 
     public new static IReadOnlyList<IParameter> Parameters { get; } = [CounterParameter, MetricParameter];
@@ -53,7 +54,7 @@ public static class CountedOperatorExtensions
         where TOperation : IOperation<TOperation>
     {
         /// <summary>Counts this operator's successful calls, or their candidate work, into the counter.</summary>
-        public Counted<TOperation, TCandidate> Counted(Counter counter, OperatorCountMetric metric = OperatorCountMetric.Invocations) => new(source, counter, metric);
+        public CountedOperator<TOperation, TCandidate> Counted(Counter counter, OperatorCountMetric metric = OperatorCountMetric.Invocations) => new(source, counter, metric);
     }
 
     extension<TRoot>(TRoot root) where TRoot : class, IConfigurationNode

@@ -69,11 +69,11 @@ A `double` accepts `1` or `0.5m`. Only `float` and `double` accept NaN and infin
 
 Every operator and algorithm setting has an intended range, which its documentation states. A value outside that range is not rejected just for being unusual. Each value falls into one of three tiers:
 
-| Tier     | Values                                                                                          | Behavior                                                                                                                                                                                              |
-| -------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Intended | The values the operator or algorithm was designed for, such as a mutation rate between 0 and 1. | Runs as documented.                                                                                                                                                                                   |
-| Arguable | Values outside the intended range for which one behavior follows naturally.                     | Runs that behavior. A rate below zero or `NaN` never applies and a rate above one always does. Zero refinement iterations return the candidates unchanged.                                            |
-| Failure  | Values for which no behavior can be determined, because the operation would produce no result.  | [Rejected before the run starts](/guide/fundamentals/invariants-and-validation#settings). `Retry` with fewer than one attempt and a `RepeatingEvaluator` with fewer than one repetition are examples. |
+| Tier     | Values                                                                                          | Behavior                                                                                                                                                                                                      |
+| -------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Intended | The values the operator or algorithm was designed for, such as a mutation rate between 0 and 1. | Runs as documented.                                                                                                                                                                                           |
+| Arguable | Values outside the intended range for which one behavior follows naturally.                     | Runs that behavior. A rate below zero or `NaN` never applies and a rate above one always does. Zero refinement iterations return the candidates unchanged.                                                    |
+| Failure  | Values for which no behavior can be determined, because the operation would produce no result.  | [Rejected before the run starts](/guide/fundamentals/invariants-and-validation#settings). `RetryOperator` with fewer than one attempt and a `RepeatingEvaluator` with fewer than one repetition are examples. |
 
 An experiment or a parameter schedule can therefore move a setting past its usual range without the run failing. A setting's remarks state its arguable values, and where its behavior differs from the literature.
 
@@ -117,7 +117,7 @@ Start with two genetic algorithms. The first uses Gaussian mutator `a` directly.
 Here `with` sets one property on the second algorithm. Changing `first.Mutator` in another copy would leave the pipeline pointing to the original `a`. Instead, apply two rules to the cycle.
 
 1. **Select by reference.** `swap` replaces `a` with a `PolynomialMutator`. The replacement function runs once, and both slots receive the same object. The equal but distinct `b` stays in the graph.
-2. **Select by predicate.** `count` finds Gaussian mutators and wraps them in `Counted`. The predicate selects the concrete implementation. The replacement returns the broader mutation role so a wrapper can take its place.
+2. **Select by predicate.** `count` finds Gaussian mutators and wraps them in `CountedOperator`. The predicate selects the concrete implementation. The replacement returns the broader mutation role so a wrapper can take its place.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#configuration-rewrite-rules{csharp}
 
@@ -198,7 +198,7 @@ Rules run in order. Each visits matching nodes once, skips its own replacements 
 | Wrapped the target           | The target remains inside the wrapper. A second wrapper for the same target goes inside the first. For example, `[observe, time]` gives `Observe(Time(evaluator))`, so timing finishes before the observer reads it. |
 | Replaced the target outright | A reference to the removed object throws. A predicate looking for that object finds nothing.                                                                                                                         |
 | Changed a child              | The parent still matches by its original identity, type and properties. The replacement function receives the copy with the updated child.                                                                           |
-| Introduced a wrapper         | A type or predicate selection can match the new wrapper itself, including a `Named` wrapper.                                                                                                                         |
+| Introduced a wrapper         | A type or predicate selection can match the new wrapper itself, including a `NamedOperator` wrapper.                                                                                                                 |
 
 After substitution groups expand, duplicate occurrences of the same substitution instance apply once at the last position.
 

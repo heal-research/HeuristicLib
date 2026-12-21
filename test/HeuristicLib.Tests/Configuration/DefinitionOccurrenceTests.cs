@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
@@ -102,10 +103,13 @@ public sealed class DefinitionOccurrenceTests
             .ShouldBeOfType<GenericVariant<object>>();
     }
 
-    private static ConfigurationDocument Owning(string slot, string id, bool referenced) => referenced
-        ? new ConfigurationDocument(new ConfigurationDefinition("Variance.Owner", [(slot, new Value.Reference("a"))]),
-            [("a", new ConfigurationDefinition(id))])
-        : new ConfigurationDocument(new ConfigurationDefinition("Variance.Owner", [(slot, new ConfigurationDefinition(id))]));
+    private static ConfigurationDocument Owning(string slot, string id, bool referenced)
+    {
+        return referenced
+            ? new ConfigurationDocument(new ConfigurationDefinition("Variance.Owner", [(slot, new Value.Reference("a"))]),
+                [("a", new ConfigurationDefinition(id))])
+            : new ConfigurationDocument(new ConfigurationDefinition("Variance.Owner", [(slot, new ConfigurationDefinition(id))]));
+    }
 
     // The same definition object inline twice is two occurrences. A reference used twice is one.
     [Theory]
@@ -137,10 +141,15 @@ public sealed class DefinitionOccurrenceTests
     [Fact]
     public void DefinitionIdsContainingPathSyntaxCannotOverwriteAnInlineSetting()
     {
-        static ConfigurationDefinition Mutator(double strength) =>
-            new("RealVector.GaussianMutator", [("Positions", 1), ("MutationStrength", strength)]);
-        static ConfigurationDefinition Pipeline(params Value[] items) =>
-            new("PipelineMutator", [("ChildOperators", new Value.Sequence([.. items]))]);
+        static ConfigurationDefinition Mutator(double strength)
+        {
+            return new("RealVector.GaussianMutator", [("Positions", 1), ("MutationStrength", strength)]);
+        }
+
+        static ConfigurationDefinition Pipeline(params Value[] items)
+        {
+            return new("PipelineMutator", [("ChildOperators", new Value.Sequence([.. items]))]);
+        }
 
         const string second = "first].ChildOperators[0";
         var document = new ConfigurationDocument(Pipeline(new Value.Reference("first"), new Value.Reference(second)),

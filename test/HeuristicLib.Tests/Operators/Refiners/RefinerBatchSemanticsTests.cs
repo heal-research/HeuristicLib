@@ -64,7 +64,7 @@ public class RefinerBatchSemanticsTests
     [Fact]
     public void ChoosePerItemRefinement_RequiresOneResultPerCandidateAssignedToAChild()
     {
-        var executor = ResolutionScope.Create().Resolve<Individual, DummySearchSpace<Individual>, FuncProblem<Individual, DummySearchSpace<Individual>>>(ChoosePerItem.Create(new DropLastRefiner()), Problem);
+        var executor = ResolutionScope.Create().Resolve<Individual, DummySearchSpace<Individual>, FuncProblem<Individual, DummySearchSpace<Individual>>>(ChoosePerItemOperator.Create(new DropLastRefiner()), Problem);
 
         Should.Throw<InvalidOperationException>(() => Refine(executor, 1, 2, 3));
     }
@@ -77,7 +77,7 @@ public class RefinerBatchSemanticsTests
         yield return ("pipeline", PipelineRefiner.Create(noChange, noChange));
         yield return ("empty pipeline", PipelineRefiner.Create<Individual>());
         yield return ("iterated", noChange.AsIterated(3));
-        yield return ("choose one", ChoosePerItem.Create(noChange));
+        yield return ("choose one", ChoosePerItemOperator.Create(noChange));
         yield return ("rate limited", new AddOffsetRefiner(1).AppliedAtRate(0.0));
         yield return ("counting", noChange.Counted(new Counter(), OperatorCountMetric.Candidates));
         yield return ("duration measuring", noChange.Timed(new Duration()));

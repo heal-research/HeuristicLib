@@ -11,8 +11,8 @@ namespace HEAL.HeuristicLib.Operators;
 public sealed record PipelineRefiner<TCandidate>
     : MultiOperator<Refinement, TCandidate>
 {
-    public PipelineRefiner([ConfigurationArgument(nameof(ChildOperators))] IReadOnlyList<IOperator<Refinement, TCandidate>> childRefiners)
-        : base(childRefiners)
+    public PipelineRefiner(IReadOnlyList<IOperator<Refinement, TCandidate>> childOperators)
+        : base(childOperators)
     {
     }
 

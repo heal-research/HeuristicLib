@@ -188,9 +188,9 @@ public class SubstitutionTests
         var substituted = combineCalls
             ? ga.Substitute(
                 Substitution.Of(ga.Mutator, mutator => mutator.Named("a")),
-                Substitution.Of<Named<Mutation, int>>(named => named with { Name = "b" }))
+                Substitution.Of<NamedOperator<Mutation, int>>(named => named with { Name = "b" }))
             : ga.Substitute(ga.Mutator, mutator => mutator.Named("a"))
-                .Substitute((Named<Mutation, int> named) => named with { Name = "b" });
+                .Substitute((NamedOperator<Mutation, int> named) => named with { Name = "b" });
 
         substituted.Mutator.ShouldBe(Mutator.Named("b"));
     }
@@ -590,7 +590,7 @@ public class SubstitutionTests
         var substituted = ga.Substitute((IOperator<Mutation, int> mutator) => mutator.Named("a"));
 
         // Both operations still reach one configuration, so the scope's table still gives them one executor.
-        var wrapper = substituted.Mutator.ShouldBeOfType<Named<Mutation, int>>();
+        var wrapper = substituted.Mutator.ShouldBeOfType<NamedOperator<Mutation, int>>();
         wrapper.ChildOperator.ShouldBeSameAs(substituted.Crossover);
         substituted.Crossover.ShouldBe(new MutationAndCrossoverWithChild(child.Named("a")));
     }

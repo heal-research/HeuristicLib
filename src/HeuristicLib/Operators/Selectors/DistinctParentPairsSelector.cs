@@ -16,8 +16,8 @@ namespace HEAL.HeuristicLib.Operators;
 public record DistinctParentPairsSelector<TCandidate>
     : WrappingOperator<Selection, TCandidate>
 {
-    public DistinctParentPairsSelector([ConfigurationArgument(nameof(ChildOperator))] IOperator<Selection, TCandidate> childSelector, int maxAttempts)
-        : base(childSelector)
+    public DistinctParentPairsSelector(IOperator<Selection, TCandidate> childOperator, int maxAttempts)
+        : base(childOperator)
     {
         MaxAttempts = maxAttempts;
     }

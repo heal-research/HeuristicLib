@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Inspection;
@@ -81,8 +82,10 @@ public sealed class CelsiusConverter : IConfigurationValueConverter<Celsius>
 
     public ConfigurationValue Encode(Celsius value) => value.Degrees;
 
-    public Celsius Decode(ConfigurationValue value) =>
-        value is ConfigurationValue.Real degrees ? new Celsius(degrees.Value) : throw new InvalidOperationException("Expected degrees.");
+    public Celsius Decode(ConfigurationValue value)
+    {
+        return value is ConfigurationValue.Real degrees ? new Celsius(degrees.Value) : throw new InvalidOperationException("Expected degrees.");
+    }
 }
 
 [Configuration("Spec.HeatedOffset")]

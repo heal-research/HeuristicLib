@@ -48,7 +48,9 @@ public static class EvaluationObservations
             ObservationSource.Create<Evaluation, TCandidate, EvaluationObservation<TCandidate>>(evaluator);
 
         /// <summary>Records this evaluator's successful calls into the receiver, wherever this configuration is placed.</summary>
-        public Observed<Evaluation, TCandidate, EvaluationObservation<TCandidate>> Observed(IObservationReceiver<EvaluationObservation<TCandidate>> receiver) =>
-            new(evaluator, receiver);
+        public ObservedOperator<Evaluation, TCandidate, EvaluationObservation<TCandidate>> Observed(IObservationReceiver<EvaluationObservation<TCandidate>> receiver)
+        {
+            return new(evaluator, receiver);
+        }
     }
 }

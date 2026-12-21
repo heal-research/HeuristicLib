@@ -28,7 +28,6 @@ public static class ConfigurationJson
 
     public static string Write(ConfigurationDocument document)
     {
-        ArgumentNullException.ThrowIfNull(document);
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { MaxDepth = 64 }))
         {

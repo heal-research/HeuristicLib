@@ -130,7 +130,7 @@ public static class EstimationObservations
         public InvocationSource<Estimation, TCandidate, EstimationObservation<TCandidate>> Invocations =>
             ObservationSource.Create<Estimation, TCandidate, EstimationObservation<TCandidate>>(estimator);
 
-        public Observed<Estimation, TCandidate, EstimationObservation<TCandidate>> Observed(IObservationReceiver<EstimationObservation<TCandidate>> receiver)
+        public ObservedOperator<Estimation, TCandidate, EstimationObservation<TCandidate>> Observed(IObservationReceiver<EstimationObservation<TCandidate>> receiver)
         {
             return new(estimator, receiver);
         }
@@ -159,7 +159,7 @@ public sealed class OperationDefinitionDocumentationSpecs
     {
         var searchSpace = new BoundedRealVectorSearchSpace(1, -10.0, 10.0);
         var problem = FuncProblem.Create((RealVector candidate) => candidate[0] * candidate[0], searchSpace, SingleObjective.Minimize);
-        IOperator<Estimation, RealVector> estimator = ChoosePerItem.Create<Estimation, RealVector>(new ScaledEstimator(1.0), new ScaledEstimator(10.0));
+        IOperator<Estimation, RealVector> estimator = ChoosePerItemOperator.Create<Estimation, RealVector>(new ScaledEstimator(1.0), new ScaledEstimator(10.0));
         var counts = estimator.Invocations.Trace(observation => observation.Estimates.Count);
         var root = ResolutionScope.Create();
         var scope = root.For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem);

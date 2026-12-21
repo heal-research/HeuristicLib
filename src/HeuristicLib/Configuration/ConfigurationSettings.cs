@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Reflection;
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Execution;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
@@ -18,14 +19,22 @@ internal sealed class ConfigurationSettings
     // A built-in setting type. Decode returns null for a value that does not fit.
     private sealed record Scalar(Type Type, ParameterShape Shape, Func<object, Value> Encode, Func<Value, object?> Decode)
     {
-        public static Scalar Of<T>(ParameterShape shape, Func<T, Value> encode, Func<Value, object?> decode) =>
-            new(typeof(T), shape, value => encode((T)value), decode);
+        public static Scalar Of<T>(ParameterShape shape, Func<T, Value> encode, Func<Value, object?> decode)
+        {
+            return new(typeof(T), shape, value => encode((T)value), decode);
+        }
 
-        public static Scalar Integral<T>() where T : INumber<T> => Of<T>(new ParameterShape.Integer(),
-            value => new Value.Integer(BigInteger.CreateTruncating(value)), value => TryInteger(value, out T number) ? number : null);
+        public static Scalar Integral<T>() where T : INumber<T>
+        {
+            return Of<T>(new ParameterShape.Integer(),
+                value => new Value.Integer(BigInteger.CreateTruncating(value)), value => TryInteger(value, out T number) ? number : null);
+        }
 
-        public static Scalar Binary<T>() where T : IBinaryFloatingPointIeee754<T> => Of<T>(new ParameterShape.Real(),
-            value => new Value.Real(double.CreateTruncating(value)), value => TryReal(value, out T number) ? number : null);
+        public static Scalar Binary<T>() where T : IBinaryFloatingPointIeee754<T>
+        {
+            return Of<T>(new ParameterShape.Real(),
+                value => new Value.Real(double.CreateTruncating(value)), value => TryReal(value, out T number) ? number : null);
+        }
     }
 
     private static readonly ImmutableDictionary<Type, Scalar> Scalars = new[]
@@ -87,12 +96,13 @@ internal sealed class ConfigurationSettings
     /// <summary>Option types, including generic definitions, mapped to their names.</summary>
     internal IReadOnlyDictionary<Type, string> Options => options;
 
-    internal ConfigurationSettings WhereOption(Func<string, Type, bool> include) =>
-        new(conversions, options.Where(pair => include(pair.Value, pair.Key)).ToImmutableDictionary());
+    internal ConfigurationSettings WhereOption(Func<string, Type, bool> include)
+    {
+        return new(conversions, options.Where(pair => include(pair.Value, pair.Key)).ToImmutableDictionary());
+    }
 
     internal ConfigurationSettings With<T>(IConfigurationValueConverter<T> converter)
     {
-        ArgumentNullException.ThrowIfNull(converter);
         var type = typeof(T);
         if (!Accepts(type) || conversions.ContainsKey(type))
             throw new ArgumentException($"Cannot register a converter for {type}.", nameof(converter));
@@ -142,14 +152,15 @@ internal sealed class ConfigurationSettings
 
     private static Conversion Create<T>(IConfigurationValueConverter<T> converter)
     {
-        var shape = converter.Describe() ?? throw new ArgumentException("Missing converter shape.", nameof(converter));
-        return new Conversion(converter, shape, value => converter.Encode((T)value), value => converter.Decode(value));
+        return new Conversion(converter, converter.Describe(), value => converter.Encode((T)value), value => converter.Decode(value));
     }
 
     // A nullable type converts through its underlying type, and a configuration is never a setting.
-    private static bool Accepts(Type type) =>
-        Nullable.GetUnderlyingType(type) == null && !type.ContainsGenericParameters &&
-        !typeof(IConfigurationNode).IsAssignableFrom(type) && BuiltInShape(type) is ParameterShape.Unknown;
+    private static bool Accepts(Type type)
+    {
+        return Nullable.GetUnderlyingType(type) == null && !type.ContainsGenericParameters &&
+            !typeof(IConfigurationNode).IsAssignableFrom(type) && BuiltInShape(type) is ParameterShape.Unknown;
+    }
 
     internal ParameterShape Shape(Type target)
     {
@@ -215,8 +226,10 @@ internal sealed class ConfigurationSettings
             : throw new InvalidOperationException($"{ExecutionSignature.Name(argument)} is not an option of this catalog.");
     }
 
-    internal static bool IsConversionError(Exception error) =>
-        error is ArgumentException or InvalidOperationException or FormatException or OverflowException or KeyNotFoundException;
+    internal static bool IsConversionError(Exception error)
+    {
+        return error is ArgumentException or InvalidOperationException or FormatException or OverflowException or KeyNotFoundException;
+    }
 
     internal Value Encode(object? value, Type target)
     {
@@ -225,7 +238,7 @@ internal sealed class ConfigurationSettings
         var type = Nullable.GetUnderlyingType(target) ?? target;
         if (conversions.TryGetValue(type, out var conversion))
         {
-            var encoded = conversion.Encode(value) ?? throw new InvalidOperationException("The converter returned null.");
+            var encoded = conversion.Encode(value);
             if (encoded == Value.Null)
                 throw new InvalidOperationException("a non-null setting cannot encode as null.");
             return encoded;
@@ -326,32 +339,38 @@ internal sealed class ConfigurationSettings
     }
 
     // A configuration, an unknown or a runtime shape leaves the value to the converter.
-    private static bool Fits(Value value, ParameterShape shape) => shape switch
+    private static bool Fits(Value value, ParameterShape shape)
     {
-        ParameterShape.Boolean => value is Value.Boolean,
-        ParameterShape.Integer => value is Value.Integer,
-        ParameterShape.Real => TryReal<double>(value, out _),
-        ParameterShape.Decimal => TryDecimal(value, out _),
-        ParameterShape.Text => value is Value.Text,
-        ParameterShape.Enumeration enumeration => value is Value.Text text && enumeration.Choices.Contains(text.Value),
-        ParameterShape.Choice choice => choice.Alternatives.Any(alternative => Fits(value, alternative.Value)),
-        ParameterShape.Sequence => value is Value.Sequence,
-        ParameterShape.Object => value is Value.Data,
-        _ => true
-    };
+        return shape switch
+        {
+            ParameterShape.Boolean => value is Value.Boolean,
+            ParameterShape.Integer => value is Value.Integer,
+            ParameterShape.Real => TryReal<double>(value, out _),
+            ParameterShape.Decimal => TryDecimal(value, out _),
+            ParameterShape.Text => value is Value.Text,
+            ParameterShape.Enumeration enumeration => value is Value.Text text && enumeration.Choices.Contains(text.Value),
+            ParameterShape.Choice choice => choice.Alternatives.Any(alternative => Fits(value, alternative.Value)),
+            ParameterShape.Sequence => value is Value.Sequence,
+            ParameterShape.Object => value is Value.Data,
+            _ => true
+        };
+    }
 
-    private static string Expected(ParameterShape shape) => shape switch
+    private static string Expected(ParameterShape shape)
     {
-        ParameterShape.Boolean => "a boolean",
-        ParameterShape.Integer => "an integer",
-        ParameterShape.Real => "a real number",
-        ParameterShape.Decimal => "a decimal number",
-        ParameterShape.Text => "text",
-        ParameterShape.Enumeration enumeration => $"one of {string.Join(", ", enumeration.Choices)}",
-        ParameterShape.Choice choice => string.Join(" or ", choice.Alternatives
-            .OrderBy(alternative => alternative.Key, StringComparer.Ordinal).Select(alternative => Expected(alternative.Value))),
-        ParameterShape.Sequence => "a sequence",
-        ParameterShape.Object => "structured data",
-        _ => "a value"
-    };
+        return shape switch
+        {
+            ParameterShape.Boolean => "a boolean",
+            ParameterShape.Integer => "an integer",
+            ParameterShape.Real => "a real number",
+            ParameterShape.Decimal => "a decimal number",
+            ParameterShape.Text => "text",
+            ParameterShape.Enumeration enumeration => $"one of {string.Join(", ", enumeration.Choices)}",
+            ParameterShape.Choice choice => string.Join(" or ", choice.Alternatives
+                .OrderBy(alternative => alternative.Key, StringComparer.Ordinal).Select(alternative => Expected(alternative.Value))),
+            ParameterShape.Sequence => "a sequence",
+            ParameterShape.Object => "structured data",
+            _ => "a value"
+        };
+    }
 }

@@ -14,17 +14,17 @@ public sealed class RetryableOperationException : Exception
 /// <remarks>MaximumAttempts includes the first call. Attempts reuse the same arguments and child without rollback, and each attempt
 /// receives its own fork of the RNG, so a retry does not repeat the draws of the attempt that failed.
 /// Successful calls return immediately. Other failures, including cancellation and aggregate exceptions, propagate without retry.</remarks>
-public sealed record Retry<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
+public sealed record RetryOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {
-    public Retry(IOperator<TOperation, TCandidate> childOperator, int maximumAttempts) : base(childOperator)
+    public RetryOperator(IOperator<TOperation, TCandidate> childOperator, int maximumAttempts) : base(childOperator)
     {
         MaximumAttempts = maximumAttempts;
     }
 
     public int MaximumAttempts { get; init; }
 
-    public static Parameter<Retry<TOperation, TCandidate>, int> MaximumAttemptsParameter { get; } =
+    public static Parameter<RetryOperator<TOperation, TCandidate>, int> MaximumAttemptsParameter { get; } =
         new(nameof(MaximumAttempts), static retry => retry.MaximumAttempts, static (retry, value) => retry with { MaximumAttempts = value });
 
     public new static IReadOnlyList<IParameter> Parameters { get; } = [MaximumAttemptsParameter];
@@ -62,9 +62,9 @@ file readonly struct RetryWrapper(int maximumAttempts) : IInvocationWrapper
     }
 }
 
-public static class Retry
+public static class RetryOperator
 {
-    public static Retry<TOperation, TCandidate> Create<TOperation, TCandidate>(IOperator<TOperation, TCandidate> childOperator, int maximumAttempts)
+    public static RetryOperator<TOperation, TCandidate> Create<TOperation, TCandidate>(IOperator<TOperation, TCandidate> childOperator, int maximumAttempts)
         where TOperation : IOperation<TOperation> => new(childOperator, maximumAttempts);
 }
 
@@ -73,6 +73,6 @@ public static class RetryOperatorExtensions
     extension<TOperation, TCandidate>(IOperator<TOperation, TCandidate> source)
         where TOperation : IOperation<TOperation>
     {
-        public Retry<TOperation, TCandidate> Retry(int maximumAttempts) => new(source, maximumAttempts);
+        public RetryOperator<TOperation, TCandidate> Retry(int maximumAttempts) => new(source, maximumAttempts);
     }
 }

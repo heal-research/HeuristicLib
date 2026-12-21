@@ -1,7 +1,7 @@
 namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>Describes and converts one non-null setting type for a host's catalog.</summary>
-/// <remarks>Mark an implementation with <see cref="Execution.ConfigurationConverterAttribute"/> so that every catalog that
+/// <remarks>Mark an implementation with <see cref="ConfigurationConverterAttribute"/> so that every catalog that
 /// scans its assembly uses it, or register it with <see cref="ConfigurationCatalog.WithConverter{T}"/>.
 /// Implementations are shared by derived catalogs. Use immutable, thread-safe converters.
 /// The catalog handles null separately. Decode must validate the supplied value.

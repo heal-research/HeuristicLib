@@ -99,10 +99,12 @@ internal static class GenericBinding
     internal static List<Type[]> OptionMatches(Type option, Type parameter, IReadOnlyList<Type> ownerArguments)
     {
         var owner = parameter.DeclaringType;
-        Type Resolve(Type type) =>
-            type != parameter && type.IsGenericParameter && type.DeclaringMethod == null && type.DeclaringType == owner
+        Type Resolve(Type type)
+        {
+            return type != parameter && type.IsGenericParameter && type.DeclaringMethod == null && type.DeclaringType == owner
                 ? ownerArguments[type.GenericParameterPosition]
                 : type;
+        }
 
         var parameters = option.GetGenericArguments();
         List<Type[]> matches = [parameters];

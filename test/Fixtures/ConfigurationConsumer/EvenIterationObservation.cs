@@ -1,5 +1,5 @@
 using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
@@ -18,11 +18,15 @@ public sealed record EvenIterationObservation<TCandidate, TSearchState>(Algorith
 
     static IAlgorithmExecutor<TSearchState> IAlgorithmObservation<TCandidate, TSearchState, EvenIterationObservation<TCandidate, TSearchState>>.Wrap(
         IAlgorithmExecutor<TSearchState> executor, IAlgorithm<TCandidate, TSearchState> source,
-        Action<EvenIterationObservation<TCandidate, TSearchState>> record, IProblem<TCandidate, ISearchSpace<TCandidate>> problem) =>
-        Wrap<AlgorithmObservation<TCandidate, TSearchState>>(executor, source, observation => record(new(observation)), problem);
+        Action<EvenIterationObservation<TCandidate, TSearchState>> record, IProblem<TCandidate, ISearchSpace<TCandidate>> problem)
+    {
+        return Wrap<AlgorithmObservation<TCandidate, TSearchState>>(executor, source, observation => record(new(observation)), problem);
+    }
 
     private static IAlgorithmExecutor<TSearchState> Wrap<TInner>(IAlgorithmExecutor<TSearchState> executor,
         IAlgorithm<TCandidate, TSearchState> source, Action<TInner> record, IProblem<TCandidate, ISearchSpace<TCandidate>> problem)
-        where TInner : IAlgorithmObservation<TCandidate, TSearchState, TInner> =>
-        TInner.Wrap(executor, source, record, problem);
+        where TInner : IAlgorithmObservation<TCandidate, TSearchState, TInner>
+    {
+        return TInner.Wrap(executor, source, record, problem);
+    }
 }

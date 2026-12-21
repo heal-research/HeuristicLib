@@ -1,4 +1,4 @@
-namespace HEAL.HeuristicLib.Execution;
+namespace HEAL.HeuristicLib.Configuration.Declarations;
 
 /// <summary>Lets a configuration document select a generic argument by name.</summary>
 /// <remarks>

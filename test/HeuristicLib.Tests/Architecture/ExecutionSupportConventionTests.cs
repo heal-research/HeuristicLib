@@ -68,20 +68,24 @@ public sealed class ExecutionSupportConventionTests
     /// Whether the interface map can select this method for <c>Supports</c>. An override takes the slot of the method
     /// it overrides, which is the implementation the catalog reads at run time.
     /// </summary>
-    private static bool Implements(IMethodSymbol method) =>
-        SymbolEqualityComparer.Default.Equals(method, Supports) ||
-        method.ExplicitInterfaceImplementations.Contains(Supports, SymbolEqualityComparer.Default) ||
-        SymbolEqualityComparer.Default.Equals(method.ContainingType.FindImplementationForInterfaceMember(Supports),
-            method) ||
-        (method.OverriddenMethod is { } overridden && Implements(overridden.OriginalDefinition));
+    private static bool Implements(IMethodSymbol method)
+    {
+        return SymbolEqualityComparer.Default.Equals(method, Supports) ||
+            method.ExplicitInterfaceImplementations.Contains(Supports, SymbolEqualityComparer.Default) ||
+            SymbolEqualityComparer.Default.Equals(method.ContainingType.FindImplementationForInterfaceMember(Supports),
+                method) ||
+            (method.OverriddenMethod is { } overridden && Implements(overridden.OriginalDefinition));
+    }
 
-    private static ExpressionSyntax? Returned(IMethodSymbol method) =>
-        method.DeclaringSyntaxReferences.ShouldHaveSingleItem().GetSyntax() switch
+    private static ExpressionSyntax? Returned(IMethodSymbol method)
+    {
+        return method.DeclaringSyntaxReferences.ShouldHaveSingleItem().GetSyntax() switch
         {
             MethodDeclarationSyntax { ExpressionBody: { } body } => body.Expression,
             MethodDeclarationSyntax { Body.Statements: [ReturnStatementSyntax statement] } => statement.Expression,
             _ => null
         };
+    }
 
     private static string Owner(IMethodSymbol method) => method.ContainingType.ToDisplayString();
 
@@ -101,6 +105,8 @@ public sealed class ExecutionSupportConventionTests
         }
     }
 
-    private static INamedTypeSymbol Contract(string metadataName) =>
-        MainCompilation.Assembly.GetTypeByMetadataName(metadataName).ShouldNotBeNull();
+    private static INamedTypeSymbol Contract(string metadataName)
+    {
+        return MainCompilation.Assembly.GetTypeByMetadataName(metadataName).ShouldNotBeNull();
+    }
 }

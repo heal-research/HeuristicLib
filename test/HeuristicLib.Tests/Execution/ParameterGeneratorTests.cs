@@ -13,6 +13,7 @@ public sealed class ParameterGeneratorTests
         using System;
         using System.Collections.Generic;
         using HEAL.HeuristicLib.Collections;
+        using HEAL.HeuristicLib.Configuration.Declarations;
         using HEAL.HeuristicLib.Encodings.RealVectors;
         using HEAL.HeuristicLib.Execution;
         using HEAL.HeuristicLib.Numerics;
@@ -490,15 +491,19 @@ public sealed class ParameterGeneratorTests
         ManualGetParameters
     }
 
-    private static CSharpCompilation Create(params string[] sources) =>
-        CSharpCompilation.Create(
+    private static CSharpCompilation Create(params string[] sources)
+    {
+        return CSharpCompilation.Create(
             Consumer, sources.Select(static source => CSharpSyntaxTree.ParseText(source, ParseOptions)), References,
             CompilationOptions);
+    }
 
-    private static GeneratorDriver Driver(bool trackSteps = false) =>
-        CSharpGeneratorDriver.Create(
+    private static GeneratorDriver Driver(bool trackSteps = false)
+    {
+        return CSharpGeneratorDriver.Create(
             [new ParameterGenerator().AsSourceGenerator()], parseOptions: ParseOptions,
             driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackSteps));
+    }
 
     private static (Compilation Output, ImmutableArray<Diagnostic> Diagnostics) Run(Compilation compilation)
     {
@@ -506,11 +511,15 @@ public sealed class ParameterGeneratorTests
         return (output, diagnostics);
     }
 
-    private static (Compilation Output, ImmutableArray<Diagnostic> Diagnostics) Generate(string source) =>
-        Run(Create(Preamble + source));
+    private static (Compilation Output, ImmutableArray<Diagnostic> Diagnostics) Generate(string source)
+    {
+        return Run(Create(Preamble + source));
+    }
 
-    private static Compilation ShouldGenerateCleanly(string source, params MetadataReference[] friends) =>
-        ShouldGenerateCleanly(Create(Preamble + source).AddReferences(friends));
+    private static Compilation ShouldGenerateCleanly(string source, params MetadataReference[] friends)
+    {
+        return ShouldGenerateCleanly(Create(Preamble + source).AddReferences(friends));
+    }
 
     private static Compilation ShouldGenerateCleanly(Compilation compilation)
     {

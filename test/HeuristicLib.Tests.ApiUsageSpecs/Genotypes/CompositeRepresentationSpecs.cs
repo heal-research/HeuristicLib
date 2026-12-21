@@ -33,7 +33,7 @@ public sealed class CompositeRepresentationSpecs
             crossover: CompositeCrossover.Create(
                 new OrderCrossover().On(ThiefSpace.Part1),
                 new BitUniformCrossover().On(ThiefSpace.Part2)),
-            mutator: ChoosePerItem.Create(
+            mutator: ChoosePerItemOperator.Create(
                 new SwapMutator().On(ThiefSpace.Part1).KeepOthers(),
                 new BitFlipMutator().On(ThiefSpace.Part2).KeepOthers()),
             populationSize: 20,
@@ -98,7 +98,7 @@ public sealed class CompositeRepresentationSpecs
                 CompositeCrossover.Create(
                     new BitUniformCrossover().On(MachineSpace.Enabled),
                     new SinglePointCrossover().On(MachineSpace.Speeds)).On(PlanSpace.Machine)),
-            mutator: ChoosePerItem.Create(
+            mutator: ChoosePerItemOperator.Create(
                 new SwapMutator().On(PlanSpace.Order).KeepOthers(),
                 new BitFlipMutator().On(PlanSpace.Machine.Then(MachineSpace.Enabled)).KeepOthers(),
                 new GaussianMutator(1.0, 0.2).On(PlanSpace.Machine.Then(MachineSpace.Speeds)).KeepOthers()),

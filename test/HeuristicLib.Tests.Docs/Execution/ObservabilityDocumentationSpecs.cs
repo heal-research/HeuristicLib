@@ -562,7 +562,7 @@ public sealed class ObservabilityDocumentationSpecs
             mutator => mutator.Counted(counter, OperatorCountMetric.Candidates));
         #endregion observability-predicate-selection
 
-        algorithm.Substitute(smallMutations).Mutator.ShouldBeOfType<Counted<Mutation, RealVector>>();
+        algorithm.Substitute(smallMutations).Mutator.ShouldBeOfType<CountedOperator<Mutation, RealVector>>();
     }
 
     private static GeneticAlgorithm<RealVector> CreateAlgorithm(int maximumGenerations) =>

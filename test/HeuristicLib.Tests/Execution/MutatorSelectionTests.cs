@@ -18,7 +18,7 @@ public sealed class MutatorSelectionTests
     {
         var small = new StepMutator(1);
         var large = new StepMutator(5);
-        var mutator = ChoosePerItem.Create<Mutation, int>(small, large);
+        var mutator = ChoosePerItemOperator.Create<Mutation, int>(small, large);
         var selected = new List<(IOperator<Mutation, int> Mutator, Counter Count)>();
         var counted = Algorithm(mutator).Substitute((IOperator<Mutation, int> selection) => Counting(selection, selected));
         var scope = ResolutionScope.Create();

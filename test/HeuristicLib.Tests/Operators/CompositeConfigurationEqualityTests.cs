@@ -12,22 +12,22 @@ public sealed class CompositeConfigurationEqualityTests
     {
         [nameof(CreatorConfigurationEqualityTests.FirstOfCreator)] =
             () => CheckChildren<Creation>(children => new CreatorConfigurationEqualityTests.FirstOfCreator(children)),
-        ["ChoosePerItem creation"] = () => CheckChildren<Creation>(children => ChoosePerItem.Create(children)),
+        ["ChoosePerItemOperator creation"] = () => CheckChildren<Creation>(children => ChoosePerItemOperator.Create(children)),
         [nameof(CrossoverConfigurationEqualityTests.FirstOfCrossover)] =
             () => CheckChildren<Crossover>(children => new CrossoverConfigurationEqualityTests.FirstOfCrossover(children)),
-        ["ChoosePerItem crossover"] = () => CheckChildren<Crossover>(children => ChoosePerItem.Create(children)),
+        ["ChoosePerItemOperator crossover"] = () => CheckChildren<Crossover>(children => ChoosePerItemOperator.Create(children)),
         [nameof(EvaluatorConfigurationEqualityTests.FirstOfEvaluator)] =
             () => CheckChildren<Evaluation>(children => new EvaluatorConfigurationEqualityTests.FirstOfEvaluator(children)),
         [nameof(PipelineMutator)] = () => CheckChildren<Mutation>(children => new PipelineMutator<int>(children)),
-        ["ChoosePerItem mutation"] = () => CheckChildren<Mutation>(children => new ChoosePerItem<Mutation, int>(children)),
+        ["ChoosePerItemOperator mutation"] = () => CheckChildren<Mutation>(children => new ChoosePerItemOperator<Mutation, int>(children)),
         [nameof(PipelineRefiner)] = () => CheckChildren<Refinement>(children => new PipelineRefiner<int>(children)),
-        ["ChoosePerItem refinement"] = () => CheckChildren<Refinement>(children => new ChoosePerItem<Refinement, int>(children)),
+        ["ChoosePerItemOperator refinement"] = () => CheckChildren<Refinement>(children => new ChoosePerItemOperator<Refinement, int>(children)),
         [nameof(SelectorConfigurationEqualityTests.FirstOfSelector)] =
             () => CheckChildren<Selection>(children => new SelectorConfigurationEqualityTests.FirstOfSelector(children)),
-        ["ChoosePerInvocation selection"] = () => CheckChildren<Selection>(children => ChoosePerInvocation.Create(children)),
+        ["ChoosePerInvocationOperator selection"] = () => CheckChildren<Selection>(children => ChoosePerInvocationOperator.Create(children)),
         [nameof(ReplacerConfigurationEqualityTests.FirstOfReplacer)] =
             () => CheckChildren<Replacement>(children => new ReplacerConfigurationEqualityTests.FirstOfReplacer(children)),
-        ["ChoosePerInvocation replacement"] = () => CheckChildren<Replacement>(children => ChoosePerInvocation.Create(children)),
+        ["ChoosePerInvocationOperator replacement"] = () => CheckChildren<Replacement>(children => ChoosePerInvocationOperator.Create(children)),
         [nameof(PipelineInterceptor)] = () => CheckChildren<Interception<SearchState>>(children => new PipelineInterceptor<int, SearchState>(children)),
         [nameof(AnyTerminator)] = () => CheckChildren<Termination>(children => new AnyTerminator<int>(children)),
     };

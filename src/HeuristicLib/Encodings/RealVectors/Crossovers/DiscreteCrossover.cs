@@ -1,4 +1,4 @@
-using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Random;

@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
@@ -23,7 +24,7 @@ public sealed class DraftSlotTests
 
         Catalog.Describe("RealVector.GaussianMutator").Bind(inner).ConfigurationType
             .ShouldBe(typeof(GaussianMutator));
-        Catalog.Describe("Counted").Bind(inner).ConfigurationType.ShouldBe(typeof(Counted<Mutation, RealVector>));
+        Catalog.Describe("Counted").Bind(inner).ConfigurationType.ShouldBe(typeof(CountedOperator<Mutation, RealVector>));
         Should.Throw<InvalidOperationException>(() => Catalog.Describe("TournamentSelector").Bind(inner));
     }
 
@@ -50,7 +51,7 @@ public sealed class DraftSlotTests
 
         var counted = Catalog.Describe("Counted").Bind(open).Bind(closed);
 
-        counted.ConfigurationType.ShouldBe(typeof(Counted<Interception<PopulationState<RealVector>>, RealVector>));
+        counted.ConfigurationType.ShouldBe(typeof(CountedOperator<Interception<PopulationState<RealVector>>, RealVector>));
         Should.Throw<InvalidOperationException>(() => Catalog.Describe("Counted").Bind(open).Bind<IOperator<Mutation, RealVector>>());
     }
 
@@ -67,7 +68,7 @@ public sealed class DraftSlotTests
         var matches = Catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Shared[0].ChildOperators[0]");
 
         matches.Single(match => match.Description.Id == "Counted").Description.ConfigurationType
-            .ShouldBe(typeof(Counted<Mutation, RealVector>));
+            .ShouldBe(typeof(CountedOperator<Mutation, RealVector>));
     }
 
     [Fact]
@@ -191,22 +192,30 @@ public sealed class DraftSlotTests
 
         Compatibility(matches, crossover.Type).ShouldNotBe(ConfigurationCompatibility.Incompatible);
         Catalog.Build<IConfigurationNode>(draft.WithParameterValue("ChildOperator", crossover))
-            .ShouldBeOfType<Counted<Crossover, RealVector>>();
+            .ShouldBeOfType<CountedOperator<Crossover, RealVector>>();
     }
 
-    private static ConfigurationDocument Draft(ConfigurationDefinition root, params (string Id, ConfigurationDefinition Definition)[] definitions) =>
-        new(root, [.. definitions]);
+    private static ConfigurationDocument Draft(ConfigurationDefinition root, params (string Id, ConfigurationDefinition Definition)[] definitions)
+    {
+        return new(root, [.. definitions]);
+    }
 
-    private static ConfigurationDefinition HolderOf(Value main, Value? hint = null) =>
-        new("Draft.Holder", hint is null ? [("Main", main)] : [("Main", main), ("Hint", hint)]);
+    private static ConfigurationDefinition HolderOf(Value main, Value? hint = null)
+    {
+        return new("Draft.Holder", hint is null ? [("Main", main)] : [("Main", main), ("Hint", hint)]);
+    }
 
     private static ConfigurationDefinition ManyOf(params Value[] items) => new("Draft.Many", [("Items", new Value.Sequence([.. items]))]);
 
-    private static ConfigurationCompatibility Compatibility(ValueArray<ConfigurationMatch> matches, string id) =>
-        matches.Single(match => match.Description.Id == id).Compatibility;
+    private static ConfigurationCompatibility Compatibility(ValueArray<ConfigurationMatch> matches, string id)
+    {
+        return matches.Single(match => match.Description.Id == id).Compatibility;
+    }
 
-    private static PortableConfigurationMatch[] Portable(ValueArray<ConfigurationMatch> matches) =>
-        [.. matches.Select(match => match.ToPortable())];
+    private static PortableConfigurationMatch[] Portable(ValueArray<ConfigurationMatch> matches)
+    {
+        return [.. matches.Select(match => match.ToPortable())];
+    }
 
     public interface IRole<T> : IConfigurationNode
     {

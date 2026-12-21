@@ -58,9 +58,9 @@ public sealed record DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, T
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    public DynamicRelativeQualityEvaluator([ConfigurationArgument(nameof(ChildOperator))] IOperator<Evaluation, TCandidate> childEvaluator, IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem> bestKnownProvider)
+    public DynamicRelativeQualityEvaluator(IOperator<Evaluation, TCandidate> childOperator, IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem> bestKnownProvider)
     {
-        ChildOperator = childEvaluator;
+        ChildOperator = childOperator;
         BestKnownProvider = bestKnownProvider;
     }
 

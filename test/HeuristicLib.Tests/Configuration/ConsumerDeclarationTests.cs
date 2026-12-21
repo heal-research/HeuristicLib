@@ -17,6 +17,7 @@ public sealed class ConsumerDeclarationTests
         using System;
         using System.Collections.Generic;
         using HEAL.HeuristicLib.Configuration;
+        using HEAL.HeuristicLib.Configuration.Declarations;
         using HEAL.HeuristicLib.Encodings.RealVectors;
         using HEAL.HeuristicLib.Execution;
         namespace Probe;

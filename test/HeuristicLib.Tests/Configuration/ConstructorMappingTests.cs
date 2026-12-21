@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
@@ -48,21 +49,21 @@ public sealed class ConstructorMappingTests
         diagnostic.Message.ShouldContain(reason);
     }
 
-    // Core wrappers keep argument names that say what they hold, also where no catalog exposes them yet.
+    // Core wrappers name each child argument after the slot it initializes, also where no catalog exposes them yet.
     [Theory]
-    [InlineData(typeof(PipelineMutator<RealVector>), "ChildOperators", "childMutators")]
-    [InlineData(typeof(PipelineRefiner<RealVector>), "ChildOperators", "childRefiners")]
-    [InlineData(typeof(PipelineInterceptor<RealVector, PopulationState<RealVector>>), "ChildOperators", "childInterceptors")]
-    [InlineData(typeof(AllTerminator<RealVector>), "ChildOperators", "childTerminators")]
-    [InlineData(typeof(AnyTerminator<RealVector>), "ChildOperators", "childTerminators")]
-    [InlineData(typeof(IteratedRefiner<RealVector>), "ChildOperator", "childRefiner")]
-    [InlineData(typeof(CachingEvaluator<RealVector>), "ChildOperator", "childEvaluator")]
-    [InlineData(typeof(LimitEvaluator<RealVector>), "ChildOperator", "childEvaluator")]
-    [InlineData(typeof(RelativeQualityEvaluator<RealVector>), "ChildOperator", "childEvaluator")]
-    [InlineData(typeof(RepeatingEvaluator<RealVector>), "ChildOperator", "childEvaluator")]
-    [InlineData(typeof(DistinctParentPairsSelector<RealVector>), "ChildOperator", "childSelector")]
-    [InlineData(typeof(OrderedParentPairsSelector<RealVector>), "ChildOperator", "childSelector")]
-    public void ACoreWrapperMapsItsChildToItsOwnArgumentName(Type type, string key, string argument)
+    [InlineData(typeof(PipelineMutator<RealVector>), "ChildOperators", "childOperators")]
+    [InlineData(typeof(PipelineRefiner<RealVector>), "ChildOperators", "childOperators")]
+    [InlineData(typeof(PipelineInterceptor<RealVector, PopulationState<RealVector>>), "ChildOperators", "childOperators")]
+    [InlineData(typeof(AllTerminator<RealVector>), "ChildOperators", "childOperators")]
+    [InlineData(typeof(AnyTerminator<RealVector>), "ChildOperators", "childOperators")]
+    [InlineData(typeof(IteratedRefiner<RealVector>), "ChildOperator", "childOperator")]
+    [InlineData(typeof(CachingEvaluator<RealVector>), "ChildOperator", "childOperator")]
+    [InlineData(typeof(LimitEvaluator<RealVector>), "ChildOperator", "childOperator")]
+    [InlineData(typeof(RelativeQualityEvaluator<RealVector>), "ChildOperator", "childOperator")]
+    [InlineData(typeof(RepeatingEvaluator<RealVector>), "ChildOperator", "childOperator")]
+    [InlineData(typeof(DistinctParentPairsSelector<RealVector>), "ChildOperator", "childOperator")]
+    [InlineData(typeof(OrderedParentPairsSelector<RealVector>), "ChildOperator", "childOperator")]
+    public void ACoreWrapperNamesItsChildArgumentAfterItsSlot(Type type, string key, string argument)
     {
         var description = new ConfigurationDescription(type.Name, type, new ConfigurationSettings());
 

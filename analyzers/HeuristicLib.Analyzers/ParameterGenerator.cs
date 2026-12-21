@@ -54,10 +54,12 @@ public sealed class ParameterGenerator : IIncrementalGenerator
     }
 
     // A positional [property: Parameter] belongs to a synthesized property, not the constructor parameter.
-    private static bool IsCandidate(SyntaxNode syntax) =>
-        syntax is TypeDeclarationSyntax declaration &&
-        (declaration.Members.Any(m => m is BasePropertyDeclarationSyntax { AttributeLists.Count: > 0 }) ||
-         declaration.ParameterList?.Parameters.Any(p => p.AttributeLists.Count > 0) == true);
+    private static bool IsCandidate(SyntaxNode syntax)
+    {
+        return syntax is TypeDeclarationSyntax declaration &&
+            (declaration.Members.Any(m => m is BasePropertyDeclarationSyntax { AttributeLists.Count: > 0 }) ||
+             declaration.ParameterList?.Parameters.Any(p => p.AttributeLists.Count > 0) == true);
+    }
 
     // Returns the hint name and source of a marked record, or its name, the location and the reason it is unsupported.
     private static (string Name, string? Source, Location? Location, string? Reason)? Generate(
@@ -84,14 +86,20 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         return ($"{prefix}{owner.MetadataName}.Parameters.g.cs", source, null, null);
     }
 
-    private static bool IsMarked(IPropertySymbol property) =>
-        property.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == Execution + ".ParameterAttribute");
+    private static bool IsMarked(IPropertySymbol property)
+    {
+        return property.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == Execution + ".ParameterAttribute");
+    }
 
-    private static bool IsNode(ITypeSymbol type) =>
-        type is INamedTypeSymbol named && (IsNodeContract(named) || named.AllInterfaces.Any(IsNodeContract));
+    private static bool IsNode(ITypeSymbol type)
+    {
+        return type is INamedTypeSymbol named && (IsNodeContract(named) || named.AllInterfaces.Any(IsNodeContract));
+    }
 
-    private static bool IsNodeContract(INamedTypeSymbol type) =>
-        type is { Arity: 0, ContainingType: null } && ExecutionTypes.Is(type, "IConfigurationNode");
+    private static bool IsNodeContract(INamedTypeSymbol type)
+    {
+        return type is { Arity: 0, ContainingType: null } && ExecutionTypes.Is(type, "IConfigurationNode");
+    }
 
     // Why a marked property whose type is no configuration cannot become a setting.
     private enum Concern
@@ -200,8 +208,10 @@ public sealed class ParameterGenerator : IIncrementalGenerator
     }
 
     // Generated members of a base in this compilation are not yet visible to Roslyn.
-    private static bool GeneratesParameters(INamedTypeSymbol type) =>
-        type.DeclaringSyntaxReferences.Length > 0 && type.GetMembers().OfType<IPropertySymbol>().Any(IsMarked);
+    private static bool GeneratesParameters(INamedTypeSymbol type)
+    {
+        return type.DeclaringSyntaxReferences.Length > 0 && type.GetMembers().OfType<IPropertySymbol>().Any(IsMarked);
+    }
 
     private static bool CanOverride(INamedTypeSymbol owner)
     {
@@ -258,8 +268,10 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         return null;
     }
 
-    private static bool Conflicts(INamedTypeSymbol owner, string name) =>
-        owner.Name == name || owner.TypeParameters.Any(p => p.Name == name) || owner.GetMembers(name).Any();
+    private static bool Conflicts(INamedTypeSymbol owner, string name)
+    {
+        return owner.Name == name || owner.TypeParameters.Any(p => p.Name == name) || owner.GetMembers(name).Any();
+    }
 
     private static string Descriptors(INamedTypeSymbol owner, IPropertySymbol[] parameters)
     {

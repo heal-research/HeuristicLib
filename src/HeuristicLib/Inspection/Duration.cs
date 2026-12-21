@@ -9,7 +9,7 @@ namespace HEAL.HeuristicLib.Inspection;
 /// <see cref="AlgorithmRun.Result{TResult}"/> and clocks from <see cref="Clock"/> always read the root's accumulator, which can differ
 /// from a scope-local shared accumulator. Accumulator reads and additions are thread-safe.
 /// Two durations are different durations, and copies of a configuration keep the same one.
-/// A duration places nothing. A wrapper measures into it, such as <c>Timed</c>, <c>TimedAlgorithm</c> or the
+/// A duration places nothing. A wrapper measures into it, such as <c>TimedOperator</c>, <c>TimedAlgorithm</c> or the
 /// substitution a source's <c>Timing</c> returns. The wrapper says what is measured. A duration placed nowhere reads
 /// zero, also when a trace reads it.
 /// <para>

@@ -45,8 +45,10 @@ public readonly struct ValueMap<TKey, TValue>
     /// <summary>Returns a map without <paramref name="key"/>, or an equal map when the key is absent.</summary>
     public ValueMap<TKey, TValue> Remove(TKey key) => new(Items.Remove(key));
 
-    public IEnumerator<(TKey Key, TValue Value)> GetEnumerator() =>
-        Items.Select(pair => (pair.Key, pair.Value)).GetEnumerator();
+    public IEnumerator<(TKey Key, TValue Value)> GetEnumerator()
+    {
+        return Items.Select(pair => (pair.Key, pair.Value)).GetEnumerator();
+    }
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
@@ -61,8 +63,10 @@ public readonly struct ValueMap<TKey, TValue>
     public override bool Equals(object? obj) => obj is ValueMap<TKey, TValue> other && Equals(other);
 
     // Summing the entry hashes makes the result independent of enumeration order.
-    public override int GetHashCode() =>
-        Items.Aggregate(0, (hash, pair) => unchecked(hash + HashCode.Combine(pair.Key, pair.Value)));
+    public override int GetHashCode()
+    {
+        return Items.Aggregate(0, (hash, pair) => unchecked(hash + HashCode.Combine(pair.Key, pair.Value)));
+    }
 
     public static bool operator ==(ValueMap<TKey, TValue> left, ValueMap<TKey, TValue> right) => left.Equals(right);
 

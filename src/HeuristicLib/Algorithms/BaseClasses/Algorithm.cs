@@ -64,10 +64,12 @@ public abstract record Algorithm<TSelf, TCandidate, TSearchSpace, TProblem, TSea
 {
     public override bool Supports(ExecutionSignature execution) => SupportsExecution(execution);
 
-    internal new static bool SupportsExecution(ExecutionSignature execution) =>
-        Algorithm<TSelf, TCandidate, TSearchState>.SupportsExecution(execution)
-        && execution.SearchSpace.IsAssignableTo(typeof(TSearchSpace))
-        && execution.Problem.IsAssignableTo(typeof(TProblem));
+    internal new static bool SupportsExecution(ExecutionSignature execution)
+    {
+        return Algorithm<TSelf, TCandidate, TSearchState>.SupportsExecution(execution)
+            && execution.SearchSpace.IsAssignableTo(typeof(TSearchSpace))
+            && execution.Problem.IsAssignableTo(typeof(TProblem));
+    }
 
     /// <inheritdoc cref="IConfigurationNode.ChildExecution"/>
     public override ExecutionSignature ChildExecution(ExecutionSignature execution) =>

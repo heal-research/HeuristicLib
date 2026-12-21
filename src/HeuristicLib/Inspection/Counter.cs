@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Inspection;
@@ -12,7 +13,7 @@ namespace HEAL.HeuristicLib.Inspection;
 /// <see cref="AlgorithmRun.Result{TResult}"/> and clocks from <see cref="Clock"/> always read the root's accumulator, which can differ
 /// from a scope-local shared accumulator. Accumulator reads and additions are thread-safe.
 /// <para>
-/// A counter places nothing. A wrapper counts into it, such as <c>Counted</c>, <c>CountedAlgorithm</c> or the
+/// A counter places nothing. A wrapper counts into it, such as <c>CountedOperator</c>, <c>CountedAlgorithm</c> or the
 /// substitution a source's <c>Counting</c> returns. The wrapper says what is counted. A counter placed nowhere reads
 /// zero, also when a trace reads it.
 /// </para>

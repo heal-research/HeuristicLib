@@ -176,7 +176,10 @@ public sealed class BuildReportTests
     }
 
     private static LoggedAlgorithm<RealVector, PopulationState<RealVector>> Logged(
-        IAlgorithm<RealVector, PopulationState<RealVector>> child) => new(child);
+        IAlgorithm<RealVector, PopulationState<RealVector>> child)
+    {
+        return new(child);
+    }
 
     private static GeneticAlgorithm<RealVector> Algorithm()
     {

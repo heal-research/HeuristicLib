@@ -48,8 +48,10 @@ public abstract record Operator<TOperation, TCandidate, TSearchSpace, TProblem, 
 
     public override bool Supports(ExecutionSignature execution) => SupportsExecution(execution);
 
-    internal static bool SupportsExecution(ExecutionSignature execution) =>
-        execution.SearchSpace.IsAssignableTo(typeof(TSearchSpace)) && execution.Problem.IsAssignableTo(typeof(TProblem));
+    internal static bool SupportsExecution(ExecutionSignature execution)
+    {
+        return execution.SearchSpace.IsAssignableTo(typeof(TSearchSpace)) && execution.Problem.IsAssignableTo(typeof(TProblem));
+    }
 
     /// <inheritdoc cref="IConfigurationNode.ChildExecution"/>
     public override ExecutionSignature ChildExecution(ExecutionSignature execution) =>
@@ -86,10 +88,12 @@ public abstract record Operator<TOperation, TCandidate, TSearchSpace, TProblem, 
 
     public override bool Supports(ExecutionSignature execution) => SupportsExecution(execution);
 
-    internal static bool SupportsExecution(ExecutionSignature execution) =>
-        execution.SearchSpace.IsAssignableTo(typeof(TSearchSpace))
-        && execution.Problem.IsAssignableTo(typeof(TProblem))
-        && execution.SearchState.IsAssignableTo(typeof(TSearchState));
+    internal static bool SupportsExecution(ExecutionSignature execution)
+    {
+        return execution.SearchSpace.IsAssignableTo(typeof(TSearchSpace))
+            && execution.Problem.IsAssignableTo(typeof(TProblem))
+            && execution.SearchState.IsAssignableTo(typeof(TSearchState));
+    }
 
     /// <inheritdoc cref="IConfigurationNode.ChildExecution"/>
     public override ExecutionSignature ChildExecution(ExecutionSignature execution) =>

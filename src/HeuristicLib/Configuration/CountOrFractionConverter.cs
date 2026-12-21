@@ -1,4 +1,3 @@
-using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.Configuration;
@@ -9,17 +8,24 @@ namespace HEAL.HeuristicLib.Configuration;
 [ConfigurationConverter]
 public sealed class CountOrFractionConverter : IConfigurationValueConverter<CountOrFraction>
 {
-    public ParameterShape Describe() =>
-        new ParameterShape.Choice([("Count", new ParameterShape.Integer()), ("Fraction", new ParameterShape.Real())]);
-
-    public ConfigurationValue Encode(CountOrFraction value) =>
-        value.Count is { } count ? new ConfigurationValue.Integer(count) : new ConfigurationValue.Real(value.Fraction!.Value);
-
-    public CountOrFraction Decode(ConfigurationValue value) => value switch
+    public ParameterShape Describe()
     {
-        ConfigurationValue.Real fraction => CountOrFraction.FromFraction(fraction.Value),
-        ConfigurationValue.Integer count when count.Value >= int.MinValue && count.Value <= int.MaxValue =>
-            CountOrFraction.FromCount((int)count.Value),
-        _ => throw new InvalidOperationException($"value does not fit {typeof(CountOrFraction)}.")
-    };
+        return new ParameterShape.Choice([("Count", new ParameterShape.Integer()), ("Fraction", new ParameterShape.Real())]);
+    }
+
+    public ConfigurationValue Encode(CountOrFraction value)
+    {
+        return value.Count is { } count ? new ConfigurationValue.Integer(count) : new ConfigurationValue.Real(value.Fraction!.Value);
+    }
+
+    public CountOrFraction Decode(ConfigurationValue value)
+    {
+        return value switch
+        {
+            ConfigurationValue.Real fraction => CountOrFraction.FromFraction(fraction.Value),
+            ConfigurationValue.Integer count when count.Value >= int.MinValue && count.Value <= int.MaxValue =>
+                CountOrFraction.FromCount((int)count.Value),
+            _ => throw new InvalidOperationException($"value does not fit {typeof(CountOrFraction)}.")
+        };
+    }
 }

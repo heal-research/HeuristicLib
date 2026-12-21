@@ -22,8 +22,8 @@ public class SelectionSpecs
     {
         var adaptation = new ScaleAdaptation();
         var child = new GaussianMutator(positions: 0.2, mutationStrength: 0.5) { MutationStrengthAdaptation = adaptation };
-        var exploration = new Named<Mutation, RealVector>(child, "exploration");
-        var refinement = new Named<Mutation, RealVector>(child, "refinement");
+        var exploration = new NamedOperator<Mutation, RealVector>(child, "exploration");
+        var refinement = new NamedOperator<Mutation, RealVector>(child, "refinement");
         var problem = new TestFunctionProblem(new SphereFunction(3));
         var scope = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem);
 
@@ -50,7 +50,7 @@ public class SelectionSpecs
             MaximumGenerations = 5,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
             Crossover = new UniformArithmeticCrossover { Alpha = 0.7 },
-            Mutator = ChoosePerItem.Create<Mutation, RealVector>(exploration, refinement),
+            Mutator = ChoosePerItemOperator.Create<Mutation, RealVector>(exploration, refinement),
             Selector = TournamentSelector.For(problem, tournamentSize: 2),
             MutationRate = 0.5,
             Elites = 1

@@ -87,7 +87,7 @@ public class RefinerCompositionTests
     [Fact]
     public void ChoosePerItemRefinement_WithoutChildRefiners_ThrowsWhenCreatingTheExecution()
     {
-        var refiner = ChoosePerItem.Create<Refinement, int>();
+        var refiner = ChoosePerItemOperator.Create<Refinement, int>();
 
         Should.Throw<InvalidOperationException>(() => ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(refiner, CreateProblem()));
     }
@@ -95,7 +95,7 @@ public class RefinerCompositionTests
     [Fact]
     public void ChoosePerItemRefinement_WithMismatchedWeightCount_ThrowsWhenCreatingTheExecution()
     {
-        var refiner = ChoosePerItem.Create([AddOffset(1), Multiply(2)], [1.0]);
+        var refiner = ChoosePerItemOperator.Create([AddOffset(1), Multiply(2)], [1.0]);
 
         Should.Throw<InvalidOperationException>(() => ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(refiner, CreateProblem()));
     }
@@ -103,7 +103,7 @@ public class RefinerCompositionTests
     [Fact]
     public void ChoosePerItemRefinement_WithZeroWeightForAChild_NeverSelectsThatChild()
     {
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(ChoosePerItem.Create([AddOffset(1), Multiply(2)], [1.0, 0.0]), CreateProblem());
+        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(ChoosePerItemOperator.Create([AddOffset(1), Multiply(2)], [1.0, 0.0]), CreateProblem());
 
         Refine(executor, 3, 3, 3, 3).ShouldBe([4, 4, 4, 4]);
     }
@@ -205,7 +205,7 @@ public class RefinerCompositionTests
     [Fact]
     public void ChoosePerItemRefinement_WithTheSameSeed_MakesTheSameSelections()
     {
-        var refiner = ChoosePerItem.Create([AddOffset(1), Multiply(2)], [1.0, 1.0]);
+        var refiner = ChoosePerItemOperator.Create([AddOffset(1), Multiply(2)], [1.0, 1.0]);
         var candidates = new[] { 3, 3, 3, 3, 3, 3, 3, 3 };
 
         var first = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(refiner, CreateProblem()).Refine(candidates, RandomNumberGenerator.Create(1));

@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Inspection;
@@ -38,7 +39,7 @@ public sealed class ConfigurationCatalogTests
         Catalog.Types[TypeAt("Evaluator")].ShouldBe(typeof(ProblemEvaluator<>));
 
         var ga = Catalog.Build<IAlgorithm<RealVector, PopulationState<RealVector>>>(document).ShouldBeOfType<GeneticAlgorithm<RealVector>>();
-        var counter = ga.Mutator.ShouldBeOfType<Counted<Mutation, RealVector>>().Counter.ShouldBeOfType<Counter>();
+        var counter = ga.Mutator.ShouldBeOfType<CountedOperator<Mutation, RealVector>>().Counter.ShouldBeOfType<Counter>();
         ga.Terminator.ShouldBeOfType<AfterOperatorCountTerminator<RealVector>>().Counter.ShouldBeSameAs(counter);
         ga.ShouldBe(Configure(counter));
 

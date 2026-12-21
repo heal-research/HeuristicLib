@@ -16,20 +16,18 @@ public sealed record ConfigurationDocument
 
     public ConfigurationDocument(ConfigurationDefinition root, ValueMap<string, ConfigurationDefinition> definitions = default, int version = CurrentVersion)
     {
-        ArgumentNullException.ThrowIfNull(root);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(version);
-        foreach (var (id, definition) in definitions)
-        {
+        foreach (var (id, _) in definitions)
             ArgumentException.ThrowIfNullOrWhiteSpace(id);
-            ArgumentNullException.ThrowIfNull(definition);
-        }
         Root = root;
         Definitions = definitions;
         Version = version;
     }
 
-    public ConfigurationDocument WithDefinition(string id, ConfigurationDefinition definition) =>
-        new(Root, Definitions.SetItem(id, definition), Version);
+    public ConfigurationDocument WithDefinition(string id, ConfigurationDefinition definition)
+    {
+        return new(Root, Definitions.SetItem(id, definition), Version);
+    }
 
     /// <summary>Removing a definition leaves its references in place for inspection or repair.</summary>
     public ConfigurationDocument WithoutDefinition(string id) => new(Root, Definitions.Remove(id), Version);
@@ -40,7 +38,6 @@ public sealed record ConfigurationDocument
     /// <summary>Set or insert a setting in an existing owner. Replacing a reference changes only that slot.</summary>
     public ConfigurationDocument WithParameterValue(string path, ConfigurationValue value)
     {
-        ArgumentNullException.ThrowIfNull(value);
         return Change(path, value);
     }
 
@@ -125,8 +122,10 @@ public sealed record ConfigurationDocument
 
     internal readonly record struct Slot(ConfigurationDefinition Owner, string Name, int? Index, string? Definition)
     {
-        public ConfigurationValue Read(string path) =>
-            Index is int i ? Items(path, i)[i] : StoredValue(path);
+        public ConfigurationValue Read(string path)
+        {
+            return Index is int i ? Items(path, i)[i] : StoredValue(path);
+        }
 
         public bool TryRead([NotNullWhen(true)] out ConfigurationValue? value)
         {
@@ -140,9 +139,12 @@ public sealed record ConfigurationDocument
             return value is not null;
         }
 
-        private ConfigurationValue StoredValue(string path) =>
-            Owner.Parameters.TryGetValue(Name, out var value) ? value
+        private ConfigurationValue StoredValue(string path)
+        {
+            return Owner.Parameters.TryGetValue(Name, out var value)
+                ? value
                 : throw new KeyNotFoundException($"'{Name}' is missing in '{path}'.");
+        }
 
         private ValueArray<ConfigurationValue> Items(string path, int i)
         {

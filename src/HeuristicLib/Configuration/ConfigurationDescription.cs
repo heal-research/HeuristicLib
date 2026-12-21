@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Configuration;
@@ -29,8 +30,10 @@ public sealed class ConfigurationDescription
     private readonly ConfigurationSettings settings;
 
     /// <summary>Projects the current bindings and host's value conversions into portable metadata.</summary>
-    public PortableConfigurationDescription ToPortable() =>
-        new(Id, IsBound, [.. Parameters.Values.Select(parameter => parameter.ToPortable(settings))]);
+    public PortableConfigurationDescription ToPortable()
+    {
+        return new(Id, IsBound, [.. Parameters.Values.Select(parameter => parameter.ToPortable(settings))]);
+    }
 
     internal ConfigurationDescription(string id, Type type, ConfigurationSettings settings)
         : this(id, type, settings, [.. type.GetGenericArguments()])
@@ -102,9 +105,11 @@ public sealed class ConfigurationDescription
     /// <summary>The generic arguments that documents select by name, with the options that can still satisfy them.</summary>
     internal ImmutableArray<TypeChoice> TypeChoices { get; }
 
-    private static bool Mentions(Type type, Type parameter) =>
-        type == parameter || (type.HasElementType && Mentions(type.GetElementType()!, parameter)) ||
-        (type.IsGenericType && type.GetGenericArguments().Any(argument => Mentions(argument, parameter)));
+    private static bool Mentions(Type type, Type parameter)
+    {
+        return type == parameter || (type.HasElementType && Mentions(type.GetElementType()!, parameter)) ||
+            (type.IsGenericType && type.GetGenericArguments().Any(argument => Mentions(argument, parameter)));
+    }
 
     /// <summary>Refines the generic arguments using the expected slot, retaining previous bindings.</summary>
     public ConfigurationDescription Bind<TSlot>() where TSlot : class, IConfigurationNode => Bind(typeof(TSlot));
@@ -119,7 +124,6 @@ public sealed class ConfigurationDescription
     /// </exception>
     public ConfigurationDescription Bind(Type slot)
     {
-        ArgumentNullException.ThrowIfNull(slot);
         var matches = GenericBinding.Matches(ConfigurationType, slot, TypeArguments);
         if (matches.Count == 0)
             throw new InvalidOperationException($"'{Id}' does not fit {ExecutionSignature.Name(slot)}.");
@@ -164,8 +168,10 @@ public sealed class ConfigurationDescription
         }
     }
 
-    internal static bool IsDeclarationError(Exception error) =>
-        error is InvalidOperationException or ArgumentException or AmbiguousMatchException or TargetInvocationException or TypeInitializationException;
+    internal static bool IsDeclarationError(Exception error)
+    {
+        return error is InvalidOperationException or ArgumentException or AmbiguousMatchException or TargetInvocationException or TypeInitializationException;
+    }
 
     private sealed record Declaration(string Name, Type ValueType, IParameter? Parameter, Type Descriptor);
 
@@ -180,12 +186,10 @@ public sealed class ConfigurationDescription
             if (!current.ContainsGenericParameters)
             {
                 if (list.GetValue(null) is IReadOnlyList<IParameter> parameters)
+                {
                     foreach (var p in parameters)
-                    {
-                        if (p == null)
-                            throw new InvalidOperationException($"A parameter declaration on {current} is null.");
                         yield return new Declaration(p.Name, p.ValueType, p, p.GetType());
-                    }
+                }
                 continue;
             }
 
@@ -213,8 +217,12 @@ public sealed class ConfigurationDescription
     private static Declaration? Match(ParameterInfo argument, Declaration[] declarations)
     {
         var type = argument.ParameterType;
-        bool Accepts(Declaration declaration) => type.IsAssignableFrom(declaration.ValueType) ||
-            (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>) && type.GetGenericArguments()[0] == declaration.ValueType);
+        bool Accepts(Declaration declaration)
+        {
+            return type.IsAssignableFrom(declaration.ValueType) ||
+                (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>) && type.GetGenericArguments()[0] == declaration.ValueType);
+        }
+
         if (argument.GetCustomAttribute<ConfigurationArgumentAttribute>() is not { } mapping)
             return declarations.Where(Accepts).SingleOrDefault(p => p.Name.Equals(argument.Name, StringComparison.OrdinalIgnoreCase));
 

@@ -55,14 +55,6 @@ public class ConfigurationDocumentTests
     }
 
     [Fact]
-    public void AParameterCannotHoldAnAccidentalClrNull()
-    {
-        Should.Throw<ArgumentException>(() => new ConfigurationDefinition("T", [("Value", null!)]));
-        Should.Throw<ArgumentException>(() => new Sequence([null!]));
-        Should.Throw<ArgumentException>(() => new ConfigurationValue.Data([("x", null!)]));
-    }
-
-    [Fact]
     public void SharedTargetsAndExplicitExecutorSharingAreIndependent()
     {
         var cycle = Cycle();

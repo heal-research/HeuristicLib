@@ -11,7 +11,7 @@ using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Operators;
 
-public class ChoosePerInvocationTests
+public class ChoosePerInvocationOperatorTests
 {
     private static readonly FuncProblem<int, DummySearchSpace<int>> Problem =
         FuncProblem.Create((int x) => x, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
@@ -24,18 +24,18 @@ public class ChoosePerInvocationTests
         List<IOperator<Mutation, int>> children = [first, second];
         List<double> weights = [1.0, 2.0];
 
-        var choice = ChoosePerInvocation.Create(children, weights);
+        var choice = ChoosePerInvocationOperator.Create(children, weights);
         children.Add(new IndexMutator(2, _ => { }));
         weights.Add(3.0);
 
         choice.ChildOperators.ShouldBe([first, second]);
         choice.Weights.ShouldBe([1.0, 2.0]);
-        var equal = new ChoosePerInvocation<Mutation, int>([first, second]) { Weights = [1.0, 2.0] };
+        var equal = new ChoosePerInvocationOperator<Mutation, int>([first, second]) { Weights = [1.0, 2.0] };
         choice.ShouldBe(equal);
         choice.GetHashCode().ShouldBe(equal.GetHashCode());
         choice.ShouldNotBe(choice with { Weights = [2.0, 1.0] });
 
-        var unweighted = ChoosePerInvocation.Create(first, second);
+        var unweighted = ChoosePerInvocationOperator.Create(first, second);
         unweighted.Weights.ShouldBeEmpty();
         unweighted.ShouldNotBe(unweighted with { Weights = [0.5, 0.5] });
     }
@@ -46,10 +46,10 @@ public class ChoosePerInvocationTests
         var child = new IndexMutator(0, _ => { });
         var scope = CreateScope();
 
-        Should.Throw<InvalidOperationException>(() => scope.Resolve(ChoosePerInvocation.Create<Mutation, int>()));
-        Should.Throw<InvalidOperationException>(() => scope.Resolve(ChoosePerInvocation.Create(child) with { ChildOperators = [] }));
-        Should.Throw<InvalidOperationException>(() => scope.Resolve(ChoosePerInvocation.Create([child], [1.0, 1.0])));
-        Should.Throw<InvalidOperationException>(() => scope.Resolve(ChoosePerInvocation.Create([child, child], [1.0])));
+        Should.Throw<InvalidOperationException>(() => scope.Resolve(ChoosePerInvocationOperator.Create<Mutation, int>()));
+        Should.Throw<InvalidOperationException>(() => scope.Resolve(ChoosePerInvocationOperator.Create(child) with { ChildOperators = [] }));
+        Should.Throw<InvalidOperationException>(() => scope.Resolve(ChoosePerInvocationOperator.Create([child], [1.0, 1.0])));
+        Should.Throw<InvalidOperationException>(() => scope.Resolve(ChoosePerInvocationOperator.Create([child, child], [1.0])));
     }
 
     // Uniform and weighted choices forward the same child and the next untouched draw to both roles.
@@ -64,9 +64,9 @@ public class ChoosePerInvocationTests
     {
         var mutations = new List<(int Index, double NextDraw)>();
         var selections = new List<(int Index, double NextDraw)>();
-        var choice = ChoosePerInvocation.Create(
+        var choice = ChoosePerInvocationOperator.Create(
             Enumerable.Range(0, 3).Select(index => (IOperator<Mutation, int>)new IndexMutator(index, mutations.Add)).ToArray(), weights);
-        var selector = ChoosePerInvocation.Create(
+        var selector = ChoosePerInvocationOperator.Create(
             Enumerable.Range(0, 3).Select(index => (IOperator<Selection, int>)new IndexSelector(index, selections.Add)).ToArray(), weights);
         IReadOnlyList<EvaluatedCandidate<int>> population = [EvaluatedCandidate.From(0, new ObjectiveVector(0.0))];
 
@@ -81,7 +81,7 @@ public class ChoosePerInvocationTests
     public void TheChosenChildReceivesTheCallsArgumentsAndRandom()
     {
         var observed = new List<(IReadOnlyList<int> Parents, IRandomNumberGenerator Random, DummySearchSpace<int> SearchSpace, FuncProblem<int, DummySearchSpace<int>> Problem)>();
-        var executor = CreateScope().Resolve(ChoosePerInvocation.Create([new IndexMutator(0, _ => { }), new ObservingMutator(observed.Add)], [0.0, 1.0]));
+        var executor = CreateScope().Resolve(ChoosePerInvocationOperator.Create([new IndexMutator(0, _ => { }), new ObservingMutator(observed.Add)], [0.0, 1.0]));
         IReadOnlyList<int> parents = [1, 2];
         var random = RandomNumberGenerator.Create(3);
 
@@ -95,7 +95,7 @@ public class ChoosePerInvocationTests
     [Fact]
     public void ChoosesOneEvaluatorForTheWholeEvaluationCall()
     {
-        var choice = ChoosePerInvocation.Create([new ConstantEvaluator(10.0), new ConstantEvaluator(20.0)], [0.0, 1.0]);
+        var choice = ChoosePerInvocationOperator.Create([new ConstantEvaluator(10.0), new ConstantEvaluator(20.0)], [0.0, 1.0]);
         var executor = CreateScope().Resolve(choice);
 
         var objectives = executor.Evaluate([1, 2, 3], RandomNumberGenerator.Create(1));
@@ -108,7 +108,7 @@ public class ChoosePerInvocationTests
     {
         var first = new IndexMutator(0, _ => { });
         var second = new IndexMutator(1, _ => { });
-        var choice = ChoosePerInvocation.Create([first, second], [1.0, 0.0]);
+        var choice = ChoosePerInvocationOperator.Create([first, second], [1.0, 0.0]);
         Counter firstCalls = new(), secondCalls = new(), choiceCalls = new(), choiceCandidates = new();
         var counted = choice
             .Substitute(ObservationSource.Create<Mutation, int, MutationObservation<int>>(first).Counting(firstCalls), ObservationSource.Create<Mutation, int, MutationObservation<int>>(second).Counting(secondCalls))
@@ -132,7 +132,7 @@ public class ChoosePerInvocationTests
     public void EachConstructionResolvesItsChildrenInTheRequestingContext()
     {
         var child = new IndexMutator(0, _ => { });
-        var choice = ChoosePerInvocation.Create(child);
+        var choice = ChoosePerInvocationOperator.Create(child);
         var root = ResolutionScope.Create();
         var plain = root.For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(Problem).Resolve(choice);
         var countedScope = root.CreateChildScope();
@@ -148,7 +148,7 @@ public class ChoosePerInvocationTests
     [Fact]
     public void ChoosesAmongExternalOperationsWithoutAdapterChanges()
     {
-        var choice = ChoosePerInvocation.Create([new ChecksumValue(10), new ChecksumValue(20)], [0.0, 1.0]);
+        var choice = ChoosePerInvocationOperator.Create([new ChecksumValue(10), new ChecksumValue(20)], [0.0, 1.0]);
         var problem = new TestFunctionProblem(new SphereFunction(1));
         var executor = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem).Resolve(choice);
 
