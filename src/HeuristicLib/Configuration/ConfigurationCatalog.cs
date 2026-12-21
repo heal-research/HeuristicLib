@@ -128,6 +128,7 @@ public sealed class ConfigurationCatalog
     /// other uses of a referenced definition still do. The optional execution describes the target slot. No constructor or
     /// instance mapping is invoked.
     /// </remarks>
+    /// <exception cref="InvalidOperationException">The remaining draft nests more than 64 configurations, or an owner along the path cannot be described.</exception>
     public ValueArray<ConfigurationMatch> FindCompatible<TRoot>(ConfigurationDocument document, string path, ExecutionSignature? execution = null)
         where TRoot : class, IConfigurationNode
     {
@@ -149,7 +150,10 @@ public sealed class ConfigurationCatalog
     }
 
     /// <summary>Checks a document against a root slot without invoking configuration constructors.</summary>
-    /// <remarks>Uses the host's converters. Constructors, property defaults and execution validation can still fail separately.</remarks>
+    /// <remarks>
+    /// Uses the host's converters. A document can nest at most 64 configurations, counting the root and following references.
+    /// Constructors, property defaults and execution validation can still fail separately.
+    /// </remarks>
     public ValidationReport CheckBuild<T>(ConfigurationDocument document) where T : class, IConfigurationNode
     {
         return CheckBuild(document, typeof(T));
@@ -165,9 +169,10 @@ public sealed class ConfigurationCatalog
 
     private static ValidationReport CheckDocument(ConfigurationDocument document)
     {
-        return document.Version == ConfigurationDocument.CurrentVersion
-            ? document.ValidateReferences()
-            : new ValidationReport([new ValidationDiagnostic("version", $"Unsupported configuration document version {document.Version}.")]);
+        if (document.Version != ConfigurationDocument.CurrentVersion)
+            return new ValidationReport([new ValidationDiagnostic("version", $"Unsupported configuration document version {document.Version}.")]);
+        var references = document.ValidateReferences();
+        return references.IsValid ? document.ValidateDepth() : references;
     }
 
     /// <summary>Constructs the root and its children, preserving identity for references to the same definition.</summary>
@@ -206,13 +211,17 @@ public sealed class ConfigurationCatalog
     }
 
     /// <summary>Checks whether the current graph can be exported by this catalog, independently of run validation.</summary>
+    /// <remarks>
+    /// Also reports a declaration that construction could not restore, such as a parameter that <see cref="IConfigurationNode.GetParameters"/>
+    /// returns but no static list declares, and a graph that nests more than 64 configurations.
+    /// </remarks>
     public ValidationReport CheckExport(IConfigurationNode root)
     {
         return new ConfigurationWriter(identifiers, settings).Check(root);
     }
 
     /// <summary>Captures the effective settings of a configuration graph, including defaults and shared references.</summary>
-    /// <exception cref="InvalidOperationException">A type is unavailable or a value cannot be represented in a document.</exception>
+    /// <exception cref="InvalidOperationException"><see cref="CheckExport"/> reports a problem.</exception>
     public ConfigurationDocument Export(IConfigurationNode root)
     {
         return new ConfigurationWriter(identifiers, settings).Write(root);

@@ -48,7 +48,7 @@ The Gaussian mutator for the `Mutator` slot has three inputs:
 | `MutationStrength`           | setting       | yes      | no           | real                                     |
 | `MutationStrengthAdaptation` | child         | no       | yes          | configuration                            |
 
-`Positions` and `MutationStrength` are constructor arguments without defaults, so they are required. `ConstructorArgument` identifies the argument an input initializes, here `positions`. `Positions` is a `CountOrFraction`. The integer `1` changes exactly one position, while the real `1.0` changes every position.
+`Positions` and `MutationStrength` are constructor arguments without defaults, so they are required. `Positions` is a `CountOrFraction`. The integer `1` changes exactly one position, while the real `1.0` changes every position.
 
 ## Bind a child to its slot
 
@@ -56,7 +56,7 @@ Bind a candidate child to the `ValueType` of the slot it would fill. A pipeline 
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#describe-list{csharp}
 
-The result describes `PipelineMutator<RealVector>`. `ChildOperators` has `IsList` set, and its `ValueType` describes one element, the same `IOperator<Mutation, RealVector>` as the slot. Its constructor argument `childOperators` initializes the inherited `ChildOperators`. Use the key `ChildOperators` in documents.
+The result describes `PipelineMutator<RealVector>`. `ChildOperators` has `IsList` set, and its `ValueType` describes one element, the same `IOperator<Mutation, RealVector>` as the slot. Use the key `ChildOperators` in documents.
 
 `Bind` throws when the configuration does not fit the slot, fits it in more than one way or violates a constraint. A binding keeps what earlier bindings inferred. An argument that one slot leaves open can be refined by a later, more specific slot.
 

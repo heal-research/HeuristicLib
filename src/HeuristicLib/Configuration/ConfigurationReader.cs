@@ -10,7 +10,7 @@ namespace HEAL.HeuristicLib.Configuration;
 /// A definition's slot binds its type arguments. The children in its declared child slots supply the arguments the slot
 /// leaves open. A referenced definition takes the one type its uses determine, wherever they occur, and construction creates
 /// one instance for it. Paths start at <c>root</c>. Findings inside a referenced definition use <c>definitions[id]</c>.
-/// A check and a construction need a document whose references all resolve without a cycle.
+/// A check and a construction need a document whose references all resolve without a cycle and whose depth is within the limit.
 /// </remarks>
 internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> types, ConfigurationDocument document, ConfigurationSettings settings)
 {
@@ -55,6 +55,7 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
     internal ParameterDescription ResolveSlot(Type root, string path)
     {
         follow = document.ValidateReferences().IsValid;
+        document.ValidateDepth(follow).ThrowIfInvalid();
         if (follow && document.Definitions.Count > 0)
             Resolve(root);
 

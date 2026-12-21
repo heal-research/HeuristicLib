@@ -25,7 +25,7 @@ public sealed class ConfigurationDescription
     public IReadOnlyDictionary<string, ParameterDescription> Parameters { get; }
 
     /// <summary>The constructor selected by matching its arguments to declared inputs.</summary>
-    public ConstructorInfo Constructor { get; }
+    internal ConstructorInfo Constructor { get; }
 
     private readonly ConfigurationSettings settings;
 
@@ -188,7 +188,12 @@ public sealed class ConfigurationDescription
                 if (list.GetValue(null) is IReadOnlyList<IParameter> parameters)
                 {
                     foreach (var p in parameters)
+                    {
+                        if (p is null)
+                            throw new InvalidOperationException($"{ExecutionSignature.Name(current)}.Parameters contains a null entry. " +
+                                "Declare the list after its descriptors, because static initializers run in textual order.");
                         yield return new Declaration(p.Name, p.ValueType, p, p.GetType());
+                    }
                 }
                 continue;
             }

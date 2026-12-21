@@ -101,6 +101,41 @@ public sealed class FormatDocumentationSpecs
     }
 
     [Fact]
+    public void ACatalogLimitsTheDepthThatReferencesReach()
+    {
+        var definitions = Enumerable.Range(2, 64).Select(level => ($"level{level}", level == 65
+            ? new ConfigurationDefinition("Example.NudgeMutator", [("Step", 0.25)])
+            : Pipeline(new ConfigurationValue.Reference($"level{level + 1}"))));
+        var document = new ConfigurationDocument(Pipeline(new ConfigurationValue.Reference("level2")), [.. definitions]);
+
+        // References keep the JSON flat, so the text itself is within its limit.
+        var opened = ConfigurationJson.Read(ConfigurationJson.Write(document));
+
+        Catalog.CheckBuild<IOperator<Mutation, RealVector>>(opened).Diagnostics.ShouldHaveSingleItem().ToString().ShouldBe(
+            "definitions[level65]: exceeds the maximum depth of 64 nested configurations. Flatten the composition, for example by listing its steps in one pipeline.");
+    }
+
+    [Fact]
+    public void JsonTextHoldsTwentyOneInlineListLevels()
+    {
+        ConfigurationJson.Read(ConfigurationJson.Write(Inline(21))).ShouldBe(Inline(21));
+        Should.Throw<InvalidOperationException>(() => ConfigurationJson.Write(Inline(22)));
+
+        static ConfigurationDocument Inline(int depth)
+        {
+            var current = new ConfigurationDefinition("Example.NudgeMutator", [("Step", 0.25)]);
+            for (var level = 1; level < depth; level++)
+                current = Pipeline(current);
+            return new ConfigurationDocument(current);
+        }
+    }
+
+    private static ConfigurationDefinition Pipeline(ConfigurationValue child)
+    {
+        return new("PipelineMutator", [("ChildOperators", new ConfigurationValue.Sequence([child]))]);
+    }
+
+    [Fact]
     public void ReadingKeepsEachNumberKind()
     {
         var document = ConfigurationJson.Read("""{"version":1,"root":{"type":"T","parameters":{"a":1,"b":1.0,"c":1e2,"d":{"$integer":"5"}}}}""");

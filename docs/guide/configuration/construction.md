@@ -27,7 +27,7 @@ Check it for the root slot, then build it:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#construction-build{csharp}
 
-`CheckBuild` returns a `ValidationReport`. It checks the document version and the references first. Then it checks that each definition names a catalog entry that fits its slot, that each required key is present, that each setting has a value of the right kind and that each named definition fits all its uses. It decodes settings with the catalog's converters but calls no constructor.
+`CheckBuild` returns a `ValidationReport`. It checks the document version, the references and the [nesting depth](/reference/configuration-format#nesting-depth) first. Then it checks that each definition names a catalog entry that fits its slot, that each required key is present, that each setting has a value of the right kind and that each named definition fits all its uses. It decodes settings with the catalog's converters but calls no constructor.
 
 `Build` runs the same check and then constructs the graph. Here it returns a `GeneticAlgorithm<RealVector>` with the Gaussian mutator, a population of 50 and a limit of 20 generations. Omitted optional settings take their C# defaults, such as a mutation rate of 0.1 and a tournament selector. All references to one definition become one instance.
 

@@ -2,6 +2,8 @@
 
 Save a configuration graph as JSON and rebuild it in another process. The same format stores drafts that cannot be built yet, so a user can continue them later.
 
+**Only some built-in components support persistence.** Check the [core catalog entries](./catalogs#discover-the-entries) for every component in your graph, including wrappers and defaults. For example, you can export a Gaussian mutator on its own. Calling `mutator.AppliedAtRate(0.5)` adds a `ChoosePerItemOperator` and a `NoChangeMutator`, neither of which the core catalog currently exposes.
+
 The examples build a genetic algorithm for `IAlgorithm<RealVector>` that mutates one position with Gaussian noise of strength 0.1, for the four-dimensional Sphere problem.
 
 ::: details Namespaces for the examples
@@ -29,6 +31,10 @@ Some values exist only in the running process. A `CancellationTokenTerminator` h
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#persistence-load{csharp}
 
 `Read` parses the JSON without a catalog. `Build` then checks and constructs the document, as [Constructing configurations](./construction) describes. The loaded algorithm equals the saved one. The loading process needs a catalog that exposes every saved identifier and converts every saved setting.
+
+The root type you request when loading also matters. An empty `CycleAlgorithm` has no children from which to infer its search state. Building it as `IAlgorithm<RealVector>` leaves that type unknown. Supply the search state as well, for example with `IAlgorithm<RealVector, PopulationState<RealVector>>`. This lets you reopen the draft. The cycle still needs at least one algorithm before it can run.
+
+If another application will load the file, use `CheckBuild` with that application's catalog and root type before saving.
 
 ## Save a draft
 

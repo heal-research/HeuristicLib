@@ -54,6 +54,56 @@ public sealed class HandwrittenDeclarationTests
         Should.Throw<InvalidOperationException>(() => Catalog.Build(draft, type)).Message.ShouldContain(reason);
     }
 
+    // The list initializer runs before the one of the descriptor it holds, so the list holds null.
+    [Fact]
+    public void AListDeclaredBeforeItsDescriptorIsReported()
+    {
+        const string id = "Handwritten.EarlyList";
+        const string reason = "EarlyList.Parameters contains a null entry. Declare the list after its descriptors";
+        var catalog = Catalog.Where((entry, _) => entry == id);
+
+        var invalid = catalog.Validate().Diagnostics.ShouldHaveSingleItem();
+        invalid.Path.ShouldBe(id);
+        invalid.Message.ShouldStartWith(reason);
+        var unsaved = catalog.CheckExport(new EarlyList(1)).Diagnostics.ShouldHaveSingleItem();
+        unsaved.Path.ShouldBe("");
+        unsaved.Message.ShouldStartWith(reason);
+    }
+
+    // Export reads GetParameters(), while construction reads the static declarations and the constructor.
+    [Fact]
+    public void ExportReportsDeclarationsThatConstructionCannotRestore()
+    {
+        ExportFindings(new Unlisted { Offset = 1 }).ShouldBe(
+            [("Leads[0].Offset", "no static Parameters list declares this parameter, so a document cannot restore it.")]);
+        ExportFindings(new Omitted { Offset = 1 }).ShouldBe(
+            [("Leads[0].Offset", "GetParameters() omits this declared parameter, so its value cannot be saved.")]);
+        ExportFindings(new Unmatched(1)).ShouldBe(
+            [("Leads[0]", "'Handwritten.Unmatched' needs one unambiguous constructor, found 0.")]);
+    }
+
+    [Fact]
+    public void AnUndeclaredRuntimeValueIsReportedOnlyAsARuntimeValue()
+    {
+        ExportFindings(new RuntimeOnly { Callback = () => { } }).ShouldBe(
+            [("Leads[0].Callback", "runtime-only value. Supply it when starting the run.")]);
+    }
+
+    [Fact]
+    public void AnUnexposedTypeIsReportedWithoutItsDeclarations()
+    {
+        Catalog.Where((id, _) => id != "Handwritten.Unmatched").CheckExport(new Unmatched(1)).Diagnostics.ShouldHaveSingleItem()
+            .Message.ShouldEndWith("is not exposed by this catalog.");
+    }
+
+    private static IEnumerable<(string Path, string Message)> ExportFindings(IConfigurationNode<IAdaptation> node)
+    {
+        var roster = new Roster([node]);
+        var findings = Catalog.CheckExport(roster).Diagnostics.Select(finding => (finding.Path, finding.Message)).ToArray();
+        Should.Throw<InvalidOperationException>(() => Catalog.Export(roster)).Message.ShouldBe($"root.{findings[0].Path}: {findings[0].Message}");
+        return findings;
+    }
+
     [Configuration("Handwritten.Roster")]
     public sealed record Roster : IConfigurationNode<IAdaptation>
     {
@@ -84,6 +134,83 @@ public sealed class HandwrittenDeclarationTests
         public IAdaptation CreateExecutionNode(ResolutionScope scope)
         {
             throw new NotSupportedException("Only its construction is under test.");
+        }
+    }
+
+    [Configuration("Handwritten.EarlyList")]
+    public sealed record EarlyList(double Offset) : Adapting
+    {
+        // The list is deliberately initialized before its descriptor.
+        public static IReadOnlyList<IParameter> Parameters { get; } = CreateParameters();
+
+        private static IReadOnlyList<IParameter> CreateParameters() => [OffsetParameter];
+
+        public static Parameter<EarlyList, double> OffsetParameter { get; } =
+            new(nameof(Offset), static node => node.Offset, static (node, value) => node with { Offset = value });
+
+        public override IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    [Configuration("Handwritten.Unlisted")]
+    public sealed record Unlisted : Adapting
+    {
+        public double Offset { get; init; }
+
+        public static Parameter<Unlisted, double> OffsetParameter { get; } =
+            new(nameof(Offset), static node => node.Offset, static (node, value) => node with { Offset = value });
+
+        public override IReadOnlyList<IParameter> GetParameters() => [OffsetParameter];
+    }
+
+    [Configuration("Handwritten.Omitted")]
+    public sealed record Omitted : Adapting
+    {
+        public double Offset { get; init; }
+
+        public static Parameter<Omitted, double> OffsetParameter { get; } =
+            new(nameof(Offset), static node => node.Offset, static (node, value) => node with { Offset = value });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [OffsetParameter];
+
+        public override IReadOnlyList<IParameter> GetParameters() => [];
+    }
+
+    [Configuration("Handwritten.Unmatched")]
+    public sealed record Unmatched : Adapting
+    {
+        public Unmatched(double distance)
+        {
+            Offset = distance;
+        }
+
+        public double Offset { get; init; }
+
+        public static Parameter<Unmatched, double> OffsetParameter { get; } =
+            new(nameof(Offset), static node => node.Offset, static (node, value) => node with { Offset = value });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [OffsetParameter];
+
+        public override IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    [Configuration("Handwritten.RuntimeOnly")]
+    public sealed record RuntimeOnly : Adapting
+    {
+        public Action? Callback { get; init; }
+
+        public static Parameter<RuntimeOnly, Action?> CallbackParameter { get; } =
+            new(nameof(Callback), static node => node.Callback, static (node, value) => node with { Callback = value });
+
+        public override IReadOnlyList<IParameter> GetParameters() => [CallbackParameter];
+    }
+
+    public abstract record Adapting : IConfigurationNode<IAdaptation>
+    {
+        public abstract IReadOnlyList<IParameter> GetParameters();
+
+        public IAdaptation CreateExecutionNode(ResolutionScope scope)
+        {
+            throw new NotSupportedException("Only its declarations are under test.");
         }
     }
 

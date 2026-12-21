@@ -125,8 +125,9 @@ Write them by hand also when a child runs under another execution or search spac
 :::
 
 - **Name each descriptor after its parameter with the suffix `Parameter`.** A catalog cannot run the static initializers of an open generic type, so it finds a generic configuration's parameters by these names and the descriptors' types.
-- **Declare the static `Parameters` list after its descriptors**, because static initializers run in textual order. Hide the base's list with `new`.
+- **Declare the static `Parameters` list after its descriptors**, because static initializers run in textual order. A list declared earlier holds null, which `Validate` reports. Hide the base's list with `new`.
 - **Return the inherited parameters first** from `GetParameters()`.
+- **Keep the static lists and `GetParameters()` in agreement.** Construction reads the static lists, while export reads `GetParameters()`. `catalog.CheckExport(configuration)` reports a parameter that only one of them holds, at the parameter's path, and a type without a usable constructor.
 
 [Write a composition](/extend/writing-compositions#declare-children-with-a-specific-part) declares a child by hand.
 

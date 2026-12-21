@@ -31,7 +31,7 @@ public sealed class ParameterDescription
     public IParameter? Parameter { get; }
 
     /// <summary>The matching constructor argument, if any. Its type may still contain generic parameters.</summary>
-    public ParameterInfo? ConstructorArgument { get; }
+    internal ParameterInfo? ConstructorArgument { get; }
 
     /// <summary>Whether the document must supply a value. A required input may permit explicit null.</summary>
     public bool IsRequired { get; }

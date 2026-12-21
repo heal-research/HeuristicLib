@@ -78,7 +78,6 @@ public sealed class AuthoringDocumentationSpecs
         var step = description.Parameters["Step"];
         step.IsRequired.ShouldBeTrue();
         step.HasKnownDefault.ShouldBeFalse();
-        step.ConstructorArgument.ShouldNotBeNull().Name.ShouldBe("step");
 
         var moves = description.Parameters["Moves"];
         moves.IsRequired.ShouldBeFalse();
@@ -88,7 +87,6 @@ public sealed class AuthoringDocumentationSpecs
         var parallelism = description.Parameters["MaxDegreeOfParallelism"];
         parallelism.IsRequired.ShouldBeFalse();
         parallelism.HasKnownDefault.ShouldBeFalse();
-        parallelism.ConstructorArgument.ShouldBeNull();
     }
 
     [Fact]

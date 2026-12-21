@@ -59,6 +59,21 @@ A reference states that the configuration is the same node. Whether executors ar
 
 Reading resolves no types and no references. A document keeps an unknown type, an unknown setting or a broken link when it is read and written back. `ConfigurationDocument.ValidateReferences()` reports missing definitions and cycles, such as `root.Child: Missing definition 'missing'.` A catalog reports unknown types and settings when it checks or builds the document.
 
+## Nesting depth
+
+A catalog accepts at most 64 levels of nested configurations. The root and each named definition start at level 1, and a configuration is one level deeper than the configuration that holds it. A reference adds a level like an inline definition, a list item is as deep as a single child, and settings add none. When several chains reach a shared definition, the longest one counts. Definitions that nothing refers to are limited as well.
+
+`CheckBuild` reports the first configuration beyond the limit instead of checking the rest, and `Build` throws with the same diagnostic. For a chain of 65 pipelines and mutators linked by references, the report reads:
+
+```text
+definitions[level65]: exceeds the maximum depth of 64 nested configurations. Flatten the composition, for example by listing its steps in one pipeline.
+```
+
+- **A cycle or a missing definition is reported first.** The depth is checked once every reference resolves.
+- **A compatibility query on a draft throws** when what remains without the queried child is too deep. If a reference in the draft is missing or cyclic, the query does not follow references and limits only inline nesting.
+- **Exporting has the same limit.** `CheckExport` reports a configuration graph that could not be built again.
+- **JSON text has its own limit.** Its objects and arrays can nest 64 deep, which a chain of inline list items reaches at 21 configurations. Name the deeper definitions and refer to them, because references keep the JSON flat.
+
 ## Values
 
 The JSON form of a value determines its kind. The setting that receives it is not part of the document.

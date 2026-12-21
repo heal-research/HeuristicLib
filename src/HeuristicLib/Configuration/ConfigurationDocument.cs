@@ -10,6 +10,13 @@ public sealed record ConfigurationDocument
 {
     internal const int CurrentVersion = 1;
 
+    /// <summary>The most configurations that a chain of children and references can hold, counting the one it starts from.</summary>
+    /// <remarks>Type inference, construction and export recurse once per level, so the limit keeps them within the stack.</remarks>
+    internal const int MaximumDepth = 64;
+
+    internal static readonly string DepthMessage =
+        $"exceeds the maximum depth of {MaximumDepth} nested configurations. Flatten the composition, for example by listing its steps in one pipeline.";
+
     public ConfigurationDefinition Root { get; }
     public ValueMap<string, ConfigurationDefinition> Definitions { get; }
     public int Version { get; }
@@ -213,5 +220,64 @@ public sealed record ConfigurationDocument
             }
         }
         return new ValidationReport(findings.ToValueArray());
+    }
+
+    /// <summary>Reports the first configuration below more than <see cref="MaximumDepth"/> levels, including unused definitions.</summary>
+    /// <remarks>
+    /// A definition is one level deeper than the one that holds it, inline or by reference, directly or in a list. The longest
+    /// chain counts when several reach a shared definition. Following references requires that they have no cycle.
+    /// </remarks>
+    /// <param name="follow">Whether references add levels. Without them, each named definition counts on its own.</param>
+    internal ValidationReport ValidateDepth(bool follow = true)
+    {
+        // Each round holds the distinct definitions that some chain reaches at this depth, so sharing cannot multiply the work.
+        List<(ConfigurationDefinition Definition, string Path)> level =
+            [(Root, "root"), .. Ordered(Definitions).Select(pair => (pair.Value, $"definitions[{pair.Key}]"))];
+        for (var depth = 1; level.Count > 0 && depth <= MaximumDepth; depth++)
+            level = NextLevel(level, follow);
+        return new ValidationReport(level.Count == 0 ? [] : [new ValidationDiagnostic(level[0].Path, DepthMessage)]);
+    }
+
+    private List<(ConfigurationDefinition Definition, string Path)> NextLevel(
+        List<(ConfigurationDefinition Definition, string Path)> level, bool follow)
+    {
+        var next = new List<(ConfigurationDefinition, string)>();
+        var seen = new HashSet<ConfigurationDefinition>(ReferenceEqualityComparer.Instance);
+        var pending = new Queue<(ConfigurationValue Value, string Path)>();
+        foreach (var (owner, path) in level)
+        {
+            foreach (var (name, value) in Ordered(owner.Parameters))
+                pending.Enqueue((value, $"{path}.{name}"));
+        }
+
+        while (pending.TryDequeue(out var entry))
+        {
+            switch (entry.Value)
+            {
+                case ConfigurationDefinition child:
+                    if (seen.Add(child))
+                        next.Add((child, entry.Path));
+                    break;
+                case Reference link:
+                    if (follow && Definitions.TryGetValue(link.Id, out var target) && seen.Add(target))
+                        next.Add((target, $"definitions[{link.Id}]"));
+                    break;
+                case ConfigurationValue.Data data:
+                    foreach (var (name, field) in Ordered(data.Fields))
+                        pending.Enqueue((field, $"{entry.Path}[{name}]"));
+                    break;
+                case Sequence sequence:
+                    for (var i = 0; i < sequence.Items.Count; i++)
+                        pending.Enqueue((sequence.Items[i], $"{entry.Path}[{i}]"));
+                    break;
+            }
+        }
+        return next;
+    }
+
+    // A map enumerates in an order that differs between processes. The first finding must not.
+    private static IEnumerable<(string Key, T Value)> Ordered<T>(ValueMap<string, T> map)
+    {
+        return map.OrderBy(pair => pair.Key, StringComparer.Ordinal);
     }
 }

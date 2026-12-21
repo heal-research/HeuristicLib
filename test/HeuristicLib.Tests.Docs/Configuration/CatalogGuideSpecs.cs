@@ -137,7 +137,6 @@ public sealed class CatalogGuideSpecs
         gaussian.Parameters.Keys.ShouldBe<string>(["Positions", "MutationStrength", "MutationStrengthAdaptation"], ignoreOrder: true);
         gaussian.Parameters.Values.ShouldAllBe(parameter => !parameter.HasKnownDefault);
         positions.ValueType.ShouldBe(typeof(CountOrFraction));
-        positions.ConstructorArgument.ShouldNotBeNull().Name.ShouldBe("positions");
         var settings = gaussian.ToPortable();
         Input(settings, "Positions").ShouldBe(Setting("Positions", required: true, nullable: false,
             new ParameterShape.Choice([("Count", new ParameterShape.Integer()), ("Fraction", new ParameterShape.Real())])));
@@ -165,8 +164,6 @@ public sealed class CatalogGuideSpecs
         pipeline.ConfigurationType.ShouldBe(typeof(PipelineMutator<RealVector>));
         (children.IsList, children.IsRequired, children.Participation).ShouldBe((true, true, ParameterParticipation.Child));
         children.ValueType.ShouldBe(mutator.ValueType);
-        children.ConstructorArgument.ShouldNotBeNull().Name.ShouldBe("childOperators");
-        children.ConstructorArgument.ParameterType.ShouldBe(typeof(IReadOnlyList<IOperator<Mutation, RealVector>>));
 
         // The observation of a counted algorithm is chosen by name and stays open after binding to an algorithm slot.
         var counted = catalog.Describe("CountedAlgorithm").Bind<IAlgorithm<RealVector, PopulationState<RealVector>>>();
