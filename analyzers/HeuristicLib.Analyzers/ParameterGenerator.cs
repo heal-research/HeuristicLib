@@ -93,15 +93,104 @@ public sealed class ParameterGenerator : IIncrementalGenerator
     private static bool IsNodeContract(INamedTypeSymbol type) =>
         type is { Arity: 0, ContainingType: null } && ExecutionTypes.Is(type, "IConfigurationNode");
 
-    private static bool IsSetting(ITypeSymbol type)
+    // Why a marked property whose type is no configuration cannot become a setting.
+    private enum Concern
     {
-        if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
-            type = nullable.TypeArguments[0];
-        return type.TypeKind == TypeKind.Enum || type.ToDisplayString() == "HEAL.HeuristicLib.Numerics.CountOrFraction" ||
-            type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_String
-                or SpecialType.System_Byte or SpecialType.System_SByte or SpecialType.System_Int16 or SpecialType.System_UInt16
-                or SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64
-                or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal;
+        // A type parameter can close over a configuration.
+        TypeParameter,
+        // A configuration inside the value, as in a list, would be hidden from walks.
+        Configuration,
+        // A delegate can create configurations, which a substitution reports only through a Parameter.
+        Delegate,
+        // An interface, an abstract type or object admits configurations as well as data.
+        Open,
+        // A collection that declares no element type can hold anything.
+        UntypedElements,
+        // A pointer or an unresolved type cannot be a type argument.
+        Unsupported
+    }
+
+    // Returns the part of a type that could hold a configuration a setting would hide from walks, or null when the type
+    // is plain data: concrete and built only from plain data. Type arguments, array elements and collection elements
+    // count. Members do not, as a handwritten Parameter also decides on the declared type alone. Converters play no part,
+    // because whether a host can save a setting depends on the converters its catalog has.
+    private static (Concern Concern, ITypeSymbol Part)? Ambiguity(ITypeSymbol type, HashSet<ITypeSymbol> visited)
+    {
+        if (!visited.Add(type))
+            return null;
+        return type switch
+        {
+            ITypeParameterSymbol => (Concern.TypeParameter, type),
+            IArrayTypeSymbol array => Ambiguity(array.ElementType, visited),
+            IDynamicTypeSymbol => (Concern.Open, type),
+            INamedTypeSymbol { TypeKind: not TypeKind.Error } named => NamedAmbiguity(named, visited),
+            _ => (Concern.Unsupported, type)
+        };
+    }
+
+    private static (Concern Concern, ITypeSymbol Part)? NamedAmbiguity(INamedTypeSymbol type, HashSet<ITypeSymbol> visited)
+    {
+        if (IsNode(type))
+            return (Concern.Configuration, type);
+        if (type.TypeKind == TypeKind.Delegate ||
+            type.SpecialType is SpecialType.System_Delegate or SpecialType.System_MulticastDelegate)
+            return (Concern.Delegate, type);
+
+        // Type arguments come first, so that a list of configurations reports them also behind an interface.
+        for (var current = type; current != null; current = current.ContainingType)
+        {
+            foreach (var argument in current.TypeArguments)
+            {
+                if (Ambiguity(argument, visited) is { } found)
+                    return found;
+            }
+        }
+        if (type.TypeKind == TypeKind.Interface || type.IsAbstract || type.SpecialType == SpecialType.System_Object)
+            return (Concern.Open, type);
+
+        // A collection can enumerate another instantiation of itself, such as Chain<T> yielding Chain<T[]>.
+        // Check each construction's arguments above, but expand the element declarations only once.
+        if (type.IsGenericType && !visited.Add(type.OriginalDefinition))
+            return null;
+
+        var sequences = type.AllInterfaces
+            .Where(static i => i.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T)
+            .ToArray();
+        if (sequences.Length == 0 && type.AllInterfaces.Any(static i => i.SpecialType == SpecialType.System_Collections_IEnumerable))
+            return (Concern.UntypedElements, type);
+        foreach (var sequence in sequences)
+        {
+            if (Ambiguity(sequence.TypeArguments[0], visited) is { } found)
+                return found;
+        }
+        return null;
+    }
+
+    private static string Reason(IPropertySymbol property, Concern concern, ITypeSymbol part)
+    {
+        const string ByHand = "write the declarations by hand";
+        var name = property.Name;
+        var inside = SymbolEqualityComparer.Default.Equals(part, property.Type) ? "" : $" in '{property.Type}'";
+        return concern switch
+        {
+            Concern.TypeParameter =>
+                $"'{name}' depends on the type parameter '{part}', which can close over a configuration; {ByHand}, " +
+                "with a SettingParameter when it holds data",
+            Concern.Configuration =>
+                $"'{name}' holds configurations of type '{part}'{inside}, which a setting would hide from walks; {ByHand}, " +
+                "with a ListParameter or ReferenceListParameter for a list",
+            Concern.Delegate when inside.Length == 0 =>
+                $"'{name}' holds the delegate type '{part}', which can create configurations; {ByHand}, " +
+                "with a Parameter so that a substitution reports it",
+            Concern.Delegate =>
+                $"'{name}' holds the delegate type '{part}'{inside}, which can create configurations; {ByHand}",
+            Concern.Open =>
+                $"'{name}' holds '{part}'{inside}, whose values can be configurations as well as data; " +
+                $"use a concrete data type or {ByHand}",
+            Concern.UntypedElements =>
+                $"'{name}' holds '{part}'{inside}, a collection that declares no element type; {ByHand}",
+            _ => $"unsupported parameter type '{property.Type}' on '{name}'"
+        };
     }
 
     private static IEnumerable<INamedTypeSymbol> Bases(INamedTypeSymbol owner)
@@ -156,8 +245,10 @@ public sealed class ParameterGenerator : IIncrementalGenerator
             if (property.IsStatic || property.IsIndexer || property.GetMethod?.DeclaredAccessibility != Accessibility.Public ||
                 property.SetMethod is not { IsInitOnly: true, DeclaredAccessibility: Accessibility.Public })
                 return (property, $"'{property.Name}' needs public instance get and init accessors");
-            if (!IsSetting(property.Type) && !IsNode(property.Type))
-                return (property, $"unsupported parameter type '{property.Type}' on '{property.Name}'");
+            // A single configuration is a child, and plain data is a setting.
+            if (!IsNode(property.Type) &&
+                Ambiguity(property.Type, new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default)) is { } ambiguity)
+                return (property, Reason(property, ambiguity.Concern, ambiguity.Part));
             if (Bases(owner).Any(b => b.GetMembers(property.Name).OfType<IPropertySymbol>().Any()))
                 return (property, $"'{property.Name}' would hide an inherited property");
             var descriptor = property.Name + "Parameter";

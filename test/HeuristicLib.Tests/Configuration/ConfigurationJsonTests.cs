@@ -110,9 +110,27 @@ public sealed class ConfigurationJsonTests
     [InlineData("""{"$decimal":"0.00000000000000000000000000001"}""", ".$decimal")]
     [InlineData("""{"$decimal":1}""", ".$decimal")]
     [InlineData("1e999", "")]
+    [InlineData("2.4e-324", "")]
+    [InlineData("-1e-99999999999999999999", "")]
+    [InlineData("""{"$real":"-2.4e-324"}""", ".$real")]
+    [InlineData("""{"$real":"1e-99999999999999999999"}""", ".$real")]
     public void MalformedValuesIdentifyTheArrayElementAndField(string value, string suffix)
     {
-        var json = """{"version":1,"root":{"type":"T","parameters":{"items":[""" + value + "]}}}";
+        var json = Items(value);
         Should.Throw<JsonException>(() => ConfigurationJson.Read(json)).Path.ShouldBe("$.root.parameters.items[0]" + suffix);
     }
+
+    // Reals: a nonzero number at or below half of double.Epsilon would read as zero, so the theory above rejects it. Just above
+    // that, the smallest subnormal is read, and a zero keeps its sign whatever its exponent.
+    [Theory]
+    [InlineData("2.5e-324", double.Epsilon)]
+    [InlineData("-0.0e-99999999999999999999", -0.0)]
+    [InlineData("""{"$real":"0e-400"}""", 0.0)]
+    [InlineData("""{"$real":"-0e99999999999999999999"}""", -0.0)]
+    public void ARealThatDoesNotVanishIsRead(string value, double expected)
+    {
+        ConfigurationJson.Read(Items(value)).Root.Parameters["items"].ShouldBe(new Value.Sequence([new Value.Real(expected)]));
+    }
+
+    private static string Items(string value) => """{"version":1,"root":{"type":"T","parameters":{"items":[""" + value + "]}}}";
 }

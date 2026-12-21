@@ -7,12 +7,39 @@ namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>A host's portable settings: the value conversions and the options that semantic choices select.</summary>
 /// <remarks>
-/// Booleans, text, <see cref="int"/>, <see cref="long"/>, <see cref="double"/>, <see cref="decimal"/> and enumerations convert
-/// without a converter. Every other setting type needs a converter that the host discovers or registers.
+/// Booleans, text, characters, the fixed-width integral types, <see cref="BigInteger"/>, <see cref="Half"/>, <see cref="float"/>,
+/// <see cref="double"/>, <see cref="decimal"/> and enumerations convert without a converter. Every other setting type needs a
+/// converter that the host discovers or registers.
 /// </remarks>
 internal sealed class ConfigurationSettings
 {
     private sealed record Conversion(object Converter, ParameterShape Shape, Func<object, Value> Encode, Func<Value, object?> Decode);
+
+    // A built-in setting type. Decode returns null for a value that does not fit.
+    private sealed record Scalar(Type Type, ParameterShape Shape, Func<object, Value> Encode, Func<Value, object?> Decode)
+    {
+        public static Scalar Of<T>(ParameterShape shape, Func<T, Value> encode, Func<Value, object?> decode) =>
+            new(typeof(T), shape, value => encode((T)value), decode);
+
+        public static Scalar Integral<T>() where T : INumber<T> => Of<T>(new ParameterShape.Integer(),
+            value => new Value.Integer(BigInteger.CreateTruncating(value)), value => TryInteger(value, out T number) ? number : null);
+
+        public static Scalar Binary<T>() where T : IBinaryFloatingPointIeee754<T> => Of<T>(new ParameterShape.Real(),
+            value => new Value.Real(double.CreateTruncating(value)), value => TryReal(value, out T number) ? number : null);
+    }
+
+    private static readonly ImmutableDictionary<Type, Scalar> Scalars = new[]
+    {
+        Scalar.Of<bool>(new ParameterShape.Boolean(), value => value, value => value is Value.Boolean flag ? flag.Value : null),
+        Scalar.Of<string>(new ParameterShape.Text(), value => value, value => value is Value.Text text ? text.Value : null),
+        Scalar.Of<char>(new ParameterShape.Text(), value => value,
+            value => value is Value.Text { Value: [var character] } && !char.IsSurrogate(character) ? character : null),
+        Scalar.Integral<sbyte>(), Scalar.Integral<byte>(), Scalar.Integral<short>(), Scalar.Integral<ushort>(),
+        Scalar.Integral<int>(), Scalar.Integral<uint>(), Scalar.Integral<long>(), Scalar.Integral<ulong>(),
+        Scalar.Integral<Int128>(), Scalar.Integral<UInt128>(), Scalar.Integral<BigInteger>(),
+        Scalar.Binary<Half>(), Scalar.Binary<float>(), Scalar.Binary<double>(),
+        Scalar.Of<decimal>(new ParameterShape.Decimal(), value => value, value => TryDecimal(value, out var number) ? number : null)
+    }.ToImmutableDictionary(scalar => scalar.Type);
 
     // Adapts a converter discovered at runtime to its setting type.
     private interface IRegistration
@@ -132,16 +159,8 @@ internal sealed class ConfigurationSettings
 
     private static ParameterShape BuiltInShape(Type type)
     {
-        if (type == typeof(bool))
-            return new ParameterShape.Boolean();
-        if (type == typeof(string))
-            return new ParameterShape.Text();
-        if (type == typeof(int) || type == typeof(long))
-            return new ParameterShape.Integer();
-        if (type == typeof(double))
-            return new ParameterShape.Real();
-        if (type == typeof(decimal))
-            return new ParameterShape.Decimal();
+        if (Scalars.TryGetValue(type, out var scalar))
+            return scalar.Shape;
         if (type.IsEnum)
             return new ParameterShape.Enumeration([.. Enum.GetNames(type)]);
         if (type == typeof(CancellationToken) || typeof(Delegate).IsAssignableFrom(type))
@@ -213,17 +232,11 @@ internal sealed class ConfigurationSettings
         }
         if (type != value.GetType())
             throw new InvalidOperationException($"no portable representation for {target}.");
-        return value switch
-        {
-            bool flag => flag,
-            string text => text,
-            int count => count,
-            long count => count,
-            double number => number,
-            decimal number => number,
-            Enum choice when Enum.GetName(choice.GetType(), choice) is { } name => name,
-            _ => throw new InvalidOperationException($"no portable representation for {value.GetType()}.")
-        };
+        if (Scalars.TryGetValue(type, out var scalar))
+            return scalar.Encode(value);
+        return value is Enum choice && Enum.GetName(type, choice) is { } name
+            ? name
+            : throw new InvalidOperationException($"no portable representation for {type}.");
     }
 
     internal object? Decode(Value value, Type target, string path, List<ValidationDiagnostic> diagnostics)
@@ -249,33 +262,54 @@ internal sealed class ConfigurationSettings
         }
     }
 
-    private static object DecodeBuiltIn(Value value, Type type, Type target) => value switch
+    private static object DecodeBuiltIn(Value value, Type type, Type target)
     {
-        Value.Boolean flag when type == typeof(bool) => flag.Value,
-        Value.Text text when type == typeof(string) => text.Value,
-        Value.Text text when type.IsEnum && Enum.IsDefined(type, text.Value) => Enum.Parse(type, text.Value),
-        Value.Integer n when type == typeof(int) && n.Value >= int.MinValue && n.Value <= int.MaxValue => (int)n.Value,
-        Value.Integer n when type == typeof(long) && n.Value >= long.MinValue && n.Value <= long.MaxValue => (long)n.Value,
-        _ when type == typeof(double) && TryReal(value, out var number) => number,
-        Value.DecimalNumber number when type == typeof(decimal) => number.Value,
-        _ => throw new InvalidOperationException($"value does not fit {target}.")
-    };
+        object? decoded = null;
+        if (Scalars.TryGetValue(type, out var scalar))
+            decoded = scalar.Decode(value);
+        else if (value is Value.Text text && type.IsEnum && Enum.IsDefined(type, text.Value))
+            decoded = Enum.Parse(type, text.Value);
+        return decoded ?? throw new InvalidOperationException($"value does not fit {target}.");
+    }
 
-    /// <summary>Reads a real number. An integer counts when a <see cref="double"/> represents it exactly.</summary>
-    internal static bool TryReal(Value value, out double number)
+    /// <summary>Reads an integer that <typeparamref name="T"/> represents exactly.</summary>
+    private static bool TryInteger<T>(Value value, out T number) where T : INumber<T>
+    {
+        if (value is not Value.Integer integer)
+        {
+            number = T.Zero;
+            return false;
+        }
+        number = T.CreateSaturating(integer.Value);
+        return BigInteger.CreateTruncating(number) == integer.Value;
+    }
+
+    /// <summary>Reads a binary floating-point number. An integer counts when <typeparamref name="T"/> represents it exactly.</summary>
+    /// <remarks>A real rounds to the nearest <typeparamref name="T"/>, but a finite real must stay finite and a nonzero real
+    /// must stay nonzero. Signed zeros, infinities and NaN keep their meaning.</remarks>
+    internal static bool TryReal<T>(Value value, out T number) where T : IBinaryFloatingPointIeee754<T>
     {
         switch (value)
         {
             case Value.Real real:
-                number = real.Value;
-                return true;
-            case Value.Integer n when double.IsFinite((double)n.Value) && new BigInteger((double)n.Value) == n.Value:
-                number = (double)n.Value;
-                return true;
+                number = T.CreateTruncating(real.Value);
+                return T.IsFinite(number) == double.IsFinite(real.Value) && T.IsZero(number) == (real.Value == 0);
+            case Value.Integer integer:
+                number = T.CreateTruncating(integer.Value);
+                return T.IsFinite(number) && BigInteger.CreateTruncating(number) == integer.Value;
             default:
-                number = 0;
+                number = T.Zero;
                 return false;
         }
+    }
+
+    /// <summary>Reads a decimal number or an integer that a <see cref="decimal"/> represents exactly. A binary real does not count.</summary>
+    private static bool TryDecimal(Value value, out decimal number)
+    {
+        if (value is not Value.DecimalNumber tagged)
+            return TryInteger(value, out number);
+        number = tagged.Value;
+        return true;
     }
 
     private static void CheckItems(Value.Sequence sequence, ParameterShape element, string path, List<ValidationDiagnostic> diagnostics)
@@ -296,8 +330,8 @@ internal sealed class ConfigurationSettings
     {
         ParameterShape.Boolean => value is Value.Boolean,
         ParameterShape.Integer => value is Value.Integer,
-        ParameterShape.Real => TryReal(value, out _),
-        ParameterShape.Decimal => value is Value.DecimalNumber,
+        ParameterShape.Real => TryReal<double>(value, out _),
+        ParameterShape.Decimal => TryDecimal(value, out _),
         ParameterShape.Text => value is Value.Text,
         ParameterShape.Enumeration enumeration => value is Value.Text text && enumeration.Choices.Contains(text.Value),
         ParameterShape.Choice choice => choice.Alternatives.Any(alternative => Fits(value, alternative.Value)),

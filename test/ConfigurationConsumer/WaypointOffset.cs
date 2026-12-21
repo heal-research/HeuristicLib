@@ -23,22 +23,17 @@ public sealed class WaypointConverter : IConfigurationValueConverter<Waypoint>
 }
 
 /// <summary>A consumer's adaptation with a setting that only a discovered converter makes portable.</summary>
+/// <remarks>The generator declares the waypoint a setting without knowing the converter, which the catalog finds.</remarks>
 [Configuration("Consumer.WaypointOffset")]
-public sealed record WaypointOffset : IConfigurationNode<IAdaptation>
+public sealed partial record WaypointOffset : IConfigurationNode<IAdaptation>
 {
     public WaypointOffset(Waypoint target)
     {
         Target = target;
     }
 
+    [Parameter]
     public Waypoint Target { get; init; }
-
-    public static Parameter<WaypointOffset, Waypoint> TargetParameter { get; } =
-        new(nameof(Target), static node => node.Target, static (node, value) => node with { Target = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [TargetParameter];
-
-    public IReadOnlyList<IParameter> GetParameters() => Parameters;
 
     public IAdaptation CreateExecutionNode(ResolutionScope scope) => new AdaptedOffset { Offset = Target.X + Target.Y };
 }

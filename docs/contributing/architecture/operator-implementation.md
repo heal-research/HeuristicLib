@@ -99,9 +99,16 @@ public sealed partial record LocalOffset([property: Parameter] double Offset)
 
 The generated partial declaration adds `LocalOffset.OffsetParameter`, the static `Parameters` list and `GetParameters()`. A derived record includes the base parameters first. The typed descriptor supports `LocalOffset.OffsetParameter.With(offset, 0.75)`. Generation leaves discovery unchanged. Only a separate `[Configuration("stable-id")]` declaration opts a concrete type into discovery.
 
-Use a public or internal top-level partial record implementing `IConfigurationNode`. Mark each public init property. The generator uses `SettingParameter` for supported scalar settings, including nullable values, enums and `CountOrFraction`, and `Parameter` for a single child configuration. Keep a record's declarations handwritten for collections, references, callbacks, unconstrained setting types, custom child execution or search space mappings.
+Use a public or internal top-level partial record implementing `IConfigurationNode`. Mark each public init property. The generator decides each declaration by the property's declared type:
 
-- `HLib0009` is a generation error. It reports unsupported marked records, omitted public init annotations, conflicts with handwritten declarations and hidden base properties.
+- `Parameter` for a single child configuration, also when an interface or an abstract configuration type declares the slot.
+- `SettingParameter` for plain data: a concrete type that is no configuration and whose type arguments and collection elements are plain data. Numbers, strings, enums, `CountOrFraction`, `RealVector`, `TimeSpan` and a consumer's `Waypoint` record qualify, as do their nullable forms.
+
+Generation never looks for converters. Whether a host can save and rebuild a generated setting depends on the converters of its catalog, as [Add a setting type](/guide/interop/configuration#add-a-setting-type) describes.
+
+Keep a record's declarations handwritten when a property's type could hold a configuration that a setting would hide from walks: a list or another collection of configurations, a reference list, a delegate, a type parameter, an interface or abstract type that is no configuration, `object`, or a collection without an element type. Also keep them handwritten for custom child execution or search space mappings. The generator does not inspect a type's members, so a concrete type that stores configurations in its members becomes a setting, as it would for a handwritten `Parameter`. Make such a value a configuration of its own instead.
+
+- `HLib0009` is a generation error. It reports unsupported marked records, omitted public init annotations, property types that could hold configurations, conflicts with handwritten declarations and hidden base properties.
 - `HLib0004` warns when a stored member is absent from the returned parameters. It checks configuration records, structs and classes with parameter declarations, including inherited ones. Classes without declarations can represent identity-based leaves such as counters.
 - `HLib0005` warns when a `GetParameters()` override omits the call to `base.GetParameters()`.
 

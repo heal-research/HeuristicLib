@@ -45,6 +45,15 @@ The envelope contains a positive integer `version`, a `root` definition and opti
 
 Integers within JavaScript's safe range and finite nonintegral doubles use JSON numbers. The writer tags integral doubles (including negative zero) and nonfinite doubles with `$real`, larger integers with `$integer` and decimals with `$decimal`. For example, `1` and `{"$real":"1"}` preserve the count and fraction alternatives even after a JavaScript client rewrites the JSON. These tags are experimental. The editor preserves positive version numbers when the document uses the current JSON structure. A newer format that adds envelope or definition fields can still fail to parse. HLib does not migrate documents. Only version `1` can currently be built.
 
+### Scalar settings
+
+The document stores a value independently of the setting that will receive it. For example, an editor can save `256` in a draft. If the setting is a `byte`, `CheckBuild` reports the out-of-range value at that setting's path. The portable `integer` shape alone does not specify the range.
+
+- **Integers.** Use integer values for signed and unsigned 8-, 16-, 32-, 64- and 128-bit settings and for `BigInteger`. For example, send `ulong.MaxValue` as `{"$integer":"18446744073709551615"}` to preserve it in JavaScript.
+- **Floating point.** A real value such as `0.1` rounds to the precision of `Half`, `float` or `double`. An integer input must be exactly representable. HLib rejects a finite number that overflows to infinity or a nonzero number that rounds all the way to zero. Send `{"$real":"-0"}` to preserve negative zero and use the same tag for `NaN`, `Infinity` and `-Infinity`.
+- **Decimal.** Supply an integer in range or a tagged decimal such as `{"$decimal":"0.125"}`. A plain JSON fraction becomes a binary floating-point value and cannot initialize a decimal setting.
+- **Characters.** Supply a string containing one UTF-16 code unit outside the surrogate range, such as `"ä"`. Use a string setting for text that needs more than one code unit.
+
 ## Discover and construct
 
 Only public configuration types that declare their own `[Configuration("id")]` participate. A derived configuration needs its own identifier. A host selects the assemblies to scan and can restrict the resulting catalog with `Where`. Discovery passes identifiers and types to the catalog. Construction never looks up an assembly or CLR type name supplied by the document.
@@ -216,7 +225,7 @@ Implement `IConfigurationValueConverter<T>` for a setting. Return the portable s
 
 Mark a public, concrete, nongeneric converter class with `[ConfigurationConverter]` and give it a public parameterless constructor. `Discover` creates converters from trusted assemblies before filtering. An invalid declaration or duplicate conversion fails discovery. Include the HLib assembly to discover `RealVectorConverter` and `CountOrFractionConverter`, or register them explicitly.
 
-Converter discovery runs at runtime. For a custom setting type outside the parameter generator's supported types, declare its parameter by hand even when the catalog discovers its converter.
+The parameter generator can describe an ordinary concrete setting such as a custom `Waypoint` record without knowing about its converter. The host's catalog determines whether that setting can be saved and rebuilt. Check the portable shape and use `CheckExport` on the instance.
 
 Use `WithConverter` for a converter outside the scanned assemblies or one that needs constructor arguments. For example, a temperature converter could encode a value in kelvin.
 

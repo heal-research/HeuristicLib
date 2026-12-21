@@ -10,7 +10,10 @@ public sealed class ParameterGeneratorTests
     private const string Consumer = "ParameterGeneratorConsumer";
 
     private const string Preamble = """
+        using System;
         using System.Collections.Generic;
+        using HEAL.HeuristicLib.Collections;
+        using HEAL.HeuristicLib.Encodings.RealVectors;
         using HEAL.HeuristicLib.Execution;
         using HEAL.HeuristicLib.Numerics;
         using HEAL.HeuristicLib.Operators;
@@ -83,6 +86,87 @@ public sealed class ParameterGeneratorTests
                     return [rate, limit, search, share, label, child, fallback,
                         .. Settings.Parameters, .. settings.GetParameters()];
                 }
+            }
+            """);
+    }
+
+    // The compilation declares no converter for any of these types, so each kind follows from the declared type alone.
+    [Fact]
+    public void OrdinaryDataTypes_BecomeSettingsWithoutConverters()
+    {
+        ShouldGenerateCleanly("""
+            public readonly record struct Waypoint(double X, double Y);
+
+            public sealed class Route
+            {
+                public double Length { get; init; }
+            }
+
+            // A derived record could also be a configuration, but the declared type is data.
+            public record Profile(string Name);
+
+            public abstract record Branch : IConfigurationNode;
+
+            public sealed partial record Settings : IConfigurationNode
+            {
+                [Parameter]
+                public Waypoint Target { get; init; }
+
+                [Parameter]
+                public Waypoint? Detour { get; init; }
+
+                [Parameter]
+                public required Route Itinerary { get; init; }
+
+                [Parameter]
+                public required Profile Driver { get; init; }
+
+                [Parameter]
+                public required RealVector Origin { get; init; }
+
+                [Parameter]
+                public TimeSpan Budget { get; init; }
+
+                [Parameter]
+                public ValueArray<Waypoint> Stops { get; init; }
+
+                [Parameter]
+                public required IOperator<Mutation, RealVector> Mutator { get; init; }
+
+                [Parameter]
+                public required Branch Trunk { get; init; }
+            }
+
+            file static class Usage
+            {
+                public static IReadOnlyList<IParameter> Declared(Settings settings)
+                {
+                    SettingParameter<Settings, Waypoint> target = Settings.TargetParameter;
+                    SettingParameter<Settings, Waypoint?> detour = Settings.DetourParameter;
+                    SettingParameter<Settings, Route> itinerary = Settings.ItineraryParameter;
+                    SettingParameter<Settings, Profile> driver = Settings.DriverParameter;
+                    SettingParameter<Settings, RealVector> origin = Settings.OriginParameter;
+                    SettingParameter<Settings, TimeSpan> budget = Settings.BudgetParameter;
+                    SettingParameter<Settings, ValueArray<Waypoint>> stops = Settings.StopsParameter;
+                    Parameter<Settings, IOperator<Mutation, RealVector>> mutator = Settings.MutatorParameter;
+                    Parameter<Settings, Branch> trunk = Settings.TrunkParameter;
+                    return [target, detour, itinerary, driver, origin, budget, stops, mutator, trunk,
+                        .. Settings.Parameters, .. settings.GetParameters()];
+                }
+            }
+            """);
+    }
+
+    [Fact]
+    public void RecursivelyConstructedCollection_StopsAfterCheckingItsElementDeclaration()
+    {
+        ShouldGenerateCleanly("""
+            public sealed class Chain<T> : List<Chain<T[]>> { }
+
+            public sealed partial record Settings : IConfigurationNode
+            {
+                [Parameter]
+                public required Chain<int> Values { get; init; }
             }
             """);
     }
@@ -288,7 +372,6 @@ public sealed class ParameterGeneratorTests
     [Theory]
     [InlineData(InvalidShape.UnmarkedInitProperty, "Label")]
     [InlineData(InvalidShape.NotPartial, "Settings")]
-    [InlineData(InvalidShape.ConfigurationList, "Children")]
     [InlineData(InvalidShape.HiddenBaseProperty, "TournamentSize")]
     [InlineData(InvalidShape.ManualDescriptor, "RateParameter")]
     [InlineData(InvalidShape.ManualGetParameters, "GetParameters")]
@@ -302,6 +385,42 @@ public sealed class ParameterGeneratorTests
         diagnostic.Location.SourceTree.ShouldBeSameAs(output.SyntaxTrees.First());
         diagnostic.GetMessage().ShouldContain(declaration);
         // Leaving the record as declared keeps follow-up compiler errors from burying the report.
+        ShouldStayAsDeclared(output, "Settings");
+        ShouldCompileCleanly(output);
+    }
+
+    // Each type could hold a configuration that a setting would hide from walks, so the record keeps handwritten
+    // declarations. The fragment names what the report explains.
+    [Theory]
+    [InlineData("IReadOnlyList<Leaf>", "configurations of type 'Consumer.Leaf'")] // a configuration list behind an interface
+    [InlineData("ValueArray<IConfigurationNode>", "configurations of type 'HEAL.HeuristicLib.Execution.IConfigurationNode'")]
+    [InlineData("Leaf[]", "configurations of type 'Consumer.Leaf'")]
+    [InlineData("Dictionary<string, Leaf>", "configurations of type 'Consumer.Leaf'")]
+    [InlineData("Func<Leaf>", "delegate type 'System.Func<Consumer.Leaf>'")]
+    [InlineData("ValueArray<Func<double>>", "delegate type 'System.Func<double>' in")]
+    [InlineData("TValue", "type parameter 'TValue'")]
+    [InlineData("ValueArray<TValue>", "type parameter 'TValue'")]
+    [InlineData("IComparable<double>", "configurations as well as data")]
+    [InlineData("IReadOnlyList<double>", "configurations as well as data")] // a data list behind an interface
+    [InlineData("Shape", "configurations as well as data")] // an abstract record that is no configuration
+    [InlineData("object", "configurations as well as data")]
+    [InlineData("System.Collections.ArrayList", "declares no element type")]
+    public void TypeThatMayHoldConfigurations_ReportsHLib0009WithoutGenerating(string type, string concern)
+    {
+        var (output, diagnostics) = Generate($$"""
+            public abstract record Shape;
+
+            public sealed partial record Settings<TValue> : IConfigurationNode
+            {
+                [Parameter]
+                public required {{type}} Value { get; init; }
+            }
+            """);
+
+        var diagnostic = diagnostics.ShouldHaveSingleItem();
+        diagnostic.Id.ShouldBe("HLib0009");
+        diagnostic.GetMessage().ShouldContain("'Value'");
+        diagnostic.GetMessage().ShouldContain(concern);
         ShouldStayAsDeclared(output, "Settings");
         ShouldCompileCleanly(output);
     }
@@ -324,13 +443,6 @@ public sealed class ParameterGeneratorTests
                 {
                     [Parameter]
                     public double Rate { get; init; }
-                }
-                """,
-            InvalidShape.ConfigurationList => """
-                public sealed partial record Settings : IConfigurationNode
-                {
-                    [Parameter]
-                    public required IReadOnlyList<Leaf> Children { get; init; }
                 }
                 """,
             InvalidShape.HiddenBaseProperty => """
@@ -373,7 +485,6 @@ public sealed class ParameterGeneratorTests
     {
         UnmarkedInitProperty,
         NotPartial,
-        ConfigurationList,
         HiddenBaseProperty,
         ManualDescriptor,
         ManualGetParameters

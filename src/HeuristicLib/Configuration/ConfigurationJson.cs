@@ -173,9 +173,9 @@ public static class ConfigurationJson
                 {
                     return new Value.Integer(BigInteger.Parse(raw, CultureInfo.InvariantCulture));
                 }
-                return element.TryGetDouble(out var real) && double.IsFinite(real)
+                return element.TryGetDouble(out var real) && double.IsFinite(real) && !Vanishes(raw, real)
                     ? new Value.Real(real)
-                    : throw Error(path, "Expected a finite real number.");
+                    : throw Error(path, "Expected a finite real number that does not round to zero.");
             case JsonValueKind.Array:
                 return new Value.Sequence([.. element.EnumerateArray()
                     .Select((item, i) => ReadValue(item, $"{path}[{i}]"))]);
@@ -187,6 +187,13 @@ public static class ConfigurationJson
     private static bool IsReal(string number)
     {
         return number.AsSpan().IndexOfAny('.', 'e', 'E') >= 0;
+    }
+
+    // Parsing rounds a nonzero number too small for a double to zero. A nonzero digit before the exponent reveals it.
+    private static bool Vanishes(string number, double value)
+    {
+        var exponent = number.AsSpan().IndexOfAny('e', 'E');
+        return value == 0 && number.AsSpan(0, exponent < 0 ? number.Length : exponent).IndexOfAnyInRange('1', '9') >= 0;
     }
 
     private static bool IsReserved(string key)
@@ -220,7 +227,7 @@ public static class ConfigurationJson
         {
             "$ref" => new Value.Reference(text),
             "$real" when double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var real)
-                && (double.IsFinite(real) || text is "NaN" or "Infinity" or "-Infinity") => new Value.Real(real),
+                && (double.IsFinite(real) ? !Vanishes(text, real) : text is "NaN" or "Infinity" or "-Infinity") => new Value.Real(real),
             "$integer" when BigInteger.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var integer)
                 => new Value.Integer(integer),
             "$decimal" => ReadDecimal(text, location),

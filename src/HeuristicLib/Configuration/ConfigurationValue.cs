@@ -49,12 +49,25 @@ public abstract record ConfigurationValue
     }
 
     public static implicit operator ConfigurationValue(bool value) => new Boolean(value);
+    // Each integral type has its own operator: between int and uint alone, a byte or ushort finds no best one.
+    public static implicit operator ConfigurationValue(sbyte value) => new Integer(value);
+    public static implicit operator ConfigurationValue(byte value) => new Integer(value);
+    public static implicit operator ConfigurationValue(short value) => new Integer(value);
+    public static implicit operator ConfigurationValue(ushort value) => new Integer(value);
     public static implicit operator ConfigurationValue(int value) => new Integer(value);
     public static implicit operator ConfigurationValue(uint value) => new Integer(value);
     public static implicit operator ConfigurationValue(long value) => new Integer(value);
     public static implicit operator ConfigurationValue(ulong value) => new Integer(value);
+    public static implicit operator ConfigurationValue(Int128 value) => new Integer(value);
+    public static implicit operator ConfigurationValue(UInt128 value) => new Integer(value);
+    public static implicit operator ConfigurationValue(BigInteger value) => new Integer(value);
+    public static implicit operator ConfigurationValue(Half value) => new Real((double)value);
+    public static implicit operator ConfigurationValue(float value) => new Real(value);
     public static implicit operator ConfigurationValue(double value) => new Real(value);
     public static implicit operator ConfigurationValue(decimal value) => new DecimalNumber(value);
+    /// <summary>Stores one non-surrogate UTF-16 code unit as text.</summary>
+    public static implicit operator ConfigurationValue(char value) =>
+        char.IsSurrogate(value) ? throw new InvalidOperationException("a surrogate is not a whole character.") : new Text(value.ToString());
     public static implicit operator ConfigurationValue(string value) => new Text(value);
 
     internal static string RequireName(string name)
