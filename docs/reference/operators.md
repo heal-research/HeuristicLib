@@ -10,25 +10,25 @@ Operators with a `Positions` setting change a subset of positions. An integer is
 
 Candidate `RealVector`, search space `BoundedRealVectorSearchSpace`.
 
-| Operator                               | Role      | Does                                                                                             | Source                                   |
-| -------------------------------------- | --------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| `UniformDistributedCreator`            | Creator   | Draws each element uniformly within the bounds                                                   |                                          |
-| `NormalDistributedCreator`             | Creator   | Draws each element from a normal distribution, clamped to the bounds                             |                                          |
-| `UniformArithmeticCrossover`           | Crossover | Computes a fixed weighted average of the parents at selected `Positions`                         | Michalewicz (1992)                       |
-| `BlendAlphaCrossover`                  | Crossover | Samples each element from the parents' interval widened by `Alpha`                               | Eshelman and Schaffer (1993)             |
-| `BlendAlphaBetaCrossover`              | Crossover | Widens the interval beyond the better parent by `Alpha` and the worse by `Beta`                  | Herrera et al. (2003)                    |
-| `DiscreteCrossover`                    | Crossover | Takes each element from a randomly chosen parent                                                 | Beyer and Schwefel (2002)                |
-| `HeuristicCrossover`                   | Crossover | Extrapolates from the worse parent toward the better one                                         | Wright (1991)                            |
-| `LocalCrossover`                       | Crossover | Draws a separate convex weight for each element                                                  | Dumitrescu et al. (2000)                 |
-| `RandomConvexCrossover`                | Crossover | Draws one convex weight shared by all elements                                                   | Dumitrescu et al. (2000)                 |
-| `SimulatedBinaryCrossover`             | Crossover | Simulated binary crossover (SBX)                                                                 | Deb and Agrawal (1995)                   |
-| `SelfAdaptiveSimulatedBinaryCrossover` | Crossover | SBX with per-variable and swap probabilities, clamped to the bounds                              |                                          |
-| `SinglePointCrossover`                 | Crossover | Joins the head of one parent with the tail of the other                                          | Holland (1975)                           |
-| `GaussianMutator`                      | Mutator   | Adds normal noise with standard deviation `MutationStrength` to selected `Positions`             | Rechenberg (1973); Schwefel (1981)       |
-| `PolynomialMutator`                    | Mutator   | Bounded polynomial mutation of selected `Positions`, clamped to the bounds                       | Deb and Goyal (1996)                     |
-| `NonUniformMutator`                    | Mutator   | Moves selected `Positions` toward a bound with decreasing strength over time                     | Michalewicz (1992)                       |
-| `UniformMutator`                       | Mutator   | Resamples selected `Positions` uniformly within the bounds                                       | Michalewicz (1992)                       |
-| `BreederGeneticAlgorithmMutator`       | Mutator   | Moves selected `Positions` by random fractions of `SearchIntervalFactor` times the bounds' width | Mühlenbein and Schlierkamp-Voosen (1993) |
+| Operator                          | Role      | Does                                                                                             | Source                                   |
+| --------------------------------- | --------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `UniformDistributedCreator`       | Creator   | Draws each element uniformly within the bounds                                                   |                                          |
+| `NormalDistributedCreator`        | Creator   | Draws each element from a normal distribution, clamped to the bounds                             |                                          |
+| `UniformArithmeticCrossover`      | Crossover | Computes a fixed weighted average of the parents at selected `Positions`                         | Michalewicz (1992)                       |
+| `BlendAlphaCrossover`             | Crossover | Samples each element from the parents' interval widened by `Alpha`                               | Eshelman and Schaffer (1993)             |
+| `BlendAlphaBetaCrossover`         | Crossover | Widens the interval beyond the better parent by `Alpha` and the worse by `Beta`                  | Herrera et al. (2003)                    |
+| `DiscreteCrossover`               | Crossover | Takes each element from a randomly chosen parent                                                 | Beyer and Schwefel (2002)                |
+| `HeuristicCrossover`              | Crossover | Extrapolates from the worse parent toward the better one                                         | Wright (1991)                            |
+| `LocalCrossover`                  | Crossover | Draws a separate convex weight for each element                                                  | Dumitrescu et al. (2000)                 |
+| `RandomConvexCrossover`           | Crossover | Draws one convex weight shared by all elements                                                   | Dumitrescu et al. (2000)                 |
+| `SimulatedBinaryCrossover`        | Crossover | Simulated binary crossover (SBX)                                                                 | Deb and Agrawal (1995)                   |
+| `BoundedSimulatedBinaryCrossover` | Crossover | SBX whose spread shrinks near the bounds, with per-variable and swap probabilities               | Deb and Agrawal (1995)                   |
+| `SinglePointCrossover`            | Crossover | Joins the head of one parent with the tail of the other                                          | Holland (1975)                           |
+| `GaussianMutator`                 | Mutator   | Adds normal noise with standard deviation `MutationStrength` to selected `Positions`             | Rechenberg (1973); Schwefel (1981)       |
+| `PolynomialMutator`               | Mutator   | Bounded polynomial mutation of selected `Positions`, clamped to the bounds                       | Deb and Goyal (1996)                     |
+| `NonUniformMutator`               | Mutator   | Moves selected `Positions` toward a bound with decreasing strength over time                     | Michalewicz (1992)                       |
+| `UniformMutator`                  | Mutator   | Resamples selected `Positions` uniformly within the bounds                                       | Michalewicz (1992)                       |
+| `BreederGeneticAlgorithmMutator`  | Mutator   | Moves selected `Positions` by random fractions of `SearchIntervalFactor` times the bounds' width | Mühlenbein and Schlierkamp-Voosen (1993) |
 
 ## Integer vectors
 

@@ -183,9 +183,9 @@ public sealed class CrossoverParameterSemanticsTests
     [InlineData(0.0, 2.9)]
     [InlineData(double.PositiveInfinity, 2.0)]
     [InlineData(double.NaN, 2.0)]
-    public void SelfAdaptiveCrossover_EtaControlsTheClampedSpread(double eta, double expected)
+    public void BoundedCrossover_EtaControlsTheClampedSpread(double eta, double expected)
     {
-        var crossover = new SelfAdaptiveSimulatedBinaryCrossover { Eta = eta, ProbVar = 1, ProbExch = 1, ProbBin = 0 };
+        var crossover = new BoundedSimulatedBinaryCrossover { Eta = eta, ProbVar = 1, ProbExch = 1, ProbBin = 0 };
         var searchSpace = new BoundedRealVectorSearchSpace(1, minimum: 0, maximum: 10);
         var parents = Parents.From(RealVector.Create(2.0), RealVector.Create(8.0));
 
@@ -196,9 +196,9 @@ public sealed class CrossoverParameterSemanticsTests
 
     [Theory]
     [MemberData(nameof(VariableAndSwapThresholds))]
-    public void SelfAdaptiveCrossover_UsesTheVariableThreshold(double probability, double draw, bool crosses)
+    public void BoundedCrossover_UsesTheVariableThreshold(double probability, double draw, bool crosses)
     {
-        var crossover = new SelfAdaptiveSimulatedBinaryCrossover { Eta = 0, ProbVar = probability, ProbExch = 1, ProbBin = 0 };
+        var crossover = new BoundedSimulatedBinaryCrossover { Eta = 0, ProbVar = probability, ProbExch = 1, ProbBin = 0 };
         var searchSpace = new BoundedRealVectorSearchSpace(1, minimum: 0, maximum: 10);
         var parents = Parents.From(RealVector.Create(2.0), RealVector.Create(8.0));
 
@@ -209,9 +209,9 @@ public sealed class CrossoverParameterSemanticsTests
 
     [Theory]
     [MemberData(nameof(VariableAndSwapThresholds))]
-    public void SelfAdaptiveCrossover_UsesTheSwapThresholdAtACrossedVariable(double probability, double draw, bool swaps)
+    public void BoundedCrossover_UsesTheSwapThresholdAtACrossedVariable(double probability, double draw, bool swaps)
     {
-        var crossover = new SelfAdaptiveSimulatedBinaryCrossover { Eta = 0, ProbVar = 1, ProbExch = 1, ProbBin = probability };
+        var crossover = new BoundedSimulatedBinaryCrossover { Eta = 0, ProbVar = 1, ProbExch = 1, ProbBin = probability };
         var searchSpace = new BoundedRealVectorSearchSpace(1, minimum: 0, maximum: 10);
 
         var (first, second) = crossover.Do(RealVector.Create(2.0), RealVector.Create(8.0), searchSpace,
@@ -235,9 +235,9 @@ public sealed class CrossoverParameterSemanticsTests
     [InlineData(1.0, Boundaries.JustBelowOne, true)]
     [InlineData(Boundaries.JustAboveOne, Boundaries.JustBelowOne, true)]
     [InlineData(double.PositiveInfinity, Boundaries.JustBelowOne, true)]
-    public void SelfAdaptiveCrossover_ChecksWholeCallExchangeOnce(double probability, double draw, bool exchanges)
+    public void BoundedCrossover_ChecksWholeCallExchangeOnce(double probability, double draw, bool exchanges)
     {
-        var crossover = new SelfAdaptiveSimulatedBinaryCrossover { Eta = 0, ProbVar = 1, ProbExch = probability, ProbBin = 1 };
+        var crossover = new BoundedSimulatedBinaryCrossover { Eta = 0, ProbVar = 1, ProbExch = probability, ProbBin = 1 };
         var searchSpace = new BoundedRealVectorSearchSpace(2, minimum: 0, maximum: 10);
         var random = new SequenceRandomNumberGenerator(draw, 0.0, 0.5, 0.25, 0.0, 0.5, 0.25);
 
@@ -254,9 +254,9 @@ public sealed class CrossoverParameterSemanticsTests
 
     // Without the exchange the first child takes the lower side whatever the parent order, as in the pymoo source.
     [Fact]
-    public void SelfAdaptiveCrossover_WithoutTheExchangeTheFirstChildTakesTheLowerSide()
+    public void BoundedCrossover_WithoutTheExchangeTheFirstChildTakesTheLowerSide()
     {
-        var crossover = new SelfAdaptiveSimulatedBinaryCrossover { Eta = double.PositiveInfinity, ProbVar = 1, ProbExch = 0, ProbBin = 1 };
+        var crossover = new BoundedSimulatedBinaryCrossover { Eta = double.PositiveInfinity, ProbVar = 1, ProbExch = 0, ProbBin = 1 };
         var searchSpace = new BoundedRealVectorSearchSpace(1, minimum: 0, maximum: 10);
 
         var (first, second) = crossover.Do(RealVector.Create(8.0), RealVector.Create(2.0), searchSpace, new SequenceRandomNumberGenerator(0.0, 0.0, 0.5, 0.0));
@@ -270,10 +270,10 @@ public sealed class CrossoverParameterSemanticsTests
     [Theory]
     [InlineData(double.NaN, 2.0, 3.0)]
     [InlineData(-2.0, 1.5, 3.0)]
-    public void SelfAdaptiveCrossover_HugeParentsDoNotMeetOppositeInfinities(double eta, double first, double second)
+    public void BoundedCrossover_HugeParentsDoNotMeetOppositeInfinities(double eta, double first, double second)
     {
         var unit = Math.ScaleB(1.0, 1022);
-        var crossover = new SelfAdaptiveSimulatedBinaryCrossover { Eta = eta, ProbVar = 1, ProbExch = 1, ProbBin = 0 };
+        var crossover = new BoundedSimulatedBinaryCrossover { Eta = eta, ProbVar = 1, ProbExch = 1, ProbBin = 0 };
         var searchSpace = new BoundedRealVectorSearchSpace(1, minimum: 1.5 * unit, maximum: 3 * unit);
 
         var (child1, child2) = crossover.Do(RealVector.Create(2 * unit), RealVector.Create(3 * unit), searchSpace,
@@ -288,9 +288,9 @@ public sealed class CrossoverParameterSemanticsTests
     [Theory]
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
-    public void SelfAdaptiveCrossover_ASpreadOfOneKeepsDistantParentsExactly(double eta)
+    public void BoundedCrossover_ASpreadOfOneKeepsDistantParentsExactly(double eta)
     {
-        var crossover = new SelfAdaptiveSimulatedBinaryCrossover { Eta = eta, ProbVar = 1, ProbExch = 1, ProbBin = 0 };
+        var crossover = new BoundedSimulatedBinaryCrossover { Eta = eta, ProbVar = 1, ProbExch = 1, ProbBin = 0 };
         var searchSpace = new BoundedRealVectorSearchSpace(1, minimum: 0, maximum: 1e20);
 
         var (child1, child2) = crossover.Do(RealVector.Create(1.0), RealVector.Create(1e20), searchSpace,
@@ -303,9 +303,9 @@ public sealed class CrossoverParameterSemanticsTests
     // The parents are 2e308 apart, which overflows, and each lies 0.5e308 inside its bound, a ratio of one quarter. With
     // Eta = 0 and the draw 0.5 the spread is 2/3 on each side, so the children lie at -2/3e308 and 2/3e308.
     [Fact]
-    public void SelfAdaptiveCrossover_KeepsTheBoundRatioWhenTheParentDistanceOverflows()
+    public void BoundedCrossover_KeepsTheBoundRatioWhenTheParentDistanceOverflows()
     {
-        var crossover = new SelfAdaptiveSimulatedBinaryCrossover { Eta = 0, ProbVar = 1, ProbExch = 1, ProbBin = 0 };
+        var crossover = new BoundedSimulatedBinaryCrossover { Eta = 0, ProbVar = 1, ProbExch = 1, ProbBin = 0 };
         var searchSpace = new BoundedRealVectorSearchSpace(1, minimum: -1.5e308, maximum: 1.5e308);
 
         var (child1, child2) = crossover.Do(RealVector.Create(-1e308), RealVector.Create(1e308), searchSpace,

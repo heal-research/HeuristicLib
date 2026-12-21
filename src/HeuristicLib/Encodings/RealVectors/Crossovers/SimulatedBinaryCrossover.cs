@@ -254,7 +254,15 @@ public static class Sbx
     }
 }
 
-public record SelfAdaptiveSimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>
+/// <summary>
+/// Simulated binary crossover whose spread at each variable shrinks with the distance of the parents to the search space
+/// bounds. The result is clamped to the bounds.
+/// </summary>
+/// <remarks>
+/// Described as simulated binary crossover (SBX) by Deb and Agrawal (1995), Simulated Binary Crossover for Continuous
+/// Search Space, Complex Systems 9(2).
+/// </remarks>
+public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>
 {
     /// <summary>
     /// Probability of crossing an individual variable, normally in <c>[0,1]</c>.
@@ -295,16 +303,16 @@ public record SelfAdaptiveSimulatedBinaryCrossover : SingleCandidateCrossover<Re
     /// </remarks>
     public double ProbBin { get; init; } = 0.5;
 
-    public static Parameter<SelfAdaptiveSimulatedBinaryCrossover, double> ProbVarParameter { get; } =
+    public static Parameter<BoundedSimulatedBinaryCrossover, double> ProbVarParameter { get; } =
         new(nameof(ProbVar), static crossover => crossover.ProbVar, static (crossover, value) => crossover with { ProbVar = value });
 
-    public static Parameter<SelfAdaptiveSimulatedBinaryCrossover, double> EtaParameter { get; } =
+    public static Parameter<BoundedSimulatedBinaryCrossover, double> EtaParameter { get; } =
         new(nameof(Eta), static crossover => crossover.Eta, static (crossover, value) => crossover with { Eta = value });
 
-    public static Parameter<SelfAdaptiveSimulatedBinaryCrossover, double> ProbExchParameter { get; } =
+    public static Parameter<BoundedSimulatedBinaryCrossover, double> ProbExchParameter { get; } =
         new(nameof(ProbExch), static crossover => crossover.ProbExch, static (crossover, value) => crossover with { ProbExch = value });
 
-    public static Parameter<SelfAdaptiveSimulatedBinaryCrossover, double> ProbBinParameter { get; } =
+    public static Parameter<BoundedSimulatedBinaryCrossover, double> ProbBinParameter { get; } =
         new(nameof(ProbBin), static crossover => crossover.ProbBin, static (crossover, value) => crossover with { ProbBin = value });
 
     public new static IReadOnlyList<IParameter> Parameters { get; } = [ProbVarParameter, EtaParameter, ProbExchParameter, ProbBinParameter];
