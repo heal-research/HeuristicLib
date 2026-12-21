@@ -18,7 +18,7 @@ namespace HEAL.HeuristicLib.Operators;
 /// <para/>
 /// Implements rank-based selection with adjustable pressure by Tate and Smith (1995), A Genetic Approach to the
 /// Quadratic Assignment Problem, Computers &amp; Operations Research 22(1), as generalized to any pressure by
-/// Misevičius and Rubliauskas (2008), Testing of Hybrid Genetic Algorithms for Structured Quadratic Assignment
+/// Misevičius and Rubliauskas (2009), Testing of Hybrid Genetic Algorithms for Structured Quadratic Assignment
 /// Problems, Informatica 20(2). Both papers intend a pressure of one to select uniformly. To achieve this with ranks
 /// counted from zero for the best, the scale uses the population size plus one.
 /// </remarks>
