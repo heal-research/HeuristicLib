@@ -1,6 +1,6 @@
 # NSGA-II
 
-A container should hold more and use less material. A single score would require deciding how much extra volume is worth a unit of material. NSGA-II keeps multiple tradeoffs available while the search runs.
+A container should hold more and use less material. A single score would require deciding how much extra volume is worth a unit of material. NSGA-II (Deb et al., 2002) keeps multiple tradeoffs available while the search runs.
 
 ## Which designs survive?
 
@@ -25,3 +25,7 @@ The [default selector and replacer](/reference/algorithms#nsga2defaults) use dom
 If the container must hold at least 11 units, C is out and B is the better remaining choice in the small example. A different capacity requirement can lead to another choice on the same front.
 
 [Compute the front](/examples/multi-objective#run-and-read-the-front), [choose a design](/examples/multi-objective#choose-a-design) or [track progress with hypervolume](/examples/multi-objective#track-progress-toward-the-front).
+
+## References
+
+- Deb, K., Pratap, A., Agarwal, S. and Meyarivan, T. (2002). [A fast and elitist multiobjective genetic algorithm: NSGA-II](https://doi.org/10.1109/4235.996017). IEEE Transactions on Evolutionary Computation 6(2), 182–197.

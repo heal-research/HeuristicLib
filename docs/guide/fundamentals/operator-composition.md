@@ -245,7 +245,7 @@ var sharedEvaluator = RefinementEvaluator.Create(parameterFitting, algorithm.Eva
 var fluentEvaluator = algorithm.Evaluator.AppliedAfterRefinement(parameterFitting);
 ```
 
-This is **Baldwinian** refinement. For **Lamarckian** refinement, configure the algorithm’s refiner so the refined candidate survives.
+This is **Baldwinian** refinement. For **Lamarckian** refinement, configure the algorithm’s refiner so the refined candidate survives. Whitley et al. (1994) compare the two.
 
 `RefinementEvaluator` compares nothing and evaluates once. Give it the algorithm's evaluator configuration to share that evaluator's executor, as [above](#evaluations-of-a-refined-candidate) explains.
 
@@ -386,7 +386,7 @@ An adaptation changes a parameter for the whole run by feedback. To let every ca
 
 `GaussianMutator.MutationStrength` remains the configured base value. Its optional `MutationStrengthAdaptation` child is an `IConfigurationNode<IAdaptation>`: the executor resolves it and calls `Apply(baseValue)` once per mutation invocation. `ScaleAdaptation` starts with factor 1 and `OffsetAdaptation` with offset 0. A rule writes their runtime objects through the settable `Factor` and `Offset` properties.
 
-The strategy’s 1/5 success rule updates the factor of the `ScaleAdaptation` in its `MutationStrengthAdaptation` slot. Use the same instance in that slot and in the mutators that read it. Leave the strategy’s slot unset to disable adaptation. Wrappers need no forwarding. Multiple mutators can use different base values. Custom nodes can implement `IConfigurationNode<IAdaptation>`.
+The strategy’s 1/5 success rule (Rechenberg, 1973) updates the factor of the `ScaleAdaptation` in its `MutationStrengthAdaptation` slot. Use the same instance in that slot and in the mutators that read it. Leave the strategy’s slot unset to disable adaptation. Wrappers need no forwarding. Multiple mutators can use different base values. Custom nodes can implement `IConfigurationNode<IAdaptation>`.
 
 Each scope resolves one adaptation per reference. Across cycle turns, [share](./configurations#sharing-executors) the adaptation whenever you share its mutator. Otherwise the strategy writes a fresh instance while the mutator reads the old one. Resolution cannot detect this mismatch.
 
@@ -408,3 +408,8 @@ See [Reproducible randomness](/guide/execution/randomness) and [Algorithm runs](
 - [Write a composition](/extend/writing-compositions) when no built-in composition expresses the policy you need.
 - [Write wrappers](/extend/writing-wrappers) places runtime policies around the executors of selected operators and algorithms.
 - [Configurations](/guide/fundamentals/configurations#sharing-executors) explains how `Sharing` keeps an executor, such as a cache, across child scopes.
+
+## References
+
+- Rechenberg, I. (1973). Evolutionsstrategie: Optimierung technischer Systeme nach Prinzipien der biologischen Evolution. Frommann-Holzboog.
+- Whitley, D., Gordon, V. S. and Mathias, K. (1994). [Lamarckian evolution, the Baldwin effect and function optimization](https://doi.org/10.1007/3-540-58484-6_245). Parallel Problem Solving from Nature – PPSN III, 5–15.

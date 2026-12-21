@@ -88,7 +88,7 @@ Keep the keys fixed. Renaming an operator property changes the results of seeded
 
 ## An objective that changes during a run
 
-A problem's objective is fixed for the lifetime of the problem object, and a selector or replacer reads it from the problem it is bound to. An algorithm whose ranking changes while it runs does not pass that objective to a selector or a replacer. MOEA/D, for example, compares under a scalarization whose ideal point moves after every evaluation. That ranking is the algorithm's own value strategy over objective vectors: an immutable value that holds what is configured, such as the weights of the scalarization, while what changes, such as the ideal point, is executor state. MOEA/D is not in the library, so this sketch shows only the pattern:
+A problem's objective is fixed for the lifetime of the problem object, and a selector or replacer reads it from the problem it is bound to. An algorithm whose ranking changes while it runs does not pass that objective to a selector or a replacer. MOEA/D (Zhang and Li, 2007), for example, compares under a scalarization whose ideal point moves after every evaluation. That ranking is the algorithm's own value strategy over objective vectors: an immutable value that holds what is configured, such as the weights of the scalarization, while what changes, such as the ideal point, is executor state. MOEA/D is not in the library, so this sketch shows only the pattern:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/VaryingObjectiveDocumentationSpecs.cs#varying-objective-imports{csharp}
 
@@ -121,3 +121,7 @@ A custom algorithm should:
 Read [Algorithm runs](/guide/execution/running-algorithms) for the consumer model and [Execution nodes](/contributing/architecture/execution-nodes) for the internal ownership rules.
 
 To write an algorithm that coordinates other algorithms rather than operators, continue with [Write a meta-algorithm](/extend/writing-meta-algorithms).
+
+## References
+
+- Zhang, Q. and Li, H. (2007). [MOEA/D: A multiobjective evolutionary algorithm based on decomposition](https://doi.org/10.1109/TEVC.2007.892759). IEEE Transactions on Evolutionary Computation 11(6), 712–731.

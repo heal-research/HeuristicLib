@@ -1,12 +1,12 @@
 # Multiobjective optimization with NSGA-II
 
-Design a cylindrical container that holds more while using less material. Use NSGA-II to find several tradeoffs, then [choose the cheapest design that meets a volume requirement](#choose-a-design).
+Design a cylindrical container that holds more while using less material. Use NSGA-II (Deb et al., 2002) to find several tradeoffs, then [choose the cheapest design that meets a volume requirement](#choose-a-design).
 
 [Follow NSGA-II through survivor selection](/guide/algorithms/nsga-ii) to see how it keeps different tradeoffs in the population.
 
 ## Why not just combine the objectives
 
-A score such as `volume - 0.5 * material` turns the problem into a single-objective one. The weight then picks the answer, and you choose it before seeing the tradeoffs. A weighted sum also cannot reach designs on a concave part of the curve at any weight.
+A score such as `volume - 0.5 * material` turns the problem into a single-objective one. The weight then picks the answer, and you choose it before seeing the tradeoffs. A weighted sum also cannot reach designs on a concave part of the curve at any weight (Das and Dennis, 1997).
 
 Multiobjective search returns the curve first, and you choose from it afterwards. Use a weighted sum when the domain supplies the weights, such as a real price. Use multiobjective search when the weights are a guess.
 
@@ -105,7 +105,7 @@ The front is sorted by material, so the first design meeting the requirement is 
 
 ## Track progress toward the front
 
-A single-objective run records a best-so-far curve. A multiobjective run has no single best, so it measures the front instead. The **hypervolume** is the area that the front dominates up to a fixed **reference point**. It grows only when a new design dominates area that no earlier design dominated.
+A single-objective run records a best-so-far curve. A multiobjective run has no single best, so it measures the front instead. The **hypervolume** (Zitzler and Thiele, 1998) is the area that the front dominates up to a fixed **reference point**. It grows only when a new design dominates area that no earlier design dominated.
 
 <LineChart v-bind="hyperVolume">
 
@@ -146,3 +146,9 @@ Report the front, not one point from it. State every objective with its unit and
 Compare configurations by their fronts. A front that is better everywhere is a clear win. A front that is better in one region and worse in another is a tradeoff that needs a decision, not an average.
 
 Continue with [Objectives and evaluated candidates](/guide/fundamentals/objectives) for dominance semantics, [Custom problem for production planning](/examples/custom-problem) for a problem type with domain data, or [Experiments](/guide/execution/experiments) to repeat this across seeds.
+
+## References
+
+- Das, I. and Dennis, J. E. (1997). [A closer look at drawbacks of minimizing weighted sums of objectives for Pareto set generation in multicriteria optimization problems](https://doi.org/10.1007/BF01197559). Structural Optimization 14(1), 63–69.
+- Deb, K., Pratap, A., Agarwal, S. and Meyarivan, T. (2002). [A fast and elitist multiobjective genetic algorithm: NSGA-II](https://doi.org/10.1109/4235.996017). IEEE Transactions on Evolutionary Computation 6(2), 182–197.
+- Zitzler, E. and Thiele, L. (1998). [Multiobjective optimization using evolutionary algorithms: A comparative case study](https://doi.org/10.1007/BFb0056872). Parallel Problem Solving from Nature – PPSN V, 292–301.

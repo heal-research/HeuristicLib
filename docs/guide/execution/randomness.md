@@ -36,7 +36,7 @@ Creators such as `UniformDistributedCreator` and `RandomPermutationCreator` use 
 
 ## Choose an engine
 
-An engine produces the raw 64-bit draws, and the generator derives every value from them the same way. `RandomNumberGenerator.Create(seed)` uses the PCG64-DXSM engine. Pass `RandomProfile.Philox` or `RandomProfile.System` as a second argument to select a different engine.
+An engine produces the raw 64-bit draws, and the generator derives every value from them the same way. `RandomNumberGenerator.Create(seed)` uses the PCG64-DXSM engine, a member of the PCG family (O'Neill, 2014). Pass `RandomProfile.Philox` or `RandomProfile.System` as a second argument to select a different engine. Philox is the counter-based engine of Salmon et al. (2011).
 
 `RandomProfile.System` derives a 32-bit seed from the seed and fork keys. `System.Random` treats opposite seeds alike, so streams can collide. HeuristicLib takes the top 53 bits of eight `NextBytes` bytes, producing different doubles from `System.Random.NextDouble()`.
 
@@ -179,3 +179,8 @@ The [experiments API](/guide/execution/experiments#compare-problems-and-control-
 
 - [Compare runs](./experiments) shows how to repeat a search across independent trials.
 - [Algorithm runs](/guide/execution/running-algorithms) covers run creation and cancellation.
+
+## References
+
+- O'Neill, M. E. (2014). [PCG: A family of simple fast space-efficient statistically good algorithms for random number generation](https://www.cs.hmc.edu/tr/hmc-cs-2014-0905.pdf). Technical report HMC-CS-2014-0905, Harvey Mudd College.
+- Salmon, J. K., Moraes, M. A., Dror, R. O. and Shaw, D. E. (2011). [Parallel random numbers: As easy as 1, 2, 3](https://doi.org/10.1145/2063384.2063405). Proceedings of the 2011 International Conference for High Performance Computing, Networking, Storage and Analysis, 1–12.

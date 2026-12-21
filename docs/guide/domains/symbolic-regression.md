@@ -63,13 +63,15 @@ never mutate their inputs.
 
 ### Creators
 
+Grow, full and ramped half-and-half are the creation methods of Koza (1992).
+
 | Creator                        | Behavior                                                                                                                                  |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `GrowTreeCreator`              | Samples any symbol that is structurally viable within the remaining length and depth budget, giving irregular shapes.                     |
 | `FullTreeCreator`              | Keeps every leaf at one selected depth. Arities are constrained during creation, so no retries are needed.                                |
 | `RampedHalfAndHalfTreeCreator` | Alternates full and grow creation across an inclusive depth range. The usual choice for initializing a population.                        |
 | `BalancedTreeCreator`          | Expands randomly selected positions level by level toward a target length. `Irregularity` controls whether terminals may be chosen early. |
-| `ProbabilisticTreeCreator`     | Luke's PTC2. Targets a requested length, drawn uniformly from the search-space range unless a distribution is supplied.                   |
+| `ProbabilisticTreeCreator`     | PTC2 (Luke, 2000). Targets a requested length, drawn uniformly from the search-space range unless a distribution is supplied.             |
 
 Depth settings are nullable and inherit the search-space limits when left unset. An
 explicit setting must stay feasible within those limits. A larger candidate domain
@@ -79,7 +81,7 @@ needs a larger search space, not a larger operator setting.
 
 `SubtreeCrossover` selects one destination point and one valid donor without retry
 loops. Its `InternalNodeProbability` defaults to uniform selection over all nodes.
-Setting `0.9` gives the conventional Koza-style bias toward internal nodes.
+Setting `0.9` gives the conventional bias toward internal nodes (Koza, 1992).
 
 | Mutator                    | Behavior                                                                                                                                                                     |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -87,6 +89,8 @@ Setting `0.9` gives the conventional Koza-style bias toward internal nodes.
 | `SubtreeMutator`           | Replaces one occurrence with a freshly created subtree that fits the exact remaining budget.                                                                                 |
 | `ShrinkSubtreeMutator`     | Replaces an operation occurrence with a terminal, so length strictly decreases.                                                                                              |
 | `LocalPerturbationMutator` | Perturbs numeric and variable payloads. `One`, `All`, and `Each(probability)` select how many points are touched. The perturbation itself belongs to the originating symbol. |
+
+Node replacement and shrinking are the point and shrink mutations of Poli et al. (2008).
 
 Combine them with the general `ChoosePerItem` rather than a symbolic-expression
 specific multi-mutator:
@@ -126,8 +130,9 @@ A regression metric is an `IPredictionMetric<double>`, as
 [data and machine learning](/guide/domains/data-and-machine-learning#metrics)
 explains, and the problem keeps its regression metrics in `PredictionMetrics`.
 The static class `ExpressionMetrics` offers `Length`, `VariableCount`, the number of
-variable occurrences, and `Complexity`. All three are minimized. `Complexity` scores
-the tree recursively, from its leaves to its root:
+variable occurrences, and `Complexity`. All three are minimized. `Complexity`, the
+measure of Kommenda et al. (2015), scores the tree recursively, from its leaves to
+its root:
 
 - A variable scores 2 and any other terminal, such as a constant, scores 1.
 - Negation keeps the score of its operand.
@@ -144,9 +149,9 @@ their individual directions still govern dominance. The problem evaluates only i
 bound training data. To predict on other data, use a [predictor](#predictors).
 
 Set `useLinearScaling: true` to fit a least-squares slope and intercept for each
-candidate evaluation. Scaling is applied to the predictions every metric sees and
-leaves the genotype untouched, so it does not affect expression identity, length,
-containment, mutation, or crossover. See [data and machine learning](/guide/domains/data-and-machine-learning#linear-scaling).
+candidate evaluation (Keijzer, 2003). Scaling is applied to the predictions every
+metric sees and leaves the genotype untouched, so it does not affect expression
+identity, length, containment, mutation, or crossover. See [data and machine learning](/guide/domains/data-and-machine-learning#linear-scaling).
 
 ## Running a search
 
@@ -175,14 +180,15 @@ The best expression of a run on 31 noisy samples of `0.5x² - x + 1`, built from
 ## Numeric parameter fitting
 
 Evolutionary search finds structure well and numeric constants poorly. A refiner
-fits the evolvable constants of a candidate with Levenberg-Marquardt, using
-automatic differentiation over the expression, and returns a **new** expression with
-the fitted values applied. The fitted values are constants in the genotype and
-parameters in the numerics.
+fits the evolvable constants of a candidate with Levenberg-Marquardt
+(Levenberg, 1944; Marquardt, 1963), using automatic differentiation over the
+expression, and returns a **new** expression with the fitted values applied. The
+fitted values are constants in the genotype and parameters in the numerics.
 
-Other tools call this constant optimization, as PySR and HeuristicLab do, or
-parameter identification or parameter optimization. Those names help you find related
-material, but API names here say numeric parameter fitting. Avoid calling it
+Other tools call this constant optimization (Kommenda et al., 2013), as PySR and
+HeuristicLab do, or parameter identification or parameter optimization. Those names
+help you find related material, but API names here say numeric parameter fitting.
+Avoid calling it
 coefficient optimization: a coefficient is a multiplicative factor, and
 [linear scaling](/guide/domains/data-and-machine-learning#linear-scaling) is what fits
 coefficients.
@@ -277,3 +283,14 @@ the compiled form. `ToBounded(lower, upper)` constrains outputs.
 carries search-time linear scaling into the final model.
 
 Next, [load HeuristicLib from Python](/guide/interop/python) to pass in your own arrays and watch the search from a script.
+
+## References
+
+- Keijzer, M. (2003). [Improving symbolic regression with interval arithmetic and linear scaling](https://doi.org/10.1007/3-540-36599-0_7). Genetic Programming: 6th European Conference, EuroGP 2003, 70–82.
+- Kommenda, M., Beham, A., Affenzeller, M. and Kronberger, G. (2015). [Complexity measures for multi-objective symbolic regression](https://doi.org/10.1007/978-3-319-27340-2_51). Computer Aided Systems Theory – EUROCAST 2015, 409–416.
+- Kommenda, M., Kronberger, G., Winkler, S., Affenzeller, M. and Wagner, S. (2013). [Effects of constant optimization by nonlinear least squares minimization in symbolic regression](https://doi.org/10.1145/2464576.2482691). Proceedings of the 15th Annual Conference Companion on Genetic and Evolutionary Computation, 1121–1128.
+- Koza, J. R. (1992). Genetic programming: On the programming of computers by means of natural selection. MIT Press.
+- Levenberg, K. (1944). [A method for the solution of certain non-linear problems in least squares](https://doi.org/10.1090/qam/10666). Quarterly of Applied Mathematics 2(2), 164–168.
+- Luke, S. (2000). [Two fast tree-creation algorithms for genetic programming](https://doi.org/10.1109/4235.873237). IEEE Transactions on Evolutionary Computation 4(3), 274–283.
+- Marquardt, D. W. (1963). [An algorithm for least-squares estimation of nonlinear parameters](https://doi.org/10.1137/0111030). Journal of the Society for Industrial and Applied Mathematics 11(2), 431–441.
+- Poli, R., Langdon, W. B. and McPhee, N. F. (2008). A field guide to genetic programming. Lulu.com.

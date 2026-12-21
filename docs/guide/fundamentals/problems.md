@@ -22,7 +22,7 @@ var problem = FuncProblem.Create(
     objective: SingleObjective.Minimize);
 ```
 
-The candidate `[0, 0, 0]` has value `0` and is the global optimum of this sphere function.
+The candidate `[0, 0, 0]` has value `0` and is the global optimum of this sphere function (De Jong, 1975).
 
 <script setup>
 import SphereCandidate from "../../.vitepress/theme/figures/SphereCandidate.vue";
@@ -116,3 +116,7 @@ Before choosing an algorithm, verify that:
 
 - [Search spaces](/guide/fundamentals/search-spaces) continues the guide with the candidates a problem accepts.
 - [Objectives and candidates](/guide/fundamentals/objectives) covers objective direction and evaluated candidates.
+
+## References
+
+- De Jong, K. A. (1975). An analysis of the behavior of a class of genetic adaptive systems. PhD thesis, University of Michigan.

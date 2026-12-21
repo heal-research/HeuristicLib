@@ -1,6 +1,6 @@
 # Operators
 
-Choose operators to control individual decisions in a search. A selector chooses parents, a crossover combines them and a mutator changes the offspring. The [operator catalog](/reference/operators) tells you which implementations accept your candidate type.
+Choose operators to control individual decisions in a search. A selector chooses parents, a crossover combines them and a mutator changes the offspring. The [operator catalog](/reference/operators) tells you which implementations accept your candidate type. It also names the publication that describes each operator, where there is one.
 
 [Try the operator playground](../operator-playground) to compare two mutations on the same route.
 

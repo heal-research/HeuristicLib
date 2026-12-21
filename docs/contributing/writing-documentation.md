@@ -18,8 +18,9 @@ A page belongs to one section. Link to a page in another section rather than rep
 
 - Describe how the library works today. Do not write that it "now" works some way, and leave design history to the issues.
 - Use the terms of the [glossary](/reference/glossary).
-- Keep sentences short. Use no semicolons. Split the sentence instead.
+- Keep sentences short. Use no semicolons except between the sources of one citation. Split the sentence instead.
 - Start a page with what the reader can do with it, in one or two sentences.
+- Cite the literature a page describes, as [developer guidelines](/contributing/developer-guidelines) § 9.10 states.
 - Give each guide page a clear next step. [Getting started](/guide/) takes a reader to a first run. [Using HeuristicLib](/guide/using) covers everyday choices from representation to comparison. [Advanced concepts](/guide/advanced) explains how to change or measure an existing search. Point readers to [Extend](/extend/) when they need to implement a component.
 
 ## Show code that runs
