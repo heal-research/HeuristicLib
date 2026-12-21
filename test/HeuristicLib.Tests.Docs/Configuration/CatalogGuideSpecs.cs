@@ -1,0 +1,620 @@
+#region imports
+using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.Random;
+#endregion imports
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using HEAL.HeuristicLib.Numerics;
+using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.SearchSpaces;
+using static HEAL.HeuristicLib.Configuration.ConfigurationCompatibility;
+
+namespace HEAL.HeuristicLib.Tests.Docs.Configuration;
+
+/// <summary>
+/// The examples of the configuration task pages: catalogs, descriptions, compatibility, documents, construction and
+/// persistence. All pages use a genetic algorithm with Gaussian mutation on the four-dimensional Sphere problem.
+/// </summary>
+public sealed class CatalogGuideSpecs
+{
+    private const string ChildrenDecide = "Execution support depends on the selected children.";
+
+    private static readonly ExecutionSignature Sphere =
+        ExecutionSignature.For<BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>();
+
+    private static readonly ExecutionSignature Unbounded =
+        ExecutionSignature.For<ISearchSpace<RealVector>, IProblem<RealVector, ISearchSpace<RealVector>>, PopulationState<RealVector>>();
+
+    private static readonly ConfigurationCatalog Catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+
+    private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
+
+    [Fact]
+    public void DiscoverTheCoreCatalog()
+    {
+        #region catalog-discover
+        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+        catalog.Validate().ThrowIfInvalid();
+
+        var mutator = catalog.Types["RealVector.GaussianMutator"];
+        #endregion catalog-discover
+
+        mutator.ShouldBe(typeof(GaussianMutator));
+        catalog.Types["GeneticAlgorithm"].ShouldBe(typeof(GeneticAlgorithm<>));
+        // The table of core entries on the catalogs page.
+        catalog.Types.Keys.ShouldBe<string>(
+        [
+            "GeneticAlgorithm", "CycleAlgorithm", "SharingAlgorithm", "CountedAlgorithm",
+            "RealVector.UniformDistributedCreator", "RealVector.DiscreteCrossover", "RealVector.GaussianMutator",
+            "PipelineMutator", "Counted", "TournamentSelector", "ProblemEvaluator", "AfterOperatorCountTerminator", "Counter"
+        ], ignoreOrder: true);
+        catalog.Options.Values.ShouldBe<string>(["Calls", "Iterations"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void RestrictTheCatalogToTheChoicesAHostOffers()
+    {
+        var catalog = Catalog;
+
+        #region catalog-restrict
+        var plain = catalog.Where((id, _) => id is not ("PipelineMutator" or "Counted"));
+        plain.Validate().ThrowIfInvalid();
+        #endregion catalog-restrict
+
+        var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm"));
+        Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Sphere))
+            .ShouldBe<string>(["Counted", "PipelineMutator", "RealVector.GaussianMutator"]);
+        Offered(plain.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Sphere)).ShouldBe<string>(["RealVector.GaussianMutator"]);
+        // Filtering configurations keeps the options, and the original catalog stays unchanged.
+        plain.Options.Count.ShouldBe(catalog.Options.Count);
+        catalog.Types.ContainsKey("PipelineMutator").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void AnOmittedDefaultStillNeedsItsCatalogEntry()
+    {
+        var catalog = Catalog;
+        var document = CompleteDocument();
+
+        #region catalog-default-child
+        var noTournament = catalog.Where((id, _) => id != "TournamentSelector");
+        #endregion catalog-default-child
+
+        // The document omits the selector, so only construction meets the default TournamentSelector.
+        noTournament.CheckBuild<IAlgorithm<RealVector>>(document).IsValid.ShouldBeTrue();
+        Should.Throw<InvalidOperationException>(() => noTournament.Build<IAlgorithm<RealVector>>(document)).Message.ShouldContain("Selector");
+        catalog.Build<IAlgorithm<RealVector>>(document).ShouldBeOfType<GeneticAlgorithm<RealVector>>()
+            .Selector.ShouldBeOfType<TournamentSelector<RealVector>>();
+    }
+
+    [Fact]
+    public void DescribeTheGeneticAlgorithmForARealVectorSlot()
+    {
+        #region describe-algorithm
+        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+        var open = catalog.Describe("GeneticAlgorithm");
+        var algorithm = open.Bind<IAlgorithm<RealVector>>();
+        var mutator = algorithm.Parameters["Mutator"];
+        #endregion describe-algorithm
+
+        open.IsBound.ShouldBeFalse();
+        algorithm.IsBound.ShouldBeTrue();
+        algorithm.ConfigurationType.ShouldBe(typeof(GeneticAlgorithm<RealVector>));
+        algorithm.TypeArguments.ShouldBe([typeof(RealVector)]);
+        mutator.ValueType.ShouldBe(typeof(IOperator<Mutation, RealVector>));
+        (mutator.Participation, mutator.IsRequired, mutator.IsNullable, mutator.IsList, mutator.HasKnownDefault)
+            .ShouldBe((ParameterParticipation.Child, true, false, false, false));
+
+        // The genetic algorithm table on the descriptions page. No input has a default known without construction.
+        algorithm.Parameters.Keys.ShouldBe<string>(
+        [
+            "PopulationSize", "Creator", "Crossover", "Mutator", "Terminator", "Evaluator", "Reevaluation", "Refiner",
+            "MaximumGenerations", "Elites", "MutationRate", "Selector", "Interceptor"
+        ], ignoreOrder: true);
+        algorithm.Parameters.Values.ShouldAllBe(parameter => !parameter.HasKnownDefault);
+        var inputs = algorithm.ToPortable();
+        Input(inputs, "Creator").ShouldBe(Child("Creator", required: true, nullable: false));
+        Input(inputs, "Crossover").ShouldBe(Child("Crossover", required: true, nullable: false));
+        Input(inputs, "Mutator").ShouldBe(Child("Mutator", required: true, nullable: false));
+        Input(inputs, "PopulationSize").ShouldBe(Setting("PopulationSize", required: false, nullable: false, new ParameterShape.Integer()));
+        Input(inputs, "MaximumGenerations").ShouldBe(Setting("MaximumGenerations", required: false, nullable: true, new ParameterShape.Integer()));
+        Input(inputs, "MutationRate").ShouldBe(Setting("MutationRate", required: false, nullable: false, new ParameterShape.Real()));
+        Input(inputs, "Selector").ShouldBe(Child("Selector", required: false, nullable: false));
+        Input(inputs, "Terminator").ShouldBe(Child("Terminator", required: false, nullable: true));
+
+        #region describe-mutator
+        var gaussian = catalog.Describe("RealVector.GaussianMutator");
+        var positions = gaussian.Parameters["Positions"];
+        #endregion describe-mutator
+
+        // The Gaussian mutator table on the descriptions page.
+        gaussian.IsBound.ShouldBeTrue();
+        gaussian.Parameters.Keys.ShouldBe<string>(["Positions", "MutationStrength", "MutationStrengthAdaptation"], ignoreOrder: true);
+        gaussian.Parameters.Values.ShouldAllBe(parameter => !parameter.HasKnownDefault);
+        positions.ValueType.ShouldBe(typeof(CountOrFraction));
+        positions.ConstructorArgument.ShouldNotBeNull().Name.ShouldBe("positions");
+        var settings = gaussian.ToPortable();
+        Input(settings, "Positions").ShouldBe(Setting("Positions", required: true, nullable: false,
+            new ParameterShape.Choice([("Count", new ParameterShape.Integer()), ("Fraction", new ParameterShape.Real())])));
+        Input(settings, "MutationStrength").ShouldBe(Setting("MutationStrength", required: true, nullable: false, new ParameterShape.Real()));
+        Input(settings, "MutationStrengthAdaptation").ShouldBe(Child("MutationStrengthAdaptation", required: false, nullable: true));
+        gaussian.Parameters["MutationStrengthAdaptation"].Parameter.ShouldNotBeNull();
+
+        // A constructor default is known without construction.
+        var metric = catalog.Describe("Counted").Bind(mutator.ValueType).Parameters["Metric"];
+        metric.HasKnownDefault.ShouldBeTrue();
+        metric.DefaultValue.ShouldBe(OperatorCountMetric.Invocations);
+    }
+
+    [Fact]
+    public void DescribeAListAndAChoiceForTheSlotTheyFill()
+    {
+        var catalog = Catalog;
+        var mutator = catalog.Describe("GeneticAlgorithm").Bind<IAlgorithm<RealVector>>().Parameters["Mutator"];
+
+        #region describe-list
+        var pipeline = catalog.Describe("PipelineMutator").Bind(mutator.ValueType);
+        var children = pipeline.Parameters["ChildOperators"];
+        #endregion describe-list
+
+        pipeline.ConfigurationType.ShouldBe(typeof(PipelineMutator<RealVector>));
+        (children.IsList, children.IsRequired, children.Participation).ShouldBe((true, true, ParameterParticipation.Child));
+        children.ValueType.ShouldBe(mutator.ValueType);
+        children.ConstructorArgument.ShouldNotBeNull().Name.ShouldBe("childOperators");
+        children.ConstructorArgument.ParameterType.ShouldBe(typeof(IReadOnlyList<IOperator<Mutation, RealVector>>));
+
+        // The observation of a counted algorithm is chosen by name and stays open after binding to an algorithm slot.
+        var counted = catalog.Describe("CountedAlgorithm").Bind<IAlgorithm<RealVector, PopulationState<RealVector>>>();
+        counted.IsBound.ShouldBeFalse();
+        counted.Parameters["Observation"].Choices.ShouldBe(["Calls", "Iterations"]);
+        counted.Parameters["Observation"].IsRequired.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void DescribeAnInputToAClientWithoutClrTypes()
+    {
+        var catalog = Catalog;
+
+        #region describe-portable
+        var json = catalog.Describe("RealVector.GaussianMutator").ToPortable().ToJson();
+        #endregion describe-portable
+
+        PortableInput(json, "Positions").ShouldBe(
+            """{"key":"Positions","required":true,"nullable":false,"participation":"setting","shape":{"kind":"choice","alternatives":{"Count":{"kind":"integer"},"Fraction":{"kind":"real"}}}}""");
+        // The JSON block on the descriptions page, indented for reading.
+        Indented(PortableInput(json, "Positions")).ShouldBe(Lf("""
+            {
+              "key": "Positions",
+              "required": true,
+              "nullable": false,
+              "participation": "setting",
+              "shape": {
+                "kind": "choice",
+                "alternatives": {
+                  "Count": {
+                    "kind": "integer"
+                  },
+                  "Fraction": {
+                    "kind": "real"
+                  }
+                }
+              }
+            }
+            """));
+        PortableInput(json, "MutationStrengthAdaptation").ShouldBe(
+            """{"key":"MutationStrengthAdaptation","required":false,"nullable":true,"participation":"child","shape":{"kind":"configuration"}}""");
+    }
+
+    [Fact]
+    public void FindAlgorithmsBeforeADraftExists()
+    {
+        #region compatibility-root
+        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+        var execution = ExecutionSignature.For<BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>();
+
+        var roots = catalog.FindCompatible(typeof(IAlgorithm<RealVector>), execution);
+        var geneticAlgorithm = roots.Single(match => match.Description.Id == "GeneticAlgorithm");
+        #endregion compatibility-root
+
+        execution.ShouldBe(Sphere);
+        geneticAlgorithm.Compatibility.ShouldBe(Conditional);
+        geneticAlgorithm.Reason.ShouldBe(ChildrenDecide);
+        geneticAlgorithm.Description.ConfigurationType.ShouldBe(typeof(GeneticAlgorithm<RealVector>));
+        roots.Single(match => match.Description.Id == "RealVector.GaussianMutator").Compatibility.ShouldBe(Incompatible);
+        roots.Select(match => match.Description.Id).ShouldBe<string>(catalog.Types.Keys.Order(StringComparer.Ordinal));
+        Should.Throw<ArgumentException>(() => catalog.FindCompatible(typeof(IAlgorithm<>)));
+    }
+
+    [Fact]
+    public void FindMutatorsForTheMutationSlot()
+    {
+        var catalog = Catalog;
+        var execution = Sphere;
+
+        #region compatibility-slot
+        var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm"));
+        var mutators = catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", execution)
+            .Where(match => match.Compatibility != ConfigurationCompatibility.Incompatible)
+            .Select(match => match.ToPortable())
+            .ToArray();
+        #endregion compatibility-slot
+
+        // The compatibility table on the page, with and without an execution.
+        mutators.ShouldBe<PortableConfigurationMatch>(
+        [
+            new("Counted", Conditional, ChildrenDecide),
+            new("PipelineMutator", Conditional, ChildrenDecide),
+            new("RealVector.GaussianMutator", Compatible, null)
+        ]);
+        Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator"))
+            .ShouldBe<string>(["Counted", "PipelineMutator", "RealVector.GaussianMutator"]);
+        Gaussian(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator"))
+            .ShouldBe(new PortableConfigurationMatch("RealVector.GaussianMutator", Conditional, "Execution requirements remain unchecked."));
+        Gaussian(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded)).ShouldBe(new PortableConfigurationMatch(
+            "RealVector.GaussianMutator", Incompatible, "The declared search space, problem or search state rejects this execution."));
+        Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded)).ShouldBe<string>(["Counted", "PipelineMutator"]);
+
+        // The description of a slot answers the same as its path in a draft.
+        var slot = catalog.Describe("GeneticAlgorithm").Bind<IAlgorithm<RealVector>>().Parameters["Mutator"];
+        Portable(catalog.FindCompatible(slot, execution)).ShouldBe(Portable(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", execution)));
+        Should.Throw<ArgumentException>(() => catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "PopulationSize", execution));
+    }
+
+    [Fact]
+    public void AskWhatCouldReplaceAChild()
+    {
+        var catalog = Catalog;
+        var execution = Sphere;
+
+        // The current mutator does not constrain its replacements.
+        Portable(catalog.FindCompatible<IAlgorithm<RealVector>>(CompleteDocument(), "Mutator", execution))
+            .ShouldBe(Portable(catalog.FindCompatible<IAlgorithm<RealVector>>(
+                new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm")), "Mutator", execution)));
+
+        #region compatibility-replace
+        var cycle = new ConfigurationDocument(new ConfigurationDefinition("CycleAlgorithm",
+        [
+            ("Algorithms", new ConfigurationValue.Sequence([new ConfigurationDefinition("GeneticAlgorithm")]))
+        ]));
+
+        var replacing = catalog.FindCompatible<IAlgorithm<RealVector>>(cycle, "Algorithms[0]");
+        var appending = catalog.FindCompatible<IAlgorithm<RealVector>>(cycle, "Algorithms[1]");
+        #endregion compatibility-replace
+
+        var replacement = replacing.Single(match => match.Description.Id == "SharingAlgorithm");
+        replacement.Compatibility.ShouldBe(Conditional);
+        replacement.Description.IsBound.ShouldBeFalse();
+        appending.Single(match => match.Description.Id == "SharingAlgorithm").Description.ConfigurationType
+            .ShouldBe(typeof(SharingAlgorithm<RealVector, PopulationState<RealVector>>));
+        cycle.Root.Parameters["Algorithms"].ShouldBeOfType<ConfigurationValue.Sequence>().Items.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void WriteAndEditADraft()
+    {
+        #region documents-draft
+        var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm",
+        [
+            ("PopulationSize", 50),
+            ("Mutator", new ConfigurationValue.Reference("mutation"))
+        ]),
+        [
+            ("mutation", new ConfigurationDefinition("RealVector.GaussianMutator", [("Positions", 1)]))
+        ]);
+        #endregion documents-draft
+
+        #region documents-edit
+        var edited = draft
+            .WithParameterValue("Mutator.MutationStrength", 0.1)
+            .WithParameterValue("MaximumGenerations", 20);
+
+        var link = edited.GetParameterValue("Mutator");
+        var strength = edited.GetParameterValue("Mutator.MutationStrength");
+        #endregion documents-edit
+
+        link.ShouldBe(new ConfigurationValue.Reference("mutation"));
+        strength.ShouldBe(new ConfigurationValue.Real(0.1));
+        edited.Definitions["mutation"].Parameters["MutationStrength"].ShouldBe(new ConfigurationValue.Real(0.1));
+        draft.Definitions["mutation"].Parameters.ContainsKey("MutationStrength").ShouldBeFalse();
+        edited.ValidateReferences().IsValid.ShouldBeTrue();
+        // A named definition is reported at its own path.
+        Catalog.CheckBuild<IAlgorithm<RealVector>>(draft).Diagnostics.Select(diagnostic => diagnostic.Path)
+            .ShouldBe<string>(["root.Creator", "root.Crossover", "definitions[mutation].MutationStrength"], ignoreOrder: true);
+
+        // A leaf needs its owner, and an unknown type stays editable without a catalog.
+        Should.Throw<KeyNotFoundException>(() => edited.WithParameterValue("Creator.MaxDegreeOfParallelism", 2));
+        var vendor = edited.WithParameterValue("Selector", new ConfigurationDefinition("Vendor.Roulette", [("Pressure", 2)]));
+        ConfigurationJson.Read(ConfigurationJson.Write(vendor)).ShouldBe(vendor);
+        // Replacing the slot rewires it and keeps the definition.
+        var rewired = edited.WithParameterValue("Mutator", new ConfigurationDefinition("PipelineMutator"));
+        rewired.Definitions.ContainsKey("mutation").ShouldBeTrue();
+        // Maps compare by their entries.
+        new ConfigurationDefinition("Type", [("A", 1), ("B", 2)]).ShouldBe(new ConfigurationDefinition("Type", [("B", 2), ("A", 1)]));
+
+        #region documents-null
+        var unlimited = edited.WithParameterValue("MaximumGenerations", ConfigurationValue.Null);
+        var defaultLimit = edited.WithoutParameterValue("MaximumGenerations");
+        #endregion documents-null
+
+        unlimited.Root.Parameters["MaximumGenerations"].ShouldBe(ConfigurationValue.Null);
+        defaultLimit.Root.Parameters.ContainsKey("MaximumGenerations").ShouldBeFalse();
+        Completed(unlimited).MaximumGenerations.ShouldBeNull();
+        Completed(defaultLimit).MaximumGenerations.ShouldBe(1000);
+        Completed(edited.WithoutParameterValue("PopulationSize")).PopulationSize.ShouldBe(100);
+
+        #region documents-references
+        var broken = edited.WithoutDefinition("mutation");
+        var report = broken.ValidateReferences();
+        #endregion documents-references
+
+        report.ToString().ShouldBe("root.Mutator: Missing definition 'mutation'.");
+        ConfigurationJson.Read(ConfigurationJson.Write(broken)).ShouldBe(broken);
+    }
+
+    [Fact]
+    public void AReferenceSharesOneInstanceAndAnInlineCopyDoesNot()
+    {
+        ConfigurationDefinition gaussian = new("RealVector.GaussianMutator", [("Positions", 1), ("MutationStrength", 0.1)]);
+        var linked = new ConfigurationDocument(new ConfigurationDefinition("PipelineMutator",
+            [("ChildOperators", new ConfigurationValue.Sequence([new ConfigurationValue.Reference("m"), new ConfigurationValue.Reference("m")]))]),
+            [("m", gaussian)]);
+        var copied = new ConfigurationDocument(new ConfigurationDefinition("PipelineMutator",
+            [("ChildOperators", new ConfigurationValue.Sequence([gaussian, gaussian]))]));
+
+        var shared = Catalog.Build<PipelineMutator<RealVector>>(linked);
+        var separate = Catalog.Build<PipelineMutator<RealVector>>(copied);
+
+        shared.ChildOperators[0].ShouldBeSameAs(shared.ChildOperators[1]);
+        separate.ChildOperators[0].ShouldBe(separate.ChildOperators[1]);
+        separate.ChildOperators[0].ShouldNotBeSameAs(separate.ChildOperators[1]);
+    }
+
+    [Fact]
+    public void CheckThenBuildTheRoot()
+    {
+        var document = CompleteDocument();
+
+        #region construction-build
+        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+        catalog.CheckBuild<IAlgorithm<RealVector>>(document).ThrowIfInvalid();
+
+        var algorithm = catalog.Build<IAlgorithm<RealVector>>(document);
+        #endregion construction-build
+
+        var ga = algorithm.ShouldBeOfType<GeneticAlgorithm<RealVector>>();
+        ga.Mutator.ShouldBe(new GaussianMutator(1, 0.1));
+        ga.PopulationSize.ShouldBe(50);
+        ga.MaximumGenerations.ShouldBe(20);
+        // Omitted settings take their C# defaults.
+        ga.MutationRate.ShouldBe(0.1);
+        ga.Selector.ShouldBeOfType<TournamentSelector<RealVector>>();
+
+        #region construction-runtime-root
+        Type rootType = typeof(IAlgorithm<RealVector>);
+        catalog.CheckBuild(document, rootType).ThrowIfInvalid();
+        IConfigurationNode root = catalog.Build(document, rootType);
+        #endregion construction-runtime-root
+
+        root.ShouldBe(algorithm);
+    }
+
+    [Fact]
+    public void CheckBuildListsEveryDefect()
+    {
+        var catalog = Catalog;
+        var document = CompleteDocument();
+
+        #region construction-defects
+        var typo = document
+            .WithoutParameterValue("Crossover")
+            .WithoutParameterValue("Mutator.MutationStrength")
+            .WithParameterValue("Mutator.Strength", 0.1);
+
+        Console.WriteLine(catalog.CheckBuild<IAlgorithm<RealVector>>(typo));
+        #endregion construction-defects
+
+        PrintedOutput.Lines().ShouldBe(
+        [
+            "root.Crossover: missing required setting.",
+            "root.Mutator.Strength: unknown setting on 'RealVector.GaussianMutator'.",
+            "root.Mutator.MutationStrength: missing required setting."
+        ]);
+        Should.Throw<InvalidOperationException>(() => catalog.Build<IAlgorithm<RealVector>>(typo)).Message.ShouldContain("root.Crossover");
+    }
+
+    [Fact]
+    public void ValidateAndRunTheBuiltAlgorithm()
+    {
+        var algorithm = Catalog.Build<IAlgorithm<RealVector>>(CompleteDocument());
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        #region construction-run
+        var problem = new TestFunctionProblem(new SphereFunction(4));
+        var search = (IAlgorithm<RealVector, PopulationState<RealVector>>)algorithm;
+        search.Validate(problem).ThrowIfInvalid();
+
+        var finalState = search.RunToCompletion(problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
+        #endregion construction-run
+
+        finalState.Population.EvaluatedCandidates.Count.ShouldBe(50);
+    }
+
+    [Fact]
+    public void ADocumentThatBuildsCanStillFailRunValidation()
+    {
+        var catalog = Catalog;
+        var document = CompleteDocument();
+        var problem = new TestFunctionProblem(new SphereFunction(4));
+
+        #region construction-validation
+        var noPopulation = document.WithParameterValue("PopulationSize", 0);
+        var invalid = catalog.Build<IAlgorithm<RealVector, PopulationState<RealVector>>>(noPopulation);
+
+        Console.WriteLine(invalid.Validate(problem));
+        #endregion construction-validation
+
+        catalog.CheckBuild<IAlgorithm<RealVector>>(noPopulation).IsValid.ShouldBeTrue();
+        PrintedOutput.Lines().ShouldBe(["PopulationSize: must be positive, but is 0"]);
+    }
+
+    [Fact]
+    public void SaveAndReloadAnAlgorithm()
+    {
+        #region persistence-save
+        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+        var algorithm = GeneticAlgorithm.Create(new UniformDistributedCreator(), new DiscreteCrossover(),
+            new GaussianMutator(positions: 1, mutationStrength: 0.1), populationSize: 50, maximumGenerations: 20);
+
+        catalog.CheckExport(algorithm).ThrowIfInvalid();
+        var json = ConfigurationJson.Write(catalog.Export(algorithm));
+        #endregion persistence-save
+
+        #region persistence-load
+        var loaded = catalog.Build<IAlgorithm<RealVector>>(ConfigurationJson.Read(json));
+        #endregion persistence-load
+
+        loaded.ShouldBe(algorithm);
+        loaded.ShouldBe(catalog.Build<IAlgorithm<RealVector>>(CompleteDocument()));
+        // Export writes the defaults the algorithm received.
+        json.ShouldContain("\"type\":\"TournamentSelector\"");
+        json.ShouldContain("\"MutationRate\":0.1");
+        json.ShouldContain("\"PopulationSize\":50");
+
+        // A graph that fails run validation can still be saved for repair.
+        catalog.CheckExport(algorithm with { PopulationSize = 0 }).IsValid.ShouldBeTrue();
+        // A token exists only in this process, and the core catalog does not expose its terminator.
+        var cancellable = algorithm with { Terminator = new CancellationTokenTerminator<RealVector>(TestContext.Current.CancellationToken) };
+        catalog.CheckExport(cancellable).Diagnostics.Select(diagnostic => diagnostic.Path)
+            .ShouldBe<string>(["Terminator.CancellationToken", "Terminator"], ignoreOrder: true);
+        Should.Throw<InvalidOperationException>(() => catalog.Export(cancellable));
+    }
+
+    [Fact]
+    public void SaveADraftBeforeItCanBeBuilt()
+    {
+        #region persistence-draft
+        var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm",
+        [
+            ("PopulationSize", 50),
+            ("Mutator", new ConfigurationValue.Reference("mutation"))
+        ]),
+        [
+            ("mutation", new ConfigurationDefinition("RealVector.GaussianMutator",
+            [
+                ("Positions", 1),
+                ("MutationStrength", 0.1)
+            ]))
+        ]);
+
+        var json = ConfigurationJson.Write(draft);
+        var reopened = ConfigurationJson.Read(json);
+        #endregion persistence-draft
+
+        reopened.ShouldBe(draft);
+        // The JSON block on the persistence page, indented for reading.
+        Indented(json).ShouldBe(Lf("""
+            {
+              "version": 1,
+              "root": {
+                "type": "GeneticAlgorithm",
+                "parameters": {
+                  "Mutator": {
+                    "$ref": "mutation"
+                  },
+                  "PopulationSize": 50
+                }
+              },
+              "definitions": {
+                "mutation": {
+                  "type": "RealVector.GaussianMutator",
+                  "parameters": {
+                    "MutationStrength": 0.1,
+                    "Positions": 1
+                  }
+                }
+              }
+            }
+            """));
+        // A fraction of all positions keeps its kind through a JavaScript client.
+        ConfigurationJson.Write(draft.WithParameterValue("Mutator.Positions", 1.0)).ShouldContain("\"Positions\":{\"$real\":\"1\"}");
+        Catalog.CheckBuild<IAlgorithm<RealVector>>(reopened).IsValid.ShouldBeFalse();
+    }
+
+    private static ConfigurationDocument CompleteDocument()
+    {
+        #region construction-document
+        var document = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm",
+        [
+            ("Creator", new ConfigurationDefinition("RealVector.UniformDistributedCreator")),
+            ("Crossover", new ConfigurationDefinition("RealVector.DiscreteCrossover")),
+            ("Mutator", new ConfigurationDefinition("RealVector.GaussianMutator",
+            [
+                ("Positions", 1),
+                ("MutationStrength", 0.1)
+            ])),
+            ("PopulationSize", 50),
+            ("MaximumGenerations", 20)
+        ]));
+        #endregion construction-document
+        return document;
+    }
+
+    private static GeneticAlgorithm<RealVector> Completed(ConfigurationDocument draft)
+    {
+        var complete = draft
+            .WithParameterValue("Creator", new ConfigurationDefinition("RealVector.UniformDistributedCreator"))
+            .WithParameterValue("Crossover", new ConfigurationDefinition("RealVector.DiscreteCrossover"));
+        return Catalog.Build<GeneticAlgorithm<RealVector>>(complete);
+    }
+
+    private static string[] Offered(IEnumerable<ConfigurationMatch> matches)
+    {
+        return [.. matches.Where(match => match.Compatibility != Incompatible).Select(match => match.Description.Id)];
+    }
+
+    private static PortableConfigurationMatch Gaussian(IEnumerable<ConfigurationMatch> matches)
+    {
+        return matches.Single(match => match.Description.Id == "RealVector.GaussianMutator").ToPortable();
+    }
+
+    private static PortableConfigurationMatch[] Portable(IEnumerable<ConfigurationMatch> matches)
+    {
+        return [.. matches.Select(match => match.ToPortable())];
+    }
+
+    private static PortableParameterDescription Input(PortableConfigurationDescription description, string key)
+    {
+        return description.Parameters.Single(parameter => parameter.Key == key);
+    }
+
+    private static PortableParameterDescription Child(string key, bool required, bool nullable)
+    {
+        return new(key, required, nullable, ParameterParticipation.Child, new ParameterShape.Configuration(), null);
+    }
+
+    private static PortableParameterDescription Setting(string key, bool required, bool nullable, ParameterShape shape)
+    {
+        return new(key, required, nullable, ParameterParticipation.Setting, shape, null);
+    }
+
+    private static string PortableInput(string json, string key)
+    {
+        var parameters = JsonNode.Parse(json)!["parameters"]!.AsArray();
+        return parameters.Single(parameter => parameter!["key"]!.GetValue<string>() == key)!.ToJsonString();
+    }
+
+    private static string Indented(string json)
+    {
+        return Lf(JsonNode.Parse(json)!.ToJsonString(IndentedJson));
+    }
+
+    private static string Lf(string text)
+    {
+        return text.ReplaceLineEndings("\n");
+    }
+}

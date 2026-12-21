@@ -10,6 +10,8 @@
     <ItemGroup>
         <ProjectReference Include="..\..\src\HeuristicLib\HeuristicLib.csproj" />
         <ProjectReference Include="..\..\src\HeuristicLib.Experimental\HeuristicLib.Experimental.csproj" />
+        <!-- The configuration authoring pages generate parameter declarations with [Parameter]. -->
+        <ProjectReference Include="..\..\analyzers\HeuristicLib.Analyzers.Generators\HeuristicLib.Analyzers.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>
 
     <ItemGroup>

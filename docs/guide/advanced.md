@@ -23,6 +23,10 @@ If the new search finishes sooner, it may have evaluated fewer candidates, reuse
 - **Progress.** [Put two traces on the same axis](./execution/observability-and-analysis#put-two-traces-on-the-same-axis) to compare the best score ever evaluated with the scores of surviving candidates.
 - **State.** [Follow a cycle across turns](./fundamentals/configurations#sharing-executors) to see which counters start fresh and which continue.
 
+## Let a user choose the search
+
+When the choice of algorithm comes from an editor or a file, use the [configuration system](/guide/configuration/) to inspect the available components and build a search from the selected settings.
+
 ## When to write a component
 
 If the change fits an existing operator, wrapper or analyzer, keep the algorithm’s search loop. [Choose an extension point](/extend/#choose-an-extension-point) when the behavior you need is missing. For the implementation rules behind these examples, see the [contributor architecture guide](/contributing/architecture/).

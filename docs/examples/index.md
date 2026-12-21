@@ -13,6 +13,10 @@ import ExampleGallery from "../.vitepress/theme/ExampleGallery.vue";
 
 <ExampleGallery />
 
+## Build and save a search
+
+[Choose operators from a catalog](/examples/configuration), run a genetic algorithm on the Sphere problem and reopen the saved configuration.
+
 ## Compare search strategies {#solve-a-problem}
 
 ### Compare algorithms

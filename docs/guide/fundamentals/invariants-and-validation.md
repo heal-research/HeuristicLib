@@ -2,6 +2,8 @@
 
 Why can a mutator compile and still fail when you create a run? A slot checks the candidate type and role. Validation also checks the [run types](#the-other-question-was-it-written-for-this-run-at-all), [candidate invariants](#operator-invariants) and [settings](#settings).
 
+If you are still choosing operators, [query the catalog](/guide/configuration/compatibility) to narrow the choices. Once you have a configured algorithm, check it against the actual problem as described below.
+
 ## Check whether an operator fits your search space
 
 For compatibility with a problem and search space, check two things.

@@ -84,7 +84,7 @@ Both rules are errors in the `Architecture` category. These diagnostics are guar
 
 ## Optional parameter generation
 
-Add the optional `HEAL.HeuristicLib.Analyzers` package to the project that declares the record. Use the same version as `HEAL.HeuristicLib` and set `PrivateAssets="all"` to keep the tooling local. The core package works independently, including [configuration documents](/guide/interop/configuration).
+Add the optional `HEAL.HeuristicLib.Analyzers` package to the project that declares the record. Use the same version as `HEAL.HeuristicLib` and set `PrivateAssets="all"` to keep the tooling local. The core package works independently, including [configuration documents](/guide/configuration/documents).
 
 Import `HEAL.HeuristicLib.Execution` for the assembly-local `[Parameter]` attribute. A property annotation selects generation for the record. Use `[property: Parameter]` on a positional record parameter.
 
@@ -104,7 +104,7 @@ Use a public or internal top-level partial record implementing `IConfigurationNo
 - `Parameter` for a single child configuration, also when an interface or an abstract configuration type declares the slot.
 - `SettingParameter` for plain data: a concrete type that is no configuration and whose type arguments and collection elements are plain data. Numbers, strings, enums, `CountOrFraction`, `RealVector`, `TimeSpan` and a consumer's `Waypoint` record qualify, as do their nullable forms.
 
-Generation never looks for converters. Whether a host can save and rebuild a generated setting depends on the converters of its catalog, as [Add a setting type](/guide/interop/configuration#add-a-setting-type) describes.
+Generation never looks for converters. Whether a host can save and rebuild a generated setting depends on the converters of its catalog, as [advanced configuration authoring](/extend/configuration-advanced) describes.
 
 Keep a record's declarations handwritten when a property's type could hold a configuration that a setting would hide from walks: a list or another collection of configurations, a reference list, a delegate, a type parameter, an interface or abstract type that is no configuration, `object`, or a collection without an element type. Also keep them handwritten for custom child execution or search space mappings. The generator does not inspect a type's members, so a concrete type that stores configurations in its members becomes a setting, as it would for a handwritten `Parameter`. Make such a value a configuration of its own instead.
 

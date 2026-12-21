@@ -1,0 +1,81 @@
+# Saving and loading configurations
+
+Save a configuration graph as JSON and rebuild it in another process. The same format stores drafts that cannot be built yet, so a user can continue them later.
+
+The examples build a genetic algorithm for `IAlgorithm<RealVector>` that mutates one position with Gaussian noise of strength 0.1, for the four-dimensional Sphere problem.
+
+::: details Namespaces for the examples
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#imports{csharp}
+:::
+
+## Save a configuration graph
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#persistence-save{csharp}
+
+`Export` captures the effective settings of the graph as a document, including the defaults the algorithm received, such as its tournament selector and its mutation rate. The saved search therefore does not depend on the defaults of the library that loads it. A configuration that several slots hold becomes a named definition, so the link survives.
+
+`CheckExport` reports what this catalog cannot save, at the path of each node, without throwing. `Export` throws an `InvalidOperationException` instead. Saving depends only on the catalog, not on run validation. A graph with a population of zero can be saved and loaded again for repair.
+
+Some values exist only in the running process. A `CancellationTokenTerminator` holds a cancellation token, and some settings hold callbacks. For an algorithm with that terminator, `CheckExport` reports `Terminator.CancellationToken` for the token and `Terminator`, because the core catalog does not expose that terminator. A setting type without a conversion in the catalog cannot be saved either.
+
+## Load it
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#persistence-load{csharp}
+
+`Read` parses the JSON without a catalog. `Build` then checks and constructs the document, as [Constructing configurations](./construction) describes. The loaded algorithm equals the saved one. The loading process needs a catalog that exposes every saved identifier and converts every saved setting.
+
+## Save a draft
+
+A document that cannot be built yet can still be saved. Write it directly instead of exporting a graph:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#persistence-draft{csharp}
+
+`Write` produces compact JSON and sorts the setting keys and definition identifiers ordinally. Indented for reading, the draft is:
+
+```json
+{
+  "version": 1,
+  "root": {
+    "type": "GeneticAlgorithm",
+    "parameters": {
+      "Mutator": {
+        "$ref": "mutation"
+      },
+      "PopulationSize": 50
+    }
+  },
+  "definitions": {
+    "mutation": {
+      "type": "RealVector.GaussianMutator",
+      "parameters": {
+        "MutationStrength": 0.1,
+        "Positions": 1
+      }
+    }
+  }
+}
+```
+
+- `version` is the format version. Only version `1` can currently be built.
+- `root` holds the root definition. `definitions` holds the named definitions and is omitted when there are none.
+- A definition has a `type`, which is a catalog identifier, and optional `parameters`.
+- `{"$ref": "mutation"}` links to the named definition `mutation`.
+
+Reading keeps unknown types, unknown settings and broken references, so a user can repair a draft or open it with a larger catalog. Reading rejects extra envelope fields and duplicate keys. Use `ValidateReferences` and `CheckBuild` to find what is missing.
+
+## Numbers that keep their kind
+
+A JavaScript client can rewrite `1.0` as `1`. The writer therefore tags values whose kind would otherwise be lost. A fraction of all positions, `Positions` set to `1.0`, is written as `{"$real":"1"}`, while the count `1` stays the plain number `1`. Integers beyond JavaScript's safe range use `$integer`, decimals use `$decimal`, and infinities, NaN and negative zero use `$real`.
+
+A document stores a value independently of the setting that receives it. A draft can hold `256` for a `byte` setting. `CheckBuild` reports the out-of-range value at that setting's path. The [configuration document format](/reference/configuration-format) lists every encoding and how each setting type reads it.
+
+## Keep the library version with the file
+
+The document format is experimental. HeuristicLib does not migrate documents between format versions, and a document in a newer format can fail to parse in an older library. A document with another version number can still be read and edited, but `CheckBuild` reports it at `version`. Store the library version next to saved documents.
+
+A document saves configurations only. It does not save problems, data sets or experiments. A substitution is never stored. Save the configuration that it produced instead.
+
+## Next step
+
+- [Build and save a search](/examples/configuration) follows the whole route in one program, from the catalog to a run on the Sphere problem.
+- [Integrating external applications](/guide/interop/configuration) connects an editor or a client in another language.

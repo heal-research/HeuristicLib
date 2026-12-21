@@ -4,6 +4,8 @@ Use one algorithm as the starting point for several experiments. You can change 
 
 An algorithm and its operators are immutable **configurations**. A run builds [executors](/guide/#configurations-and-executors) from them. If you already have a working algorithm, jump to [changing a configuration](#change-the-configuration) or [sharing executors](#sharing-executors).
 
+If you want to discover available operators before creating an algorithm, start with the [configuration system](/guide/configuration/). You can also [save an existing graph](/guide/configuration/persistence) for another process to load.
+
 ## The configuration graph
 
 A configuration holds child configurations. A genetic algorithm holds its creator, crossover, mutator, selector and evaluator. A cycle holds the algorithms it repeats. Together they form the **configuration graph** below the algorithm you pass to a run.
