@@ -2,7 +2,7 @@
 
 Demonstrations that drive HeuristicLib from Python through pythonnet.
 
-These are not part of `HEAL.HeuristicLib.slnx`, so solution validation does not build or test them. Their own tests in `tests` run every sample. The `python-samples` job of the [CI workflow](../.github/workflows/ci.yml) runs those tests on every push and pull request.
+These are not part of `HEAL.HeuristicLib.slnx`, so solution validation does not build or test them. Their own tests in `tests` run every sample. The `Test Python samples` job of the [CI workflow](../.github/workflows/ci.yml) runs those tests on every push and pull request.
 
 C# samples, which do break on an API change, live in [`samples`](../samples).
 
