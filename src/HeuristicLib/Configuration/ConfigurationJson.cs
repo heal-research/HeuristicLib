@@ -10,6 +10,22 @@ namespace HEAL.HeuristicLib.Configuration;
 /// <summary>Reads and writes configuration documents without resolving types or references.</summary>
 public static class ConfigurationJson
 {
+    // Utf8JsonWriter replaces isolated surrogates with U+FFFD, which can even merge distinct keys.
+    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+
+    internal static string RequireUnicode(string text)
+    {
+        try
+        {
+            StrictUtf8.GetByteCount(text);
+            return text;
+        }
+        catch (EncoderFallbackException error)
+        {
+            throw new JsonException("Configuration text contains an unpaired surrogate.", error);
+        }
+    }
+
     public static string Write(ConfigurationDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -35,7 +51,7 @@ public static class ConfigurationJson
         writer.WriteStartObject();
         foreach (var (key, value) in map.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
-            writer.WritePropertyName(key);
+            writer.WritePropertyName(RequireUnicode(key));
             WriteValue(writer, value);
         }
         writer.WriteEndObject();
@@ -47,7 +63,7 @@ public static class ConfigurationJson
         {
             case ConfigurationDefinition definition:
                 writer.WriteStartObject();
-                writer.WriteString("type", definition.Type);
+                writer.WriteString("type", RequireUnicode(definition.Type));
                 if (definition.Parameters.Count > 0)
                 {
                     writer.WritePropertyName("parameters");
@@ -73,13 +89,13 @@ public static class ConfigurationJson
                 writer.WriteEndArray();
                 break;
             case Value.Reference reference:
-                WriteTag(writer, "$ref", reference.Id);
+                WriteTag(writer, "$ref", RequireUnicode(reference.Id));
                 break;
             case Value.Boolean boolean:
                 writer.WriteBooleanValue(boolean.Value);
                 break;
             case Value.Text text:
-                writer.WriteStringValue(text.Value);
+                writer.WriteStringValue(RequireUnicode(text.Value));
                 break;
             case Value.Integer integer:
                 // JSON clients using binary64 numbers cannot distinguish all integers above this boundary.

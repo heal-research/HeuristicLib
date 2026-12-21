@@ -8,6 +8,18 @@ namespace HEAL.HeuristicLib.Tests.Configuration;
 public sealed class ConfigurationJsonTests
 {
     [Fact]
+    public void WritingRejectsUnpairedSurrogatesBeforeTheyCanChangeTextOrMergeKeys()
+    {
+        var text = new ConfigurationDocument(new ConfigurationDefinition("sample", [("Value", "\ud800")]));
+        var keys = new ConfigurationDocument(new ConfigurationDefinition("sample", [("\udc00", 1), ("\ufffd", 2)]));
+        var valid = new ConfigurationDocument(new ConfigurationDefinition("sample", [("\ufffd", "\U0001f600")]));
+
+        Should.Throw<JsonException>(() => ConfigurationJson.Write(text));
+        Should.Throw<JsonException>(() => ConfigurationJson.Write(keys));
+        ConfigurationJson.Read(ConfigurationJson.Write(valid)).ShouldBe(valid);
+    }
+
+    [Fact]
     public void UnknownDefinitionsAndUnresolvedReferencesSurviveInOrdinalKeyOrder()
     {
         var document = ConfigurationJson.Read("""

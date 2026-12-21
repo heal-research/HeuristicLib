@@ -21,7 +21,7 @@ public sealed record PortableConfigurationDescription(string Id, bool IsBound, V
         {
             writer.WriteStartObject();
             writer.WriteNumber("version", Version);
-            writer.WriteString("id", Id);
+            writer.WriteString("id", ConfigurationJson.RequireUnicode(Id));
             writer.WriteBoolean("isBound", IsBound);
             writer.WriteStartArray("parameters");
             foreach (var parameter in Parameters)
@@ -35,7 +35,7 @@ public sealed record PortableConfigurationDescription(string Id, bool IsBound, V
     private static void WriteParameter(Utf8JsonWriter writer, PortableParameterDescription parameter)
     {
         writer.WriteStartObject();
-        writer.WriteString("key", parameter.Key);
+        writer.WriteString("key", ConfigurationJson.RequireUnicode(parameter.Key));
         writer.WriteBoolean("required", parameter.Required);
         writer.WriteBoolean("nullable", parameter.Nullable);
         writer.WriteString("participation", parameter.Participation switch
@@ -82,7 +82,7 @@ public sealed record PortableConfigurationDescription(string Id, bool IsBound, V
             case ParameterShape.Enumeration enumeration:
                 writer.WriteStartArray("choices");
                 foreach (var name in enumeration.Choices)
-                    writer.WriteStringValue(name);
+                    writer.WriteStringValue(ConfigurationJson.RequireUnicode(name));
                 writer.WriteEndArray();
                 break;
             case ParameterShape.Sequence sequence:
@@ -101,7 +101,7 @@ public sealed record PortableConfigurationDescription(string Id, bool IsBound, V
         writer.WriteStartObject(name);
         foreach (var (key, shape) in shapes.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
-            writer.WritePropertyName(key);
+            writer.WritePropertyName(ConfigurationJson.RequireUnicode(key));
             WriteShape(writer, shape);
         }
         writer.WriteEndObject();

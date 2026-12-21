@@ -20,6 +20,16 @@ public sealed class ConverterDiscoveryTests
         new(new ConfigurationDefinition("Consumer.WaypointOffset", [("Target", target)]));
 
     [Fact]
+    public void WholeCoordinatesCanArriveAsJsonIntegers()
+    {
+        var document = ConfigurationJson.Read("""
+            {"version":1,"root":{"type":"Consumer.WaypointOffset","parameters":{"Target":[1,2]}}}
+            """);
+
+        Consumer.Build<WaypointOffset>(document).Target.ShouldBe(new Waypoint(1, 2));
+    }
+
+    [Fact]
     public void TheLibraryConvertersAreOrdinaryDiscoveredConverters()
     {
         var positions = Library.Describe("RealVector.GaussianMutator").ToPortable().Parameters.Single(p => p.Key == "Positions");

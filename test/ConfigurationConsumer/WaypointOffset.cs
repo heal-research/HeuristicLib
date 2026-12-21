@@ -16,10 +16,22 @@ public sealed class WaypointConverter : IConfigurationValueConverter<Waypoint>
     public ConfigurationValue Encode(Waypoint value) => new ConfigurationValue.Sequence([value.X, value.Y]);
 
     public Waypoint Decode(ConfigurationValue value) =>
-        value is ConfigurationValue.Sequence { Items: { Count: 2 } items } && items[0] is ConfigurationValue.Real x &&
-        items[1] is ConfigurationValue.Real y
-            ? new Waypoint(x.Value, y.Value)
+        value is ConfigurationValue.Sequence { Items: { Count: 2 } items }
+            ? new Waypoint(Coordinate(items[0]), Coordinate(items[1]))
             : throw new InvalidOperationException("expected two coordinates.");
+
+    private static double Coordinate(ConfigurationValue value)
+    {
+        if (value is ConfigurationValue.Real real)
+            return real.Value;
+        if (value is ConfigurationValue.Integer integer)
+        {
+            var number = double.CreateTruncating(integer.Value);
+            if (double.IsFinite(number) && new System.Numerics.BigInteger(number) == integer.Value)
+                return number;
+        }
+        throw new InvalidOperationException("expected a real coordinate.");
+    }
 }
 
 /// <summary>A consumer's adaptation with a setting that only a discovered converter makes portable.</summary>

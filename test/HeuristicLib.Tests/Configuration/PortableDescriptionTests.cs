@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Configuration;
@@ -13,6 +14,14 @@ namespace HEAL.HeuristicLib.Tests.Configuration;
 public sealed class PortableDescriptionTests
 {
     private static readonly ConfigurationCatalog Catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+
+    [Fact]
+    public void ExportDoesNotSubstituteCharactersInACatalogIdentifier()
+    {
+        var description = new PortableConfigurationDescription("consumer.\ud800", true, []);
+
+        Should.Throw<JsonException>(() => description.ToJson());
+    }
 
     [Fact]
     public void AnOpenAndABoundAlgorithmDescribeTheSameInputs()
