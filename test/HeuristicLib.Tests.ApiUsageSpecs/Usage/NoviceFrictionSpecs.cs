@@ -321,13 +321,13 @@ public class NoviceFrictionSpecs
         var problemBound = new DimensionCountingMutator();
 
         // A scope serves one run, so each triple is asked in its own.
-        ResolutionScope.Create()
+        ResolutionScope.Create(TestContext.Current.CancellationToken)
             .TryResolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problemBound, new TestFunctionProblem(new SphereFunction(3)), out var executor, out var reason)
             .ShouldBeTrue();
         executor.ShouldNotBeNull();
         reason.ShouldBeNull();
 
-        ResolutionScope.Create()
+        ResolutionScope.Create(TestContext.Current.CancellationToken)
             .TryResolve<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problemBound, new TestFunctionProblem(new SphereFunction(3)), out var wrong, out var refusal)
             .ShouldBeFalse();
         wrong.ShouldBeNull();

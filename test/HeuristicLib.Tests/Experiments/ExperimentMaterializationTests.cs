@@ -94,9 +94,9 @@ public class ExperimentMaterializationTests
         var byName = algorithm.AsParameterGrid().VaryBy("PopulationSize", [20, 40]);
         var byLambda = algorithm.AsParameterGrid().VaryBy([20, 40], (configuration, size) => configuration with { PopulationSize = size });
 
-        var descriptorRun = Experiment.Create(byDescriptor).CreateRun(problem, RandomNumberGenerator.Create(42));
-        var nameRun = Experiment.Create(byName).CreateRun(problem, RandomNumberGenerator.Create(42));
-        var lambdaRun = Experiment.Create(byLambda).CreateRun(problem, RandomNumberGenerator.Create(42));
+        var descriptorRun = Experiment.Create(byDescriptor).CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+        var nameRun = Experiment.Create(byName).CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+        var lambdaRun = Experiment.Create(byLambda).CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         descriptorRun.Trials.Select(trial => trial.Algorithm).ShouldBe(lambdaRun.Trials.Select(trial => trial.Algorithm));
         nameRun.Trials.Select(trial => trial.Algorithm).ShouldBe(descriptorRun.Trials.Select(trial => trial.Algorithm));
@@ -116,7 +116,7 @@ public class ExperimentMaterializationTests
         var interceptor = new IdentityInterceptor<RealVector, PopulationState<RealVector>>();
         var parameter = GeneticAlgorithm<RealVector>.InterceptorParameter;
         var grid = byName ? algorithm.AsParameterGrid().VaryBy(parameter.Name, [interceptor]) : algorithm.AsParameterGrid().VaryBy(parameter, [interceptor]);
-        var run = Experiment.Create(grid).CreateRun(new TestFunctionProblem(new RastriginFunction(2)), RandomNumberGenerator.Create(42));
+        var run = Experiment.Create(grid).CreateRun(new TestFunctionProblem(new RastriginFunction(2)), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         var trial = run.Trials.Single();
         trial.Algorithm.PopulationSize.ShouldBe(20);
@@ -137,7 +137,7 @@ public class ExperimentMaterializationTests
             .VaryBy([5], (configuration, extra) => configuration with { PopulationSize = configuration.PopulationSize + extra });
         var experiment = Experiment.Create([grid, algorithm.AsParameterGrid()]);
 
-        var run = experiment.CreateRun(new TestFunctionProblem(new RastriginFunction(2)), RandomNumberGenerator.Create(42));
+        var run = experiment.CreateRun(new TestFunctionProblem(new RastriginFunction(2)), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         run.Trials[0].Settings.AsEnumerable().ShouldBe([new ParameterValue("PopulationSize", size, 25), new("MutationRate", rate, 0.2)]);
         run.Trials[1].Settings.ShouldBeEmpty();
@@ -151,7 +151,7 @@ public class ExperimentMaterializationTests
             .VaryBy("Mutator.MutationStrength", [0.1, 0.3])
             .VaryBy("Selector.TournamentSize", [2]);
 
-        var run = Experiment.Create(grid).CreateRun(new TestFunctionProblem(new RastriginFunction(2)), RandomNumberGenerator.Create(42));
+        var run = Experiment.Create(grid).CreateRun(new TestFunctionProblem(new RastriginFunction(2)), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         run.Trials.Select(trial => ((GaussianMutator)trial.Algorithm.Mutator).MutationStrength).ShouldBe([0.1, 0.3]);
         run.Trials[1].Settings.Select(setting => (setting.Path, setting.Value)).ShouldBe([("Mutator.MutationStrength", (object?)0.3), ("Selector.TournamentSize", 2)]);
@@ -167,7 +167,7 @@ public class ExperimentMaterializationTests
             .VaryBy(strength, [0.1, 0.3])
             .VaryBy("Mutator.MutationStrength", [0.2]);
 
-        var run = Experiment.Create(grid).CreateRun(new TestFunctionProblem(new RastriginFunction(2)), RandomNumberGenerator.Create(42));
+        var run = Experiment.Create(grid).CreateRun(new TestFunctionProblem(new RastriginFunction(2)), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         run.Trials.ShouldAllBe(trial => trial.Settings.Length == 1);
         run.Trials.Select(trial => trial.Settings[0]).ShouldAllBe(setting => setting.Path == "Mutator.MutationStrength" && (double)setting.Value! == 0.2);
@@ -248,7 +248,7 @@ public class ExperimentMaterializationTests
         var byName = cycle.AsParameterGrid().VaryBy<ValueArray<IAlgorithm<RealVector, PopulationState<RealVector>>>>("Algorithms", [[ga, es], [ga]]);
         var problem = new TestFunctionProblem(new RastriginFunction(2));
 
-        var run = Experiment.Create([byDescriptor, byName]).CreateRun(problem, RandomNumberGenerator.Create(42));
+        var run = Experiment.Create([byDescriptor, byName]).CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         run.Trials.Select(trial => trial.Algorithm.Algorithms.Count).ShouldBe([2, 1, 2, 1]);
         foreach (var trial in run.Trials)
@@ -279,7 +279,7 @@ public class ExperimentMaterializationTests
         var counts = ga.AsParameterGrid().VaryBy("Mutator.Positions", [1, 2]);
         var fractions = ga.AsParameterGrid().VaryBy("Mutator.Positions", [0.5, 1.0]);
 
-        var run = Experiment.Create([rates, counts, fractions]).CreateRun(new TestFunctionProblem(new SphereFunction(2)), RandomNumberGenerator.Create(42));
+        var run = Experiment.Create([rates, counts, fractions]).CreateRun(new TestFunctionProblem(new SphereFunction(2)), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         run.Trials.Select(trial => trial.Settings.Single().Value).ShouldBe(
             [0.0, 1.0, CountOrFraction.FromCount(1), CountOrFraction.FromCount(2), CountOrFraction.FromFraction(0.5), CountOrFraction.FromFraction(1.0)]);
@@ -400,9 +400,9 @@ public class ExperimentMaterializationTests
         var first = FuncProblem.Create((int value) => value, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
         var second = FuncProblem.Create((int value) => -value, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
 
-        var shared = experiment.CreateRun([first, second], RandomNumberGenerator.Create(42));
+        var shared = experiment.CreateRun([first, second], RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
         var independent = experiment with { ShareRandomStreamsAcrossParameterCandidates = false };
-        var independentRun = independent.CreateRun([first, second], RandomNumberGenerator.Create(42));
+        var independentRun = independent.CreateRun([first, second], RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         shared.Trials.Select(trial => (trial.ProblemPosition, trial.ParameterCandidateIndex, trial.Repetition)).ShouldBe([
             (0, 0, 0), (0, 0, 1), (0, 1, 0), (0, 1, 1), (1, 0, 0), (1, 0, 1), (1, 1, 0), (1, 1, 1)
@@ -428,7 +428,7 @@ public class ExperimentMaterializationTests
         IReadOnlyList<IProblem<RealVector, BoundedRealVectorSearchSpace>> problems = [first, second];
 
         var grid = ExperimentTestSupport.CreateGeneticAlgorithm().AsParameterGrid();
-        var run = Experiment.Create(grid).CreateRun(problems, RandomNumberGenerator.Create(42));
+        var run = Experiment.Create(grid).CreateRun(problems, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         run.Trials[0].Problem.ShouldBeSameAs(first);
         run.Trials[1].Problem.ShouldBeSameAs(second);

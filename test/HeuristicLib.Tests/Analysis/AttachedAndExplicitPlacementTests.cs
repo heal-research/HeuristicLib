@@ -31,7 +31,7 @@ public sealed class AttachedAndExplicitPlacementTests
         var invocations = new Counter();
         var candidates = new Counter();
         var duration = new Duration();
-        var scope = ResolutionScope.Create(time);
+        var scope = ResolutionScope.Create(time, TestContext.Current.CancellationToken);
         var placed = attached
             ? evaluator.Substitute(evaluator.Invocations.Counting(invocations), evaluator.Invocations.CountingCandidates(candidates), evaluator.Invocations.Timing(duration))
             : evaluator.Counted(invocations).Counted(candidates, OperatorCountMetric.Candidates).Timed(duration);
@@ -55,7 +55,7 @@ public sealed class AttachedAndExplicitPlacementTests
         IOperator<Evaluation, int> evaluator = new FlakyEvaluator(new ManualTimeProvider());
         var evaluations = new Counter();
         var batches = evaluator.Invocations.Trace(observation => observation.Candidates.Count, [evaluations.Clock]);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var placed = attached
             ? evaluator.Retry(2).Substitute(batches, evaluator.Invocations.Counting(evaluations))
             : evaluator.Counted(evaluations).Observed(batches).Retry(2);
@@ -132,7 +132,7 @@ public sealed class AttachedAndExplicitPlacementTests
         IOperator<Evaluation, int> evaluator = new ProblemEvaluator<int>();
         var evaluations = new Counter();
         var terminator = new AfterOperatorCountTerminator<int>(evaluations, 2);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var placed = attached ? evaluator.Substitute(evaluator.Invocations.Counting(evaluations)) : evaluator.Counted(evaluations);
         var typed = scope.For<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(IntegerProblem);
         var termination = terminatorFirst ? typed.Resolve(terminator) : null;
@@ -208,7 +208,7 @@ public sealed class AttachedAndExplicitPlacementTests
         var first = evaluator.Invocations.Trace(observation => observation.Candidates.Count, [candidates.Clock]);
         var second = evaluator.Invocations.Trace(observation => -observation.Candidates.Count, [candidates.Clock]);
         var (outer, inner) = swap ? (second, first) : (first, second);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = Resolve(root, evaluator.Substitute(outer, inner, evaluator.Invocations.CountingCandidates(candidates)));
 
         executor.Evaluate([1, 2], RandomNumberGenerator.Create(1));
@@ -229,7 +229,7 @@ public sealed class AttachedAndExplicitPlacementTests
         IOperator<Checksum, int> checksum = new IncrementingChecksum();
         var reads = new Counter();
         var values = checksum.Invocations.Trace(observation => observation.Result, [reads.Clock]);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var placed = attached ? checksum.Substitute(values, checksum.Invocations.Counting(reads)) : checksum.Counted(reads).Observed(values);
         var executor = scope.For<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(IntegerProblem).Resolve(placed);
 
@@ -248,7 +248,7 @@ public sealed class AttachedAndExplicitPlacementTests
         var second = new IncrementingChecksum();
         var reads = first.Invocations.Trace(observation => observation.Checksum);
         var observed = first.Observed(reads) with { ChildOperator = second };
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         scope.For<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(IntegerProblem).Resolve(observed)
             .Read(RandomNumberGenerator.Create(1));
@@ -300,7 +300,7 @@ public sealed class AttachedAndExplicitPlacementTests
         IOperator<Evaluation, int> evaluator = new FlakyEvaluator(time);
         var duration = new Duration();
         var trace = evaluator.Invocations.Trace(observation => observation.Candidates.Count, [duration.Clock]);
-        var scope = ResolutionScope.Create(time);
+        var scope = ResolutionScope.Create(time, TestContext.Current.CancellationToken);
         var executor = Resolve(scope, evaluator.Substitute(trace, evaluator.Invocations.Timing(duration)));
 
         Should.Throw<RetryableOperationException>(() => executor.Evaluate([1], RandomNumberGenerator.Create(1)));

@@ -29,7 +29,7 @@ public class MoveRoleResolutionTests
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 2));
         INeighborhood<RealVector, int> neighborhood = new ShiftNeighborhood();
         var (creations, applications, evaluations) = (new Counter(), new Counter(), new Counter());
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var scope = root
             .For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem);
         var random = RandomNumberGenerator.Create(1);
@@ -64,7 +64,7 @@ public class MoveRoleResolutionTests
             .Counting(neighborhood.MoveCreator, out var creations)
             .Counting(neighborhood.MoveApplier, out var applications)
             .Counting(neighborhood.MoveEvaluator, out var evaluations);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var scope = root.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem);
         var random = RandomNumberGenerator.Create(1);
         var candidate = new RealVector(0.0, 0.0);
@@ -99,7 +99,7 @@ public class MoveRoleResolutionTests
     public void BoundMoveOperators_ResolveOverTheirOwnSearchSpaceAndProblem()
     {
         INeighborhood<RealVector, int> neighborhood = new ShiftNeighborhood();
-        var scope = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(new TestFunctionProblem(new HEAL.HeuristicLib.Problems.TestFunctions.SphereFunction(1)));
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(new TestFunctionProblem(new HEAL.HeuristicLib.Problems.TestFunctions.SphereFunction(1)));
 
         scope.Resolve(neighborhood.MoveCreator).ShouldNotBeNull();
         scope.Resolve(neighborhood.MoveApplier).ShouldNotBeNull();
@@ -110,7 +110,7 @@ public class MoveRoleResolutionTests
     public void BoundMoveOperators_AreReportedOverAWiderProblem()
     {
         INeighborhood<RealVector, int> neighborhood = new ShiftNeighborhood();
-        var scope = ResolutionScope.Create()
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken)
             .For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(new TestFunctionProblem(new HEAL.HeuristicLib.Problems.TestFunctions.SphereFunction(1)));
 
         scope.TryResolve(neighborhood.MoveCreator, out _, out var reason).ShouldBeFalse();
@@ -124,7 +124,7 @@ public class MoveRoleResolutionTests
     {
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 2));
         var neighborhood = new ShiftNeighborhood();
-        var scope = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem);
         var creator = scope.Resolve(((INeighborhood<RealVector, int>)neighborhood).MoveCreator);
         var applier = scope.Resolve(((INeighborhood<RealVector, int>)neighborhood).MoveApplier);
         var random = RandomNumberGenerator.Create(1);

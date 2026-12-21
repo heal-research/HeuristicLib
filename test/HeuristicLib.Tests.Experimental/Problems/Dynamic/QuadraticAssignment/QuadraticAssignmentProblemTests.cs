@@ -37,7 +37,7 @@ public class QuadraticAssignmentProblemTests
         var b = QuadraticAssignmentProblemHelper.CreateDefaultB();
         using var dyn = new InterpolatedQuadraticAssignmentProblem(a, b, rng, 0.0, 0.1, true);
         var sol = Permutation.Range(a.Size);
-        var costDyn = dyn.Evaluate([sol], TestRandoms.NoRandom)[0];
+        var costDyn = dyn.Evaluate([sol], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0];
         var costA = new QuadraticAssignmentProblem(a).Evaluate(sol, TestRandoms.NoRandom, TestContext.Current.CancellationToken);
         // Each nonzero flow contributes in both directions for the identity assignment.
         costA[0].ShouldBe(2 * (2 + 3 + 4 + 3));
@@ -54,7 +54,7 @@ public class QuadraticAssignmentProblemTests
 
         dyn.UpdateOnce();
         var sol = Permutation.Range(a.Size);
-        var costDyn = dyn.Evaluate([sol], TestRandoms.NoRandom)[0];
+        var costDyn = dyn.Evaluate([sol], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0];
         var costB = new QuadraticAssignmentProblem(b).Evaluate(sol, TestRandoms.NoRandom, TestContext.Current.CancellationToken);
         costDyn.ShouldBe(costB);
     }
@@ -84,8 +84,8 @@ public class QuadraticAssignmentProblemTests
         var solution = Permutation.Range(baseData.Size);
         var expected = new QuadraticAssignmentProblem(baseData).Evaluate(solution, TestRandoms.NoRandom, TestContext.Current.CancellationToken);
 
-        problem.Evaluate([solution], TestRandoms.NoRandom)[0].ShouldBe(expected);
+        problem.Evaluate([solution], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0].ShouldBe(expected);
         problem.UpdateOnce();
-        problem.Evaluate([solution], TestRandoms.NoRandom)[0].ShouldBe(expected);
+        problem.Evaluate([solution], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0].ShouldBe(expected);
     }
 }

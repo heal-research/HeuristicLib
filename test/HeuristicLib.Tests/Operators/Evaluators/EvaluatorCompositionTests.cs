@@ -14,7 +14,7 @@ public class EvaluatorCompositionTests
     public void CachingEvaluator_MisalignedEvaluationsPublishNoEntries(int returnedCount)
     {
         var cached = new MisalignedEvaluator(returnedCount).Cached();
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(cached, CreateProblem());
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(cached, CreateProblem());
         var random = RandomNumberGenerator.Create(0);
 
         Should.Throw<InvalidOperationException>(() => executor.Evaluate([1, 2, 1], random));
@@ -28,10 +28,10 @@ public class EvaluatorCompositionTests
     {
         var observed = CreateEvaluator();
         var evaluator = observed.Cached().Counting(observed, out var counter);
-        var firstScope = ResolutionScope.Create();
+        var firstScope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var problem = CreateProblem();
         var firstExecutor = firstScope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator, problem);
-        var secondScope = ResolutionScope.Create();
+        var secondScope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var secondExecutor = secondScope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator, problem);
 
         firstExecutor.Evaluate([1], RandomNumberGenerator.Create(1));
@@ -47,10 +47,10 @@ public class EvaluatorCompositionTests
     {
         var observed = CreateEvaluator();
         var evaluator = observed.LimitEvaluations(2, enforceLimitWithinBatch: true).Counting(observed, out var counter, OperatorCountMetric.Candidates);
-        var firstScope = ResolutionScope.Create();
+        var firstScope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var problem = CreateProblem();
         var firstExecutor = firstScope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator, problem);
-        var secondScope = ResolutionScope.Create();
+        var secondScope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var secondExecutor = secondScope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator, problem);
 
         var limited = firstExecutor.Evaluate([1, 2, 3], RandomNumberGenerator.Create(1));
@@ -66,7 +66,7 @@ public class EvaluatorCompositionTests
     {
         var observed = CreateEvaluator();
         var evaluator = observed.AsRepeated(2, ObjectiveVectorAggregation.Mean).Counting(observed, out var counter);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var problem = CreateProblem();
         var executor = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator, problem);
 
@@ -83,7 +83,7 @@ public class EvaluatorCompositionTests
             static candidate => new ObjectiveVector(candidate, -2.0 * candidate),
             DummySearchSpace<int>.Instance,
             MultiObjective.Minimize(2));
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator, problem);
 
         var result = executor.Evaluate([3], RandomNumberGenerator.Create(1));
 
@@ -96,7 +96,7 @@ public class EvaluatorCompositionTests
         var evaluator = CreateEvaluator().ScaledToBestKnown(new ObjectiveVector(0.0),
             RelativeQualityZeroBestKnownPolicy.Difference);
         var problem = CreateProblem();
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator, problem);
 
         var result = executor.Evaluate([3], RandomNumberGenerator.Create(1));
 

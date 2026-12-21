@@ -205,7 +205,7 @@ public class BatchExecutionTests
         Func<IRandomNumberGenerator, long, long> operation = (item, scale) => item.NextInt(int.MaxValue) * scale;
 
         BatchExecution.Sequential(count, factor, operation, RandomNumberGenerator.Create(42)).ShouldBe(expected);
-        BatchExecution.Execute(count, factor, operation, RandomNumberGenerator.Create(42), maxDegreeOfParallelism: 1).ShouldBe(expected);
+        BatchExecution.Execute(count, factor, operation, RandomNumberGenerator.Create(42), maxDegreeOfParallelism: 1, cancellationToken: TestContext.Current.CancellationToken).ShouldBe(expected);
         BatchExecution.Parallel(count, factor, operation, RandomNumberGenerator.Create(42)).ShouldBe(expected);
         BatchExecution.Parallel(count, factor, operation, RandomNumberGenerator.Create(42), maxDegreeOfParallelism: 2).ShouldBe(expected);
     }
@@ -221,9 +221,9 @@ public class BatchExecutionTests
         var expected = inputs.Select((value, index) => value + (random.Fork((ulong)index).NextInt(int.MaxValue) * factor)).ToArray();
 
         var sequential = BatchExecution.Execute(inputs, factor, (value, item, scale) => value + (item.NextInt(int.MaxValue) * scale),
-            RandomNumberGenerator.Create(42), maxDegreeOfParallelism: 1);
+            RandomNumberGenerator.Create(42), maxDegreeOfParallelism: 1, cancellationToken: TestContext.Current.CancellationToken);
         var concurrent = BatchExecution.Execute(inputs, factor, (value, item, scale) => value + (item.NextInt(int.MaxValue) * scale),
-            RandomNumberGenerator.Create(42), maxDegreeOfParallelism);
+            RandomNumberGenerator.Create(42), maxDegreeOfParallelism, cancellationToken: TestContext.Current.CancellationToken);
 
         sequential.ShouldBe(expected);
         concurrent.ShouldBe(expected);

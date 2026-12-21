@@ -61,7 +61,7 @@ public class StepSizeSelfAdaptationTests
     public void LogNormalMutator_KeepsObjectParametersAndStepSizesInTheirSearchSpaces()
     {
         var searchSpace = StepSizeSelfAdaptation.ForVectors().SearchSpace(new BoundedRealVectorSearchSpace(3, -1, 1));
-        var mutator = ResolutionScope.Create().Resolve<SelfAdaptiveVector, SelfAdaptiveVectorSpace, IProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>>(
+        var mutator = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<SelfAdaptiveVector, SelfAdaptiveVectorSpace, IProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>>(
             new LogNormalSelfAdaptiveMutator(), new UnevaluatedProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>(searchSpace));
         SelfAdaptiveVector[] parents = [new([0.9, -0.9, 0], [1e-12, 10, 1]), new([-1, 1, 0], [10, 1e-12, 1])];
 
@@ -186,7 +186,7 @@ public class StepSizeSelfAdaptationTests
     {
         var stepSizes = StepSizeSelfAdaptation.For(MixedSpace.Part2);
         var searchSpace = stepSizes.SearchSpace(new MixedSpace(new PermutationSearchSpace(3), new BoundedRealVectorSearchSpace(2, -5, 5)));
-        var mutator = ResolutionScope.Create().Resolve<SelfAdaptiveMixed, SelfAdaptiveMixedSpace, IProblem<SelfAdaptiveMixed, SelfAdaptiveMixedSpace>>(
+        var mutator = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<SelfAdaptiveMixed, SelfAdaptiveMixedSpace, IProblem<SelfAdaptiveMixed, SelfAdaptiveMixedSpace>>(
             new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted).KeepOthers(), new UnevaluatedProblem<SelfAdaptiveMixed, SelfAdaptiveMixedSpace>(searchSpace));
         var parent = new SelfAdaptiveMixed(new MixedCandidate([2, 0, 1], [1.0, 1.0]), [1.0, 1.0]);
 
@@ -205,7 +205,7 @@ public class StepSizeSelfAdaptationTests
         var crossover = CompositeCrossover.Create(
             new SinglePointCrossover().On(stepSizes.ObjectParameters),
             new UniformArithmeticCrossover().On(stepSizes.StepSizes));
-        var executor = ResolutionScope.Create().Resolve<SelfAdaptiveVector, SelfAdaptiveVectorSpace, IProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>>(
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<SelfAdaptiveVector, SelfAdaptiveVectorSpace, IProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>>(
             crossover, new UnevaluatedProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>(searchSpace));
 
         var child = executor.Cross([Parents.From(new SelfAdaptiveVector([1, 1, 1], [1, 1, 1]), new SelfAdaptiveVector([2, 2, 2], [3, 3, 3]))], RandomNumberGenerator.Create(0))

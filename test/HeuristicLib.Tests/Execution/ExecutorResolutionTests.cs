@@ -5,7 +5,7 @@ public partial class ExecutorResolutionTests
     [Fact]
     public void RepeatedResolutionInOneScope_SharesPrivateFieldsByReference()
     {
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var source = new CounterConfiguration("equal");
         var equal = new CounterConfiguration("equal");
         source.ShouldBe(equal);
@@ -17,7 +17,7 @@ public partial class ExecutorResolutionTests
     [Fact]
     public void ChildSelections_DoNotHoistOrChangeWhenParentLaterSelects()
     {
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var source = new CounterConfiguration("source");
         var child = parent.CreateChildScope();
         child.Resolve(source).Next().ShouldBe(1);
@@ -36,7 +36,7 @@ public partial class ExecutorResolutionTests
         var parentCounts = new List<int>();
         var childCounts = new List<int>();
         IConfigurationNode<ICounterExecutor> observed = new CounterWrapper(source, parentCounts.Add, new Count());
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var first = parent.Resolve(observed);
         for (var i = 0; i < 3; i++)
             first.Next();
@@ -56,7 +56,7 @@ public partial class ExecutorResolutionTests
     {
         IConfigurationNode<ICounterExecutor> leaf = new CounterConfiguration("leaf");
         var composite = new Composite(leaf);
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var child = parent.CreateChildScope();
         var local = child.Resolve(leaf);
         local.Next().ShouldBe(1);
@@ -83,7 +83,7 @@ public partial class ExecutorResolutionTests
         var attempts = 0;
         var source = new CounterConfiguration("fault", () => { attempts++; throw fault; });
         var other = new CounterConfiguration("other");
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         Should.Throw<InvalidOperationException>(() => parent.Resolve(source)).ShouldBeSameAs(fault);
         var child = parent.CreateChildScope();
         Should.Throw<InvalidOperationException>(() => child.Resolve(other)).Message.ShouldContain("new scope");
@@ -106,7 +106,7 @@ public partial class ExecutorResolutionTests
             scope.Resolve(good).Next();
             return scope.Resolve(bad);
         });
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         Should.Throw<InvalidOperationException>(() => parent.Resolve(composite)).ShouldBeSameAs(fault);
         Should.Throw<InvalidOperationException>(() => parent.Resolve(good)).Message.ShouldContain("new scope");
         Should.Throw<InvalidOperationException>(() => ResolutionScope.Create().Resolve(composite)).ShouldBeSameAs(fault);
@@ -120,10 +120,10 @@ public partial class ExecutorResolutionTests
         var bound = 0;
         var fault = new InvalidOperationException("binding failure");
         var source = new CounterConfiguration("source", () => prepared++, _ => ++bound == 1 ? throw fault : null);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         Should.Throw<InvalidOperationException>(() => scope.Resolve(source)).ShouldBeSameAs(fault);
         Should.Throw<InvalidOperationException>(() => scope.Resolve(source)).Message.ShouldContain("new scope");
-        var retry = ResolutionScope.Create();
+        var retry = ResolutionScope.Create(TestContext.Current.CancellationToken);
         retry.Resolve(source).Next().ShouldBe(1);
         retry.CreateChildScope().Resolve(source).Next().ShouldBe(1);
         prepared.ShouldBe(3);
@@ -136,7 +136,7 @@ public partial class ExecutorResolutionTests
         var fault = new ArgumentException("invalid setting");
         var attempts = 0;
         var source = new CounterConfiguration("source", () => { attempts++; throw fault; });
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         Should.Throw<ArgumentException>(() => scope.TryResolve(source, out _, out _)).ShouldBeSameAs(fault);
         Should.Throw<InvalidOperationException>(() => scope.TryResolve(source, out _, out _)).Message.ShouldContain("new scope");
         attempts.ShouldBe(1);
@@ -145,7 +145,7 @@ public partial class ExecutorResolutionTests
     [Fact]
     public void FreshSiblingDomain_CannotEvadeActiveSourceDetection()
     {
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         CounterConfiguration? source = null;
         source = new CounterConfiguration("recursive siblings", Bind: _ => root.CreateChildScope().Resolve(source!));
         Should.Throw<InvalidOperationException>(() => root.CreateChildScope().Resolve(source)).Message.ShouldContain("Recursive");
@@ -158,7 +158,7 @@ public partial class ExecutorResolutionTests
     {
         CounterConfiguration? source = null;
         source = new CounterConfiguration("recursive", Bind: scope => (newContext ? scope.CreateChildScope() : scope).Resolve(source!));
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var fault = Should.Throw<InvalidOperationException>(() => scope.Resolve(source));
         fault.Message.ShouldContain("Recursive");
         Should.Throw<InvalidOperationException>(() => ResolutionScope.Create().Resolve(source)).Message.ShouldContain("Recursive");
@@ -167,7 +167,7 @@ public partial class ExecutorResolutionTests
     [Fact]
     public void RecursionDuringConstruction_IsDiagnosed()
     {
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         CounterConfiguration? source = null;
         source = new CounterConfiguration("recursive preparation", () => scope.Resolve(source!));
         Should.Throw<InvalidOperationException>(() => scope.Resolve(source)).Message.ShouldContain("Recursive");
@@ -179,7 +179,7 @@ public partial class ExecutorResolutionTests
         var prepared = 0;
         var observed = 0;
         IConfigurationNode<ICounterExecutor> source = new CounterConfiguration("source", () => prepared++);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve(new CounterWrapper(source, _ =>
         {
             if (++observed == 1)

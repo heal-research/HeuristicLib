@@ -33,7 +33,7 @@ public class MovingPeaksTests
         var p = new MovingPeaksProblem(Parameters, rng, Peaks);
 
         RealVector x = [10.0, 10.0];
-        var fx = p.Evaluate([x], TestRandoms.NoRandom)[0][0];
+        var fx = p.Evaluate([x], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0];
 
         fx.ShouldBe(50.0, 1e-10);
     }
@@ -49,7 +49,7 @@ public class MovingPeaksTests
 
         // (55,55) is nearer the 30-peak, but the 50-peak is higher there: 50 - 45√2 > 30 - 35√2.
         RealVector x = [55.0, 55.0];
-        var fx = p.Evaluate([x], TestRandoms.NoRandom)[0][0];
+        var fx = p.Evaluate([x], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0];
 
         fx.ShouldBe(50.0 - 45.0 * Math.Sqrt(2.0), 1e-10);
     }
@@ -67,7 +67,7 @@ public class MovingPeaksTests
 
         // (13,14) is at distance 5 from the 50-peak, so the cone gives 50 - 2 * 5.
         RealVector x = [13.0, 14.0];
-        var fx = p.Evaluate([x], TestRandoms.NoRandom)[0][0];
+        var fx = p.Evaluate([x], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0];
 
         fx.ShouldBe(40.0, 1e-10);
     }
@@ -79,7 +79,7 @@ public class MovingPeaksTests
         var untouched = new MovingPeaksProblem(Parameters, RandomNumberGenerator.Create(0), Peaks);
 
         RealVector x = [12.0, 12.0];
-        _ = evaluated.Evaluate([x], TestRandoms.NoRandom);
+        _ = evaluated.Evaluate([x], TestRandoms.NoRandom, TestContext.Current.CancellationToken);
 
         evaluated.UpdateOnce();
         untouched.UpdateOnce();
@@ -102,7 +102,7 @@ public class MovingPeaksTests
 
         problem.UpdateOnce();
 
-        problem.Evaluate([new RealVector(50.0)], TestRandoms.NoRandom)[0][0].ShouldBe(expected, 1e-12);
+        problem.Evaluate([new RealVector(50.0)], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0].ShouldBe(expected, 1e-12);
         problem.Peaks().Single().Width.ShouldBe(5.0);
     }
 

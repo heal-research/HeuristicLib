@@ -46,7 +46,7 @@ public class CompositeBindingTests
         var problem = FuncProblem.Create(static (RealVector _) => 0.0, searchSpace, SingleObjective.Minimize);
         var composite = new AgnosticTransformedCreator(new UniformDistributedCreator(searchSpace));
 
-        var executor = ResolutionScope.Create()
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken)
             .Resolve<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(composite, problem);
 
         executor.ShouldNotBeNull();

@@ -21,7 +21,7 @@ public sealed class IterativeAlgorithmResolutionTests
         var interceptor = new AdvancingInterceptor(() => events.Add("prepare interceptor"));
         var source = CreateAlgorithm(bound, () => events.Add("prepare algorithm"), () => events.Add("bind algorithm"), interceptor);
 
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var first = Resolve(parent, source);
         events.ShouldBe(["prepare algorithm", "prepare interceptor", "bind algorithm"]);
 
@@ -31,7 +31,7 @@ public sealed class IterativeAlgorithmResolutionTests
         (await Next(first)).Value.ShouldBe(101);
         (await Next(second)).Value.ShouldBe(101);
 
-        (await Next(Resolve(ResolutionScope.Create(), source))).Value.ShouldBe(101);
+        (await Next(Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), source))).Value.ShouldBe(101);
         events.Count(value => value == "prepare algorithm").ShouldBe(3);
         events.Count(value => value == "prepare interceptor").ShouldBe(3);
     }
@@ -45,7 +45,7 @@ public sealed class IterativeAlgorithmResolutionTests
         var interceptorPreparations = 0;
         var interceptor = new AdvancingInterceptor(() => interceptorPreparations++);
         var source = CreateAlgorithm(bound, () => preparations++, interceptor: interceptor);
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var outer = Resolve(parent, source);
         (await Next(outer)).Value.ShouldBe(101);
 
@@ -61,7 +61,7 @@ public sealed class IterativeAlgorithmResolutionTests
         preparations.ShouldBe(2);
         interceptorPreparations.ShouldBe(2);
 
-        (await Next(Resolve(ResolutionScope.Create(), source))).Value.ShouldBe(101);
+        (await Next(Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), source))).Value.ShouldBe(101);
         observedCalls.CurrentCount.ShouldBe(2);
         preparations.ShouldBe(3);
         interceptorPreparations.ShouldBe(3);
@@ -74,10 +74,10 @@ public sealed class IterativeAlgorithmResolutionTests
     {
         var interceptor = new AdvancingInterceptor(static () => { });
         var source = CreateAlgorithm(bound, static () => { }, interceptor: interceptor);
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var outer = Resolve(parent, source);
         var outerRandom = new RecordingRandom();
-        await using var paused = outer.RunStreamingAsync(outerRandom, ct: TestContext.Current.CancellationToken).GetAsyncEnumerator();
+        await using var paused = outer.RunStreamingAsync(outerRandom, ct: TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await paused.MoveNextAsync()).ShouldBeTrue();
         paused.Current.Value.ShouldBe(101);
         paused.Current.PreviousValue.ShouldBeNull();
@@ -87,7 +87,7 @@ public sealed class IterativeAlgorithmResolutionTests
         var observedCalls = parent.Results.Result(calls);
         var inner = Resolve(child, observing);
         var innerRandom = new RecordingRandom();
-        await using var observed = inner.RunStreamingAsync(innerRandom, ct: TestContext.Current.CancellationToken).GetAsyncEnumerator();
+        await using var observed = inner.RunStreamingAsync(innerRandom, ct: TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await observed.MoveNextAsync()).ShouldBeTrue();
         observed.Current.Value.ShouldBe(101);
 
@@ -113,7 +113,7 @@ public sealed class IterativeAlgorithmResolutionTests
     {
         var source = CreateAlgorithm(bound, static () => { });
 
-        (await Next(Resolve(ResolutionScope.Create(), source))).Value.ShouldBe(1);
+        (await Next(Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), source))).Value.ShouldBe(1);
     }
 
     [Theory]
@@ -139,7 +139,7 @@ public sealed class IterativeAlgorithmResolutionTests
         var preparations = 0;
         var source = new BoundAlgorithm(() => preparations++, static () => { });
 
-        ResolutionScope.Create().TryResolve<int, ISearchSpace<int>, IProblem<int, ISearchSpace<int>>, ProbeState>(source, Problem, out _, out var reason).ShouldBeFalse();
+        ResolutionScope.Create(TestContext.Current.CancellationToken).TryResolve<int, ISearchSpace<int>, IProblem<int, ISearchSpace<int>>, ProbeState>(source, Problem, out _, out var reason).ShouldBeFalse();
 
         reason.ShouldContain($"{nameof(BoundAlgorithm)} was not written for an execution over");
         preparations.ShouldBe(0);
@@ -151,7 +151,7 @@ public sealed class IterativeAlgorithmResolutionTests
         var preparations = 0;
         var source = new BoundAlgorithm(() => preparations++, static () => { });
 
-        ResolutionScope.Create().TryResolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, ProbeState>(source, Problem, out _, out var reason).ShouldBeFalse();
+        ResolutionScope.Create(TestContext.Current.CancellationToken).TryResolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, ProbeState>(source, Problem, out _, out var reason).ShouldBeFalse();
 
         reason.ShouldContain($"{nameof(BoundAlgorithm)} was not written for an execution over");
         preparations.ShouldBe(0);
@@ -163,7 +163,7 @@ public sealed class IterativeAlgorithmResolutionTests
         var preparations = 0;
         IAlgorithm<int> source = new BoundAlgorithm(() => preparations++, static () => { });
 
-        ResolutionScope.Create().TryResolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, OtherState>(source, Problem, out _, out var reason).ShouldBeFalse();
+        ResolutionScope.Create(TestContext.Current.CancellationToken).TryResolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, OtherState>(source, Problem, out _, out var reason).ShouldBeFalse();
 
         reason.ShouldContain(nameof(OtherState));
         reason.ShouldContain(nameof(ProbeState));
@@ -175,7 +175,7 @@ public sealed class IterativeAlgorithmResolutionTests
     {
         var preparations = 0;
         var source = new WideProblemAlgorithm(() => preparations++);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         (await Next(Resolve(scope, source))).Value.ShouldBe(1);
         (await Next(Resolve(scope, source))).Value.ShouldBe(2);

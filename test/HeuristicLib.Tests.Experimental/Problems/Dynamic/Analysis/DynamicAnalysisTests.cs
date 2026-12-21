@@ -16,7 +16,7 @@ public class DynamicAnalysisTests
         var problem = new IntegerDynamicProblem(epochLength: 2);
         var provider = new EpochBestKnown();
         var evaluator = new ProblemEvaluator().ScaledToDynamicBestKnown(provider);
-        var executor = ResolutionScope.Create().Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(evaluator, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(evaluator, problem);
 
         executor.ShouldNotBeAssignableTo<IDisposable>();
         executor.Evaluate([2, 2], RandomNumberGenerator.Create(0))
@@ -224,7 +224,7 @@ public class DynamicAnalysisTests
             });
         analysis.Expand().Count.ShouldBe(2);
         var problem = new IntegerDynamicProblem(epochLength: 1);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var typed = scope.For<int, IntegerSearchSpace, IntegerDynamicProblem>(problem);
         var first = typed.Resolve(evaluator.Substitute(analysis.Expand()[0]));
         var second = typed.Resolve(equalButDistinct.Substitute(analysis.Expand()[1]));
@@ -306,7 +306,7 @@ public class DynamicAnalysisTests
     {
         IOperator<Evaluation, int> evaluator = new ProblemEvaluator<int>();
         var analysis = new BestBeforeChangePerformanceAnalyzer<int, IntegerSearchSpace, IntegerDynamicProblem>([evaluator]);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var space = new IntegerSearchSpace();
         var problem = FuncProblem.Create((int candidate) => candidate, space, SingleObjective.Minimize);
         var executor = scope.Resolve<int, IntegerSearchSpace, IProblem<int, IntegerSearchSpace>>(evaluator.Substitute(analysis), problem);

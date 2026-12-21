@@ -161,7 +161,7 @@ public class PractitionerUsageSpecs
           RandomNumberGenerator.Create(2033));
         edgeChild.Order().ToArray().ShouldBe([0, 1, 2, 3]);
 
-        var evaluations = problem.Evaluate([parent], RandomNumberGenerator.Create(2034));
+        var evaluations = problem.Evaluate([parent], RandomNumberGenerator.Create(2034), TestContext.Current.CancellationToken);
         evaluations.Count.ShouldBe(1);
 
         IReadOnlyList<EvaluatedCandidate<RealVector>> evaluatedCandidates =

@@ -128,7 +128,7 @@ public class ExecutionSupportTests
     [Fact]
     public void AResolveFailingOnAChild_NamesTheChild()
     {
-        var scope = ResolutionScope.Create().For<int, RunSpace, IProblem<int, RunSpace>>(FuncProblem.Create(static (int x) => x, new RunSpace(), SingleObjective.Minimize));
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, RunSpace, IProblem<int, RunSpace>>(FuncProblem.Create(static (int x) => x, new RunSpace(), SingleObjective.Minimize));
 
         var message = Should.Throw<InvalidOperationException>(() => scope.Resolve(new EliteSelector<int>(new SelectorFor<InnerSpace>()))).Message;
 
@@ -139,7 +139,7 @@ public class ExecutionSupportTests
     [Fact]
     public void AResolveFailingOnTheOperatorItself_NamesWhatItIsWrittenFor()
     {
-        var scope = ResolutionScope.Create().For<int, RunSpace, IProblem<int, RunSpace>>(FuncProblem.Create(static (int x) => x, new RunSpace(), SingleObjective.Minimize));
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, RunSpace, IProblem<int, RunSpace>>(FuncProblem.Create(static (int x) => x, new RunSpace(), SingleObjective.Minimize));
 
         var message = Should.Throw<InvalidOperationException>(() => scope.Resolve(ForInner)).Message;
 
@@ -157,7 +157,7 @@ public class ExecutionSupportTests
     public void AFixedSignatureParent_RejectsASubclassOnlyChildBeforeConstruction()
     {
         var problem = new SubProblem();
-        var scope = ResolutionScope.Create().For<int, RunSpace, SubProblem>(problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, RunSpace, SubProblem>(problem);
         var probe = new ConstructionProbe();
         var child = new ProbedEvaluator<SubProblem>(probe);
         var parent = new FixedParent<BaseProblem>(child, probe);
@@ -187,7 +187,7 @@ public class ExecutionSupportTests
         var problem = new SubProblem();
         var probe = new ConstructionProbe();
         var parent = new FixedParent<SubProblem>(new ProbedEvaluator<SubProblem>(probe), probe);
-        var scope = ResolutionScope.Create().For<int, RunSpace, SubProblem>(problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, RunSpace, SubProblem>(problem);
 
         scope.Resolve(parent).Evaluate([7], RandomNumberGenerator.Create(1)).ShouldBe([new ObjectiveVector(7)]);
         probe.Constructions.ShouldBe(2);
@@ -199,7 +199,7 @@ public class ExecutionSupportTests
         var problem = new SubProblem();
         var probe = new ConstructionProbe();
         var parent = new FixedParent<SubProblem>(new ProbedEvaluator<BaseProblem>(probe), probe);
-        var scope = ResolutionScope.Create().For<int, RunSpace, SubProblem>(problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, RunSpace, SubProblem>(problem);
 
         scope.Resolve(parent).Evaluate([7], RandomNumberGenerator.Create(1)).ShouldBe([new ObjectiveVector(7)]);
         probe.Constructions.ShouldBe(2);

@@ -19,7 +19,7 @@ public class CompositeResolutionTests
         var left = new PredefinedCandidatesCreator<string>(["a", "b", "c"], fallback);
         var right = new PredefinedCandidatesCreator<string>(["x", "y", "z"], fallback);
         var source = searchSpace.CombineCreators(left, right);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var outer = root.Resolve<Pair, CompositeSpace, IProblem<Pair, CompositeSpace>>(source, problem);
         var calls = new CountAccumulator();
         var observed = source.Substitute(left.Invocations.Observing(_ => calls.IncrementBy(1)));
@@ -30,7 +30,7 @@ public class CompositeResolutionTests
         inner.Create(1, RandomNumberGenerator.Create(1)).Single().ShouldBe(new Pair("a", "x"));
         outer.Create(1, RandomNumberGenerator.Create(1)).Single().ShouldBe(new Pair("b", "y"));
         calls.CurrentCount.ShouldBe(1);
-        var independent = ResolutionScope.Create().Resolve<Pair, CompositeSpace, IProblem<Pair, CompositeSpace>>(source, problem);
+        var independent = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<Pair, CompositeSpace, IProblem<Pair, CompositeSpace>>(source, problem);
         independent.Create(1, RandomNumberGenerator.Create(1)).Single().ShouldBe(new Pair("a", "x"));
     }
 

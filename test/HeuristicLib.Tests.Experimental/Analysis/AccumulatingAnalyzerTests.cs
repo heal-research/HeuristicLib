@@ -30,7 +30,7 @@ public class AccumulatingAnalyzerTests
         var second = new SketchEvaluator();
         var analyzer = new ParetoFrontAnalyzer<int>(
             TwoMinimized, new ObjectiveVector(100, 100), first, second);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var placed = new TwoEvaluators(first, second).Substitute(analyzer.Expand());
 
         scope.Results.Result(analyzer).Count.ShouldBe(0);
@@ -50,8 +50,8 @@ public class AccumulatingAnalyzerTests
         var evaluator = new SketchEvaluator();
         var analyzer = new ParetoFrontAnalyzer<int>(TwoMinimized, new ObjectiveVector(100, 100), evaluator);
         var placed = new TwoEvaluators(evaluator, evaluator).Substitute(analyzer.Expand()).First;
-        var first = ResolutionScope.Create();
-        var second = ResolutionScope.Create();
+        var first = ResolutionScope.Create(TestContext.Current.CancellationToken);
+        var second = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         await Task.WhenAll(
             Task.Run(() => Evaluate(first, placed, 1, 2), TestContext.Current.CancellationToken),

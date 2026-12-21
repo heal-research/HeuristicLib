@@ -33,7 +33,7 @@ public sealed class RetryOperatorTests
         var outerTime = new Duration();
         var retry = leaf.Timed(innerTime).Retry(3).Named("retry");
         Counter innerCalls = new(), outerWork = new();
-        var scope = ResolutionScope.Create(clock);
+        var scope = ResolutionScope.Create(clock, TestContext.Current.CancellationToken);
         var executor = scope.Resolve<int, ISearchSpace<int>, IProblem<int, ISearchSpace<int>>>(retry.Timed(outerTime).Substitute(
             leaf.Invocations.Counting(innerCalls), retry.Invocations.CountingCandidates(outerWork)), Problem());
         executor.Mutate(parents, random).ShouldBeSameAs(parents);
@@ -64,7 +64,7 @@ public sealed class RetryOperatorTests
         var leaf = new CallbackMutator((_, _) => { attempts++; throw failure; });
         var calls = new Counter();
         var retry = leaf.Retry(3);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope
             .Resolve<int, ISearchSpace<int>, IProblem<int, ISearchSpace<int>>>(retry.Counted(calls), Problem());
         Record.Exception(() => executor.Mutate([1], RandomNumberGenerator.Create(1)))
@@ -92,7 +92,7 @@ public sealed class RetryOperatorTests
         var attempts = 0;
         var source = new ScalarSource(() => ++attempts < 3 ? throw new RetryableOperationException("again") : 17);
         var problem = new TestFunctionProblem(new SphereFunction(1));
-        var executor = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem)
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem)
             .Resolve(source.Retry(3).Named("scalar"));
         executor.Read(RandomNumberGenerator.Create(1)).ShouldBe(17);
         attempts.ShouldBe(3);
@@ -107,7 +107,7 @@ public sealed class RetryOperatorTests
         var outer = inner.Retry(2);
         Counter childCalls = new(), innerCalls = new(), outerCalls = new();
         var counted = outer.Substitute(leaf.Invocations.Counting(childCalls), inner.Invocations.Counting(innerCalls)).Counted(outerCalls);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         scope.Resolve<int, ISearchSpace<int>, IProblem<int, ISearchSpace<int>>>(counted, Problem())
             .Mutate([0], RandomNumberGenerator.Create(1)).ShouldBe([4]);
         attempts.ShouldBe(4);
@@ -122,7 +122,7 @@ public sealed class RetryOperatorTests
         var result = new UncountableList();
         var attempts = 0;
         var source = new CallbackMutator((_, _) => { attempts++; return result; }).Retry(3);
-        var executor = ResolutionScope.Create().Resolve<int, ISearchSpace<int>, IProblem<int, ISearchSpace<int>>>(source, Problem());
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, ISearchSpace<int>, IProblem<int, ISearchSpace<int>>>(source, Problem());
 
         executor.Mutate([1], RandomNumberGenerator.Create(1)).ShouldBeSameAs(result);
         attempts.ShouldBe(1);
@@ -134,7 +134,7 @@ public sealed class RetryOperatorTests
         var result = new UncountableList();
         var source = new CallbackMutator((_, _) => result);
         var calls = new Counter();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope
             .Resolve<int, ISearchSpace<int>, IProblem<int, ISearchSpace<int>>>(source.Counted(calls).Timed(new Duration()), Problem());
 
@@ -147,7 +147,7 @@ public sealed class RetryOperatorTests
     {
         var leaf = new CallbackMutator(static (parents, _) => parents);
         var source = leaf.Retry(3).Named("inspected");
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var problem = Problem();
         var executor = scope
             .Resolve<int, ISearchSpace<int>, IProblem<int, ISearchSpace<int>>>(source.Timed(new Duration()).Counting(leaf, out var counted), problem);

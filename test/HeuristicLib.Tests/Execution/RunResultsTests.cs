@@ -17,8 +17,8 @@ public sealed class RunResultsTests
     public void AnAnalyzerHasOneResultPerRun_CreatedAtItsFirstLookup()
     {
         var analyzer = new CreationCountingAnalyzer();
-        var first = ResolutionScope.Create();
-        var second = ResolutionScope.Create();
+        var first = ResolutionScope.Create(TestContext.Current.CancellationToken);
+        var second = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         analyzer.Created.ShouldBe(0);
         var result = first.Results.Result(analyzer);
@@ -33,7 +33,7 @@ public sealed class RunResultsTests
     {
         var evaluator = new ProblemEvaluator<int>();
         var trace = evaluator.Invocations.Trace(observation => observation.Candidates.Single());
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var first = root.CreateChildScope();
         var second = root.CreateChildScope();
         first.Share(trace);
@@ -58,7 +58,7 @@ public sealed class RunResultsTests
     public async Task ConcurrentLookupsAcrossChildScopesPublishOneResult()
     {
         var analyzer = new CreationCountingAnalyzer();
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var lookups = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => Task.Run(
             () => root.CreateChildScope().Results.Result(analyzer),
             TestContext.Current.CancellationToken)));
@@ -72,7 +72,7 @@ public sealed class RunResultsTests
     {
         var failure = new InvalidOperationException("Result creation failed.");
         var analyzer = new FailsFirstCreation(failure);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var results = scope.Results;
 
         Should.Throw<InvalidOperationException>(() => results.Result(analyzer)).ShouldBeSameAs(failure);
@@ -87,7 +87,7 @@ public sealed class RunResultsTests
     [Fact]
     public void AnalyzersMatchByReference()
     {
-        var results = ResolutionScope.Create().Results;
+        var results = ResolutionScope.Create(TestContext.Current.CancellationToken).Results;
         var first = new CreationCountingAnalyzer();
         var second = new CreationCountingAnalyzer();
 
@@ -98,7 +98,7 @@ public sealed class RunResultsTests
     [Fact]
     public void AnAnalyzerBuildingOnItself_IsRejected()
     {
-        var results = ResolutionScope.Create().Results;
+        var results = ResolutionScope.Create(TestContext.Current.CancellationToken).Results;
 
         Should.Throw<InvalidOperationException>(() => results.Result(new SelfReferencingAnalyzer()))
             .Message.ShouldContain("Recursive construction");
@@ -110,7 +110,7 @@ public sealed class RunResultsTests
         var evaluator = new ProblemEvaluator<int>();
         var evaluations = new Counter();
         var algorithm = new AdditiveStepAlgorithm(1) { Evaluator = evaluator }.Substitute(evaluator.Invocations.Counting(evaluations));
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         await Run(Resolve(root, algorithm));
 
         Should.Throw<InvalidOperationException>(() => Resolve(root, new AdditiveStepAlgorithm(1) { Evaluator = new FailingEvaluator() }));
@@ -207,7 +207,7 @@ public sealed class RunResultsTests
         IAlgorithm<int, PopulationState<int>> algorithm = new SteppingAlgorithm(time, Steps: 2);
         var steps = algorithm.Iterations.Trace(observation => observation.Iteration, [Clock.Elapsed]);
         var duration = new Duration();
-        var root = ResolutionScope.Create(time);
+        var root = ResolutionScope.Create(time, TestContext.Current.CancellationToken);
         var configured = algorithm.Substitute(steps).Timed(duration);
         var executor = Resolve(root, configured);
         Resolve(root, configured).ShouldBeSameAs(executor);
@@ -329,7 +329,7 @@ public sealed class RunResultsTests
             creating.Set();
             building.Wait(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
         });
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         var read = Task.Run(() => scope.Results.Result(definition), TestContext.Current.CancellationToken);
         var build = Task.Run(() =>
@@ -349,7 +349,7 @@ public sealed class RunResultsTests
     {
         var counter = new Counter();
         IConfigurationNode<IExecutionNode> widened = counter;
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         ((CountAccumulator)root.CreateChildScope().Resolve(widened)).IncrementBy(1);
 
@@ -369,7 +369,7 @@ public sealed class RunResultsTests
     [Fact]
     public void AResultOfAFailedRun_StaysReadableEvenIfNeverBuilt()
     {
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         Should.Throw<InvalidOperationException>(() => scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(new FailingEvaluator(), Problem));
 
         scope.Results.Result(new Counter()).CurrentCount.ShouldBe(0);

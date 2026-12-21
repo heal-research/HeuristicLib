@@ -14,7 +14,7 @@ public class PredefinedCandidatesCreatorTests
         var fallback = new ExpectedRandomCreator(random, 99);
         var creator = fallback.SeededWith([10, 20]);
         var problem = FuncProblem.Create((int x) => x, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(creator, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(creator, problem);
 
         var first = executor.Create(1, random);
         var second = executor.Create(3, random);
@@ -30,7 +30,7 @@ public class PredefinedCandidatesCreatorTests
         IOperator<Creation, int> fallback = new ExpectedRandomCreator(random, 99);
         var creator = fallback.SeededWith([10, 20, 30]);
         var problem = FuncProblem.Create((int x) => x, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var outer = parent.For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(problem).Resolve(creator);
         outer.Create(1, random).ShouldBe([10]);
         var observing = creator.Counting(fallback, out var fallbackCalls);
@@ -46,7 +46,7 @@ public class PredefinedCandidatesCreatorTests
         inner.Create(1, random).ShouldBe([99]);
         observedFallbackCalls.CurrentCount.ShouldBe(2);
 
-        var independent = ResolutionScope.Create().For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(problem).Resolve(creator);
+        var independent = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(problem).Resolve(creator);
         independent.Create(1, random).ShouldBe([10]);
         observedFallbackCalls.CurrentCount.ShouldBe(2);
     }

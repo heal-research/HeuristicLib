@@ -50,7 +50,7 @@ public abstract class CrossoverContractTests<TCandidate, TSearchSpace, TProblem>
     {
         ExemptIfDeclared(nameof(DeclaredInvariants_HoldAfterCrossover), name);
         var configuration = Implementations[name]();
-        var executor = ResolutionScope.Create().For<TCandidate, TSearchSpace, TProblem>(Problem).Resolve(configuration);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).For<TCandidate, TSearchSpace, TProblem>(Problem).Resolve(configuration);
         Should.NotThrow(() => Pairs.Sample(pair =>
             OperatorContractVerification.Verify(configuration, SearchSpace, [pair.Parent1],
                 parent => executor.Cross([Parents.From(parent, pair.Parent2)], RandomNumberGenerator.Create(42)).Single()).ShouldBeEmpty(), iter: 50));

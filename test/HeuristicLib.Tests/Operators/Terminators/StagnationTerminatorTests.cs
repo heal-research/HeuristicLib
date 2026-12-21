@@ -9,7 +9,7 @@ public class StagnationTerminatorTests
     public void TerminatesWhenConsecutiveNonImprovingStatesReachThreshold()
     {
         var problem = CreateProblem();
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(StagnationTerminator.For(problem, stagnationThreshold: 2), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(StagnationTerminator.For(problem, stagnationThreshold: 2), problem);
 
         executor.IsTerminalState(CreateState(3), RandomNumberGenerator.Create(0)).ShouldBeFalse();
         executor.IsTerminalState(CreateState(3), RandomNumberGenerator.Create(0)).ShouldBeFalse();
@@ -20,7 +20,7 @@ public class StagnationTerminatorTests
     public void StrictImprovementResetsConsecutiveNonImprovingStateCount()
     {
         var problem = CreateProblem();
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(StagnationTerminator.For(problem, stagnationThreshold: 2), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(StagnationTerminator.For(problem, stagnationThreshold: 2), problem);
 
         executor.IsTerminalState(CreateState(3), RandomNumberGenerator.Create(0)).ShouldBeFalse();
         executor.IsTerminalState(CreateState(3), RandomNumberGenerator.Create(0)).ShouldBeFalse();
@@ -36,7 +36,7 @@ public class StagnationTerminatorTests
     public void NonPositiveThresholdTerminatesOnFirstCheckedProducedState(int threshold)
     {
         var problem = CreateProblem();
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(StagnationTerminator.For(problem, threshold), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(StagnationTerminator.For(problem, threshold), problem);
 
         executor.IsTerminalState(CreateState(3), RandomNumberGenerator.Create(0)).ShouldBeTrue();
     }

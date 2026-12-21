@@ -37,7 +37,7 @@ public class ObservationSourceRequirementTests
 
         var analysis = algorithm.Iterations.TraceAverageSimilarity(new NoSimilarity());
 
-        ResolutionScope.Create().Results.Result(analysis).SampleCount.ShouldBe(0);
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Results.Result(analysis).SampleCount.ShouldBe(0);
     }
 
     /// <summary>

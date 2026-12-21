@@ -11,7 +11,7 @@ public class PopulationStateTerminatorTests
     public void TargetTerminator_ReadsAStateOfItsOwn()
     {
         var problem = CreateProblem();
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, LayeredState>(TargetTerminator.For(problem, new ObjectiveVector(1)), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, LayeredState>(TargetTerminator.For(problem, new ObjectiveVector(1)), problem);
 
         executor.IsTerminalState(State(3, 2), RandomNumberGenerator.Create(0)).ShouldBeFalse();
         executor.IsTerminalState(State(3, 1), RandomNumberGenerator.Create(0)).ShouldBeTrue();
@@ -21,7 +21,7 @@ public class PopulationStateTerminatorTests
     public void StagnationTerminator_ReadsAStateOfItsOwn()
     {
         var problem = CreateProblem();
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, LayeredState>(StagnationTerminator.For(problem, stagnationThreshold: 1), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, LayeredState>(StagnationTerminator.For(problem, stagnationThreshold: 1), problem);
 
         executor.IsTerminalState(State(3, 2), RandomNumberGenerator.Create(0)).ShouldBeFalse();
         executor.IsTerminalState(State(3, 2), RandomNumberGenerator.Create(0)).ShouldBeTrue();

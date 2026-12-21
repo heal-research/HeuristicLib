@@ -48,7 +48,7 @@ public abstract class MutatorContractTests<TCandidate, TSearchSpace, TProblem>
     {
         ExemptIfDeclared(nameof(DeclaredInvariants_HoldAfterMutation), name);
         var configuration = Implementations[name]();
-        var executor = ResolutionScope.Create().For<TCandidate, TSearchSpace, TProblem>(Problem).Resolve(configuration);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).For<TCandidate, TSearchSpace, TProblem>(Problem).Resolve(configuration);
         Should.NotThrow(() => Members.Array[3].Sample(parents =>
             OperatorContractVerification.Verify(configuration, SearchSpace, parents,
                 parent => executor.Mutate([parent], RandomNumberGenerator.Create(42)).Single()).ShouldBeEmpty(), iter: 50));

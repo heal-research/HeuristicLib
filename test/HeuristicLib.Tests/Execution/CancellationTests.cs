@@ -148,7 +148,9 @@ public class CancellationTests
 
         root.CancellationToken.ShouldBe(cancellation.Token);
         root.CreateChildScope().CancellationToken.ShouldBe(cancellation.Token);
+#pragma warning disable xUnit1051 // the omitted token is what this line checks
         ResolutionScope.Create().CancellationToken.ShouldBe(CancellationToken.None);
+#pragma warning restore xUnit1051
     }
 
     public static TheoryData<string, Func<Action, ResolutionScope<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>, object>> SingleCandidateOperators => new()

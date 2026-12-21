@@ -17,7 +17,7 @@ public sealed class EvaluationResolutionTests
         Should.Throw<ArgumentOutOfRangeException>(() => new EvaluationCache<int>(-1)).ParamName.ShouldBe("sizeLimit");
         var preparations = 0;
         var leaf = new CountingEvaluator(() => preparations++, () => { });
-        Resolve(ResolutionScope.Create(), leaf.Cached(-1));
+        Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), leaf.Cached(-1));
         preparations.ShouldBe(1);
     }
 
@@ -79,7 +79,7 @@ public sealed class EvaluationResolutionTests
     {
         var calls = 0;
         var source = new CachingEvaluator<int>(new CountingEvaluator(() => { }, () => calls++)) { SizeLimit = sizeLimit };
-        var executor = Resolve(ResolutionScope.Create(), source);
+        var executor = Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), source);
 
         Evaluate(executor, 1).ShouldBe([new ObjectiveVector(101)]);
         Evaluate(executor, 1).ShouldBe([new ObjectiveVector(201)]);
@@ -95,7 +95,7 @@ public sealed class EvaluationResolutionTests
         var leaf = new CountingEvaluator(() => preparations++, () => calls++);
         var source = new CachingEvaluator<int>(leaf);
         var reporting = source.Substitute(leaf, evaluator => new ReportingEvaluator(evaluator, reports.AddRange));
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var first = Resolve(scope, reporting);
         var second = Resolve(scope, reporting);
 
@@ -107,7 +107,7 @@ public sealed class EvaluationResolutionTests
         preparations.ShouldBe(1);
         calls.ShouldBe(2);
 
-        Evaluate(Resolve(ResolutionScope.Create(), source), 1).ShouldBe([new ObjectiveVector(101)]);
+        Evaluate(Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), source), 1).ShouldBe([new ObjectiveVector(101)]);
         preparations.ShouldBe(2);
         calls.ShouldBe(3);
     }
@@ -119,7 +119,7 @@ public sealed class EvaluationResolutionTests
         var calls = 0;
         var leaf = new CountingEvaluator(() => preparations++, () => calls++);
         var source = new LimitEvaluator<int>(leaf, 2) { FallbackObjectiveVector = new ObjectiveVector(-1), EnforceLimitWithinBatch = true };
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var first = Resolve(scope, source);
         var second = Resolve(scope, source);
 
@@ -129,7 +129,7 @@ public sealed class EvaluationResolutionTests
         preparations.ShouldBe(1);
         calls.ShouldBe(2);
 
-        Evaluate(Resolve(ResolutionScope.Create(), source), 4).ShouldBe([new ObjectiveVector(104)]);
+        Evaluate(Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), source), 4).ShouldBe([new ObjectiveVector(104)]);
         preparations.ShouldBe(2);
         calls.ShouldBe(3);
     }
@@ -141,7 +141,7 @@ public sealed class EvaluationResolutionTests
         var calls = 0;
         var leaf = new CountingEvaluator(() => preparations++, () => calls++);
         var source = new LimitEvaluator<int>(leaf, 3) { FallbackObjectiveVector = new ObjectiveVector(-1), EnforceLimitWithinBatch = true };
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var first = Resolve(scope, source);
         var second = Resolve(scope, source);
 
@@ -159,7 +159,7 @@ public sealed class EvaluationResolutionTests
         var calls = 0;
         var leaf = new CountingEvaluator(() => preparations++, () => calls++);
         var source = new LimitEvaluator<int>(leaf, 3) { FallbackObjectiveVector = new ObjectiveVector(-1), EnforceLimitWithinBatch = false };
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var first = Resolve(scope, source);
         var second = Resolve(scope, source);
 

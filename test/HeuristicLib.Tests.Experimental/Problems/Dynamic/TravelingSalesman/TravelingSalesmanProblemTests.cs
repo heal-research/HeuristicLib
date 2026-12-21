@@ -56,11 +56,11 @@ public class TravelingSalesmanProblemTests
         var p = new ActivatedTravelingSalesmanProblem(data, env, 1.0, 0.0);
         p.CurrentState.ShouldBe([true, true, true, true]);
         Permutation tour = [0, 1, 2, 3];
-        var cost = p.Evaluate([tour], TestRandoms.NoRandom)[0][0];
+        var cost = p.Evaluate([tour], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0];
         // Full cycle: 0->1->2->3->0 = 1 + 4 + 6 + 3 = 14
         cost.ShouldBe(14.0, 1e-10);
         p.UpdateOnce();
-        var cost1 = p.Evaluate([tour], TestRandoms.NoRandom)[0][0];
+        var cost1 = p.Evaluate([tour], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0];
         cost1.ShouldBe(14.0, 1e-10);
     }
 
@@ -71,11 +71,11 @@ public class TravelingSalesmanProblemTests
         var env = RandomNumberGenerator.Create(0); // irrelevant for evaluation
         var p = new ActivatedTravelingSalesmanProblem(data, env, [true, false, true, true], 0.0);
         Permutation tour = [0, 1, 2, 3];
-        var cost = p.Evaluate([tour], TestRandoms.NoRandom)[0][0];
+        var cost = p.Evaluate([tour], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0];
         // 0->2 (2) + 2->3 (6) + 3->0 (3) = 11
         cost.ShouldBe(11.0, 1e-10);
         p.UpdateOnce();
-        var cost1 = p.Evaluate([tour], env)[0][0];
+        var cost1 = p.Evaluate([tour], env, TestContext.Current.CancellationToken)[0][0];
         cost1.ShouldBe(11.0, 1e-10);
     }
 
@@ -227,7 +227,7 @@ public class TravelingSalesmanProblemTests
         var problem = new ActivatedTravelingSalesmanProblem(data, env, [true, true, true, false], 1.0);
         var evaluator = new ProblemEvaluator<Permutation>().ScaledToDynamicBestKnown(
             new ActivatedTravelingSalesmanExactBestKnownProvider(new HeldKarpTravelingSalesmanExactSolver()));
-        var executor = ResolutionScope.Create().Resolve<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(evaluator, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(evaluator, problem);
 
         var before = executor.Evaluate([[0, 1, 2, 3]], TestRandoms.NoRandom)[0];
         problem.UpdateOnce();
@@ -245,10 +245,10 @@ public class TravelingSalesmanProblemTests
         var p = new ActivatedTravelingSalesmanProblem(data, env, [false, false, false, false], 0.0);
         Permutation tour = [0, 1, 2, 3];
 
-        var cost = p.Evaluate([tour], TestRandoms.NoRandom)[0][0];
+        var cost = p.Evaluate([tour], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0];
         cost.ShouldBe(0.0, 1e-10);
         p.UpdateOnce();
-        var cost1 = p.Evaluate([tour], TestRandoms.NoRandom)[0][0];
+        var cost1 = p.Evaluate([tour], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0];
         cost1.ShouldBe(0.0, 1e-10);
     }
 
@@ -261,10 +261,10 @@ public class TravelingSalesmanProblemTests
 
         Permutation tour = [0, 1, 2, 3];
 
-        var cost = p.Evaluate([tour], TestRandoms.NoRandom)[0][0];
+        var cost = p.Evaluate([tour], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0];
         cost.ShouldBe(0.0, 1e-10);
         p.UpdateOnce();
-        var cost1 = p.Evaluate([tour], TestRandoms.NoRandom)[0][0];
+        var cost1 = p.Evaluate([tour], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0];
         cost1.ShouldBe(0.0, 1e-10);
     }
 
@@ -286,7 +286,7 @@ public class TravelingSalesmanProblemTests
         var p = new ActivatedTravelingSalesmanProblem(data, env, [true, false, false, true], 0.0);
 
         Permutation tour = [0, 1, 2, 3];
-        var cost = p.Evaluate([tour], TestRandoms.NoRandom)[0][0];
+        var cost = p.Evaluate([tour], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0];
 
         // filtered tour: [0,3] => 0->3 (3) + 3->0 (3) = 6
         cost.ShouldBe(6.0, 1e-10);
@@ -300,7 +300,7 @@ public class TravelingSalesmanProblemTests
         var schedule = new EvaluationCountSchedule(200);
         var p = new ActivatedTravelingSalesmanProblem(data, env, [true, false, false, true], 1.0, epochSchedule: schedule);
         Permutation tour = [0, 1, 2, 3];
-        var cachedEval = ResolutionScope.Create().Resolve<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(new ProblemEvaluator<Permutation>().CachedPerEpoch(), p);
+        var cachedEval = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<Permutation, PermutationSearchSpace, ActivatedTravelingSalesmanProblem>(new ProblemEvaluator<Permutation>().CachedPerEpoch(), p);
         p.CurrentEpoch.ShouldBe(0);
 
         // active [0,3] => 0->3 (3) + 3->0 (3) = 6

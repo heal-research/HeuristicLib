@@ -52,7 +52,7 @@ public sealed class DynamicRacingResolutionTests
             EarlyTerminationStrength = 0,
             HallOfFameStrength = 0
         };
-        await using var stream = Run(ResolutionScope.Create(), racing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        await using var stream = Run(ResolutionScope.Create(TestContext.Current.CancellationToken), racing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
         (await stream.MoveNextAsync()).ShouldBeTrue();
         moves.ShouldBe(2);
@@ -101,7 +101,7 @@ public sealed class DynamicRacingResolutionTests
             EarlyTerminationStrength = 0,
             HallOfFameStrength = 0
         };
-        await using var stream = Run(ResolutionScope.Create(), racing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        await using var stream = Run(ResolutionScope.Create(TestContext.Current.CancellationToken), racing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
         (await stream.MoveNextAsync()).ShouldBeTrue();
 
@@ -142,10 +142,10 @@ public sealed class DynamicRacingResolutionTests
         var mutations = new CountAccumulator();
         var creatorObservation = metaCreator.Invocations.Observing(_ => creations.IncrementBy(1));
         var mutatorObservation = metaMutator.Invocations.Observing(_ => mutations.IncrementBy(1));
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         // Prebind the contender so its internal evaluator must be rebound for each performance observer.
         _ = parent.Resolve<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>>(contender, problem);
-        await using var paused = Run(parent, racing.Substitute(creatorObservation, mutatorObservation), problem).GetAsyncEnumerator();
+        await using var paused = Run(parent, racing.Substitute(creatorObservation, mutatorObservation), problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await paused.MoveNextAsync()).ShouldBeTrue();
         creations.CurrentCount.ShouldBe(1);
         mutations.CurrentCount.ShouldBe(0);
@@ -158,7 +158,7 @@ public sealed class DynamicRacingResolutionTests
         var observedRacing = (racing with { AlgBuilder = (_, source) => { sources.Add(source); return observedContender; } })
             .Substitute(creatorObservation, mutatorObservation, interceptor.Invocations.Observing(_ => interceptions.IncrementBy(1)));
         var child = parent.CreateChildScope();
-        await using var observed = Run(child, observedRacing, problem).GetAsyncEnumerator();
+        await using var observed = Run(child, observedRacing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await observed.MoveNextAsync()).ShouldBeTrue();
         sources[1].ShouldBeNull();
         creations.CurrentCount.ShouldBe(2);
@@ -174,8 +174,8 @@ public sealed class DynamicRacingResolutionTests
         interceptions.CurrentCount.ShouldBe(1);
 
         var independentSourceIndex = sources.Count;
-        var independent = ResolutionScope.Create();
-        await using var fresh = Run(independent, racing.Substitute(creatorObservation), problem).GetAsyncEnumerator();
+        var independent = ResolutionScope.Create(TestContext.Current.CancellationToken);
+        await using var fresh = Run(independent, racing.Substitute(creatorObservation), problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await fresh.MoveNextAsync()).ShouldBeTrue();
         creations.CurrentCount.ShouldBe(3);
         sources[independentSourceIndex].ShouldBeNull();
@@ -195,7 +195,7 @@ public sealed class DynamicRacingResolutionTests
 
         using var innerProblem = new EpochProblem(epochLength: 10_000);
         innerProblem.UpdateOnce();
-        var placed = ResolutionScope.Create();
+        var placed = ResolutionScope.Create(TestContext.Current.CancellationToken);
         await Steps(placed, Racing(_ => contender.Substitute(trace.Expand())), innerProblem);
 
         placed.Results.Result(trace).SampleCount.ShouldBeGreaterThan(0);
@@ -259,7 +259,7 @@ public sealed class DynamicRacingResolutionTests
             EarlyTerminationStrength = 0,
             HallOfFameStrength = 0
         };
-        await using var stream = Run(ResolutionScope.Create(), racing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        await using var stream = Run(ResolutionScope.Create(TestContext.Current.CancellationToken), racing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
         (await stream.MoveNextAsync()).ShouldBeTrue();
         (await stream.MoveNextAsync()).ShouldBeTrue();
@@ -297,7 +297,7 @@ public sealed class DynamicRacingResolutionTests
             EarlyTerminationStrength = 0,
             HallOfFameStrength = 0
         };
-        await using var stream = Run(ResolutionScope.Create(), racing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        await using var stream = Run(ResolutionScope.Create(TestContext.Current.CancellationToken), racing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
         (await stream.MoveNextAsync()).ShouldBeTrue();
         (await stream.MoveNextAsync()).ShouldBeTrue();
@@ -335,7 +335,7 @@ public sealed class DynamicRacingResolutionTests
             EarlyTerminationStrength = 0,
             HallOfFameStrength = 0
         };
-        await using var stream = Run(ResolutionScope.Create(), racing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        await using var stream = Run(ResolutionScope.Create(TestContext.Current.CancellationToken), racing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
         (await stream.MoveNextAsync()).ShouldBeTrue();
 
@@ -374,7 +374,7 @@ public sealed class DynamicRacingResolutionTests
             EarlyTerminationStrength = 0,
             HallOfFameStrength = 0
         };
-        await using var stream = Run(ResolutionScope.Create(), racing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        await using var stream = Run(ResolutionScope.Create(TestContext.Current.CancellationToken), racing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
         (await stream.MoveNextAsync()).ShouldBeTrue();
         (await stream.MoveNextAsync()).ShouldBeTrue();
@@ -453,7 +453,7 @@ public sealed class DynamicRacingResolutionTests
             EarlyTerminationStrength = phase == "termination" ? 0.1 : 0,
             HallOfFameStrength = 0
         };
-        await using var stream = Run(ResolutionScope.Create(), racing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        await using var stream = Run(ResolutionScope.Create(TestContext.Current.CancellationToken), racing, problem).GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
         var exception = await Should.ThrowAsync<Exception>(async () => await stream.MoveNextAsync());
 
@@ -517,7 +517,7 @@ public sealed class DynamicRacingResolutionTests
         var execution = ExecutionSignature.For<UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>>();
         var valid = Interceptor(new EvaluatorUnder<PopulationState<int>>());
         var invalid = Interceptor(new EvaluatorUnder<ISearchState>());
-        var scope = ResolutionScope.Create().For<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>>(problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>>(problem);
 
         execution.Supports(valid).ShouldBeTrue();
         SearchConfigurationValidation.Validate(valid, problem, execution).IsValid.ShouldBeTrue();

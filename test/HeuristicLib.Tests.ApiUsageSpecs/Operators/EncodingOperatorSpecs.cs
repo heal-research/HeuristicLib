@@ -23,7 +23,7 @@ public class EncodingOperatorSpecs
             evaluateFunc: (RealVector candidate) => candidate.Sum(value => value * value),
             encoding: space,
             objective: SingleObjective.Minimize);
-        var resolver = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem);
+        var resolver = ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem);
         var crossover = resolver.Resolve(new LocalCrossover());
         var mutator = resolver.Resolve(new UniformMutator());
         var random = RandomNumberGenerator.Create(42);
@@ -56,7 +56,7 @@ public class EncodingOperatorSpecs
             evaluateFunc: (RealVector candidate) => candidate.Sum(value => value * value),
             encoding: space,
             objective: SingleObjective.Minimize);
-        var resolver = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem);
+        var resolver = ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem);
         RealVector betterParent = [1, 1];
         RealVector worseParent = [5, 5];
         var rankedParents = new Parents<RealVector>(betterParent, worseParent);
@@ -115,7 +115,7 @@ public class EncodingOperatorSpecs
             evaluateFunc: (RealVector candidate) => candidate.Sum(value => value * value),
             encoding: space,
             objective: SingleObjective.Minimize);
-        var resolver = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem);
+        var resolver = ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem);
         IOperator<Mutation, RealVector>[] choices =
         [
             new NonUniformMutator(maximumIterations: 100) { Positions = 1, IterationDependency = 2 },
@@ -142,7 +142,7 @@ public class EncodingOperatorSpecs
             evaluateFunc: (Permutation candidate) => candidate.Select((value, index) => Math.Abs(value - index)).Sum(),
             encoding: space,
             objective: SingleObjective.Minimize);
-        var resolver = ResolutionScope.Create().For<Permutation, PermutationSearchSpace, IProblem<Permutation, PermutationSearchSpace>>(problem);
+        var resolver = ResolutionScope.Create(TestContext.Current.CancellationToken).For<Permutation, PermutationSearchSpace, IProblem<Permutation, PermutationSearchSpace>>(problem);
         IOperator<Crossover, Permutation>[] crossoverChoices =
         [new CyclicCrossover(), new CyclicCrossover2(), new PartiallyMatchedCrossover(), new OrderBasedCrossover(), new OrderCrossover2(),
             new PositionBasedCrossover(), new UniformLikeCrossover(), new CosaCrossover(), new MaximalPreservativeCrossover()];

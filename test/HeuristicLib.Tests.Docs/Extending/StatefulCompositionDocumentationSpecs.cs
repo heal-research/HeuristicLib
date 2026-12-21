@@ -58,6 +58,7 @@ public sealed class StatefulCompositionDocumentationSpecs
     [Fact]
     public void AddingInspectionConstructsAnIndependentCursorAndKeepsExistingBindings()
     {
+#pragma warning disable xUnit1051 // a reader of the published example has no test context
         #region stateful-composition-usage
         var first = new NoChangeMutator<RealVector>();
         var second = new NoChangeMutator<RealVector>();
@@ -90,10 +91,12 @@ public sealed class StatefulCompositionDocumentationSpecs
         observed.Mutate(parents, random); // First child with its own cursor.
         original.Mutate(parents, random); // Second child with the original cursor.
         #endregion stateful-composition-usage
+#pragma warning restore xUnit1051
 
         observedScope.Results.Result(firstCalls).CurrentCount.ShouldBe(1);
         observedScope.Results.Result(secondCalls).CurrentCount.ShouldBe(0);
 
+#pragma warning disable xUnit1051 // a reader of the published example has no test context
         #region stateful-composition-independent
         var independentFirstCalls = new Counter();
         var independentScope = ResolutionScope.Create();
@@ -104,6 +107,7 @@ public sealed class StatefulCompositionDocumentationSpecs
             .Resolve(composition.Substitute(first.Invocations.Counting(independentFirstCalls)));
         independent.Mutate(parents, random); // First child with a fresh cursor.
         #endregion stateful-composition-independent
+#pragma warning restore xUnit1051
 
         independentScope.Results.Result(independentFirstCalls).CurrentCount.ShouldBe(1);
         observedScope.Results.Result(secondCalls).CurrentCount.ShouldBe(0);

@@ -376,7 +376,7 @@ public class AlgorithmRunTests
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
         var run = new SequenceAlgorithm().CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
-        await using (var first = run.Stream().GetAsyncEnumerator())
+        await using (var first = run.Stream().GetAsyncEnumerator(TestContext.Current.CancellationToken))
         {
             (await first.MoveNextAsync()).ShouldBeTrue();
             first.Current.Population.EvaluatedCandidates.Single().Candidate.ShouldBe(1);
@@ -384,7 +384,7 @@ public class AlgorithmRunTests
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
 
-        var remaining = await run.Stream().ToListAsync();
+        var remaining = await run.Stream().ToListAsync(TestContext.Current.CancellationToken);
 
         remaining.Select(StateValue).ShouldBe([2, 3]);
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);

@@ -46,7 +46,7 @@ public abstract class CreatorContractTests<TCandidate, TSearchSpace, TProblem>
     {
         ExemptIfDeclared(nameof(Candidates_AreMembersAndSatisfyDeclaredInvariants), name);
         var configuration = Implementations[name]();
-        var executor = ResolutionScope.Create().For<TCandidate, TSearchSpace, TProblem>(Problem).Resolve(configuration);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).For<TCandidate, TSearchSpace, TProblem>(Problem).Resolve(configuration);
         Should.NotThrow(() => Gen.Int.SelectMany(seed => Members.Select(member => (seed, member))).Sample(sample =>
         {
             foreach (var candidate in Run(name, 5, sample.seed))

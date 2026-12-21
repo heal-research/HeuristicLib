@@ -86,7 +86,7 @@ public sealed class AggregateAnalyzerTests
     {
         var algorithm = new AdditiveStepAlgorithm(1);
         var totals = algorithm.Evaluator.Invocations.Aggregate(() => new List<int>(), (state, _) => state.Add(state.Count));
-        var results = ResolutionScope.Create().Results;
+        var results = ResolutionScope.Create(TestContext.Current.CancellationToken).Results;
         var first = totals.CreateRecorder(results);
         var second = totals.CreateRecorder(results);
 

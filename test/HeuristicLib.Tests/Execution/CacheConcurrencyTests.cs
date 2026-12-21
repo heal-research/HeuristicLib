@@ -16,7 +16,7 @@ public sealed class CacheConcurrencyTests
     {
         using var overlap = new Barrier(2);
         var source = new OverlappingEvaluator(overlap).Cached();
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         root.Share(source);
         var problem = new TestFunctionProblem(new SphereFunction(1));
         var scope = root.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem);
