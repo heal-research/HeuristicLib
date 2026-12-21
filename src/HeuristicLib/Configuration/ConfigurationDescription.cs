@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Configuration;
@@ -29,11 +28,10 @@ public sealed class ConfigurationDescription
 
     private readonly ConfigurationSettings settings;
 
-    /// <summary>Projects the current bindings and host's value conversions into portable metadata.</summary>
-    public PortableConfigurationDescription ToPortable()
-    {
-        return new(Id, IsBound, [.. Parameters.Values.Select(parameter => parameter.ToPortable(settings))]);
-    }
+    /// <summary>Exports the current bindings as JSON without CLR types, for an editor or a client in another language.</summary>
+    /// <remarks>The host's conversions encode the known defaults. The JSON omits an unknown default and writes a known null.</remarks>
+    /// <exception cref="InvalidOperationException">A known default cannot be encoded.</exception>
+    public string ToJson() => ConfigurationDescriptionJson.Write(this, settings);
 
     internal ConfigurationDescription(string id, Type type, ConfigurationSettings settings)
         : this(id, type, settings, [.. type.GetGenericArguments()])
@@ -74,7 +72,7 @@ public sealed class ConfigurationDescription
             else if (property is not null)
                 state = nullability.Create(property).WriteState;
             var nullable = Nullable.GetUnderlyingType(inputType) is not null || (!inputType.IsValueType && state == NullabilityState.Nullable);
-            if (!inputs.TryAdd(name, new ParameterDescription(name, Substitute(declaration.ValueType), declaration.Parameter, argument, required, nullable, declaration.Descriptor)))
+            if (!inputs.TryAdd(name, new ParameterDescription(name, Substitute(declaration.ValueType), declaration.Parameter, argument, required, nullable, declaration.Descriptor, settings)))
                 throw new InvalidOperationException($"{name}: duplicate parameter on '{id}'.");
         }
         // Construction sets only declared inputs, and only a property makes one required, so these members could build unset.
@@ -95,7 +93,7 @@ public sealed class ConfigurationDescription
             if (other is not null)
                 throw new InvalidOperationException($"{name}: '{id}' also determines {parameter.Name} through '{other.Name}'.");
             var choice = settings.Choice(id, name, parameter, TypeArguments);
-            inputs.Add(name, new ParameterDescription(name, typeof(string), null, null, true, false, null,
+            inputs.Add(name, new ParameterDescription(name, typeof(string), null, null, true, false, null, settings,
                 [.. choice.Options.Select(option => option.Key).Order(StringComparer.Ordinal)]));
             choices.Add(choice);
         }

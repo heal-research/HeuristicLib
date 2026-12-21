@@ -1,6 +1,6 @@
 using System.Numerics;
+using System.Text.Json.Nodes;
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Execution;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
@@ -85,10 +85,11 @@ public sealed class ScalarSettingTests
     [Fact]
     public void ANullableScalarIsDescribedLikeItsTypeAndKeepsAnExplicitNull()
     {
-        var input = Catalog.Describe("Scalar.Setting").Bind<ScalarSetting<Half?>>().ToPortable().Parameters.Single();
+        var input = Catalog.Describe("Scalar.Setting").Bind<ScalarSetting<Half?>>().Parameters["Value"];
         var document = Catalog.Export(new ScalarSetting<Half?>(null));
 
-        input.ShouldBe(new PortableParameterDescription("Value", true, true, ParameterParticipation.Setting, new ParameterShape.Real(), null));
+        (input.IsRequired, input.IsNullable, input.HasKnownDefault, input.Participation).ShouldBe((true, true, false, ParameterParticipation.Setting));
+        input.Shape.ShouldBe(new ParameterShape.Real());
         document.GetParameterValue("Value").ShouldBe(Value.Null);
         Catalog.Build<ScalarSetting<Half?>>(ConfigurationJson.Read(ConfigurationJson.Write(document))).Value.ShouldBeNull();
     }
@@ -96,13 +97,14 @@ public sealed class ScalarSettingTests
     [Fact]
     public void ConstructorDefaultsOfScalarTypesAreKnownWithoutConstruction()
     {
-        var defaults = Catalog.Describe("Scalar.Defaults").ToPortable().Parameters.Select(input => (input.Key, input.DefaultValue));
+        var description = Catalog.Describe("Scalar.Defaults");
+        var written = JsonNode.Parse(description.ToJson())!["parameters"]!.AsArray()
+            .Select(input => (input!["key"]!.GetValue<string>(), input["defaultValue"]?.ToJsonString()));
 
-        defaults.ShouldBe<(string, Value?)>(
-        [
-            ("Count", new Value.Integer(200)), ("Limit", new Value.Integer(7)), ("Rate", new Value.Real(0.25)),
-            ("Separator", new Value.Text(";"))
-        ], ignoreOrder: true);
+        description.Parameters.Values.Select(input => (input.Name, input.DefaultValue)).ShouldBe<(string, object?)>(
+            [("Count", (byte)200), ("Limit", (ushort)7), ("Rate", 0.25f), ("Separator", ';')], ignoreOrder: true);
+        written.ShouldBe<(string, string?)>(
+            [("Count", "200"), ("Limit", "7"), ("Rate", "0.25"), ("Separator", "\";\"")], ignoreOrder: true);
         Catalog.Build<ScalarDefaults>(new ConfigurationDocument(new ConfigurationDefinition("Scalar.Defaults"))).ShouldBe(new ScalarDefaults());
     }
 
@@ -201,7 +203,7 @@ public sealed class ScalarSettingTests
 
     private static bool Fits<T>(Value value) => Catalog.CheckBuild<ScalarSetting<T>>(Document(value)).IsValid;
 
-    private static ParameterShape Shape<T>() => Catalog.Describe("Scalar.Setting").Bind<ScalarSetting<T>>().ToPortable().Parameters.Single().Shape;
+    private static ParameterShape Shape<T>() => Catalog.Describe("Scalar.Setting").Bind<ScalarSetting<T>>().Parameters["Value"].Shape;
 
     [Configuration("Scalar.Setting")]
     public sealed record ScalarSetting<T>(T Value) : IConfigurationNode

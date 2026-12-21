@@ -1,8 +1,8 @@
 # Configuration document format
 
-Look up how a configuration document and a portable description are written as JSON. Use this page when you write a client, such as an editor or a script in another language, that reads or writes documents without loading HeuristicLib.
+Look up how a configuration document and a description are written as JSON. Use this page when you write a client, such as an editor or a script in another language, that reads or writes documents without loading HeuristicLib.
 
-`ConfigurationJson.Write` and `ConfigurationJson.Read` convert between a `ConfigurationDocument` and this JSON. `PortableConfigurationDescription.ToJson` writes a description. The format is experimental. Keep the library version next to saved documents, because HeuristicLib does not migrate documents between versions. [Configuration documents](/guide/configuration/documents) shows how to edit a document in C#.
+`ConfigurationJson.Write` and `ConfigurationJson.Read` convert between a `ConfigurationDocument` and this JSON. `ConfigurationDescription.ToJson` writes a description. The format is experimental. Keep the library version next to saved documents, because HeuristicLib does not migrate documents between versions. [Configuration documents](/guide/configuration/documents) shows how to edit a document in C#.
 
 ## The envelope
 
@@ -120,7 +120,7 @@ Text and keys are Unicode strings. The writer rejects text or a key that holds a
 
 ## Setting values
 
-A document stores a value independently of the setting that receives it. An editor can save `256` in a draft. A catalog reports the value when it checks the document against a setting of type `byte`. The portable `integer` shape does not state the range.
+A document stores a value independently of the setting that receives it. An editor can save `256` in a draft. A catalog reports the value when it checks the document against a setting of type `byte`. The `integer` shape does not state the range.
 
 | Setting type                                             | Accepts                                                                          |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -165,7 +165,7 @@ version: Unsupported configuration document version 2.
 
 HeuristicLib does not migrate documents.
 
-## Portable descriptions
+## Descriptions
 
 A [description](/guide/configuration/descriptions) tells a client which inputs a catalog entry accepts. Its JSON has its own format version, currently `1`. The [Python client example](/guide/interop/configuration#write-a-client) reads this JSON to find required child slots.
 

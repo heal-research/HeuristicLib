@@ -25,19 +25,23 @@ public sealed class ConfigurationDescriptionSpecs
         pipeline.ConfigurationType.ShouldBe(typeof(PipelineMutator<RealVector>));
     }
 
-    // The portable description marks the child slot. The catalog decides which candidates can fill it.
+    // The description marks the child slot. The catalog decides which candidates can fill it.
     [Fact]
     public void DescribeARequiredChildToAnExternalEditor()
     {
         var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
-        var description = catalog.Describe("GeneticAlgorithm").ToPortable();
-        var input = description.Parameters.Single(parameter => parameter.Key == "Mutator");
+        var description = catalog.Describe("GeneticAlgorithm");
+        var input = description.Parameters["Mutator"];
 
-        input.Required.ShouldBeTrue();
+        input.IsRequired.ShouldBeTrue();
         input.Participation.ShouldBe(ParameterParticipation.Child);
         input.Shape.ShouldBe(new ParameterShape.Configuration());
+        // The editor receives the same facts as JSON.
+        description.ToJson().ShouldContain(
+            """{"key":"Mutator","required":true,"nullable":false,"participation":"child","shape":{"kind":"configuration"}}""");
         var draft = new ConfigurationDocument(new ConfigurationDefinition(description.Id));
-        var choices = catalog.FindCompatible<IAlgorithm<RealVector>>(draft, input.Key).Select(match => match.ToPortable()).ToArray();
+        var choices = catalog.FindCompatible<IAlgorithm<RealVector>>(draft, input.Name)
+            .Select(match => new { match.Description.Id, match.Compatibility, match.Reason }).ToArray();
         choices.ShouldContain(choice => choice.Id == "RealVector.GaussianMutator" && choice.Compatibility != ConfigurationCompatibility.Incompatible);
         choices.Single(choice => choice.Id == "TournamentSelector").Compatibility.ShouldBe(ConfigurationCompatibility.Incompatible);
     }
@@ -51,9 +55,9 @@ public sealed class ConfigurationDescriptionSpecs
 
         var choices = catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", execution)
             .Where(match => match.Compatibility != ConfigurationCompatibility.Incompatible)
-            .Select(match => match.ToPortable()).ToArray();
+            .Select(match => (match.Description.Id, match.Compatibility, match.Reason)).ToArray();
 
-        choices.ShouldContain(new PortableConfigurationMatch("RealVector.GaussianMutator", ConfigurationCompatibility.Compatible, null));
+        choices.ShouldContain(("RealVector.GaussianMutator", ConfigurationCompatibility.Compatible, null));
         choices.Single(choice => choice.Id == "PipelineMutator").Compatibility.ShouldBe(ConfigurationCompatibility.Conditional);
     }
 
@@ -83,6 +87,8 @@ public sealed class ConfigurationDescriptionSpecs
         catalog.CheckBuild(document, rootType).ThrowIfInvalid();
         catalog.Build(document, rootType).ShouldBe(algorithm);
         var matches = catalog.FindCompatible(document, "Mutator", rootType);
-        matches.Select(m => m.ToPortable()).ShouldBe(catalog.FindCompatible<IAlgorithm<RealVector>>(document, "Mutator").Select(m => m.ToPortable()));
+        var typed = catalog.FindCompatible<IAlgorithm<RealVector>>(document, "Mutator");
+        matches.Select(match => (match.Description.Id, match.Compatibility, match.Reason))
+            .ShouldBe(typed.Select(match => (match.Description.Id, match.Compatibility, match.Reason)));
     }
 }

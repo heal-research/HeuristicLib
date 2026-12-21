@@ -26,7 +26,7 @@ Query a draft when a user opens a child selector. The draft needs only the owner
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#compatibility-slot{csharp}
 
-`ToPortable()` keeps the identifier, decision and reason, which an editor can display or send to a client. Three entries are not incompatible with the mutation slot:
+The identifier, decision and reason are what an editor displays or sends to a client. Three entries are not incompatible with the mutation slot:
 
 | Entry                        | Sphere execution | No execution | Unbounded real vectors |
 | ---------------------------- | ---------------- | ------------ | ---------------------- |

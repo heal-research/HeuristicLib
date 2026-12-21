@@ -1,5 +1,5 @@
 #region nudge-imports
-using HEAL.HeuristicLib.Configuration.Declarations;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators.Mutators;
@@ -7,9 +7,9 @@ using HEAL.HeuristicLib.Random;
 #endregion nudge-imports
 #region nudge-host-imports
 using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 #endregion nudge-host-imports
+using System.Text.Json.Nodes;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Configuration;
@@ -149,10 +149,10 @@ public sealed class AuthoringDocumentationSpecs
     [Fact]
     public void HandwrittenDeclarationsDescribeTheSameInputsAsGeneratedOnes()
     {
-        var generated = Catalog.Describe("Example.NudgeMutator").ToPortable();
-        var handwritten = Catalog.Describe("Example.HandwrittenNudgeMutator").ToPortable();
+        var generated = JsonNode.Parse(Catalog.Describe("Example.NudgeMutator").ToJson())!;
+        var handwritten = JsonNode.Parse(Catalog.Describe("Example.HandwrittenNudgeMutator").ToJson())!;
 
-        handwritten.Parameters.ToArray().ShouldBe(generated.Parameters.ToArray());
+        handwritten["parameters"]!.ToJsonString().ShouldBe(generated["parameters"]!.ToJsonString());
         new Handwritten.NudgeMutator(0.25).GetParameters().Select(parameter => parameter.Name).ToArray()
             .ShouldBe(new NudgeMutator(0.25).GetParameters().Select(parameter => parameter.Name).ToArray());
     }

@@ -38,7 +38,7 @@ HeuristicLib writes descriptions and documents as JSON. The host encodes its oth
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-offer{csharp}
 
-`Algorithms` answers which root entries fit the host's runs. `Choices` answers the first request of the figure. It reads the client's draft and checks every catalog entry against the slot at `path`. HeuristicLib has no JSON format for these decisions, so the host writes the portable matches with `System.Text.Json`.
+`Algorithms` answers which root entries fit the host's runs. `Choices` answers the first request of the figure. It reads the client's draft and checks every catalog entry against the slot at `path`. HeuristicLib has no JSON format for these decisions, so the host selects the identifier, decision and reason of each match and writes them with `System.Text.Json`.
 
 For the `Mutator` slot of a draft genetic algorithm, the answer lists every catalog entry. The Gaussian mutator is the only compatible one:
 

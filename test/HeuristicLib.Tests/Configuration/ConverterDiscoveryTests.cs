@@ -34,8 +34,8 @@ public sealed class ConverterDiscoveryTests
     [Fact]
     public void TheLibraryConvertersAreOrdinaryDiscoveredConverters()
     {
-        var positions = Library.Describe("RealVector.GaussianMutator").ToPortable().Parameters.Single(p => p.Key == "Positions");
-        var minimum = Library.Describe("RealVector.UniformDistributedCreator").ToPortable().Parameters.Single(p => p.Key == "Minimum");
+        var positions = Library.Describe("RealVector.GaussianMutator").Parameters["Positions"];
+        var minimum = Library.Describe("RealVector.UniformDistributedCreator").Parameters["Minimum"];
 
         positions.Shape.ShouldBe(new CountOrFractionConverter().Describe());
         minimum.Shape.ShouldBe(new RealVectorConverter().Describe());
@@ -69,7 +69,7 @@ public sealed class ConverterDiscoveryTests
 
         document.ShouldBe(Waypoint(new Value.Sequence([1.5, -2.0])));
         filtered.Build<IConfigurationNode<IAdaptation>>(document).ShouldBe(offset);
-        filtered.Describe("Consumer.WaypointOffset").ToPortable().Parameters.Single().Shape
+        filtered.Describe("Consumer.WaypointOffset").Parameters["Target"].Shape
             .ShouldBe(new ParameterShape.Sequence(new ParameterShape.Real()));
     }
 

@@ -1,5 +1,4 @@
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
@@ -38,7 +37,7 @@ public sealed class DraftSlotTests
 
         var matches = Catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator.Inner.ChildOperator");
 
-        Portable(matches).ShouldBe(Portable(Catalog.FindCompatible(
+        Decisions(matches).ShouldBe(Decisions(Catalog.FindCompatible(
             Catalog.Describe("Counted").Bind<IOperator<Mutation, RealVector>>().Parameters["ChildOperator"])));
     }
 
@@ -82,7 +81,7 @@ public sealed class DraftSlotTests
 
         var matches = Catalog.FindCompatible<IConfigurationNode>(draft, "ChildOperator.MutationStrengthAdaptation");
 
-        Portable(matches).ShouldBe(Portable(Catalog.FindCompatible(
+        Decisions(matches).ShouldBe(Decisions(Catalog.FindCompatible(
             Catalog.Describe("Review.Dual").Parameters["MutationStrengthAdaptation"])));
     }
 
@@ -112,7 +111,7 @@ public sealed class DraftSlotTests
 
         var matches = Catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator.MutationStrengthAdaptation");
 
-        Portable(matches).ShouldBe(Portable(Catalog.FindCompatible(
+        Decisions(matches).ShouldBe(Decisions(Catalog.FindCompatible(
             Catalog.Describe("RealVector.GaussianMutator").Parameters["MutationStrengthAdaptation"])));
     }
 
@@ -125,7 +124,7 @@ public sealed class DraftSlotTests
 
         var matches = Catalog.FindCompatible<IConfigurationNode>(draft, "ChildOperator.Counter");
 
-        Portable(matches).ShouldBe(Portable(Catalog.FindCompatible(Catalog.Describe("Counted").Parameters["Counter"])));
+        Decisions(matches).ShouldBe(Decisions(Catalog.FindCompatible(Catalog.Describe("Counted").Parameters["Counter"])));
     }
 
     // The open root leaves the argument to the children, so only the current child closes the queried slot.
@@ -212,9 +211,9 @@ public sealed class DraftSlotTests
         return matches.Single(match => match.Description.Id == id).Compatibility;
     }
 
-    private static PortableConfigurationMatch[] Portable(ValueArray<ConfigurationMatch> matches)
+    private static (string Id, ConfigurationCompatibility Compatibility, string? Reason)[] Decisions(ValueArray<ConfigurationMatch> matches)
     {
-        return [.. matches.Select(match => match.ToPortable())];
+        return [.. matches.Select(match => (match.Description.Id, match.Compatibility, match.Reason))];
     }
 
     public interface IRole<T> : IConfigurationNode

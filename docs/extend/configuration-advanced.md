@@ -85,7 +85,7 @@ Indented, `json` reads:
 
 ### Implement the converter
 
-- **`Describe` returns the portable shape** that descriptions show, here an object with two real fields. [Portable descriptions](/reference/configuration-format#portable-descriptions) lists the shapes.
+- **`Describe` returns the shape** that descriptions show, here an object with two real fields. [Descriptions](/reference/configuration-format#descriptions) lists the shapes.
 - **`Encode` writes a non-null value.** The catalog handles null itself, so an encoder must not return `ConfigurationValue.Null`.
 - **`Decode` validates the representation.** For invalid data, throw `ArgumentException`, `InvalidOperationException`, `FormatException`, `OverflowException` or `KeyNotFoundException`. Checks report the message at the setting's path, such as `root.Steps: expected a real number.` Other exceptions propagate, including cancellation.
 - **Accept whole integers for real numbers.** A JavaScript client can write `2.0` as `2`, and the catalog keeps the value kind it reads. A real coordinate can arrive as a `ConfigurationValue.Real` or as a `ConfigurationValue.Integer` that a `double` represents exactly.
@@ -102,7 +102,7 @@ Register a converter that needs constructor arguments, or one outside the scanne
 - **Register the exact declared type.** For a nullable setting, register its underlying type. The catalog handles null.
 - **Built-in and discovered conversions are fixed.** `WithConverter` rejects a type the catalog already converts, as well as configurations, enumerations and runtime values.
 
-Generating a declaration never looks for converters. Whether a host can save and rebuild a setting depends on the converters of its catalog. Check the portable shape of the setting and call `catalog.CheckExport(configuration)` on an instance.
+Generating a declaration never looks for converters. Whether a host can save and rebuild a setting depends on the converters of its catalog. Check the `Shape` of the described setting and call `catalog.CheckExport(configuration)` on an instance.
 
 ## Next steps
 

@@ -279,9 +279,9 @@ public sealed class FormatDocumentationSpecs
     }
 
     [Fact]
-    public void ThePortableDescriptionListsEachInput()
+    public void TheDescriptionListsEachInput()
     {
-        var json = Catalog.Describe("Example.NudgeMutator").ToPortable().ToJson();
+        var json = Catalog.Describe("Example.NudgeMutator").ToJson();
 
         // The page quotes the description, indented.
         FormattedJson.Indented(json).ShouldBe(FormattedJson.Page(NudgeDescription));
@@ -290,10 +290,10 @@ public sealed class FormatDocumentationSpecs
     [Fact]
     public void ShapesCarryTheirDetails()
     {
-        var gaussian = Catalog.Describe("RealVector.GaussianMutator").ToPortable().ToJson();
-        var directed = Catalog.Describe("Example.DirectedNudgeMutator").ToPortable().ToJson();
-        var range = Catalog.Describe("Example.RangeNudgeMutator").ToPortable().ToJson();
-        var pipeline = Catalog.Describe("PipelineMutator").ToPortable().ToJson();
+        var gaussian = Catalog.Describe("RealVector.GaussianMutator").ToJson();
+        var directed = Catalog.Describe("Example.DirectedNudgeMutator").ToJson();
+        var range = Catalog.Describe("Example.RangeNudgeMutator").ToJson();
+        var pipeline = Catalog.Describe("PipelineMutator").ToJson();
 
         // The page's shape table quotes these fragments.
         gaussian.ShouldContain("""{"key":"Positions","required":true,"nullable":false,"participation":"setting","shape":{"kind":"choice","alternatives":{"Count":{"kind":"integer"},"Fraction":{"kind":"real"}}}}""");

@@ -17,9 +17,6 @@ public enum ConfigurationCompatibility
 /// <remarks>Compatibility concerns the declared slot and execution. Check the actual graph after choosing settings and children.</remarks>
 public sealed record ConfigurationMatch(ConfigurationDescription Description, ConfigurationCompatibility Compatibility, string? Reason)
 {
-    /// <summary>Returns the candidate identifier and decision without any CLR types.</summary>
-    public PortableConfigurationMatch ToPortable() => new(Description.Id, Compatibility, Reason);
-
     internal static ConfigurationMatch For(ConfigurationDescription candidate, Type slot, ExecutionSignature? execution)
     {
         var matches = GenericBinding.Matches(candidate.ConfigurationType, slot, candidate.TypeArguments);
@@ -82,6 +79,3 @@ public sealed record ConfigurationMatch(ConfigurationDescription Description, Co
         return predicate?.CreateDelegate<Func<ExecutionSignature, bool>>()(execution.Value);
     }
 }
-
-/// <summary>One on-demand decision. The identifier selects the corresponding catalog description.</summary>
-public sealed record PortableConfigurationMatch(string Id, ConfigurationCompatibility Compatibility, string? Reason);

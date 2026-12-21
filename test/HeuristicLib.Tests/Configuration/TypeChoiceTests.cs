@@ -82,15 +82,17 @@ public sealed class TypeChoiceTests
     public void AConsumerOwnerSelectsANongenericOption()
     {
         var offset = Consumer.Build<IConfigurationNode<IAdaptation>>(Scaled("Doubled")).ShouldBeOfType<ScaledOffset<DoubledScaling>>();
-        var portable = Consumer.Describe("Consumer.ScaledOffset").ToPortable();
+        var description = Consumer.Describe("Consumer.ScaledOffset");
+        var scaling = description.Parameters["Scaling"];
 
         offset.Offset.ShouldBe(1.5);
         Consumer.Export(offset).ShouldBe(Scaled("Doubled"));
-        portable.IsBound.ShouldBeFalse();
-        portable.Parameters.Single(parameter => parameter.Key == "Scaling").ShouldBe(new PortableParameterDescription("Scaling",
-            true, false, ParameterParticipation.Setting, new ParameterShape.Enumeration(["Doubled", "Identity"]), null));
-        portable.ToJson().ShouldContain("""{"kind":"enumeration","choices":["Doubled","Identity"]}""");
-        portable.ToJson().ShouldNotContain(nameof(DoubledScaling));
+        description.IsBound.ShouldBeFalse();
+        (scaling.IsRequired, scaling.IsNullable, scaling.HasKnownDefault, scaling.Participation)
+            .ShouldBe((true, false, false, ParameterParticipation.Setting));
+        scaling.Shape.ShouldBe(new ParameterShape.Enumeration(["Doubled", "Identity"]));
+        description.ToJson().ShouldContain("""{"kind":"enumeration","choices":["Doubled","Identity"]}""");
+        description.ToJson().ShouldNotContain(nameof(DoubledScaling));
     }
 
     [Fact]

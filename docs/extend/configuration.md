@@ -14,7 +14,7 @@ This mutator moves a random coordinate up or down by `Step`, `Moves` times. It i
 
 <<< ../../test/HeuristicLib.Tests.Docs/Configuration/AuthoringDocumentationSpecs.cs#nudge-mutator{csharp}
 
-`[Configuration("Example.NudgeMutator")]` opts the type into discovery. `HEAL.HeuristicLib.Configuration.Declarations` holds this attribute and the other declarations of the configuration system, so a component can opt in without depending on documents or catalogs. `[Parameter]` lets the [analyzer package](#add-the-analyzer-package) generate the [declared parameters](/guide/fundamentals/configurations#declared-parameters).
+`[Configuration("Example.NudgeMutator")]` opts the type into discovery. The attribute comes from `HEAL.HeuristicLib.Configuration` and only marks the type, so a component can opt in without using documents or catalogs itself. `[Parameter]` lets the [analyzer package](#add-the-analyzer-package) generate the [declared parameters](/guide/fundamentals/configurations#declared-parameters).
 
 - **Keep the identifier stable.** A document stores the identifier, never a CLR type or assembly name. Renaming the class keeps saved documents valid, while changing the identifier breaks them. Identifiers are case-sensitive.
 - **Start it with a prefix of your own**, such as your package name. Discovery fails when two types claim one identifier.

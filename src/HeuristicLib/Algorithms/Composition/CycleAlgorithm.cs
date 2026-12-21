@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using HEAL.HeuristicLib.Configuration.Declarations;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Random;

@@ -115,15 +115,14 @@ public sealed class CatalogGuideSpecs
             "MaximumGenerations", "Elites", "MutationRate", "Selector", "Interceptor"
         ], ignoreOrder: true);
         algorithm.Parameters.Values.ShouldAllBe(parameter => !parameter.HasKnownDefault);
-        var inputs = algorithm.ToPortable();
-        Input(inputs, "Creator").ShouldBe(Child("Creator", required: true, nullable: false));
-        Input(inputs, "Crossover").ShouldBe(Child("Crossover", required: true, nullable: false));
-        Input(inputs, "Mutator").ShouldBe(Child("Mutator", required: true, nullable: false));
-        Input(inputs, "PopulationSize").ShouldBe(Setting("PopulationSize", required: false, nullable: false, new ParameterShape.Integer()));
-        Input(inputs, "MaximumGenerations").ShouldBe(Setting("MaximumGenerations", required: false, nullable: true, new ParameterShape.Integer()));
-        Input(inputs, "MutationRate").ShouldBe(Setting("MutationRate", required: false, nullable: false, new ParameterShape.Real()));
-        Input(inputs, "Selector").ShouldBe(Child("Selector", required: false, nullable: false));
-        Input(inputs, "Terminator").ShouldBe(Child("Terminator", required: false, nullable: true));
+        Input(algorithm, "Creator").ShouldBe(Child(required: true, nullable: false));
+        Input(algorithm, "Crossover").ShouldBe(Child(required: true, nullable: false));
+        Input(algorithm, "Mutator").ShouldBe(Child(required: true, nullable: false));
+        Input(algorithm, "PopulationSize").ShouldBe(Setting(required: false, nullable: false, new ParameterShape.Integer()));
+        Input(algorithm, "MaximumGenerations").ShouldBe(Setting(required: false, nullable: true, new ParameterShape.Integer()));
+        Input(algorithm, "MutationRate").ShouldBe(Setting(required: false, nullable: false, new ParameterShape.Real()));
+        Input(algorithm, "Selector").ShouldBe(Child(required: false, nullable: false));
+        Input(algorithm, "Terminator").ShouldBe(Child(required: false, nullable: true));
 
         #region describe-mutator
         var gaussian = catalog.Describe("RealVector.GaussianMutator");
@@ -135,11 +134,10 @@ public sealed class CatalogGuideSpecs
         gaussian.Parameters.Keys.ShouldBe<string>(["Positions", "MutationStrength", "MutationStrengthAdaptation"], ignoreOrder: true);
         gaussian.Parameters.Values.ShouldAllBe(parameter => !parameter.HasKnownDefault);
         positions.ValueType.ShouldBe(typeof(CountOrFraction));
-        var settings = gaussian.ToPortable();
-        Input(settings, "Positions").ShouldBe(Setting("Positions", required: true, nullable: false,
+        Input(gaussian, "Positions").ShouldBe(Setting(required: true, nullable: false,
             new ParameterShape.Choice([("Count", new ParameterShape.Integer()), ("Fraction", new ParameterShape.Real())])));
-        Input(settings, "MutationStrength").ShouldBe(Setting("MutationStrength", required: true, nullable: false, new ParameterShape.Real()));
-        Input(settings, "MutationStrengthAdaptation").ShouldBe(Child("MutationStrengthAdaptation", required: false, nullable: true));
+        Input(gaussian, "MutationStrength").ShouldBe(Setting(required: true, nullable: false, new ParameterShape.Real()));
+        Input(gaussian, "MutationStrengthAdaptation").ShouldBe(Child(required: false, nullable: true));
         gaussian.Parameters["MutationStrengthAdaptation"].Parameter.ShouldNotBeNull();
 
         // A constructor default is known without construction.
@@ -175,14 +173,14 @@ public sealed class CatalogGuideSpecs
     {
         var catalog = Catalog;
 
-        #region describe-portable
-        var json = catalog.Describe("RealVector.GaussianMutator").ToPortable().ToJson();
-        #endregion describe-portable
+        #region describe-json
+        var json = catalog.Describe("RealVector.GaussianMutator").ToJson();
+        #endregion describe-json
 
-        PortableInput(json, "Positions").ShouldBe(
+        InputJson(json, "Positions").ShouldBe(
             """{"key":"Positions","required":true,"nullable":false,"participation":"setting","shape":{"kind":"choice","alternatives":{"Count":{"kind":"integer"},"Fraction":{"kind":"real"}}}}""");
         // The JSON block on the descriptions page, indented for reading.
-        Indented(PortableInput(json, "Positions")).ShouldBe(Lf("""
+        Indented(InputJson(json, "Positions")).ShouldBe(Lf("""
             {
               "key": "Positions",
               "required": true,
@@ -201,7 +199,7 @@ public sealed class CatalogGuideSpecs
               }
             }
             """));
-        PortableInput(json, "MutationStrengthAdaptation").ShouldBe(
+        InputJson(json, "MutationStrengthAdaptation").ShouldBe(
             """{"key":"MutationStrengthAdaptation","required":false,"nullable":true,"participation":"child","shape":{"kind":"configuration"}}""");
     }
 
@@ -235,28 +233,28 @@ public sealed class CatalogGuideSpecs
         var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm"));
         var mutators = catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", execution)
             .Where(match => match.Compatibility != ConfigurationCompatibility.Incompatible)
-            .Select(match => match.ToPortable())
+            .Select(match => new { match.Description.Id, match.Compatibility, match.Reason })
             .ToArray();
         #endregion compatibility-slot
 
         // The compatibility table on the page, with and without an execution.
-        mutators.ShouldBe<PortableConfigurationMatch>(
+        mutators.Select(match => (match.Id, match.Compatibility, match.Reason)).ShouldBe<(string, ConfigurationCompatibility, string?)>(
         [
-            new("Counted", Conditional, ChildrenDecide),
-            new("PipelineMutator", Conditional, ChildrenDecide),
-            new("RealVector.GaussianMutator", Compatible, null)
+            ("Counted", Conditional, ChildrenDecide),
+            ("PipelineMutator", Conditional, ChildrenDecide),
+            ("RealVector.GaussianMutator", Compatible, null)
         ]);
         Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator"))
             .ShouldBe<string>(["Counted", "PipelineMutator", "RealVector.GaussianMutator"]);
         Gaussian(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator"))
-            .ShouldBe(new PortableConfigurationMatch("RealVector.GaussianMutator", Conditional, "Execution requirements remain unchecked."));
-        Gaussian(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded)).ShouldBe(new PortableConfigurationMatch(
-            "RealVector.GaussianMutator", Incompatible, "The declared search space, problem or search state rejects this execution."));
+            .ShouldBe((Conditional, "Execution requirements remain unchecked."));
+        Gaussian(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded))
+            .ShouldBe((Incompatible, "The declared search space, problem or search state rejects this execution."));
         Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded)).ShouldBe<string>(["Counted", "PipelineMutator"]);
 
         // The description of a slot answers the same as its path in a draft.
         var slot = catalog.Describe("GeneticAlgorithm").Bind<IAlgorithm<RealVector>>().Parameters["Mutator"];
-        Portable(catalog.FindCompatible(slot, execution)).ShouldBe(Portable(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", execution)));
+        Decisions(catalog.FindCompatible(slot, execution)).ShouldBe(Decisions(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", execution)));
         Should.Throw<ArgumentException>(() => catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "PopulationSize", execution));
     }
 
@@ -267,8 +265,8 @@ public sealed class CatalogGuideSpecs
         var execution = Sphere;
 
         // The current mutator does not constrain its replacements.
-        Portable(catalog.FindCompatible<IAlgorithm<RealVector>>(CompleteDocument(), "Mutator", execution))
-            .ShouldBe(Portable(catalog.FindCompatible<IAlgorithm<RealVector>>(
+        Decisions(catalog.FindCompatible<IAlgorithm<RealVector>>(CompleteDocument(), "Mutator", execution))
+            .ShouldBe(Decisions(catalog.FindCompatible<IAlgorithm<RealVector>>(
                 new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm")), "Mutator", execution)));
 
         #region compatibility-replace
@@ -574,32 +572,34 @@ public sealed class CatalogGuideSpecs
         return [.. matches.Where(match => match.Compatibility != Incompatible).Select(match => match.Description.Id)];
     }
 
-    private static PortableConfigurationMatch Gaussian(IEnumerable<ConfigurationMatch> matches)
+    private static (ConfigurationCompatibility Compatibility, string? Reason) Gaussian(IEnumerable<ConfigurationMatch> matches)
     {
-        return matches.Single(match => match.Description.Id == "RealVector.GaussianMutator").ToPortable();
+        var gaussian = matches.Single(match => match.Description.Id == "RealVector.GaussianMutator");
+        return (gaussian.Compatibility, gaussian.Reason);
     }
 
-    private static PortableConfigurationMatch[] Portable(IEnumerable<ConfigurationMatch> matches)
+    private static (string Id, ConfigurationCompatibility Compatibility, string? Reason)[] Decisions(IEnumerable<ConfigurationMatch> matches)
     {
-        return [.. matches.Select(match => match.ToPortable())];
+        return [.. matches.Select(match => (match.Description.Id, match.Compatibility, match.Reason))];
     }
 
-    private static PortableParameterDescription Input(PortableConfigurationDescription description, string key)
+    private static (ParameterParticipation, bool, bool, ParameterShape) Input(ConfigurationDescription description, string key)
     {
-        return description.Parameters.Single(parameter => parameter.Key == key);
+        var input = description.Parameters[key];
+        return (input.Participation, input.IsRequired, input.IsNullable, input.Shape);
     }
 
-    private static PortableParameterDescription Child(string key, bool required, bool nullable)
+    private static (ParameterParticipation, bool, bool, ParameterShape) Child(bool required, bool nullable)
     {
-        return new(key, required, nullable, ParameterParticipation.Child, new ParameterShape.Configuration(), null);
+        return (ParameterParticipation.Child, required, nullable, new ParameterShape.Configuration());
     }
 
-    private static PortableParameterDescription Setting(string key, bool required, bool nullable, ParameterShape shape)
+    private static (ParameterParticipation, bool, bool, ParameterShape) Setting(bool required, bool nullable, ParameterShape shape)
     {
-        return new(key, required, nullable, ParameterParticipation.Setting, shape, null);
+        return (ParameterParticipation.Setting, required, nullable, shape);
     }
 
-    private static string PortableInput(string json, string key)
+    private static string InputJson(string json, string key)
     {
         var parameters = JsonNode.Parse(json)!["parameters"]!.AsArray();
         return parameters.Single(parameter => parameter!["key"]!.GetValue<string>() == key)!.ToJsonString();

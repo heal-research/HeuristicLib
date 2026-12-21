@@ -39,7 +39,7 @@ execution = ExecutionSignature.For[
 
 
 def describe(identifier):
-    return catalog.Describe(identifier).ToPortable().ToJson()
+    return catalog.Describe(identifier).ToJson()
 
 
 def choices(draft, path):
@@ -47,8 +47,12 @@ def choices(draft, path):
     matches = catalog.FindCompatible(document, path, search_type, execution)
     return json.dumps(
         [
-            {"id": m.Id, "compatibility": str(m.Compatibility), "reason": m.Reason}
-            for m in (match.ToPortable() for match in matches)
+            {
+                "id": m.Description.Id,
+                "compatibility": str(m.Compatibility),
+                "reason": m.Reason,
+            }
+            for m in matches
         ]
     )
 

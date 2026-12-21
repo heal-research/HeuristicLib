@@ -13,8 +13,8 @@ const stages = [
     {
         title: "Inspect",
         request: "What does Gaussian mutation need?",
-        action: "Describe · ToPortable",
-        detail: "The host describes the selected catalog entry and converts its inputs to portable shapes.",
+        action: "Describe · ToJson",
+        detail: "The host describes the selected catalog entry and writes its inputs with their value shapes as JSON.",
         reply: "Positions and MutationStrength with their value shapes",
     },
     {

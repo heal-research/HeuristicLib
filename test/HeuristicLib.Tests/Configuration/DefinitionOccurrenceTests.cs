@@ -1,5 +1,4 @@
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 

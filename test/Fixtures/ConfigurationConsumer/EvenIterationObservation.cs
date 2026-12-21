@@ -1,5 +1,5 @@
 using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Configuration.Declarations;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;

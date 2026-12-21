@@ -4,40 +4,36 @@ using System.Text.Json;
 
 namespace HEAL.HeuristicLib.Configuration;
 
-/// <summary>Catalog metadata that can be inspected without loading the configuration type.</summary>
-/// <param name="Id">The stable identifier used in configuration documents.</param>
-/// <param name="IsBound">Whether all generic arguments have been resolved.</param>
-/// <param name="Parameters">The declared inputs in presentation order.</param>
-public sealed record PortableConfigurationDescription(string Id, bool IsBound, ValueArray<PortableParameterDescription> Parameters)
+/// <summary>Writes descriptions as JSON, with the inputs in presentation order and the keys of shape maps in ordinal order.</summary>
+internal static class ConfigurationDescriptionJson
 {
-    /// <summary>The format version of the exported description.</summary>
-    public int Version { get; } = 1;
+    // Descriptions have a format version of their own, independent of the document format.
+    private const int Version = 1;
 
-    /// <summary>Exports the description as JSON with map keys in ordinal order.</summary>
-    public string ToJson()
+    public static string Write(ConfigurationDescription description, ConfigurationSettings conversions)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { MaxDepth = 64 }))
         {
             writer.WriteStartObject();
             writer.WriteNumber("version", Version);
-            writer.WriteString("id", ConfigurationJson.RequireUnicode(Id));
-            writer.WriteBoolean("isBound", IsBound);
+            writer.WriteString("id", ConfigurationJson.RequireUnicode(description.Id));
+            writer.WriteBoolean("isBound", description.IsBound);
             writer.WriteStartArray("parameters");
-            foreach (var parameter in Parameters)
-                WriteParameter(writer, parameter);
+            foreach (var parameter in description.Parameters.Values)
+                WriteParameter(writer, parameter, conversions);
             writer.WriteEndArray();
             writer.WriteEndObject();
         }
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    private static void WriteParameter(Utf8JsonWriter writer, PortableParameterDescription parameter)
+    private static void WriteParameter(Utf8JsonWriter writer, ParameterDescription parameter, ConfigurationSettings conversions)
     {
         writer.WriteStartObject();
-        writer.WriteString("key", ConfigurationJson.RequireUnicode(parameter.Key));
-        writer.WriteBoolean("required", parameter.Required);
-        writer.WriteBoolean("nullable", parameter.Nullable);
+        writer.WriteString("key", ConfigurationJson.RequireUnicode(parameter.Name));
+        writer.WriteBoolean("required", parameter.IsRequired);
+        writer.WriteBoolean("nullable", parameter.IsNullable);
         writer.WriteString("participation", parameter.Participation switch
         {
             ParameterParticipation.Setting => "setting",
@@ -47,12 +43,31 @@ public sealed record PortableConfigurationDescription(string Id, bool IsBound, V
         });
         writer.WritePropertyName("shape");
         WriteShape(writer, parameter.Shape);
-        if (parameter.DefaultValue is not null)
+        var known = EncodeDefault(parameter, conversions);
+        if (known is not null)
         {
             writer.WritePropertyName("defaultValue");
-            ConfigurationJson.WriteValue(writer, parameter.DefaultValue);
+            ConfigurationJson.WriteValue(writer, known);
         }
         writer.WriteEndObject();
+    }
+
+    // Null when the default is unknown, a runtime value or of a type without a conversion. A known null default is ConfigurationValue.Null.
+    private static ConfigurationValue? EncodeDefault(ParameterDescription parameter, ConfigurationSettings conversions)
+    {
+        if (!parameter.HasKnownDefault || parameter.Shape is ParameterShape.Runtime)
+            return null;
+        var value = parameter.DefaultValue;
+        if (value is not null && parameter.Shape is ParameterShape.Unknown)
+            return null;
+        try
+        {
+            return conversions.Encode(value, parameter.ValueType);
+        }
+        catch (Exception error) when (ConfigurationSettings.IsConversionError(error))
+        {
+            throw new InvalidOperationException($"{parameter.Name}: {error.Message}", error);
+        }
     }
 
     private static void WriteShape(Utf8JsonWriter writer, ParameterShape shape)
@@ -106,22 +121,4 @@ public sealed record PortableConfigurationDescription(string Id, bool IsBound, V
         }
         writer.WriteEndObject();
     }
-}
-
-/// <summary>A document input. A required input can still allow explicit null.</summary>
-/// <param name="Key">The case-sensitive document key.</param>
-/// <param name="Required">Whether the key must be supplied.</param>
-/// <param name="Nullable">Whether the value may be null.</param>
-/// <param name="Participation">How the input participates in the configuration graph.</param>
-/// <param name="Shape">The accepted value structure.</param>
-/// <param name="DefaultValue">An unknown default is omitted from JSON. Use <see cref="ConfigurationValue.Null"/> for a known null.</param>
-public sealed record PortableParameterDescription(string Key, bool Required, bool Nullable,
-    ParameterParticipation Participation, ParameterShape Shape, ConfigurationValue? DefaultValue);
-
-/// <summary>Distinguishes ordinary settings from children and references in the configuration graph.</summary>
-public enum ParameterParticipation
-{
-    Setting,
-    Child,
-    Reference
 }

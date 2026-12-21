@@ -7,7 +7,7 @@ namespace HEAL.HeuristicLib.Configuration;
 public sealed class ParameterDescription
 {
     internal ParameterDescription(string name, Type valueType, IParameter? parameter, ParameterInfo? argument,
-        bool required, bool nullable, Type? descriptor, ValueArray<string> choices = default)
+        bool required, bool nullable, Type? descriptor, ConfigurationSettings settings, ValueArray<string> choices = default)
     {
         Name = name;
         ValueType = valueType;
@@ -19,6 +19,15 @@ public sealed class ParameterDescription
         var kind = descriptor?.IsGenericType == true ? descriptor.GetGenericTypeDefinition() : descriptor;
         IsList = kind == typeof(ListParameter<,>) || kind == typeof(ReferenceListParameter<>);
         Participation = Classify(kind, valueType);
+
+        ParameterShape shape;
+        if (Participation != ParameterParticipation.Setting)
+            shape = new ParameterShape.Configuration();
+        else if (Choices.Count != 0)
+            shape = new ParameterShape.Enumeration(Choices);
+        else
+            shape = settings.Shape(ValueType);
+        Shape = IsList ? new ParameterShape.Sequence(shape) : shape;
     }
 
     /// <summary>The case-sensitive document key.</summary>
@@ -26,6 +35,10 @@ public sealed class ParameterDescription
 
     /// <summary>The declared value type, or the element type for a list of configuration slots.</summary>
     public Type ValueType { get; }
+
+    /// <summary>The structure of the values a document can supply, as the host's conversions encode them.</summary>
+    /// <remarks>A list is a sequence of its element's shape. A setting type that the host cannot convert has an unknown shape.</remarks>
+    public ParameterShape Shape { get; }
 
     /// <summary>The executable declaration, absent for open types and settings that select a type argument.</summary>
     public IParameter? Parameter { get; }
@@ -90,31 +103,12 @@ public sealed class ParameterDescription
             return ParameterParticipation.Child;
         return ParameterParticipation.Setting;
     }
+}
 
-    internal PortableParameterDescription ToPortable(ConfigurationSettings settings)
-    {
-        ParameterShape shape;
-        if (Participation != ParameterParticipation.Setting)
-            shape = new ParameterShape.Configuration();
-        else if (Choices.Count != 0)
-            shape = new ParameterShape.Enumeration(Choices);
-        else
-            shape = settings.Shape(ValueType);
-        if (IsList)
-            shape = new ParameterShape.Sequence(shape);
-
-        ConfigurationValue? known = null;
-        if (HasKnownDefault && shape is not ParameterShape.Runtime && (DefaultValue is null || shape is not ParameterShape.Unknown))
-        {
-            try
-            {
-                known = settings.Encode(DefaultValue, ValueType);
-            }
-            catch (Exception error) when (ConfigurationSettings.IsConversionError(error))
-            {
-                throw new InvalidOperationException($"{Name}: {error.Message}", error);
-            }
-        }
-        return new PortableParameterDescription(Name, IsRequired, IsNullable, Participation, shape, known);
-    }
+/// <summary>Distinguishes ordinary settings from children and references in the configuration graph.</summary>
+public enum ParameterParticipation
+{
+    Setting,
+    Child,
+    Reference
 }

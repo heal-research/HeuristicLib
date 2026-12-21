@@ -169,14 +169,15 @@ public sealed class SearchHost
 
     private static string Serialize(IEnumerable<ConfigurationMatch> matches)
     {
-        return JsonSerializer.Serialize(matches.Select(match => match.ToPortable()), Json);
+        return JsonSerializer.Serialize(
+            matches.Select(match => new { match.Description.Id, match.Compatibility, match.Reason }), Json);
     }
     #endregion interop-host-offer
 
     #region interop-host-describe
     public string Describe(string id)
     {
-        return catalog.Describe(id).ToPortable().ToJson();
+        return catalog.Describe(id).ToJson();
     }
     #endregion interop-host-describe
 

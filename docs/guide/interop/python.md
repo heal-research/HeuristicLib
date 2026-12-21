@@ -8,7 +8,7 @@ Publishing puts the assemblies on disk. Loading connects one Python process to t
 
 </ConceptFlow>
 
-If a .NET application already hosts HLib, a Python client can instead [read portable descriptions and edit documents](./configuration) using Python's JSON library. The host builds and runs the search.
+If a .NET application already hosts HLib, a Python client can instead [read descriptions and edit documents](./configuration) using Python's JSON library. The host builds and runs the search.
 
 ## Requirements
 

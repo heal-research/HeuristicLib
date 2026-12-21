@@ -13,7 +13,7 @@ public sealed class ParameterGeneratorTests
         using System;
         using System.Collections.Generic;
         using HEAL.HeuristicLib.Collections;
-        using HEAL.HeuristicLib.Configuration.Declarations;
+        using HEAL.HeuristicLib.Configuration;
         using HEAL.HeuristicLib.Encodings.RealVectors;
         using HEAL.HeuristicLib.Execution;
         using HEAL.HeuristicLib.Numerics;

@@ -1,5 +1,4 @@
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Numerics;
 
@@ -48,7 +47,7 @@ public sealed class CatalogValidationTests
         parameter.HasKnownDefault.ShouldBeFalse();
         var draft = new ConfigurationDocument(new ConfigurationDefinition("Review.Default"));
         Catalog.Build<DefaultPositions>(draft).Positions.ShouldBe(default);
-        description.ToPortable().Parameters.Single(input => input.Key == "Positions").DefaultValue.ShouldBeNull();
+        description.ToJson().ShouldNotContain("defaultValue");
     }
 
     [Fact]

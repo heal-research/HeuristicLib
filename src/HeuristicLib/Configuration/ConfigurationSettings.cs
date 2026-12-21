@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Reflection;
-using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Execution;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 

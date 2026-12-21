@@ -1,7 +1,6 @@
 #region advanced-imports
 using System.Numerics;
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Configuration.Declarations;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
@@ -244,7 +243,7 @@ public sealed class AuthoringAdvancedDocumentationSpecs
     [Fact]
     public void TheDescriptionShowsTheConvertersShape()
     {
-        var steps = Catalog.Describe("Example.RangeNudgeMutator").ToPortable().Parameters.Single(parameter => parameter.Key == "Steps");
+        var steps = Catalog.Describe("Example.RangeNudgeMutator").Parameters["Steps"];
 
         steps.Participation.ShouldBe(ParameterParticipation.Setting);
         steps.Shape.ShouldBe(new ParameterShape.Object([("Maximum", new ParameterShape.Real()), ("Minimum", new ParameterShape.Real())]));
