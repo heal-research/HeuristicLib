@@ -50,7 +50,7 @@ Candidate `IntegerVector`, search space `IntegerVectorSearchSpace`. The rounded 
 
 ## Bool vectors
 
-Candidate `BoolVector`, search space `BoolVectorSearchSpace` or `FixedCardinalityBoolVectorSearchSpace`.
+Candidate `BoolVector`, search space `BoolVectorSearchSpace`. `BitSwapMutator` is the exception. It works over `FixedCardinalityBoolVectorSearchSpace` only, and a run over that space refuses the other operators in this table. Operators that pass candidates on unchanged, such as `RandomCrossover`, work there too. [Select a fixed number of items](/guide/fundamentals/search-spaces#fixed-cardinality) shows how to use it.
 
 | Operator                  | Role      | Does                                                                      | Source                 |
 | ------------------------- | --------- | ------------------------------------------------------------------------- | ---------------------- |

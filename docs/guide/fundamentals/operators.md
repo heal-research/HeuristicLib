@@ -50,7 +50,7 @@ Start with the candidate representation:
 
 - Real vectors use numerical crossover and mutation. For example, [`GaussianMutator`](/reference/operators#entry-real-vectors-gaussianmutator) adds normally distributed noise to selected positions.
 - Integer vectors need changes that preserve integral values and bounds.
-- Boolean vectors use bit based variation: `RandomBoolVectorCreator`, `BitUniformCrossover` and `BitFlipMutator`. Use `BitSwapMutator` instead of `BitFlipMutator` over `FixedCardinalityBoolVectorSearchSpace`, since a single flip changes the number of set bits and leaves that space.
+- Boolean vectors use bit based variation: `RandomBoolVectorCreator`, `BitUniformCrossover` and `BitFlipMutator`. None of them keeps the number of set bits. To select a fixed number of items, use `BitSwapMutator` with [a creator of your own](/guide/fundamentals/search-spaces#fixed-cardinality).
 - Permutations need operators that preserve each element exactly once. [`SwapMutator`](/reference/operators#entry-permutations-swapmutator) exchanges two positions.
 
 Then consider how useful solutions differ from nearby solutions. Small Gaussian changes suit local refinement in continuous spaces. Swap or inversion mutation can preserve useful subsequences in routes. Tournament pressure affects how quickly a population concentrates around good candidates.

@@ -106,7 +106,7 @@ When evaluation dominates the run time, set `MaxDegreeOfParallelism` on a proble
 Before choosing an algorithm, verify that:
 
 - the candidate type can express every acceptable answer
-- the search space rejects or repairs invalid values
+- the search space states which candidates are valid, and every operator keeps candidates inside it
 - evaluation always returns the expected number of objectives
 - every objective has the correct minimize or maximize direction
 - evaluation failures produce clear domain errors
