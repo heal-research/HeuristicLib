@@ -3,24 +3,26 @@
         <TargetFramework>netstandard2.0</TargetFramework>
         <AssemblyName>HEAL.HeuristicLib.Analyzers</AssemblyName>
         <RootNamespace>HEAL.HeuristicLib.Analyzers</RootNamespace>
-        <IsPackable>false</IsPackable>
-        <!-- Keep the restore identity distinct from the package built by CodeFixes. -->
-        <PackageId>HEAL.HeuristicLib.Analyzers.Implementation</PackageId>
+        <IsPackable>true</IsPackable>
+        <PackageId>HEAL.HeuristicLib.Analyzers</PackageId>
+        <Description>Roslyn analyzers, parameter source generator and code fixes for C# projects using HeuristicLib.</Description>
         <IncludeBuildOutput>false</IncludeBuildOutput>
-        <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
-        <!-- Any main commit can be tagged for release. Diagnostic versions are not tracked separately. -->
-        <NoWarn>$(NoWarn);RS2008</NoWarn>
+        <DevelopmentDependency>true</DevelopmentDependency>
+        <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.9.0">
-            <PrivateAssets>all</PrivateAssets>
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
+        <ProjectReference Include="..\HeuristicLib.Analyzers.Diagnostics\HeuristicLib.Analyzers.Diagnostics.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+        <ProjectReference Include="..\HeuristicLib.Analyzers.CodeFixes\HeuristicLib.Analyzers.CodeFixes.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+        <ProjectReference Include="..\HeuristicLib.Analyzers.Generators\HeuristicLib.Analyzers.Generators.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     </ItemGroup>
 
-    <ItemGroup>
-        <InternalsVisibleTo Include="HEAL.HeuristicLib.Analyzers.CodeFixes" />
-    </ItemGroup>
+    <Target Name="PackAnalyzerAssemblies" BeforeTargets="_GetPackageFiles">
+        <MSBuild Projects="@(ProjectReference)" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="AnalyzerAssembly" />
+        </MSBuild>
+        <ItemGroup>
+            <None Include="@(AnalyzerAssembly)" Pack="true" PackagePath="analyzers/dotnet/cs" />
+        </ItemGroup>
+    </Target>
 </Project>

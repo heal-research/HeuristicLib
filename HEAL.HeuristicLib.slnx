@@ -6,6 +6,8 @@
   </Configurations>
   <Folder Name="/analyzers/">
     <Project Path="analyzers/HeuristicLib.Analyzers.CodeFixes/HeuristicLib.Analyzers.CodeFixes.csproj" />
+    <Project Path="analyzers/HeuristicLib.Analyzers.Diagnostics/HeuristicLib.Analyzers.Diagnostics.csproj" />
+    <Project Path="analyzers/HeuristicLib.Analyzers.Generators/HeuristicLib.Analyzers.Generators.csproj" />
     <Project Path="analyzers/HeuristicLib.Analyzers/HeuristicLib.Analyzers.csproj" />
   </Folder>
   <Folder Name="/samples/">

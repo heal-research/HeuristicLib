@@ -1,6 +1,6 @@
 using Microsoft.CodeAnalysis;
 
-namespace HEAL.HeuristicLib.Analyzers;
+namespace HEAL.HeuristicLib.Analyzers.Diagnostics;
 
 /// <summary>Recognizes the library's execution types for the analyzers and their code fixes.</summary>
 internal static class ExecutionTypes

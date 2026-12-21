@@ -1,4 +1,4 @@
-using HEAL.HeuristicLib.Analyzers;
+using HEAL.HeuristicLib.Analyzers.Generators;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;

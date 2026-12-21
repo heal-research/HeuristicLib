@@ -1,5 +1,5 @@
-using HEAL.HeuristicLib.Analyzers;
 using HEAL.HeuristicLib.Analyzers.CodeFixes;
+using HEAL.HeuristicLib.Analyzers.Diagnostics;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;

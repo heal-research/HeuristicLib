@@ -4,7 +4,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 
-namespace HEAL.HeuristicLib.Analyzers;
+namespace HEAL.HeuristicLib.Analyzers.Diagnostics;
 
 /// <summary>Checks stored configuration members even when their author uses no generation attributes.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]

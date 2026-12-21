@@ -3,12 +3,7 @@
         <TargetFramework>netstandard2.0</TargetFramework>
         <AssemblyName>HEAL.HeuristicLib.Analyzers.CodeFixes</AssemblyName>
         <RootNamespace>HEAL.HeuristicLib.Analyzers.CodeFixes</RootNamespace>
-        <IsPackable>true</IsPackable>
-        <PackageId>HEAL.HeuristicLib.Analyzers</PackageId>
-        <Description>Roslyn analyzers, parameter source generator and code fixes for C# projects using HeuristicLib.</Description>
-        <IncludeBuildOutput>false</IncludeBuildOutput>
-        <DevelopmentDependency>true</DevelopmentDependency>
-        <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+        <IsPackable>false</IsPackable>
         <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     </PropertyGroup>
 
@@ -18,15 +13,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\HeuristicLib.Analyzers\HeuristicLib.Analyzers.csproj" />
+        <ProjectReference Include="..\HeuristicLib.Analyzers.Diagnostics\HeuristicLib.Analyzers.Diagnostics.csproj" />
     </ItemGroup>
-
-    <Target Name="PackAnalyzerAssemblies" BeforeTargets="_GetPackageFiles">
-        <MSBuild Projects="@(ProjectReference)" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
-            <Output TaskParameter="TargetOutputs" ItemName="AnalyzerAssembly" />
-        </MSBuild>
-        <ItemGroup>
-            <None Include="@(AnalyzerAssembly);$(TargetPath)" Pack="true" PackagePath="analyzers/dotnet/cs" />
-        </ItemGroup>
-    </Target>
 </Project>

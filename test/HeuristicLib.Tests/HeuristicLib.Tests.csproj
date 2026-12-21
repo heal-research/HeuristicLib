@@ -12,7 +12,8 @@
     <ItemGroup>
         <ProjectReference Include="..\..\src\HeuristicLib\HeuristicLib.csproj" />
         <ProjectReference Include="..\Fixtures\ConfigurationConsumer\ConfigurationConsumer.csproj" />
-        <ProjectReference Include="..\..\analyzers\HeuristicLib.Analyzers\HeuristicLib.Analyzers.csproj" />
+        <ProjectReference Include="..\..\analyzers\HeuristicLib.Analyzers.Diagnostics\HeuristicLib.Analyzers.Diagnostics.csproj" />
+        <ProjectReference Include="..\..\analyzers\HeuristicLib.Analyzers.Generators\HeuristicLib.Analyzers.Generators.csproj" />
         <ProjectReference Include="..\..\analyzers\HeuristicLib.Analyzers.CodeFixes\HeuristicLib.Analyzers.CodeFixes.csproj" />
     </ItemGroup>
 

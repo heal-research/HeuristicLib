@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace HEAL.HeuristicLib.Analyzers;
+namespace HEAL.HeuristicLib.Analyzers.Generators;
 
 /// <summary>Generates typed parameter declarations for annotated configuration records.</summary>
 [Generator(LanguageNames.CSharp)]
@@ -96,9 +96,9 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         return type is INamedTypeSymbol named && (IsNodeContract(named) || named.AllInterfaces.Any(IsNodeContract));
     }
 
-    private static bool IsNodeContract(INamedTypeSymbol type)
+    private static bool IsNodeContract(INamedTypeSymbol? type)
     {
-        return type is { Arity: 0, ContainingType: null } && ExecutionTypes.Is(type, "IConfigurationNode");
+        return type is { Name: "IConfigurationNode", Arity: 0, ContainingType: null } && type.ContainingNamespace?.ToDisplayString() == Execution;
     }
 
     // Why a marked property whose type is no configuration cannot become a setting.
@@ -241,7 +241,7 @@ public sealed class ParameterGenerator : IIncrementalGenerator
 
         if (Conflicts(owner, "Parameters") || Conflicts(owner, "GetParameters") ||
             owner.GetMembers().OfType<IMethodSymbol>().Any(m => m.ExplicitInterfaceImplementations.Any(i =>
-                i.Name == "GetParameters" && ExecutionTypes.Is(i.ContainingType, "IConfigurationNode"))))
+                i.Name == "GetParameters" && IsNodeContract(i.ContainingType))))
             return (owner, "Parameters and GetParameters must be left to the generator");
 
         foreach (var property in properties)

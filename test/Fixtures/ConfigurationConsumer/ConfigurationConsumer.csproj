@@ -7,6 +7,7 @@
 
     <ItemGroup>
         <ProjectReference Include="../../../src/HeuristicLib/HeuristicLib.csproj" />
-        <ProjectReference Include="../../../analyzers/HeuristicLib.Analyzers/HeuristicLib.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="../../../analyzers/HeuristicLib.Analyzers.Diagnostics/HeuristicLib.Analyzers.Diagnostics.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="../../../analyzers/HeuristicLib.Analyzers.Generators/HeuristicLib.Analyzers.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>
 </Project>
