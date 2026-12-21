@@ -13,6 +13,7 @@ import asyncio
 import json
 import math
 import multiprocessing as mp
+import queue
 import random as stdlib_random
 import signal
 import time
@@ -406,6 +407,8 @@ async def websocket_endpoint(websocket: WebSocket):
 
             # Poll result queue — forward all messages to WebSocket
             if result_queue is not None and not paused:
+                # Read the exit code before the queue: a process puts its last message before it exits.
+                exit_code = process.exitcode if process is not None else None
                 try:
                     result = result_queue.get_nowait()
                     await websocket.send_text(json.dumps(result))
@@ -415,8 +418,15 @@ async def websocket_endpoint(websocket: WebSocket):
                             process.join(timeout=1)
                         process = None
                         result_queue = None
+                except queue.Empty:
+                    if exit_code is not None:
+                        # The process ended without a result, for example after a crash of the .NET runtime.
+                        message = f"The fit process exited with code {exit_code}"
+                        await websocket.send_text(json.dumps({"type": "error", "message": message}))
+                        process = None
+                        result_queue = None
                 except Exception:
-                    pass  # queue empty, keep polling
+                    pass
 
     except WebSocketDisconnect:
         pass

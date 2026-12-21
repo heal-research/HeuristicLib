@@ -7,9 +7,10 @@ import pytest
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 SAMPLES = REPOSITORY / "python-samples"
+# HeuristicLib.py is a helper module that the notebooks import, not a script.
 SCRIPTS = [
     *sorted((SAMPLES / "Documentation").glob("*.py")),
-    SAMPLES / "PythonInteroperability" / "best_so_far_curve.py",
+    *sorted(path for path in (SAMPLES / "PythonInteroperability").glob("*.py") if path.name != "HeuristicLib.py"),
 ]
 
 
@@ -19,6 +20,7 @@ SCRIPTS = [
 def test_script_runs_without_errors(script):
     environment = {**os.environ, "MPLBACKEND": "Agg"}
 
-    completed = subprocess.run([sys.executable, str(script)], cwd=REPOSITORY, env=environment)
+    # Shorter than the pytest timeout, so the script is killed rather than left running.
+    completed = subprocess.run([sys.executable, str(script)], cwd=REPOSITORY, env=environment, timeout=240)
 
     assert completed.returncode == 0

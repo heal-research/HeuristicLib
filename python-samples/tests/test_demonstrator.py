@@ -1,5 +1,6 @@
 import json
 import math
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -29,12 +30,15 @@ def test_curve_replaces_non_finite_values_with_none():
     assert curve == [[0.0, 1.5], [1.0, None], [2.0, None], [3.0, None]]
 
 
-@pytest.mark.parametrize("path", ["/", "/static/app.js", "/static/styles.css"])
-def test_page_and_static_files_load(path):
+def test_page_and_the_static_files_it_references_load():
     with TestClient(demonstrator.app) as client:
-        response = client.get(path)
+        page = client.get("/")
+        assets = re.findall(r'(?:href|src)="(/static/[^"]+)"', page.text)
+        statuses = {asset: client.get(asset).status_code for asset in assets}
 
-    assert response.status_code == 200
+    assert page.status_code == 200
+    assert assets
+    assert statuses == dict.fromkeys(assets, 200)
 
 
 def test_fit_streams_each_generation_as_strict_json_before_the_result():
@@ -44,5 +48,11 @@ def test_fit_streams_each_generation_as_strict_json_before_the_result():
         while messages[-1]["type"] not in ("result", "error"):
             messages.append(parse_strict_json(websocket.receive_text()))
 
-    assert messages[-1]["type"] == "result", messages[-1]
-    assert [message["type"] for message in messages[:-1]] == ["generation"] * GENERATIONS
+    *generations, result = messages
+    assert result["type"] == "result", result
+    assert [(message["type"], message["gen"], message["totalGens"]) for message in generations] == [
+        ("generation", generation, GENERATIONS) for generation in range(1, GENERATIONS + 1)
+    ]
+    assert all(message["bestCurve"] for message in generations)
+    assert result["expression"]
+    assert result["curve"]

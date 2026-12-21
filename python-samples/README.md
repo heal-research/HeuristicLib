@@ -14,7 +14,7 @@ C# samples, which do break on an API change, live in [`samples`](../samples).
   - `PythonInterOptEquationScoring.ipynb` scores each expression tree with a Python callback.
   - `ExtendedSymbolicRegressionProblem.ipynb` scores each evaluated population with a Python callback.
   - `best_so_far_curve.py` plots a run's best quality over evaluations with matplotlib.
-- `Documentation` — the Python code that the [Python interop guide](../docs/guide/interop/python.md) and the [Python symbolic regression example](../docs/examples/python-symbolic-regression.md) import. Run these scripts from the repository root.
+- `Documentation` — the Python code that the [Python interop guide](../docs/guide/interop/python.md) and the [Python symbolic regression example](../docs/examples/python-symbolic-regression.md) import. Run these scripts from the repository root, for example with `uv run --project python-samples python-samples/Documentation/fit.py`.
 - `tests` — pytest tests that run every sample.
 
 The two scoring notebooks fit `192_vineyard.tsv`.
@@ -56,7 +56,7 @@ After changing dependencies in `pyproject.toml`, run `uv lock` and commit `uv.lo
 
 ## Run the tests
 
-After publishing the interop assembly, run the tests from this directory:
+After publishing the interop assembly, run the tests from this directory. Publish again after changing C# code, because the tests load the published assemblies:
 
 ```console
 uv run pytest

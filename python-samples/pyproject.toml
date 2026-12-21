@@ -42,3 +42,5 @@ testpaths = ["tests"]
 pythonpath = ["PythonInteractiveDemonstrator"]
 # Seconds per test, so a sample that hangs fails instead of blocking the run.
 timeout = 300
+# A moved or renamed sample folder fails collection instead of skipping its tests.
+empty_parameter_set_mark = "fail_at_collect"
