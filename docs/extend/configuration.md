@@ -1,6 +1,8 @@
 # Authoring discoverable configurations
 
-Let another application list, describe, build and save your component by name. Give the configuration a stable identifier, declare its parameters and give it one public constructor that a catalog can call.
+You can [write an operator](/extend/writing-operators) and use it directly in C# without making it discoverable or serializable.
+
+To let another application list, describe, build and save your component by name, give the configuration a stable identifier, declare its parameters and give it one public constructor that a catalog can call.
 
 A host collects such types in a [configuration catalog](/guide/configuration/catalogs). This page covers what your type needs. [Advanced configuration authoring](/extend/configuration-advanced) adds type arguments that a document chooses and setting types of your own.
 

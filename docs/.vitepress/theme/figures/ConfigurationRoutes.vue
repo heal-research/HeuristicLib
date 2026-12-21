@@ -4,6 +4,13 @@ import HlFigure from "./HlFigure.vue";
 
 const routes = [
     {
+        title: "Write C#",
+        source: "Typed C#",
+        detail: "Choose a creator, crossover and mutator in code.",
+        action: "Call GeneticAlgorithm.Create",
+        document: "",
+    },
+    {
         title: "Choose in an editor",
         source: "Catalog",
         detail: "Inspect the genetic algorithm and list suitable mutators.",
@@ -16,13 +23,6 @@ const routes = [
         detail: "Read a saved search, even before selecting a catalog.",
         action: "Read JSON",
         document: "Review the saved choices or edit the mutation strength.",
-    },
-    {
-        title: "Write C#",
-        source: "Typed C#",
-        detail: "Choose a creator, crossover and mutator in code.",
-        action: "Call GeneticAlgorithm.Create",
-        document: "",
     },
 ];
 const selected = ref(0);
@@ -55,7 +55,7 @@ const selected = ref(0);
                 <div class="edge">Check and build with the catalog</div>
             </template>
             <div class="node">
-                <strong>Configuration graph</strong>
+                <strong>Configuration graph of typed records</strong>
                 <span>A genetic algorithm with a Gaussian mutator and its other operators.</span>
             </div>
             <div class="edge">Start a run on Sphere</div>
@@ -65,8 +65,8 @@ const selected = ref(0);
             </div>
         </div>
         <template #caption
-            >All three routes lead to a configured algorithm. You can also export a supported graph back to a
-            document.</template
+            >All three routes use the same records at run time. Only the editor and file routes need a catalog to build
+            them.</template
         >
     </HlFigure>
 </template>

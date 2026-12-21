@@ -1,6 +1,8 @@
-# Configuration system
+# Configuration discovery and persistence
 
-Choose an algorithm and its operators in C#, let a user choose them in an editor, or reopen a search from a file. All three paths give you a configuration graph you can run on a problem.
+**In C#, construct and modify [configuration records](/guide/fundamentals/configurations) directly by default.** You get compile-time type checking, code completion and refactoring support. You can run the algorithm without a catalog or a document.
+
+Use a **catalog** when your application needs to discover components at runtime. Use a **document** to save a search, exchange it with another application or keep an unfinished draft. When you build a document, the catalog produces the same typed records you would create in C#.
 
 ## Start with a working algorithm
 
@@ -10,23 +12,25 @@ Suppose you want to compare two mutation strengths on the four-dimensional Spher
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/OverviewDocumentationSpecs.cs#overview-typed{csharp}
 
-The Gaussian mutator changes one position with a strength of `0.1`. If you already know the settings and types, you can keep working in C# and [change the configuration](/guide/fundamentals/configurations#change-the-configuration) directly.
+The Gaussian mutator changes one position with a strength of `0.1`. Use a `with` expression to try a second strength while keeping the original algorithm.
 
-Now imagine an editor that lets someone pick a mutator and adjust its settings. How does it know which operators to offer, what inputs to show or whether a draft is complete?
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/OverviewDocumentationSpecs.cs#overview-with{csharp}
+
+You can now [compare the two algorithms under the same budget](/guide/execution/experiments). If you later want to [save either algorithm](./persistence), export the existing record.
 
 ## Choose a starting point
 
-A **catalog** tells the editor which components the application makes available. A **document** records the user's choices, even while required inputs are missing. When the choices are complete, the catalog can build the **configuration graph** that HLib uses for a run.
+An editor needs to find out which mutators to offer and which inputs to show for each one. It can ask the catalog for those details and record the user's choices in a document. A file loader can read a document directly. Select a route to see where each one joins the C# workflow.
 
 <ConfigurationRoutes />
 
 ## Edit a setting by its document path
 
-An editor can start from the working algorithm. Export it to a document, change the strength to `0.25` and construct the second algorithm.
+Suppose the editor knows the path of a setting from a [description](./descriptions). It can make the same change without hard-coding the mutator type. Add `using HEAL.HeuristicLib.Configuration;` to the imports, then export the original algorithm and edit the document.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/OverviewDocumentationSpecs.cs#overview-edit{csharp}
 
-The path crosses the genetic algorithm's `Mutator` slot and selects the mutator's `MutationStrength` setting. The original algorithm still uses `0.1`. The two algorithms can now be [compared under the same budget](/guide/execution/experiments).
+The path crosses the genetic algorithm's `Mutator` slot and selects the mutator's `MutationStrength` setting. The rebuilt algorithm has the same settings as the C# copy above. The original still uses `0.1`.
 
 If the editor starts empty, it can [ask for compatible components](./compatibility) before creating any algorithm. The [complete example](/examples/configuration) follows that route from selection to a run and a saved search.
 

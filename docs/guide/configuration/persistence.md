@@ -10,7 +10,13 @@ The examples build a genetic algorithm for `IAlgorithm<RealVector>` that mutates
 
 ## Save a configuration graph
 
+Start with an algorithm constructed in C# as usual.
+
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#persistence-save{csharp}
+
+If you already have an algorithm, start here. Create a catalog that includes its components, check that it can export the graph and write the document as JSON.
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#persistence-export{csharp}
 
 `Export` captures the effective settings of the graph as a document, including the defaults the algorithm received, such as its tournament selector and its mutation rate. The saved search therefore does not depend on the defaults of the library that loads it. A configuration that several slots hold becomes a named definition, so the link survives.
 

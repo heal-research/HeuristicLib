@@ -25,7 +25,7 @@ If the new search finishes sooner, it may have evaluated fewer candidates, reuse
 
 ## Let a user choose the search
 
-When the choice of algorithm comes from an editor or a file, use the [configuration system](/guide/configuration/) to inspect the available components and build a search from the selected settings.
+When the choice of algorithm comes from an editor or a file, use [configuration discovery and persistence](/guide/configuration/) to inspect the available components and build a search from the selected settings.
 
 ## When to write a component
 

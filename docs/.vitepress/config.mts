@@ -107,7 +107,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     ],
                 },
                 {
-                    text: "Configuration system",
+                    text: "Configuration discovery and persistence",
                     items: [
                         { text: "Overview", link: "/guide/configuration/" },
                         { text: "Configuration catalogs", link: "/guide/configuration/catalogs" },

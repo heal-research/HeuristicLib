@@ -2,7 +2,7 @@
 
 Let a program outside .NET choose and configure HeuristicLib searches, such as a Python script, a browser editor or the client of a web service. The program exchanges JSON with a .NET host that holds the catalog and runs the searches.
 
-The [configuration system](/guide/configuration/) shows catalogs, descriptions and documents inside one C# program. This page divides the same steps between a host and a client.
+The [guide to configuration discovery and persistence](/guide/configuration/) shows catalogs, descriptions and documents inside one C# program. This page divides the same steps between a host and a client.
 
 ## Who does what
 

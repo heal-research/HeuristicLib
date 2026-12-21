@@ -2,7 +2,7 @@
 
 Choose a genetic algorithm and its operators by name while the program runs. Check the choices, run the search and save it to a file that rebuilds the same search later.
 
-The program never names an algorithm or operator type. It asks a [configuration catalog](/guide/configuration/catalogs) what is available, as an editor or a service would. Follow it from [discovery](#discover-what-can-search-the-problem) to a [saved search](#save-and-reload).
+In a C# application that already knows which components to use, [construct the records directly](/guide/configuration/#start-with-a-working-algorithm). This example models an editor or service that must discover the available components at runtime. It asks a [configuration catalog](/guide/configuration/catalogs) for choices and builds a search from their identifiers.
 
 Use a [.NET 10 console project](/guide/getting-started#create-the-project) with the core package. Replace the generated `Program.cs` with the code blocks on this page, in order, or download the file.
 
@@ -93,4 +93,4 @@ The fixed identifiers stand in for a user's choices. An editor would list the en
 - **Serve another program.** Let a client in Python or a browser make the choices through a host, as [Integrating external applications](/guide/interop/configuration) shows.
 - **Offer your own operator.** [Expose your configuration](/extend/configuration) so that it appears in the catalog's answers.
 
-Continue with the [configuration system](/guide/configuration/) for the concepts behind each step.
+Continue with [configuration discovery and persistence](/guide/configuration/) for the concepts behind each step.

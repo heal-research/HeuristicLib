@@ -4,7 +4,9 @@ Use one algorithm as the starting point for several experiments. You can change 
 
 An algorithm and its operators are immutable **configurations**. A run builds [executors](/guide/#configurations-and-executors) from them. If you already have a working algorithm, jump to [changing a configuration](#change-the-configuration) or [sharing executors](#sharing-executors).
 
-If you want to discover available operators before creating an algorithm, start with the [configuration system](/guide/configuration/). You can also [save an existing graph](/guide/configuration/persistence) for another process to load.
+In C#, use configuration records directly for most work, including parameter studies. Change individual settings with `with` expressions or use substitution to replace a shared operator throughout a graph.
+
+You can add [discovery and persistence](/guide/configuration/) when you need to list available operators at runtime, [save an existing graph](/guide/configuration/persistence) or exchange configurations with another application.
 
 ## The configuration graph
 

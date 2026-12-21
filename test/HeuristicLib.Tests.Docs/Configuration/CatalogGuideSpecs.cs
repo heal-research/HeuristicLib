@@ -466,13 +466,15 @@ public sealed class CatalogGuideSpecs
     public void SaveAndReloadAnAlgorithm()
     {
         #region persistence-save
-        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
         var algorithm = GeneticAlgorithm.Create(new UniformDistributedCreator(), new DiscreteCrossover(),
             new GaussianMutator(positions: 1, mutationStrength: 0.1), populationSize: 50, maximumGenerations: 20);
+        #endregion persistence-save
 
+        #region persistence-export
+        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
         catalog.CheckExport(algorithm).ThrowIfInvalid();
         var json = ConfigurationJson.Write(catalog.Export(algorithm));
-        #endregion persistence-save
+        #endregion persistence-export
 
         #region persistence-load
         var loaded = catalog.Build<IAlgorithm<RealVector>>(ConfigurationJson.Read(json));
