@@ -24,6 +24,25 @@ public sealed class ConfigurationMatchTests
 
     private static ParameterDescription MutatorSlot => Algorithm.Parameters["Mutator"];
 
+    [Fact]
+    public void RootDiscoveryBindsAlgorithmsBeforeADraftExists()
+    {
+        var matches = Catalog.FindCompatible(typeof(IAlgorithm<RealVector>), Bounded);
+        var algorithm = matches.Single(match => match.Description.Id == "GeneticAlgorithm");
+
+        algorithm.Description.ConfigurationType.ShouldBe(typeof(GeneticAlgorithm<RealVector>));
+        algorithm.Compatibility.ShouldBe(Conditional);
+        CompatibilityOf(matches, "RealVector.GaussianMutator").ShouldBe(Incompatible);
+        Should.Throw<ArgumentException>(() => Catalog.FindCompatible(typeof(IAlgorithm<>)));
+    }
+
+    [Fact]
+    public void OpenDescriptionsDistinguishChildListsFromSingleChildren()
+    {
+        Catalog.Describe("PipelineMutator").Parameters["ChildOperators"].IsList.ShouldBeTrue();
+        Catalog.Describe("GeneticAlgorithm").Parameters["Mutator"].IsList.ShouldBeFalse();
+    }
+
     // Every other core entry is incompatible with a real-vector mutation slot.
     private static readonly Candidate[] BoundedMutators =
         [("RealVector.GaussianMutator", Compatible), ("PipelineMutator", Conditional), ("Counted", Conditional)];

@@ -97,6 +97,13 @@ public sealed class ConfigurationCatalog
             ? new ConfigurationDescription(id, type, settings)
             : throw new InvalidOperationException($"Unknown configuration '{id}'.");
 
+    /// <summary>Checks every describable candidate for a closed root contract before a document exists.</summary>
+    public ValueArray<ConfigurationMatch> FindCompatible(Type rootType, ExecutionSignature? execution = null)
+    {
+        RequireRootType(rootType);
+        return FindMatches(rootType, execution);
+    }
+
     /// <summary>Checks every describable candidate for a child slot, including conditional and incompatible matches.</summary>
     /// <param name="slot">The child or child list to populate. A reference selects an existing node instead.</param>
     /// <param name="execution">The execution at this slot, after any parent mappings, if known.</param>
@@ -105,10 +112,15 @@ public sealed class ConfigurationCatalog
         ArgumentNullException.ThrowIfNull(slot);
         if (slot.Participation != ParameterParticipation.Child)
             throw new ArgumentException($"'{slot.Name}' is not a child slot.", nameof(slot));
+        return FindMatches(slot.ValueType, execution);
+    }
+
+    private ValueArray<ConfigurationMatch> FindMatches(Type slot, ExecutionSignature? execution)
+    {
         var matches = new List<ConfigurationMatch>();
         foreach (var id in Types.Keys.Order(StringComparer.Ordinal))
             if (TryDescribe(id) is { } candidate)
-                matches.Add(ConfigurationMatch.For(candidate, slot.ValueType, execution));
+                matches.Add(ConfigurationMatch.For(candidate, slot, execution));
         return matches.ToValueArray();
     }
 

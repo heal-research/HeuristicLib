@@ -64,7 +64,8 @@ public sealed class ParameterDescription
     /// <summary>How the input participates in the configuration graph.</summary>
     public ParameterParticipation Participation { get; }
 
-    internal bool IsList { get; }
+    /// <summary>Whether this input holds a list of children or references. For lists, <see cref="ValueType"/> describes one element.</summary>
+    public bool IsList { get; }
 
     internal static bool IsSetting(IParameter parameter)
     {

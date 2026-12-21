@@ -20,6 +20,7 @@ public sealed class ConfigurationDescriptionSpecs
         var children = pipeline.Parameters["ChildOperators"];
 
         children.IsRequired.ShouldBeTrue();
+        children.IsList.ShouldBeTrue();
         children.ValueType.ShouldBe(slot.ValueType);
         pipeline.ConfigurationType.ShouldBe(typeof(PipelineMutator<RealVector>));
     }
@@ -73,6 +74,9 @@ public sealed class ConfigurationDescriptionSpecs
     {
         var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
         var rootType = typeof(IAlgorithm<RealVector>);
+        var candidates = catalog.FindCompatible(rootType);
+        candidates.ShouldContain(match => match.Description.Id == "GeneticAlgorithm" &&
+            match.Compatibility != ConfigurationCompatibility.Incompatible);
         var algorithm = GeneticAlgorithm.Create(new UniformDistributedCreator(), new DiscreteCrossover(), new GaussianMutator(1, 0.1));
         var document = catalog.Export(algorithm);
 
