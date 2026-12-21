@@ -1,6 +1,6 @@
 # Offspring selection
 
-A genetic algorithm can fill its next population even when most children are worse than their parents. Offspring selection adds a test for each child and may generate several batches to fill the same places.
+A genetic algorithm can fill its next population even when most children are worse than their parents. Offspring selection (Affenzeller and Wagner, 2005) adds a test for each child and may generate several batches to fill the same places.
 
 ## Would this child pass?
 
@@ -27,3 +27,7 @@ Suppose 120 attempts produce a generation of 30 members. Its **selection pressur
 ## Read the result
 
 Check the attempt count in `OffspringSelectionState` alongside the best score. Rising pressure with little progress means successful children are getting expensive. [Plot pressure over a run](/examples/offspring-selection) and compare with a [standard genetic algorithm](./genetic-algorithm) under the same evaluation budget.
+
+## References
+
+- Affenzeller, M. and Wagner, S. (2005). [Offspring selection: A new self-adaptive selection scheme for genetic algorithms](https://doi.org/10.1007/3-211-27389-1_52). Adaptive and Natural Computing Algorithms, 218–221.

@@ -1,6 +1,6 @@
 # Evolve mutation step sizes
 
-Each candidate carries mutation step sizes that evolve alongside its coordinates.
+Each candidate carries mutation step sizes that evolve alongside its coordinates (Schwefel, 1981; Beyer and Schwefel, 2002).
 
 ::: warning Experimental
 Self-adaptation is in the Experimental package, whose API may change between prereleases. In a [.NET 10 console project](/guide/getting-started#create-the-project), install it with `dotnet add package HEAL.HeuristicLib.Experimental --prerelease`.
@@ -50,3 +50,8 @@ Selection must favor useful step sizes. This example mutates every child and use
 For a [composite candidate](/reference/candidate-model#strategy-parameters-and-self-adaptation), select a part with `StepSizeSelfAdaptation.For(component)`. Apply `new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted).KeepOthers()` to preserve other parts.
 
 To mutate an order too, combine both slots with `CompositeMutator.Create(...).KeepOthers()`. Use `new SwapMutator().AppliedAtRate(0.5).On(stepSizes.ObjectParameters.Then(orderComponent))` so some children retain a good order while step sizes evolve. For a single strength controlled by run feedback, see [adaptable parameters](/guide/fundamentals/operator-composition#adaptable-parameters).
+
+## References
+
+- Beyer, H.-G. and Schwefel, H.-P. (2002). [Evolution strategies: A comprehensive introduction](https://doi.org/10.1023/A:1015059928466). Natural Computing 1(1), 3–52.
+- Schwefel, H.-P. (1981). Numerical optimization of computer models. Wiley.

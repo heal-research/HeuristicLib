@@ -1,6 +1,6 @@
 # Build your first optimizer
 
-Build a console app that searches for four numbers. The Rastrigin function scores each candidate vector. The closer the score gets to zero, the better.
+Build a console app that searches for four numbers. The Rastrigin function (Rastrigin, 1974; Mühlenbein et al., 1991) scores each candidate vector. The closer the score gets to zero, the better.
 
 Start with the [complete program](#create-the-project), then [stream its generations](#watch-the-search-progress) and [record every improvement](#record-a-quality-curve). The homepage replay shows a two-dimensional version so you can see both coordinates at once.
 
@@ -133,3 +133,8 @@ You can pass `sphereProblem` to a compatible algorithm just like the built-in be
 - [Change the problem](./using) and see what makes a workshop schedule feasible.
 - [Download a cookbook recipe](/examples/cookbook) to pause the search, record improvements or compare settings in this project.
 - [Follow a score](./architecture-tour) to see what the search measures when it reuses a result.
+
+## References
+
+- Mühlenbein, H., Schomisch, M. and Born, J. (1991). [The parallel genetic algorithm as function optimizer](<https://doi.org/10.1016/S0167-8191(05)80052-3>). Parallel Computing 17(6–7), 619–632.
+- Rastrigin, L. A. (1974). Sistemy ekstremal'nogo upravleniya [Systems of extremal control]. Nauka.

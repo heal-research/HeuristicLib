@@ -24,8 +24,8 @@ namespace HEAL.HeuristicLib.Operators;
 /// </para>
 /// <para>
 /// Selecting each part of a population on another objective is the scheme of the vector evaluated genetic algorithm of
-/// Schaffer (1985), Multiple Objective Optimization with Vector Evaluated Genetic Algorithms, Proceedings of the First
-/// International Conference on Genetic Algorithms.
+/// Schaffer (1985), Multiple Objective Optimization with Vector Evaluated Genetic Algorithms, Proceedings of an
+/// International Conference on Genetic Algorithms and Their Applications.
 /// </para>
 /// </remarks>
 public record ObjectiveProjectingSelector<TCandidate> : Operator<Selection, TCandidate>

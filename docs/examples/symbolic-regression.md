@@ -1,6 +1,6 @@
 # Symbolic regression
 
-Fit a formula to generated samples in C#. Genetic programming changes the shape of an expression tree while a numeric refiner adjusts its constants.
+Fit a formula to generated samples in C#. Genetic programming (Koza, 1992) changes the shape of an expression tree while a numeric refiner adjusts its constants.
 
 This example learns the linear function `y = 2.5x + 1.3` from generated samples.
 
@@ -73,3 +73,7 @@ The printed tree does not look like `2.5x + 1.3`, because nothing simplifies it 
 The result is a `CompiledExpression`. It prints as infix and evaluates on new rows. The C#, Python and LaTeX formatters take the `ExpressionTree` that `best.Candidate` holds. The library has no algebraic simplifier.
 
 Read [Symbolic regression](/guide/domains/symbolic-regression) for train and test partitions, metrics and model export. Read [Symbolic expressions](/guide/domains/symbolic-expressions) to define a different expression language.
+
+## References
+
+- Koza, J. R. (1992). Genetic programming: On the programming of computers by means of natural selection. MIT Press.

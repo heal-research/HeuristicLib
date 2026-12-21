@@ -13,6 +13,7 @@ import asyncio
 import json
 import math
 import multiprocessing as mp
+import queue
 import random as stdlib_random
 import signal
 import time
@@ -100,6 +101,11 @@ def _curve(xs, ys):
 # ---------------------------------------------------------------------------
 # Regression subprocess
 # ---------------------------------------------------------------------------
+
+# Fits run in a fresh interpreter that loads its own .NET runtime. The spawn context ensures
+# that on every platform, also when this module is imported rather than run.
+_SPAWN = mp.get_context("spawn")
+
 
 def _run_regression(points_json: str, params_json: str, result_queue: mp.Queue, running: mp.Event):
     """Run symbolic regression via HeuristicLib in a child process.
@@ -342,10 +348,10 @@ async def websocket_endpoint(websocket: WebSocket):
         _kill_process()
         last_points = points_json
         last_params = params_json
-        result_queue = mp.Queue()
-        running = mp.Event()
+        result_queue = _SPAWN.Queue()
+        running = _SPAWN.Event()
         running.set()
-        process = mp.Process(
+        process = _SPAWN.Process(
             target=_run_regression,
             args=(points_json, params_json, result_queue, running),
             daemon=True,
@@ -401,6 +407,8 @@ async def websocket_endpoint(websocket: WebSocket):
 
             # Poll result queue — forward all messages to WebSocket
             if result_queue is not None and not paused:
+                # Read the exit code before the queue: a process puts its last message before it exits.
+                exit_code = process.exitcode if process is not None else None
                 try:
                     result = result_queue.get_nowait()
                     await websocket.send_text(json.dumps(result))
@@ -410,8 +418,15 @@ async def websocket_endpoint(websocket: WebSocket):
                             process.join(timeout=1)
                         process = None
                         result_queue = None
+                except queue.Empty:
+                    if exit_code is not None:
+                        # The process ended without a result, for example after a crash of the .NET runtime.
+                        message = f"The fit process exited with code {exit_code}"
+                        await websocket.send_text(json.dumps({"type": "error", "message": message}))
+                        process = None
+                        result_queue = None
                 except Exception:
-                    pass  # queue empty, keep polling
+                    pass
 
     except WebSocketDisconnect:
         pass
@@ -424,5 +439,4 @@ async def websocket_endpoint(websocket: WebSocket):
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    mp.set_start_method("spawn", force=True)
     uvicorn.run(app, host="0.0.0.0", port=8765)

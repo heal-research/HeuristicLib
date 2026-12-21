@@ -18,13 +18,14 @@ A page belongs to one section. Link to a page in another section rather than rep
 
 - Describe how the library works today. Do not write that it "now" works some way, and leave design history to the issues.
 - Use the terms of the [glossary](/reference/glossary).
-- Keep sentences short. Use no semicolons. Split the sentence instead.
+- Keep sentences short. Use no semicolons except between the sources of one citation. Split the sentence instead.
 - Start a page with what the reader can do with it, in one or two sentences.
+- Cite the literature a page describes, as [developer guidelines](/contributing/developer-guidelines) § 9.10 states.
 - Give each guide page a clear next step. [Getting started](/guide/) takes a reader to a first run. [Using HeuristicLib](/guide/using) covers everyday choices from representation to comparison. [Advanced concepts](/guide/advanced) explains how to change or measure an existing search. Point readers to [Extend](/extend/) when they need to implement a component.
 
 ## Show code that runs
 
-Code on a page comes from `test/HeuristicLib.Tests.Docs`. Mark the shown part with a named region and import it:
+C# code on a page comes from `test/HeuristicLib.Tests.Docs`. Mark the shown part with a named region and import it:
 
 ```md
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/AlgorithmAuthoringDocumentationSpecs.cs#iterative-algorithm-type{csharp}
@@ -37,6 +38,8 @@ The suite compiles and runs that code, and the build fails when a path or region
 - Put `Parameter` declarations in a second part of a `partial record`. Show them in a collapsed `::: details` block, so the first part shows what the component does.
 - When a page quotes output, the spec asserts the same text.
 - Output that differs between processors, such as a tree that genetic programming finds, is shown as an example. The spec asserts its properties instead, such as an error below a bound, and compares computed numbers with a tolerance.
+
+Python code comes from the scripts in `python-samples/Documentation`. Mark a region with `# region name` and `# endregion`. The tests in `python-samples/tests` run each script from the repository root, where the pages tell readers to run it. They check only that it runs, so do not quote exact Python output on a page.
 
 ### Offer a runnable file
 

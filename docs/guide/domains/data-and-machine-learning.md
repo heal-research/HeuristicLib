@@ -93,12 +93,15 @@ Use `RunningMean`, `RunningMeanVariance`, `RunningMoments`, and
 `RunningCovariance` when observations arrive incrementally. These mutable,
 non-thread-safe accumulators support individual observations, span batches,
 merging independent accumulators, and resetting. Batch updates use the same
-centered calculations as the one-shot API and do not retain observations.
+centered calculations as the one-shot API and do not retain observations. They
+update the moments one observation at a time (Welford, 1962; Pébay, 2008) and
+merge accumulators with pairwise formulas (Chan et al., 1983; Pébay, 2008).
 
 ## Feature importance
 
 `FeatureImportance` measures how much a fitted predictor relies on each input feature
-by perturbing one feature at a time and observing how the metric changes:
+by perturbing one feature at a time and observing how the metric changes. Permuting
+the values of a feature is the permutation importance of Breiman (2001):
 
 ```csharp
 FeatureImportanceResults results = FeatureImportance.Permutation(regressor, data, random);
@@ -132,7 +135,7 @@ and categorical perturbation are not supported.
 
 ## Linear scaling
 
-Least-squares linear scaling fits an affine transformation of raw predictions:
+Least-squares linear scaling (Keijzer, 2003) fits an affine transformation of raw predictions:
 
 ```text
 scaled = slope * prediction + intercept
@@ -180,3 +183,11 @@ IEEE floating-point propagation. A broader invalid-prediction policy remains a
 separate problem-evaluation concern.
 
 Continue with [Symbolic regression](/guide/domains/symbolic-regression) to train expressions from data or [Symbolic expressions](/guide/domains/symbolic-expressions) to build and inspect expression candidates directly.
+
+## References
+
+- Breiman, L. (2001). [Random forests](https://doi.org/10.1023/A:1010933404324). Machine Learning 45(1), 5–32.
+- Chan, T. F., Golub, G. H. and LeVeque, R. J. (1983). [Algorithms for computing the sample variance: Analysis and recommendations](https://doi.org/10.1080/00031305.1983.10483115). The American Statistician 37(3), 242–247.
+- Keijzer, M. (2003). [Improving symbolic regression with interval arithmetic and linear scaling](https://doi.org/10.1007/3-540-36599-0_7). Genetic Programming: 6th European Conference, EuroGP 2003, 70–82.
+- Pébay, P. (2008). [Formulas for robust, one-pass parallel computation of covariances and arbitrary-order statistical moments](https://doi.org/10.2172/1028931). Technical report SAND2008-6212, Sandia National Laboratories.
+- Welford, B. P. (1962). [Note on a method for calculating corrected sums of squares and products](https://doi.org/10.1080/00401706.1962.10490022). Technometrics 4(3), 419–420.

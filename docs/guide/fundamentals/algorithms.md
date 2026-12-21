@@ -154,7 +154,7 @@ If seeds lead to different optima or scores are noisy, try doubling `PopulationS
 
 ### Know when it ends
 
-Inspect `StopReason` on the last state.
+Inspect `StopReason` on the last state. The reasons follow the termination criteria of Hansen (2016, Appendix B.3).
 
 | Reason               | Meaning                                                                                          |
 | -------------------- | ------------------------------------------------------------------------------------------------ |
@@ -193,3 +193,7 @@ Most domain customization belongs in a problem or operator. Create an algorithm 
 
 - [Algorithm runs](/guide/execution/running-algorithms) covers streaming, cancellation and budgets.
 - [Advanced concepts](/guide/advanced) explains how to change an existing search and measure the effect.
+
+## References
+
+- Hansen, N. (2016). [The CMA evolution strategy: A tutorial](https://arxiv.org/abs/1604.00772). arXiv:1604.00772.

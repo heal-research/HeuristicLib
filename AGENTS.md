@@ -52,7 +52,7 @@ A requested public rename, move or removal is an authorized breaking change: mig
 - `analyzers`: Roslyn analyzers and code fixes for repository-specific API usage rules.
 - `docs`: published VitePress documentation.
 - `samples`: runnable C# applications in the solution, referencing `src` projects.
-- `python-samples`: Python demonstrations outside the solution; solution validation does not cover them.
+- `python-samples`: Python demonstrations and their pytest tests, outside the solution; solution validation does not cover them.
 
 ## Validation commands
 
@@ -68,6 +68,7 @@ Use the .NET SDK selected by `global.json`. Tests use Microsoft.Testing.Platform
 - Documentation: `npm run docs:build`, after `npm ci` when needed.
 - Markdown, JSON and YAML: `npx --no-install prettier --check <files>`.
 - Packaging: `dotnet pack --configuration Release --no-restore`.
+- Python samples: `uv run pytest` in `python-samples`, after `dotnet publish src/HeuristicLib.PythonInterop --configuration Release`.
 
 Select tests by the [validation order](test/README.md#validation-order). For prose-only changes, run the relevant documentation and formatting checks; validate tooling and build changes through the affected workflows.
 

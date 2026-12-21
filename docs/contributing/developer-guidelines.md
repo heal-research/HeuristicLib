@@ -735,6 +735,34 @@ An interface with one primary implementation shares a file with that implementat
 
 Question an interface that has a single implementation and will likely keep it. A concrete need justifies it, such as an external implementation, a test double or a variance requirement. Without one, the class alone is the contract. This is a reason to reconsider new interfaces, not to remove published ones: a public interface ships in the package, and removing it needs its own decision.
 
+### § 9.10 Cite the literature a page describes
+
+A documentation page cites its source when it describes a published algorithm, operator or test problem, or relies on a published result. A page about using the API needs no citation, and neither does a mention by name alone.
+
+- Cite the original publication of a method. Add a standard textbook only where it helps, such as for a method without one clear original.
+- Cite in the text by author and year, in the author–date style also known as Harvard style, as `(Bean, 1994)` or `Bean (1994)`. Name one or two authors and write `et al.` for three or more. Add a locator where it helps, as in `(Hansen, 2016, Table 1)`, and separate several sources with semicolons.
+- In a catalog table, give each row's source in a `Source` column, as `Bean (1994)`.
+- End the page with a `## References` section that lists each cited source once, ordered by the authors' surnames and then the year.
+- Write each entry as `Surname, I. I. and Surname, I. I. (Year). Title in sentence case. Venue Volume(Issue), first–last.` Name every author. Link the title to its DOI, or to a stable publisher or archive page when there is none.
+- Name the publisher of a book, including a book that contains a chapter, but not of a journal or proceedings. Give an article number in place of pages when the venue numbers articles instead of pages.
+- Keep a title in its original language. Transliterate a title in another script and add its English translation in brackets.
+- Use the same entry on every page that cites a source. Search the documentation for an existing entry before writing one.
+- Check each entry against the DOI record or the publisher's page: authors, title, venue, year, pages and DOI. Leave out a source you cannot verify.
+- Cite the literature only. Where the library differs from the cited source, say so beside the citation.
+
+`CitationDocumentationSpecs` checks the pages outside Contributing: every citation names exactly one entry, every entry is cited, the list is sorted and ends the page, and a source has the same entry on every page. It cannot check the bibliographic data.
+
+XML documentation has no reference list. It names the source in `<remarks>` as `Described as … by Author (Year), Title, Venue.`
+
+| Kind             | Entry                                                                                                                                                                                                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Journal article  | `Bean, J. C. (1994). [Genetic algorithms and random keys for sequencing and optimization](https://doi.org/10.1287/ijoc.6.2.154). ORSA Journal on Computing 6(2), 154–160.`                                                                                  |
+| Conference paper | `Hornby, G. S. (2006). [ALPS: The age-layered population structure for reducing the problem of premature convergence](https://doi.org/10.1145/1143997.1144142). Proceedings of the 8th Annual Conference on Genetic and Evolutionary Computation, 815–822.` |
+| Chapter          | `Syswerda, G. (1991). Schedule optimization using genetic algorithms. In Davis, L. (ed.), Handbook of genetic algorithms, Van Nostrand Reinhold, 332–349.`                                                                                                  |
+| Book             | `Koza, J. R. (1992). Genetic programming: On the programming of computers by means of natural selection. MIT Press.`                                                                                                                                        |
+| Thesis or report | `De Jong, K. A. (1975). An analysis of the behavior of a class of genetic adaptive systems. PhD thesis, University of Michigan.`                                                                                                                            |
+| Preprint         | `Hansen, N. (2016). [The CMA evolution strategy: A tutorial](https://arxiv.org/abs/1604.00772). arXiv:1604.00772.`                                                                                                                                          |
+
 ## § 10 Enforcement and implementation style
 
 ### § 10.1 Match each rule to its enforcement mechanism

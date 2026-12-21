@@ -74,6 +74,7 @@ Use the narrowest scope that gives confidence:
 2. The complete `HeuristicLib.Tests` project after meaningful core changes.
 3. `HeuristicLib.Tests.ApiUsageSpecs` for public API, authoring or usage changes.
 4. `HeuristicLib.Tests.Docs` and `npm run docs:build` for changes to published examples.
-5. `HeuristicLib.Tests.Experimental` for experimental changes or affected consumers.
-6. `HeuristicLib.Tests.Scenarios` for broad workflow validation or near completion; these runs are slow.
-7. The complete solution test suite for final validation of substantial cross-project changes.
+5. `uv run pytest` in `python-samples` for changes to the Python interop, public APIs that the Python samples call, the Python samples or the Python code of the documentation.
+6. `HeuristicLib.Tests.Experimental` for experimental changes or affected consumers.
+7. `HeuristicLib.Tests.Scenarios` for broad workflow validation or near completion; these runs are slow.
+8. The complete solution test suite for final validation of substantial cross-project changes.
