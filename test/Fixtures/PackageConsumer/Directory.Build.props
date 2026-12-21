@@ -13,6 +13,6 @@
         <!-- CI packs this version into the local feed that NuGet.config names. -->
         <HeuristicLibVersion>0.0.0-local</HeuristicLibVersion>
         <!-- The packed version stays out of the global package folder, which would keep an earlier pack of it. -->
-        <RestorePackagesPath>$(MSBuildThisFileDirectory)../../artifacts/package-consumer/packages</RestorePackagesPath>
+        <RestorePackagesPath>$(MSBuildThisFileDirectory)../../../artifacts/package-consumer/packages</RestorePackagesPath>
     </PropertyGroup>
 </Project>

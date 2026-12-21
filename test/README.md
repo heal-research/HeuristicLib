@@ -3,7 +3,8 @@
 ## Where new tests go
 
 - `HeuristicLib.Tests`: fast unit tests for types, operators, algorithms and invariants of the core assembly.
-- `ConfigurationConsumer`: fixtures compiled with the opt-in parameter generator in a separate assembly for the core discovery and construction tests.
+- `Fixtures/PackageConsumer`: standalone projects that verify local NuGet packages outside the solution.
+- `Fixtures/ConfigurationConsumer`: fixtures compiled with the opt-in parameter generator in a separate assembly for the core discovery and construction tests.
 - `HeuristicLib.Tests.Experimental`: fast unit tests for the experimental assembly.
 - `HeuristicLib.Tests.Scenarios`: composed workflows, execution composition, data-backed checks and integration across the main, experimental and integration libraries.
 - `HeuristicLib.Tests.ApiUsageSpecs`: executable specs of intended public API usage.

@@ -11,7 +11,7 @@ NuGet reuses an earlier pack of the same version. Clear the generated `artifacts
 ```bash
 dotnet build --configuration Release
 dotnet pack --configuration Release --no-build -p:Version=0.0.0-local --output artifacts/package-consumer/feed
-dotnet run --project test/PackageConsumer/CoreOnly
-dotnet run --project test/PackageConsumer/WithAnalyzers
-dotnet build test/PackageConsumer/ForgottenSetting
+dotnet run --project test/Fixtures/PackageConsumer/CoreOnly
+dotnet run --project test/Fixtures/PackageConsumer/WithAnalyzers
+dotnet build test/Fixtures/PackageConsumer/ForgottenSetting
 ```

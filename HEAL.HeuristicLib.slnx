@@ -17,7 +17,7 @@
     <Project Path="src/HeuristicLib/HeuristicLib.csproj" />
   </Folder>
   <Folder Name="/test/">
-    <Project Path="test/ConfigurationConsumer/ConfigurationConsumer.csproj" />
+    <Project Path="test/Fixtures/ConfigurationConsumer/ConfigurationConsumer.csproj" />
     <Project Path="test/HeuristicLib.Tests.ApiUsageSpecs/HeuristicLib.Tests.ApiUsageSpecs.csproj" />
     <Project Path="test/HeuristicLib.Tests.Docs/HeuristicLib.Tests.Docs.csproj" />
     <Project Path="test/HeuristicLib.Tests.Experimental/HeuristicLib.Tests.Experimental.csproj" />

@@ -40,20 +40,20 @@ jobs:
       - name: Build
         run: dotnet build --configuration "${{ env.CONFIGURATION }}" --no-restore
 
-      # The projects in test/PackageConsumer reference these packages instead of the projects.
+      # The projects in test/Fixtures/PackageConsumer reference these packages instead of the projects.
       - name: Pack for package consumers
         run: dotnet pack --configuration "${{ env.CONFIGURATION }}" --no-build -p:Version=0.0.0-local --output artifacts/package-consumer/feed
 
       - name: Consume the core package
-        run: dotnet run --project test/PackageConsumer/CoreOnly
+        run: dotnet run --project test/Fixtures/PackageConsumer/CoreOnly
 
       - name: Consume the core package with analyzers
-        run: dotnet run --project test/PackageConsumer/WithAnalyzers
+        run: dotnet run --project test/Fixtures/PackageConsumer/WithAnalyzers
 
       # The build fails by design. The step passes only if HLib0004 reports the forgotten setting.
       - name: Report a forgotten setting with analyzers
         run: |
-          if dotnet build test/PackageConsumer/ForgottenSetting > "$RUNNER_TEMP/forgotten.log" 2>&1; then
+          if dotnet build test/Fixtures/PackageConsumer/ForgottenSetting > "$RUNNER_TEMP/forgotten.log" 2>&1; then
             echo "Expected HLib0004 for the missing Limit parameter."
             exit 1
           fi
