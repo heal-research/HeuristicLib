@@ -11,7 +11,7 @@ namespace HEAL.HeuristicLib.Operators;
 [Configuration("PipelineMutator")]
 public sealed record PipelineMutator<TCandidate> : MultiOperator<Mutation, TCandidate>
 {
-    public PipelineMutator(IReadOnlyList<IOperator<Mutation, TCandidate>> childMutators)
+    public PipelineMutator([ConfigurationArgument(nameof(ChildOperators))] IReadOnlyList<IOperator<Mutation, TCandidate>> childMutators)
         : base(childMutators)
     {
     }

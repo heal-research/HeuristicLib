@@ -90,6 +90,28 @@ internal static class GenericBinding
     /// <summary>Whether a configuration type, possibly open, can fill the slot.</summary>
     internal static bool Fits(Type type, Type slot) => Matches(type, slot).Count > 0;
 
+    /// <summary>The ways an option's arguments satisfy every type constraint of a choice parameter.</summary>
+    /// <remarks>
+    /// The constraints read the owner's other arguments, so a known argument binds the option and an unknown one fits anything.
+    /// The parameter itself stays unknown: a slot that binds it is compared with the closed option afterwards. Special
+    /// constraints, such as <c>class</c>, are checked when the owner is closed.
+    /// </remarks>
+    internal static List<Type[]> OptionMatches(Type option, Type parameter, IReadOnlyList<Type> ownerArguments)
+    {
+        var owner = parameter.DeclaringType;
+        Type Resolve(Type type) =>
+            type != parameter && type.IsGenericParameter && type.DeclaringMethod == null && type.DeclaringType == owner
+                ? ownerArguments[type.GenericParameterPosition]
+                : type;
+
+        var parameters = option.GetGenericArguments();
+        List<Type[]> matches = [parameters];
+        foreach (var constraint in parameter.GetGenericParameterConstraints())
+            matches = [.. matches.SelectMany(match => Contracts(option)
+                .Select(contract => Match(parameters, contract, constraint, match, Resolve))).OfType<Type[]>()];
+        return Distinct(matches);
+    }
+
     private static List<Type[]> Distinct(IEnumerable<Type[]> matches)
     {
         var distinct = new List<Type[]>();
@@ -113,14 +135,16 @@ internal static class GenericBinding
             yield return contract;
     }
 
-    // Returns the refined arguments, or null when the pattern cannot match.
-    private static Type[]? Match(Type[] parameters, Type pattern, Type actual, Type[] known)
+    // Returns the refined arguments, or null when the pattern cannot match. Resolve maps a parameter of the actual side to what is known about it.
+    private static Type[]? Match(Type[] parameters, Type pattern, Type actual, Type[] known, Func<Type, Type>? resolve = null)
     {
         var arguments = (Type[])known.Clone();
         return Unify(pattern, actual) ? arguments : null;
 
         bool Unify(Type pattern, Type actual)
         {
+            if (resolve != null)
+                actual = resolve(actual);
             if (pattern == actual)
                 return true;
             var index = pattern.IsGenericParameter ? Array.IndexOf(parameters, pattern) : -1;

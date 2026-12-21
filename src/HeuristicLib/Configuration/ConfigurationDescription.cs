@@ -1,7 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
 
 namespace HEAL.HeuristicLib.Configuration;
 
@@ -79,11 +78,29 @@ public sealed class ConfigurationDescription
         if (missing != null)
             throw new InvalidOperationException($"{missing.Name}: required member has no declared parameter.");
 
-        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(CountedAlgorithm<,,>))
-            inputs.Add("Observation", new ParameterDescription("Observation", typeof(string), null, null, true, false, null,
-                ConfigurationSettings.ObservationNames));
+        // A semantic choice selects a type argument. It has no instance parameter, and no other input may determine that argument.
+        var choices = ImmutableArray.CreateBuilder<TypeChoice>();
+        foreach (var (name, parameter) in TypeChoice.Declared(type))
+        {
+            if (inputs.ContainsKey(name))
+                throw new InvalidOperationException($"{name}: duplicate parameter on '{id}'.");
+            if (type.ContainsGenericParameters && declared.FirstOrDefault(input => Mentions(input.ValueType, parameter)) is { } other)
+                throw new InvalidOperationException($"{name}: '{id}' also determines {parameter.Name} through '{other.Name}'.");
+            var choice = settings.Choice(id, name, parameter, TypeArguments);
+            inputs.Add(name, new ParameterDescription(name, typeof(string), null, null, true, false, null,
+                [.. choice.Options.Select(option => option.Key).Order(StringComparer.Ordinal)]));
+            choices.Add(choice);
+        }
+        TypeChoices = choices.ToImmutable();
         Parameters = inputs.AsReadOnly();
     }
+
+    /// <summary>The generic arguments that documents select by name, with the options that can still satisfy them.</summary>
+    internal ImmutableArray<TypeChoice> TypeChoices { get; }
+
+    private static bool Mentions(Type type, Type parameter) =>
+        type == parameter || (type.HasElementType && Mentions(type.GetElementType()!, parameter)) ||
+        (type.IsGenericType && type.GetGenericArguments().Any(argument => Mentions(argument, parameter)));
 
     /// <summary>Refines the generic arguments using the expected slot, retaining previous bindings.</summary>
     public ConfigurationDescription Bind<TSlot>() where TSlot : class, IConfigurationNode => Bind(typeof(TSlot));
@@ -187,14 +204,19 @@ public sealed class ConfigurationDescription
         }
     }
 
+    // An argument initializes the parameter its [ConfigurationArgument] names, otherwise the one of its own name, ignoring case.
+    // An explicit mapping that cannot apply is a declaration error, whichever constructor would otherwise be selected.
     private static Declaration? Match(ParameterInfo argument, Declaration[] declarations)
     {
         var type = argument.ParameterType;
-        var compatible = declarations.Where(p => type.IsAssignableFrom(p.ValueType) ||
-            (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>) && type.GetGenericArguments()[0] == p.ValueType));
-        var exact = compatible.SingleOrDefault(p => p.Name.Equals(argument.Name, StringComparison.OrdinalIgnoreCase));
-        if (exact != null || argument.Name?.StartsWith("child", StringComparison.Ordinal) != true)
-            return exact;
-        return compatible.SingleOrDefault(p => p.Name is "ChildOperator" or "ChildOperators");
+        bool Accepts(Declaration declaration) => type.IsAssignableFrom(declaration.ValueType) ||
+            (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>) && type.GetGenericArguments()[0] == declaration.ValueType);
+        if (argument.GetCustomAttribute<ConfigurationArgumentAttribute>() is not { } mapping)
+            return declarations.Where(Accepts).SingleOrDefault(p => p.Name.Equals(argument.Name, StringComparison.OrdinalIgnoreCase));
+
+        var named = declarations.FirstOrDefault(p => p.Name.Equals(mapping.ParameterName, StringComparison.Ordinal)) ?? throw new InvalidOperationException(
+            $"{argument.Name}: [ConfigurationArgument] names '{mapping.ParameterName}', which {ExecutionSignature.Name(argument.Member.DeclaringType!)} does not declare.");
+        return Accepts(named) ? named : throw new InvalidOperationException(
+            $"{argument.Name}: [ConfigurationArgument] names '{named.Name}' of type {ExecutionSignature.Name(named.ValueType)}, which {ExecutionSignature.Name(type)} cannot receive.");
     }
 }

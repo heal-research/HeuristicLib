@@ -112,6 +112,22 @@ public sealed class AlgorithmCallTests
         root.Results.Result(iterations).CurrentCount.ShouldBe(4);
     }
 
+    // The built-in boundaries get their sources from the public factory, so a source created there observes the same
+    // boundary and a trace given both observes each call once.
+    [Fact]
+    public async Task ASourceFromTheFactory_ObservesTheBoundaryItsObservationNames()
+    {
+        IAlgorithm<int, PopulationState<int>> algorithm = new ScriptedAlgorithm(States: 2);
+        var created = ObservationSource.Create<int, PopulationState<int>, AlgorithmCallObservation<int, PopulationState<int>>>(algorithm);
+        var calls = Analyzer.Trace([algorithm.Calls, created], call => (call.Event, call.Iterations));
+        var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), [calls], cancellationToken: TestContext.Current.CancellationToken);
+
+        await run.CompleteAsync();
+
+        created.Configuration.ShouldBeSameAs(algorithm);
+        run.Result(calls).Snapshot().Values.ShouldBe([(AlgorithmCallEvent.Started, 0L), (AlgorithmCallEvent.Completed, 2L)]);
+    }
+
     // Each turn of a cycle is a call of an inner algorithm, so observing the inner algorithms' calls records every
     // turn's start and end, also a turn that yields nothing. Attaching the trace to the cycle and placing it on each
     // inner algorithm record the same calls, and both work with the fresh executors each turn builds.

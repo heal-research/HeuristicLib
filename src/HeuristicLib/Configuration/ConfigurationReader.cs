@@ -1,7 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Configuration;
@@ -371,14 +370,33 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             }
         }
 
-        // The counted boundary is chosen by a setting, which can still disagree with a slot that binds it.
-        if (Choice(definition, open, arguments) is { } choice)
+        // A semantic choice selects its argument once the other arguments that its constraints read are known.
+        // The selection can still disagree with a slot that binds the same argument.
+        var pending = description.TypeChoices.Where(choice => definition.Parameters.TryGetValue(choice.Name, out var value) && value is Value.Text).ToList();
+        for (var selected = true; selected && pending.Count > 0;)
         {
-            matches = GenericBinding.Refine(open, matches, choice.Pattern, choice.Actual);
-            if (matches.Count == 0)
-                return new Binding(Partial(description, slot, arguments), null,
-                    $"Observation '{choice.Name}' of '{definition.Type}' does not fit {ExecutionSignature.Name(slot)}.");
-            (arguments, ambiguous) = GenericBinding.Summarize(open, matches);
+            selected = false;
+            foreach (var choice in pending.Where(choice => choice.IsReady(arguments)).ToArray())
+            {
+                pending.Remove(choice);
+                selected = true;
+                var name = ((Value.Text)definition.Parameters[choice.Name]).Value;
+                // The setting check reports an unknown option.
+                if (!choice.Options.TryGetValue(name, out var option))
+                    continue;
+                // An option that does not fit these arguments is not offered by the bound description, which the setting check reports.
+                var (actual, reason) = TypeChoice.Close(option, choice.Parameter, arguments);
+                if (actual == null && reason == null)
+                    continue;
+                if (actual == null)
+                    return new Binding(Partial(description, slot, arguments), null, $"{choice.Name} '{name}' of '{definition.Type}' {reason}.");
+                var refined = GenericBinding.Refine(open, matches, choice.Parameter, actual);
+                if (refined.Count == 0)
+                    return new Binding(Partial(description, slot, arguments), null,
+                        $"{choice.Name} '{name}' of '{definition.Type}' does not fit {ExecutionSignature.Name(slot)}.");
+                matches = refined;
+                (arguments, ambiguous) = GenericBinding.Summarize(open, matches);
+            }
         }
 
         if (arguments.Any(IsOpen))
@@ -439,24 +457,6 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         if (!list)
             return [value];
         return value is Value.Sequence sequence ? sequence.Items : [];
-    }
-
-    // The counted boundary is a semantic choice of a type argument, available once the child has bound the candidate and state.
-    private static (string Name, Type Pattern, Type Actual)? Choice(ConfigurationDefinition definition, Type open, Type[] arguments)
-    {
-        if (open != typeof(CountedAlgorithm<,,>) || IsOpen(arguments[0]) || IsOpen(arguments[1]) ||
-            !definition.Parameters.TryGetValue("Observation", out var choice) || choice is not Value.Text text)
-            return null;
-        try
-        {
-            var observation = ConfigurationSettings.ObservationType(choice, arguments[0], arguments[1], "Observation");
-            return (text.Value, open.GetGenericArguments()[2], observation);
-        }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException)
-        {
-            // The setting check reports an unknown choice.
-            return null;
-        }
     }
 
     // A referenced type supplies arguments only where it fits, so that its use reports the misfit.

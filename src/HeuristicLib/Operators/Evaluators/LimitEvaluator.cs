@@ -41,7 +41,7 @@ public sealed record LimitEvaluator<TCandidate>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    public LimitEvaluator(IOperator<Evaluation, TCandidate> childEvaluator, int maxEvaluations)
+    public LimitEvaluator([ConfigurationArgument(nameof(ChildOperator))] IOperator<Evaluation, TCandidate> childEvaluator, int maxEvaluations)
         : base(childEvaluator)
     {
         MaxEvaluations = maxEvaluations;

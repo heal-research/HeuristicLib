@@ -3,7 +3,7 @@ using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Configuration;
 
-/// <summary>One host's selection. Only discovery reads attributes. Construction and export use the resulting pairs.</summary>
+/// <summary>One host's selection of configurations, type options and setting converters.</summary>
 public sealed class ConfigurationCatalog
 {
     private readonly ConfigurationSettings settings;
@@ -11,6 +11,10 @@ public sealed class ConfigurationCatalog
 
     /// <summary>Case-sensitive identifiers mapped to the exposed types, including open generic definitions.</summary>
     public IReadOnlyDictionary<string, Type> Types { get; }
+
+    /// <summary>The types that semantic choices can select, including generic definitions, mapped to their option names.</summary>
+    /// <remarks>An option name is unique among the options that fit one choice. Options of different choices can share a name.</remarks>
+    public IReadOnlyDictionary<Type, string> Options => settings.Options;
 
     private ConfigurationCatalog(IEnumerable<(string Id, Type Type)> declarations, ConfigurationSettings settings)
     {
@@ -25,30 +29,43 @@ public sealed class ConfigurationCatalog
         Types = types.AsReadOnly();
     }
 
-    /// <summary>Collects public types that declare their own <see cref="ConfigurationAttribute"/> in the selected assemblies.</summary>
-    /// <remarks>Only select trusted assemblies. Construction invokes the exposed types' code.</remarks>
-    /// <exception cref="InvalidOperationException">An identifier is ambiguous.</exception>
+    /// <summary>
+    /// Collects the public types in the selected assemblies that declare their own <see cref="ConfigurationAttribute"/>,
+    /// <see cref="ConfigurationOptionAttribute"/> or <see cref="ConfigurationConverterAttribute"/>.
+    /// </summary>
+    /// <remarks>Only select trusted assemblies. Discovery creates the converters, and construction invokes the exposed types' code.</remarks>
+    /// <exception cref="InvalidOperationException">An identifier is ambiguous, two converters claim one setting type or a converter cannot be created.</exception>
     public static ConfigurationCatalog Discover(params Assembly[] assemblies)
     {
         ArgumentNullException.ThrowIfNull(assemblies);
         foreach (var assembly in assemblies)
             ArgumentNullException.ThrowIfNull(assembly);
-        return new(from assembly in assemblies.Distinct()
-                   from type in assembly.GetExportedTypes()
+        var exported = assemblies.Distinct().SelectMany(assembly => assembly.GetExportedTypes()).ToArray();
+        return new(from type in exported
                    let declaration = type.GetCustomAttribute<ConfigurationAttribute>(inherit: false)
                    where declaration != null
-                   select (declaration.Id, type), new ConfigurationSettings());
+                   select (declaration.Id, type), ConfigurationSettings.Discover(exported));
     }
 
-    /// <summary>Returns a catalog with a converter for an additional setting type. Built-in conversions are fixed.</summary>
+    /// <summary>Returns a catalog with a converter for an additional setting type.</summary>
+    /// <remarks>Built-in and discovered conversions are fixed. Register the converter for the underlying type of a nullable setting.</remarks>
     public ConfigurationCatalog WithConverter<T>(IConfigurationValueConverter<T> converter) =>
         new(Types.Select(pair => (pair.Key, pair.Value)), settings.With(converter));
 
-    /// <summary>Restricts discovery, construction and export to a subset of this catalog.</summary>
+    /// <summary>Restricts discovery, construction and export to a subset of this catalog's configurations.</summary>
+    /// <remarks>Options and converters stay available. Use <see cref="WhereOption"/> to restrict the options.</remarks>
     public ConfigurationCatalog Where(Func<string, Type, bool> include)
     {
         ArgumentNullException.ThrowIfNull(include);
         return new(Types.Where(pair => include(pair.Key, pair.Value)).Select(pair => (pair.Key, pair.Value)), settings);
+    }
+
+    /// <summary>Restricts the options that semantic choices offer, read and export, by option name and type.</summary>
+    /// <remarks>A configuration whose choice has no option left can no longer be described, which <see cref="Validate"/> reports.</remarks>
+    public ConfigurationCatalog WhereOption(Func<string, Type, bool> include)
+    {
+        ArgumentNullException.ThrowIfNull(include);
+        return new(Types.Select(pair => (pair.Key, pair.Value)), settings.WhereOption(include));
     }
 
     /// <summary>Checks the declarations retained by this host. Paths identify catalog entries.</summary>

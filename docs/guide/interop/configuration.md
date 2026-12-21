@@ -94,7 +94,7 @@ var pipeline = catalog.Describe("PipelineMutator").Bind(slot.ValueType);
 var children = pipeline.Parameters["ChildOperators"];
 ```
 
-The constructor calls its input `childMutators`. Use the inherited document key `ChildOperators` when editing the document. For a list, `ValueType` describes one element. `ConstructorArgument` identifies the argument and its full input type.
+The constructor calls its input `childMutators` and maps it to the inherited `ChildOperators` with `[ConfigurationArgument]`. Use the document key `ChildOperators` when editing the document. For a list, `ValueType` describes one element. `ConstructorArgument` identifies the argument and its full input type.
 
 - `IsRequired` means the document must supply the key. `IsNullable` tells you whether explicit null is accepted.
 - Check `HasKnownDefault` before using `DefaultValue`. A constructor can specify a known null default. An optional property such as `PopulationSize` receives its initializer during construction, so its default is unknown to the description.
@@ -102,6 +102,44 @@ The constructor calls its input `childMutators`. Use the inherited document key 
 - `IsBound` only describes generic binding. Settings may still be missing, and execution support still depends on the problem and the configured children.
 
 Open generic types cannot expose the values of their static parameter lists. Descriptions infer their inputs from public static typed members named `<Name>Parameter` beside each `Parameters` list, including inherited lists. Use that convention when writing generic configurations. Once bound, the static lists supply the actual `IParameter` objects. A semantic input such as `Observation` selects a type argument and has no corresponding instance parameter.
+
+### Let a document choose a type argument
+
+Use `[ConfigurationChoice]` on a generic parameter when no declared input determines it. For example, a consumer can offer two ways to scale an offset. With the parameter generator enabled, the declaration looks like this.
+
+```csharp
+public interface IScaling { static abstract double Apply(double value); }
+
+[ConfigurationOption("Identity")]
+public readonly struct IdentityScaling : IScaling
+{
+    public static double Apply(double value) => value;
+}
+
+[ConfigurationOption("Doubled")]
+public readonly struct DoubledScaling : IScaling
+{
+    public static double Apply(double value) => 2 * value;
+}
+
+[Configuration("Consumer.ScaledOffset")]
+public sealed partial record ScaledOffset<[ConfigurationChoice("Scaling")] TScaling>
+    : IConfigurationNode<IAdaptation> where TScaling : IScaling
+{
+    public ScaledOffset(double offset) => Offset = offset;
+
+    [Parameter] public double Offset { get; init; }
+
+    public IAdaptation CreateExecutionNode(ResolutionScope scope) =>
+        new AdaptedOffset { Offset = TScaling.Apply(Offset) };
+}
+```
+
+Set `"Scaling": "Doubled"` alongside `"Offset": 1.5` to build `ScaledOffset<DoubledScaling>`. The catalog discovers public options in the selected assemblies and uses their types as generic arguments without constructing them. Export writes the option name. Keep the choice key distinct from other inputs and option names unique within each choice.
+
+The catalog closes a generic option once the other inputs supply the types its constraints need. For example, `CountedAlgorithm` uses the candidate and search state to close the selected observation type. The constraints must determine the option's type arguments unambiguously, and the result must agree with any binding the slot already supplies.
+
+Inspect `catalog.Options` to see the available types and names. Use `catalog.WhereOption((name, type) => name != "Doubled")` to exclude that name from descriptions, construction and export. Filtering configurations with `Where` keeps the options. Run `Validate()` after filtering to catch choices with no remaining option.
 
 ### Generic matching limits
 
@@ -133,6 +171,8 @@ When the target already has a child, `FindCompatible` asks what could replace it
 
 Supply the execution **at the slot** when known. A parent can map its children to a different execution. Discovery never constructs the parent to evaluate its mappings. Omit the execution if the mapping is unknown.
 
+A consumer-defined operator that inherits `Supports` from an HLib base can use the same static execution checks as that base. If your type implements or overrides `Supports` itself, discovery leaves execution support **Conditional** even when you supply an execution signature. Check the configured instance before running it.
+
 ## Check a configured graph
 
 ```csharp
@@ -161,29 +201,35 @@ import json
 description = json.loads(payload)
 mutator = next(p for p in description["parameters"] if p["key"] == "Mutator")
 assert mutator["required"] and mutator["participation"] == "child"
-assert mutator["shape"] == {"kind": "configuration", "role": "Mutation"}
+assert mutator["shape"] == {"kind": "configuration"}
 ```
 
 - `participation` distinguishes a setting, a child and a reference. Both a pipeline's children and a sharing wrapper's references have sequence shapes.
 - `shape.kind` describes the value. An enumeration lists `choices`. A choice maps named `alternatives` to shapes. For example, Gaussian mutation accepts an integer count or a real fraction for `Positions`. The names describe the alternatives. Supply the numeric value in the document.
-- A configuration shape can include a semantic `role`. An open operator slot may gain its role after binding. The role alone cannot establish compatibility with a candidate or search space.
+- A configuration shape does not name the contract its slot requires. To offer candidates, the host queries the slot and sends the portable matches, as [Find candidates for a child slot](#find-candidates-for-a-child-slot) shows.
 - An absent `defaultValue` means the portable default is unknown. A known null default appears as JSON null. Defaults use the same value encoding as configuration documents.
 - `runtime` identifies a host dependency such as a callback. `unknown` means the current binding and catalog cannot describe the value.
 
 ### Add a setting type
 
-Implement `IConfigurationValueConverter<T>` for a host-specific setting. Return the portable shape from `Describe`, write a document value in `Encode`, and validate that representation in `Decode`. For example, a temperature converter could describe a real number and encode the temperature in kelvin.
+Implement `IConfigurationValueConverter<T>` for a setting. Return the portable shape from `Describe`, write a document value in `Encode`, and validate that representation in `Decode`. For a sequence shape, the catalog checks items before decoding and reports mismatches at paths such as `Target[0]`. The converter still checks requirements such as the number of coordinates.
+
+Mark a public, concrete, nongeneric converter class with `[ConfigurationConverter]` and give it a public parameterless constructor. `Discover` creates converters from trusted assemblies before filtering. An invalid declaration or duplicate conversion fails discovery. Include the HLib assembly to discover `RealVectorConverter` and `CountOrFractionConverter`, or register them explicitly.
+
+Converter discovery runs at runtime. For a custom setting type outside the parameter generator's supported types, declare its parameter by hand even when the catalog discovers its converter.
+
+Use `WithConverter` for a converter outside the scanned assemblies or one that needs constructor arguments. For example, a temperature converter could encode a value in kelvin.
 
 ```csharp
 var hostCatalog = catalog.WithConverter(new KelvinConverter());
 ```
 
-Use the returned catalog for description, export and construction. Filtering it retains the converter. The original catalog stays unchanged. Register once for the exact declared type, using the underlying type for nullable values. The library handles null and reserves built-in conversions. Derived catalogs share converter instances, so keep them thread-safe. Signal invalid values with `ArgumentException`, `InvalidOperationException`, `FormatException`, `OverflowException` or `KeyNotFoundException`. The checks report those errors at the setting path. Other exceptions, including cancellation, propagate.
+Use the returned catalog for description, export and construction. Filtering it retains the converter. The original catalog stays unchanged. Register once for the exact declared type, using the underlying type for nullable values. The library handles null. Built-in and discovered conversions cannot be replaced. Derived catalogs share converter instances, so keep them thread-safe. Signal invalid values with `ArgumentException`, `InvalidOperationException`, `FormatException`, `OverflowException` or `KeyNotFoundException`. The checks report those errors at the setting path. Other exceptions, including cancellation, propagate.
 
 ## Authoring and limits
 
-A handwritten configuration can participate through its static parameter declarations and a public constructor. Match constructor argument names to the declared settings, ignoring case. Mark the concrete record with `[Configuration("stable-id")]`. The optional [parameter generator](/contributing/architecture/operator-implementation#optional-parameter-generation) can supply the declarations. Generating them alone leaves the type out of discovery.
+A handwritten configuration can participate through its static parameter declarations and a public constructor. Match constructor argument names to the declared parameters, ignoring case. An argument with a name of its own, such as `childMutators`, names the parameter it initializes with `[ConfigurationArgument(nameof(ChildOperators))]`. `catalog.Validate()` reports an attribute that names no declared parameter or one the argument cannot receive. Mark the concrete record with `[Configuration("stable-id")]`. The optional [parameter generator](/contributing/architecture/operator-implementation#optional-parameter-generation) can supply the declarations. Generating them alone leaves the type out of discovery.
 
 Use trusted assemblies. Constructing a configuration invokes the selected type's code, including its default initializers. Restrict the catalog before calling `Build`.
 
-Discovery alone does not ensure every setting can be saved. For example, callbacks and cancellation tokens are runtime dependencies. The reader supports selected configuration types, scalar conversions and observation choices. It does not migrate versions or reconstruct arbitrary problems, datasets or experiments.
+Discovery alone does not ensure every setting can be saved. For example, callbacks and cancellation tokens are runtime dependencies. The reader supports selected configuration types, built-in and registered conversions, and type arguments chosen by name. It does not migrate versions or reconstruct arbitrary problems, datasets or experiments.

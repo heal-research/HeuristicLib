@@ -21,10 +21,10 @@ public sealed class PortableDescriptionTests
         var bound = Catalog.Describe("GeneticAlgorithm").Bind<IAlgorithm<RealVector>>().ToPortable();
 
         (open.Id, open.Version, open.IsBound, bound.IsBound).ShouldBe(("GeneticAlgorithm", 1, false, true));
-        // The role comes from the slot's semantic type argument, which the candidate type does not change.
+        // A child slot names no contract. The catalog's slot queries decide which candidates fit it.
         bound.Parameters.ShouldBe<PortableParameterDescription>(open.Parameters, ignoreOrder: true);
         Input(bound, "Mutator").ShouldBe(new PortableParameterDescription("Mutator", true, false, ParameterParticipation.Child,
-            new ParameterShape.Configuration("Mutation"), null));
+            new ParameterShape.Configuration(), null));
         // A property initializer is only known by constructing the algorithm.
         Input(bound, "MaximumGenerations").ShouldBe(new PortableParameterDescription("MaximumGenerations", false, true,
             ParameterParticipation.Setting, new ParameterShape.Integer(), null));
@@ -41,7 +41,7 @@ public sealed class PortableDescriptionTests
             new ParameterShape.Choice([("Count", new ParameterShape.Integer()), ("Fraction", new ParameterShape.Real())]), null));
         Input(counted, "Metric").ShouldBe(new PortableParameterDescription("Metric", false, false, ParameterParticipation.Setting,
             new ParameterShape.Enumeration([.. Enum.GetNames<OperatorCountMetric>()]), "Invocations"));
-        Input(counted, "ChildOperator").Shape.ShouldBe(new ParameterShape.Configuration("Mutation"));
+        Input(counted, "ChildOperator").Shape.ShouldBe(new ParameterShape.Configuration());
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class PortableDescriptionTests
         root.Remove("parameters");
         root.ToJsonString().ShouldBe("""{"version":1,"id":"GeneticAlgorithm","isBound":true}""");
         Parameter(json, "Mutator").ToJsonString().ShouldBe(
-            """{"key":"Mutator","required":true,"nullable":false,"participation":"child","shape":{"kind":"configuration","role":"Mutation"}}""");
+            """{"key":"Mutator","required":true,"nullable":false,"participation":"child","shape":{"kind":"configuration"}}""");
         foreach (var clr in new[] { "RealVector", "IOperator", "HEAL.", "System.", "`" })
             json.ShouldNotContain(clr);
     }

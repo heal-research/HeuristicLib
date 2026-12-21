@@ -44,7 +44,7 @@ public sealed record RepeatingEvaluator<TCandidate>
             context.RequireTotalOrder(AggregatorParameter);
     }
 
-    public RepeatingEvaluator(IOperator<Evaluation, TCandidate> childEvaluator, int repetitions)
+    public RepeatingEvaluator([ConfigurationArgument(nameof(ChildOperator))] IOperator<Evaluation, TCandidate> childEvaluator, int repetitions)
         : base(childEvaluator)
     {
         Repetitions = repetitions;

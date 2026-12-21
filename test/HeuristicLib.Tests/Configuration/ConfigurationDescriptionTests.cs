@@ -86,7 +86,7 @@ public sealed class ConfigurationDescriptionTests
     }
 
     [Fact]
-    public void AListInputMatchesItsRoleSpecificConstructorArgument()
+    public void AListInputMatchesTheConstructorArgumentThatNamesIt()
     {
         var children = Catalog.Describe("PipelineMutator").Bind(MutatorSlot).Parameters["ChildOperators"];
 

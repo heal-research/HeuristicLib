@@ -76,9 +76,6 @@ public sealed record PortableConfigurationDescription(string Id, bool IsBound, V
         });
         switch (shape)
         {
-            case ParameterShape.Configuration { Role: { } role }:
-                writer.WriteString("role", role);
-                break;
             case ParameterShape.Choice choice:
                 WriteShapes(writer, "alternatives", choice.Alternatives);
                 break;

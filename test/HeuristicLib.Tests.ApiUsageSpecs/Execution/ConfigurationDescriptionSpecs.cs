@@ -24,6 +24,7 @@ public sealed class ConfigurationDescriptionSpecs
         pipeline.ConfigurationType.ShouldBe(typeof(PipelineMutator<RealVector>));
     }
 
+    // The portable description marks the child slot. The catalog decides which candidates can fill it.
     [Fact]
     public void DescribeARequiredChildToAnExternalEditor()
     {
@@ -33,8 +34,11 @@ public sealed class ConfigurationDescriptionSpecs
 
         input.Required.ShouldBeTrue();
         input.Participation.ShouldBe(ParameterParticipation.Child);
-        input.Shape.ShouldBe(new ParameterShape.Configuration("Mutation"));
-        description.ToJson().ShouldContain("\"role\":\"Mutation\"");
+        input.Shape.ShouldBe(new ParameterShape.Configuration());
+        var draft = new ConfigurationDocument(new ConfigurationDefinition(description.Id));
+        var choices = catalog.FindCompatible<IAlgorithm<RealVector>>(draft, input.Key).Select(match => match.ToPortable()).ToArray();
+        choices.ShouldContain(choice => choice.Id == "RealVector.GaussianMutator" && choice.Compatibility != ConfigurationCompatibility.Incompatible);
+        choices.Single(choice => choice.Id == "TournamentSelector").Compatibility.ShouldBe(ConfigurationCompatibility.Incompatible);
     }
 
     [Fact]

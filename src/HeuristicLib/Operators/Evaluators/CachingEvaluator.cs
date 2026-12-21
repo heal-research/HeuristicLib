@@ -38,7 +38,7 @@ public record CachingEvaluator<TCandidate, TKey>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    public CachingEvaluator(IOperator<Evaluation, TCandidate> childEvaluator, ICacheKeySelector<TCandidate, TKey> keySelector)
+    public CachingEvaluator([ConfigurationArgument(nameof(ChildOperator))] IOperator<Evaluation, TCandidate> childEvaluator, ICacheKeySelector<TCandidate, TKey> keySelector)
         : base(childEvaluator)
     {
         KeySelector = keySelector;
@@ -119,7 +119,7 @@ public sealed record CachingEvaluator<TCandidate>
     : CachingEvaluator<TCandidate, TCandidate>
     where TCandidate : notnull
 {
-    public CachingEvaluator(IOperator<Evaluation, TCandidate> childEvaluator)
+    public CachingEvaluator([ConfigurationArgument(nameof(ChildOperator))] IOperator<Evaluation, TCandidate> childEvaluator)
         : base(childEvaluator, CacheKeySelection<TCandidate>.Identity)
     {
     }

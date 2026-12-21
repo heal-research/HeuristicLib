@@ -276,6 +276,7 @@ A child slot has one public name.
 
 - Use the wrapping or multi base when a child has no role beyond being a child. Do not add an alias for its canonical property.
 - Derive from the role base when children have distinct responsibilities. Declare and resolve each child by its role, as `SelectorForRemaining`, `FemaleSelector` and `MaleSelector` do.
+- A constructor argument may name a child for what it holds, such as `childMutators`. Map it to the slot it initializes with `[ConfigurationArgument(nameof(ChildOperators))]`, so configuration documents use the slot's public name.
 
 ### § 4.14 Choose an operator base by execution ownership
 

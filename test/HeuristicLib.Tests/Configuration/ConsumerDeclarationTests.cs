@@ -1,0 +1,180 @@
+using System.Reflection;
+using System.Runtime.Loader;
+using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Execution;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
+
+namespace HEAL.HeuristicLib.Tests.Configuration;
+
+/// <summary>Declarations that a consumer's assembly can get wrong, each compiled into an assembly of its own.</summary>
+public sealed class ConsumerDeclarationTests
+{
+    private const string Usings = """
+        using System;
+        using System.Collections.Generic;
+        using HEAL.HeuristicLib.Configuration;
+        using HEAL.HeuristicLib.Encodings.RealVectors;
+        using HEAL.HeuristicLib.Execution;
+        namespace Probe;
+        """;
+
+    // A generic owner whose candidate comes from its slot, and whose tag is chosen by name.
+    private static readonly Lazy<Assembly> Tags = new(() => Compile("""
+        public interface IProbe<T> : IConfigurationNode { }
+        public interface ITag<T> { }
+        [ConfigurationOption("Plain")] public sealed class Plain<T> : ITag<T> { }
+        [ConfigurationOption("Numbered")] public sealed class Numbered : ITag<int> { }
+        // Fits only integer candidates, where nothing determines its own argument.
+        [ConfigurationOption("Spare")] public sealed class Spare<TExtra> : ITag<int> { }
+        [Configuration("Probe.Tagged")] public sealed class Tagged<T, [ConfigurationChoice("Tag")] TTag> : IProbe<T> where TTag : ITag<T> { }
+        """));
+
+    private static readonly Lazy<Assembly> Invalid = new(() => Compile("""
+        public interface IProbe<T> : IConfigurationNode { }
+        public interface IMode { }
+        [ConfigurationOption("Fast")] public sealed class Fast : IMode { }
+        [ConfigurationOption("Fast")] public sealed class Quick : IMode { }
+        [ConfigurationOption("Slow")] public sealed class Slow : IMode { }
+        [Configuration("Probe.Moded")] public sealed class Moded<[ConfigurationChoice("Mode")] TMode> : IConfigurationNode where TMode : IMode { }
+
+        // The constraint cannot determine TExtra, whatever the candidate.
+        public interface ILabel<T> { }
+        [ConfigurationOption("Loose")] public sealed class Loose<T, TExtra> : ILabel<T> { }
+        [Configuration("Probe.Labeled")] public sealed class Labeled<T, [ConfigurationChoice("Label")] TLabel> : IProbe<T> where TLabel : ILabel<T> { }
+
+        // The choice name is already a declared setting.
+        [Configuration("Probe.Named")]
+        public sealed record Named<[ConfigurationChoice("Label")] TMode>(string Label) : IConfigurationNode where TMode : IMode
+        {
+            public static Parameter<Named<TMode>, string> LabelParameter { get; } =
+                new(nameof(Label), static node => node.Label, static (node, value) => node with { Label = value });
+            public static IReadOnlyList<IParameter> Parameters { get; } = [LabelParameter];
+            public IReadOnlyList<IParameter> GetParameters() => Parameters;
+        }
+
+        // A declared setting already determines the chosen argument.
+        [Configuration("Probe.Echo")]
+        public sealed record Echo<[ConfigurationChoice("Mode")] TMode>(TMode Sample) : IConfigurationNode where TMode : IMode
+        {
+            public static Parameter<Echo<TMode>, TMode> SampleParameter { get; } =
+                new(nameof(Sample), static node => node.Sample, static (node, value) => node with { Sample = value });
+            public static IReadOnlyList<IParameter> Parameters { get; } = [SampleParameter];
+            public IReadOnlyList<IParameter> GetParameters() => Parameters;
+        }
+        """));
+
+    [Fact]
+    public void AGenericOptionClosesFromTheOwnersOtherArguments()
+    {
+        var catalog = ConfigurationCatalog.Discover(Tags.Value);
+        var root = Tags.Value.GetType("Probe.IProbe`1")!;
+        var plain = Tags.Value.GetType("Probe.Plain`1")!;
+
+        var built = catalog.Build(Tagged("Plain"), root.MakeGenericType(typeof(int)));
+
+        built.GetType().GetGenericArguments().ShouldBe<Type>([typeof(int), plain.MakeGenericType(typeof(int))]);
+        catalog.Export(built).ShouldBe(Tagged("Plain"));
+        // A closed option only fits the arguments its constraint names.
+        catalog.Validate().IsValid.ShouldBeTrue();
+        catalog.Describe("Probe.Tagged").Bind(root.MakeGenericType(typeof(string))).Parameters["Tag"].Choices
+            .ShouldBe<string>(["Plain"]);
+        catalog.Describe("Probe.Tagged").Bind(root.MakeGenericType(typeof(int))).Parameters["Tag"].Choices
+            .ShouldBe<string>(["Numbered", "Plain", "Spare"]);
+        catalog.CheckBuild(Tagged("Numbered"), root.MakeGenericType(typeof(string))).Diagnostics.ShouldHaveSingleItem()
+            .ShouldBe(new ValidationDiagnostic("root.Tag", "expected Plain."));
+    }
+
+    [Fact]
+    public void AnOptionThatTheKnownArgumentsCannotCloseIsReportedWhenSelected()
+    {
+        var catalog = ConfigurationCatalog.Discover(Tags.Value);
+        var root = Tags.Value.GetType("Probe.IProbe`1")!.MakeGenericType(typeof(int));
+
+        var diagnostic = catalog.CheckBuild(Tagged("Spare"), root).Diagnostics.ShouldHaveSingleItem();
+
+        diagnostic.ShouldBe(new ValidationDiagnostic("root",
+            "Tag 'Spare' of 'Probe.Tagged' leaves TExtra undetermined by the constraints of TTag."));
+    }
+
+    [Fact]
+    public void ChoiceDeclarationsThatCannotBeReadAreReportedByValidation()
+    {
+        var catalog = ConfigurationCatalog.Discover(Invalid.Value);
+
+        var report = catalog.Validate();
+
+        report.Diagnostics.Select(diagnostic => diagnostic.ToString()).ShouldBe<string>(
+        [
+            "Probe.Echo: Mode: 'Probe.Echo' also determines TMode through 'Sample'.",
+            "Probe.Labeled: Label: option Loose<T, TExtra> of 'Probe.Labeled' leaves TExtra undetermined by the constraints of TLabel.",
+            "Probe.Moded: Mode: options Fast and Quick of 'Probe.Moded' are both called 'Fast'.",
+            "Probe.Named: Label: duplicate parameter on 'Probe.Named'."
+        ]);
+        // The host resolves a collision by excluding one of the options.
+        var quick = Invalid.Value.GetType("Probe.Quick")!;
+        catalog.WhereOption((_, type) => type != quick).Describe("Probe.Moded").Parameters["Mode"].Choices
+            .ShouldBe<string>(["Fast", "Slow"]);
+    }
+
+    [Fact]
+    public void TwoConvertersForOneSettingTypeFailDiscoveryWhateverTheAssemblyOrder()
+    {
+        var consumer = Compile("""
+            [ConfigurationConverter]
+            public sealed class Coordinates : IConfigurationValueConverter<RealVector>
+            {
+                public ParameterShape Describe() => new ParameterShape.Text();
+                public ConfigurationValue Encode(RealVector value) => string.Join(" ", value);
+                public RealVector Decode(ConfigurationValue value) => throw new FormatException();
+            }
+            """);
+        var library = typeof(GeneticAlgorithm<>).Assembly;
+
+        var forward = Should.Throw<InvalidOperationException>(() => ConfigurationCatalog.Discover(library, consumer)).Message;
+        var backward = Should.Throw<InvalidOperationException>(() => ConfigurationCatalog.Discover(consumer, library)).Message;
+
+        backward.ShouldBe(forward);
+        forward.ShouldBe($"Converters {typeof(RealVectorConverter)} and Probe.Coordinates both convert {typeof(RealVector)}.");
+    }
+
+    [Theory]
+    [InlineData("public sealed class Converter(int scale) : IConfigurationValueConverter<Uri> { " + UriMembers + " }")]
+    [InlineData("public abstract class Converter : IConfigurationValueConverter<Uri> { " + UriMembers + " }")]
+    [InlineData("public sealed class Converter<T> : IConfigurationValueConverter<Uri> { " + UriMembers + " }")]
+    [InlineData("public sealed class Converter;")]
+    [InlineData("public sealed class Converter : IConfigurationValueConverter<double> { public ParameterShape Describe() => new ParameterShape.Real(); " +
+                "public ConfigurationValue Encode(double value) => value; public double Decode(ConfigurationValue value) => 0; }")]
+    public void AConverterDeclarationThatCannotBeRegisteredFailsDiscovery(string declaration)
+    {
+        var assembly = Compile("[ConfigurationConverter]\n" + declaration);
+
+        Should.Throw<InvalidOperationException>(() => ConfigurationCatalog.Discover(assembly)).Message.ShouldContain("Probe.Converter");
+    }
+
+    private const string UriMembers = "public ParameterShape Describe() => new ParameterShape.Text(); " +
+        "public ConfigurationValue Encode(Uri value) => value.ToString(); public Uri Decode(ConfigurationValue value) => new(\"x:y\");";
+
+    private static ConfigurationDocument Tagged(string tag) => new(new ConfigurationDefinition("Probe.Tagged", [("Tag", (Value)tag)]));
+
+    private static int compilations;
+
+    private static Assembly Compile(string declarations)
+    {
+        var name = $"Probe{Interlocked.Increment(ref compilations)}";
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+            .Append(typeof(IConfigurationNode).Assembly.Location)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(path => MetadataReference.CreateFromFile(path));
+        var compilation = CSharpCompilation.Create(name, [CSharpSyntaxTree.ParseText(Usings + "\n" + declarations)], references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        using var image = new MemoryStream();
+        var result = compilation.Emit(image);
+        result.Success.ShouldBeTrue(string.Join(Environment.NewLine, result.Diagnostics));
+        image.Position = 0;
+        return new AssemblyLoadContext(name).LoadFromStream(image);
+    }
+}

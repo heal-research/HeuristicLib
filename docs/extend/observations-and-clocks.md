@@ -32,6 +32,10 @@ The first iteration is the initial population, which the mutator has not touched
 
 For built-in alternatives, see [analysis tools](/guide/execution/observability-and-analysis). For a new operation, see [Make the operation observable](/extend/defining-operations#make-the-operation-observable).
 
+## An algorithm boundary of your own
+
+An algorithm offers its yielded states as `Iterations` and the start and end of each call as `Calls`. To observe another boundary, such as the final state of each call, declare an observation record that implements `IAlgorithmObservation<TCandidate, TSearchState, TSelf>`. Its static `Wrap` wraps the algorithm's executor, for example in a `WrappingAlgorithmExecutor<TSearchState>`, and passes what it observes to `record`. Create the source with `ObservationSource.Create<TCandidate, TSearchState, TObservation>(algorithm)`, as the built-in boundaries do. The source traces, counts and records into an analyzer like theirs, and `new ObservedAlgorithm<TCandidate, TSearchState, TObservation>(algorithm, receiver)` places its wrapper explicitly.
+
 ## A clock of your own
 
 A custom clock implements `IClock<TTime>`. Its typed `CreateExecutionNode(ResolutionScope)` creates a reading for the run. The boxed construction delegates to it. The root owns one reading per clock instance and run. Its `Read()` may be called concurrently and must preserve the observed computation.

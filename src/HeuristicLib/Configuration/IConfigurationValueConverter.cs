@@ -1,11 +1,15 @@
 namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>Describes and converts one non-null setting type for a host's catalog.</summary>
-/// <remarks>Implementations are shared by derived catalogs. Use immutable, thread-safe converters.
+/// <remarks>Mark an implementation with <see cref="Execution.ConfigurationConverterAttribute"/> so that every catalog that
+/// scans its assembly uses it, or register it with <see cref="ConfigurationCatalog.WithConverter{T}"/>.
+/// Implementations are shared by derived catalogs. Use immutable, thread-safe converters.
 /// The catalog handles null separately. Decode must validate the supplied value.
 /// Signal invalid data in Encode or Decode with <see cref="ArgumentException"/>, <see cref="InvalidOperationException"/>,
 /// <see cref="FormatException"/>, <see cref="OverflowException"/> or <see cref="KeyNotFoundException"/>.
-/// Checks report these errors at the setting path. Other exceptions propagate, including cancellation.</remarks>
+/// Checks report these errors at the setting path. Other exceptions propagate, including cancellation.
+/// When <see cref="Describe"/> returns a sequence, checks first compare each item with the element shape and report a
+/// misfit at the item's index, such as <c>Minimum[2]</c>. Decode then receives only sequences whose items fit.</remarks>
 public interface IConfigurationValueConverter<T>
 {
     ParameterShape Describe();

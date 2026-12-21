@@ -10,7 +10,7 @@ namespace HEAL.HeuristicLib.Operators;
 public sealed record AnyTerminator<TCandidate>
     : MultiOperator<Termination, TCandidate>
 {
-    public AnyTerminator(params IReadOnlyList<IOperator<Termination, TCandidate>> childTerminators)
+    public AnyTerminator([ConfigurationArgument(nameof(ChildOperators))] params IReadOnlyList<IOperator<Termination, TCandidate>> childTerminators)
         : base(childTerminators)
     {
     }

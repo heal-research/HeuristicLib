@@ -11,8 +11,8 @@ public abstract record ParameterShape
     public sealed record Decimal : ParameterShape;
     public sealed record Text : ParameterShape;
 
-    /// <summary>A configuration slot with an optional role name.</summary>
-    public sealed record Configuration(string? Role = null) : ParameterShape;
+    /// <summary>A configuration slot. The catalog's slot queries find the candidates that fit it.</summary>
+    public sealed record Configuration : ParameterShape;
 
     /// <summary>Named alternatives, each with its own value shape.</summary>
     public sealed record Choice(ValueMap<string, ParameterShape> Alternatives) : ParameterShape;

@@ -13,7 +13,7 @@ public sealed record PipelineInterceptor<TCandidate, TSearchState>
     : MultiOperator<Interception<TSearchState>, TCandidate>
     where TSearchState : class, ISearchState
 {
-    public PipelineInterceptor(IReadOnlyList<IOperator<Interception<TSearchState>, TCandidate>> childInterceptors)
+    public PipelineInterceptor([ConfigurationArgument(nameof(ChildOperators))] IReadOnlyList<IOperator<Interception<TSearchState>, TCandidate>> childInterceptors)
         : base(childInterceptors)
     {
     }

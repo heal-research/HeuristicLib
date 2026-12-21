@@ -1,8 +1,5 @@
 using System.Reflection;
-using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Configuration;
 
@@ -91,7 +88,7 @@ public sealed class ParameterDescription
     {
         ParameterShape shape;
         if (Participation != ParameterParticipation.Setting)
-            shape = new ParameterShape.Configuration(Role(ValueType));
+            shape = new ParameterShape.Configuration();
         else if (Choices.Count != 0)
             shape = new ParameterShape.Enumeration(Choices);
         else
@@ -112,40 +109,5 @@ public sealed class ParameterDescription
             }
         }
         return new PortableParameterDescription(Name, IsRequired, IsNullable, Participation, shape, known);
-    }
-
-    private static string? Role(Type type)
-    {
-        if (typeof(ITrigger).IsAssignableFrom(type))
-            return "Trigger";
-        if (typeof(IConfigurationNode<CountAccumulator>).IsAssignableFrom(type))
-            return "Counter";
-        if (typeof(IConfigurationNode<IAdaptation>).IsAssignableFrom(type))
-            return "Adaptation";
-        if (!type.IsGenericType)
-            return null;
-        var contract = type.GetGenericTypeDefinition();
-        if (contract == typeof(IAlgorithm<>) || contract == typeof(IAlgorithm<,>))
-            return "Algorithm";
-        if (contract != typeof(IOperator<,>))
-            return null;
-        var operation = type.GetGenericArguments()[0];
-        if (operation == typeof(Creation))
-            return "Creation";
-        if (operation == typeof(Crossover))
-            return "Crossover";
-        if (operation == typeof(Mutation))
-            return "Mutation";
-        if (operation == typeof(Evaluation))
-            return "Evaluation";
-        if (operation == typeof(Selection))
-            return "Selection";
-        if (operation == typeof(Termination))
-            return "Termination";
-        if (operation == typeof(Refinement))
-            return "Refinement";
-        if (operation.IsGenericType && operation.GetGenericTypeDefinition() == typeof(Interception<>))
-            return "Interception";
-        return null;
     }
 }

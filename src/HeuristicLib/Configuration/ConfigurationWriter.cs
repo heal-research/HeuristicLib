@@ -1,5 +1,4 @@
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Configuration;
@@ -96,9 +95,10 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> iden
             };
             settings = settings.SetItem(parameter.Name, value);
         }
-        if (open == typeof(CountedAlgorithm<,,>))
-            settings = settings.SetItem("Observation", Encode(ParameterPathResolution.Combine(path, "Observation"),
-                () => ConfigurationSettings.ObservationName(type.GetGenericArguments()[2])));
+        // A chosen type argument is stored by the name of its option.
+        foreach (var (name, parameter) in TypeChoice.Declared(type))
+            settings = settings.SetItem(name, Encode(ParameterPathResolution.Combine(path, name),
+                () => conversions.OptionName(type.GetGenericArguments()[parameter.GenericParameterPosition])));
         active.Remove(node);
         return new ConfigurationDefinition(id ?? type.Name, settings);
     }

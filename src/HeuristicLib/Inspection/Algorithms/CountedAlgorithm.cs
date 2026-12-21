@@ -4,9 +4,11 @@ using HEAL.HeuristicLib.Execution;
 namespace HEAL.HeuristicLib.Inspection;
 
 /// <summary>Counts one boundary of its child algorithm, such as the states it yields or the calls that start, into a counter.</summary>
-/// <remarks><typeparamref name="TObservation"/> says which boundary is counted. A terminator reading the same counter sees these counts wherever the wrapper is placed.</remarks>
+/// <remarks><typeparamref name="TObservation"/> says which boundary is counted. A configuration document names it in the
+/// <c>Observation</c> setting, such as <c>Calls</c> or <c>Iterations</c>. A terminator reading the same counter sees these counts
+/// wherever the wrapper is placed.</remarks>
 [Configuration("CountedAlgorithm")]
-public sealed record CountedAlgorithm<TCandidate, TSearchState, TObservation> : WrappingAlgorithm<TCandidate, TSearchState>
+public sealed record CountedAlgorithm<TCandidate, TSearchState, [ConfigurationChoice("Observation")] TObservation> : WrappingAlgorithm<TCandidate, TSearchState>
     where TSearchState : class, ISearchState
     where TObservation : IAlgorithmObservation<TCandidate, TSearchState, TObservation>
 {

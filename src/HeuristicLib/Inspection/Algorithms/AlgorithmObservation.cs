@@ -18,6 +18,7 @@ namespace HEAL.HeuristicLib.Inspection;
 /// <c>algorithm.Iterations.Counting(counter)</c>, keeps counting across calls. The search space and problem are read at the
 /// candidate's interfaces, so an observation fits every run of the algorithm.
 /// </remarks>
+[ConfigurationOption("Iterations")]
 public sealed record AlgorithmObservation<TCandidate, TSearchState>(
     IAlgorithm<TCandidate, TSearchState> Algorithm,
     long Iteration,
@@ -61,7 +62,7 @@ public static class AlgorithmObservations
     {
         /// <summary>The observations of the search states this algorithm yields.</summary>
         public AlgorithmSource<TCandidate, TSearchState, AlgorithmObservation<TCandidate, TSearchState>> Iterations =>
-            new(algorithm);
+            ObservationSource.Create<TCandidate, TSearchState, AlgorithmObservation<TCandidate, TSearchState>>(algorithm);
 
         /// <summary>Records the search states this algorithm yields into the receiver, wherever this configuration is placed.</summary>
         public ObservedAlgorithm<TCandidate, TSearchState, AlgorithmObservation<TCandidate, TSearchState>> Observed(
