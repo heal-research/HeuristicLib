@@ -14,8 +14,7 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// <remarks>
 /// Described as offspring selection by Affenzeller and Wagner (2005), Offspring Selection: A New Self-Adaptive Selection
 /// Scheme for Genetic Algorithms, Adaptive and Natural Computing Algorithms, Springer. The paper fills the places left
-/// for unsuccessful offspring with randomly chosen ones; here they go to the first ones created, as in HeuristicLab's
-/// variant. A generation that reaches <see cref="MaximumSelectionPressure"/> is filled with the next offspring created,
+/// for unsuccessful offspring with randomly chosen ones; here they go to the first ones created. A generation that reaches <see cref="MaximumSelectionPressure"/> is filled with the next offspring created,
 /// which the paper leaves open. The paper raises the comparison factor from zero to one during the run; the default here
 /// is fixed at one, as in the first of its experiments.
 /// <para>
