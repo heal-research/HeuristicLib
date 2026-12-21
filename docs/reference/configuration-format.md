@@ -152,7 +152,9 @@ HeuristicLib does not migrate documents.
 
 ## Portable descriptions
 
-A [description](/guide/configuration/descriptions) tells a client which inputs a catalog entry accepts. Its JSON has its own format version, currently `1`. This is the description of the nudge mutator:
+A [description](/guide/configuration/descriptions) tells a client which inputs a catalog entry accepts. Its JSON has its own format version, currently `1`. The [Python client example](/guide/interop/configuration#write-a-client) reads this JSON to find required child slots.
+
+The nudge mutator has the following description.
 
 ```json
 {

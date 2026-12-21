@@ -17,7 +17,7 @@ The client never loads HeuristicLib. It handles catalog identifiers and JSON onl
 <ConfigurationExchange />
 
 ::: info Illustrative transport
-HeuristicLib provides no server, endpoint or client library. The messages on this page are strings, and the host decides how they travel, for example over HTTP or a message queue. The [Python script](https://github.com/heal-research/HeuristicLib/blob/main/python-samples/Documentation/configuration_exchange.py) runs the host and the client in one process and passes the strings directly.
+HeuristicLib provides no server, endpoint or client library. The messages on this page are strings, and the host decides how they travel, for example over HTTP or a message queue. The [Python script](#write-a-client) runs the host and the client in one process and passes the strings directly.
 :::
 
 ## Set up the host
