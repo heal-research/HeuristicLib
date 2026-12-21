@@ -9,7 +9,7 @@ namespace HEAL.HeuristicLib.Encodings.Permutations;
 /// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
 /// <remarks>
-/// Described as a variant of cycle crossover by Affenzeller, Winkler, Wagner and Beham (2009), Genetic Algorithms and
+/// Described as a variant of cycle crossover by Affenzeller, Wagner, Winkler and Beham (2009), Genetic Algorithms and
 /// Genetic Programming: Modern Concepts and Practical Applications, CRC Press.
 /// </remarks>
 public record CyclicCrossover2 : SingleCandidateCrossover<Permutation>

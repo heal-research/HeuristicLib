@@ -129,7 +129,7 @@ This has four consequences:
 
 In a composite problem the strategy parameters may belong to one component only, such as step sizes for the real-valued part of a mixed candidate. A virtual component then pairs that part with the strategy parameters, so the self-adaptive mutator for the part's type works on it.
 
-Self-adaptation differs from [adaptation](/reference/glossary#adaptation). A self-adapted parameter belongs to each candidate and survives when its candidate is selected. An adapted parameter belongs to the run and changes by feedback, such as the success rule of `EvolutionStrategy<T>.MutationStrengthAdaptation` (Eiben, Hinterding and Michalewicz, 1999). The step size and covariance matrix of [`CMAEvolutionStrategy`](/guide/fundamentals/algorithms#cma-es) are adapted too. They belong to the run and live in its search state.
+Self-adaptation differs from [adaptation](/reference/glossary#adaptation). A self-adapted parameter belongs to each candidate and survives when its candidate is selected. An adapted parameter belongs to the run and changes by feedback, such as the success rule of `EvolutionStrategy<T>.MutationStrengthAdaptation` (Eiben et al., 1999). The step size and covariance matrix of [`CMAEvolutionStrategy`](/guide/fundamentals/algorithms#cma-es) are adapted too. They belong to the run and live in its search state.
 
 ## Bookkeeping
 
@@ -142,9 +142,9 @@ Self-adaptation differs from [adaptation](/reference/glossary#adaptation). A sel
 
 ## References
 
-- Bean, J. C. (1994). Genetic algorithms and random keys for sequencing and optimization. ORSA Journal on Computing 6(2).
-- Beyer, H.-G. and Schwefel, H.-P. (2002). Evolution strategies: A comprehensive introduction. Natural Computing 1(1).
-- Eiben, A. E., Hinterding, R. and Michalewicz, Z. (1999). Parameter control in evolutionary algorithms. IEEE Transactions on Evolutionary Computation 3(2).
-- Foster, J. N., Greenwald, M. B., Moore, J. T., Pierce, B. C. and Schmitt, A. (2007). Combinators for bidirectional tree transformations: A linguistic approach to the view-update problem. ACM Transactions on Programming Languages and Systems 29(3).
-- Hornby, G. S. (2006). ALPS: The age-layered population structure for reducing the problem of premature convergence. Proceedings of the Genetic and Evolutionary Computation Conference.
-- Potter, M. A. and De Jong, K. A. (2000). Cooperative coevolution: An architecture for evolving coadapted subcomponents. Evolutionary Computation 8(1).
+- Bean, J. C. (1994). [Genetic algorithms and random keys for sequencing and optimization](https://doi.org/10.1287/ijoc.6.2.154). ORSA Journal on Computing 6(2), 154–160.
+- Beyer, H.-G. and Schwefel, H.-P. (2002). [Evolution strategies: A comprehensive introduction](https://doi.org/10.1023/A:1015059928466). Natural Computing 1(1), 3–52.
+- Eiben, A. E., Hinterding, R. and Michalewicz, Z. (1999). [Parameter control in evolutionary algorithms](https://doi.org/10.1109/4235.771166). IEEE Transactions on Evolutionary Computation 3(2), 124–141.
+- Foster, J. N., Greenwald, M. B., Moore, J. T., Pierce, B. C. and Schmitt, A. (2007). [Combinators for bidirectional tree transformations: A linguistic approach to the view-update problem](https://doi.org/10.1145/1232420.1232424). ACM Transactions on Programming Languages and Systems 29(3), article 17.
+- Hornby, G. S. (2006). [ALPS: The age-layered population structure for reducing the problem of premature convergence](https://doi.org/10.1145/1143997.1144142). Proceedings of the 8th Annual Conference on Genetic and Evolutionary Computation, 815–822.
+- Potter, M. A. and De Jong, K. A. (2000). [Cooperative coevolution: An architecture for evolving coadapted subcomponents](https://doi.org/10.1162/106365600568086). Evolutionary Computation 8(1), 1–29.

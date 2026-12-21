@@ -20,8 +20,12 @@ Choose two positions in the original route. Orange letters mark the positions th
 
 ## Choose a mutator
 
-Use `SwapMutator` to exchange two assignments. Use `InversionMutator` to reverse a stretch of a route. On a symmetric round trip, inversion preserves all distances inside the segment. Only the two connections at its boundaries can change the total.
+Use `SwapMutator` to exchange two assignments. Use `InversionMutator` to reverse a stretch of a route. On a symmetric round trip, inversion preserves all distances inside the segment. Only the two connections at its boundaries can change the total. Reversing a segment this way is the inversion of Croes (1958), now known as the 2-opt move.
 
 Both operators preserve the permutation. Neither guarantees a shorter route. The [hill climber](./algorithms/hill-climber) decides whether to accept the result.
 
 The figure computes distances for six illustrative stops in your browser and rounds only for display. In C#, both operators draw two distinct positions uniformly at random. Try them in the [traveling salesperson example](/examples/traveling-salesperson), or return to [operators](./fundamentals/operators).
+
+## References
+
+- Croes, G. A. (1958). [A method for solving traveling-salesman problems](https://doi.org/10.1287/opre.6.6.791). Operations Research 6(6), 791–812.

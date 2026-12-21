@@ -9,8 +9,10 @@ namespace HEAL.HeuristicLib.Encodings.Permutations;
 /// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
 /// <remarks>
-/// Described as cycle crossover by Oliver, Smith and Holland (1987), A Study of Permutation Crossover Operators on the
-/// Traveling Salesman Problem, Proceedings of the Second International Conference on Genetic Algorithms.
+/// Described as cycle crossover by Eiben and Smith (2003), Introduction to Evolutionary Computing, Springer. It derives
+/// from the cycle crossover of Oliver, Smith and Holland (1987), A Study of Permutation Crossover Operators on the
+/// Traveling Salesman Problem, Genetic Algorithms and Their Applications: Proceedings of the Second International
+/// Conference on Genetic Algorithms, which chooses the parent of each cycle at random.
 /// </remarks>
 public record CyclicCrossover : SingleCandidateCrossover<Permutation>
 {

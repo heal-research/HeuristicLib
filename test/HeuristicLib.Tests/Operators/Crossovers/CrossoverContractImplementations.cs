@@ -21,7 +21,7 @@ public sealed class RealVectorCrossoverContractTests
             ["RandomConvex"] = () => new RandomConvexCrossover(),
             ["UniformArithmetic"] = () => new UniformArithmeticCrossover { Alpha = 0.5, Positions = 0.5 },
             ["SimulatedBinary"] = () => new SimulatedBinaryCrossover { Contiguity = 3 },
-            ["SelfAdaptiveSimulatedBinary"] = () => new SelfAdaptiveSimulatedBinaryCrossover { Eta = 15, ProbVar = 0.5, ProbExch = 0.5, ProbBin = 0.5 },
+            ["BoundedSimulatedBinary"] = () => new BoundedSimulatedBinaryCrossover { Eta = 15, ProbVar = 0.5, ProbExch = 0.5, ProbBin = 0.5 },
             ["SinglePoint"] = () => new HEAL.HeuristicLib.Encodings.RealVectors.SinglePointCrossover()
         };
 
@@ -33,7 +33,7 @@ public sealed class RealVectorCrossoverContractTests
     protected override Gen<RealVector> Members => Gen.Select(Gen.Double[-1.0, 1.0], Gen.Double[0.0, 8.0], Gen.Double[-5.0, 5.0], (a, b, d) => RealVector.Create(a, b, 2.0, d));
     protected override IReadOnlyDictionary<string, Func<IOperator<Crossover, RealVector>>> Implementations => Crossovers;
     // Reviewed CrossParents/Cross: equal parents collapse blends or preserve copied positions.
-    protected override IReadOnlySet<string> IdempotentImplementations { get; } = new HashSet<string> { "BlendAlpha", "BlendAlphaBeta", "Discrete", "Heuristic", "Local", "RandomConvex", "UniformArithmetic", "SimulatedBinary", "SelfAdaptiveSimulatedBinary", "SinglePoint" };
+    protected override IReadOnlySet<string> IdempotentImplementations { get; } = new HashSet<string> { "BlendAlpha", "BlendAlphaBeta", "Discrete", "Heuristic", "Local", "RandomConvex", "UniformArithmetic", "SimulatedBinary", "BoundedSimulatedBinary", "SinglePoint" };
 
     // Observed C4 failure: generated members of [-1,1]^4 produce a child outside the bounds.
     // Not applicable by design: SBX's XML remarks explicitly require a separate clamp.

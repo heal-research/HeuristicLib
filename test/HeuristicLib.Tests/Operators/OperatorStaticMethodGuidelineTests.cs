@@ -96,7 +96,7 @@ public class OperatorStaticMethodGuidelineTests
     [InlineData(typeof(NormalDistributedCreator))]
     [InlineData(typeof(Encodings.IntegerVectors.NormalDistributedCreator))]
     [InlineData(typeof(BalancedTreeCreator))]
-    [InlineData(typeof(SelfAdaptiveSimulatedBinaryCrossover))]
+    [InlineData(typeof(BoundedSimulatedBinaryCrossover))]
     [InlineData(typeof(SubtreeCrossover))]
     [InlineData(typeof(TournamentSelector<>))]
     [InlineData(typeof(ParetoCrowdingTournamentSelector<>))]

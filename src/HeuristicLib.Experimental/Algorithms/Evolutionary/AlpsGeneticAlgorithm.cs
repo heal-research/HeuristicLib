@@ -34,10 +34,10 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// interceptor see the whole <see cref="AlpsState{TCandidate}"/> once per generation.
 /// <para>
 /// Described by Hornby (2006), ALPS: The Age-Layered Population Structure for Reducing the Problem of Premature
-/// Convergence, Proceedings of the Genetic and Evolutionary Computation Conference. As in HeuristicLab, every surviving
-/// member ages, not only those used as parents. A candidate is a member of one layer only, so reseeding also replaces the
-/// best candidate when it is in the bottom layer. Unlike in HeuristicLab, the bottom layer creates no offspring in the
-/// generation that reseeds it, and a new layer opens with one round of offspring instead of two.
+/// Convergence, Proceedings of the Genetic and Evolutionary Computation Conference. Every surviving member ages, not
+/// only those used as parents. A candidate is a member of one layer only, so reseeding also replaces the best candidate
+/// when it is in the bottom layer. The bottom layer creates no offspring in the generation that reseeds it, and a new
+/// layer opens with one round of offspring.
 /// </para>
 /// <para>
 /// With one layer there is no age limit, and the reseeding restarts the run every <see cref="AgeGap"/> generations. A

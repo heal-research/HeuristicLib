@@ -1,6 +1,6 @@
 # Offspring selection
 
-How hard is it to improve on the current population? An offspring selection genetic algorithm (OSGA) tests each offspring against its own parents. It keeps trying until enough offspring succeed or the pressure limit takes effect.
+How hard is it to improve on the current population? An offspring selection genetic algorithm (OSGA) tests each offspring against its own parents (Affenzeller and Wagner, 2005). It keeps trying until enough offspring succeed or the pressure limit takes effect.
 
 [Test a single child against its parents](/guide/algorithms/offspring-selection) before measuring the cost of a full generation.
 
@@ -41,7 +41,7 @@ Each generation repeats these steps in batches of `OffspringBatchSize`:
 2. Evaluate the batch. Every offspring is evaluated once.
 3. Compare each offspring with its own parents. It succeeds when it is strictly better than the [threshold between them](#set-the-comparison-factor).
 
-The generation is complete when the population is full. `SuccessRatio` sets the share of places that only successful offspring can take. The remaining places go to the first unsuccessful offspring, as in HeuristicLab. The original papers choose them at random from all unsuccessful offspring instead. With the default of 1, every place needs a success.
+The generation is complete when the population is full. `SuccessRatio` sets the share of places that only successful offspring can take. The remaining places go to the first unsuccessful offspring. Affenzeller et al. (2009) choose them at random from all unsuccessful offspring instead. With the default of 1, every place needs a success.
 
 The best `Elites` of the previous population then replace the worst offspring. Copying an elite costs no extra evaluation. If a [reevaluation trigger](/guide/fundamentals/algorithms#reevaluation) fires, the algorithm refreshes the parent scores once before selection and uses them across all batches in that generation.
 
@@ -77,7 +77,7 @@ Minimize a score with parent values 2 and 10. The shaded interval shows scores b
 
 A `NaN` objective value counts as infinitely bad, so an offspring that has it never succeeds. An offspring with a finite value beats an infinitely bad parent. If only one parent is infinitely bad, a factor of 1 still compares with the other one, and any lower factor accepts every finite value.
 
-A number sets a fixed factor. The original paper raises the factor from 0 to 1 during the run, so that the search starts broad and becomes more directed. A `LinearComparisonFactor` raises or lowers it in equal steps:
+A number sets a fixed factor. Affenzeller et al. (2009) raise the factor from a lower to an upper bound during the run, so that the search starts broad and becomes more directed. A `LinearComparisonFactor` raises or lowers it in equal steps:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/OffspringSelectionDocumentationSpecs.cs#osga-factors{csharp}
 
@@ -99,15 +99,7 @@ Budgets take effect between generations. A generation that has started runs to i
 
 [Canceling a run](/guide/execution/running-algorithms#cancel) also takes effect before each batch, so it ends a generation that never fills its population. The unfinished generation is discarded.
 
-## Differences from HeuristicLab
+## References
 
-The algorithm follows [HeuristicLab's OSGA](https://github.com/heal-research/HeuristicLab/blob/c57538bf4bf4e944e75bcac0468c33ec5a27d4bf/HeuristicLab.Algorithms.OffspringSelectionGeneticAlgorithm/3.3/OffspringSelectionGeneticAlgorithmMainOperator.cs) with these differences:
-
-- The default comparison factor is fixed at 1. HeuristicLab's rises from 0 towards 1 over the run.
-- A `LinearComparisonFactor` reaches its end value at the end of its schedule. HeuristicLab's rising factor stops one step short of it.
-- An offspring with a finite objective value beats an infinitely bad parent. In HeuristicLab, offspring of a parent with a `NaN` or infinite value never succeed.
-- Evaluating elites again and filling the population with parents are not available.
-
-## Reference
-
-Affenzeller, M. and Wagner, S. (2005). [Offspring Selection: A New Self-Adaptive Selection Scheme for Genetic Algorithms](https://doi.org/10.1007/3-211-27389-1_52). Adaptive and Natural Computing Algorithms, Springer, 218–221.
+- Affenzeller, M. and Wagner, S. (2005). [Offspring selection: A new self-adaptive selection scheme for genetic algorithms](https://doi.org/10.1007/3-211-27389-1_52). Adaptive and Natural Computing Algorithms, 218–221.
+- Affenzeller, M., Wagner, S., Winkler, S. and Beham, A. (2009). [Genetic algorithms and genetic programming: Modern concepts and practical applications](https://doi.org/10.1201/9781420011326). Chapman and Hall/CRC.

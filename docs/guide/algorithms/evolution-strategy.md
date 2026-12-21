@@ -1,6 +1,6 @@
 # Evolution strategy
 
-An evolution strategy creates a group of children by mutation and keeps the best candidates for the next generation. The decisive choice is whether parents can compete with their children.
+An evolution strategy creates a group of children by mutation and keeps the best candidates for the next generation. The decisive choice, plus or comma selection (Schwefel, 1981), is whether parents can compete with their children.
 
 ## Who can survive?
 
@@ -20,8 +20,13 @@ Minimize a score with two parents and four children. The outlined scores survive
 
 `PopulationSize` is the number of survivors. `NumberOfChildren` controls how many new candidates compete. The [defaults](/reference/algorithms#evolutionstrategydefaults) keep 15 survivors and produce 100 children using plus selection.
 
-For comma selection, create more children than there are places. With equal sizes every child survives, so the scores cannot influence survival. Try doubling the child count while holding the evaluation budget fixed. Each generation will cost more, leaving fewer opportunities to update the population.
+For comma selection, create more children than there are places (Beyer and Schwefel, 2002). With equal sizes every child survives, so the scores cannot influence survival. Try doubling the child count while holding the evaluation budget fixed. Each generation will cost more, leaving fewer opportunities to update the population.
 
 ## Choose the next experiment
 
 Choose a creator and a mutator for your candidate type. Crossover is optional. If a single fixed mutation strength makes progress early but overshoots near the optimum, try [self-adaptation](/examples/self-adaptation) in the Experimental package. If variables need to move together, compare [CMA-ES](./cma-es).
+
+## References
+
+- Beyer, H.-G. and Schwefel, H.-P. (2002). [Evolution strategies: A comprehensive introduction](https://doi.org/10.1023/A:1015059928466). Natural Computing 1(1), 3–52.
+- Schwefel, H.-P. (1981). Numerical optimization of computer models. Wiley.

@@ -1,6 +1,6 @@
 # Compare algorithms
 
-How much quality do you gain by maintaining a population? Compare a genetic algorithm with a hill climber across twenty seeds. Both get a budget of 20,000 evaluations on each of two ten-dimensional functions. Sphere has one minimum. Rastrigin has many local minima near integer coordinates.
+How much quality do you gain by maintaining a population? Compare a genetic algorithm with a hill climber across twenty seeds. Both get a budget of 20,000 evaluations on each of two ten-dimensional functions. Sphere (De Jong, 1975) has one minimum. Rastrigin (Rastrigin, 1974; Mühlenbein et al., 1991) has many local minima near integer coordinates.
 
 ## Create the project
 
@@ -62,3 +62,9 @@ A baseline such as the hill climber shows whether a population is worth its cost
 - [Algorithms](/guide/fundamentals/algorithms#compare-algorithms-fairly) lists the rules of a fair comparison.
 - [Experiments](/guide/execution/experiments) varies the settings of one algorithm over a parameter grid.
 - [Analysis of algorithm runs](/guide/execution/observability-and-analysis) reads runs at other clocks, such as elapsed time.
+
+## References
+
+- De Jong, K. A. (1975). An analysis of the behavior of a class of genetic adaptive systems. PhD thesis, University of Michigan.
+- Mühlenbein, H., Schomisch, M. and Born, J. (1991). [The parallel genetic algorithm as function optimizer](<https://doi.org/10.1016/S0167-8191(05)80052-3>). Parallel Computing 17(6–7), 619–632.
+- Rastrigin, L. A. (1974). Sistemy ekstremal'nogo upravleniya [Systems of extremal control]. Nauka.

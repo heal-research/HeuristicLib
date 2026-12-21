@@ -1,6 +1,6 @@
 # Traveling salesperson with a genetic algorithm
 
-Find a short round trip through all 52 cities of `berlin52`. The genetic algorithm searches permutations, so each city occurs exactly once. Compare the [recorded tours and quality curve](#read-the-quality-curve) to see how much distance the search saves.
+Find a short round trip through all 52 cities of `berlin52`, an instance of TSPLIB (Reinelt, 1991). The genetic algorithm searches permutations, so each city occurs exactly once. Compare the [recorded tours and quality curve](#read-the-quality-curve) to see how much distance the search saves.
 
 Try the [operator playground](/guide/operator-playground) to see how swapping two stops or reversing a segment changes the length of a round trip.
 
@@ -60,7 +60,7 @@ A valid tour contains each city once. Permutation creators and variation operato
 
 See [Use operator recommendations](/guide/fundamentals/algorithms#use-operator-recommendations) for the lookup order and the complete list of current built in recommendations.
 
-Edge recombination tries to retain city adjacencies from both parents. Inversion mutation reverses a segment of the route and often produces a meaningful local change. Neither is a tuned choice for every instance. Keep the operators explicit when comparing search policies.
+Edge recombination (Whitley et al., 1989) tries to retain city adjacencies from both parents. Inversion mutation reverses a segment of the route and often produces a meaningful local change. Neither is a tuned choice for every instance. Keep the operators explicit when comparing search policies.
 
 ## Read the quality curve
 
@@ -89,3 +89,8 @@ Pass `distinctTours` to `CreateRun` next to `qualityAnalyzer` and read it with `
 Repeat the run across seeds before drawing conclusions. At this configuration some seeds do reach `7542`, and one trajectory tells you very little either way.
 
 Continue with [search spaces](/guide/fundamentals/search-spaces), [operators](/guide/fundamentals/operators) and [analysis of algorithm runs](/guide/execution/observability-and-analysis).
+
+## References
+
+- Reinelt, G. (1991). [TSPLIB: A traveling salesman problem library](https://doi.org/10.1287/ijoc.3.4.376). ORSA Journal on Computing 3(4), 376–384.
+- Whitley, D., Starkweather, T. and Fuquay, D. (1989). Scheduling problems and traveling salesmen: The genetic edge recombination operator. Proceedings of the Third International Conference on Genetic Algorithms, 133–140.

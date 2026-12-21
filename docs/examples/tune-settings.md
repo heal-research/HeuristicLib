@@ -1,6 +1,6 @@
 # Tune algorithm settings
 
-When a grid would be too large, let a second algorithm search ranges of settings.
+When a grid would be too large, let a second algorithm search ranges of settings. Grefenstette (1986) tuned a genetic algorithm this way with another genetic algorithm.
 
 ::: warning Experimental
 `Tunable` is in the Experimental package, whose API may change between prereleases. In a [.NET 10 console project](/guide/getting-started#create-the-project), install it with `dotnet add package HEAL.HeuristicLib.Experimental --prerelease`.
@@ -75,3 +75,7 @@ Console.WriteLine($"Tuned mutation strength: {tunedMutator.MutationStrength}");
 </ExampleFile>
 
 Scoring only the mutated candidates can favor a mutator that barely changes them.
+
+## References
+
+- Grefenstette, J. J. (1986). [Optimization of control parameters for genetic algorithms](https://doi.org/10.1109/TSMC.1986.289288). IEEE Transactions on Systems, Man, and Cybernetics 16(1), 122–128.
