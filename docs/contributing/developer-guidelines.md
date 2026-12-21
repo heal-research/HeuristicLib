@@ -732,13 +732,15 @@ A documentation page cites its source when it describes a published algorithm, o
 - Cite the original publication of a method. Add a standard textbook only where it helps, such as for a method without one clear original.
 - Cite in the text by author and year, in the author–date style also known as Harvard style, as `(Bean, 1994)` or `Bean (1994)`. Name one or two authors and write `et al.` for three or more. Add a locator where it helps, as in `(Hansen, 2016, Table 1)`, and separate several sources with semicolons.
 - In a catalog table, give each row's source in a `Source` column, as `Bean (1994)`.
-- End the page with a `## References` section that lists each cited source once, ordered by author and year.
+- End the page with a `## References` section that lists each cited source once, ordered by the authors' surnames and then the year.
 - Write each entry as `Surname, I. I. and Surname, I. I. (Year). Title in sentence case. Venue Volume(Issue), first–last.` Name every author. Link the title to its DOI, or to a stable publisher or archive page when there is none.
 - Name the publisher of a book, including a book that contains a chapter, but not of a journal or proceedings. Give an article number in place of pages when the venue numbers articles instead of pages.
 - Keep a title in its original language. Transliterate a title in another script and add its English translation in brackets.
 - Use the same entry on every page that cites a source. Search the documentation for an existing entry before writing one.
 - Check each entry against the DOI record or the publisher's page: authors, title, venue, year, pages and DOI. Leave out a source you cannot verify.
 - Cite the literature only. Where the library differs from the cited source, say so beside the citation.
+
+`CitationDocumentationSpecs` checks the pages outside Contributing: every citation names exactly one entry, every entry is cited, the list is sorted and ends the page, and a source has the same entry on every page. It cannot check the bibliographic data.
 
 XML documentation has no reference list. It names the source in `<remarks>` as `Described as … by Author (Year), Title, Venue.`
 
