@@ -122,11 +122,12 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> iden
             if (description?.Parameters.ContainsKey(parameter.Name) == false && current is not (CancellationToken or Delegate))
                 Report(location, "no static Parameters list declares this parameter, so a document cannot restore it.");
         }
-        foreach (var declared in description?.Parameters.Values ?? [])
+        // A semantic choice has no instance parameter.
+        var omitted = (description?.Parameters.Values ?? [])
+            .Where(declared => declared.Parameter is not null && !settings.ContainsKey(declared.Name));
+        foreach (var declared in omitted)
         {
-            // A semantic choice has no instance parameter.
-            if (declared.Parameter is not null && !settings.ContainsKey(declared.Name))
-                Report(ParameterPathResolution.Combine(path, declared.Name), "GetParameters() omits this declared parameter, so its value cannot be saved.");
+            Report(ParameterPathResolution.Combine(path, declared.Name), "GetParameters() omits this declared parameter, so its value cannot be saved.");
         }
 
         var before = diagnostics?.Count;

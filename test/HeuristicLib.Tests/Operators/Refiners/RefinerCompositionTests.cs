@@ -103,7 +103,7 @@ public class RefinerCompositionTests
     [Fact]
     public void ChoosePerItemRefinement_WithZeroWeightForAChild_NeverSelectsThatChild()
     {
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(ChoosePerItemOperator.Create([AddOffset(1), Multiply(2)], [1.0, 0.0]), CreateProblem());
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(ChoosePerItemOperator.Create([AddOffset(1), Multiply(2)], [1.0, 0.0]), CreateProblem());
 
         Refine(executor, 3, 3, 3, 3).ShouldBe([4, 4, 4, 4]);
     }

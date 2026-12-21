@@ -170,10 +170,10 @@ public sealed class ConfigurationDescriptionJsonTests
         var offset = new CoolingOffset(new Temperature(300.5));
 
         // Without the converter the setting has neither a known shape nor an encoded value.
-        Start(plain).Shape.ShouldBe(new ParameterShape.Unknown());
+        StartInput(plain).Shape.ShouldBe(new ParameterShape.Unknown());
         Should.Throw<InvalidOperationException>(() => plain.Export(offset)).Message.ShouldContain("Start");
-        Start(converted).ShouldBe(new Facts(true, false, false, ParameterParticipation.Setting, new ParameterShape.Real()));
-        Start(converted.Where((id, _) => id == "Consumer.CoolingOffset")).Shape.ShouldBe(new ParameterShape.Real());
+        StartInput(converted).ShouldBe(new Facts(true, false, false, ParameterParticipation.Setting, new ParameterShape.Real()));
+        StartInput(converted.Where((id, _) => id == "Consumer.CoolingOffset")).Shape.ShouldBe(new ParameterShape.Real());
         var description = converted.Describe("Consumer.CoolingOffset").ToJson();
         Parameter(description, "Start")["shape"]!.ToJsonString().ShouldBe("""{"kind":"real"}""");
 
@@ -305,7 +305,7 @@ public sealed class ConfigurationDescriptionJsonTests
         return JsonNode.Parse(json)!["parameters"]!.AsArray().Single(parameter => parameter!["key"]!.GetValue<string>() == key)!;
     }
 
-    private static Facts Start(ConfigurationCatalog catalog)
+    private static Facts StartInput(ConfigurationCatalog catalog)
     {
         return Input(catalog.Describe("Consumer.CoolingOffset").Bind<IConfigurationNode<IAdaptation>>(), "Start");
     }

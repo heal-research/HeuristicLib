@@ -211,7 +211,7 @@ public sealed class ScalarSettingTests
         public static Parameter<ScalarSetting<T>, T> ValueParameter { get; } =
             new(nameof(Value), static node => node.Value, static (node, value) => node with { Value = value });
 
-        public static IReadOnlyList<IParameter> Parameters { get; } = [ValueParameter];
+        public static IReadOnlyList<IParameter> Parameters => [ValueParameter];
 
         public IReadOnlyList<IParameter> GetParameters() => Parameters;
     }

@@ -154,12 +154,10 @@ public static class ConfigurationJson
 
     private static ConfigurationDefinition ReadDefinitionFields(Dictionary<string, JsonElement> fields, string path)
     {
-        foreach (var key in fields.Keys)
+        var unexpected = fields.Keys.FirstOrDefault(key => key is not ("type" or "parameters"));
+        if (unexpected is not null)
         {
-            if (key is not ("type" or "parameters"))
-            {
-                throw Error($"{path}.{key}", "Unexpected definition field.");
-            }
+            throw Error($"{path}.{unexpected}", "Unexpected definition field.");
         }
         if (!fields.TryGetValue("type", out var type))
         {

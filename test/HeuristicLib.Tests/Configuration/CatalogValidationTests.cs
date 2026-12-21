@@ -83,7 +83,7 @@ public sealed class CatalogValidationTests
         public static Parameter<Constrained<T>, T> InnerParameter { get; } =
             new(nameof(Inner), owner => owner.Inner, (owner, inner) => owner with { Inner = inner });
 
-        public new static IReadOnlyList<IParameter> Parameters { get; } = [InnerParameter];
+        public new static IReadOnlyList<IParameter> Parameters => [InnerParameter];
         public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), InnerParameter];
     }
 

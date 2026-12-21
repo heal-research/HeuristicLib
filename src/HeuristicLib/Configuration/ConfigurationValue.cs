@@ -67,7 +67,9 @@ public abstract record ConfigurationValue
     public static implicit operator ConfigurationValue(char value)
     {
         if (char.IsSurrogate(value))
+#pragma warning disable S3877 // text cannot represent a lone surrogate, so the conversion must reject it
             throw new InvalidOperationException("a surrogate is not a whole character.");
+#pragma warning restore S3877
         return new Text(value.ToString());
     }
 

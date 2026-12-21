@@ -64,7 +64,7 @@ public class RefinerBatchSemanticsTests
     [Fact]
     public void ChoosePerItemRefinement_RequiresOneResultPerCandidateAssignedToAChild()
     {
-        var executor = ResolutionScope.Create().Resolve<Individual, DummySearchSpace<Individual>, FuncProblem<Individual, DummySearchSpace<Individual>>>(ChoosePerItemOperator.Create(new DropLastRefiner()), Problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<Individual, DummySearchSpace<Individual>, FuncProblem<Individual, DummySearchSpace<Individual>>>(ChoosePerItemOperator.Create(new DropLastRefiner()), Problem);
 
         Should.Throw<InvalidOperationException>(() => Refine(executor, 1, 2, 3));
     }

@@ -296,8 +296,8 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         var arguments = new object?[description.Constructor.GetParameters().Length];
         foreach (var parameter in description.Parameters.Values)
         {
-            if (parameter.ConstructorArgument is not null)
-                arguments[parameter.ConstructorArgument.Position] = values.GetValueOrDefault(parameter.Name, Type.Missing);
+            if (parameter.ConstructorArgument is ParameterInfo argument)
+                arguments[argument.Position] = values.GetValueOrDefault(parameter.Name, Type.Missing);
         }
         try
         {
