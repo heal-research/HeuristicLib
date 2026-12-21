@@ -9,7 +9,7 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>Report how each catalog entry can fill a child slot, with or without an execution context.</summary>
+// Report how each catalog entry can fill a child slot, with or without an execution context.
 public sealed class ConfigurationMatchTests
 {
     private static readonly ConfigurationCatalog Catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);

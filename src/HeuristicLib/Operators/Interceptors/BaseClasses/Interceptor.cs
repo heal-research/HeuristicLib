@@ -28,8 +28,8 @@ public abstract record Interceptor<TCandidate, TSearchSpace, TProblem, TSearchSt
 
     internal new static bool SupportsExecution(ExecutionSignature execution)
     {
-        return execution.SearchState == typeof(TSearchState) &&
-            Operator<Interception<TSearchState>, TCandidate, TSearchSpace, TProblem, TSearchState, IInterceptionExecutor<TSearchState>>.SupportsExecution(execution);
+        return execution.SearchState == typeof(TSearchState)
+            && Operator<Interception<TSearchState>, TCandidate, TSearchSpace, TProblem, TSearchState, IInterceptionExecutor<TSearchState>>.SupportsExecution(execution);
     }
 }
 

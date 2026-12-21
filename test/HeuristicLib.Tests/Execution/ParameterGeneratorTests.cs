@@ -566,8 +566,8 @@ public sealed class ParameterGeneratorTests
     private static void ShouldCompileCleanly(Compilation output)
     {
         output.GetDiagnostics()
-            .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error ||
-                (diagnostic.Severity == DiagnosticSeverity.Warning && diagnostic.Location.IsInSource))
+            .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error
+                || (diagnostic.Severity == DiagnosticSeverity.Warning && diagnostic.Location.IsInSource))
             .ShouldBeEmpty();
     }
 

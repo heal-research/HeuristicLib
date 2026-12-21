@@ -16,10 +16,8 @@ using static HEAL.HeuristicLib.Configuration.ConfigurationCompatibility;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Configuration;
 
-/// <summary>
-/// The examples of the configuration task pages: catalogs, descriptions, compatibility, documents, construction and
-/// persistence. All pages use a genetic algorithm with Gaussian mutation on the four-dimensional Sphere problem.
-/// </summary>
+// The examples of the configuration task pages: catalogs, descriptions, compatibility, documents, construction and
+// persistence. All pages use a genetic algorithm with Gaussian mutation on the four-dimensional Sphere problem.
 public sealed class CatalogGuideSpecs
 {
     private const string ChildrenDecide = "Execution support depends on the selected children.";

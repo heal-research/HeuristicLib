@@ -125,7 +125,7 @@ public sealed partial record RangeNudgeMutator : SingleCandidateMutator<RealVect
 }
 #endregion range-nudge-mutator
 
-/// <summary>Executes the examples of the advanced configuration authoring page.</summary>
+// Executes the examples of the advanced configuration authoring page.
 public sealed class AuthoringAdvancedDocumentationSpecs
 {
     private static readonly ConfigurationCatalog Catalog =

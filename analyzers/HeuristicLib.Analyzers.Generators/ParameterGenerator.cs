@@ -46,8 +46,8 @@ public sealed class ParameterGenerator : IIncrementalGenerator
 
         context.RegisterSourceOutput(results, static (output, result) =>
         {
-            if (result.Source is { } source)
-                output.AddSource(result.Name, source);
+            if (result.Source is not null)
+                output.AddSource(result.Name, result.Source);
             else
                 output.ReportDiagnostic(Diagnostic.Create(Unsupported, result.Location, result.Name, result.Reason));
         });
@@ -56,17 +56,17 @@ public sealed class ParameterGenerator : IIncrementalGenerator
     // A positional [property: Parameter] belongs to a synthesized property, not the constructor parameter.
     private static bool IsCandidate(SyntaxNode syntax)
     {
-        return syntax is TypeDeclarationSyntax declaration &&
-            (declaration.Members.Any(m => m is BasePropertyDeclarationSyntax { AttributeLists.Count: > 0 }) ||
-             declaration.ParameterList?.Parameters.Any(p => p.AttributeLists.Count > 0) == true);
+        return syntax is TypeDeclarationSyntax declaration
+            && (declaration.Members.Any(m => m is BasePropertyDeclarationSyntax { AttributeLists.Count: > 0 })
+                || declaration.ParameterList?.Parameters.Any(p => p.AttributeLists.Count > 0) == true);
     }
 
     // Returns the hint name and source of a marked record, or its name, the location and the reason it is unsupported.
     private static (string Name, string? Source, Location? Location, string? Reason)? Generate(
         TypeDeclarationSyntax declaration, SemanticModel model, CancellationToken token)
     {
-        if (model.GetDeclaredSymbol(declaration, token) is not { } owner ||
-            !owner.GetMembers().OfType<IPropertySymbol>().Any(IsMarked))
+        var owner = model.GetDeclaredSymbol(declaration, token);
+        if (owner is null || !owner.GetMembers().OfType<IPropertySymbol>().Any(IsMarked))
             return null;
 
         // Partial declarations share one result, produced by the first declaration that passes the filter.
@@ -78,11 +78,12 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         var properties = owner.GetMembers().OfType<IPropertySymbol>()
             .OrderBy(p => trees.IndexOf(p.Locations[0].SourceTree!))
             .ThenBy(p => p.Locations[0].SourceSpan.Start).ToArray();
-        if (Validate(owner, properties) is { } error)
-            return (owner.Name, null, error.Symbol.Locations.FirstOrDefault(), error.Reason);
+        var error = Validate(owner, properties);
+        if (error is not null)
+            return (owner.Name, null, error.Value.Symbol.Locations.FirstOrDefault(), error.Value.Reason);
 
         var prefix = owner.ContainingNamespace.IsGlobalNamespace ? "" : owner.ContainingNamespace + ".";
-        var source = Descriptors(owner, properties.Where(IsMarked).ToArray());
+        var source = Descriptors(owner, [.. properties.Where(IsMarked)]);
         return ($"{prefix}{owner.MetadataName}.Parameters.g.cs", source, null, null);
     }
 
@@ -140,16 +141,17 @@ public sealed class ParameterGenerator : IIncrementalGenerator
     {
         if (IsNode(type))
             return (Concern.Configuration, type);
-        if (type.TypeKind == TypeKind.Delegate ||
-            type.SpecialType is SpecialType.System_Delegate or SpecialType.System_MulticastDelegate)
+        if (type.TypeKind == TypeKind.Delegate
+            || type.SpecialType is SpecialType.System_Delegate or SpecialType.System_MulticastDelegate)
             return (Concern.Delegate, type);
 
         // Type arguments come first, so that a list of configurations reports them also behind an interface.
-        for (var current = type; current != null; current = current.ContainingType)
+        for (var current = type; current is not null; current = current.ContainingType)
         {
             foreach (var argument in current.TypeArguments)
             {
-                if (Ambiguity(argument, visited) is { } found)
+                var found = Ambiguity(argument, visited);
+                if (found is not null)
                     return found;
             }
         }
@@ -168,7 +170,8 @@ public sealed class ParameterGenerator : IIncrementalGenerator
             return (Concern.UntypedElements, type);
         foreach (var sequence in sequences)
         {
-            if (Ambiguity(sequence.TypeArguments[0], visited) is { } found)
+            var found = Ambiguity(sequence.TypeArguments[0], visited);
+            if (found is not null)
                 return found;
         }
         return null;
@@ -182,19 +185,19 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         return concern switch
         {
             Concern.TypeParameter =>
-                $"'{name}' depends on the type parameter '{part}', which can close over a configuration; {ByHand}, " +
-                "with a SettingParameter when it holds data",
+                $"'{name}' depends on the type parameter '{part}', which can close over a configuration; {ByHand}, "
+                    + "with a SettingParameter when it holds data",
             Concern.Configuration =>
-                $"'{name}' holds configurations of type '{part}'{inside}, which a setting would hide from walks; {ByHand}, " +
-                "with a ListParameter or ReferenceListParameter for a list",
+                $"'{name}' holds configurations of type '{part}'{inside}, which a setting would hide from walks; {ByHand}, "
+                    + "with a ListParameter or ReferenceListParameter for a list",
             Concern.Delegate when inside.Length == 0 =>
-                $"'{name}' holds the delegate type '{part}', which can create configurations; {ByHand}, " +
-                "with a Parameter so that a substitution reports it",
+                $"'{name}' holds the delegate type '{part}', which can create configurations; {ByHand}, "
+                    + "with a Parameter so that a substitution reports it",
             Concern.Delegate =>
                 $"'{name}' holds the delegate type '{part}'{inside}, which can create configurations; {ByHand}",
             Concern.Open =>
-                $"'{name}' holds '{part}'{inside}, whose values can be configurations as well as data; " +
-                $"use a concrete data type or {ByHand}",
+                $"'{name}' holds '{part}'{inside}, whose values can be configurations as well as data; "
+                    + $"use a concrete data type or {ByHand}",
             Concern.UntypedElements =>
                 $"'{name}' holds '{part}'{inside}, a collection that declares no element type; {ByHand}",
             _ => $"unsupported parameter type '{property.Type}' on '{name}'"
@@ -203,7 +206,7 @@ public sealed class ParameterGenerator : IIncrementalGenerator
 
     private static IEnumerable<INamedTypeSymbol> Bases(INamedTypeSymbol owner)
     {
-        for (var type = owner.BaseType; type != null; type = type.BaseType)
+        for (var type = owner.BaseType; type is not null; type = type.BaseType)
             yield return type;
     }
 
@@ -221,26 +224,26 @@ public sealed class ParameterGenerator : IIncrementalGenerator
                 return true;
             var method = type.GetMembers("GetParameters").OfType<IMethodSymbol>()
                 .FirstOrDefault(m => m.Arity == 0 && m.Parameters.Length == 0);
-            if (method != null)
-                return method.DeclaredAccessibility == Accessibility.Public && !method.IsSealed && !method.IsAbstract &&
-                    (method.IsVirtual || method.IsOverride) && method.ReturnType.ToDisplayString(Qualified) == ParameterList;
+            if (method is not null)
+                return method.DeclaredAccessibility == Accessibility.Public && !method.IsSealed && !method.IsAbstract
+                    && (method.IsVirtual || method.IsOverride) && method.ReturnType.ToDisplayString(Qualified) == ParameterList;
         }
         return false;
     }
 
     private static (ISymbol Symbol, string Reason)? Validate(INamedTypeSymbol owner, IPropertySymbol[] properties)
     {
-        if (!owner.IsRecord || owner.TypeKind != TypeKind.Class || owner.ContainingType != null || owner.IsFileLocal ||
-            owner.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal) ||
-            !owner.DeclaringSyntaxReferences.All(r => r.GetSyntax() is RecordDeclarationSyntax record && record.Modifiers.Any(SyntaxKind.PartialKeyword)) ||
-            !IsNode(owner))
+        if (!owner.IsRecord || owner.TypeKind != TypeKind.Class || owner.ContainingType is not null || owner.IsFileLocal
+            || owner.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal)
+            || !owner.DeclaringSyntaxReferences.All(r => r.GetSyntax() is RecordDeclarationSyntax record && record.Modifiers.Any(SyntaxKind.PartialKeyword))
+            || !IsNode(owner))
             return (owner, "expected a top-level public or internal partial record implementing IConfigurationNode");
 
         if (owner.BaseType?.SpecialType != SpecialType.System_Object && !CanOverride(owner))
             return (owner, "expected an overridable base GetParameters() implementation");
 
-        if (Conflicts(owner, "Parameters") || Conflicts(owner, "GetParameters") ||
-            owner.GetMembers().OfType<IMethodSymbol>().Any(m => m.ExplicitInterfaceImplementations.Any(i =>
+        if (Conflicts(owner, "Parameters") || Conflicts(owner, "GetParameters")
+            || owner.GetMembers().OfType<IMethodSymbol>().Any(m => m.ExplicitInterfaceImplementations.Any(i =>
                 i.Name == "GetParameters" && IsNodeContract(i.ContainingType))))
             return (owner, "Parameters and GetParameters must be left to the generator");
 
@@ -252,13 +255,15 @@ public sealed class ParameterGenerator : IIncrementalGenerator
                     return (property, $"public init property '{property.Name}' needs [Parameter]");
                 continue;
             }
-            if (property.IsStatic || property.IsIndexer || property.GetMethod?.DeclaredAccessibility != Accessibility.Public ||
-                property.SetMethod is not { IsInitOnly: true, DeclaredAccessibility: Accessibility.Public })
+            if (property.IsStatic || property.IsIndexer || property.GetMethod?.DeclaredAccessibility != Accessibility.Public
+                || property.SetMethod is not { IsInitOnly: true, DeclaredAccessibility: Accessibility.Public })
                 return (property, $"'{property.Name}' needs public instance get and init accessors");
             // A single configuration is a child, and plain data is a setting.
-            if (!IsNode(property.Type) &&
-                Ambiguity(property.Type, new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default)) is { } ambiguity)
-                return (property, Reason(property, ambiguity.Concern, ambiguity.Part));
+            var ambiguity = IsNode(property.Type)
+                ? null
+                : Ambiguity(property.Type, new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default));
+            if (ambiguity is not null)
+                return (property, Reason(property, ambiguity.Value.Concern, ambiguity.Value.Part));
             if (Bases(owner).Any(b => b.GetMembers(property.Name).OfType<IPropertySymbol>().Any()))
                 return (property, $"'{property.Name}' would hide an inherited property");
             var descriptor = property.Name + "Parameter";

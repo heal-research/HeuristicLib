@@ -28,7 +28,8 @@ public sealed class ParameterCompletenessAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.RegisterCompilationStartAction(start =>
         {
-            if (start.Compilation.GetTypeByMetadataName("HEAL.HeuristicLib.Execution.IConfigurationNode") is { } contract)
+            var contract = start.Compilation.GetTypeByMetadataName("HEAL.HeuristicLib.Execution.IConfigurationNode");
+            if (contract is not null)
                 start.RegisterSymbolAction(symbol => Analyze(symbol, contract), SymbolKind.NamedType);
         });
     }
@@ -44,18 +45,18 @@ public sealed class ParameterCompletenessAnalyzer : DiagnosticAnalyzer
             return;
 
         var method = owner.GetMembers().OfType<IMethodSymbol>().FirstOrDefault(m =>
-            !m.IsStatic && m.Parameters.IsEmpty && (m.Name == "GetParameters" ||
-                m.ExplicitInterfaceImplementations.Any(i => i.Name == "GetParameters")));
+            !m.IsStatic && m.Parameters.IsEmpty
+            && (m.Name == "GetParameters" || m.ExplicitInterfaceImplementations.Any(i => i.Name == "GetParameters")));
         var token = context.CancellationToken;
         var returned = new HashSet<string>(StringComparer.Ordinal);
-        if (method != null)
+        if (method is not null)
         {
             if (method.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(token) is not MethodDeclarationSyntax syntax)
                 return;
-            var expression = syntax.ExpressionBody?.Expression ??
-                (syntax.Body?.Statements.Count == 1 && syntax.Body.Statements[0] is ReturnStatementSyntax statement ? statement.Expression : null);
+            var expression = syntax.ExpressionBody?.Expression
+                ?? (syntax.Body?.Statements.Count == 1 && syntax.Body.Statements[0] is ReturnStatementSyntax statement ? statement.Expression : null);
             // Custom implementations can compute a list in a helper. Only check declarations we can follow.
-            if (expression == null || !Read(expression, context, returned, new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+            if (expression is null || !Read(expression, context, returned, new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
                 return;
             if (method.IsOverride && !expression.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>().Any(IsBaseCall))
                 context.ReportDiagnostic(Diagnostic.Create(MissingBase, method.Locations[0], owner.Name));
@@ -64,11 +65,11 @@ public sealed class ParameterCompletenessAnalyzer : DiagnosticAnalyzer
         // Roslyn associates automatic and positional properties with their storage fields.
         foreach (var field in owner.GetMembers().OfType<IFieldSymbol>())
         {
-            if (field.IsStatic || field.IsConst || (field.IsImplicitlyDeclared && field.AssociatedSymbol == null))
+            if (field.IsStatic || field.IsConst || (field.IsImplicitlyDeclared && field.AssociatedSymbol is null))
                 continue;
             var member = field.AssociatedSymbol ?? field;
-            if (member is IEventSymbol || returned.Contains(member.Name) ||
-                (member is IFieldSymbol && IsBackingField(field, returned, token)))
+            if (member is IEventSymbol || returned.Contains(member.Name)
+                || (member is IFieldSymbol && IsBackingField(field, returned, token)))
                 continue;
             context.ReportDiagnostic(Diagnostic.Create(Missing, member.Locations[0], member.Name));
         }
@@ -97,9 +98,11 @@ public sealed class ParameterCompletenessAnalyzer : DiagnosticAnalyzer
 
     private static bool DeclaresParameters(INamedTypeSymbol owner)
     {
-        for (var type = owner; type != null; type = type.BaseType)
+        for (var type = owner; type is not null; type = type.BaseType)
+        {
             if (type.GetMembers("GetParameters").Length > 0 || type.GetMembers("Parameters").Length > 0)
                 return true;
+        }
         return false;
     }
 
@@ -131,7 +134,7 @@ public sealed class ParameterCompletenessAnalyzer : DiagnosticAnalyzer
                 LiteralExpressionSyntax literal => literal.Token.Value as string,
                 _ => null
             };
-            if (declared == null)
+            if (declared is null)
                 return false;
             names.Add(declared);
             return true;
@@ -140,7 +143,7 @@ public sealed class ParameterCompletenessAnalyzer : DiagnosticAnalyzer
         if (expression is not IdentifierNameSyntax identifier)
             return false;
         var symbol = ((INamedTypeSymbol)context.Symbol).GetMembers(identifier.Identifier.ValueText).FirstOrDefault();
-        if (symbol == null || !symbol.IsStatic)
+        if (symbol is null || !symbol.IsStatic)
             return false;
         if (!visited.Add(symbol))
             return true;
@@ -150,6 +153,6 @@ public sealed class ParameterCompletenessAnalyzer : DiagnosticAnalyzer
             VariableDeclaratorSyntax variable => variable.Initializer?.Value,
             _ => null
         };
-        return value != null && Read(value, context, names, visited);
+        return value is not null && Read(value, context, names, visited);
     }
 }

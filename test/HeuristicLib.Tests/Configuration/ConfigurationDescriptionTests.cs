@@ -9,7 +9,7 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>Describe a catalog entry's inputs without constructing it and refine its generic arguments.</summary>
+// Describe a catalog entry's inputs without constructing it and refine its generic arguments.
 public sealed class ConfigurationDescriptionTests
 {
     private static readonly ConfigurationCatalog Catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);

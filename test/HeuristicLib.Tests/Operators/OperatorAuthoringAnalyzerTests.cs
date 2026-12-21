@@ -248,33 +248,36 @@ public class OperatorAuthoringAnalyzerTests
     }
 
     // The constructor initializes its own instance, so its deconstruction is allowed in every case.
-    private static string SettingsRunning(string statement) => Preamble + $$"""
-        file interface ICounter
-        {
-            int Calls { get; set; }
-        }
-
-        file sealed class Other
-        {
-            public int Calls { get; set; }
-        }
-
-        file sealed record Settings : ICounter, IConfigurationNode
-        {
-            public Settings() => (Calls, Offset) = (1, 2);
-
-            public int Calls { get; set; }
-            public int Offset { get; set; }
-
-            public static explicit operator Other(Settings settings) => new Other();
-
-            public void Run(Settings another)
+    private static string SettingsRunning(string statement)
+    {
+        return Preamble + $$"""
+            file interface ICounter
             {
-                var local = 0;
-                {{statement}}
+                int Calls { get; set; }
             }
-        }
-        """;
+
+            file sealed class Other
+            {
+                public int Calls { get; set; }
+            }
+
+            file sealed record Settings : ICounter, IConfigurationNode
+            {
+                public Settings() => (Calls, Offset) = (1, 2);
+
+                public int Calls { get; set; }
+                public int Offset { get; set; }
+
+                public static explicit operator Other(Settings settings) => new Other();
+
+                public void Run(Settings another)
+                {
+                    var local = 0;
+                    {{statement}}
+                }
+            }
+            """;
+    }
 
     private static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string source)
     {

@@ -47,10 +47,10 @@ public sealed record PortableConfigurationDescription(string Id, bool IsBound, V
         });
         writer.WritePropertyName("shape");
         WriteShape(writer, parameter.Shape);
-        if (parameter.DefaultValue is { } value)
+        if (parameter.DefaultValue is not null)
         {
             writer.WritePropertyName("defaultValue");
-            ConfigurationJson.WriteValue(writer, value);
+            ConfigurationJson.WriteValue(writer, parameter.DefaultValue);
         }
         writer.WriteEndObject();
     }

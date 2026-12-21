@@ -101,7 +101,7 @@ internal static class GenericBinding
         var owner = parameter.DeclaringType;
         Type Resolve(Type type)
         {
-            return type != parameter && type.IsGenericParameter && type.DeclaringMethod == null && type.DeclaringType == owner
+            return type != parameter && type.IsGenericParameter && type.DeclaringMethod is null && type.DeclaringType == owner
                 ? ownerArguments[type.GenericParameterPosition]
                 : type;
         }
@@ -131,7 +131,7 @@ internal static class GenericBinding
 
     private static IEnumerable<Type> Contracts(Type type)
     {
-        for (var current = type; current != null; current = current.BaseType)
+        for (var current = type; current is not null; current = current.BaseType)
             yield return current;
         foreach (var contract in type.GetInterfaces())
             yield return contract;
@@ -145,14 +145,15 @@ internal static class GenericBinding
 
         bool Unify(Type pattern, Type actual)
         {
-            if (resolve != null)
+            if (resolve is not null)
                 actual = resolve(actual);
             if (pattern == actual)
                 return true;
             var index = pattern.IsGenericParameter ? Array.IndexOf(parameters, pattern) : -1;
             if (index >= 0)
             {
-                if (Merge(arguments[index], actual) is not { } merged)
+                var merged = Merge(arguments[index], actual);
+                if (merged is null)
                     return false;
                 arguments[index] = merged;
                 return true;
@@ -183,7 +184,8 @@ internal static class GenericBinding
         var arguments = new Type[pairs.Length];
         for (var i = 0; i < pairs.Length; i++)
         {
-            if (Merge(pairs[i].First, pairs[i].Second) is not { } merged)
+            var merged = Merge(pairs[i].First, pairs[i].Second);
+            if (merged is null)
                 return null;
             arguments[i] = merged;
         }

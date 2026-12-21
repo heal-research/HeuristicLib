@@ -7,7 +7,7 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>The same reader constructs configurations with generated and handwritten descriptors.</summary>
+// The same reader constructs configurations with generated and handwritten descriptors.
 public sealed class GeneratedParameterTests
 {
     private static readonly ConfigurationCatalog Catalog =

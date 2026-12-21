@@ -12,7 +12,7 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>A document selects a generic argument by the name of an option that the host's catalog discovered.</summary>
+// A document selects a generic argument by the name of an option that the host's catalog discovered.
 public sealed class TypeChoiceTests
 {
     private static readonly ConfigurationCatalog Library = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);

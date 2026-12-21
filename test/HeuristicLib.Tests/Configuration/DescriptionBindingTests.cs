@@ -35,7 +35,7 @@ public sealed class DescriptionBindingTests
             {
                 parameter.IsRequired.ShouldBe(open.Parameters[key].IsRequired);
                 parameter.IsNullable.ShouldBe(open.Parameters[key].IsNullable);
-                if (parameter.Parameter != null)
+                if (parameter.Parameter is not null)
                     parameter.ValueType.ShouldBe(parameter.Parameter.ValueType);
             }
         }

@@ -11,7 +11,7 @@ using State = HEAL.HeuristicLib.Algorithms.PopulationState<HEAL.HeuristicLib.Enc
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>Export catalog metadata that a host can inspect without the configuration types.</summary>
+// Export catalog metadata that a host can inspect without the configuration types.
 public sealed class PortableDescriptionTests
 {
     private static readonly ConfigurationCatalog Catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
@@ -202,10 +202,10 @@ public sealed class PortableDescriptionTests
     }
 }
 
-/// <summary>A consumer's setting type that the library has no portable representation for.</summary>
+// A consumer's setting type that the library has no portable representation for.
 public readonly record struct Temperature(double Kelvin);
 
-/// <summary>Represents a temperature as a real number of kelvin.</summary>
+// Represents a temperature as a real number of kelvin.
 public sealed class KelvinConverter : IConfigurationValueConverter<Temperature>
 {
     public ParameterShape Describe() => new ParameterShape.Real();
@@ -218,7 +218,7 @@ public sealed class KelvinConverter : IConfigurationValueConverter<Temperature>
     }
 }
 
-/// <summary>A consumer's adaptation whose manually declared setting needs a converter.</summary>
+// A consumer's adaptation whose manually declared setting needs a converter.
 [Configuration("Consumer.CoolingOffset")]
 public sealed record CoolingOffset : IConfigurationNode<IAdaptation>
 {

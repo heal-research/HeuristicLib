@@ -23,7 +23,8 @@ internal sealed class TypeChoice(string name, Type parameter, ValueMap<string, T
             yield break;
         foreach (var parameter in configuration.GetGenericTypeDefinition().GetGenericArguments())
         {
-            if (parameter.GetCustomAttribute<ConfigurationChoiceAttribute>(inherit: false) is { } choice)
+            var choice = parameter.GetCustomAttribute<ConfigurationChoiceAttribute>(inherit: false);
+            if (choice is not null)
                 yield return (choice.Name, parameter);
         }
     }
@@ -40,7 +41,7 @@ internal sealed class TypeChoice(string name, Type parameter, ValueMap<string, T
     internal static (Type? Type, string? Error) Close(Type option, Type parameter, IReadOnlyList<Type> arguments)
     {
         var (determined, error) = Determine(option, parameter, arguments);
-        if (determined == null)
+        if (determined is null)
             return (null, error);
         if (!option.IsGenericTypeDefinition)
             return (option, null);
@@ -74,7 +75,7 @@ internal sealed class TypeChoice(string name, Type parameter, ValueMap<string, T
     {
         if (type.IsGenericParameter)
         {
-            if (type.DeclaringMethod == null && type.DeclaringType == Parameter.DeclaringType)
+            if (type.DeclaringMethod is null && type.DeclaringType == Parameter.DeclaringType)
                 yield return type;
             yield break;
         }

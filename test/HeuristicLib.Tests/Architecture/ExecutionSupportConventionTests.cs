@@ -5,16 +5,12 @@ using static HEAL.HeuristicLib.Tests.Architecture.SourceCompilation;
 
 namespace HEAL.HeuristicLib.Tests.Architecture;
 
-/// <summary>
-/// A core implementation of <c>IConfigurationNode.Supports</c> either accepts every execution or hands the execution
-/// unchanged to the static <c>SupportsExecution</c> predicate its own type declares.
-/// </summary>
-/// <remarks>
-/// Catalog matching answers a slot without an instance: it takes the type that declares the implementation the
-/// interface map selects, treats the default and <c>Operator`2</c> as accepting every execution, and otherwise calls
-/// the predicate declared in that type. A body that checked anything else, or a predicate that was missing, inherited,
-/// overloaded or not static, would let matching and resolution answer differently while every other test passes.
-/// </remarks>
+// A core implementation of IConfigurationNode.Supports either accepts every execution or hands the execution
+// unchanged to the static SupportsExecution predicate its own type declares.
+// Catalog matching answers a slot without an instance: it takes the type that declares the implementation the
+// interface map selects, treats the default and Operator`2 as accepting every execution, and otherwise calls
+// the predicate declared in that type. A body that checked anything else, or a predicate that was missing, inherited,
+// overloaded or not static, would let matching and resolution answer differently while every other test passes.
 public sealed class ExecutionSupportConventionTests
 {
     private const string PredicateName = "SupportsExecution";
@@ -64,24 +60,21 @@ public sealed class ExecutionSupportConventionTests
         SymbolEqualityComparer.Default.Equals(forwarded, supports.Parameters[0]).ShouldBeTrue(owner);
     }
 
-    /// <summary>
-    /// Whether the interface map can select this method for <c>Supports</c>. An override takes the slot of the method
-    /// it overrides, which is the implementation the catalog reads at run time.
-    /// </summary>
+    // Whether the interface map can select this method for Supports. An override takes the slot of the method
+    // it overrides, which is the implementation the catalog reads at run time.
     private static bool Implements(IMethodSymbol method)
     {
-        return SymbolEqualityComparer.Default.Equals(method, Supports) ||
-            method.ExplicitInterfaceImplementations.Contains(Supports, SymbolEqualityComparer.Default) ||
-            SymbolEqualityComparer.Default.Equals(method.ContainingType.FindImplementationForInterfaceMember(Supports),
-                method) ||
-            (method.OverriddenMethod is { } overridden && Implements(overridden.OriginalDefinition));
+        return SymbolEqualityComparer.Default.Equals(method, Supports)
+            || method.ExplicitInterfaceImplementations.Contains(Supports, SymbolEqualityComparer.Default)
+            || SymbolEqualityComparer.Default.Equals(method.ContainingType.FindImplementationForInterfaceMember(Supports), method)
+            || (method.OverriddenMethod is not null && Implements(method.OverriddenMethod.OriginalDefinition));
     }
 
     private static ExpressionSyntax? Returned(IMethodSymbol method)
     {
         return method.DeclaringSyntaxReferences.ShouldHaveSingleItem().GetSyntax() switch
         {
-            MethodDeclarationSyntax { ExpressionBody: { } body } => body.Expression,
+            MethodDeclarationSyntax { ExpressionBody: ArrowExpressionClauseSyntax body } => body.Expression,
             MethodDeclarationSyntax { Body.Statements: [ReturnStatementSyntax statement] } => statement.Expression,
             _ => null
         };

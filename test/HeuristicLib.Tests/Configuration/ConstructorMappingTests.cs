@@ -4,7 +4,7 @@ using HEAL.HeuristicLib.Encodings.RealVectors;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>A constructor argument initializes the declared parameter of its own name, or the one its attribute names.</summary>
+// A constructor argument initializes the declared parameter of its own name, or the one its attribute names.
 public sealed class ConstructorMappingTests
 {
     private static readonly ConfigurationCatalog Catalog =

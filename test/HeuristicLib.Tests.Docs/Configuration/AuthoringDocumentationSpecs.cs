@@ -43,7 +43,7 @@ public sealed partial record NudgeMutator : SingleCandidateMutator<RealVector>
 }
 #endregion nudge-mutator
 
-/// <summary>Executes the examples of the configuration authoring page.</summary>
+// Executes the examples of the configuration authoring page.
 public sealed class AuthoringDocumentationSpecs
 {
     private static readonly ConfigurationCatalog Catalog =

@@ -70,9 +70,11 @@ public sealed class ChildResolutionAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-    private static bool IsSelfReceiver(SyntaxNodeAnalysisContext context, ExpressionSyntax expression) =>
-        expression is IdentifierNameSyntax or GenericNameSyntax
-        || (expression is MemberAccessExpressionSyntax member && CurrentInstance.Is(member.Expression, context.SemanticModel, context.CancellationToken));
+    private static bool IsSelfReceiver(SyntaxNodeAnalysisContext context, ExpressionSyntax expression)
+    {
+        return expression is IdentifierNameSyntax or GenericNameSyntax
+            || (expression is MemberAccessExpressionSyntax member && CurrentInstance.Is(member.Expression, context.SemanticModel, context.CancellationToken));
+    }
 
     private static bool HasContract(INamedTypeSymbol type, string name) =>
         ExecutionTypes.Is(type, name) || type.AllInterfaces.Any(contract => ExecutionTypes.Is(contract, name));

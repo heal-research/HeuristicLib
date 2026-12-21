@@ -40,8 +40,14 @@ public sealed class ParameterDescription
     public bool IsNullable { get; }
 
     /// <summary>Whether a default can be read without constructing the configuration.</summary>
-    public bool HasKnownDefault => !IsRequired && ConstructorArgument is { HasDefaultValue: true } &&
-        (IsNullable || ConstructorArgument.DefaultValue != null);
+    public bool HasKnownDefault
+    {
+        get
+        {
+            return !IsRequired && ConstructorArgument is { HasDefaultValue: true }
+                && (IsNullable || ConstructorArgument.DefaultValue is not null);
+        }
+    }
 
     /// <summary>The declared constructor default. Check <see cref="HasKnownDefault"/> to distinguish a known null from an unknown default.</summary>
     public object? DefaultValue
@@ -52,7 +58,7 @@ public sealed class ParameterDescription
                 return null;
             var value = ConstructorArgument!.DefaultValue;
             // Reflection can return the underlying integral constant for a nullable enum.
-            if (value != null && Nullable.GetUnderlyingType(ValueType) is { IsEnum: true } type && value.GetType() != type)
+            if (value is not null && Nullable.GetUnderlyingType(ValueType) is { IsEnum: true } type && value.GetType() != type)
                 return Enum.ToObject(type, value);
             return value;
         }
@@ -79,8 +85,8 @@ public sealed class ParameterDescription
             return ParameterParticipation.Reference;
         if (kind == typeof(SettingParameter<,>))
             return ParameterParticipation.Setting;
-        if (kind == typeof(ListParameter<,>) || typeof(IConfigurationNode).IsAssignableFrom(valueType) ||
-            valueType.GetInterfaces().Contains(typeof(IConfigurationNode)))
+        if (kind == typeof(ListParameter<,>) || typeof(IConfigurationNode).IsAssignableFrom(valueType)
+            || valueType.GetInterfaces().Contains(typeof(IConfigurationNode)))
             return ParameterParticipation.Child;
         return ParameterParticipation.Setting;
     }
@@ -98,7 +104,7 @@ public sealed class ParameterDescription
             shape = new ParameterShape.Sequence(shape);
 
         ConfigurationValue? known = null;
-        if (HasKnownDefault && shape is not ParameterShape.Runtime && (DefaultValue == null || shape is not ParameterShape.Unknown))
+        if (HasKnownDefault && shape is not ParameterShape.Runtime && (DefaultValue is null || shape is not ParameterShape.Unknown))
         {
             try
             {

@@ -80,7 +80,8 @@ internal sealed class ConfigurationSettings
         var converters = new List<Type>();
         foreach (var type in types)
         {
-            if (type.GetCustomAttribute<ConfigurationOptionAttribute>(inherit: false) is { } option)
+            var option = type.GetCustomAttribute<ConfigurationOptionAttribute>(inherit: false);
+            if (option is not null)
                 options.Add(type, option.Name);
             if (type.IsDefined(typeof(ConfigurationConverterAttribute), inherit: false))
                 converters.Add(type);
@@ -115,7 +116,7 @@ internal sealed class ConfigurationSettings
             .Where(contract => contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IConfigurationValueConverter<>))
             .Select(contract => contract.GetGenericArguments()[0])
             .OrderBy(target => target.FullName, StringComparer.Ordinal).ToArray();
-        if (!type.IsClass || type.IsAbstract || type.ContainsGenericParameters || type.GetConstructor(Type.EmptyTypes) == null || targets.Length == 0)
+        if (!type.IsClass || type.IsAbstract || type.ContainsGenericParameters || type.GetConstructor(Type.EmptyTypes) is null || targets.Length == 0)
             throw new InvalidOperationException(
                 $"Converter {type} must be a concrete, nongeneric converter class with a public parameterless constructor.");
 
@@ -124,9 +125,9 @@ internal sealed class ConfigurationSettings
         {
             converter = Activator.CreateInstance(type)!;
         }
-        catch (TargetInvocationException error) when (error.InnerException is { } inner)
+        catch (TargetInvocationException error) when (error.InnerException is not null)
         {
-            throw new InvalidOperationException($"Converter {type} cannot be created: {inner.Message}", inner);
+            throw new InvalidOperationException($"Converter {type} cannot be created: {error.InnerException.Message}", error.InnerException);
         }
 
         var settings = this;
@@ -158,8 +159,8 @@ internal sealed class ConfigurationSettings
     // A nullable type converts through its underlying type, and a configuration is never a setting.
     private static bool Accepts(Type type)
     {
-        return Nullable.GetUnderlyingType(type) == null && !type.ContainsGenericParameters &&
-            !typeof(IConfigurationNode).IsAssignableFrom(type) && BuiltInShape(type) is ParameterShape.Unknown;
+        return Nullable.GetUnderlyingType(type) is null && !type.ContainsGenericParameters
+            && !typeof(IConfigurationNode).IsAssignableFrom(type) && BuiltInShape(type) is ParameterShape.Unknown;
     }
 
     internal ParameterShape Shape(Type target)
@@ -195,7 +196,8 @@ internal sealed class ConfigurationSettings
                 throw new InvalidOperationException(
                     $"{name}: options {ExecutionSignature.Name(fitting[option])} and {ExecutionSignature.Name(type)} of '{id}' are both called '{option}'.");
             // Once the owner's other arguments are known, the constraints must determine every argument of the option.
-            if (TypeChoice.Determine(type, parameter, known).Error is { } error)
+            var (_, error) = TypeChoice.Determine(type, parameter, known);
+            if (error is not null)
                 throw new InvalidOperationException($"{name}: option {ExecutionSignature.Name(type)} of '{id}' {error}.");
         }
         if (fitting.Count == 0)
@@ -233,7 +235,7 @@ internal sealed class ConfigurationSettings
 
     internal Value Encode(object? value, Type target)
     {
-        if (value == null)
+        if (value is null)
             return Value.Null;
         var type = Nullable.GetUnderlyingType(target) ?? target;
         if (conversions.TryGetValue(type, out var conversion))
@@ -247,9 +249,8 @@ internal sealed class ConfigurationSettings
             throw new InvalidOperationException($"no portable representation for {target}.");
         if (Scalars.TryGetValue(type, out var scalar))
             return scalar.Encode(value);
-        return value is Enum choice && Enum.GetName(type, choice) is { } name
-            ? name
-            : throw new InvalidOperationException($"no portable representation for {type}.");
+        var name = value is Enum ? Enum.GetName(type, value) : null;
+        return name ?? throw new InvalidOperationException($"no portable representation for {type}.");
     }
 
     internal object? Decode(Value value, Type target, string path, List<ValidationDiagnostic> diagnostics)

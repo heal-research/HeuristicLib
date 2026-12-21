@@ -11,7 +11,7 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>Discover opted-in types, export live configurations and build them back from documents.</summary>
+// Discover opted-in types, export live configurations and build them back from documents.
 public sealed class ConfigurationCatalogTests
 {
     private static readonly ConfigurationCatalog Catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
@@ -135,7 +135,7 @@ public sealed class ConfigurationCatalogTests
     }
 }
 
-/// <summary>A consumer's adaptation that opts in directly. Its setting reaches the constructor.</summary>
+// A consumer's adaptation that opts in directly. Its setting reaches the constructor.
 [Configuration("Consumer.FixedOffset")]
 public record ConsumerOffset : IConfigurationNode<IAdaptation>
 {
@@ -156,7 +156,7 @@ public record ConsumerOffset : IConfigurationNode<IAdaptation>
     public IAdaptation CreateExecutionNode(ResolutionScope scope) => new AdaptedOffset { Offset = Offset };
 }
 
-/// <summary>Inherits the declared parameters without its own opt-in.</summary>
+// Inherits the declared parameters without its own opt-in.
 public sealed record DerivedOffset : ConsumerOffset
 {
     public DerivedOffset(double offset)

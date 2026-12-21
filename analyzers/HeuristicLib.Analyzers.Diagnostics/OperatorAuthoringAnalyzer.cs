@@ -90,8 +90,10 @@ public sealed class OperatorAuthoringAnalyzer : DiagnosticAnalyzer
 
     // A top-level assignment in an object or with initializer sets a member of the instance that expression creates.
     // Array initializers and nested member initializers can still reach the current instance.
-    private static bool SetsMemberOfNewInstance(AssignmentExpressionSyntax assignment) =>
-        assignment.Parent is InitializerExpressionSyntax { Parent: BaseObjectCreationExpressionSyntax or WithExpressionSyntax };
+    private static bool SetsMemberOfNewInstance(AssignmentExpressionSyntax assignment)
+    {
+        return assignment.Parent is InitializerExpressionSyntax { Parent: BaseObjectCreationExpressionSyntax or WithExpressionSyntax };
+    }
 
     private static void AnalyzeIncrementOrDecrement(SyntaxNodeAnalysisContext context, INamedTypeSymbol? configurationContract)
     {
@@ -165,12 +167,15 @@ public sealed class OperatorAuthoringAnalyzer : DiagnosticAnalyzer
     }
 
     // A bare name in a nested member initializer can belong to an unrelated object. A cast can reach a member through an interface.
-    private static bool IsCurrentInstanceAccess(SyntaxNodeAnalysisContext context, ExpressionSyntax target, ISymbol member, INamedTypeSymbol containingType) => target switch
+    private static bool IsCurrentInstanceAccess(SyntaxNodeAnalysisContext context, ExpressionSyntax target, ISymbol member, INamedTypeSymbol containingType)
     {
-        IdentifierNameSyntax => IsDeclaredOnCurrentType(member, containingType),
-        MemberAccessExpressionSyntax memberAccess
-            => CurrentInstance.Is(memberAccess.Expression, context.SemanticModel, context.CancellationToken)
-                && IsOrImplements(containingType, member.ContainingType),
-        _ => false
-    };
+        return target switch
+        {
+            IdentifierNameSyntax => IsDeclaredOnCurrentType(member, containingType),
+            MemberAccessExpressionSyntax memberAccess
+                => CurrentInstance.Is(memberAccess.Expression, context.SemanticModel, context.CancellationToken)
+                    && IsOrImplements(containingType, member.ContainingType),
+            _ => false
+        };
+    }
 }

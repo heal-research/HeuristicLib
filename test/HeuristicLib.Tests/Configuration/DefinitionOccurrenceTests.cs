@@ -5,13 +5,13 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>A reference is checked at each use and built once. Each inline occurrence is checked and built alone.</summary>
+// A reference is checked at each use and built once. Each inline occurrence is checked and built alone.
 public sealed class DefinitionOccurrenceTests
 {
     private static readonly ConfigurationCatalog Catalog =
         ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly, typeof(CoolingOffset).Assembly)
-            .Where((id, type) => type.Assembly == typeof(GeneticAlgorithm<>).Assembly ||
-                id == "Consumer.CoolingOffset" || id.StartsWith("Variance.", StringComparison.Ordinal));
+            .Where((id, type) => type.Assembly == typeof(GeneticAlgorithm<>).Assembly
+                || id == "Consumer.CoolingOffset" || id.StartsWith("Variance.", StringComparison.Ordinal));
 
     private static readonly ConfigurationDefinition Algorithm = new("GeneticAlgorithm",
     [

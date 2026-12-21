@@ -8,11 +8,9 @@ using static HEAL.HeuristicLib.Configuration.GenericBinding;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>
-/// Open generic types match exactly, and closed types by CLR assignability.
-/// Reflection here inspects the open CLR signatures that a generator would see in source.
-/// No assembly scanning, configuration construction or implicit choice between alternatives.
-/// </summary>
+// Open generic types match exactly, and closed types by CLR assignability.
+// Reflection here inspects the open CLR signatures that a generator would see in source.
+// No assembly scanning, configuration construction or implicit choice between alternatives.
 public sealed class GenericBindingTests
 {
     [Fact]
@@ -45,7 +43,7 @@ public sealed class GenericBindingTests
         partial[0].ShouldBe(typeof(RealVector));
         partial[1].IsGenericParameter.ShouldBeTrue();
 
-        var selector = cache.GetProperty(nameof(CachingEvaluator<RealVector, int>.KeySelector))!.PropertyType;
+        var selector = cache.GetProperty(nameof(CachingEvaluator<,>.KeySelector))!.PropertyType;
         Bind(cache, slot, (selector, typeof(ICacheKeySelector<RealVector, int>))).ShouldBe(typeof(CachingEvaluator<RealVector, int>));
         Should.Throw<InvalidOperationException>(() => Bind(cache, slot, (selector, typeof(ICacheKeySelector<string, int>))));
     }
@@ -87,7 +85,7 @@ public sealed class GenericBindingTests
     {
         var counted = typeof(CountedAlgorithm<,,>);
         var slot = typeof(IAlgorithm<RealVector>);
-        var child = counted.GetProperty(nameof(WrappingAlgorithm<RealVector, PopulationState<RealVector>>.ChildAlgorithm))!.PropertyType;
+        var child = counted.GetProperty(nameof(WrappingAlgorithm<,>.ChildAlgorithm))!.PropertyType;
         var input = (child, typeof(GeneticAlgorithm<RealVector>));
         var observation = Infer(counted, slot, input)[2];
 

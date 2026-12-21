@@ -113,15 +113,6 @@ public sealed class ConfigurationCatalog
         return FindMatches(slot.ValueType, execution);
     }
 
-    private ValueArray<ConfigurationMatch> FindMatches(Type slot, ExecutionSignature? execution)
-    {
-        var matches = new List<ConfigurationMatch>();
-        foreach (var id in Types.Keys.Order(StringComparer.Ordinal))
-            if (TryDescribe(id) is { } candidate)
-                matches.Add(ConfigurationMatch.For(candidate, slot, execution));
-        return matches.ToValueArray();
-    }
-
     /// <summary>Inspects a child slot in a draft. Only the owners along the path need to be present.</summary>
     /// <remarks>
     /// The matches describe what can replace the slot's current child, so that child does not constrain them. Siblings and
@@ -141,6 +132,18 @@ public sealed class ConfigurationCatalog
         RequireRootType(rootType);
         var slot = new ConfigurationReader(Types, document.WithoutOccurrence(path), settings).ResolveSlot(rootType, path);
         return FindCompatible(slot, execution);
+    }
+
+    private ValueArray<ConfigurationMatch> FindMatches(Type slot, ExecutionSignature? execution)
+    {
+        var matches = new List<ConfigurationMatch>();
+        foreach (var id in Types.Keys.Order(StringComparer.Ordinal))
+        {
+            var candidate = TryDescribe(id);
+            if (candidate is not null)
+                matches.Add(ConfigurationMatch.For(candidate, slot, execution));
+        }
+        return matches.ToValueArray();
     }
 
     private static void RequireRootType(Type rootType)

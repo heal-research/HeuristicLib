@@ -75,8 +75,8 @@ public sealed class ConfigurationDescriptionSpecs
         var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
         var rootType = typeof(IAlgorithm<RealVector>);
         var candidates = catalog.FindCompatible(rootType);
-        candidates.ShouldContain(match => match.Description.Id == "GeneticAlgorithm" &&
-            match.Compatibility != ConfigurationCompatibility.Incompatible);
+        candidates.ShouldContain(match => match.Description.Id == "GeneticAlgorithm"
+            && match.Compatibility != ConfigurationCompatibility.Incompatible);
         var algorithm = GeneticAlgorithm.Create(new UniformDistributedCreator(), new DiscreteCrossover(), new GaussianMutator(1, 0.1));
         var document = catalog.Export(algorithm);
 

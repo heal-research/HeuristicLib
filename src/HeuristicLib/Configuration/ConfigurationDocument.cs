@@ -88,7 +88,7 @@ public sealed record ConfigurationDocument
         string? id = null;
         foreach (var slot in Trace(path))
         {
-            if (slot.Definition != null)
+            if (slot.Definition is not null)
             {
                 id = slot.Definition;
                 slots.Clear();

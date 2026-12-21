@@ -479,10 +479,11 @@ public sealed class LayerDependencyTests
     private static bool IsRunHosting(INamedTypeSymbol type)
     {
         type = Outermost(type);
-        return !InNamespace(type.ContainingNamespace.ToDisplayString(), "Analysis") &&
-               type.Locations.Any(location => location.SourceTree?.FilePath.Replace('\\', '/') is { } file &&
-                   (file.Contains(MainRoot + "Execution/Runs/", StringComparison.Ordinal) ||
-                    file.Contains(MainRoot + "Experiments/", StringComparison.Ordinal)));
+        if (InNamespace(type.ContainingNamespace.ToDisplayString(), "Analysis"))
+            return false;
+        var files = type.Locations.Select(location => location.SourceTree?.FilePath.Replace('\\', '/')).OfType<string>();
+        return files.Any(file => file.Contains(MainRoot + "Execution/Runs/", StringComparison.Ordinal)
+            || file.Contains(MainRoot + "Experiments/", StringComparison.Ordinal));
     }
 
     private static bool IsLibrary(INamedTypeSymbol type) =>

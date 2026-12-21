@@ -10,7 +10,7 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>Declarations that a consumer's assembly can get wrong, each compiled into an assembly of its own.</summary>
+// Declarations that a consumer's assembly can get wrong, each compiled into an assembly of its own.
 public sealed class ConsumerDeclarationTests
 {
     private const string Usings = """
@@ -147,8 +147,8 @@ public sealed class ConsumerDeclarationTests
     [InlineData("public abstract class Converter : IConfigurationValueConverter<Uri> { " + UriMembers + " }")]
     [InlineData("public sealed class Converter<T> : IConfigurationValueConverter<Uri> { " + UriMembers + " }")]
     [InlineData("public sealed class Converter;")]
-    [InlineData("public sealed class Converter : IConfigurationValueConverter<double> { public ParameterShape Describe() => new ParameterShape.Real(); " +
-                "public ConfigurationValue Encode(double value) => value; public double Decode(ConfigurationValue value) => 0; }")]
+    [InlineData("public sealed class Converter : IConfigurationValueConverter<double> { public ParameterShape Describe() => new ParameterShape.Real(); "
+        + "public ConfigurationValue Encode(double value) => value; public double Decode(ConfigurationValue value) => 0; }")]
     public void AConverterDeclarationThatCannotBeRegisteredFailsDiscovery(string declaration)
     {
         var assembly = Compile("[ConfigurationConverter]\n" + declaration);
@@ -156,8 +156,8 @@ public sealed class ConsumerDeclarationTests
         Should.Throw<InvalidOperationException>(() => ConfigurationCatalog.Discover(assembly)).Message.ShouldContain("Probe.Converter");
     }
 
-    private const string UriMembers = "public ParameterShape Describe() => new ParameterShape.Text(); " +
-        "public ConfigurationValue Encode(Uri value) => value.ToString(); public Uri Decode(ConfigurationValue value) => new(\"x:y\");";
+    private const string UriMembers = "public ParameterShape Describe() => new ParameterShape.Text(); "
+        + "public ConfigurationValue Encode(Uri value) => value.ToString(); public Uri Decode(ConfigurationValue value) => new(\"x:y\");";
 
     private static ConfigurationDocument Tagged(string tag) => new(new ConfigurationDefinition("Probe.Tagged", [("Tag", (Value)tag)]));
 

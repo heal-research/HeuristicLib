@@ -6,8 +6,8 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Configuration.Handwritten;
 
-/// <summary>The authoring page's nudge mutator without the generator. The page shows only its declarations.</summary>
-/// <remarks><c>AuthoringDocumentationSpecs</c> checks that both forms describe the same inputs.</remarks>
+// The authoring page's nudge mutator without the generator. The page shows only its declarations.
+// AuthoringDocumentationSpecs checks that both forms describe the same inputs.
 [Configuration("Example.HandwrittenNudgeMutator")]
 public sealed partial record NudgeMutator : SingleCandidateMutator<RealVector>
 {

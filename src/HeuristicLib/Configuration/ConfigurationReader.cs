@@ -63,11 +63,11 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         ParameterDescription? parameter = null;
         foreach (var step in document.Trace(path))
         {
-            if (step.Definition is { } id && referenced.TryGetValue(id, out var type))
+            if (step.Definition is not null && referenced.TryGetValue(step.Definition, out var type))
                 slot = type;
             var binding = Bind(step.Owner, slot);
             var owner = binding.Description ?? throw new InvalidOperationException(binding.Error);
-            if (!owner.Parameters.TryGetValue(step.Name, out parameter) || (step.Index != null && !parameter.IsList))
+            if (!owner.Parameters.TryGetValue(step.Name, out parameter) || (step.Index is not null && !parameter.IsList))
                 throw new ArgumentException($"Unknown slot '{step.Name}' in '{path}'.", nameof(path));
             slot = parameter.ValueType;
         }
@@ -132,8 +132,10 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             {
                 foreach (var id in uses.Keys)
                 {
-                    if (!referenced.ContainsKey(id) && !conflicts.ContainsKey(id) &&
-                        Bind(document.Definitions[id], typeof(IConfigurationNode)).Type is { } own)
+                    if (referenced.ContainsKey(id) || conflicts.ContainsKey(id))
+                        continue;
+                    var own = Bind(document.Definitions[id], typeof(IConfigurationNode)).Type;
+                    if (own is not null)
                     {
                         referenced.Add(id, own);
                         progressed = true;
@@ -167,20 +169,22 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             return null;
         }
         var type = referenced.GetValueOrDefault(id);
-        if (mode == Mode.Collect && type == null)
+        if (mode == Mode.Collect && type is null)
         {
             if (!uses.TryGetValue(id, out var candidates))
             {
                 candidates = [];
                 uses.Add(id, candidates);
             }
-            if (Bind(definition, slot).Type is { } candidate && !candidates.Contains(candidate))
+            var candidate = Bind(definition, slot).Type;
+            if (candidate is not null && !candidates.Contains(candidate))
                 candidates.Add(candidate);
         }
 
         // A use that the definition cannot fill explains why the definition stays unresolved.
         var start = diagnostics.Count;
-        if (mode != Mode.Collect && (type ?? types.GetValueOrDefault(definition.Type)) is { } actual && !GenericBinding.Fits(actual, slot))
+        var actual = type ?? types.GetValueOrDefault(definition.Type);
+        if (mode != Mode.Collect && actual is not null && !GenericBinding.Fits(actual, slot))
             Report(path, $"'{id}' does not fit {ExecutionSignature.Name(slot)}.");
         if (visited.TryGetValue(id, out var instance))
             return instance;
@@ -201,9 +205,10 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
     private object? Definition(ConfigurationDefinition definition, Type slot, string path, int start)
     {
         var binding = Bind(definition, slot);
-        if (binding.Error != null)
+        if (binding.Error is not null)
             Report(path, binding.Error);
-        if (binding.Description is not { } description)
+        var description = binding.Description;
+        if (description is null)
             return null;
 
         var supplied = definition.Parameters;
@@ -228,13 +233,13 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             }
         }
 
-        if (binding.Type == null)
+        if (binding.Type is null)
         {
-            if (binding.Unresolved != null && diagnostics.Count == start)
+            if (binding.Unresolved is not null && diagnostics.Count == start)
                 Report(path, binding.Unresolved);
             return null;
         }
-        return values == null || diagnostics.Count > 0 ? null : Construct(description, values, path);
+        return values is null || diagnostics.Count > 0 ? null : Construct(description, values, path);
     }
 
     private object? Input(Value value, ParameterDescription parameter, string path)
@@ -262,7 +267,7 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             items?.SetValue(item, i);
         }
         // Constructors accept the array directly. WithParameterValue requires the descriptor's ValueArray<T>.
-        if (items == null || parameter.ConstructorArgument != null)
+        if (items is null || parameter.ConstructorArgument is not null)
             return items;
         return OwnedValueArray.MakeGenericMethod(parameter.ValueType).Invoke(null, [items]);
     }
@@ -291,15 +296,15 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         var arguments = new object?[description.Constructor.GetParameters().Length];
         foreach (var parameter in description.Parameters.Values)
         {
-            if (parameter.ConstructorArgument is { } argument)
-                arguments[argument.Position] = values.GetValueOrDefault(parameter.Name, Type.Missing);
+            if (parameter.ConstructorArgument is not null)
+                arguments[parameter.ConstructorArgument.Position] = values.GetValueOrDefault(parameter.Name, Type.Missing);
         }
         try
         {
             var node = (IConfigurationNode)description.Constructor.Invoke(arguments);
             foreach (var parameter in description.Parameters.Values)
             {
-                if (parameter.ConstructorArgument == null && parameter.Parameter != null && values.TryGetValue(parameter.Name, out var value))
+                if (parameter.ConstructorArgument is null && parameter.Parameter is not null && values.TryGetValue(parameter.Name, out var value))
                     node = node.WithParameterValue(parameter.Name, value);
             }
             return node;
@@ -339,7 +344,7 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         if (!types.TryGetValue(definition.Type, out var open))
             return new Binding(null, null, $"Unknown configuration '{definition.Type}'.");
         var (description, error) = Describe(definition.Type, open);
-        if (description == null)
+        if (description is null)
             return new Binding(null, null, error);
 
         var matches = GenericBinding.Matches(open, slot);
@@ -392,9 +397,9 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
                     continue;
                 // An option that does not fit these arguments is not offered by the bound description, which the setting check reports.
                 var (actual, reason) = TypeChoice.Close(option, choice.Parameter, arguments);
-                if (actual == null && reason == null)
+                if (actual is null && reason is null)
                     continue;
-                if (actual == null)
+                if (actual is null)
                     return new Binding(Partial(description, slot, arguments), null, $"{choice.Name} '{name}' of '{definition.Type}' {reason}.");
                 var refined = GenericBinding.Refine(open, matches, choice.Parameter, actual);
                 if (refined.Count == 0)
@@ -410,7 +415,7 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             var missing = string.Join(", ", open.GetGenericArguments().Where((_, i) => IsOpen(arguments[i])).Select(p => p.Name));
             var reason = $"Cannot infer {missing} for '{definition.Type}'.";
             if (ambiguous)
-                reason += cause == null ? " Multiple bindings match the slot." : $" Its {cause} fits in more than one way.";
+                reason += cause is null ? " Multiple bindings match the slot." : $" Its {cause} fits in more than one way.";
             return new Binding(Partial(description, slot, arguments), null, Unresolved: reason);
         }
 
@@ -421,8 +426,8 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         }
         catch (InvalidOperationException)
         {
-            return new Binding(description, null, $"'{definition.Type}' does not fit {ExecutionSignature.Name(slot)}. " +
-                $"Its constraints reject {string.Join(", ", arguments.Select(ExecutionSignature.Name))}.");
+            return new Binding(description, null, $"'{definition.Type}' does not fit {ExecutionSignature.Name(slot)}. "
+                + $"Its constraints reject {string.Join(", ", arguments.Select(ExecutionSignature.Name))}.");
         }
         if (!closed.TryGetValue(type, out var bound))
         {
@@ -452,7 +457,8 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
                 continue;
             foreach (var item in Items(value, declared.IsList))
             {
-                if (TypeOf(item, slot) is { } actual)
+                var actual = TypeOf(item, slot);
+                if (actual is not null)
                     yield return (name, declared.ValueType, actual);
             }
         }

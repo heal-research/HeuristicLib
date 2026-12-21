@@ -100,7 +100,7 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> iden
         if (!identifiers.TryGetValue(open, out var id))
             Report(path, $"{type} is not exposed by this catalog.");
         // The catalog does not construct a type that it does not expose, so its declarations do not matter.
-        var (description, error) = id == null ? default : DescribeType(id, open, type);
+        var (description, error) = id is null ? default : DescribeType(id, open, type);
 
         ValueMap<string, Value> settings = default;
         foreach (var parameter in Parameters(node))
@@ -125,7 +125,7 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> iden
         foreach (var declared in description?.Parameters.Values ?? [])
         {
             // A semantic choice has no instance parameter.
-            if (declared.Parameter != null && !settings.ContainsKey(declared.Name))
+            if (declared.Parameter is not null && !settings.ContainsKey(declared.Name))
                 Report(ParameterPathResolution.Combine(path, declared.Name), "GetParameters() omits this declared parameter, so its value cannot be saved.");
         }
 
@@ -135,7 +135,7 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> iden
             settings = settings.SetItem(name, Encode(ParameterPathResolution.Combine(path, name),
                 () => conversions.OptionName(type.GetGenericArguments()[parameter.GenericParameterPosition])));
         // A type argument that is not an option also prevents the description, so its own finding suffices.
-        if (error != null && diagnostics?.Count == before)
+        if (error is not null && diagnostics?.Count == before)
             Report(path, error);
         active.Remove(node);
         return new ConfigurationDefinition(id ?? type.Name, settings);
@@ -160,7 +160,8 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> iden
 
     private Value Child(IConfigurationNode child, string path)
     {
-        if (names[child] is not { } id)
+        var id = names[child];
+        if (id is null)
             return Describe(child, path);
         // Inside a cycle a check stores a placeholder first. The outer description replaces it.
         if (!definitions.ContainsKey(id))

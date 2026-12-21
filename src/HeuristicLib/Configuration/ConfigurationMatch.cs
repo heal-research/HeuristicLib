@@ -55,8 +55,8 @@ public sealed record ConfigurationMatch(ConfigurationDescription Description, Co
         var support = DeclaredSupport(bound.ConfigurationType, execution);
         if (support == false)
             return new(bound, ConfigurationCompatibility.Incompatible, "The declared search space, problem or search state rejects this execution.");
-        if (support == null)
-            return new(bound, ConfigurationCompatibility.Conditional, execution == null
+        if (support is null)
+            return new(bound, ConfigurationCompatibility.Conditional, execution is null
                 ? "Execution requirements remain unchecked." : "Execution support depends on the instance.");
         if (bound.Parameters.Values.Any(p => p.Participation == ParameterParticipation.Child && (p.IsRequired || !p.IsNullable)))
             return new(bound, ConfigurationCompatibility.Conditional, "Execution support depends on the selected children.");
@@ -73,13 +73,13 @@ public sealed record ConfigurationMatch(ConfigurationDescription Description, Co
         var definition = owner.IsGenericType ? owner.GetGenericTypeDefinition() : owner;
         if (definition == typeof(IConfigurationNode) || definition == typeof(Operator<,>))
             return true;
-        if (execution is not { } run || owner.Assembly != typeof(IConfigurationNode).Assembly)
+        if (execution is null || owner.Assembly != typeof(IConfigurationNode).Assembly)
             return null;
 
         // Only use the predicate declared alongside this implementation of Supports.
         // An inherited predicate would bypass a more specific override.
         var predicate = owner.GetTypeInfo().GetDeclaredMethod(nameof(Algorithm<,,>.SupportsExecution));
-        return predicate?.CreateDelegate<Func<ExecutionSignature, bool>>()(run);
+        return predicate?.CreateDelegate<Func<ExecutionSignature, bool>>()(execution.Value);
     }
 }
 

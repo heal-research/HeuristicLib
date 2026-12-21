@@ -6,7 +6,7 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>A handwritten consumer declares what the parameter generator leaves to it, such as lists of configurations.</summary>
+// A handwritten consumer declares what the parameter generator leaves to it, such as lists of configurations.
 public sealed class HandwrittenDeclarationTests
 {
     private static readonly ConfigurationCatalog Catalog =

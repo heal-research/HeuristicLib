@@ -7,7 +7,7 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Configuration;
 
-/// <summary>Pins the JSON that the configuration document format page quotes.</summary>
+// Pins the JSON that the configuration document format page quotes.
 public sealed class FormatDocumentationSpecs
 {
     private static readonly ConfigurationCatalog Catalog =

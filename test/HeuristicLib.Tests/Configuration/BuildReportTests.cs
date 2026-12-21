@@ -5,7 +5,7 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>Check a document against a root slot before building it. The check constructs nothing.</summary>
+// Check a document against a root slot before building it. The check constructs nothing.
 public sealed class BuildReportTests
 {
     private static readonly ConfigurationCatalog Catalog =

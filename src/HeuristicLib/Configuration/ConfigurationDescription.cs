@@ -51,7 +51,7 @@ public sealed class ConfigurationDescription
         var declared = Declarations(type).ToArray();
         var matches = type.GetConstructors().Select(ctor => (Constructor: ctor,
             Slots: ctor.GetParameters().Select(arg => Match(arg, declared)).ToArray()))
-            .Where(c => c.Slots.All(s => s != null) && c.Slots.Distinct().Count() == c.Slots.Length).ToArray();
+            .Where(c => c.Slots.All(s => s is not null) && c.Slots.Distinct().Count() == c.Slots.Length).ToArray();
         if (matches.Length != 1)
             throw new InvalidOperationException($"'{id}' needs one unambiguous constructor, found {matches.Length}.");
 
@@ -69,20 +69,20 @@ public sealed class ConfigurationDescription
             var required = argument is { HasDefaultValue: false } || property?.IsDefined(typeof(RequiredMemberAttribute)) == true;
             var inputType = Substitute(argument?.ParameterType ?? declaration.ValueType);
             var state = NullabilityState.Unknown;
-            if (argument != null)
+            if (argument is not null)
                 state = nullability.Create(argument).ReadState;
-            else if (property != null)
+            else if (property is not null)
                 state = nullability.Create(property).WriteState;
-            var nullable = Nullable.GetUnderlyingType(inputType) != null || (!inputType.IsValueType && state == NullabilityState.Nullable);
+            var nullable = Nullable.GetUnderlyingType(inputType) is not null || (!inputType.IsValueType && state == NullabilityState.Nullable);
             if (!inputs.TryAdd(name, new ParameterDescription(name, Substitute(declaration.ValueType), declaration.Parameter, argument, required, nullable, declaration.Descriptor)))
                 throw new InvalidOperationException($"{name}: duplicate parameter on '{id}'.");
         }
         // Construction sets only declared inputs, and only a property makes one required, so these members could build unset.
         var missing = type.GetProperties().FirstOrDefault(p => p.IsDefined(typeof(RequiredMemberAttribute)) && !inputs.ContainsKey(p.Name));
-        if (missing != null)
+        if (missing is not null)
             throw new InvalidOperationException($"{missing.Name}: required member has no declared parameter.");
         var field = type.GetFields().FirstOrDefault(f => f.IsDefined(typeof(RequiredMemberAttribute)));
-        if (field != null)
+        if (field is not null)
             throw new InvalidOperationException($"{field.Name}: required field is unsupported; declare a required property.");
 
         // A semantic choice selects a type argument. It has no instance parameter, and no other input may determine that argument.
@@ -91,7 +91,8 @@ public sealed class ConfigurationDescription
         {
             if (inputs.ContainsKey(name))
                 throw new InvalidOperationException($"{name}: duplicate parameter on '{id}'.");
-            if (type.ContainsGenericParameters && declared.FirstOrDefault(input => Mentions(input.ValueType, parameter)) is { } other)
+            var other = type.ContainsGenericParameters ? declared.FirstOrDefault(input => Mentions(input.ValueType, parameter)) : null;
+            if (other is not null)
                 throw new InvalidOperationException($"{name}: '{id}' also determines {parameter.Name} through '{other.Name}'.");
             var choice = settings.Choice(id, name, parameter, TypeArguments);
             inputs.Add(name, new ParameterDescription(name, typeof(string), null, null, true, false, null,
@@ -107,8 +108,8 @@ public sealed class ConfigurationDescription
 
     private static bool Mentions(Type type, Type parameter)
     {
-        return type == parameter || (type.HasElementType && Mentions(type.GetElementType()!, parameter)) ||
-            (type.IsGenericType && type.GetGenericArguments().Any(argument => Mentions(argument, parameter)));
+        return type == parameter || (type.HasElementType && Mentions(type.GetElementType()!, parameter))
+            || (type.IsGenericType && type.GetGenericArguments().Any(argument => Mentions(argument, parameter)));
     }
 
     /// <summary>Refines the generic arguments using the expected slot, retaining previous bindings.</summary>
@@ -178,10 +179,10 @@ public sealed class ConfigurationDescription
     private static IEnumerable<Declaration> Declarations(Type type)
     {
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        for (Type? current = type; current != null; current = current.BaseType)
+        for (Type? current = type; current is not null; current = current.BaseType)
         {
             var list = current.GetProperty("Parameters", flags);
-            if (list == null)
+            if (list is null)
                 continue;
             if (!current.ContainsGenericParameters)
             {
@@ -190,8 +191,8 @@ public sealed class ConfigurationDescription
                     foreach (var p in parameters)
                     {
                         if (p is null)
-                            throw new InvalidOperationException($"{ExecutionSignature.Name(current)}.Parameters contains a null entry. " +
-                                "Declare the list after its descriptors, because static initializers run in textual order.");
+                            throw new InvalidOperationException($"{ExecutionSignature.Name(current)}.Parameters contains a null entry. "
+                                + "Declare the list after its descriptors, because static initializers run in textual order.");
                         yield return new Declaration(p.Name, p.ValueType, p, p.GetType());
                     }
                 }
@@ -207,8 +208,8 @@ public sealed class ConfigurationDescription
                     FieldInfo field => field.FieldType,
                     _ => null
                 };
-                if (descriptor == null || !member.Name.EndsWith("Parameter", StringComparison.Ordinal) || !descriptor.IsGenericType ||
-                    !descriptor.GetInterfaces().Contains(typeof(IParameter)))
+                if (descriptor is null || !member.Name.EndsWith("Parameter", StringComparison.Ordinal) || !descriptor.IsGenericType
+                    || !descriptor.GetInterfaces().Contains(typeof(IParameter)))
                     continue;
                 var valueType = descriptor.GetGenericTypeDefinition() == typeof(ReferenceListParameter<>)
                     ? typeof(IConfigurationNode) : descriptor.GetGenericArguments()[^1];
@@ -224,11 +225,12 @@ public sealed class ConfigurationDescription
         var type = argument.ParameterType;
         bool Accepts(Declaration declaration)
         {
-            return type.IsAssignableFrom(declaration.ValueType) ||
-                (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>) && type.GetGenericArguments()[0] == declaration.ValueType);
+            return type.IsAssignableFrom(declaration.ValueType)
+                || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>) && type.GetGenericArguments()[0] == declaration.ValueType);
         }
 
-        if (argument.GetCustomAttribute<ConfigurationArgumentAttribute>() is not { } mapping)
+        var mapping = argument.GetCustomAttribute<ConfigurationArgumentAttribute>();
+        if (mapping is null)
             return declarations.Where(Accepts).SingleOrDefault(p => p.Name.Equals(argument.Name, StringComparison.OrdinalIgnoreCase));
 
         var named = declarations.FirstOrDefault(p => p.Name.Equals(mapping.ParameterName, StringComparison.Ordinal)) ?? throw new InvalidOperationException(

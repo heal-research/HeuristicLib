@@ -57,7 +57,7 @@ public class AlgorithmBoundarySpecs
                     last = state;
                     yield return state;
                 }
-                if (last != null)
+                if (last is not null)
                     record(new FinalStateObservation(last));
             }
         }

@@ -15,7 +15,7 @@ public sealed class CountOrFractionConverter : IConfigurationValueConverter<Coun
 
     public ConfigurationValue Encode(CountOrFraction value)
     {
-        return value.Count is { } count ? new ConfigurationValue.Integer(count) : new ConfigurationValue.Real(value.Fraction!.Value);
+        return value.Count is int count ? new ConfigurationValue.Integer(count) : new ConfigurationValue.Real(value.Fraction!.Value);
     }
 
     public CountOrFraction Decode(ConfigurationValue value)

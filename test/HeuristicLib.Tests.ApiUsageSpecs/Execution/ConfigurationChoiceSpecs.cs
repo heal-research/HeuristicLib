@@ -74,7 +74,7 @@ public sealed class ConfigurationChoiceSpecs
 
 public readonly record struct Celsius(double Degrees);
 
-/// <summary>A consumer's converter. Every catalog that scans this assembly uses it.</summary>
+// A consumer's converter. Every catalog that scans this assembly uses it.
 [ConfigurationConverter]
 public sealed class CelsiusConverter : IConfigurationValueConverter<Celsius>
 {
@@ -118,7 +118,7 @@ public readonly struct Negative : ISign
     public static double Factor => -1;
 }
 
-/// <summary>A consumer's configuration whose strategy a document selects by name.</summary>
+// A consumer's configuration whose strategy a document selects by name.
 [Configuration("Spec.SwitchedOffset")]
 public sealed record SwitchedOffset<[ConfigurationChoice("Sign")] TSign> : IConfigurationNode<IAdaptation> where TSign : ISign
 {

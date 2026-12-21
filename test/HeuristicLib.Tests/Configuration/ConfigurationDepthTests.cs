@@ -4,8 +4,8 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>A chain of nested configurations is limited before inference, construction or export recurse along it.</summary>
-/// <remarks>The root is level 1. The cases stay one level around the limit, so a missing check fails a test instead of the process.</remarks>
+// A chain of nested configurations is limited before inference, construction or export recurse along it.
+// The root is level 1. The cases stay one level around the limit, so a missing check fails a test instead of the process.
 public sealed class ConfigurationDepthTests
 {
     private const int Maximum = ConfigurationDocument.MaximumDepth;
@@ -142,7 +142,7 @@ public sealed class ConfigurationDepthTests
         return new("PipelineMutator", [("ChildOperators", new Value.Sequence([.. children]))]);
     }
 
-    /// <summary>Pipelines around one leaf, each the only child of the one above. Named definitions are called after their level.</summary>
+    // Pipelines around one leaf, each the only child of the one above. Named definitions are called after their level.
     private static ConfigurationDocument Chain(int depth, bool inline)
     {
         var definitions = new List<(string, ConfigurationDefinition)>();

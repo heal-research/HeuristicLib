@@ -5,13 +5,13 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>Binding and draft queries reach the slot types that construction infers, also in unbuildable drafts.</summary>
+// Binding and draft queries reach the slot types that construction infers, also in unbuildable drafts.
 public sealed class DraftSlotTests
 {
     private static readonly ConfigurationCatalog Catalog =
         ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly, typeof(CatalogValidationTests).Assembly)
-            .Where((id, type) => type.Assembly == typeof(GeneticAlgorithm<>).Assembly ||
-                id is "Review.Constrained" or "Review.Dual" or "Consumer.CoolingOffset" || id.StartsWith("Draft.", StringComparison.Ordinal));
+            .Where((id, type) => type.Assembly == typeof(GeneticAlgorithm<>).Assembly
+                || id is "Review.Constrained" or "Review.Dual" or "Consumer.CoolingOffset" || id.StartsWith("Draft.", StringComparison.Ordinal));
 
     private static readonly ConfigurationDefinition Int = new("Draft.IntRole");
     private static readonly ConfigurationDefinition Text = new("Draft.TextRole");

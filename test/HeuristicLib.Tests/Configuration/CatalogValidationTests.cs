@@ -47,7 +47,7 @@ public sealed class CatalogValidationTests
         parameter.IsNullable.ShouldBeFalse();
         parameter.HasKnownDefault.ShouldBeFalse();
         var draft = new ConfigurationDocument(new ConfigurationDefinition("Review.Default"));
-        Catalog.Build<DefaultPositions>(draft).Positions.ShouldBe(default(CountOrFraction));
+        Catalog.Build<DefaultPositions>(draft).Positions.ShouldBe(default);
         description.ToPortable().Parameters.Single(input => input.Key == "Positions").DefaultValue.ShouldBeNull();
     }
 

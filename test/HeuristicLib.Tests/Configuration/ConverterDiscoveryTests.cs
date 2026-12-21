@@ -9,7 +9,7 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>A catalog uses the converters declared in the assemblies it scans, the library's own included.</summary>
+// A catalog uses the converters declared in the assemblies it scans, the library's own included.
 public sealed class ConverterDiscoveryTests
 {
     private static readonly ConfigurationCatalog Library = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);

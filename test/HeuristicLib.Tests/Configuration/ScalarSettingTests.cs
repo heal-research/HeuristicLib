@@ -6,7 +6,7 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>Built-in scalar settings keep their values through export, JSON and build, and reject values they cannot hold.</summary>
+// Built-in scalar settings keep their values through export, JSON and build, and reject values they cannot hold.
 public sealed class ScalarSettingTests
 {
     private static readonly ConfigurationCatalog Catalog = ConfigurationCatalog.Discover(typeof(ScalarSettingTests).Assembly)

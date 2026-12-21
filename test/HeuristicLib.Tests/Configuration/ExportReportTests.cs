@@ -4,7 +4,7 @@ using HEAL.HeuristicLib.Problems.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-/// <summary>Check whether a live graph can be exported. Each problem is reported at its path from the checked root.</summary>
+// Check whether a live graph can be exported. Each problem is reported at its path from the checked root.
 public sealed class ExportReportTests
 {
     private static readonly ConfigurationCatalog Catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
