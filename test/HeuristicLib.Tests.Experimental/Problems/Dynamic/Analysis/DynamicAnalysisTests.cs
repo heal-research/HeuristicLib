@@ -287,12 +287,16 @@ public class DynamicAnalysisTests
     {
         var algorithm = new BatchEvaluationAlgorithm([[5, 3], [10, 1], [4]]);
         var analysis = new BestBeforeChangePerformanceAnalyzer<int, IntegerSearchSpace, IntegerDynamicProblem>([algorithm.Evaluator]);
-        var configured = algorithm.Substitute(analysis);
+        // Each evaluation waits for the one of the other run, so the runs overlap for certain.
+        using var bothEvaluating = new Barrier(2);
+        var configured = algorithm.Substitute(analysis, algorithm.Evaluator.Invocations.Observing(_ =>
+            bothEvaluating.SignalAndWait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken).ShouldBeTrue("The runs did not overlap.")));
         var first = configured.CreateRun(new IntegerDynamicProblem(epochLength: 2), RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
         var second = configured.CreateRun(new IntegerDynamicProblem(epochLength: 100), RandomNumberGenerator.Create(2), cancellationToken: TestContext.Current.CancellationToken);
 
-        await Task.WhenAll(first.CompleteAsync(),
-            second.CompleteAsync());
+        await Task.WhenAll(
+            Task.Run(() => first.CompleteAsync(), TestContext.Current.CancellationToken),
+            Task.Run(() => second.CompleteAsync(), TestContext.Current.CancellationToken));
 
         first.Result(analysis).BestBeforeChange.Select(entry => entry.Epoch).ShouldBe([0, 1]);
         second.Result(analysis).BestBeforeChange.ShouldBeEmpty();

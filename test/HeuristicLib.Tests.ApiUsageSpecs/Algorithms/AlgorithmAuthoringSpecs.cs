@@ -1,6 +1,7 @@
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Creators;
@@ -55,11 +56,14 @@ public class AlgorithmAuthoringSpecs
         var problem = new TestFunctionProblem(new SphereFunction(dimension: 3));
         var creator = new CountingCreator();
         var configuration = new DoubleCreateAlgorithm { Creator = creator };
-        var algorithm = configuration.TerminatedAfterIterations(1);
+        // Each creation waits for the one of the other run, so the runs overlap for certain.
+        using var bothCreating = new Barrier(2);
+        var algorithm = configuration.TerminatedAfterIterations(1).Substitute(configuration.Creator.Invocations.Observing(_ =>
+            bothCreating.SignalAndWait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken).ShouldBeTrue("The runs did not overlap.")));
 
         var runs = await Task.WhenAll(
-            algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(123), cancellationToken: TestContext.Current.CancellationToken),
-            algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(456), cancellationToken: TestContext.Current.CancellationToken));
+            Task.Run(() => algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(123), cancellationToken: TestContext.Current.CancellationToken), TestContext.Current.CancellationToken),
+            Task.Run(() => algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(456), cancellationToken: TestContext.Current.CancellationToken), TestContext.Current.CancellationToken));
 
         runs.Select(state => state.EvaluatedCandidate.Candidate).ShouldBe([new RealVector(1.0, 2.0, 1.0), new RealVector(1.0, 2.0, 1.0)]);
         configuration.Creator.ShouldBeSameAs(creator);

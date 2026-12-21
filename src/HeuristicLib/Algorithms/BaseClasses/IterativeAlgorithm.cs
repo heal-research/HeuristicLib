@@ -121,7 +121,6 @@ public abstract class IterativeAlgorithmExecutor<TSearchState>(IInterceptionExec
                 yield break;
             }
 
-            await Task.Yield();
             previousState = newState;
         }
     }

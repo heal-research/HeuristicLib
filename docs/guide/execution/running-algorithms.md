@@ -45,6 +45,16 @@ await foreach (var state in algorithm.RunStreaming(problem, random, cancellation
 
 Each call on the configuration starts a new run. To continue an execution after ending enumeration early, retain an [explicit run](#pause-and-resume-an-explicit-run).
 
+### Keep the calling thread free
+
+The calling thread does the work, also with `RunToCompletionAsync` and `RunStreaming`. Runs started one after another therefore do not overlap, and a run started on a user interface thread freezes the window. Move the run to the thread pool with `Task.Run`. For a stream, move the whole loop, because the thread that asks for a state computes it:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#run-in-background{csharp}
+
+`Progress<T>` calls back on the user interface thread that created it. [Experiments](./experiments#control-concurrency) run their trials on the thread pool for you.
+
+Do not call the blocking `RunToCompletion` or `Complete` on a user interface thread. A `CycleAlgorithm` hands its thread back after a cycle without any state, and would then wait forever for the thread you block.
+
 ## Stopping budgets
 
 Prefer an algorithm's own budget for normal configuration. A genetic algorithm exposes `MaximumGenerations`, which defaults to `GeneticAlgorithmDefaults.MaximumGenerations` (1000) rather than to no limit. Set it to `null` for a run that should end on a terminator alone. Other algorithms may use iterations, evaluations or a domain specific condition.

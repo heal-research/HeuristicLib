@@ -563,6 +563,9 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
                     // Leaving the loop pauses the trial after the state of its current iteration.
                     if (PauseRequested)
                         break;
+                    // Algorithms compute without awaiting, so a trial would otherwise keep its pool thread until it ends.
+                    // With a trial on every pool thread, stream readers, pause requests and timers would have to wait.
+                    await Task.Yield();
                 }
 
                 // Only a stream pauses. Without one, a trial paused through its own run continues.

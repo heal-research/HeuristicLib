@@ -80,6 +80,36 @@ public class ExperimentExecutionTests
             .ShouldBe(concurrent.Select(result => (result.Trial.ProblemPosition, result.Trial.ParameterCandidateIndex, result.Trial.Repetition, MetaAlgorithmTestHelpers.StateCandidate(result.State))));
     }
 
+    // With a trial on every pool thread, other pool work such as a stream reader or a timer runs only when a trial returns
+    // its thread between two states.
+    [Fact]
+    public async Task Trial_ReturnsItsPoolThreadAfterEveryState()
+    {
+        // The runtime reports the value whenever a pool work item of the experiment starts on a thread.
+        var startedWorkItems = 0;
+        var insideExperiment = new AsyncLocal<bool>(change =>
+        {
+            if (change is { ThreadContextChanged: true, CurrentValue: true })
+                Interlocked.Increment(ref startedWorkItems);
+        });
+        var workItemOfStep = new List<int>();
+        var algorithm = new SteppingAlgorithm(4, _ =>
+        {
+            workItemOfStep.Add(Volatile.Read(ref startedWorkItems));
+            return Task.CompletedTask;
+        });
+        var run = ExperimentTestSupport.CreateRun(algorithm.Repeat(1));
+
+        insideExperiment.Value = true;
+        var trials = run.StartTrials();
+        insideExperiment.Value = false;
+        await Task.WhenAll(trials);
+
+        // The three steps after the first.
+        workItemOfStep.Count.ShouldBe(3);
+        workItemOfStep.ShouldBeUnique();
+    }
+
     [Fact]
     public async Task Cancellation_StopsAllActiveConcurrentTrials()
     {
