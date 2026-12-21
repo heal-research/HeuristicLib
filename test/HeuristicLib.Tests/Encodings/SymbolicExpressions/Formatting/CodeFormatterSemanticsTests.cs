@@ -39,6 +39,17 @@ public sealed class CodeFormatterSemanticsTests
         InfixExpressionParser.Parse(infix).ToPythonString().ShouldBe(expected);
     }
 
+    // Python binds ** tighter than a minus sign, so -2 ** 2.0 is -4.
+    [Theory]
+    [InlineData("square(-2)", "((-2.0) ** 2.0)")]
+    [InlineData("cube(-infinity)", "((-math.inf) ** 3.0)")]
+    [InlineData("square(2)", "(2.0 ** 2.0)")]
+    [InlineData("square(negate(x))", "((-x) ** 2.0)")]
+    public void Python_ParenthesizesNegativeConstantsRaisedToAPower(string infix, string expected)
+    {
+        InfixExpressionParser.Parse(infix).ToPythonString().ShouldBe(expected);
+    }
+
     private static double EvaluateCSharp(string code, double x)
     {
         var source = $"using System; public static class Generated {{ public static double Evaluate(double x) => {code}; }}";

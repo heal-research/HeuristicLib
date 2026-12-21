@@ -43,14 +43,20 @@ public sealed class PythonExpressionFormatter : ExpressionFormatter
             LogarithmSymbol => FormatFunction(children, "math.log"),
             SquareRootSymbol => FormatFunction(children, "math.sqrt"),
             AbsoluteSymbol => FormatFunction(children, "abs"),
-            SquareSymbol => $"({children[0]} ** 2.0)",
-            CubeSymbol => $"({children[0]} ** 3.0)",
+            SquareSymbol => FormatPower(children[0], "2.0"),
+            CubeSymbol => FormatPower(children[0], "3.0"),
             CubeRootSymbol => FormatFunction(children, "math.cbrt"),
             PowerSymbol => FormatFunction(children, "math.pow"),
             RootSymbol => $"math.pow({children[0]}, 1.0 / {children[1]})",
             AnalyticQuotientSymbol => FormatAnalyticQuotient(children),
             _ => FormatFunction(children, SanitizeIdentifier(symbol.Name, ReservedWords))
         };
+
+    // The power operator binds tighter than a minus sign, so a negative base needs its own parentheses.
+    private static string FormatPower(string value, string exponent)
+    {
+        return value.StartsWith('-') ? $"(({value}) ** {exponent})" : $"({value} ** {exponent})";
+    }
 
     private static string FormatAnalyticQuotient(IReadOnlyList<string> children) =>
         $"({children[0]} / math.sqrt(1.0 + ({children[1]} * {children[1]})))";
