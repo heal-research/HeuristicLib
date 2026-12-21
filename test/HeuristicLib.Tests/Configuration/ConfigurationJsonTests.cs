@@ -1,6 +1,6 @@
-using HEAL.HeuristicLib.Configuration;
 using System.Numerics;
 using System.Text.Json;
+using HEAL.HeuristicLib.Configuration;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
