@@ -8,6 +8,8 @@
         <PackageId>HEAL.HeuristicLib.Analyzers.Implementation</PackageId>
         <IncludeBuildOutput>false</IncludeBuildOutput>
         <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+        <!-- Any main commit can be tagged for release. Diagnostic versions are not tracked separately. -->
+        <NoWarn>$(NoWarn);RS2008</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>
