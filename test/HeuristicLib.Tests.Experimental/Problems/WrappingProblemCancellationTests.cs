@@ -64,7 +64,7 @@ public class WrappingProblemCancellationTests
                 return executor.RunStreamingAsync(random, ct: ct).ToBlockingEnumerable(ct).Last().Population.EvaluatedCandidates[0].ObjectiveVector;
             });
 
-        _ = problem.Evaluate([new CompositeCandidate<RealVector, IntegerVector>(new RealVector([]), new IntegerVector(2))], RandomNumberGenerator.Create(42), cancellation.Token);
+        _ = problem.Evaluate([new CompositeCandidate<RealVector, IntegerVector>(new RealVector(), new IntegerVector(2))], RandomNumberGenerator.Create(42), cancellation.Token);
 
         inner.Token.ShouldBe(cancellation.Token);
     }

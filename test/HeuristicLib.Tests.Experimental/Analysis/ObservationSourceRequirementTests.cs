@@ -17,7 +17,9 @@ public class ObservationSourceRequirementTests
             new ParetoFrontAnalyzer<RealVector>(
                 SingleObjective.Minimize,
                 new ObjectiveVector(1.0),
+#pragma warning disable S3878 // the explicit empty collection is what this checks
                 []));
+#pragma warning restore S3878
 
         exception.Message.ShouldContain("at least one observation source");
     }

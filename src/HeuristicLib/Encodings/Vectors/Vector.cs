@@ -87,11 +87,13 @@ public abstract class Vector<T> : Vector, IReadOnlyList<T>
 
     public bool All(Predicate<T> predicate)
     {
+#pragma warning disable S3267 // LINQ takes another delegate type, so each call would allocate one
         foreach (var element in Elements)
         {
             if (!predicate(element))
                 return false;
         }
+#pragma warning restore S3267
 
         return true;
     }

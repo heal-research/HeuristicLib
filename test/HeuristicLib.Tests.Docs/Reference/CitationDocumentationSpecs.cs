@@ -126,7 +126,12 @@ public sealed partial class CitationDocumentationSpecs
                 return false;
             }
 
-            return EtAl ? authors.Count >= 3 : Second is not null ? authors.Count == 2 && authors[1] == Second : authors.Count == 1;
+            if (EtAl)
+            {
+                return authors.Count >= 3;
+            }
+
+            return Second is not null ? authors.Count == 2 && authors[1] == Second : authors.Count == 1;
         }
     }
 

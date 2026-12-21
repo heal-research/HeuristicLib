@@ -68,7 +68,9 @@ public sealed record NumericConstantExpressionNode : TerminalExpressionNode
 
     private static double ValidateValue(ConstantSymbol symbol, double value)
     {
+#pragma warning disable S1244 // exact comparison is the intended semantics here
         if (symbol is FixedConstantSymbol fixedConstant && !value.Equals(fixedConstant.Value))
+#pragma warning restore S1244
             throw new ArgumentException($"Fixed constant symbol '{fixedConstant.Name}' requires value {fixedConstant.Value}.", nameof(value));
 
         return value;

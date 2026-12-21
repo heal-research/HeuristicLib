@@ -106,13 +106,7 @@ public class StateViewResolutionTests
         private sealed class Executor
             : InterceptionExecutor<FirstState>
         {
-            private int invocations;
-
-            public override FirstState Transform(FirstState currentState, FirstState? previousState, IRandomNumberGenerator random)
-            {
-                invocations++;
-                return currentState;
-            }
+            public override FirstState Transform(FirstState currentState, FirstState? previousState, IRandomNumberGenerator random) => currentState;
         }
     }
 }

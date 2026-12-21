@@ -95,7 +95,9 @@ public class AnalysisUsabilityTests
             try
             {
                 // Keep the function active long enough for another worker to reach the same trace.
+#pragma warning disable S2925 // the sleep widens the overlap and nothing waits for it
                 Thread.Sleep(1);
+#pragma warning restore S2925
                 return count += observation.ObjectiveVectors.Count;
             }
             finally

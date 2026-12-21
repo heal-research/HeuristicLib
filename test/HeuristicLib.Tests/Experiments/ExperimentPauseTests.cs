@@ -247,8 +247,7 @@ public class ExperimentPauseTests
         }, MoveAfterFirstYield: _ => ValueTask.FromResult(true));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var run = ExperimentTestSupport.CreateRun(algorithm.Repeat(2), cancellationToken: cancellation.Token);
-        await foreach (var _ in run.Stream())
-            break;
+        _ = await run.Stream().FirstAsync(TestContext.Current.CancellationToken);
         run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Paused, RunLifecycleState.Ready]);
         disposalCount.ShouldBe(0);
 
@@ -329,8 +328,7 @@ public class ExperimentPauseTests
             new ProbeAlgorithm(2).AsParameterGrid()]);
         var run = ExperimentTestSupport.CreateRun(experiment);
 
-        await foreach (var _ in run.Stream())
-            break;
+        _ = await run.Stream().FirstAsync(TestContext.Current.CancellationToken);
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
         var exception = await Should.ThrowAsync<AggregateException>(() => run.CompleteAsync());

@@ -183,7 +183,7 @@ public sealed class ConcreteAlgorithmResolutionTests
 
     private static async Task<int> Next(ResolutionScope scope, IAlgorithm<int> algorithm)
     {
-        await using var iterator = Run(scope, algorithm).GetAsyncEnumerator();
+        await using var iterator = Run(scope, algorithm).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await iterator.MoveNextAsync()).ShouldBeTrue();
         return Candidate(iterator.Current);
     }

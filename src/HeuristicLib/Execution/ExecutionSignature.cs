@@ -44,9 +44,8 @@ public readonly record struct ExecutionSignature(Type SearchSpace, Type Problem,
             if (children.Count == 0)
                 continue;
             var childExecution = parameter.ChildExecution(configuration.ChildExecution(this));
-            foreach (var child in children)
-                if (!childExecution.Supports(child))
-                    return false;
+            if (!children.All(childExecution.Supports))
+                return false;
         }
 
         return true;

@@ -206,7 +206,9 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
     private bool ContainsNode(ExpressionNode node) => node switch
     {
         VariableExpressionNode variable => variable.Symbol.Variables.All(allowedVariableNames.Contains),
+#pragma warning disable S1244 // exact comparison is the intended semantics here
         NumericConstantExpressionNode { Symbol: FixedConstantSymbol fixedConstant } constant => constant.Value.Equals(fixedConstant.Value) && Symbols.Contains(fixedConstant),
+#pragma warning restore S1244
         NumericConstantExpressionNode { Symbol: EvolvableConstantSymbol } => AllowsEvolvableConstants,
         TerminalExpressionNode => Symbols.Contains(node.Symbol),
         _ => node.Symbol is OperationSymbol operation && Symbols.Contains(operation),

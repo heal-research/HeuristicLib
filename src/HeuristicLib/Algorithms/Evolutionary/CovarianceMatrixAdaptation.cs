@@ -172,9 +172,11 @@ internal sealed class CovarianceMatrixAdaptation
 
             var mean = distribution.Mean[i];
             var unit = distribution.StepSize * distribution.Scales[i];
+#pragma warning disable S1244 // a step too small to change the mean is what this checks
             if ((mean + (0.2 * unit * Math.Sqrt(distribution.Covariance[i, i]))).Equals(mean))
                 return false;
             axisMoves |= !(mean + (0.1 * unit * eigensystem.Lengths[axis] * direction[i])).Equals(mean);
+#pragma warning restore S1244
         }
 
         return axisMoves;

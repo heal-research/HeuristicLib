@@ -88,7 +88,9 @@ public class RunningAlgorithmsDocumentationSpecs
         var algorithm = CreateAlgorithm();
         using var cancellation = new CancellationTokenSource();
         var cancellationToken = cancellation.Token;
+#pragma warning disable S1172 // the published example passes the state it shows
         void ShowProgress(PopulationState<RealVector> state) => cancellation.Cancel();
+#pragma warning restore S1172
 
         #region cancel-run
         var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: cancellationToken);
@@ -156,7 +158,9 @@ public class RunningAlgorithmsDocumentationSpecs
 
     private sealed class FlowSimulator
     {
+#pragma warning disable S2325 // the published problem calls it on the simulator it holds
         public double ComputeDrag(RealVector wing, CancellationToken cancellationToken)
+#pragma warning restore S2325
         {
             cancellationToken.ThrowIfCancellationRequested();
             return wing.Sum();

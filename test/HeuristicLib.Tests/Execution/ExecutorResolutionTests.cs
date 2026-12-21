@@ -242,7 +242,7 @@ public partial class ExecutorResolutionTests
         public int Invocations => calls.Value;
         public int Next()
         {
-            var result = child.Next();
+            var result = Child.Next();
             calls.Value++;
             return result;
         }

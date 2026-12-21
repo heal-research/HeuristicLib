@@ -237,7 +237,7 @@ public class StepSizeSelfAdaptationTests
     // the draws 0.5 and 0.75 script it with u = 0.
     private sealed class NormalDraws(params double[] values) : IRandomNumberGenerator
     {
-        private readonly Queue<double> uniforms = new(values.SelectMany(value => value == 0 ? [0.5, 0.75] : new[] { (1 + (value < 0 ? -1 : 1) * Math.Exp(-value * value / 4)) / 2, 0.5 }));
+        private readonly Queue<double> uniforms = new(values.SelectMany(Script));
 
         public bool AreUsedUp => uniforms.Count == 0;
 
@@ -246,5 +246,14 @@ public class StepSizeSelfAdaptationTests
         public ulong NextUInt64() => throw new NotSupportedException();
 
         public IRandomNumberGenerator Fork(ulong forkKey) => throw new NotSupportedException();
+
+        private static double[] Script(double value)
+        {
+            if (value == 0)
+                return [0.5, 0.75];
+
+            var sign = value < 0 ? -1 : 1;
+            return [(1 + sign * Math.Exp(-value * value / 4)) / 2, 0.5];
+        }
     }
 }

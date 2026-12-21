@@ -10,7 +10,9 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 /// This interface lets components of different types share a list, such as
 /// <see cref="ICompositeSearchSpace{TCompositeCandidate}.Components"/>, and compare by value.
 /// </remarks>
+#pragma warning disable S2326 // the type parameter names whose component this is
 public interface ICandidateComponent<TCompositeCandidate>
+#pragma warning restore S2326
 {
     /// <summary>Gets a short label for diagnostics, such as <c>Tour</c>.</summary>
     /// <remarks>It only labels the component in messages. Components compare by value, and the label identifies nothing.</remarks>

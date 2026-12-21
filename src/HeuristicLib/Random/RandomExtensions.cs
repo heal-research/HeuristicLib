@@ -117,20 +117,23 @@ public static class RandomExtensions
             // Selection sampling: position i is taken with probability remaining / (length - i), which gives every
             // subset of the requested size the same probability. The last remaining position is drawn directly.
             var remaining = Math.Clamp(positions.Count.GetValueOrDefault(), 0, length);
-            for (var index = 0; remaining > 0; index++)
+            var position = 0;
+            while (remaining > 0)
             {
-                var left = length - index;
+                var left = length - position;
                 if (remaining == 1 && left > 1)
                 {
-                    yield return random.NextInt(index, length);
+                    yield return random.NextInt(position, length);
                     yield break;
                 }
 
                 if (remaining == left || random.NextInt(left) < remaining)
                 {
                     remaining--;
-                    yield return index;
+                    yield return position;
                 }
+
+                position++;
             }
         }
 

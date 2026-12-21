@@ -58,7 +58,9 @@ public static class HyperVolumeCalculator
     private static bool HasZeroWidth(ObjectiveVector point, ObjectiveVector reference)
     {
         for (var i = 0; i < point.Count; i++)
+#pragma warning disable S1244 // exact comparison is the intended semantics here
             if (point[i].Equals(reference[i]))
+#pragma warning restore S1244
                 return true;
         return false;
     }
@@ -75,7 +77,9 @@ public static class HyperVolumeCalculator
             var nextHeight = Math.Abs(point[1] - reference[1]);
             if (nextHeight <= height)
                 continue;
+#pragma warning disable S1244 // exact comparison is the intended semantics here
             if (!start.Equals(point[0]))
+#pragma warning restore S1244
                 area += Math.Abs(start - point[0]) * height;
             start = point[0];
             height = nextHeight;

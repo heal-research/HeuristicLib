@@ -170,7 +170,7 @@ public class ExperimentMaterializationTests
         var run = Experiment.Create(grid).CreateRun(new TestFunctionProblem(new RastriginFunction(2)), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         run.Trials.ShouldAllBe(trial => trial.Settings.Length == 1);
-        run.Trials.Select(trial => trial.Settings[0]).ShouldAllBe(setting => setting.Path == "Mutator.MutationStrength" && (double)setting.Value! == 0.2);
+        run.Trials.Select(trial => trial.Settings[0]).ShouldAllBe(setting => setting.Path == "Mutator.MutationStrength" && Equals(setting.Value, 0.2));
         grid.Dimensions.Select(dimension => dimension.Path).ShouldBe(["Mutator.MutationStrength", "Mutator.MutationStrength"]);
     }
 

@@ -58,10 +58,10 @@ public class CancellationTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var run = CreateAlgorithm().CreateRun(new WaitingProblem { WaitFromEvaluation = 3 }, RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
 
-        await foreach (var _ in run.Stream())
+        await using (var states = run.Stream().GetAsyncEnumerator(TestContext.Current.CancellationToken))
         {
+            (await states.MoveNextAsync()).ShouldBeTrue();
             await cancellation.CancelAsync();
-            break;
         }
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);

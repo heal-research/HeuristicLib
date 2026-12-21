@@ -33,6 +33,7 @@ public sealed class ScratchSpansTests
         }
         catch (ArgumentOutOfRangeException)
         {
+            // Expected. A lambda for Should.Throw cannot capture the ref struct.
         }
     }
 }

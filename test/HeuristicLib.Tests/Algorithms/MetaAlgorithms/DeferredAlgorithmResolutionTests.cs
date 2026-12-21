@@ -18,10 +18,8 @@ public sealed class DeferredAlgorithmResolutionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-
-    public async Task Cycle_RepeatedChildrenRespectSharingAcrossInvocations(bool mode)
+    public async Task Cycle_RepeatedChildrenRespectSharingAcrossInvocations(bool reset)
     {
-        var reset = mode == false;
         var prepared = new List<ProbeData>();
         var algorithm = new ProbeAlgorithm { Prepared = prepared.Add };
         var executor = Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), Cycle(algorithm, reset));

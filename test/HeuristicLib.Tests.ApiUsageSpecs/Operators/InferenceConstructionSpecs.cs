@@ -229,7 +229,9 @@ public class InferenceConstructionSpecs
 
     /// <summary>Shaped like the run methods the algorithm package will declare, and nothing is named at the call.</summary>
     private static (Type Problem, Type Candidate, Type SearchSpace) DescribeRun<TProblem, TCandidate, TSearchSpace>(
+#pragma warning disable S1172 // the argument only supplies the types
         Problem<TProblem, TCandidate, TSearchSpace> problem)
+#pragma warning restore S1172
         where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
         where TSearchSpace : class, ISearchSpace<TCandidate> =>
         (typeof(TProblem), typeof(TCandidate), typeof(TSearchSpace));
