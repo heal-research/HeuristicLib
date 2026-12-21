@@ -16,11 +16,12 @@ namespace HEAL.HeuristicLib.Operators;
 /// there on, as at infinity, the best candidate is always selected. Pressures between zero and one favour worse ranks.
 /// Zero also always selects the best candidate, and <c>NaN</c> acts as one.
 /// <para/>
-/// Implements rank-based selection with adjustable pressure by Tate and Smith (1995), A Genetic Approach to the
-/// Quadratic Assignment Problem, Computers &amp; Operations Research 22(1), as generalized to any pressure by
-/// Misevičius and Rubliauskas (2009), Testing of Hybrid Genetic Algorithms for Structured Quadratic Assignment
-/// Problems, Informatica 20(2). Both papers intend a pressure of one to select uniformly. To achieve this with ranks
-/// counted from zero for the best, the scale uses the population size plus one.
+/// Implements the rank-based selection of Tate and Smith (1995), A Genetic Approach to the Quadratic Assignment
+/// Problem, Computers &amp; Operations Research 22(1), which raises a uniform random number to a power and suggests
+/// varying that power to adjust the preference. Misevičius and Rubliauskas (2009), Testing of Hybrid Genetic
+/// Algorithms for Structured Quadratic Assignment Problems, Informatica 20(2), call it a selection factor, use it
+/// between one and two, and note that one selects uniformly. Here the pressure takes any value, and the scale uses the
+/// population size plus one so that a pressure of one selects uniformly with ranks counted from zero for the best.
 /// </remarks>
 public record GeneralizedRankSelector<TCandidate>(double Pressure) : StatelessSelector<TCandidate>
 {

@@ -183,4 +183,4 @@ The [experiments API](/guide/execution/experiments#compare-problems-and-control-
 ## References
 
 - O'Neill, M. E. (2014). [PCG: A family of simple fast space-efficient statistically good algorithms for random number generation](https://www.cs.hmc.edu/tr/hmc-cs-2014-0905.pdf). Technical report HMC-CS-2014-0905, Harvey Mudd College.
-- Salmon, J. K., Moraes, M. A., Dror, R. O. and Shaw, D. E. (2011). [Parallel random numbers: As easy as 1, 2, 3](https://doi.org/10.1145/2063384.2063405). Proceedings of the 2011 International Conference for High Performance Computing, Networking, Storage and Analysis, 1–12.
+- Salmon, J. K., Moraes, M. A., Dror, R. O. and Shaw, D. E. (2011). [Parallel random numbers: As easy as 1, 2, 3](https://doi.org/10.1145/2063384.2063405). Proceedings of the 2011 International Conference for High Performance Computing, Networking, Storage and Analysis, article 16.

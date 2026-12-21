@@ -88,7 +88,7 @@ Keep the keys fixed. Renaming an operator property changes the results of seeded
 
 ## An objective that changes during a run
 
-A problem's objective is fixed for the lifetime of the problem object, and a selector or replacer reads it from the problem it is bound to. An algorithm whose ranking changes while it runs does not pass that objective to a selector or a replacer. MOEA/D (Zhang and Li, 2007), for example, compares under a scalarization whose ideal point moves after every evaluation. That ranking is the algorithm's own value strategy over objective vectors: an immutable value that holds what is configured, such as the weights of the scalarization, while what changes, such as the ideal point, is executor state. MOEA/D is not in the library, so this sketch shows only the pattern:
+A problem's objective is fixed for the lifetime of the problem object, and a selector or replacer reads it from the problem it is bound to. An algorithm whose ranking changes while it runs does not pass that objective to a selector or a replacer. MOEA/D (Zhang and Li, 2007), for example, compares under a scalarization whose ideal point can move after every evaluation. That ranking is the algorithm's own value strategy over objective vectors: an immutable value that holds what is configured, such as the weights of the scalarization, while what changes, such as the ideal point, is executor state. MOEA/D is not in the library, so this sketch shows only the pattern:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/VaryingObjectiveDocumentationSpecs.cs#varying-objective-imports{csharp}
 

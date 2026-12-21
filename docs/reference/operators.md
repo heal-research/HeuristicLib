@@ -67,12 +67,12 @@ Candidate `Permutation`, search space `PermutationSearchSpace`.
 | Operator                        | Role      | Does                                                                          | Source                     |
 | ------------------------------- | --------- | ----------------------------------------------------------------------------- | -------------------------- |
 | `RandomPermutationCreator`      | Creator   | Draws a uniformly random permutation                                          | Durstenfeld (1964)         |
-| `OrderCrossover`                | Crossover | Keeps a segment of one parent, fills the rest in the other's order            | Davis (1985)               |
+| `OrderCrossover`                | Crossover | Keeps a segment of one parent, fills the rest in the other's order            | Oliver et al. (1987)       |
 | `EdgeRecombinationCrossover`    | Crossover | Builds a child using neighbor relationships from both parents                 | Whitley et al. (1989)      |
 | `CosaCrossover`                 | Crossover | Reverses a circular segment to insert a successor edge from the second parent | Wendt (1995)               |
-| `CyclicCrossover`               | Crossover | Alternates the parent contributing each cycle                                 | Oliver et al. (1987)       |
+| `CyclicCrossover`               | Crossover | Alternates the parent contributing each cycle                                 | Eiben and Smith (2003)     |
 | `CyclicCrossover2`              | Crossover | Takes one sampled cycle from the first parent and the rest from the second    | Affenzeller et al. (2009)  |
-| `MaximalPreservativeCrossover`  | Crossover | Extends a retained circular segment with unused parental successors           | Mühlenbein et al. (1988)   |
+| `MaximalPreservativeCrossover`  | Crossover | Extends a retained circular segment with unused parental successors           | Mühlenbein (1991)          |
 | `OrderBasedCrossover`           | Crossover | Transfers the relative order of selected values                               | Syswerda (1991)            |
 | `OrderCrossover2`               | Crossover | Keeps a segment and fills gaps in the second parent's linear order            | Affenzeller et al. (2009)  |
 | `PartiallyMatchedCrossover`     | Crossover | Copies a segment through swaps that preserve uniqueness                       | Goldberg and Lingle (1985) |
@@ -186,7 +186,6 @@ These operators work for every candidate type.
 - Affenzeller, M., Wagner, S., Winkler, S. and Beham, A. (2009). [Genetic algorithms and genetic programming: Modern concepts and practical applications](https://doi.org/10.1201/9781420011326). Chapman and Hall/CRC.
 - Baker, J. E. (1985). Adaptive selection methods for genetic algorithms. Proceedings of an International Conference on Genetic Algorithms and Their Applications, 101–111.
 - Beyer, H.-G. and Schwefel, H.-P. (2002). [Evolution strategies: A comprehensive introduction](https://doi.org/10.1023/A:1015059928466). Natural Computing 1(1), 3–52.
-- Davis, L. (1985). [Applying adaptive algorithms to epistatic domains](https://www.ijcai.org/proceedings/1985/29). Proceedings of the 9th International Joint Conference on Artificial Intelligence, 162–164.
 - De Jong, K. A. (1975). An analysis of the behavior of a class of genetic adaptive systems. PhD thesis, University of Michigan.
 - Deb, K. and Agrawal, R. B. (1995). [Simulated binary crossover for continuous search space](https://www.complex-systems.com/abstracts/v09_i02_a02/). Complex Systems 9(2), 115–148.
 - Deb, K. and Goyal, M. (1996). A combined genetic adaptive search (GeneAS) for engineering design. Computer Science and Informatics 26(4), 30–45.
@@ -201,22 +200,22 @@ These operators work for every candidate type.
 - Goldberg, D. E. and Lingle, R., Jr. (1985). Alleles, loci, and the traveling salesman problem. Proceedings of an International Conference on Genetic Algorithms and Their Applications, 154–159.
 - Gustafson, S., Burke, E. K. and Krasnogor, N. (2005). [On improving genetic programming for symbolic regression](https://doi.org/10.1109/CEC.2005.1554780). 2005 IEEE Congress on Evolutionary Computation 1, 912–919.
 - Herrera, F., Lozano, M. and Sánchez, A. M. (2003). [A taxonomy for the crossover operator for real-coded genetic algorithms: An experimental study](https://doi.org/10.1002/int.10091). International Journal of Intelligent Systems 18(3), 309–338.
-- Holland, J. H. (1975). Adaptation in natural and artificial systems. University of Michigan Press.
+- Holland, J. H. (1975). Adaptation in natural and artificial systems: An introductory analysis with applications to biology, control, and artificial intelligence. University of Michigan Press.
 - Kommenda, M., Kronberger, G., Winkler, S., Affenzeller, M. and Wagner, S. (2013). [Effects of constant optimization by nonlinear least squares minimization in symbolic regression](https://doi.org/10.1145/2464576.2482691). Proceedings of the 15th Annual Conference Companion on Genetic and Evolutionary Computation, 1121–1128.
 - Koza, J. R. (1992). Genetic programming: On the programming of computers by means of natural selection. MIT Press.
 - Luke, S. (2000). [Two fast tree-creation algorithms for genetic programming](https://doi.org/10.1109/4235.873237). IEEE Transactions on Evolutionary Computation 4(3), 274–283.
 - Manzoni, L., Mariot, L. and Tuba, E. (2020). [Balanced crossover operators in genetic algorithms](https://doi.org/10.1016/j.swevo.2020.100646). Swarm and Evolutionary Computation 54, article 100646.
 - Michalewicz, Z. (1992). [Genetic algorithms + data structures = evolution programs](https://doi.org/10.1007/978-3-662-02830-8). Springer.
 - Misevičius, A. and Rubliauskas, D. (2009). [Testing of hybrid genetic algorithms for structured quadratic assignment problems](https://doi.org/10.15388/Informatica.2009.249). Informatica 20(2), 255–272.
-- Mühlenbein, H., Gorges-Schleuter, M. and Krämer, O. (1988). [Evolution algorithms in combinatorial optimization](<https://doi.org/10.1016/0167-8191(88)90098-1>). Parallel Computing 7(1), 65–85.
+- Mühlenbein, H. (1991). [Evolution in time and space: The parallel genetic algorithm](https://doi.org/10.1016/B978-0-08-050684-5.50023-9). Foundations of Genetic Algorithms, 316–337.
 - Mühlenbein, H. and Schlierkamp-Voosen, D. (1993). [Predictive models for the breeder genetic algorithm I. Continuous parameter optimization](https://doi.org/10.1162/evco.1993.1.1.25). Evolutionary Computation 1(1), 25–49.
-- Oliver, I. M., Smith, D. J. and Holland, J. R. C. (1987). A study of permutation crossover operators on the traveling salesman problem. Proceedings of the Second International Conference on Genetic Algorithms, 224–230.
+- Oliver, I. M., Smith, D. J. and Holland, J. R. C. (1987). A study of permutation crossover operators on the traveling salesman problem. Genetic Algorithms and Their Applications: Proceedings of the Second International Conference on Genetic Algorithms, 224–230.
 - Poli, R., Langdon, W. B. and McPhee, N. F. (2008). A field guide to genetic programming. Lulu.com.
 - Rechenberg, I. (1973). Evolutionsstrategie: Optimierung technischer Systeme nach Prinzipien der biologischen Evolution. Frommann-Holzboog.
 - Schwefel, H.-P. (1981). Numerical optimization of computer models. Wiley.
 - Syswerda, G. (1989). Uniform crossover in genetic algorithms. Proceedings of the Third International Conference on Genetic Algorithms, 2–9.
 - Syswerda, G. (1991). Schedule optimization using genetic algorithms. In Davis, L. (ed.), Handbook of genetic algorithms, Van Nostrand Reinhold, 332–349.
-- Tate, D. M. and Smith, A. E. (1995). [A genetic approach to the quadratic assignment problem](<https://doi.org/10.1016/0305-0548(93)E0020-T>). Computers and Operations Research 22(1), 73–83.
+- Tate, D. M. and Smith, A. E. (1995). [A genetic approach to the quadratic assignment problem](<https://doi.org/10.1016/0305-0548(93)E0020-T>). Computers & Operations Research 22(1), 73–83.
 - Wagner, S. and Affenzeller, M. (2005). SexualGA: Gender-specific selection for genetic algorithms. Proceedings of the 9th World Multi-Conference on Systemics, Cybernetics and Informatics 4, 76–81.
 - Wendt, O. (1995). [Tourenplanung durch Einsatz naturanaloger Verfahren: Integration von genetischen Algorithmen und Simulated Annealing](https://doi.org/10.1007/978-3-663-09046-5). Deutscher Universitätsverlag.
 - Whitley, D., Starkweather, T. and Fuquay, D. (1989). Scheduling problems and traveling salesmen: The genetic edge recombination operator. Proceedings of the Third International Conference on Genetic Algorithms, 133–140.

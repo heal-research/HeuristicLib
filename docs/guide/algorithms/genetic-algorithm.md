@@ -27,4 +27,4 @@ If many children are identical, inspect the parents and mutation settings. If a 
 ## References
 
 - De Jong, K. A. (1975). An analysis of the behavior of a class of genetic adaptive systems. PhD thesis, University of Michigan.
-- Holland, J. H. (1975). Adaptation in natural and artificial systems. University of Michigan Press.
+- Holland, J. H. (1975). Adaptation in natural and artificial systems: An introductory analysis with applications to biology, control, and artificial intelligence. University of Michigan Press.

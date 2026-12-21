@@ -260,7 +260,8 @@ public static class Sbx
 /// </summary>
 /// <remarks>
 /// Described as simulated binary crossover (SBX) by Deb and Agrawal (1995), Simulated Binary Crossover for Continuous
-/// Search Space, Complex Systems 9(2).
+/// Search Space, Complex Systems 9(2). The bounded spread and the per-variable, exchange and swap probabilities follow
+/// the SBX implementation of pymoo.
 /// </remarks>
 public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>
 {

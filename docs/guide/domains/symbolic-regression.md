@@ -130,8 +130,8 @@ A regression metric is an `IPredictionMetric<double>`, as
 [data and machine learning](/guide/domains/data-and-machine-learning#metrics)
 explains, and the problem keeps its regression metrics in `PredictionMetrics`.
 The static class `ExpressionMetrics` offers `Length`, `VariableCount`, the number of
-variable occurrences, and `Complexity`. All three are minimized. `Complexity`, the
-measure of Kommenda et al. (2015), scores the tree recursively, from its leaves to
+variable occurrences, and `Complexity`. All three are minimized. `Complexity`, adapted
+from the measure of Kommenda et al. (2015), scores the tree recursively, from its leaves to
 its root:
 
 - A variable scores 2 and any other terminal, such as a constant, scores 1.
