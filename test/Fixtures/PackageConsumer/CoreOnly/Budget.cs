@@ -2,5 +2,5 @@ using HEAL.HeuristicLib.Execution;
 
 namespace PackageConsumer;
 
-/// <summary>A configuration whose author forgot to declare its stored setting <see cref="Limit"/>.</summary>
+/// <summary>Omitting a parameter for Limit would trigger HLib0004 if the core package installed the analyzers.</summary>
 public sealed record Budget(int Limit) : IConfigurationNode;

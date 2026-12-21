@@ -9,7 +9,5 @@
 
     <ItemGroup>
         <Compile Include="../Roundtrip.cs" />
-        <!-- The core package brings no analyzers, so the setting that ForgottenSetting reports compiles here. -->
-        <Compile Include="../ForgottenSetting/Budget.cs" />
     </ItemGroup>
 </Project>

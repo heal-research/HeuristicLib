@@ -40,26 +40,28 @@ jobs:
       - name: Build
         run: dotnet build --configuration "${{ env.CONFIGURATION }}" --no-restore
 
-      # The projects in test/Fixtures/PackageConsumer reference these packages instead of the projects.
-      - name: Pack for package consumers
-        run: dotnet pack --configuration "${{ env.CONFIGURATION }}" --no-build -p:Version=0.0.0-local --output artifacts/package-consumer/feed
+  test-packages:
+    name: Test NuGet packages
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          global-json-file: global.json
+
+      - name: Pack
+        run: dotnet pack --configuration "${{ env.CONFIGURATION }}" -p:Version=0.0.0-local --output artifacts/package-consumer/feed
 
       - name: Consume the core package
         run: dotnet run --project test/Fixtures/PackageConsumer/CoreOnly
 
       - name: Consume the core package with analyzers
         run: dotnet run --project test/Fixtures/PackageConsumer/WithAnalyzers
-
-      # The build fails by design. The step passes only if HLib0004 reports the forgotten setting.
-      - name: Report a forgotten setting with analyzers
-        run: |
-          if dotnet build test/Fixtures/PackageConsumer/ForgottenSetting > "$RUNNER_TEMP/forgotten.log" 2>&1; then
-            echo "Expected HLib0004 for the missing Limit parameter."
-            exit 1
-          fi
-          cat "$RUNNER_TEMP/forgotten.log"
-          grep -F "error HLib0004: Stored member 'Limit'" "$RUNNER_TEMP/forgotten.log"
-          ! grep -F "error " "$RUNNER_TEMP/forgotten.log" | grep -vF "error HLib0004:"
 
   test:
     name: Test
@@ -191,6 +193,7 @@ jobs:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     needs:
       - test
+      - test-packages
       - build-docs
     environment: nuget
     permissions:

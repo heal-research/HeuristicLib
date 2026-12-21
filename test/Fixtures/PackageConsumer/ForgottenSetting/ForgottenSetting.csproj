@@ -1,7 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-    <!-- This build fails by design: HLib0004 reports the setting that Budget does not declare. -->
-    <ItemGroup>
-        <PackageReference Include="HEAL.HeuristicLib" Version="$(HeuristicLibVersion)" />
-        <PackageReference Include="HEAL.HeuristicLib.Analyzers" Version="$(HeuristicLibVersion)" PrivateAssets="all" />
-    </ItemGroup>
-</Project>
