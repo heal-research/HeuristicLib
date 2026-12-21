@@ -74,9 +74,13 @@ public sealed class ConfigurationDescription
             if (!inputs.TryAdd(name, new ParameterDescription(name, Substitute(declaration.ValueType), declaration.Parameter, argument, required, nullable, declaration.Descriptor)))
                 throw new InvalidOperationException($"{name}: duplicate parameter on '{id}'.");
         }
+        // Construction sets only declared inputs, and only a property makes one required, so these members could build unset.
         var missing = type.GetProperties().FirstOrDefault(p => p.IsDefined(typeof(RequiredMemberAttribute)) && !inputs.ContainsKey(p.Name));
         if (missing != null)
             throw new InvalidOperationException($"{missing.Name}: required member has no declared parameter.");
+        var field = type.GetFields().FirstOrDefault(f => f.IsDefined(typeof(RequiredMemberAttribute)));
+        if (field != null)
+            throw new InvalidOperationException($"{field.Name}: required field is unsupported; declare a required property.");
 
         // A semantic choice selects a type argument. It has no instance parameter, and no other input may determine that argument.
         var choices = ImmutableArray.CreateBuilder<TypeChoice>();

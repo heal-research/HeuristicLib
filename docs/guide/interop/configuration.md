@@ -41,7 +41,7 @@ opened.ValidateReferences().ThrowIfInvalid();
 
 ## Experimental JSON conventions
 
-The envelope contains a positive integer `version`, a `root` definition and optional named `definitions`. A definition has a `type` and optional `parameters`. A link uses `{"$ref":"mutation"}`. The writer sorts keys ordinally and escapes structured data containing reserved fields with `$data`. Unknown configuration types and settings survive editing. Extra envelope fields and duplicate keys are errors.
+The envelope contains a positive integer `version`, a `root` definition and optional named `definitions`. A definition has a `type` and optional `parameters`. A link uses `{"$ref":"mutation"}`. The writer sorts keys ordinally and escapes structured data containing reserved fields with `$data`. Unknown configuration types and settings survive editing. Extra envelope fields and duplicate keys are errors. The writer rejects unpaired UTF-16 surrogates in text and keys to preserve them losslessly.
 
 Integers within JavaScript's safe range and finite nonintegral doubles use JSON numbers. The writer tags integral doubles (including negative zero) and nonfinite doubles with `$real`, larger integers with `$integer` and decimals with `$decimal`. For example, `1` and `{"$real":"1"}` preserve the count and fraction alternatives even after a JavaScript client rewrites the JSON. These tags are experimental. The editor preserves positive version numbers when the document uses the current JSON structure. A newer format that adds envelope or definition fields can still fail to parse. HLib does not migrate documents. Only version `1` can currently be built.
 
@@ -103,7 +103,7 @@ var pipeline = catalog.Describe("PipelineMutator").Bind(slot.ValueType);
 var children = pipeline.Parameters["ChildOperators"];
 ```
 
-The constructor calls its input `childMutators` and maps it to the inherited `ChildOperators` with `[ConfigurationArgument]`. Use the document key `ChildOperators` when editing the document. For a list, `ValueType` describes one element. `ConstructorArgument` identifies the argument and its full input type.
+The constructor calls its input `childMutators` and maps it to the inherited `ChildOperators` with `[ConfigurationArgument]`. Use the document key `ChildOperators` when editing the document. When `IsList` is true, `ValueType` describes one element. `ConstructorArgument` identifies the argument and its full input type.
 
 - `IsRequired` means the document must supply the key. `IsNullable` tells you whether explicit null is accepted.
 - Check `HasKnownDefault` before using `DefaultValue`. A constructor can specify a known null default. An optional property such as `PopulationSize` receives its initializer during construction, so its default is unknown to the description.
@@ -158,6 +158,8 @@ For open types, inference matches type arguments exactly. It does not search for
 
 ## Find candidates for a child slot
 
+Before creating a draft, call `catalog.FindCompatible(typeof(IAlgorithm<RealVector>), execution)` to choose a root algorithm. Pass a closed configuration class or interface. You can omit the execution signature when the problem is still unknown.
+
 Query the catalog when a user opens a child selector. An incomplete draft is sufficient. The following example asks about the genetic algorithm's mutation slot before any children have been selected.
 
 ```csharp
@@ -168,7 +170,7 @@ var choices = matches.Where(match => match.Compatibility != ConfigurationCompati
     .Select(match => match.ToPortable()).ToArray();
 ```
 
-If you already have the slot description, call `catalog.FindCompatible(ga.Parameters["Mutator"], execution)`. Both queries return describable entries ordered by identifier. Use `catalog.Validate()` to see why an entry was skipped. Multiple possible contracts remain conditional until the slot is refined. Each match includes the candidate description with any bindings inferred from the slot. The portable result contains the identifier, decision and reason.
+If you already have the slot description, call `catalog.FindCompatible(ga.Parameters["Mutator"], execution)`. All three queries return describable entries ordered by identifier. Use `catalog.Validate()` to see why an entry was skipped. Multiple possible contracts remain conditional until the slot is refined. Each match includes the candidate description with any bindings inferred from the slot. The portable result contains the identifier, decision and reason.
 
 - **Compatible** means the declared slot and known execution requirements fit. For example, a Gaussian mutator fits this bounded real-vector execution.
 - **Conditional** means a decision depends on unresolved type arguments, missing execution information, selected children or an instance's own support check. A pipeline can require further checks for each mutator it contains.
@@ -221,7 +223,7 @@ assert mutator["shape"] == {"kind": "configuration"}
 
 ### Add a setting type
 
-Implement `IConfigurationValueConverter<T>` for a setting. Return the portable shape from `Describe`, write a document value in `Encode`, and validate that representation in `Decode`. For a sequence shape, the catalog checks items before decoding and reports mismatches at paths such as `Target[0]`. The converter still checks requirements such as the number of coordinates.
+Implement `IConfigurationValueConverter<T>` for a setting. Return the portable shape from `Describe`, write a document value in `Encode`, and validate that representation in `Decode`. For a sequence shape, the catalog checks items before decoding and reports mismatches at paths such as `Target[0]`. The converter still checks requirements such as the number of coordinates. Shape checks preserve the original value kind. A JavaScript client can write `2.0` as `2`, so a converter for real coordinates should handle both `ConfigurationValue.Real` and exactly representable `ConfigurationValue.Integer` values.
 
 Mark a public, concrete, nongeneric converter class with `[ConfigurationConverter]` and give it a public parameterless constructor. `Discover` creates converters from trusted assemblies before filtering. An invalid declaration or duplicate conversion fails discovery. Include the HLib assembly to discover `RealVectorConverter` and `CountOrFractionConverter`, or register them explicitly.
 
@@ -237,7 +239,7 @@ Use the returned catalog for description, export and construction. Filtering it 
 
 ## Authoring and limits
 
-A handwritten configuration can participate through its static parameter declarations and a public constructor. Match constructor argument names to the declared parameters, ignoring case. An argument with a name of its own, such as `childMutators`, names the parameter it initializes with `[ConfigurationArgument(nameof(ChildOperators))]`. `catalog.Validate()` reports an attribute that names no declared parameter or one the argument cannot receive. Mark the concrete record with `[Configuration("stable-id")]`. The optional [parameter generator](/contributing/architecture/operator-implementation#optional-parameter-generation) can supply the declarations. Generating them alone leaves the type out of discovery.
+A handwritten configuration can participate through its static parameter declarations and a public constructor. Use properties for required inputs. Required fields are unsupported. Match constructor argument names to the declared parameters, ignoring case. An argument with a name of its own, such as `childMutators`, names the parameter it initializes with `[ConfigurationArgument(nameof(ChildOperators))]`. `catalog.Validate()` reports an attribute that names no declared parameter or one the argument cannot receive. Mark the concrete record with `[Configuration("stable-id")]`. The optional [parameter generator](/contributing/architecture/operator-implementation#optional-parameter-generation) can supply the declarations. Generating them alone leaves the type out of discovery.
 
 Use trusted assemblies. Constructing a configuration invokes the selected type's code, including its default initializers. Restrict the catalog before calling `Build`.
 

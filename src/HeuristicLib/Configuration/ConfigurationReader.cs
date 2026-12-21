@@ -16,6 +16,8 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
 {
     private const string Summary = "The configuration document cannot be built";
 
+    private static readonly MethodInfo OwnedValueArray = typeof(ValueArray).GetMethod(nameof(ValueArray.FromOwnedArray))!;
+
     private enum Mode
     {
         Collect,
@@ -260,7 +262,10 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             var item = Visit(list.Items[i], parameter.ValueType, $"{path}[{i}]");
             items?.SetValue(item, i);
         }
-        return items;
+        // Constructors accept the array directly. WithParameterValue requires the descriptor's ValueArray<T>.
+        if (items == null || parameter.ConstructorArgument != null)
+            return items;
+        return OwnedValueArray.MakeGenericMethod(parameter.ValueType).Invoke(null, [items]);
     }
 
     private object? Setting(Value value, ParameterDescription parameter, string path)
