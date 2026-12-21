@@ -92,6 +92,25 @@ public sealed class RandomEngineTests
         Draws(random, 4).ShouldBe(Enumerable.Range(0, 4).Select(_ => engine.NextUInt64()));
     }
 
+    // Batches fork a generator for every item, also for operations that draw nothing.
+    [Fact]
+    public void Engine_IsCreatedByTheFirstDrawOnly()
+    {
+        var seeds = new List<ulong>();
+        var random = RandomNumberGenerator.Create(0, new RandomProfile(new SimpleKeyCombiner(), seed =>
+        {
+            seeds.Add(seed);
+            return new Pcg64DxsmEngine(seed);
+        }));
+
+        var fork = random.Fork(1UL).Fork(2UL);
+        seeds.ShouldBeEmpty();
+
+        var expected = new Pcg64DxsmEngine(new SimpleKeyCombiner().Combine(new SimpleKeyCombiner().Combine(new SimpleKeyCombiner().Combine(0, 0), 1), 2));
+        Draws(fork, 4).ShouldBe(Enumerable.Range(0, 4).Select(_ => expected.NextUInt64()));
+        seeds.Count.ShouldBe(1);
+    }
+
     // bits: the top 53 give k / 2^53 and the low 11 are ignored, so 0x800 is the first draw above zero
     [Theory]
     [InlineData(0UL, 0.0)]
