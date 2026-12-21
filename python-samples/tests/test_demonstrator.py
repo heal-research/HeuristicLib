@@ -1,0 +1,58 @@
+import json
+import math
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+
+import app as demonstrator
+
+GENERATIONS = 5
+FIT = {
+    "type": "fit",
+    "points": [[x / 10, (x / 10) ** 2 + 1] for x in range(-20, 21)],
+    "params": {"population_size": 20, "generations": GENERATIONS, "seed": 42},
+}
+
+
+def parse_strict_json(text):
+    """Parse a message as the browser's JSON.parse does, which rejects NaN and infinities."""
+
+    def reject(constant):
+        raise ValueError(f"{constant} is not valid JSON")
+
+    return json.loads(text, parse_constant=reject)
+
+
+def test_curve_replaces_non_finite_values_with_none():
+    curve = demonstrator._curve([0.0, 1.0, 2.0, 3.0], [1.5, math.nan, math.inf, -math.inf])
+
+    assert curve == [[0.0, 1.5], [1.0, None], [2.0, None], [3.0, None]]
+
+
+def test_page_and_the_static_files_it_references_load():
+    with TestClient(demonstrator.app) as client:
+        page = client.get("/")
+        assets = re.findall(r'(?:href|src)="(/static/[^"]+)"', page.text)
+        statuses = {asset: client.get(asset).status_code for asset in assets}
+
+    assert page.status_code == 200
+    assert assets
+    assert statuses == dict.fromkeys(assets, 200)
+
+
+def test_fit_streams_each_generation_as_strict_json_before_the_result():
+    with TestClient(demonstrator.app) as client, client.websocket_connect("/ws") as websocket:
+        websocket.send_json(FIT)
+        messages = [parse_strict_json(websocket.receive_text())]
+        while messages[-1]["type"] not in ("result", "error"):
+            messages.append(parse_strict_json(websocket.receive_text()))
+
+    *generations, result = messages
+    assert result["type"] == "result", result
+    assert [(message["type"], message["gen"], message["totalGens"]) for message in generations] == [
+        ("generation", generation, GENERATIONS) for generation in range(1, GENERATIONS + 1)
+    ]
+    assert all(message["bestCurve"] for message in generations)
+    assert result["expression"]
+    assert result["curve"]
