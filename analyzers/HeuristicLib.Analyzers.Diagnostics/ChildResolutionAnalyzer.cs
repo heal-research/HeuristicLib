@@ -38,7 +38,7 @@ public sealed class ChildResolutionAnalyzer : DiagnosticAnalyzer
             return;
 
         // A bridge delegates to its own hook. A child of the same type is still a different receiver.
-        if (IsSelfReceiver(invocation.Expression) || !IsConstructionContext(context, invocation))
+        if (IsSelfReceiver(context, invocation.Expression) || !IsConstructionContext(context, invocation))
             return;
 
         context.ReportDiagnostic(Diagnostic.Create(Rule, invocation.GetLocation()));
@@ -70,17 +70,9 @@ public sealed class ChildResolutionAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-    private static bool IsSelfReceiver(ExpressionSyntax expression)
-    {
-        if (expression is IdentifierNameSyntax or GenericNameSyntax)
-            return true;
-        if (expression is not MemberAccessExpressionSyntax member)
-            return false;
-        var receiver = member.Expression;
-        while (receiver is ParenthesizedExpressionSyntax or CastExpressionSyntax)
-            receiver = receiver is ParenthesizedExpressionSyntax parentheses ? parentheses.Expression : ((CastExpressionSyntax)receiver).Expression;
-        return receiver is ThisExpressionSyntax or BaseExpressionSyntax;
-    }
+    private static bool IsSelfReceiver(SyntaxNodeAnalysisContext context, ExpressionSyntax expression) =>
+        expression is IdentifierNameSyntax or GenericNameSyntax
+        || (expression is MemberAccessExpressionSyntax member && CurrentInstance.Is(member.Expression, context.SemanticModel, context.CancellationToken));
 
     private static bool HasContract(INamedTypeSymbol type, string name) =>
         ExecutionTypes.Is(type, name) || type.AllInterfaces.Any(contract => ExecutionTypes.Is(contract, name));

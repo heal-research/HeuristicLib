@@ -63,6 +63,9 @@ jobs:
       - name: Consume the core package with analyzers
         run: dotnet run --project test/Fixtures/PackageConsumer/WithAnalyzers
 
+      - name: Report violations with the packaged analyzers
+        run: bash test/Fixtures/PackageConsumer/check-violations.sh
+
   test:
     name: Test
     runs-on: ubuntu-latest

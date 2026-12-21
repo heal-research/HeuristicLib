@@ -216,6 +216,66 @@ public class OperatorAuthoringAnalyzerTests
         diagnostic.GetMessage().ShouldContain("'builds'");
     }
 
+    [Theory]
+    [InlineData("(Calls, local) = (1, 2);", "Calls")]
+    [InlineData("(Calls, (local, this.Offset)) = (1, (2, 3));", "Calls", "Offset")]
+    [InlineData("((Calls), local) = (1, 2);", "Calls")]
+    [InlineData("(Calls) = 1;", "Calls")]
+    [InlineData("(this.Calls)++;", "Calls")]
+    [InlineData("Calls >>>= 1;", "Calls")]
+    [InlineData("this!.Calls = 1;", "Calls")]
+    [InlineData("((Settings)this).Calls = 1;", "Calls")]
+    [InlineData("((ICounter)this!).Calls++;", "Calls")]
+    [InlineData("(this as ICounter)!.Calls = 1;", "Calls")]
+    public async Task ConfigurationMutationRule_ReportsEachMemberWrittenOnTheCurrentInstance(string statement, params string[] members)
+    {
+        var diagnostics = await AnalyzeAsync(SettingsRunning(statement));
+
+        diagnostics.Select(static diagnostic => diagnostic.GetMessage().Split('\'')[1]).ShouldBe(members, ignoreOrder: true);
+    }
+
+    [Theory]
+    [InlineData("((Other)this).Calls = 1;")]
+    [InlineData("(another.Calls, local) = (1, 2);")]
+    [InlineData("(var first, local) = (1, 2);")]
+    [InlineData("var created = new Settings { Calls = 1, Offset = 2 };")]
+    [InlineData("var changed = this! with { Calls = 1 };")]
+    public async Task ConfigurationMutationRule_AllowsWritesToOtherInstances(string statement)
+    {
+        var diagnostics = await AnalyzeAsync(SettingsRunning(statement));
+
+        diagnostics.ShouldBeEmpty();
+    }
+
+    // The constructor initializes its own instance, so its deconstruction is allowed in every case.
+    private static string SettingsRunning(string statement) => Preamble + $$"""
+        file interface ICounter
+        {
+            int Calls { get; set; }
+        }
+
+        file sealed class Other
+        {
+            public int Calls { get; set; }
+        }
+
+        file sealed record Settings : ICounter, IConfigurationNode
+        {
+            public Settings() => (Calls, Offset) = (1, 2);
+
+            public int Calls { get; set; }
+            public int Offset { get; set; }
+
+            public static explicit operator Other(Settings settings) => new Other();
+
+            public void Run(Settings another)
+            {
+                var local = 0;
+                {{statement}}
+            }
+        }
+        """;
+
     private static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string source)
     {
         var platformAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES"))

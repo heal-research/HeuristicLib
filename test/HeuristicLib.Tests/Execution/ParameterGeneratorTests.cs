@@ -345,6 +345,39 @@ public sealed class ParameterGeneratorTests
             """, MetadataReference.CreateFromImage(image.ToArray()));
     }
 
+    [Fact]
+    public void DocumentationWarnings_CoverConsumerMembersButNotGeneratedOnes()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var parseOptions = ParseOptions.WithDocumentationMode(DocumentationMode.Diagnose);
+        var source = CSharpSyntaxTree.ParseText("""
+            using HEAL.HeuristicLib.Execution;
+
+            namespace Consumer;
+
+            /// <summary>A documented configuration.</summary>
+            public partial record Settings : IConfigurationNode
+            {
+                /// <summary>A documented setting.</summary>
+                [Parameter]
+                public double Rate { get; init; }
+
+                public double Half => Rate / 2;
+            }
+            """, parseOptions, cancellationToken: token);
+        var compilation = CSharpCompilation.Create(Consumer, [source], References, CompilationOptions);
+
+        Driver(parseOptions: parseOptions).RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics, token);
+
+        diagnostics.ShouldBeEmpty();
+        output.GetTypeByMetadataName("Consumer.Settings")!.GetMembers("RateParameter").ShouldHaveSingleItem();
+        var warning = output.GetDiagnostics(token)
+            .Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning && diagnostic.Location.IsInSource)
+            .ShouldHaveSingleItem();
+        warning.Id.ShouldBe("CS1591");
+        warning.GetMessage().ShouldContain("Settings.Half");
+    }
+
     // Results compare by value, so an edit outside a record reuses its generated source instead of regenerating it.
     [Fact]
     public void EditOutsideMarkedRecords_ReusesGeneratedSources()
@@ -498,10 +531,10 @@ public sealed class ParameterGeneratorTests
             CompilationOptions);
     }
 
-    private static GeneratorDriver Driver(bool trackSteps = false)
+    private static GeneratorDriver Driver(bool trackSteps = false, CSharpParseOptions? parseOptions = null)
     {
         return CSharpGeneratorDriver.Create(
-            [new ParameterGenerator().AsSourceGenerator()], parseOptions: ParseOptions,
+            [new ParameterGenerator().AsSourceGenerator()], parseOptions: parseOptions ?? ParseOptions,
             driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackSteps));
     }
 

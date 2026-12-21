@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <ItemGroup>
+        <PackageReference Include="HEAL.HeuristicLib" Version="$(HeuristicLibVersion)" />
+        <PackageReference Include="HEAL.HeuristicLib.Analyzers" Version="$(HeuristicLibVersion)" PrivateAssets="all" />
+    </ItemGroup>
+</Project>

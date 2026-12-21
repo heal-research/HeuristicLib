@@ -8,5 +8,6 @@ namespace PackageConsumer;
 [Configuration("sample.offset")]
 public sealed partial record Offset([property: Parameter] double Amount) : IConfigurationNode<IAdaptation>
 {
+    /// <inheritdoc/>
     public IAdaptation CreateExecutionNode(ResolutionScope scope) => new AdaptedOffset { Offset = Amount };
 }

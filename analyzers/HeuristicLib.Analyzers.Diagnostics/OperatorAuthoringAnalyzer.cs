@@ -45,6 +45,7 @@ public sealed class OperatorAuthoringAnalyzer : DiagnosticAnalyzer
                 SyntaxKind.OrAssignmentExpression,
                 SyntaxKind.LeftShiftAssignmentExpression,
                 SyntaxKind.RightShiftAssignmentExpression,
+                SyntaxKind.UnsignedRightShiftAssignmentExpression,
                 SyntaxKind.CoalesceAssignmentExpression);
 
             startContext.RegisterSyntaxNodeAction(
@@ -110,6 +111,22 @@ public sealed class OperatorAuthoringAnalyzer : DiagnosticAnalyzer
     // Every configuration is reusable settings: operators, algorithms and consumer-defined roles alike.
     private static void AnalyzeMutationTarget(SyntaxNodeAnalysisContext context, ExpressionSyntax target, INamedTypeSymbol? configurationContract)
     {
+        while (target is ParenthesizedExpressionSyntax parentheses)
+        {
+            target = parentheses.Expression;
+        }
+
+        // A deconstruction writes every element of its tuple, at any depth.
+        if (target is TupleExpressionSyntax tuple)
+        {
+            foreach (var element in tuple.Arguments)
+            {
+                AnalyzeMutationTarget(context, element.Expression, configurationContract);
+            }
+
+            return;
+        }
+
         var enclosingSymbol = context.SemanticModel.GetEnclosingSymbol(target.SpanStart, context.CancellationToken);
         if (enclosingSymbol is not IMethodSymbol method
             || method.MethodKind is MethodKind.Constructor or MethodKind.StaticConstructor or MethodKind.PropertySet or MethodKind.EventAdd or MethodKind.EventRemove
@@ -123,8 +140,7 @@ public sealed class OperatorAuthoringAnalyzer : DiagnosticAnalyzer
         var targetSymbol = context.SemanticModel.GetSymbolInfo(target, context.CancellationToken).Symbol;
         if (targetSymbol is not IFieldSymbol and not IPropertySymbol
             || targetSymbol.IsStatic
-            || !IsDeclaredOnCurrentType(targetSymbol, method.ContainingType)
-            || !IsCurrentInstanceAccess(target))
+            || !IsCurrentInstanceAccess(context, target, targetSymbol, method.ContainingType))
         {
             return;
         }
@@ -148,11 +164,13 @@ public sealed class OperatorAuthoringAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-    private static bool IsCurrentInstanceAccess(ExpressionSyntax expression) => expression switch
+    // A bare name in a nested member initializer can belong to an unrelated object. A cast can reach a member through an interface.
+    private static bool IsCurrentInstanceAccess(SyntaxNodeAnalysisContext context, ExpressionSyntax target, ISymbol member, INamedTypeSymbol containingType) => target switch
     {
-        IdentifierNameSyntax => true,
+        IdentifierNameSyntax => IsDeclaredOnCurrentType(member, containingType),
         MemberAccessExpressionSyntax memberAccess
-        => memberAccess.Expression is ThisExpressionSyntax or BaseExpressionSyntax,
+            => CurrentInstance.Is(memberAccess.Expression, context.SemanticModel, context.CancellationToken)
+                && IsOrImplements(containingType, member.ContainingType),
         _ => false
     };
 }
