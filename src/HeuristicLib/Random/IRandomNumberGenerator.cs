@@ -11,6 +11,10 @@ namespace HEAL.HeuristicLib.Random;
 /// example an algorithm that calls several operators, therefore forks one generator for each call under a key of its own.
 /// Two calls with the same generator would repeat each other's forks.
 /// </para>
+/// <para>
+/// Draws change the generator without synchronization, so only one thread at a time may draw from it. Concurrent draws can
+/// repeat values. Fork the generator once for each concurrent unit of work instead.
+/// </para>
 /// </remarks>
 public interface IRandomNumberGenerator
 {

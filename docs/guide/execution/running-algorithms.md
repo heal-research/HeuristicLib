@@ -35,6 +35,16 @@ Use `RunStreaming` when the caller needs progress:
 
 Each call on the configuration starts a new run. To continue an execution after ending enumeration early, retain an [explicit run](#pause-and-resume-an-explicit-run).
 
+### Keep the calling thread free
+
+The calling thread does the work, also with `RunToCompletionAsync` and `RunStreaming`. Runs started one after another therefore do not overlap, and a run started on a user interface thread freezes the window. Move the run to the thread pool with `Task.Run`. For a stream, move the whole loop, because the thread that asks for a state computes it:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#run-in-background{csharp}
+
+`Progress<T>` calls back on the user interface thread that created it. [Experiments](./experiments#control-concurrency) run their trials on the thread pool for you.
+
+Do not call the blocking `RunToCompletion` or `Complete` on a user interface thread, and do not read an algorithm's stream there with a synchronous `foreach`. Any algorithm that awaits, such as a `CycleAlgorithm` after a cycle without any state, would wait forever for the thread you block.
+
 ## Stopping budgets
 
 Population algorithms stop after `MaximumGenerations` at the latest, 1000 by default. `CMAEvolutionStrategy` can stop earlier and gives its reason in `StopReason`. `OffspringSelectionGeneticAlgorithm` also stops when a generation reaches `MaximumSelectionPressure`. `HillClimber` has no generation limit and ends when a step finds no improvement.

@@ -89,20 +89,30 @@ public class RunningAlgorithmsDocumentationSpecs
     public async Task AStoppedRunCompletesAndANewRunCanStartFromItsLastState()
     {
         var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));
-        var algorithm = CreateAlgorithm();
+        var click = new ClickInSecondIteration();
+        var algorithm = click.Await(CreateAlgorithm());
         using var stopButton = new CancellationTokenSource();
-        await stopButton.CancelAsync();
 
+        async Task<PopulationState<RealVector>> StopRun()
+        {
 #pragma warning disable xUnit1051 // a reader of the published example has no test context
-        #region stop-run
-        var stoppable = algorithm.TerminatedBy(new CancellationTokenTerminator<RealVector>(stopButton.Token));
-        var run = stoppable.CreateRun(problem, RandomNumberGenerator.Create(seed: 1));
-        var lastState = await run.CompleteAsync();
-        #endregion stop-run
+            #region stop-run
+            var stoppable = algorithm.TerminatedBy(new CancellationTokenTerminator<RealVector>(stopButton.Token));
+            var run = stoppable.CreateRun(problem, RandomNumberGenerator.Create(seed: 1));
+            // On the thread pool, so that this thread can handle the button meanwhile.
+            var lastState = await Task.Run(() => run.CompleteAsync());
+            #endregion stop-run
 #pragma warning restore xUnit1051
 
-        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
-        (await run.Stream().CountAsync(TestContext.Current.CancellationToken)).ShouldBe(0);
+            run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+            (await run.Stream().CountAsync(TestContext.Current.CancellationToken)).ShouldBe(0);
+            return lastState;
+        }
+
+        var stopping = StopRun();
+        await click.PerformAsync(stopping, stopButton.Cancel);
+        var lastState = await stopping;
+        Best(lastState).ShouldBe(Best((await StatesWithoutInterruption(problem))[1]));
 
 #pragma warning disable xUnit1051 // a reader of the published example has no test context
         #region start-from-last-state
@@ -122,67 +132,125 @@ public class RunningAlgorithmsDocumentationSpecs
         var pauseButton = new PauseButton();
         var shown = new List<PopulationState<RealVector>>();
         void Show(PopulationState<RealVector> state) => shown.Add(state);
-        IAlgorithm<RealVector, PopulationState<RealVector>> plain = CreateAlgorithm();
-        var generations = 0;
-        // The button is clicked while the second generation is produced.
-        var algorithm = plain.Substitute(plain.Iterations.Observing(_ =>
-        {
-            if (++generations == 2)
-                pauseButton.Click();
-        }));
+        var click = new ClickInSecondIteration();
+        var algorithm = click.Await(CreateAlgorithm());
 
+        async Task<PopulationState<RealVector>> PauseAndResumeRun()
+        {
 #pragma warning disable xUnit1051 // a reader of the published example has no test context
-        #region pause-run
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1));
-        pauseButton.Clicked += run.RequestPause;
+            #region pause-run
+            var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1));
+            pauseButton.Clicked += run.RequestPause;
 
-        var state = await run.CompleteAsync();
-        if (run.LifecycleState == RunLifecycleState.Paused)
-        {
-            Show(state); // The state of the iteration that was in progress.
-            state = await run.CompleteAsync(); // Continues where the run paused.
-        }
-        #endregion pause-run
+            // On the thread pool, so that this thread can handle the button meanwhile.
+            var state = await Task.Run(() => run.CompleteAsync());
+            if (run.LifecycleState == RunLifecycleState.Paused)
+            {
+                Show(state); // The state of the iteration that was in progress.
+                state = await Task.Run(() => run.CompleteAsync()); // Continues where the run paused.
+            }
+            #endregion pause-run
 #pragma warning restore xUnit1051
 
+            run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+            return state;
+        }
+
+        var pausing = PauseAndResumeRun();
+        await click.PerformAsync(pausing, pauseButton.Click);
+        var finalState = await pausing;
+
         // Pausing loses no state and does not change the result.
-        var withoutPause = await plain.RunStreaming(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: TestContext.Current.CancellationToken).ToListAsync(TestContext.Current.CancellationToken);
+        var withoutPause = await StatesWithoutInterruption(problem);
         shown.Select(Best).ShouldBe([Best(withoutPause[1])]);
-        Best(state).ShouldBe(Best(withoutPause[^1]));
-        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+        Best(finalState).ShouldBe(Best(withoutPause[^1]));
+    }
+
+    [Fact]
+    public async Task ARunInTheBackgroundLeavesTheCallingThreadFree()
+    {
+        var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));
+        var click = new ClickInSecondIteration();
+        var algorithm = click.Await(CreateAlgorithm());
+        var random = RandomNumberGenerator.Create(seed: 1);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var expectedStates = await StatesWithoutInterruption(problem);
+        var rendered = 0;
+        var allRendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void RenderProgress(PopulationState<RealVector> state)
+        {
+            if (Interlocked.Increment(ref rendered) == expectedStates.Count)
+                allRendered.SetResult();
+        }
+
+        async Task RunInBackground()
+        {
+#pragma warning disable xUnit1051 // a reader of the published example has no test context
+            #region run-in-background
+            IProgress<PopulationState<RealVector>> progress = new Progress<PopulationState<RealVector>>(RenderProgress);
+            await Task.Run(async () =>
+            {
+                await foreach (var state in algorithm.RunStreaming(problem, random, cancellationToken: cancellationToken))
+                    progress.Report(state);
+            });
+            #endregion run-in-background
+#pragma warning restore xUnit1051
+        }
+
+        var running = RunInBackground();
+        await click.PerformAsync(running, static () => { });
+        await running;
+        await allRendered.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
     }
 
     [Fact]
     public async Task ACanceledRunKeepsTheStatesItYielded()
     {
         var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));
-        var algorithm = CreateAlgorithm();
+        var click = new ClickInSecondIteration();
+        var algorithm = click.Await(CreateAlgorithm());
         using var cancellation = new CancellationTokenSource();
         var cancellationToken = cancellation.Token;
-#pragma warning disable S1172 // the published example passes the state it shows
-        void ShowProgress(PopulationState<RealVector> state) => cancellation.Cancel();
-#pragma warning restore S1172
+        var shown = new List<PopulationState<RealVector>>();
+        void ShowProgress(PopulationState<RealVector> state) => shown.Add(state);
 
-        #region cancel-run
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: cancellationToken);
-        PopulationState<RealVector>? lastState = null;
-        try
+        async Task CancelRun()
         {
-            await foreach (var state in run.Stream())
+#pragma warning disable xUnit1051 // a reader of the published example has no test context
+            #region cancel-run
+            var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: cancellationToken);
+            PopulationState<RealVector>? lastState = null;
+            try
             {
-                lastState = state;
-                ShowProgress(state);
+                // On the thread pool, so that this thread can cancel the token meanwhile.
+                await Task.Run(async () =>
+                {
+                    await foreach (var state in run.Stream())
+                    {
+                        lastState = state;
+                        ShowProgress(state);
+                    }
+                });
             }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            // lastState is the last state before the cancellation, or null.
-        }
-        #endregion cancel-run
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // lastState is the last state before the cancellation, or null.
+            }
+            #endregion cancel-run
+#pragma warning restore xUnit1051
 
-        lastState.ShouldNotBeNull();
-        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
-        Should.Throw<InvalidOperationException>(() => run.Stream());
+            lastState.ShouldBeSameAs(shown[^1]);
+            run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+            Should.Throw<InvalidOperationException>(() => run.Stream());
+        }
+
+        var canceling = CancelRun();
+        await click.PerformAsync(canceling, cancellation.Cancel);
+        await canceling;
+
+        var withoutCancellation = await StatesWithoutInterruption(problem);
+        shown.Select(Best).ShouldBe(withoutCancellation.Take(shown.Count).Select(Best));
+        shown.Count.ShouldBe(2);
     }
 
     [Fact]
@@ -212,6 +280,45 @@ public class RunningAlgorithmsDocumentationSpecs
         public event Action? Clicked;
 
         public void Click() => Clicked?.Invoke();
+    }
+
+    // Lets a test click a button in the second iteration from the code that started the run. The iteration waits for the
+    // click, so a run that keeps the thread of its caller fails.
+    private sealed class ClickInSecondIteration
+    {
+        private readonly TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly ManualResetEventSlim performed = new();
+        private int iterations;
+
+        public IAlgorithm<RealVector, PopulationState<RealVector>> Await(IAlgorithm<RealVector, PopulationState<RealVector>> algorithm)
+        {
+            return algorithm.Substitute(algorithm.Iterations.Observing(_ =>
+            {
+                if (Interlocked.Increment(ref iterations) != 2)
+                    return;
+                waiting.SetResult();
+                performed.Wait(TimeSpan.FromSeconds(10)).ShouldBeTrue("The run kept the thread that started it.");
+            }));
+        }
+
+        public async Task PerformAsync(Task running, Action click)
+        {
+            await Task.WhenAny(waiting.Task, running).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            if (!waiting.Task.IsCompleted)
+            {
+                // Throws the failure of a run that ended too early.
+                await running;
+                Assert.Fail("The run ended before its second iteration.");
+            }
+
+            click();
+            performed.Set();
+        }
+    }
+
+    private static async Task<IReadOnlyList<PopulationState<RealVector>>> StatesWithoutInterruption(TestFunctionProblem problem)
+    {
+        return await CreateAlgorithm().RunStreaming(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: TestContext.Current.CancellationToken).ToListAsync(TestContext.Current.CancellationToken);
     }
 
     private static double Best(PopulationState<RealVector> state) => state.Population.EvaluatedCandidates.Min(candidate => candidate.ObjectiveVector[0]);
