@@ -112,6 +112,17 @@ public sealed class SymbolicExpressionCompilerTests
         (FixedConstant(1.0) * product).Build().Compile().ToInfixString().ShouldBe("(x0 * x1)");
     }
 
+    // Adding zero turns -0 into 0, so removing the addition keeps the sign that the division then exposes.
+    [Theory]
+    [InlineData(true, double.NegativeInfinity)]
+    [InlineData(false, double.PositiveInfinity)]
+    public void Compile_RemovingAnAdditionOfZeroKeepsTheSignOfNegativeZero(bool optimize, double expected)
+    {
+        var expression = (FixedConstant(1.0) / (Variable("x") + FixedConstant(0.0))).Build();
+
+        expression.Compile(optimize).EvaluateSingleRow(("x", -0.0)).ShouldBe(expected);
+    }
+
     [Fact]
     public void Compile_DoesNotApplyUnsafeAnnihilatorOrDivisionRewrites()
     {
