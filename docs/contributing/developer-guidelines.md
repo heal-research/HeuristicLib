@@ -564,6 +564,8 @@ Expose a direct static implementation when the candidate or genotype does not al
 - Use search space overloads as thin adapters unless the search space is the true dependency.
 - Order adapters before the core overload and delegate inward.
 - Validate at the public boundary. Use a trusted private implementation to avoid repeated checks.
+- Put the static method on the operator, not in a separate class beside it. Do not collect shared logic in a class named `Helper` or `Utils`.
+- An operator may call another operator's public static methods, but not its internal ones (§ 3.3). `RoundedBlendAlphaBetaCrossover`, for example, uses `BlendAlphaBetaCrossover.BlendEnds`.
 
 ### § 8.9 Group extensions by user facing concern
 
