@@ -162,9 +162,19 @@ public class ExperimentDocumentationSpecs
     [Fact]
     public async Task APausedExperimentContinuesWithTheSameResults()
     {
-        var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
-        var experiment = CreateAlgorithm().Repeat(4);
         var cancellationToken = TestContext.Current.CancellationToken;
+        var testFunction = new TestFunctionProblem(new RastriginFunction(dimension: 4));
+        using var pauseRequested = new ManualResetEventSlim();
+        var evaluations = 0;
+        // Trials run ahead of the loop that shows them, so they could all end before the click. The two active trials get
+        // enough evaluations for one first state and then wait for the click.
+        var problem = FuncProblem.Create((RealVector candidate) =>
+        {
+            if (Interlocked.Increment(ref evaluations) > 2 * PopulationSize)
+                pauseRequested.Wait(cancellationToken);
+            return testFunction.TestFunction.Evaluate(candidate);
+        }, testFunction.SearchSpace, testFunction.Objective);
+        var experiment = CreateAlgorithm().Repeat(4);
         var pauseButton = new PauseButton();
         var shownStates = 0;
         IReadOnlyList<PopulationState<RealVector>>? finalStates = null;
@@ -173,7 +183,10 @@ public class ExperimentDocumentationSpecs
         {
             Console.WriteLine($"repetition {repetition}: best {Best(state):F4}");
             if (++shownStates == 1)
+            {
                 pauseButton.Click();
+                pauseRequested.Set();
+            }
         }
         void ShowResults<TTrial>(IReadOnlyList<(TTrial Trial, PopulationState<RealVector> State)> results) =>
             finalStates = [.. results.Select(result => result.State)];
@@ -274,6 +287,8 @@ public class ExperimentDocumentationSpecs
         (await MedianOf(algorithm with { Mutator = tunedMutator })).ShouldBeLessThan(before);
     }
 
+    private const int PopulationSize = 100;
+
     private sealed class PauseButton
     {
         public event Action? Clicked;
@@ -289,7 +304,7 @@ public class ExperimentDocumentationSpecs
             new RealCreator(),
             new UniformArithmeticCrossover { Alpha = 0.7 },
             new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
-            populationSize: 100,
+            populationSize: PopulationSize,
             maximumGenerations: 100,
             mutationRate: 0.2);
     }
