@@ -171,7 +171,7 @@ public class ExperimentDocumentationSpecs
         var problem = FuncProblem.Create((RealVector candidate) =>
         {
             if (Interlocked.Increment(ref evaluations) > 2 * PopulationSize)
-                pauseRequested.Wait(cancellationToken);
+                pauseRequested.Wait(TimeSpan.FromSeconds(30), cancellationToken).ShouldBeTrue("The first state did not arrive.");
             return testFunction.TestFunction.Evaluate(candidate);
         }, testFunction.SearchSpace, testFunction.Objective);
         var experiment = CreateAlgorithm().Repeat(4);

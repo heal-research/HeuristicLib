@@ -96,7 +96,13 @@ public static class AlgorithmExtensions
         /// <param name="initialState">An optional starting state.</param>
         /// <param name="cancellationToken">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
-        /// <remarks>Keep an explicit run to read analysis results. Execution yielding no state has no last state.</remarks>
+        /// <remarks>
+        /// Keep an explicit run to read analysis results. Execution yielding no state has no last state.
+        /// <para>
+        /// Do not call this method on a user interface thread. An algorithm that awaits would wait forever for the thread
+        /// that this method blocks.
+        /// </para>
+        /// </remarks>
         public TSearchState RunToCompletion<TProblem, TSearchSpace>(
             Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
             where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
@@ -197,7 +203,13 @@ public static class AlgorithmExtensions
         /// <param name="initialState">An optional starting state.</param>
         /// <param name="cancellationToken">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
-        /// <remarks>Keep an explicit run to read analysis results. Execution yielding no state has no last state.</remarks>
+        /// <remarks>
+        /// Keep an explicit run to read analysis results. Execution yielding no state has no last state.
+        /// <para>
+        /// Do not call this method on a user interface thread. An algorithm that awaits would wait forever for the thread
+        /// that this method blocks.
+        /// </para>
+        /// </remarks>
         public TSearchState RunToCompletion<TSearchSpace>(
             IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
             where TSearchSpace : class, ISearchSpace<TCandidate>

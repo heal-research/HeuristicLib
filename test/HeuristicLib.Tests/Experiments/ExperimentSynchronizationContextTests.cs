@@ -54,6 +54,34 @@ public sealed class ExperimentSynchronizationContextTests
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
     }
 
+    // Leaving the loop waits for the trial in progress. The gate opens only once the thread blocks in that wait.
+    [Fact]
+    public async Task Stream_CanBeLeftWhileATrialComputesOnAThreadWhoseContextCannotRunContinuations()
+    {
+        var gate = new StepGate();
+        var run = ExperimentTestSupport.CreateRun(new SteppingAlgorithm(3, gate.BeforeStep).Repeat(2));
+        var leaving = new TaskCompletionSource<Thread>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var left = RunOnBlockedContext(() =>
+        {
+            foreach (var _ in run.Stream())
+            {
+                if (leaving.TrySetResult(Thread.CurrentThread))
+                    break;
+            }
+
+            return true;
+        });
+        await gate.WaitUntilHoldingAsync(1, TestContext.Current.CancellationToken);
+        var thread = await leaving.Task.WaitAsync(Limit, TestContext.Current.CancellationToken);
+        SpinWait.SpinUntil(() => thread.ThreadState.HasFlag(ThreadState.WaitSleepJoin), Limit).ShouldBeTrue();
+        gate.Open();
+        await left;
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+        run.Trials.Select(trial => trial.Run.LifecycleState).ShouldBe([RunLifecycleState.Paused, RunLifecycleState.Ready]);
+    }
+
     // The canceled stream disposes the paused trial on the thread that enumerates it.
     [Fact]
     public async Task Stream_DisposesAPausedTrialOnAThreadWhoseContextCannotRunContinuations()

@@ -39,7 +39,7 @@ public class RunningAlgorithmsDocumentationSpecs
         }
 
         var stopping = StopRun();
-        await click.PerformAsync(stopButton.Cancel);
+        await click.PerformAsync(stopping, stopButton.Cancel);
         var lastState = await stopping;
         Best(lastState).ShouldBe(Best((await StatesWithoutInterruption(problem))[1]));
 
@@ -86,7 +86,7 @@ public class RunningAlgorithmsDocumentationSpecs
         }
 
         var pausing = PauseAndResumeRun();
-        await click.PerformAsync(pauseButton.Click);
+        await click.PerformAsync(pausing, pauseButton.Click);
         var finalState = await pausing;
 
         // Pausing loses no state and does not change the result.
@@ -127,7 +127,7 @@ public class RunningAlgorithmsDocumentationSpecs
         }
 
         var running = RunInBackground();
-        await click.PerformAsync(static () => { });
+        await click.PerformAsync(running, static () => { });
         await running;
         await allRendered.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
     }
@@ -174,7 +174,7 @@ public class RunningAlgorithmsDocumentationSpecs
         }
 
         var canceling = CancelRun();
-        await click.PerformAsync(cancellation.Cancel);
+        await click.PerformAsync(canceling, cancellation.Cancel);
         await canceling;
 
         var withoutCancellation = await StatesWithoutInterruption(problem);
@@ -230,9 +230,16 @@ public class RunningAlgorithmsDocumentationSpecs
             }));
         }
 
-        public async Task PerformAsync(Action click)
+        public async Task PerformAsync(Task running, Action click)
         {
-            await waiting.Task;
+            await Task.WhenAny(waiting.Task, running).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            if (!waiting.Task.IsCompleted)
+            {
+                // Throws the failure of a run that ended too early.
+                await running;
+                Assert.Fail("The run ended before its second iteration.");
+            }
+
             click();
             performed.Set();
         }
