@@ -65,7 +65,7 @@ public class ConfigurationValidationTests
         diagnostic.Path.ShouldBe("Child.ChildOperators[1].Limit");
         seen.Contexts.ShouldBe([(null, null)]);
 
-        ResolutionScope.Create().For<int, AnySpace, FuncProblem<int, AnySpace>>(Problem).Resolve(new OnAnotherProblem(new Recording(seen)));
+        ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, AnySpace, FuncProblem<int, AnySpace>>(Problem).Resolve(new OnAnotherProblem(new Recording(seen)));
         seen.Contexts[^1].ShouldBe((WithoutTotalOrder, WithoutTotalOrder.SearchSpace));
     }
 
@@ -119,7 +119,7 @@ public class ConfigurationValidationTests
     [Fact]
     public void Resolution_RejectsBeforeBuildingAndLeavesTheScopeUsable()
     {
-        var scope = ResolutionScope.Create().For<int, AnySpace, FuncProblem<int, AnySpace>>(Problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, AnySpace, FuncProblem<int, AnySpace>>(Problem);
         var constructions = new Tally();
         var rejected = new Limited(-1) { Constructions = constructions };
 
@@ -137,7 +137,7 @@ public class ConfigurationValidationTests
     {
         var seen = new Seen();
         var recording = new Recording(seen);
-        var scope = ResolutionScope.Create().For<int, AnySpace, FuncProblem<int, AnySpace>>(Problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, AnySpace, FuncProblem<int, AnySpace>>(Problem);
 
         scope.Resolve(recording);
         scope.Resolve(recording);
@@ -152,7 +152,7 @@ public class ConfigurationValidationTests
 
         SearchConfigurationValidation.Validate(new Scheduled(schedule), Problem, Execution).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Schedule.Steps");
         Should.Throw<InvalidOperationException>(() => ResolutionScope.Create().Resolve(schedule)).Message.ShouldContain("Steps: must be positive, but is 0");
-        ResolutionScope.Create().Resolve(schedule with { Steps = 1 }).ShouldNotBeNull();
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve(schedule with { Steps = 1 }).ShouldNotBeNull();
     }
 
     [Fact]

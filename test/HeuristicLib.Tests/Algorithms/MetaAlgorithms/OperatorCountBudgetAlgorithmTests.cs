@@ -286,14 +286,14 @@ public class OperatorCountBudgetAlgorithmTests
         var counter = new Counter();
         var terminator = new AfterOperatorCountTerminator<RealVector>(counter, maximumCount);
 
-        IsTerminal(terminator, ResolutionScope.Create()).ShouldBeTrue();
+        IsTerminal(terminator, ResolutionScope.Create(TestContext.Current.CancellationToken)).ShouldBeTrue();
     }
 
     [Fact]
     public void AfterOperatorDurationTerminator_IsTerminalAtMaximumDuration()
     {
         var duration = new Duration();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var terminator = new AfterOperatorDurationTerminator<RealVector>(
             duration,
             maximumDuration: TimeSpan.FromSeconds(2));
@@ -309,7 +309,7 @@ public class OperatorCountBudgetAlgorithmTests
     public void AfterOperatorDurationTerminator_IsImmediatelyTerminal_WhenMaximumDurationIsNotPositive()
     {
         var duration = new Duration();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         IsTerminal(new AfterOperatorDurationTerminator<RealVector>(duration, TimeSpan.Zero), scope).ShouldBeTrue();
         IsTerminal(new AfterOperatorDurationTerminator<RealVector>(duration, TimeSpan.FromTicks(-1)), scope).ShouldBeTrue();

@@ -158,7 +158,7 @@ public sealed class CustomWrapperDocumentationSpecs
         var problem = FuncProblem.Create((RealVector candidate) => candidate[0] * candidate[0], searchSpace, SingleObjective.Minimize);
         var random = RandomNumberGenerator.Create(42);
         IReadOnlyList<RealVector> parents = [new RealVector(0.0)];
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var original = scope.For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(logged);
         var repeated = scope.For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(logged);
         var rebound = scope.CreateChildScope().For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(logged);
@@ -166,7 +166,7 @@ public sealed class CustomWrapperDocumentationSpecs
         original.Mutate(parents, random);
         repeated.Mutate(parents, random);
         rebound.Mutate(parents, random);
-        var independent = ResolutionScope.Create()
+        var independent = ResolutionScope.Create(TestContext.Current.CancellationToken)
             .For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(logged);
         independent.Mutate(parents, random);
 

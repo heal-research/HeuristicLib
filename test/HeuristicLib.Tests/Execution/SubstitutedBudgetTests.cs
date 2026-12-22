@@ -216,7 +216,7 @@ public class SubstitutedBudgetTests
     {
         var (box, m) = NewMutator();
         var a = NewCaller("A", 3, 1, m, box);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(a.LimitedToInvocations(m, 5), Problem);
         scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(a, Problem);

@@ -52,7 +52,7 @@ public class ExperimentSpecs
         var gridB = ga.AsParameterGrid().VaryBy(GeneticAlgorithm<RealVector>.SelectorParameter, [tournament2, tournament4]);
         var experiment = Experiment.Create([gridA, gridB], repetitions: 5);
 
-        var gridRun = Experiment.Create(gridA).CreateRun([rastrigin10, rastrigin20], RandomNumberGenerator.Create(42), [best]);
+        var gridRun = Experiment.Create(gridA).CreateRun([rastrigin10, rastrigin20], RandomNumberGenerator.Create(42), [best], cancellationToken: TestContext.Current.CancellationToken);
         gridRun.Trials.Length.ShouldBe(8);
 
         var run = experiment.CreateRun([rastrigin10, rastrigin20], RandomNumberGenerator.Create(42), [best], cancellationToken: TestContext.Current.CancellationToken);
@@ -92,7 +92,7 @@ public class ExperimentSpecs
 
         var experiment = Experiment.Create([.. generated.Select(configuration => configuration.AsParameterGrid())]);
         var independent = experiment with { ShareRandomStreamsAcrossParameterCandidates = false };
-        var run = independent.CreateRun(problems, RandomNumberGenerator.Create(42));
+        var run = independent.CreateRun(problems, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         run.Trials.Select(trial => (trial.ProblemPosition, trial.ParameterCandidateIndex, trial.Repetition))
             .ShouldBe([(0, 0, 0), (0, 1, 0), (1, 0, 0), (1, 1, 0)]);

@@ -14,7 +14,7 @@ public sealed class TriggerTests
     [Fact]
     public void PeriodicChecksCountIndependentlyInEachConsumer()
     {
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var trigger = Trigger.EveryNthIteration(2);
         var first = scope.CreateChildScope().Resolve(trigger);
         var second = scope.CreateChildScope().Resolve(trigger);
@@ -30,7 +30,7 @@ public sealed class TriggerTests
     [Fact]
     public void EachConsumerObservesChangesSinceItsOwnConstruction()
     {
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var version = new Counter();
         var trigger = Trigger.OnChange(version.Clock);
         var first = scope.CreateChildScope().Resolve(trigger);

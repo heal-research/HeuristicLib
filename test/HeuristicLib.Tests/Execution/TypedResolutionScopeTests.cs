@@ -13,7 +13,7 @@ public sealed class TypedResolutionScopeTests
     public void AFourArgumentScope_HeldAsAThreeArgumentScope_ChecksItsOwnSearchState()
     {
         var source = new SingleSolutionMutator();
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var withoutState = root.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(Problem);
         withoutState.TryResolve(source, out var rejected, out var rejection).ShouldBeFalse();
         rejected.ShouldBeNull();
@@ -36,7 +36,7 @@ public sealed class TypedResolutionScopeTests
     [Fact]
     public void AFourArgumentScope_ResolvesAllSevenCandidateRoles()
     {
-        var scope = ResolutionScope.Create()
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken)
             .For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>(Problem);
         var creator = new UniformDistributedCreator();
         var crossover = new SelectFirstParentCrossover<RealVector>();
@@ -92,7 +92,7 @@ public sealed class TypedResolutionScopeTests
     [Fact]
     public void ASelectorUsesTheObjectiveOfItsBoundProblem()
     {
-        var scope = ResolutionScope.Create()
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken)
             .For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>(Problem);
         var problemWithAnotherObjective = new ProblemWithObjective(Problem, SingleObjective.Maximize);
         var selector = new BestSelector<RealVector>();

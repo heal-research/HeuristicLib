@@ -22,7 +22,7 @@ public class AnalysisUsabilityTests
         var first = evaluator.Invocations.Trace(observation => observation.ObjectiveVectors[0][0], retention: firstPolicy);
         var second = evaluator.Invocations.Trace(observation => observation.ObjectiveVectors[0][0], retention: secondPolicy);
         var placed = evaluator.Substitute(first, second);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         foreach (var candidate in Enumerable.Range(1, 5))
             Evaluate(scope, placed, candidate);
@@ -39,7 +39,7 @@ public class AnalysisUsabilityTests
         var count = 0;
         var trace = Analyzer.Trace([firstEvaluator.Invocations, secondEvaluator.Invocations], observation => count += observation.ObjectiveVectors.Count);
         var placed = new TwoEvaluators(firstEvaluator, secondEvaluator).Substitute(trace.Expand());
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         Evaluate(scope, placed.First, 1, 2);
         Evaluate(scope, placed.Second, 3, 4);
@@ -53,7 +53,7 @@ public class AnalysisUsabilityTests
         IOperator<Evaluation, int> evaluator = new ManualEvaluator();
         var count = 0;
         var trace = Analyzer.Trace([evaluator.Invocations, evaluator.Invocations], observation => count += observation.ObjectiveVectors.Count);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         Evaluate(scope, evaluator.Substitute(trace), 1, 2);
 
@@ -69,7 +69,7 @@ public class AnalysisUsabilityTests
         var problem = new TestFunctionProblem(new SphereFunction(1));
         var mutations = mutator.Invocations.Trace(observation => observation.Offspring.Count);
         var evaluations = evaluator.Invocations.Trace(observation => observation.Candidates.Count);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var scope = root.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem);
 
         scope.Resolve(mutator.Substitute(mutations)).Mutate([new RealVector(2.0)], RandomNumberGenerator.Create(1));
@@ -95,7 +95,9 @@ public class AnalysisUsabilityTests
             try
             {
                 // Keep the function active long enough for another worker to reach the same trace.
+#pragma warning disable S2925 // the sleep widens the overlap and nothing waits for it
                 Thread.Sleep(1);
+#pragma warning restore S2925
                 return count += observation.ObjectiveVectors.Count;
             }
             finally
@@ -104,7 +106,7 @@ public class AnalysisUsabilityTests
             }
         });
         var placed = evaluator.Substitute(trace);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         using var start = new Barrier(4);
         var workers = Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
         {
@@ -127,7 +129,7 @@ public class AnalysisUsabilityTests
         var secondEvaluator = new ManualEvaluator();
         var analyzer = new SeparateEvaluatorAnalyzer(firstEvaluator, secondEvaluator);
         var placed = new TwoEvaluators(firstEvaluator, secondEvaluator).Substitute(analyzer);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         Evaluate(scope, placed.First, 1, 2);
         Evaluate(scope, placed.Second, 3, 4, 5);
@@ -144,7 +146,7 @@ public class AnalysisUsabilityTests
         var first = evaluator.Invocations.Trace(observation => observation.ObjectiveVectors.Count, clocks: [clock.Clock, clock.Clock]);
         var second = evaluator.Invocations.Trace(observation => observation.ObjectiveVectors.Count, clocks: [clock.Clock]);
         var placed = evaluator.Substitute(first, second, evaluator.Invocations.CountingCandidates(clock));
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         Evaluate(scope, placed, 1, 2);
         Evaluate(scope, placed, 3, 4, 5);
@@ -185,7 +187,7 @@ public class AnalysisUsabilityTests
         var trace = evaluator.Invocations.Trace(observation => observation.ObjectiveVectors[0][0],
             retention: new UnknownDecisionRetention());
         var placed = evaluator.Substitute(trace);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         var exception = Should.Throw<InvalidOperationException>(() => Evaluate(scope, placed, 1));
         exception.Message.ShouldContain("unknown decision");

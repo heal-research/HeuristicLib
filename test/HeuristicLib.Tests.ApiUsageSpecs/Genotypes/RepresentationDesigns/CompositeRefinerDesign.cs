@@ -80,7 +80,7 @@ public sealed class CompositeRefinerDesignSpecs
     {
         var problem = new ThiefProblem(cities: 3, items: 2);
         var refiner = new CompositeRefiner<ThiefCandidate, ThiefSpace>([new ReverseRefiner().On(ThiefSpace.Part1), new ClearRefiner().On(ThiefSpace.Part2)]);
-        var executor = ResolutionScope.Create().Resolve<ThiefCandidate, ThiefSpace, ThiefProblem>(refiner, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<ThiefCandidate, ThiefSpace, ThiefProblem>(refiner, problem);
 
         var refined = executor.Refine([new ThiefCandidate([0, 1, 2], [true, true])], RandomNumberGenerator.Create(0));
 

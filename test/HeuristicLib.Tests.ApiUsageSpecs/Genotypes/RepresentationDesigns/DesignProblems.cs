@@ -55,6 +55,6 @@ internal sealed class PacedTourProblem(TravelingSalesmanProblem tours)
 
     public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<Mixed> candidates, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
-        return [.. candidates.Select(candidate => new ObjectiveVector(Tours.Evaluate(candidate.Part1, random)[0] / candidate.Part2[0]))];
+        return [.. candidates.Select(candidate => new ObjectiveVector(Tours.Evaluate(candidate.Part1, random, cancellationToken)[0] / candidate.Part2[0]))];
     }
 }

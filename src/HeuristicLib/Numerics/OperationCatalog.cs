@@ -144,12 +144,12 @@ internal static class OperationCatalog
     private static NumericOperationInfo[] BuildInfo()
     {
         var lookup = new NumericOperationInfo[HighestOperationValue() + 1];
-        foreach (var declaration in Declarations)
+        foreach (var info in Declarations.Select(declaration => declaration.Info))
         {
-            if (lookup[(int)declaration.Info.Operation].Operation != Operation.Invalid)
-                throw new InvalidOperationException($"Operation {declaration.Info.Operation} is declared more than once.");
+            if (lookup[(int)info.Operation].Operation != Operation.Invalid)
+                throw new InvalidOperationException($"Operation {info.Operation} is declared more than once.");
 
-            lookup[(int)declaration.Info.Operation] = declaration.Info;
+            lookup[(int)info.Operation] = info;
         }
 
         return lookup;

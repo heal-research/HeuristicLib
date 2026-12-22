@@ -108,7 +108,7 @@ public class ConfigurationSharingTests
     {
         var (box, m) = Mutator();
         var budget = NewCaller("A", 3, 1, m, box).LimitedToInvocations(m, 5);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         var limited = scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(budget, Problem);
         var bare = scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(budget.Algorithm, Problem);
@@ -172,7 +172,7 @@ public class ConfigurationSharingTests
     {
         var (_, m) = Mutator();
         var limited = m.LimitEvaluations(2);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(limited, Problem);
 
         scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(limited, Problem).ShouldBeSameAs(executor);

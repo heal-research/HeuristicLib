@@ -22,7 +22,7 @@ public class TraceCompositionTests
         var counter = new Counter();
         var clock = counter.Clock;
         IClock mixed = clock;
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         var reading = scope.Results.Result(mixed);
         scope.Results.Result<IClockReading<long>>(clock).ShouldBeSameAs(reading);

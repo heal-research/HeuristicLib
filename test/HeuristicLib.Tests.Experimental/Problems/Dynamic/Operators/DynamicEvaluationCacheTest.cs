@@ -94,7 +94,7 @@ public class DynamicEvaluationCacheTests
     {
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10);
         var cached = new MisalignedEvaluator(returnedCount).CachedPerEpoch();
-        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(cached, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(cached, problem);
         var first = new DummyGenotype(1);
         var second = new DummyGenotype(2);
 
@@ -110,7 +110,7 @@ public class DynamicEvaluationCacheTests
     {
         var problem = new FuncProblem<DummyGenotype, DummySearchSpace>(static candidate => (double)candidate.Value, new DummySearchSpace(), SingleObjective.Minimize);
         var source = new ProblemEvaluator<DummyGenotype>().CachedPerEpoch();
-        var scope = ResolutionScope.Create().For<DummyGenotype, DummySearchSpace, FuncProblem<DummyGenotype, DummySearchSpace>>(problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<DummyGenotype, DummySearchSpace, FuncProblem<DummyGenotype, DummySearchSpace>>(problem);
 
         scope.TryResolve(source, out var executor, out var reason).ShouldBeFalse();
 
@@ -124,7 +124,7 @@ public class DynamicEvaluationCacheTests
     {
         var problem = new FuncProblem<int, UnrestrictedSearchSpace<int>>(static candidate => (double)candidate, UnrestrictedSearchSpace<int>.Instance, SingleObjective.Minimize);
         IOperator<int> source = new DynamicCachingEvaluator<int, int>(new ProblemEvaluator<int>(), CacheKeySelection<int>.Identity);
-        var scope = ResolutionScope.Create().For<int, UnrestrictedSearchSpace<int>, FuncProblem<int, UnrestrictedSearchSpace<int>>, PopulationState<int>>(problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, UnrestrictedSearchSpace<int>, FuncProblem<int, UnrestrictedSearchSpace<int>>, PopulationState<int>>(problem);
 
         // Deliberately bypass preflight to exercise the construction hook's defensive mismatch.
 #pragma warning disable HLib0001
@@ -140,7 +140,7 @@ public class DynamicEvaluationCacheTests
         using var firstProblem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000) { ScoreEpoch = true };
         using var secondProblem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000) { ScoreEpoch = true };
         var source = new ProblemEvaluator<DummyGenotype>().CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var first = scope.Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, firstProblem);
         var second = scope.Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, secondProblem);
         first.ShouldNotBeSameAs(second);
@@ -161,7 +161,7 @@ public class DynamicEvaluationCacheTests
         using var firstProblem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000) { ScoreEpoch = true };
         using var secondProblem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000) { ScoreEpoch = true };
         var source = new ReevaluationInterceptor<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(new ProblemEvaluator<DummyGenotype>());
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var first = scope.Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, firstProblem);
         var second = scope.Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, secondProblem);
         var state = Population.From([new DummyGenotype(1).ToEvaluated(new ObjectiveVector(99))]).ToPopulationState();
@@ -178,7 +178,7 @@ public class DynamicEvaluationCacheTests
     {
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000, UpdatePolicy.AfterEachIteration);
         var source = new CountingEvaluator().CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance) with { GraceCount = 1 };
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var first = scope.Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
         var second = scope.Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
         first.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom);
@@ -217,7 +217,7 @@ public class DynamicEvaluationCacheTests
             release.Wait(TimeSpan.FromSeconds(10)).ShouldBeTrue();
         });
         var source = evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         scope.Share(source);
         var first = scope.Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
         var second = scope.CreateChildScope().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
@@ -225,7 +225,7 @@ public class DynamicEvaluationCacheTests
             executor.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom), TestContext.Current.CancellationToken)).ToArray();
         try
         {
-            scored.Wait(TimeSpan.FromSeconds(10)).ShouldBeTrue();
+            scored.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken).ShouldBeTrue();
             problem.UpdateOnce();
         }
         finally
@@ -244,7 +244,7 @@ public class DynamicEvaluationCacheTests
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000) { ScoreEpoch = true };
         var evaluator = new CountingEvaluator();
         var source = evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance) with { GraceCount = 20 };
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         scope.Share(source);
         var first = scope.Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
         var second = scope.CreateChildScope().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
@@ -283,7 +283,7 @@ public class DynamicEvaluationCacheTests
         problem.CurrentEpoch.ShouldBe(0);
         problem.Evaluations.ShouldBe(0L);
 
-        problem.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom)[0][0].ShouldBe(1.0);
+        problem.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0].ShouldBe(1.0);
         problem.Evaluations.ShouldBe(1L);
     }
 
@@ -292,7 +292,7 @@ public class DynamicEvaluationCacheTests
     {
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000) { ScoreEpoch = true };
         var evaluator = new CountingEvaluator();
-        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance), problem);
         executor.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom);
         problem.RequestUpdate();
 
@@ -315,7 +315,7 @@ public class DynamicEvaluationCacheTests
     {
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 1, UpdatePolicy.AfterEachEvaluation) { ScoreEpoch = true };
         var evaluator = new CountingEvaluator();
-        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance), problem);
 
         executor.Evaluate([new DummyGenotype(1), new DummyGenotype(2), new DummyGenotype(2)], TestRandoms.NoRandom)
             .Select(result => result[0]).ShouldBe([0.0, 1.0, 1.0]);
@@ -333,7 +333,7 @@ public class DynamicEvaluationCacheTests
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000) { ScoreEpoch = true };
         var calls = 0;
         var evaluator = new CallbackEvaluator(() => { if (++calls == 1) problem.UpdateOnce(); });
-        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance), problem);
 
         executor.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom).Single()[0].ShouldBe(0.0);
         calls.ShouldBe(1);
@@ -360,7 +360,7 @@ public class DynamicEvaluationCacheTests
                 problem.UpdateOnce();
             throw failure;
         });
-        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance), problem);
         executor.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom);
 
         Should.Throw<InvalidOperationException>(() => executor.Evaluate([new DummyGenotype(2)], TestRandoms.NoRandom)).ShouldBeSameAs(failure);
@@ -405,7 +405,7 @@ public class DynamicEvaluationCacheTests
     {
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000);
         var evaluator = new CountingEvaluator();
-        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(evaluator.CachedPerEpoch(), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(evaluator.CachedPerEpoch(), problem);
         var (key, result) = PrimeCache(executor, problem);
         problem.UpdateOnce();
         executor.Evaluate([], TestRandoms.NoRandom).ShouldBeEmpty();
@@ -468,7 +468,7 @@ public class DynamicEvaluationCacheTests
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000) { ScoreEpoch = true };
         var evaluator = new CountingEvaluator();
         var source = evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance) with { GraceCount = 1 };
-        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
         executor.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom);
         executor.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom);
         problem.CurrentEpoch.ShouldBe(0);
@@ -492,7 +492,7 @@ public class DynamicEvaluationCacheTests
             problem.UpdateOnce();
         var evaluator = new CountingEvaluator();
         var source = new ReevaluationInterceptor<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(evaluator);
-        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, problem);
         var state = Population.From([EvaluatedCandidate.From(new DummyGenotype(1), new ObjectiveVector(99))]).ToPopulationState();
 
         executor.Transform(state, null, TestRandoms.NoRandom).ShouldBeSameAs(state);
@@ -505,7 +505,7 @@ public class DynamicEvaluationCacheTests
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000);
         var evaluator = new CountingEvaluator();
         var source = new ReevaluationInterceptor<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(evaluator);
-        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, problem);
         var state = Population.From([EvaluatedCandidate.From(new DummyGenotype(1), new ObjectiveVector(99))]).ToPopulationState();
         for (var epoch = 0; epoch < 3; epoch++)
             problem.UpdateOnce();
@@ -522,7 +522,7 @@ public class DynamicEvaluationCacheTests
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000);
         var evaluator = new CountingEvaluator();
         var source = new ReevaluationInterceptor<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(evaluator);
-        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, problem);
         var state = Population.From([EvaluatedCandidate.From(new DummyGenotype(1), new ObjectiveVector(99))]).ToPopulationState();
         problem.UpdateOnce();
         problem.RequestUpdate();
@@ -543,7 +543,7 @@ public class DynamicEvaluationCacheTests
         var calls = 0;
         var evaluator = new CallbackEvaluator(() => { if (++calls == 1) problem.UpdateOnce(); });
         var source = new ReevaluationInterceptor<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(evaluator);
-        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, problem);
         var state = Population.From([EvaluatedCandidate.From(new DummyGenotype(1), new ObjectiveVector(99))]).ToPopulationState();
         problem.UpdateOnce();
 
@@ -572,7 +572,7 @@ public class DynamicEvaluationCacheTests
             throw failure;
         });
         var source = new ReevaluationInterceptor<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(evaluator);
-        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, problem);
         var state = Population.From([EvaluatedCandidate.From(new DummyGenotype(1), new ObjectiveVector(99))]).ToPopulationState();
         problem.UpdateOnce();
 
@@ -623,7 +623,7 @@ public class DynamicEvaluationCacheTests
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000);
         var evaluator = new CountingEvaluator();
         var source = evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance) with { GraceCount = 3 };
-        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
         var candidate = new DummyGenotype(1);
 
         for (var epoch = 0; epoch < 2; epoch++)
@@ -647,7 +647,7 @@ public class DynamicEvaluationCacheTests
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000);
         var evaluator = new CountingEvaluator();
         var source = evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance) with { GraceCount = 3 };
-        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
         var cached = new DummyGenotype(1);
         var uncached = new DummyGenotype(2);
         executor.Evaluate([cached], TestRandoms.NoRandom);
@@ -674,7 +674,7 @@ public class DynamicEvaluationCacheTests
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000);
         var evaluator = new CountingEvaluator();
         var source = evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance).Counting(evaluator, out var counter);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var calls = scope.Results.Result(counter);
         scope.Share(source);
         var outer = scope.Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
@@ -689,7 +689,7 @@ public class DynamicEvaluationCacheTests
         evaluator.Invocations.ShouldBe(2);
         calls.CurrentCount.ShouldBe(2);
 
-        ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem)
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem)
             .Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom);
         evaluator.Invocations.ShouldBe(3);
         problem.UpdateOnce();
@@ -707,7 +707,7 @@ public class DynamicEvaluationCacheTests
         var references = 0;
         var provider = new FuncBestKnownObjectiveProvider<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(_ => { references++; return new ObjectiveVector(2); });
         var source = new DynamicRelativeQualityEvaluator<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(evaluator, provider);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var outer = root.Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
         var observing = source.Counting(evaluator, out var counter);
         var calls = root.Results.Result(counter);
@@ -717,7 +717,7 @@ public class DynamicEvaluationCacheTests
         outer.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom);
         inner.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom);
         references.ShouldBe(2);
-        ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem)
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem)
             .Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom);
         references.ShouldBe(3);
         problem.UpdateOnce();
@@ -739,7 +739,7 @@ public class DynamicEvaluationCacheTests
             return new ObjectiveVector(problem.CurrentEpoch + 1);
         });
         var source = new DynamicRelativeQualityEvaluator<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(new CountingEvaluator(), provider);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var first = scope.Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, firstProblem);
         var second = scope.Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, secondProblem);
         first.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom);
@@ -759,9 +759,9 @@ public class DynamicEvaluationCacheTests
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000);
         var evaluator = new CountingEvaluator();
         var source = new ReevaluationInterceptor<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(evaluator);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var outer = root.Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, problem);
-        var independent = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, problem);
+        var independent = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, problem);
         var observing = source.Counting(evaluator, out var counter);
         var calls = root.Results.Result(counter);
         var child = root.CreateChildScope();
@@ -819,7 +819,7 @@ public class DynamicEvaluationCacheTests
         var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000);
         var evaluator = new CountingEvaluator();
         var interceptor = new ReevaluationInterceptor<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(evaluator);
-        var executor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(interceptor, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(interceptor, problem);
         var candidate = new DummyGenotype(1);
         var state = Population.From([EvaluatedCandidate.From(candidate, new ObjectiveVector(99.0))]).ToPopulationState();
         var random = RandomNumberGenerator.Create(1);
@@ -840,7 +840,7 @@ public class DynamicEvaluationCacheTests
 
         var cached = inner.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance);
 
-        var res = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(cached, problem).Evaluate(
+        var res = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(cached, problem).Evaluate(
           [new DummyGenotype(1), new DummyGenotype(1), new DummyGenotype(1)],
           TestRandoms.NoRandom);
 
@@ -861,7 +861,7 @@ public class DynamicEvaluationCacheTests
         var problem = new DummyDynamicProblem(env, 10_000); // avoid boundary
         var inner = new CountingEvaluator();
 
-        var cached = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(inner.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance), problem);
+        var cached = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(inner.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance), problem);
 
         _ = cached.Evaluate([new DummyGenotype(1), new DummyGenotype(2)], TestRandoms.NoRandom);
         inner.Invocations.ShouldBe(1);
@@ -882,7 +882,7 @@ public class DynamicEvaluationCacheTests
         var inner = new CountingEvaluator();
 
         var cached = inner.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance);
-        var cachedExecutor = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(cached, problem);
+        var cachedExecutor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(cached, problem);
 
         // Evaluate two distinct keys -> 2 evaluations -> should hit boundary and schedule an epoch change
         _ = cachedExecutor.Evaluate([new DummyGenotype(1), new DummyGenotype(2)], TestRandoms.NoRandom);
@@ -906,7 +906,7 @@ public class DynamicEvaluationCacheTests
         var problem = new DummyDynamicProblem(env, 10_000); // avoid natural boundary
         var inner = new CountingEvaluator();
 
-        var cached = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(inner.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance) with { GraceCount = 3 }, problem);
+        var cached = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(inner.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance) with { GraceCount = 3 }, problem);
 
         // Prime cache (causes 1 tick)
         var dummyGenotype = new DummyGenotype(1);
@@ -941,7 +941,7 @@ public class DynamicEvaluationCacheTests
         var problem = new DummyDynamicProblem(env, 10_000); // avoid natural boundary
         var inner = new CountingEvaluator();
 
-        var cached = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(inner.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance) with { GraceCount = 3 }, problem);
+        var cached = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(inner.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance) with { GraceCount = 3 }, problem);
 
         // Prime cache
         _ = cached.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom);
@@ -971,7 +971,7 @@ public class DynamicEvaluationCacheTests
         var problem = new DummyDynamicProblem(env, 10_000);
         var inner = new CountingEvaluator();
 
-        var cached = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(inner.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance) with { GraceCount = 1 }, problem);
+        var cached = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(inner.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance) with { GraceCount = 1 }, problem);
 
         var epochBefore = problem.CurrentEpoch;
         var evaluationsBefore = problem.Evaluations;
@@ -992,7 +992,7 @@ public class DynamicEvaluationCacheTests
         var env = RandomNumberGenerator.Create(0);
         var problem = new DummyDynamicProblem(env, 10_000);
         var inner = new CountingEvaluator();
-        var cached = ResolutionScope.Create().Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(inner.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance) with { GraceCount = 1 }, problem);
+        var cached = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(inner.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance) with { GraceCount = 1 }, problem);
 
         // prime cache -> ticks=1
         _ = cached.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom);

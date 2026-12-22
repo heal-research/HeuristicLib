@@ -365,7 +365,7 @@ public class SubstitutedAnalysisTests
         IOperator<Checksum, int> checksum = new IncrementingChecksum();
         var reads = new Counter();
         var values = checksum.Invocations.Trace(observation => observation.Result, [reads.Clock]);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.For<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(Problem).Resolve(checksum.Substitute(values, checksum.Invocations.Counting(reads)));
 
         executor.Read(Rng).ShouldBe(1);
@@ -379,7 +379,7 @@ public class SubstitutedAnalysisTests
     {
         IOperator<Checksum, int> checksum = new IncrementingChecksum();
         var counted = checksum.Counting(checksum, out var reads);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.For<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(Problem).Resolve(counted);
 
         executor.Read(Rng);

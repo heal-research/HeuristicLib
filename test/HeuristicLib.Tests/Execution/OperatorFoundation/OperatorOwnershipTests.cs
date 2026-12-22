@@ -25,7 +25,7 @@ public sealed class OperatorOwnershipTests
     [Fact]
     public void NamedConfigurations_ResolveToTheChildExecutor()
     {
-        var typed = Typed(ResolutionScope.Create());
+        var typed = Typed(ResolutionScope.Create(TestContext.Current.CancellationToken));
         IOperator<Mutation, RealVector> mutation = new IdentityMutation();
         var named = mutation.Named("inner").Named("outer");
 
@@ -45,7 +45,7 @@ public sealed class OperatorOwnershipTests
     [Fact]
     public void StatelessEvaluation_ReturnsTheObjectiveVectorFromTheDomainMethod()
     {
-        var typed = Typed(ResolutionScope.Create());
+        var typed = Typed(ResolutionScope.Create(TestContext.Current.CancellationToken));
         IOperator<Evaluation, RealVector> evaluation = new SphereEvaluation();
 
         var result = typed.Resolve(evaluation).Evaluate(Input, RandomNumberGenerator.Create(1));
@@ -56,7 +56,7 @@ public sealed class OperatorOwnershipTests
     [Fact]
     public void ResolveOptional_ReturnsNullForAnAbsentOperator()
     {
-        var typed = Typed(ResolutionScope.Create());
+        var typed = Typed(ResolutionScope.Create(TestContext.Current.CancellationToken));
         IOperator<Mutation, RealVector>? absent = null;
 
         typed.ResolveOptional(absent).ShouldBeNull();
@@ -65,7 +65,7 @@ public sealed class OperatorOwnershipTests
     [Fact]
     public void TryResolve_InfersTheExecutorAndReturnsNoRejectionOnSuccess()
     {
-        var typed = Typed(ResolutionScope.Create());
+        var typed = Typed(ResolutionScope.Create(TestContext.Current.CancellationToken));
         IOperator<Mutation, RealVector> mutation = new IdentityMutation();
 
         var succeeded = typed.TryResolve(mutation, out var resolved, out var reason);
@@ -78,7 +78,7 @@ public sealed class OperatorOwnershipTests
     [Fact]
     public void ConsumerDefinedOperation_ResolvesThroughAGenericTopologyAndName()
     {
-        var typed = Typed(ResolutionScope.Create());
+        var typed = Typed(ResolutionScope.Create(TestContext.Current.CancellationToken));
         IOperator<Checksum, RealVector> checksum = new SharedOperations(new ProbeLog());
         var configured = new Forward<Checksum, RealVector>(checksum).Named("external");
 
@@ -102,7 +102,7 @@ public sealed class OperatorOwnershipTests
     {
         var log = new ProbeLog();
         var source = new SharedOperations(log);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var typed = Typed(root);
         IOperator<Mutation, RealVector> mutation = source;
         IOperator<Evaluation, RealVector> evaluation = source;
@@ -128,10 +128,10 @@ public sealed class OperatorOwnershipTests
     {
         var log = new ProbeLog();
         IOperator<Mutation, RealVector> source = new SharedOperations(log);
-        var first = Typed(ResolutionScope.Create()).Resolve(source);
+        var first = Typed(ResolutionScope.Create(TestContext.Current.CancellationToken)).Resolve(source);
         first.ShouldBeAssignableTo<ILiveValue>().Value = 12;
 
-        var second = Typed(ResolutionScope.Create()).Resolve(source);
+        var second = Typed(ResolutionScope.Create(TestContext.Current.CancellationToken)).Resolve(source);
 
         Invoke(first).ShouldBe(12.0);
         Invoke(second).ShouldBe(3.0);
@@ -145,7 +145,7 @@ public sealed class OperatorOwnershipTests
     {
         var source = new SharedOperations(new ProbeLog());
         IOperator<Termination, RealVector> termination = source;
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var broad = scope.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, ISearchState>(Problem);
         var narrow = scope.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, ProbeState>(Problem);
         if (narrowFirst)
@@ -161,7 +161,7 @@ public sealed class OperatorOwnershipTests
     public void InterceptionViews_ResolveTheStateNamedByTheOperation()
     {
         var interceptor = new IdentityInterceptor(new ProbeLog());
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var exact = root.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, ProbeState>(Problem);
         var broadState = root.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, ISearchState>(Problem);
         var state = new ProbeState();
@@ -177,7 +177,7 @@ public sealed class OperatorOwnershipTests
     public void ChildAndParentScopes_BuildIndependentPrivateState(bool childFirst)
     {
         IOperator<Mutation, RealVector> source = new CountingMutation();
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var child = parent.CreateChildScope();
         if (!childFirst)
             _ = Typed(parent).Resolve(source);
@@ -193,7 +193,7 @@ public sealed class OperatorOwnershipTests
     [Fact]
     public void EqualConfigurations_UseIndependentExecutorsWithinOneScope()
     {
-        var typed = Typed(ResolutionScope.Create());
+        var typed = Typed(ResolutionScope.Create(TestContext.Current.CancellationToken));
         IOperator<Mutation, RealVector> source = new CountingMutation();
         IOperator<Mutation, RealVector> equalCopy = new CountingMutation();
 
@@ -206,7 +206,7 @@ public sealed class OperatorOwnershipTests
     public void SiblingScopes_BuildIndependentPrivateState()
     {
         IOperator<Mutation, RealVector> source = new CountingMutation();
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var left = root.CreateChildScope();
         var right = root.CreateChildScope();
 
@@ -220,7 +220,7 @@ public sealed class OperatorOwnershipTests
     {
         IOperator<Mutation, RealVector> child = new NodeTokenMutation(new ProbeLog());
         IOperator<Mutation, RealVector> source = new ContextualMutation(child);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var first = Typed(root).Resolve(source);
 
         var second = Typed(root.CreateChildScope()).Resolve(source);
@@ -235,7 +235,7 @@ public sealed class OperatorOwnershipTests
     public void CompositeResolvedInAChildScope_UsesTheScopesExistingChildExecutor()
     {
         IOperator<Mutation, RealVector> counter = new CountingMutation();
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var localScope = parent.CreateChildScope();
         var local = Typed(localScope).Resolve(counter);
         var parentComposite = new ContextualMutation(counter);
@@ -253,7 +253,7 @@ public sealed class OperatorOwnershipTests
     {
         var log = new ProbeLog { FailConstruction = true };
         IOperator<Mutation, RealVector> mutation = new SharedOperations(log);
-        var typed = Typed(ResolutionScope.Create());
+        var typed = Typed(ResolutionScope.Create(TestContext.Current.CancellationToken));
 
         Should.Throw<InvalidOperationException>(() => typed.Resolve(mutation)).Message.ShouldContain("construction failure");
         Should.Throw<InvalidOperationException>(() => typed.Resolve(mutation)).Message.ShouldContain("Resolve through a new scope");
@@ -265,12 +265,12 @@ public sealed class OperatorOwnershipTests
     {
         var log = new ProbeLog { FailConstruction = true };
         IOperator<Mutation, RealVector> mutation = new SharedOperations(log);
-        var failed = Typed(ResolutionScope.Create());
+        var failed = Typed(ResolutionScope.Create(TestContext.Current.CancellationToken));
         Should.Throw<InvalidOperationException>(() => failed.Resolve(mutation)).Message.ShouldContain("construction failure");
         log.Constructions.ShouldBe(1);
 
         log.FailConstruction = false;
-        var recovered = Typed(ResolutionScope.Create()).Resolve(mutation);
+        var recovered = Typed(ResolutionScope.Create(TestContext.Current.CancellationToken)).Resolve(mutation);
 
         Invoke(recovered).ShouldBe(3.0);
         log.Constructions.ShouldBe(2);
@@ -280,7 +280,7 @@ public sealed class OperatorOwnershipTests
     public void RecursiveConstruction_IsRejectedWhenTheOperationChanges()
     {
         var source = new CyclicOperations();
-        var typed = Typed(ResolutionScope.Create());
+        var typed = Typed(ResolutionScope.Create(TestContext.Current.CancellationToken));
 
         Should.Throw<InvalidOperationException>(() => typed.Resolve((IOperator<Mutation, RealVector>)source))
             .Message.ShouldContain("Recursive construction");
@@ -291,7 +291,7 @@ public sealed class OperatorOwnershipTests
     public void RecursiveConstruction_IsRejectedAcrossOperatorAndConfigurationNode()
     {
         var mixed = new MixedCycle();
-        var typed = Typed(ResolutionScope.Create());
+        var typed = Typed(ResolutionScope.Create(TestContext.Current.CancellationToken));
 
         Should.Throw<InvalidOperationException>(() => typed.Resolve(mixed)).Message.ShouldContain("Recursive construction");
     }
@@ -300,7 +300,7 @@ public sealed class OperatorOwnershipTests
     public void EachScope_ConstructsPrivateStateForAConsumerDefinedRole()
     {
         var ownRole = new OwnRoleNode();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var first = scope.Resolve(ownRole);
 
         var second = scope.CreateChildScope().Resolve(ownRole);
@@ -308,7 +308,7 @@ public sealed class OperatorOwnershipTests
         first.ShouldNotBeSameAs(second);
         first.State.ShouldNotBeSameAs(second.State);
         first.State.ShouldNotBeSameAs(scope.CreateChildScope().Resolve(ownRole).State);
-        first.State.ShouldNotBeSameAs(ResolutionScope.Create().Resolve(ownRole).State);
+        first.State.ShouldNotBeSameAs(ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve(ownRole).State);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -326,7 +326,7 @@ public sealed class OperatorOwnershipTests
     [Fact]
     public void LiveRootAndSource_DoNotRetainDiscardedChildExecutors()
     {
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         IOperator<Mutation, RealVector> retainedSource = new CountingMutation();
         var discarded = MakeDiscarded(root);
         var discardedExecutor = MakeFreshExecutor(root, retainedSource);

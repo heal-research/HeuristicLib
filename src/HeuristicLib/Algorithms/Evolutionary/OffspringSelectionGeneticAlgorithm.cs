@@ -353,7 +353,9 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
         private static double GetThreshold(double worse, double better, double factor)
         {
             // Interpolation can round above equal costs, which would let a copy of the parents succeed.
+#pragma warning disable S1244 // exact comparison is the intended semantics here
             if (worse.Equals(better) || factor.Equals(1))
+#pragma warning restore S1244
                 return better;
 
             if (factor.Equals(0))

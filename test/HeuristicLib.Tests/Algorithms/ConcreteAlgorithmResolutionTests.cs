@@ -26,7 +26,7 @@ public sealed class ConcreteAlgorithmResolutionTests
         var interceptorPreparations = 0;
         IOperator<Creation, int> creator = new CounterCreator(() => creatorPreparations++);
         var (algorithm, countInterceptions) = CreateAlgorithm(kind, creator, () => interceptorPreparations++);
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         (await Next(parent, algorithm)).ShouldBe(1);
 
         var creations = new Counter();
@@ -48,7 +48,7 @@ public sealed class ConcreteAlgorithmResolutionTests
         creatorPreparations.ShouldBe(2);
         interceptorPreparations.ShouldBe(2);
 
-        (await Next(ResolutionScope.Create(), algorithm)).ShouldBe(1);
+        (await Next(ResolutionScope.Create(TestContext.Current.CancellationToken), algorithm)).ShouldBe(1);
         creatorPreparations.ShouldBe(3);
         interceptorPreparations.ShouldBe(3);
         observedCreations.CurrentCount.ShouldBe(2);
@@ -65,15 +65,15 @@ public sealed class ConcreteAlgorithmResolutionTests
     {
         var creator = new CounterCreator(static () => { });
         var (algorithm, countInterceptions) = CreateAlgorithm(kind, creator, static () => { }, mutationRate: 1);
-        var parent = ResolutionScope.Create();
-        await using var paused = Run(parent, algorithm).GetAsyncEnumerator();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
+        await using var paused = Run(parent, algorithm).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await paused.MoveNextAsync()).ShouldBeTrue();
         Candidate(paused.Current).ShouldBe(1);
 
         var interceptions = new Counter();
         var child = parent.CreateChildScope();
         var observedInterceptions = parent.Results.Result(interceptions);
-        await using var observed = Run(child, algorithm.Substitute(countInterceptions(interceptions))).GetAsyncEnumerator();
+        await using var observed = Run(child, algorithm.Substitute(countInterceptions(interceptions))).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await observed.MoveNextAsync()).ShouldBeTrue();
         Candidate(observed.Current).ShouldBe(1);
         observedInterceptions.CurrentCount.ShouldBe(1);
@@ -183,7 +183,7 @@ public sealed class ConcreteAlgorithmResolutionTests
 
     private static async Task<int> Next(ResolutionScope scope, IAlgorithm<int> algorithm)
     {
-        await using var iterator = Run(scope, algorithm).GetAsyncEnumerator();
+        await using var iterator = Run(scope, algorithm).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await iterator.MoveNextAsync()).ShouldBeTrue();
         return Candidate(iterator.Current);
     }

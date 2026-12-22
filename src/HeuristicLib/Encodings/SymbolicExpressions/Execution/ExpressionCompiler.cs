@@ -220,6 +220,7 @@ internal static class ExpressionCompiler
             return true;
         }
 
+#pragma warning disable S1244 // only the exact constant is an identity
         private static bool IsRightIdentity(Operation operation, CompileNode node) =>
             node.Kind == CompileNodeKind.Constant
             && ((operation is Operation.Add or Operation.Subtract && node.ConstantValue == 0.0)
@@ -229,6 +230,7 @@ internal static class ExpressionCompiler
             node.Kind == CompileNodeKind.Constant
             && ((operation == Operation.Add && node.ConstantValue == 0.0)
                 || (operation == Operation.Multiply && node.ConstantValue == 1.0));
+#pragma warning restore S1244
 
         private void MoveInstructionSpan(int sourceStart, int length, int targetStart)
         {

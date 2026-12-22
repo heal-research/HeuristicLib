@@ -33,10 +33,10 @@ public class TunableTests
 
         var searchSpace = tunable.SearchSpace;
 
-        searchSpace.SearchSpace1.Minimum.ShouldBe(new RealVector([0.0, 0.01]));
-        searchSpace.SearchSpace1.Maximum.ShouldBe(new RealVector([1.0, 0.5]));
-        searchSpace.SearchSpace2.Minimum.ShouldBe(new IntegerVector([2, 0]));
-        searchSpace.SearchSpace2.Maximum.ShouldBe(new IntegerVector([8, 1]));
+        searchSpace.SearchSpace1.Minimum.ShouldBe(new RealVector(0.0, 0.01));
+        searchSpace.SearchSpace1.Maximum.ShouldBe(new RealVector(1.0, 0.5));
+        searchSpace.SearchSpace2.Minimum.ShouldBe(new IntegerVector(2, 0));
+        searchSpace.SearchSpace2.Maximum.ShouldBe(new IntegerVector(8, 1));
         tunable.Paths.ShouldBe(["MutationRate", "Selector.TournamentSize", "Mutator", "Mutator.MutationStrength"]);
         tunable.SearchSpace.ShouldBeSameAs(searchSpace);
     }
@@ -49,7 +49,7 @@ public class TunableTests
             .VaryBy("Selector.TournamentSize", ParameterRange.Between(2, 8))
             .VaryBy("Mutator.MutationStrength", ParameterRange.Between(0.01, 0.5));
 
-        var algorithm = tunable.Decode(new CompositeCandidate<RealVector, IntegerVector>(new RealVector([0.25, 0.4]), new IntegerVector([5])));
+        var algorithm = tunable.Decode(new CompositeCandidate<RealVector, IntegerVector>(new RealVector(0.25, 0.4), new IntegerVector(5)));
 
         algorithm.ShouldBe(Ga() with
         {
@@ -70,7 +70,7 @@ public class TunableTests
             .VaryBy(GeneticAlgorithm<RealVector>.MutationRateParameter, ParameterRange.Between(0.0, 1.0))
             .VaryBy(GeneticAlgorithm<RealVector>.SelectorParameter.Then(TournamentSelector<RealVector>.TournamentSizeParameter), ParameterRange.Between(2, 8))
             .VaryBy(GeneticAlgorithm<RealVector>.MutatorParameter.Then(GaussianMutator.MutationStrengthParameter), ParameterRange.Between(0.01, 0.5));
-        var genotype = new CompositeCandidate<RealVector, IntegerVector>(new RealVector([0.25, 0.4]), new IntegerVector([5]));
+        var genotype = new CompositeCandidate<RealVector, IntegerVector>(new RealVector(0.25, 0.4), new IntegerVector(5));
 
         composed.Paths.ShouldBe(byText.Paths);
         composed.SearchSpace.ShouldBe(byText.SearchSpace);
@@ -82,7 +82,7 @@ public class TunableTests
     {
         var byText = Ga().AsTunable().VaryBy("MaximumGenerations", ParameterRange.Between(1, 10));
         var composed = Ga().AsTunable().VaryBy(GeneticAlgorithm<RealVector>.MaximumGenerationsParameter, ParameterRange.Between(1, 10));
-        var genotype = new CompositeCandidate<RealVector, IntegerVector>(new RealVector(Enumerable.Empty<double>()), new IntegerVector([4]));
+        var genotype = new CompositeCandidate<RealVector, IntegerVector>(new RealVector(Enumerable.Empty<double>()), new IntegerVector(4));
 
         composed.Decode(genotype).ShouldBe(Ga() with { MaximumGenerations = 4 });
         byText.Decode(genotype).ShouldBe(composed.Decode(genotype));
@@ -103,7 +103,7 @@ public class TunableTests
             .VaryBy(GeneticAlgorithm<RealVector>.MaximumGenerationsParameter, ParameterRange.Between(1, 10))
             .VaryBy(GeneticAlgorithm<RealVector>.SelectorParameter.Then(TournamentSelector<RealVector>.TournamentSizeParameter), ParameterRange.Between(2, 8));
 
-        DerivedAlgorithm algorithm = tunable.Decode(new CompositeCandidate<RealVector, IntegerVector>(new RealVector(Enumerable.Empty<double>()), new IntegerVector([50, 4, 5])));
+        DerivedAlgorithm algorithm = tunable.Decode(new CompositeCandidate<RealVector, IntegerVector>(new RealVector(Enumerable.Empty<double>()), new IntegerVector(50, 4, 5)));
 
         algorithm.ShouldBe(prototype with { PopulationSize = 50, MaximumGenerations = 4, Selector = new TournamentSelector<RealVector>(5) });
     }
@@ -116,9 +116,9 @@ public class TunableTests
         var counts = Ga().AsTunable().VaryBy("Mutator.Positions", ParameterRange.Between(1, 3));
         var fractions = Ga().AsTunable().VaryBy("Mutator.Positions", ParameterRange.Between(0.1, 1.0));
 
-        counts.Decode(new CompositeCandidate<RealVector, IntegerVector>(new RealVector(Enumerable.Empty<double>()), new IntegerVector([1])))
+        counts.Decode(new CompositeCandidate<RealVector, IntegerVector>(new RealVector(Enumerable.Empty<double>()), new IntegerVector(1)))
             .Mutator.ShouldBe(Gaussian with { Positions = 1 });
-        fractions.Decode(new CompositeCandidate<RealVector, IntegerVector>(new RealVector([1.0]), new IntegerVector(Enumerable.Empty<int>())))
+        fractions.Decode(new CompositeCandidate<RealVector, IntegerVector>(new RealVector(1.0), new IntegerVector(Enumerable.Empty<int>())))
             .Mutator.ShouldBe(Gaussian with { Positions = 1.0 });
     }
 
@@ -128,7 +128,7 @@ public class TunableTests
         var tunable = Ga().AsTunable()
             .VaryBy(GeneticAlgorithm<RealVector>.MutatorParameter.Then(GaussianMutator.PositionsParameter), ParameterRange.Between(1, 3));
 
-        tunable.Decode(new CompositeCandidate<RealVector, IntegerVector>(new RealVector(Enumerable.Empty<double>()), new IntegerVector([2])))
+        tunable.Decode(new CompositeCandidate<RealVector, IntegerVector>(new RealVector(Enumerable.Empty<double>()), new IntegerVector(2)))
             .Mutator.ShouldBe(Gaussian with { Positions = 2 });
     }
 
@@ -141,7 +141,7 @@ public class TunableTests
         var byText = mutators.VaryBy("Mutator.Positions", range);
         var byName = mutators.VaryBy(GeneticAlgorithm<RealVector>.MutatorParameter.Then("Positions"), range);
         var byDescriptor = mutators.VaryBy(GeneticAlgorithm<RealVector>.MutatorParameter.Then(GaussianMutator.PositionsParameter), range);
-        var genotype = new CompositeCandidate<RealVector, IntegerVector>(new RealVector([0.4]), new IntegerVector([1]));
+        var genotype = new CompositeCandidate<RealVector, IntegerVector>(new RealVector(0.4), new IntegerVector(1));
 
         byText.Decode(genotype).Mutator.ShouldBe(Polynomial with { Positions = 0.4 });
         byName.Decode(genotype).Mutator.ShouldBe(Polynomial with { Positions = 0.4 });
@@ -156,7 +156,7 @@ public class TunableTests
             .VaryBy("Mutator", ParameterRange.OneOf<IOperator<Mutation, RealVector>>(Gaussian, Polynomial))
             .VaryBy("Mutator.MutationStrength", ParameterRange.Between(0.01, 0.5));
 
-        Should.Throw<ArgumentException>(() => tunable.Decode(new CompositeCandidate<RealVector, IntegerVector>(new RealVector([0.1]), new IntegerVector([1]))))
+        Should.Throw<ArgumentException>(() => tunable.Decode(new CompositeCandidate<RealVector, IntegerVector>(new RealVector(0.1), new IntegerVector(1))))
             .Message.ShouldContain("Mutator.MutationStrength");
     }
 
@@ -204,9 +204,9 @@ public class TunableTests
     {
         var tunable = Ga().AsTunable().VaryBy("Selector.TournamentSize", ParameterRange.OneOf(2, 3, 5, 8));
 
-        var algorithm = tunable.Decode(new CompositeCandidate<RealVector, IntegerVector>(new RealVector(Enumerable.Empty<double>()), new IntegerVector([2])));
+        var algorithm = tunable.Decode(new CompositeCandidate<RealVector, IntegerVector>(new RealVector(Enumerable.Empty<double>()), new IntegerVector(2)));
 
-        tunable.SearchSpace.SearchSpace2.Maximum.ShouldBe(new IntegerVector([3]));
+        tunable.SearchSpace.SearchSpace2.Maximum.ShouldBe(new IntegerVector(3));
         algorithm.Selector.ShouldBe(new TournamentSelector<RealVector>(5));
     }
 
@@ -226,7 +226,7 @@ public class TunableTests
             .VaryBy("MutationStrength", ParameterRange.Between(0.01, 0.5))
             .VaryBy("Positions", ParameterRange.Between(1, 3))
             .AsProblem(SingleObjective.Maximize, (mutator, random, _) => new ObjectiveVector(mutator.MutationStrength, mutator.Positions == 2 ? 1.0 : 0.0, random.NextDouble()));
-        var candidate = new CompositeCandidate<RealVector, IntegerVector>(new RealVector([0.4]), new IntegerVector([2]));
+        var candidate = new CompositeCandidate<RealVector, IntegerVector>(new RealVector(0.4), new IntegerVector(2));
 
         var score = problem.Evaluate(candidate, RandomNumberGenerator.Create(1), TestContext.Current.CancellationToken);
 

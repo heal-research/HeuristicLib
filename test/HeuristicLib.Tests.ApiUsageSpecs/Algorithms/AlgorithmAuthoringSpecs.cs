@@ -96,7 +96,7 @@ public class AlgorithmAuthoringSpecs
             Interceptor = interceptor
         };
 
-        var registry = ResolutionScope.Create();
+        var registry = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         _ = registry.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>(algorithm, new TestFunctionProblem(new SphereFunction(3)));
 
@@ -118,7 +118,7 @@ public class AlgorithmAuthoringSpecs
     {
         var algorithm = new SingleCreateAlgorithm { Creator = new CountingCreator() };
 
-        var executor = ResolutionScope.Create()
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken)
             .Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>(algorithm, new TestFunctionProblem(new SphereFunction(3)));
 
         executor.ShouldBeAssignableTo<IterativeAlgorithmExecutor<SingleSolutionState<RealVector>>>();

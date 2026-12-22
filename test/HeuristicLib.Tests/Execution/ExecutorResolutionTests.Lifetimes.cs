@@ -7,7 +7,7 @@ public partial class ExecutorResolutionTests
     [Fact]
     public void ChildScopesBuildTheirOwnPrivateStateAndShareItWithinThemselves()
     {
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         IConfigurationNode<ICounterExecutor> source = new CounterConfiguration("source");
         var observed = 0;
         IConfigurationNode<ICounterExecutor> observedSource = new CounterWrapper(source, _ => observed++);
@@ -24,7 +24,7 @@ public partial class ExecutorResolutionTests
     public void DeferredDependency_ResolvesInTheScopeThatBuiltItsOwner()
     {
         IConfigurationNode<ICounterExecutor> source = new CounterConfiguration("source");
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var owner = new FrameConfiguration();
         root.Resolve(owner);
         var observed = 0;
@@ -51,7 +51,7 @@ public partial class ExecutorResolutionTests
         var weak = new List<WeakReference>();
         IConfigurationNode<ICounterExecutor> source = new CollectingCounter(weak.Add);
         IConfigurationNode<ICounterExecutor> observed = new CounterWrapper(source, _ => { });
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         CreateFreshBindings(root, observed, weak);
         weak.Count.ShouldBe(64);
         Collect();
@@ -64,7 +64,7 @@ public partial class ExecutorResolutionTests
     public void LongLivedState_DoesNotRetainDiscardedChildScopesOrWrappers()
     {
         IConfigurationNode<ICounterExecutor> source = new CounterConfiguration("source");
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var original = root.Resolve(source);
         var weak = CreateDiscardedContexts(root, source);
         Collect();
@@ -76,7 +76,7 @@ public partial class ExecutorResolutionTests
     [Fact]
     public void DeferredExecutionRetainsItsScopeButNotTheDataOfDiscardedChildScopes()
     {
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var observed = new List<int>();
         var (binding, references) = CreateDeferredBinding(root, observed);
         Collect();

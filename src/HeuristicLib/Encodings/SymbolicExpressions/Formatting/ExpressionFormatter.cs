@@ -78,8 +78,9 @@ public abstract class ExpressionFormatter : IExpressionFormatter
         {
             var baseFormat = FormatVariable(variableName);
             var format = baseFormat;
-            for (var suffix = 2; !usedFormats.Add(format); suffix++)
-                format = $"{baseFormat}_{suffix}";
+            var suffix = 2;
+            while (!usedFormats.Add(format))
+                format = $"{baseFormat}_{suffix++}";
 
             formats.Add(variableName, format);
         }

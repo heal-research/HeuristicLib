@@ -14,7 +14,7 @@ public class SelectorCompositionTests
         var problem = CreateProblem();
         var observed = BestSelector.For(problem);
         var selector = observed.DistinctParentPairs(maximumAttempts: 3);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(selector.Counting(observed, out var counted), problem);
         var counter = scope.Results.Result(counted);
         var population = new[]
@@ -34,7 +34,7 @@ public class SelectorCompositionTests
     [InlineData(3, new[] { 1, 2, 3 })]
     public void DistinctParentPairsSelector_KeepsTheTrailingCandidateOfAnOddCount(int count, int[] expected)
     {
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
             new RangeSelector(0).DistinctParentPairs(maximumAttempts: 2), CreateProblem());
 
         var selected = executor.Select(CreatePopulation(1, 2, 3), count, RandomNumberGenerator.Create(1));
@@ -46,7 +46,7 @@ public class SelectorCompositionTests
     public void DistinctParentPairsSelector_RetriesPairsWithEqualObjectiveVectors()
     {
         // Each draw below 0.5 returns [1, 2, 3, 4]: the pair (1, 2) has equal vectors, the pair (3, 4) differs.
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
             new ScriptedPairsSelector().DistinctParentPairs(maximumAttempts: 3), CreateProblem());
 
         var selected = executor.Select(CreatePairPopulation(), 4, new SequenceRandomNumberGenerator(0.0, 0.0));
@@ -58,7 +58,7 @@ public class SelectorCompositionTests
     public void DistinctParentPairsSelector_FillsRemainingPlacesWithEqualPairsFromTheLastAttempt()
     {
         // The first draw returns [1, 2, 3, 4]; the last attempt's draw returns [1, 2, 1, 2], only equal pairs.
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
             new ScriptedPairsSelector().DistinctParentPairs(maximumAttempts: 2), CreateProblem());
 
         var selected = executor.Select(CreatePairPopulation(), 4, new SequenceRandomNumberGenerator(0.0, 0.9));
@@ -71,7 +71,7 @@ public class SelectorCompositionTests
     [InlineData(4)]
     public void DistinctParentPairsSelector_ReturnsOnlyWhatTheChildSupplies(int count)
     {
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
             new RangeSelector(0).DistinctParentPairs(maximumAttempts: 1), CreateProblem());
 
         var selected = executor.Select(CreatePopulation(1, 2), count, RandomNumberGenerator.Create(1));
@@ -89,7 +89,7 @@ public class SelectorCompositionTests
     [InlineData(2, new[] { 3, 4, 1, 2 })]
     public void DistinctParentPairsSelector_WithoutPositiveMaxAttemptsSelectsOnceWithoutRetrying(int maximumAttempts, int[] expected)
     {
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
             new ScriptedPairsSelector().DistinctParentPairs(maximumAttempts), CreateProblem());
 
         var selected = executor.Select(CreatePairPopulation(), 4, new SequenceRandomNumberGenerator(0.9, 0.0));
@@ -101,7 +101,7 @@ public class SelectorCompositionTests
     public void OrderedParentPairsSelector_PutsTheBetterCandidateFirstInEachConsecutivePair()
     {
         var selector = new RangeSelector(0).OrderedParentPairs();
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(selector, CreateProblem());
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(selector, CreateProblem());
         EvaluatedCandidate<int>[] population =
         [
             EvaluatedCandidate.From(30, new ObjectiveVector(3.0)),
@@ -124,7 +124,7 @@ public class SelectorCompositionTests
     public void OrderedParentPairsSelector_FollowsTheObjectiveDirection()
     {
         var problem = FuncProblem.Create(static (int candidate) => candidate, DummySearchSpace<int>.Instance, SingleObjective.Maximize);
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
             OrderedParentPairsSelector.Create(new RangeSelector(0)), problem);
 
         var selected = executor.Select(CreatePopulation(1, 3, 4, 2), 4, RandomNumberGenerator.Create(1));
@@ -136,7 +136,7 @@ public class SelectorCompositionTests
     public void OrderedParentPairsSelector_WithoutATotalOrderSwapsOnlyDominatedFirstCandidates()
     {
         var problem = FuncProblem.Create(static (int candidate) => candidate, DummySearchSpace<int>.Instance, MultiObjective.Minimize(2));
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
             new RangeSelector(0).OrderedParentPairs(), problem);
 
         var selected = executor.Select(CreateTwoObjectivePopulation(), 6, RandomNumberGenerator.Create(1));
@@ -162,9 +162,9 @@ public class SelectorCompositionTests
         var distinctThenOrdered = new RangeSelector(0).DistinctParentPairs(maximumAttempts: 1).OrderedParentPairs();
         var orderedThenDistinct = new RangeSelector(0).OrderedParentPairs().DistinctParentPairs(maximumAttempts: 1);
 
-        var first = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(distinctThenOrdered, problem)
+        var first = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(distinctThenOrdered, problem)
             .Select(population, 8, RandomNumberGenerator.Create(1));
-        var second = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(orderedThenDistinct, problem)
+        var second = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(orderedThenDistinct, problem)
             .Select(population, 8, RandomNumberGenerator.Create(1));
 
         first.Select(candidate => candidate.Candidate).ShouldBe([3, 4, 5, 6, 2, 2, 1, 1]);
@@ -178,7 +178,7 @@ public class SelectorCompositionTests
         var maleSelector = new RangeSelector(2);
         var selector = GenderSpecificSelector.Create(femaleSelector, maleSelector);
         var problem = CreateProblem();
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(selector, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(selector, problem);
         var population = CreatePopulation(1, 2, 3, 4);
 
         var selected = executor.Select(population, 4, RandomNumberGenerator.Create(1));
@@ -193,7 +193,7 @@ public class SelectorCompositionTests
     {
         var selector = new RangeSelector(0).PairWith(new RangeSelector(2));
         var problem = CreateProblem();
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(selector, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(selector, problem);
 
         var selected = executor.Select(CreatePopulation(1, 2, 3, 4), 3, RandomNumberGenerator.Create(1));
 

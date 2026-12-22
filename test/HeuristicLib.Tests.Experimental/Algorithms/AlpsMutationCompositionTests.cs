@@ -26,8 +26,8 @@ public sealed class AlpsMutationCompositionTests
             Mutator = algorithm.Mutator.AppliedAtRate(rate),
             MutationRate = 1
         };
-        var actual = await States(ResolutionScope.Create(), algorithm);
-        var expected = await States(ResolutionScope.Create(), baseline);
+        var actual = await States(ResolutionScope.Create(TestContext.Current.CancellationToken), algorithm);
+        var expected = await States(ResolutionScope.Create(TestContext.Current.CancellationToken), baseline);
         actual.Length.ShouldBe(expected.Length);
         for (var i = 0; i < actual.Length; i++)
         {
@@ -46,7 +46,7 @@ public sealed class AlpsMutationCompositionTests
             offered.Add(mutator);
             return true;
         }, mutator => mutator.Counted(counter, OperatorCountMetric.Candidates)));
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var count = scope.Results.Result(counter);
 
         var states = await States(scope, counted);
@@ -65,7 +65,7 @@ public sealed class AlpsMutationCompositionTests
         if (noChange)
             algorithm = algorithm with { Mutator = NoChangeMutator<int>.Instance };
         var candidates = new Counter();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         await States(scope, algorithm.Substitute(algorithm.Mutator.Invocations.CountingCandidates(candidates)));
 

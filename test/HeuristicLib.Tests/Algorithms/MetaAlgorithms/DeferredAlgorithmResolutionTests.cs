@@ -18,13 +18,11 @@ public sealed class DeferredAlgorithmResolutionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-
-    public async Task Cycle_RepeatedChildrenRespectSharingAcrossInvocations(bool mode)
+    public async Task Cycle_RepeatedChildrenRespectSharingAcrossInvocations(bool reset)
     {
-        var reset = mode == false;
         var prepared = new List<ProbeData>();
         var algorithm = new ProbeAlgorithm { Prepared = prepared.Add };
-        var executor = Resolve(ResolutionScope.Create(), Cycle(algorithm, reset));
+        var executor = Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), Cycle(algorithm, reset));
         var forks = new List<string>();
 
         var first = await Run(executor, new RecordingRandom("first", forks.Add));
@@ -49,7 +47,7 @@ public sealed class DeferredAlgorithmResolutionTests
         equal.ShouldBe(algorithm);
         var cycle = new CycleAlgorithm<int, ProbeState>([algorithm, equal]) { MaximumCycles = 2 }
             .Sharing(algorithm, equal);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = Resolve(root, cycle);
         var first = await Run(executor);
         first.Select(state => state.Call).ShouldBe([1, 1, 2, 2]);
@@ -79,7 +77,7 @@ public sealed class DeferredAlgorithmResolutionTests
         var second = first with { };
         var fresh = new CycleAlgorithm<int, ProbeState>([first, second]) { MaximumCycles = 2 };
         IAlgorithm<int, ProbeState> cycle = mode ? fresh.Sharing(first, second) : fresh;
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var states = await Run(Resolve(root, cycle));
         states.Select(state => state.Value).ShouldBe(mode switch
         {
@@ -97,7 +95,7 @@ public sealed class DeferredAlgorithmResolutionTests
     public async Task Cycle_SharedActivationsUseTheScopesExecutorAndOtherActivationsTheirOwn(bool shared)
     {
         var algorithm = new ProbeAlgorithm();
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         var states = await Run(Resolve(root, Cycle(algorithm, reset: !shared)));
         var direct = (await Run(Resolve(root, algorithm))).Single();
@@ -125,7 +123,7 @@ public sealed class DeferredAlgorithmResolutionTests
     public void Cycle_SharingAnAlgorithmTheScopeHasAlreadyBuilt_IsAnError()
     {
         var algorithm = new ProbeAlgorithm();
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         _ = Resolve(root, algorithm);
 
         Should.Throw<InvalidOperationException>(() => Resolve(root, Cycle(algorithm, reset: false))).Message.ShouldContain("has already resolved it");
@@ -140,7 +138,7 @@ public sealed class DeferredAlgorithmResolutionTests
         equal.ShouldBe(first);
         var cycle = new CycleAlgorithm<int, ProbeState>([first, first, equal]) { MaximumCycles = 2 }
             .Sharing(first, equal);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var observations = new List<string>();
         var originalScope = root.CreateChildScope();
         var original = Resolve(originalScope, cycle.Substitute(mutator.Invocations.Observing(_ => observations.Add("original"))));
@@ -172,7 +170,7 @@ public sealed class DeferredAlgorithmResolutionTests
     {
         var algorithm = new ProbeAlgorithm { Mutator = new CountingMutations() };
         var cycle = Cycle(algorithm, false);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var retired = RunUnderTemporaryObserver(root, cycle, algorithm.Mutator);
         for (var attempt = 0; attempt < 3 && retired.IsAlive; attempt++)
         {
@@ -199,7 +197,7 @@ public sealed class DeferredAlgorithmResolutionTests
     {
         var algorithm = new ProbeAlgorithm();
         var pipeline = new PipelineAlgorithm<int, ProbeState>([algorithm, algorithm]);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = Resolve(root, pipeline);
         var forks = new List<string>();
         var first = await Run(executor, new RecordingRandom("first", forks.Add));
@@ -227,7 +225,7 @@ public sealed class DeferredAlgorithmResolutionTests
         var algorithm = new ProbeAlgorithm();
         IAlgorithm<int, ProbeState> source = cycle ? Cycle(algorithm, reset)
             : new PipelineAlgorithm<int, ProbeState>([algorithm, algorithm]);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var original = Resolve(root, source);
         await using var paused = original.RunStreamingAsync(RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken)
             .GetAsyncEnumerator(TestContext.Current.CancellationToken);
@@ -257,7 +255,7 @@ public sealed class DeferredAlgorithmResolutionTests
         IAlgorithm<int, ProbeState> budget = measureDuration
             ? algorithm.LimitedToDuration(algorithm.Mutator, TimeSpan.FromSeconds(3))
             : algorithm.LimitedToInvocations(algorithm.Mutator, 3);
-        var root = ResolutionScope.Create(clock);
+        var root = ResolutionScope.Create(clock, TestContext.Current.CancellationToken);
         var original = Resolve(root.CreateChildScope(), budget);
         await using var paused = original.RunStreamingAsync(RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken)
             .GetAsyncEnumerator(TestContext.Current.CancellationToken);
@@ -276,7 +274,7 @@ public sealed class DeferredAlgorithmResolutionTests
         (await Run(original)).Count.ShouldBe(1);
         observedCalls.CurrentCount.ShouldBe(3);
 
-        var independent = await Run(Resolve(ResolutionScope.Create(clock), budget));
+        var independent = await Run(Resolve(ResolutionScope.Create(clock, TestContext.Current.CancellationToken), budget));
         independent.Select(state => state.Call).ShouldBe([1, 2, 3]);
         independent[0].Data.ShouldNotBeSameAs(observed[0].Data);
         observedCalls.CurrentCount.ShouldBe(3);
@@ -298,16 +296,16 @@ public sealed class DeferredAlgorithmResolutionTests
         IAlgorithm<int, ProbeState> budget = measureDuration
             ? algorithm.LimitedToDuration(algorithm.Mutator, TimeSpan.FromSeconds(2))
             : algorithm.LimitedToInvocations(algorithm.Mutator, 2);
-        var root = ResolutionScope.Create(clock);
+        var root = ResolutionScope.Create(clock, TestContext.Current.CancellationToken);
         var limited = Resolve(root, budget);
         var direct = await Run(Resolve(root, algorithm));
         direct.Select(state => state.Call).ShouldBe([1, 2, 3, 4]);
         var throughBudget = await Run(limited);
         throughBudget.Select(state => state.Call).ShouldBe([1, 2]);
         throughBudget[0].Data.ShouldNotBeSameAs(direct[0].Data);
-        (await Run(Resolve(ResolutionScope.Create(clock), budget))).Select(state => state.Call).ShouldBe([1, 2]);
+        (await Run(Resolve(ResolutionScope.Create(clock, TestContext.Current.CancellationToken), budget))).Select(state => state.Call).ShouldBe([1, 2]);
 
-        var parent = ResolutionScope.Create(clock);
+        var parent = ResolutionScope.Create(clock, TestContext.Current.CancellationToken);
         var limitedInParent = Resolve(parent, budget);
         var inChild = await Run(Resolve(parent.CreateChildScope(), algorithm));
         inChild.Select(state => state.Call).ShouldBe([1, 2, 3, 4]);
@@ -315,7 +313,7 @@ public sealed class DeferredAlgorithmResolutionTests
         afterChild.Select(state => state.Call).ShouldBe([1, 2]);
         afterChild[0].Data.ShouldNotBeSameAs(inChild[0].Data);
 
-        var builtFirst = ResolutionScope.Create(clock);
+        var builtFirst = ResolutionScope.Create(clock, TestContext.Current.CancellationToken);
         _ = Resolve(builtFirst, algorithm);
         (await Run(Resolve(builtFirst, budget))).Select(state => state.Call).ShouldBe([1, 2]);
     }
@@ -327,7 +325,7 @@ public sealed class DeferredAlgorithmResolutionTests
         var algorithm = new ProbeAlgorithm { Mutator = new AdvancingMutator(clock), Steps = 4 };
         var durationBudget = algorithm.LimitedToDuration(algorithm.Mutator, TimeSpan.FromSeconds(3));
         var budget = durationBudget.LimitedToInvocations(algorithm.Mutator, 2);
-        var root = ResolutionScope.Create(clock);
+        var root = ResolutionScope.Create(clock, TestContext.Current.CancellationToken);
         var first = await Run(Resolve(root, budget));
         first.Select(state => state.Call).ShouldBe([1, 2]);
         var observing = budget.Counting(algorithm.Mutator, out var calls);
@@ -338,7 +336,7 @@ public sealed class DeferredAlgorithmResolutionTests
         observed.Select(state => state.Call).ShouldBe([1, 2]);
         observed[0].Data.ShouldNotBeSameAs(first[0].Data);
         observedCalls.CurrentCount.ShouldBe(2);
-        (await Run(Resolve(ResolutionScope.Create(clock), budget))).Count.ShouldBe(2);
+        (await Run(Resolve(ResolutionScope.Create(clock, TestContext.Current.CancellationToken), budget))).Count.ShouldBe(2);
         observedCalls.CurrentCount.ShouldBe(2);
     }
 
@@ -363,7 +361,7 @@ public sealed class DeferredAlgorithmResolutionTests
         IAlgorithm<int, ProbeState> budget = measureDuration
             ? analyzed.LimitedToDuration(algorithm.Mutator, TimeSpan.FromSeconds(3))
             : analyzed.LimitedToInvocations(algorithm.Mutator, 3);
-        var root = ResolutionScope.Create(clock);
+        var root = ResolutionScope.Create(clock, TestContext.Current.CancellationToken);
         await using var paused = Resolve(root.CreateChildScope(), budget).RunStreamingAsync(RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken)
             .GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await paused.MoveNextAsync()).ShouldBeTrue();
@@ -386,7 +384,7 @@ public sealed class DeferredAlgorithmResolutionTests
         var algorithm = new ProbeAlgorithm { Steps = 4 };
         IOperator<Termination, int> terminator = new AfterIterationsTerminator<int>(2);
         var source = algorithm.TerminatedBy(terminator);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         (await Run(Resolve(root, source))).Count.ShouldBe(2);
         var observing = source.Counting(terminator, out var calls);
         var observedCalls = root.Results.Result(calls);
@@ -396,7 +394,7 @@ public sealed class DeferredAlgorithmResolutionTests
         observedCalls.CurrentCount.ShouldBe(2);
         (await Run(Resolve(root, source))).Count.ShouldBe(1); // the root's terminator continues its count
         observedCalls.CurrentCount.ShouldBe(2);
-        (await Run(Resolve(ResolutionScope.Create(), source))).Count.ShouldBe(2);
+        (await Run(Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), source))).Count.ShouldBe(2);
     }
 
     [Fact]
@@ -405,7 +403,7 @@ public sealed class DeferredAlgorithmResolutionTests
         var clock = new ManualClock();
         var algorithm = new ProbeAlgorithm { Mutator = new AdvancingMutator(clock), Steps = 4 };
         var budget = algorithm.LimitedToDuration(TimeSpan.FromSeconds(2));
-        var root = ResolutionScope.Create(clock);
+        var root = ResolutionScope.Create(clock, TestContext.Current.CancellationToken);
         var original = Resolve(root, budget);
         await using var paused = original.RunStreamingAsync(RandomNumberGenerator.Create(42), ct: TestContext.Current.CancellationToken)
             .GetAsyncEnumerator(TestContext.Current.CancellationToken);

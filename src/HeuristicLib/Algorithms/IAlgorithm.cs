@@ -15,7 +15,9 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// Resolving it for a search state checks that it produces that state.
 /// </para>
 /// </remarks>
+#pragma warning disable S2326 // the candidate type is all this form says about an algorithm
 public interface IAlgorithm<TCandidate> : IConfigurationNode;
+#pragma warning restore S2326
 
 /// <remarks>The search space and problem stay run supplied; only the search state is named here.</remarks>
 public interface IAlgorithm<TCandidate, TSearchState> : IAlgorithm<TCandidate>

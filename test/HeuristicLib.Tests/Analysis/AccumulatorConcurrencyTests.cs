@@ -43,7 +43,7 @@ public sealed class AccumulatorConcurrencyTests
     {
         var counter = new Counter();
         var evaluator = new DummyEvaluator<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
             evaluator.Counted(counter, metric), CreateProblem());
         int[] candidates = [1, 2, 3];
@@ -64,7 +64,7 @@ public sealed class AccumulatorConcurrencyTests
         using var timeProvider = new PerThreadAdvancingTimeProvider(elapsedPerCall);
         var duration = new Duration();
         var evaluator = new DummyEvaluator<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>();
-        var scope = ResolutionScope.Create(timeProvider);
+        var scope = ResolutionScope.Create(timeProvider, TestContext.Current.CancellationToken);
         var executor = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
             evaluator.Timed(duration), CreateProblem());
         int[] candidates = [1, 2, 3];

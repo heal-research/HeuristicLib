@@ -105,7 +105,7 @@ public class CompositeOperatorTests
     {
         Thief[] candidates = [new([0, 1, 2], [true, false]), new([1, 2, 0], [false, false]), new([2, 0, 1], [true, true])];
         Thief[] mutated = [new([2, 1, 0], [false, true]), new([0, 2, 1], [true, true]), new([1, 0, 2], [false, false])];
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var mutator = scope.Resolve<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>>(Space.CombineMutators(new Reversing(), new Flipping()), Problem);
         var crossover = scope.Resolve<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>>(Space.CombineCrossovers(new TakeSecondParent<Permutation>(), new TakeSecondParent<BoolVector>()), Problem);
         var creator = scope.Resolve<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>>(
@@ -177,7 +177,7 @@ public class CompositeOperatorTests
     public void OthersFromRandomParent_TakesTheComponentsWithoutASlotFromEitherParent()
     {
         var crossover = new TakeSecondParent<BoolVector>().On(Packing).OthersFromRandomParent();
-        var executor = ResolutionScope.Create().Resolve<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>>(crossover, Problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>>(crossover, Problem);
 
         var children = executor.Cross([.. Enumerable.Repeat(Parents.From(First, Second), 64)], RandomNumberGenerator.Create(0));
 
@@ -203,7 +203,7 @@ public class CompositeOperatorTests
     public void CompositeCrossover_GivesTheOthersCrossoverItsOwnRandomStream()
     {
         var crossover = new RandomCrossover<Permutation>().On(Tour).OthersFromRandomParent();
-        var executor = ResolutionScope.Create().Resolve<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>>(crossover, Problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<Thief, ThiefSpace, IProblem<Thief, ThiefSpace>>(crossover, Problem);
 
         var children = executor.Cross([.. Enumerable.Repeat(Parents.From(First, Second), 64)], RandomNumberGenerator.Create(0));
 
@@ -214,7 +214,7 @@ public class CompositeOperatorTests
     public void CompositeMutator_GivesTheOthersMutatorItsOwnRandomStream()
     {
         var mutator = new RandomBitsMutator().On(TwinsSpace.Part1).Others(new RandomTwinsMutator());
-        var executor = ResolutionScope.Create().Resolve<Twins, TwinsSpace, IProblem<Twins, TwinsSpace>>(mutator, TwinsProblem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<Twins, TwinsSpace, IProblem<Twins, TwinsSpace>>(mutator, TwinsProblem);
 
         var twins = executor.Mutate([new Twins(NoBits, NoBits)], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
 
@@ -298,7 +298,7 @@ public class CompositeOperatorTests
         var problem = new UnevaluatedProblem<Triplet, TripletSpace>(searchSpace);
         var first = new Triplet([0, 1, 2], [true, false], [0, 1]);
         var second = new Triplet([2, 1, 0], [false, true], [1, 0]);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var creator = scope.Resolve<Triplet, TripletSpace, IProblem<Triplet, TripletSpace>>(
             searchSpace.CombineCreators(new Listing<Permutation>([first.Part1]), new Listing<BoolVector>([first.Part2]), new Listing<Permutation>([first.Part3])), problem);
         var mutator = scope.Resolve<Triplet, TripletSpace, IProblem<Triplet, TripletSpace>>(
@@ -398,7 +398,7 @@ public class CompositeOperatorTests
     {
         var creator = TwinsSearchSpace.CombineCreators(new RandomBoolVectorCreator(), new RandomBoolVectorCreator());
 
-        var executor = ResolutionScope.Create().Resolve<Twins, TwinsSpace, IProblem<Twins, TwinsSpace>>(creator, TwinsProblem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<Twins, TwinsSpace, IProblem<Twins, TwinsSpace>>(creator, TwinsProblem);
 
         var twins = executor.Create(1, RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
 
@@ -409,7 +409,7 @@ public class CompositeOperatorTests
     public void CompositeCrossover_GivesEachComponentItsOwnRandomStream()
     {
         var crossover = TwinsSearchSpace.CombineCrossovers(new RandomBitsCrossover(), new RandomBitsCrossover());
-        var executor = ResolutionScope.Create().Resolve<Twins, TwinsSpace, IProblem<Twins, TwinsSpace>>(crossover, TwinsProblem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<Twins, TwinsSpace, IProblem<Twins, TwinsSpace>>(crossover, TwinsProblem);
         var parent = new Twins(NoBits, NoBits);
 
         var twins = executor.Cross([Parents.From(parent, parent)], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
@@ -422,7 +422,7 @@ public class CompositeOperatorTests
     {
         var mutator = TwinsSearchSpace.CombineMutators(new RandomBitsMutator(), new RandomBitsMutator());
 
-        var executor = ResolutionScope.Create().Resolve<Twins, TwinsSpace, IProblem<Twins, TwinsSpace>>(mutator, TwinsProblem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<Twins, TwinsSpace, IProblem<Twins, TwinsSpace>>(mutator, TwinsProblem);
 
         var twins = executor.Mutate([new Twins(NoBits, NoBits)], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
 

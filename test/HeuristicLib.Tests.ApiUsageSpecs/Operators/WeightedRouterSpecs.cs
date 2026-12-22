@@ -14,7 +14,7 @@ public class WeightedRouterSpecs
     public void AlgorithmAuthors_CanApplyAMutationRateToAResolvedMutator()
     {
         var problem = FuncProblem.Create(static (int candidate) => candidate, new IntegerSearchSpace(), SingleObjective.Minimize);
-        var mutator = ResolutionScope.Create()
+        var mutator = ResolutionScope.Create(TestContext.Current.CancellationToken)
             .For<int, IntegerSearchSpace, IProblem<int, IntegerSearchSpace>>(problem)
             .Resolve(new DecrementMutator());
         var mutationRouter = WeightedRouter.AtRate(mutator, 0.5);

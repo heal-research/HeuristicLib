@@ -19,7 +19,7 @@ public class OperatorStaticMethodGuidelineTests
         var population = CreateSingleObjectivePopulation();
         var objective = CreateSingleObjective();
 
-        var viaInstance = ResolutionScope.Create().For<int, ISearchSpace<int>, DummyProblem<int>>(new(DummySearchSpace<int>.Instance, objective))
+        var viaInstance = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, ISearchSpace<int>, DummyProblem<int>>(new(DummySearchSpace<int>.Instance, objective))
             .Resolve(new TournamentSelector<int>(tournamentSize: 3))
             .Select(population, count: 4, RandomNumberGenerator.Create(123));
         var viaStatic = TournamentSelector.Select(population, objective, count: 4, RandomNumberGenerator.Create(123), tournamentSize: 3);
@@ -39,7 +39,7 @@ public class OperatorStaticMethodGuidelineTests
         ];
         var objective = CreateBiObjective();
 
-        var viaInstance = ResolutionScope.Create().For<int, ISearchSpace<int>, DummyProblem<int>>(new(DummySearchSpace<int>.Instance, objective))
+        var viaInstance = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, ISearchSpace<int>, DummyProblem<int>>(new(DummySearchSpace<int>.Instance, objective))
             .Resolve(new ParetoCrowdingTournamentSelector<int>(dominateOnEqualities: false) { TournamentSize = 3 })
             .Select(population, count: 4, RandomNumberGenerator.Create(456));
         var viaStatic = ParetoCrowdingTournamentSelector.Select(population, objective, count: 4, RandomNumberGenerator.Create(456), dominateOnEqualities: false, tournamentSize: 3);

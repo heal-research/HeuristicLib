@@ -20,7 +20,7 @@ public sealed class MixedOperatorResolutionTests
     {
         var source = new DualCrossover();
         var counter = new Counter();
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var typed = root.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(Problem);
         IOperator<Crossover, RealVector> counted = source.Counted(counter);
         IOperator<Crossover, RealVector> forwarded = counted;
@@ -48,7 +48,7 @@ public sealed class MixedOperatorResolutionTests
         IOperator<Crossover, RealVector> current = source.Counted(counter);
         IOperator<Crossover, RealVector> forwarded = new ForwardedCrossover(current);
         var outer = new CurrentForward(forwarded);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var parent = root.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(Problem);
         var parentNode = parent.Resolve(outer);
         var descendantNode = root.CreateChildScope().For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(Problem).Resolve(outer);
@@ -57,7 +57,7 @@ public sealed class MixedOperatorResolutionTests
         source.Preparations.ShouldBe(2);
         root.Results.Result(counter).CurrentCount.ShouldBe(2);
 
-        var independent = ResolutionScope.Create();
+        var independent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var child = independent.CreateChildScope().For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(Problem).Resolve(outer);
         var ancestor = independent.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(Problem).Resolve(outer);
         Invoke(child).ShouldBe(1);

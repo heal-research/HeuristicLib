@@ -220,7 +220,7 @@ public class AlgorithmObservationTests
         var second = algorithm.Iterations.TracePopulationCandidates();
 
         // Each analyzer has its own result in a run, so two of them are never interchangeable.
-        var results = ResolutionScope.Create().Results;
+        var results = ResolutionScope.Create(TestContext.Current.CancellationToken).Results;
         first.ShouldNotBeSameAs(second);
         results.Result(first).ShouldNotBeSameAs(results.Result(second));
         results.Result(first).SampleCount.ShouldBe(0);

@@ -22,7 +22,7 @@ public class StateViewResolutionTests
     {
         var probe = new Probe();
         var terminator = new ThirdCallTerminator(probe);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var problem = CreateProblem();
         ITerminationExecutor<FirstState> first;
         ITerminationExecutor<SecondState> second;
@@ -48,7 +48,7 @@ public class StateViewResolutionTests
     public void AGeneralWrapper_WrapsTerminationAndInterception()
     {
         var calls = new Counter();
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var scope = root.For<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, FirstState>(CreateProblem());
         var terminator = scope.Resolve(new ThirdCallTerminator(new Probe()).Counted(calls));
         var interceptor = scope.Resolve(new CountingInterceptor(new Probe()).Counted(calls));
@@ -106,13 +106,7 @@ public class StateViewResolutionTests
         private sealed class Executor
             : InterceptionExecutor<FirstState>
         {
-            private int invocations;
-
-            public override FirstState Transform(FirstState currentState, FirstState? previousState, IRandomNumberGenerator random)
-            {
-                invocations++;
-                return currentState;
-            }
+            public override FirstState Transform(FirstState currentState, FirstState? previousState, IRandomNumberGenerator random) => currentState;
         }
     }
 }

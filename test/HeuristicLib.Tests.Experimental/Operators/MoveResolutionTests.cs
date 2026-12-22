@@ -26,12 +26,12 @@ public class MoveResolutionTests
             "evaluator" => new CountingEvaluator(preparations),
             _ => throw new ArgumentOutOfRangeException(nameof(role))
         };
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         Next(root).ShouldBe(1);
         Next(root.CreateChildScope()).ShouldBe(1);
         Next(root).ShouldBe(2);
         preparations.Value.ShouldBe(2);
-        Next(ResolutionScope.Create()).ShouldBe(1);
+        Next(ResolutionScope.Create(TestContext.Current.CancellationToken)).ShouldBe(1);
         preparations.Value.ShouldBe(3);
 
         int Next(ResolutionScope scope) => source switch
@@ -52,7 +52,7 @@ public class MoveResolutionTests
     {
         IOperator<MoveEvaluation<int>, int> evaluator = new CountingEvaluator(new Preparations());
         var candidates = new Counter();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve<int, UnrestrictedSearchSpace<int>, IProblem<int, UnrestrictedSearchSpace<int>>, int>(
             evaluator.Counted(candidates, OperatorCountMetric.Candidates), Problem);
 

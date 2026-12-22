@@ -91,8 +91,8 @@ public sealed class ExpressionPoint
         }
 
         var rebound = tree.RootPoint;
-        foreach (var childIndex in childIndices)
-            rebound = rebound.Child(childIndex);
+        foreach (var index in childIndices)
+            rebound = rebound.Child(index);
 
         return rebound;
     }

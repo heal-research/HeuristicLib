@@ -17,7 +17,9 @@ public sealed class EvaluationCache<TKey> where TKey : notnull
 
     public EvaluationCache(long? sizeLimit = null)
     {
+#pragma warning disable S3236 // the exception names the parameter, not the expression
         ArgumentOutOfRangeException.ThrowIfNegative(sizeLimit.GetValueOrDefault(), nameof(sizeLimit));
+#pragma warning restore S3236
         // Thread local statistics can retain the cache on a live thread after its executor is discarded.
         entries = new(new MemoryCacheOptions { SizeLimit = sizeLimit, TrackStatistics = false, TrackLinkedCacheEntries = false });
     }

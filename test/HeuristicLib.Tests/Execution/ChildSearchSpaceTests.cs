@@ -140,7 +140,7 @@ public class ChildSearchSpaceTests
             return invariant is BoolVectorLength ? false : null;
         }
 
-        public override BoolVector MutateCandidate(BoolVector parent, IRandomNumberGenerator random) => BoolVector.Create([.. parent, true]);
+        public override BoolVector MutateCandidate(BoolVector parent, IRandomNumberGenerator random) => BoolVector.Create(parent.Append(true));
     }
 
     // Keeps the length of vectors of one length only.

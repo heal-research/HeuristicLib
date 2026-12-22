@@ -19,7 +19,7 @@ public class OperatorCountClockTests
         var problem = CreateProblem();
         var candidates = new Counter();
         var invocations = new Counter();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(problem).Resolve(scorer.Substitute(scorer.Invocations.CountingCandidates(candidates), scorer.Invocations.Counting(invocations)));
 
         executor.Score([1, 2, 3], RandomNumberGenerator.Create(1));
@@ -45,7 +45,7 @@ public class OperatorCountClockTests
     public void CountedCandidates_RejectsAnOperationWithoutCandidateWorkBeforeBuildingIt()
     {
         var checksum = new ConstructionRecordingChecksum();
-        var scope = ResolutionScope.Create().For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(CreateProblem());
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(CreateProblem());
 
         var exception = Should.Throw<InvalidOperationException>(() => scope.Resolve(checksum.Counted(new Counter(), OperatorCountMetric.Candidates)));
 
@@ -59,7 +59,7 @@ public class OperatorCountClockTests
         var checksum = new ConstructionRecordingChecksum();
         var problem = CreateProblem();
         var invocations = new Counter();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         IOperator<Checksum, int> receiver = checksum;
         var executor = scope.For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(problem).Resolve(receiver.Substitute(checksum.Invocations.Counting(invocations)));
 
