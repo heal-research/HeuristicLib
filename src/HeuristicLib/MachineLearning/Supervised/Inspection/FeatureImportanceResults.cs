@@ -1,4 +1,4 @@
-using System.Numerics.Tensors;
+using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.MachineLearning;
 
@@ -24,9 +24,9 @@ public sealed class FeatureImportanceResult
         PerturbedMetricValues = perturbedMetricValues;
         ImportanceValues = importanceValues;
 
-        MeanImportance = TensorPrimitives.Sum(importanceValues.AsSpan()) / importanceValues.Length;
-        var variance = (TensorPrimitives.SumOfSquares(importanceValues.AsSpan()) / importanceValues.Length) - (MeanImportance * MeanImportance);
-        StandardDeviation = Math.Sqrt(Math.Max(0.0, variance));
+        var statistics = DescriptiveStatistics.MeanVariance(importanceValues.AsSpan());
+        MeanImportance = statistics.Mean;
+        StandardDeviation = statistics.PopulationStandardDeviation;
     }
 
     public string FeatureName { get; }
