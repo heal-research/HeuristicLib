@@ -153,7 +153,7 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> iden
         }
         catch (Exception error) when (ConfigurationDescription.IsDeclarationError(error))
         {
-            entry = (null, error.GetBaseException().Message);
+            entry = (null, ConfigurationDescription.Unwrap(error).Message);
         }
         descriptions.Add(type, entry);
         return entry;

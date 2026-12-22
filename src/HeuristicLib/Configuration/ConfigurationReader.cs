@@ -165,18 +165,28 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             else if (parameter.Parameter is not null)
                 properties.Add((parameter.Name, value));
         }
+        var path = plan.Path;
         try
         {
-            var node = (IConfigurationNode)constructor.Invoke(arguments);
+            var node = (IConfigurationNode)constructor.Invoke(BindingFlags.DoNotWrapExceptions, null, arguments, null);
             foreach (var (name, value) in properties)
+            {
+                path = $"{plan.Path}.{name}";
                 node = node.WithParameterValue(name, value);
+            }
             plan.Instance = node;
             return node;
         }
-        catch (Exception error) when (error is TargetInvocationException or ArgumentException or InvalidOperationException)
+        catch (Exception error) when (IsRejection(ConfigurationDescription.Unwrap(error)))
         {
-            throw ValidationReport.Failure(Summary, [new ValidationDiagnostic(plan.Path, ConfigurationBinder.Detail(error))]);
+            throw ValidationReport.Failure(Summary, [new ValidationDiagnostic(path, ConfigurationDescription.Unwrap(error).Message)]);
         }
+    }
+
+    // Cancellation and exhausted resources say nothing about the document.
+    private static bool IsRejection(Exception error)
+    {
+        return error is not (OperationCanceledException or OutOfMemoryException or InsufficientExecutionStackException);
     }
 
     private static object? ConstructInput(object? input, ParameterDescription parameter)

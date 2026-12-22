@@ -82,7 +82,7 @@ public sealed class ConfigurationCatalog
         }
         catch (Exception exception) when (ConfigurationDescription.IsDeclarationError(exception))
         {
-            diagnostics?.Add(new ValidationDiagnostic(id, exception.GetBaseException().Message));
+            diagnostics?.Add(new ValidationDiagnostic(id, ConfigurationDescription.Unwrap(exception).Message));
             return null;
         }
     }

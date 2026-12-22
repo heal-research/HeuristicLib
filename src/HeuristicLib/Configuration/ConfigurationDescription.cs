@@ -172,6 +172,15 @@ public sealed class ConfigurationDescription
         return error is InvalidOperationException or ArgumentException or AmbiguousMatchException or TargetInvocationException or TypeInitializationException;
     }
 
+    /// <summary>Removes the wrappers that reflection and type initialization add around the exception that an author threw.</summary>
+    /// <remarks>An exception that the author wrapped stays wrapped, because its message explains the inner one.</remarks>
+    internal static Exception Unwrap(Exception error)
+    {
+        while (error is TargetInvocationException or TypeInitializationException && error.InnerException is not null)
+            error = error.InnerException;
+        return error;
+    }
+
     private sealed record Declaration(string Name, Type ValueType, IParameter? Parameter, Type Descriptor);
 
     private static IEnumerable<Declaration> Declarations(Type type)

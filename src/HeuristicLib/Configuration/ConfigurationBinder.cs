@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Execution;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
@@ -130,11 +129,6 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
 
     private bool IsUndecided(string id) => !referenced.ContainsKey(id) && !conflicts.ContainsKey(id);
 
-    internal static string Detail(Exception error)
-    {
-        return error is TargetInvocationException or TypeInitializationException ? error.GetBaseException().Message : error.Message;
-    }
-
     internal Binding Bind(ConfigurationDefinition definition, Type slot)
     {
         var key = (definition, slot);
@@ -243,7 +237,7 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
             }
             catch (Exception failure) when (ConfigurationDescription.IsDeclarationError(failure))
             {
-                return new Binding(description, null, Detail(failure));
+                return new Binding(description, null, ConfigurationDescription.Unwrap(failure).Message);
             }
             closed.Add(type, bound);
         }
@@ -305,7 +299,7 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
         }
         catch (Exception error) when (ConfigurationDescription.IsDeclarationError(error))
         {
-            entry = (null, Detail(error));
+            entry = (null, ConfigurationDescription.Unwrap(error).Message);
         }
         descriptions.Add(id, entry);
         return entry;
