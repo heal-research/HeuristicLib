@@ -88,3 +88,17 @@ def test_fit_streams_each_generation_as_strict_json_before_the_result():
     assert all(message["bestCurve"] for message in generations)
     assert result["expression"]
     assert result["curve"]
+
+
+# The settings panel offers zero for these settings.
+def test_fit_accepts_the_settings_that_can_be_zero():
+    zeros = {"mutation_rate": 0, "elites": 0, "parameter_optimization_iterations": 0}
+    fit = {**FIT, "params": {**FIT["params"], **zeros}}
+
+    with TestClient(demonstrator.app) as client, client.websocket_connect("/ws") as websocket:
+        websocket.send_json(fit)
+        message = parse_strict_json(websocket.receive_text())
+        while message["type"] not in ("result", "error"):
+            message = parse_strict_json(websocket.receive_text())
+
+    assert message["type"] == "result", message

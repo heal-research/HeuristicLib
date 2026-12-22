@@ -159,6 +159,11 @@ initSlider("p-max_displayed_curves", "");
 /* ==========================================================================
    Gather Parameters from Settings Panel
    ========================================================================== */
+// Zero is a valid setting, so only an empty or invalid input takes the fallback.
+function numberOr(value, fallback) {
+  return Number.isNaN(value) ? fallback : value;
+}
+
 function gatherParams() {
   const allSymbols = new Set([...LOCKED_SYMBOLS, ...activeSymbols]);
 
@@ -168,10 +173,10 @@ function gatherParams() {
     population_size:                parseInt(document.getElementById("p-population_size").value) || 200,
     tree_length:                    parseInt(document.getElementById("p-tree_length").value) || 40,
     tree_depth:                     parseInt(document.getElementById("p-tree_depth").value) || 20,
-    mutation_rate:                  parseFloat(document.getElementById("p-mutation_rate").value) || 0.1,
+    mutation_rate:                  numberOr(parseFloat(document.getElementById("p-mutation_rate").value), 0.1),
     tournament_size:                parseInt(document.getElementById("p-tournament_size").value) || 4,
-    elites:                         parseInt(document.getElementById("p-elites").value) || 1,
-    parameter_optimization_iterations: parseInt(document.getElementById("p-parameter_optimization_iterations").value) || 5,
+    elites:                         numberOr(parseInt(document.getElementById("p-elites").value), 1),
+    parameter_optimization_iterations: numberOr(parseInt(document.getElementById("p-parameter_optimization_iterations").value), 5),
     use_linear_scaling:             document.getElementById("p-use_linear_scaling").checked,
     seed:                           parseInt(document.getElementById("p-seed").value),
     step_delay_ms:                  parseInt(document.getElementById("p-step_delay_ms").value) || 0,
