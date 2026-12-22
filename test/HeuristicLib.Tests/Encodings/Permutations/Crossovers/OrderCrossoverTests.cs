@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Crossovers.PermutationCrossovers;
 
@@ -82,5 +83,24 @@ public class OrderCrossoverTests
         var parent2 = Permutation.Range(6);
 
         Should.Throw<ArgumentException>(() => OrderCrossover.Cross(parent1, parent2, start: 2, end: 4));
+    }
+
+    // The midpoints of a 12 by 12 grid cover both draws evenly, because 12 is divisible by every range drawn from here.
+    [Fact]
+    public void GetRandomBreakPoints_DrawsEverySegmentEquallyOften()
+    {
+        double[] draws = [.. Enumerable.Range(0, 12).Select(index => (index + 0.5) / 12)];
+
+        var segments =
+            from first in draws
+            from second in draws
+            select OrderCrossover.GetRandomBreakPoints(4, new SequenceRandomNumberGenerator(first, second));
+
+        segments.CountBy(segment => segment).OrderBy(pair => pair.Key).ShouldBe(
+        [
+            new((0, 1), 24), new((0, 2), 24), new((0, 3), 24),
+            new((1, 2), 24), new((1, 3), 24),
+            new((2, 3), 24)
+        ]);
     }
 }
