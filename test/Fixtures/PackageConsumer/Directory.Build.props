@@ -10,9 +10,8 @@
     </PropertyGroup>
 
     <PropertyGroup>
-        <!-- CI packs this version into the local feed that NuGet.config names. -->
-        <HeuristicLibVersion>0.0.0-local</HeuristicLibVersion>
-        <!-- The packed version stays out of the global package folder, which would keep an earlier pack of it. -->
-        <RestorePackagesPath>$(MSBuildThisFileDirectory)../../../artifacts/package-consumer/packages</RestorePackagesPath>
+        <!-- HeuristicLib.Tests.Packaging passes HeuristicLibVersion, which is new for each pack. -->
+        <!-- The packed versions stay out of the global package folder, where they would accumulate. -->
+        <RestorePackagesPath>$(MSBuildThisFileDirectory)../../../artifacts/package-tests/packages</RestorePackagesPath>
     </PropertyGroup>
 </Project>

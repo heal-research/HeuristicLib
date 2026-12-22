@@ -54,17 +54,8 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
           global-json-file: global.json
 
-      - name: Pack
-        run: dotnet pack --configuration "${{ env.CONFIGURATION }}" -p:Version=0.0.0-local --output artifacts/package-consumer/feed
-
-      - name: Consume the core package
-        run: dotnet run --project test/Fixtures/PackageConsumer/CoreOnly
-
-      - name: Consume the core package with analyzers
-        run: dotnet run --project test/Fixtures/PackageConsumer/WithAnalyzers
-
-      - name: Report violations with the packaged analyzers
-        run: bash test/Fixtures/PackageConsumer/check-violations.sh
+      - name: Test
+        run: dotnet test --project test/HeuristicLib.Tests.Packaging/HeuristicLib.Tests.Packaging.csproj --configuration "${{ env.CONFIGURATION }}" --explicit only
 
   test:
     name: Test
