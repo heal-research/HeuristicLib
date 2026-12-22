@@ -15,6 +15,42 @@ namespace HEAL.HeuristicLib.Tests.Docs.Execution;
 public class RunningAlgorithmsDocumentationSpecs
 {
     [Fact]
+    public async Task ARunIsCompletedStreamedOrRetained()
+    {
+        var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));
+        var algorithm = CreateAlgorithm();
+        var random = RandomNumberGenerator.Create(seed: 1);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var progress = new List<double>();
+        void RenderProgress(PopulationState<RealVector> state) => progress.Add(Best(state));
+
+        #region run-to-completion
+        var finalState = await algorithm.RunToCompletionAsync(
+            problem,
+            random,
+            cancellationToken: cancellationToken);
+        #endregion run-to-completion
+
+        #region run-streaming
+        await foreach (var state in algorithm.RunStreaming(problem, random, cancellationToken: cancellationToken))
+        {
+            RenderProgress(state);
+        }
+        #endregion run-streaming
+
+#pragma warning disable xUnit1051 // a reader of the published example has no test context
+        #region explicit-run
+        var run = algorithm.CreateRun(problem, random);
+        var retainedState = await run.CompleteAsync();
+        #endregion explicit-run
+#pragma warning restore xUnit1051
+
+        // All three entry points execute the same search.
+        progress[^1].ShouldBe(Best(finalState));
+        Best(retainedState).ShouldBe(Best(finalState));
+    }
+
+    [Fact]
     public async Task AStoppedRunCompletesAndANewRunCanStartFromItsLastState()
     {
         var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));

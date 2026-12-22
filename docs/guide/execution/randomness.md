@@ -2,10 +2,7 @@
 
 Record a seed so you can replay a run. Create a fresh generator with that seed each time. Reusing the same generator object continues from its current position.
 
-```csharp
-var random = RandomNumberGenerator.Create(seed: 123);
-var finalState = await algorithm.RunToCompletionAsync(problem, random);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RandomnessDocumentationSpecs.cs#randomness-seeded-run{csharp}
 
 Save the seed, configuration, engine, package version and problem data. Neighboring seeds work for independent trials with the default and Philox profiles. See [System profile limitations](#choose-an-engine).
 
@@ -46,10 +43,7 @@ Record the profile alongside the seed and HeuristicLib version. To replay a Syst
 
 `Fork(ulong forkKey)` derives a child generator without drawing a value or changing the parent:
 
-```csharp
-var trialRandom = random.Fork(trialIndex);
-var candidateRandom = trialRandom.Fork(candidateIndex);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RandomnessDocumentationSpecs.cs#randomness-nested-forks{csharp}
 
 The same parent and fork key always produce the same child stream:
 
@@ -98,10 +92,7 @@ NumPy hashes seeds differently and `spawn()` counts existing children. `Fork` us
 
 Fork once per operator call. Reusing the generator repeats the operator’s child forks even if you draw from it between calls.
 
-```csharp
-var children = crossover.Cross(parents, random.Fork(nameof(Crossover)));
-var mutated = mutator.Mutate(children, random.Fork(nameof(Mutator)));
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RandomnessDocumentationSpecs.cs#randomness-operator-forks{csharp}
 
 Separate streams also keep a change local. A crossover that draws more numbers than another one does not shift the numbers of the mutator after it:
 
@@ -139,13 +130,7 @@ A crossover child’s stream depends on seed, iteration, `Crossover` and positio
 
 Give each independent unit of work its own child generator. Results then stay stable when the degree of parallelism changes:
 
-```csharp
-Parallel.For(0, candidates.Count, index =>
-{
-    var candidateRandom = random.Fork((ulong)index);
-    Mutate(candidates[index], candidateRandom);
-});
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RandomnessDocumentationSpecs.cs#randomness-parallel-forks{csharp}
 
 Sharing one generator across concurrent workers makes results depend on draw order. Fork before starting parallel work.
 
@@ -153,16 +138,7 @@ Sharing one generator across concurrent workers makes results depend on draw ord
 
 Algorithms do not own a seed. Derive one generator per run:
 
-```csharp
-var rootRandom = RandomNumberGenerator.Create(seed: 123);
-
-for (ulong runIndex = 0; runIndex < 20; runIndex++)
-{
-    var runRandom = rootRandom.Fork(runIndex);
-    var state = await algorithm.RunToCompletionAsync(problem, runRandom);
-    Save(runIndex, state);
-}
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RandomnessDocumentationSpecs.cs#randomness-repeated-runs{csharp}
 
 The [experiments API](/guide/execution/experiments#compare-problems-and-control-random-streams) assigns random streams by problem and repetition. An experiment can also fork an independent starting stream for each parameter candidate.
 

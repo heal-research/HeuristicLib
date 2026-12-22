@@ -25,23 +25,13 @@ Executor construction happens automatically. You do not need to manage those ste
 
 Use `RunToCompletionAsync` when the final state is enough:
 
-```csharp
-var finalState = await algorithm.RunToCompletionAsync(
-    problem,
-    random,
-    cancellationToken: cancellationToken);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#run-to-completion{csharp}
 
 Use `RunToCompletion` for synchronous completion. Both completion methods return the final search state without requiring you to retain a run object.
 
 Use `RunStreaming` when the caller needs progress:
 
-```csharp
-await foreach (var state in algorithm.RunStreaming(problem, random, cancellationToken: cancellationToken))
-{
-    RenderProgress(state);
-}
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#run-streaming{csharp}
 
 Each call on the configuration starts a new run. To continue an execution after ending enumeration early, retain an [explicit run](#pause-and-resume-an-explicit-run).
 
@@ -127,9 +117,7 @@ A pause during the final iteration leaves the run `Paused`. Resuming discovers t
 
 Create the random number generator from a recorded seed:
 
-```csharp
-var random = RandomNumberGenerator.Create(seed: 123);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RandomnessDocumentationSpecs.cs#randomness-seeded-run{csharp}
 
 The algorithm forks that source deterministically for its work. [Randomness](/guide/execution/randomness) shows how to draw values, fork independent streams and reproduce reported results.
 
@@ -152,10 +140,7 @@ Prefer [parallel trials](./experiments#control-concurrency) when you have at lea
 
 Create a run object when you need to retain execution control, attach analyzers or inspect results owned by one execution:
 
-```csharp
-var run = algorithm.CreateRun(problem, random);
-var finalState = await run.CompleteAsync();
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#explicit-run{csharp}
 
 Attach [analyzers](./observability-and-analysis) with `algorithm.CreateRun(problem, random, [analyzer])`. These [substitutions](../fundamentals/configurations#substituting-for-one-run) affect only this run.
 

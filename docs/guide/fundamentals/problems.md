@@ -6,21 +6,9 @@ A problem is the boundary between your domain and the search algorithm. It tells
 
 When evaluation is a single function, `FuncProblem.Create` is the shortest useful definition:
 
-```csharp
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Problems;
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ProblemDocumentationSpecs.cs#problem-function-imports{csharp}
 
-var searchSpace = new BoundedRealVectorSearchSpace(
-    length: 3,
-    minimum: [-10.0],
-    maximum: [10.0]);
-
-var problem = FuncProblem.Create(
-    evaluateFunc: (RealVector candidate) => candidate.Sum(x => x * x),
-    encoding: searchSpace,
-    objective: SingleObjective.Minimize);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ProblemDocumentationSpecs.cs#problem-function{csharp}
 
 The candidate `[0, 0, 0]` has value `0` and is the global optimum of this sphere function (De Jong, 1975).
 
@@ -51,10 +39,7 @@ The library includes benchmark and domain problems that are useful for learning,
 
 Built-in problems expose their search space, and a run hands it to every operator. A creator therefore needs no search space argument. Passing one pins its bounds instead of taking them from the run:
 
-```csharp
-var creator = new UniformDistributedCreator();
-var pinnedCreator = new UniformDistributedCreator(problem.SearchSpace);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ProblemDocumentationSpecs.cs#problem-creator{csharp}
 
 ## Single and multiple objectives
 
@@ -66,28 +51,13 @@ See [Objective vectors and evaluated candidates](/guide/fundamentals/objectives)
 
 Create a dedicated problem type when evaluation needs named domain data, validation or reusable behavior. A domain type makes that contract visible and avoids closing over a large mutable object graph in a delegate.
 
-A problem evaluating one candidate at a time derives from `SingleSolutionProblem` and overrides one method:
+Derive from `SingleSolutionProblem` and override `Evaluate` to score one candidate. The base class evaluates whole batches for you. This problem from the [production planning example](/examples/custom-problem) keeps its data in a `ProductionPlan`:
 
-```csharp
-public abstract class SingleSolutionProblem<TSelf, TCandidate, TSearchSpace>
-{
-    public abstract ObjectiveVector Evaluate(
-        TCandidate candidate, IRandomNumberGenerator random, CancellationToken cancellationToken = default);
-}
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Examples/CustomProblem/ProductMixProblem.cs#custom-problem-problem{csharp}
 
-The first type argument is the problem's own type, so a derived problem writes its own name there:
+The three type arguments are the problem itself, its candidate and its search space. Repeating the problem's own name is easy to forget. The compiler then reports CS0305, wrong number of type arguments.
 
-```csharp
-public sealed class ProductMixProblem(ProductionPlan plan)
-    : SingleSolutionProblem<ProductMixProblem, IntegerVector, IntegerVectorSearchSpace>(
-        SingleObjective.Maximize,
-        new IntegerVectorSearchSpace(plan.Products.Length, 0, plan.MaximumBatchSize))
-```
-
-That is the [curiously recurring pattern](https://en.wikipedia.org/wiki/Curiously_recurring_template_pattern), and it is what lets the base class name the derived type in members that return a problem, so nothing hands you back a base type to cast. It is also the argument most often forgotten. The compiler reports it as CS0305, wrong number of type arguments.
-
-[Custom problem for production planning](/examples/custom-problem) builds one end to end, including the choice of representation and how to treat candidates that violate a constraint.
+The [full example](/examples/custom-problem) explains the choice of representation and how to treat candidates that violate a constraint.
 
 Evaluation should be safe to call more than once. Parallel algorithms and experiments may evaluate different candidates concurrently. If evaluation uses randomness, derive it from the run's explicit random source rather than hidden global state.
 

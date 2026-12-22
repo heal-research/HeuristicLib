@@ -84,9 +84,7 @@ A typed scope created with `For<TCandidate, TSearchSpace, TProblem, TSearchState
 
 Pipeline resolves a fresh executor for each stage. Cycle resolves fresh executors for each turn and carries search state forward. `CycleAlgorithm.MaximumCycles` limits the number of cycles: `null` means unlimited, and a nonpositive value runs no cycles.
 
-```csharp
-var cycle = first.CycleWith(second, maximumCycles: 3).Sharing(first, second);
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/MetaAlgorithmDocumentationSpecs.cs#sharing-cycle{csharp}
 
 `Sharing` on the Cycle keeps one executor for a configuration across turns. [Configurations](/guide/fundamentals/configurations#sharing-executors) states which configurations it shares, who owns the executor and what a separately constructed Cycle starts with. A Cycle turn is one call of an inner algorithm. [Cycles and turns](/guide/execution/observability-and-analysis#cycles-and-turns) shows how to observe the calls of the inner algorithms.
 

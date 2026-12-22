@@ -13,20 +13,9 @@ Start with the [first optimizer project](/guide/getting-started#create-the-proje
 
 <div id="recipe-setup">
 
-<<< ../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-imports{csharp}
+<<< ../../test/HeuristicLib.Tests.Docs/Examples/CookbookDocumentationSpecs.cs#cookbook-imports{csharp}
 
-```csharp
-using HEAL.HeuristicLib.Problems.TestFunctions;
-
-var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
-var algorithm = GeneticAlgorithm.Create(
-    new UniformDistributedCreator(),
-    new UniformArithmeticCrossover { Alpha = 0.7 },
-    new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
-    populationSize: 100,
-    maximumGenerations: 100,
-    mutationRate: 0.2);
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Examples/CookbookDocumentationSpecs.cs#cookbook-setup{csharp}
 
 </div>
 
@@ -57,21 +46,16 @@ var random = RandomNumberGenerator.Create(seed: 42);
 var cancellationToken = CancellationToken.None;
 ```
 
-<<< ../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#run-pause{csharp}
-
-```csharp
-Console.WriteLine($"Paused after {trace.SampleCount} samples");
-```
-
-<<< ../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#run-resume{csharp}
-
-```csharp
-Console.WriteLine($"Finished with {trace.SampleCount} samples and {final.Population.EvaluatedCandidates.Count} candidates");
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Examples/CookbookDocumentationSpecs.cs#cookbook-pause{csharp}
 
 </ExampleFile>
 
-The sample count grows from 2 to 100 because the same trace receives later samples. Creating another run would start a separate history. For a request from another task, see [external pause controls](/guide/execution/running-algorithms#pause).
+```
+Paused after 2 samples
+Finished with 100 samples and 100 candidates
+```
+
+The sample count grows because the same trace receives later samples. Creating another run would start a separate history. For a request from another task, see [external pause controls](/guide/execution/running-algorithms#pause).
 
 ## Repeat a search
 

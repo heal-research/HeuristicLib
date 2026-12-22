@@ -17,6 +17,29 @@ public sealed class TravelingSalespersonDocumentationSpecs
     private const double Optimum = 7542;
 
     [Fact]
+    public async Task DistinctToursAreTracedPerGeneration()
+    {
+        var problem = TravelingSalesmanProblem.CreateDefault();
+        var algorithm = GeneticAlgorithm.For(problem, populationSize: 10, maximumGenerations: 3);
+
+        #region traveling-salesperson-distinct
+        var distinctTours = algorithm.Iterations.Trace(observation =>
+            observation.State.Population.EvaluatedCandidates
+                .Select(evaluated => evaluated.Candidate)
+                .Distinct()
+                .Count());
+        #endregion traveling-salesperson-distinct
+
+        var run = algorithm.CreateRun(
+            problem, RandomNumberGenerator.Create(seed: 1), [distinctTours], cancellationToken: TestContext.Current.CancellationToken);
+        await run.CompleteAsync();
+
+        var counts = run.Result(distinctTours).Snapshot().Values;
+        counts.Length.ShouldBe(3);
+        counts.ShouldAllBe(count => count >= 1 && count <= 10);
+    }
+
+    [Fact]
     public async Task TheExampleRunPrintsTheQuotedCurveAndDrawsItsTours()
     {
         // The page shows the output of an invariant-culture console. The test output folder holds berlin52.tsp.

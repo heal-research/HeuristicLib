@@ -10,20 +10,11 @@ An evaluated candidate pairs the original tour with its vector. Ranking can reus
 
 ## Single objective
 
-A single objective problem still returns an objective vector with one value. Its objective defines whether smaller or larger values are better.
-
-```csharp
-objective: SingleObjective.Minimize
-```
+A single objective problem still returns an objective vector with one value. Its objective, `SingleObjective.Minimize` or `SingleObjective.Maximize`, defines whether smaller or larger values are better.
 
 Rank by the problem's total order when selecting the best result. `GetRequiredTotalOrder()` returns its comparer, which already understands the objective direction, and throws for an objective without one:
 
-```csharp
-var best = state.Population.EvaluatedCandidates
-    .MinBy(
-        candidate => candidate.ObjectiveVector,
-        problem.Objective.GetRequiredTotalOrder())!;
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ObjectiveDocumentationSpecs.cs#best-candidate{csharp}
 
 Avoid comparing raw values with `<` or `>` in generic code because that silently assumes minimization.
 

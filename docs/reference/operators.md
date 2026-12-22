@@ -52,13 +52,13 @@ Candidate `IntegerVector`, search space `IntegerVectorSearchSpace`. The rounded 
 
 Candidate `BoolVector`, search space `BoolVectorSearchSpace`. `BitSwapMutator` is the exception. It works over `FixedCardinalityBoolVectorSearchSpace` only, and a run over that space refuses the other operators in this table. Operators that pass candidates on unchanged, such as `RandomCrossover`, work there too. [Select a fixed number of items](/guide/fundamentals/search-spaces#fixed-cardinality) shows how to use it.
 
-| Operator                  | Role      | Does                                                                      | Source                 |
-| ------------------------- | --------- | ------------------------------------------------------------------------- | ---------------------- |
-| `RandomBoolVectorCreator` | Creator   | Sets each element with probability `SetProbability`                       |                        |
-| `BitUniformCrossover`     | Crossover | Takes each element from a randomly chosen parent                          | Syswerda (1989)        |
-| `NPointCrossover`         | Crossover | Alternates between parents at distinct cut positions                      | De Jong (1975)         |
-| `BitFlipMutator`          | Mutator   | Flips the bits at selected `Positions`                                    | Eiben and Smith (2003) |
-| `BitSwapMutator`          | Mutator   | Swaps one set and one cleared element, so the count of set elements stays | Manzoni et al. (2020)  |
+| Operator                  | Role      | Does                                                                         | Source                 |
+| ------------------------- | --------- | ---------------------------------------------------------------------------- | ---------------------- |
+| `RandomBoolVectorCreator` | Creator   | Sets each element with probability `SetProbability`                          |                        |
+| `BitUniformCrossover`     | Crossover | Takes each element from a randomly chosen parent                             | Syswerda (1989)        |
+| `NPointCrossover`         | Crossover | Alternates between parents at `NumberOfPoints` cut positions, two by default | De Jong (1975)         |
+| `BitFlipMutator`          | Mutator   | Flips the bits at selected `Positions`                                       | Eiben and Smith (2003) |
+| `BitSwapMutator`          | Mutator   | Swaps one set and one cleared element, so the count of set elements stays    | Manzoni et al. (2020)  |
 
 ## Permutations
 

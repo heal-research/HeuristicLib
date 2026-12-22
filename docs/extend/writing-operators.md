@@ -32,7 +32,9 @@ When no role fits, [define a new operation](/extend/defining-operations).
 
 Every role offers the stateless and explicit executor paths. The stateless bases derive from the unprefixed role base. An explicit executor derives from the unprefixed base directly.
 
-Some roles add a single-candidate base for operations that treat each item of a batch independently: `SingleCandidateMutator<...>`, `SingleCandidateCrossover<...>`, `SingleCandidateCreator<...>`, `SingleCandidateRefiner<...>` and `SingleCandidateEvaluator<...>`. Implement the method for one item, such as `MutateCandidate` or `CrossParents`. The inherited batch operation handles batching and forks a random number generator per item. Set `MaxDegreeOfParallelism` to run the items concurrently. It means what `ParallelOptions.MaxDegreeOfParallelism` means: 1, the default, runs the items one after another, a larger value caps how many run at once, and -1 runs up to one item per processor core at once. A concurrent batch hands out one item at a time to whichever worker is free, so items of uneven cost spread across the workers. [Run batches in parallel](/guide/execution/running-algorithms#run-batches-in-parallel) explains when users should turn it on. Each generator is forked from the item's batch position, so the result does not depend on the setting. Only failures surface differently, as in the Task Parallel Library: a sequential batch throws the failing item's exception, while a concurrent batch wraps the item failures in an `AggregateException`.
+Creators, crossovers, mutators, refiners and evaluators also offer a single-candidate base, such as `SingleCandidateMutator<...>`. Implement the method for one item, such as `MutateCandidate` or `CrossParents`. The base handles the batch and forks a random number generator per item.
+
+Users can run the items concurrently with the inherited `MaxDegreeOfParallelism`. [Run batches in parallel](/guide/execution/running-algorithms#run-batches-in-parallel) explains when that pays off. Each generator is forked from the item's batch position, so the setting does not change the random draws. An item method that changes shared state can still give different results. Failures also surface differently. A sequential batch throws the failing item's exception, while a concurrent batch wraps the failures in an `AggregateException`.
 
 ## Implement a stateless operator
 
@@ -135,15 +137,7 @@ This binds an operator to one fixed objective. An objective that changes during 
 
 Override `Validate` when some values of a setting leave the operator nothing meaningful to do. This excerpt of a creator checks one setting by itself and one against the search space:
 
-```csharp
-protected override void Validate(ValidationContext context)
-{
-    base.Validate(context);
-    context.Require(Attempts > 0, AttemptsParameter, "must be positive");
-    if (context.SearchSpace is BoundedRealVectorSearchSpace searchSpace)
-        context.Require(Center.Count == searchSpace.Length, CenterParameter, $"must have the search space's length {searchSpace.Length}");
-}
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/OperatorAuthoringDocumentationSpecs.cs#operator-validation{csharp}
 
 The first argument states what must hold. The parameter tells the user which setting to change, so the report reads `Creator.Attempts: must be positive, but is 0`. Use the overload without a parameter when no single setting is at fault. `ObjectiveValidationExtensions` builds checks against the problem's objective on these two overloads: `RequireTotalOrder()` when the operator compares any two objective vectors, `RequireSingleObjective()` when it serves one objective only, and `RequireOneValuePerObjective(Target, TargetParameter)` for a setting that holds one value per objective. If the operator compares by a total order only for some values of a setting, such as a positive number of elites, pass that parameter as in `RequireTotalOrder(ElitesParameter)`. A check of your own can be an extension over `Require` in the same way.
 

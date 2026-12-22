@@ -31,16 +31,7 @@ Construct `CMAEvolutionStrategy` directly. It needs no operators and has no `Cre
 
 ## Configure a genetic algorithm
 
-```csharp
-var algorithm = GeneticAlgorithm.Create(
-    new UniformDistributedCreator(),
-    new UniformArithmeticCrossover { Alpha = 0.7 },
-    new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
-    selector: TournamentSelector.For(problem, tournamentSize: 2),
-    populationSize: 50,
-    maximumGenerations: 100,
-    mutationRate: 0.2);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/OperatorDocumentationSpecs.cs#genetic-algorithm-operators{csharp}
 
 `Create` infers the candidate type from the operators. [Follow one generation](../algorithms/genetic-algorithm) to see where each operator runs. An optional `Refiner` runs between mutation and evaluation. A `Terminator` can stop the run after any generation.
 
@@ -48,12 +39,7 @@ var algorithm = GeneticAlgorithm.Create(
 
 Let the problem supply operators when it has suitable defaults.
 
-```csharp
-var algorithm = GeneticAlgorithm.For(
-    travelingSalesmanProblem,
-    populationSize: 100,
-    maximumGenerations: 500);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/AlgorithmDocumentationSpecs.cs#recommended-operators{csharp}
 
 For each required operator, `For(problem, ...)` checks these sources in order:
 
@@ -78,27 +64,17 @@ A problem or search space of your own can recommend operators too. [Write an alg
 
 Override any choice your experiment depends on.
 
-```csharp
-var algorithm = GeneticAlgorithm.For(travelingSalesmanProblem)
-    with { Crossover = new EdgeRecombinationCrossover() };
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/AlgorithmDocumentationSpecs.cs#override-operator{csharp}
 
 ## Run it
 
 For the final state alone, call `RunToCompletionAsync`.
 
-```csharp
-var finalState = await algorithm.RunToCompletionAsync(problem, random);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/AlgorithmDocumentationSpecs.cs#run-algorithm{csharp}
 
 Stream states to inspect progress.
 
-```csharp
-await foreach (var state in algorithm.RunStreaming(problem, random))
-{
-    Console.WriteLine(state.Population.EvaluatedCandidates.Count);
-}
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/AlgorithmDocumentationSpecs.cs#stream-algorithm{csharp}
 
 Each call starts a fresh run. See [Algorithm runs](/guide/execution/running-algorithms) for cancellation, budgets and reproducibility.
 
