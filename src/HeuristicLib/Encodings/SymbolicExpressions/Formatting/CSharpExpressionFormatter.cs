@@ -25,7 +25,9 @@ public sealed class CSharpExpressionFormatter : ExpressionFormatter
         if (double.IsNegativeInfinity(value))
             return "double.NegativeInfinity";
 
-        return FormatRoundTripNumber(value);
+        // Without a decimal point or an exponent, the literal would be an integer.
+        var literal = FormatRoundTripNumber(value);
+        return literal.Contains('.') || literal.Contains('E') ? literal : $"{literal}.0";
     }
 
     protected override string FormatTerminal(string name) => SanitizeIdentifier(name, ReservedWords);
@@ -37,7 +39,7 @@ public sealed class CSharpExpressionFormatter : ExpressionFormatter
             SubtractionSymbol => FormatInfix(children, "-"),
             MultiplicationSymbol => FormatInfix(children, "*"),
             DivisionSymbol => FormatInfix(children, "/"),
-            NegationSymbol => $"(-{children[0]})",
+            NegationSymbol => FormatNegation(children[0]),
             ExponentialSymbol => FormatFunction(children, "Math.Exp"),
             SineSymbol => FormatFunction(children, "Math.Sin"),
             CosineSymbol => FormatFunction(children, "Math.Cos"),
@@ -54,6 +56,12 @@ public sealed class CSharpExpressionFormatter : ExpressionFormatter
             AnalyticQuotientSymbol => FormatAnalyticQuotient(children),
             _ => FormatFunction(children, SanitizeIdentifier(symbol.Name, ReservedWords))
         };
+
+    // The minus signs of a negated negative constant must not touch, because "--" is the decrement operator.
+    private static string FormatNegation(string child)
+    {
+        return child.StartsWith('-') ? $"(-({child}))" : $"(-{child})";
+    }
 
     private static string FormatAnalyticQuotient(IReadOnlyList<string> children) =>
         $"({children[0]} / Math.Sqrt(1.0 + ({children[1]} * {children[1]})))";

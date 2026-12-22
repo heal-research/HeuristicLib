@@ -20,7 +20,9 @@ public sealed class PythonExpressionFormatter : ExpressionFormatter
         if (double.IsNegativeInfinity(value))
             return "-math.inf";
 
-        return FormatNumber(value);
+        // Without a decimal point or an exponent, the literal would be an integer.
+        var literal = FormatNumber(value);
+        return literal.Contains('.') || literal.Contains('E') ? literal : $"{literal}.0";
     }
 
     protected override string FormatTerminal(string name) => SanitizeIdentifier(name, ReservedWords);
