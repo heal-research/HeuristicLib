@@ -561,12 +561,13 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
                 await foreach (var state in stream)
                 {
                     progressWriter?.TryWrite((trial, state));
-                    // Leaving the loop pauses the trial after the state of its current iteration.
-                    if (PauseRequested)
-                        break;
                     // Algorithms compute without awaiting, so a trial would otherwise keep its pool thread until it ends.
                     // With a trial on every pool thread, stream readers, pause requests and timers would have to wait.
                     await Task.Yield();
+                    // Checked only now, so that a pause requested while the trial waits for a thread starts no further
+                    // iteration. Leaving the loop pauses the trial after the state of its current iteration.
+                    if (PauseRequested)
+                        break;
                 }
 
                 // Only a stream pauses. Without one, a trial paused through its own run continues.

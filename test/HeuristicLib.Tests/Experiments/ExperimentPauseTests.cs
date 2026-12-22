@@ -36,6 +36,34 @@ public class ExperimentPauseTests
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
     }
 
+    // The yield after a state posts the rest of the trial to the context of the thread that delivered the state. This one
+    // requests the pause before it runs the rest. A step that ends before the trial awaits it continues the trial on another
+    // thread, without the context, and the next step tries again.
+    [Fact]
+    public async Task RequestPause_WhileTheTrialYieldsItsThread_StartsNoFurtherIteration()
+    {
+        var startedSteps = 0;
+        int? startedStepsAtPause = null;
+        var context = new PostInterceptingContext();
+        var algorithm = new SteppingAlgorithm(1_000, async ct =>
+        {
+            startedSteps++;
+            await Task.Delay(1, ct);
+        }, () => SynchronizationContext.SetSynchronizationContext(context));
+        var run = ExperimentTestSupport.CreateRun(algorithm.Repeat(1));
+        context.BeforePost = () =>
+        {
+            startedStepsAtPause ??= startedSteps;
+            run.RequestPause();
+        };
+
+        await run.Stream().ToListAsync(TestContext.Current.CancellationToken);
+
+        run.LifecycleState.ShouldBe(RunLifecycleState.Paused);
+        startedStepsAtPause.ShouldNotBeNull();
+        startedSteps.ShouldBe(startedStepsAtPause.Value);
+    }
+
     [Fact]
     public async Task RequestPause_WhileNoStreamIsActive_HasNoEffect()
     {
@@ -334,5 +362,16 @@ public class ExperimentPauseTests
         var exception = await Should.ThrowAsync<AggregateException>(() => run.CompleteAsync());
         exception.InnerExceptions.Cast<ExperimentTrialException>().Select(failure => failure.ParameterCandidateIndex).ShouldBe([0]);
         run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
+    }
+
+    private sealed class PostInterceptingContext : SynchronizationContext
+    {
+        public Action? BeforePost { get; set; }
+
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            BeforePost?.Invoke();
+            base.Post(d, state);
+        }
     }
 }
