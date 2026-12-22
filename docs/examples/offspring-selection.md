@@ -27,7 +27,7 @@ import PressureBars from "../.vitepress/theme/figures/PressureBars.vue";
 
 <PressureBars>
 
-The first generation takes 149 attempts to fill 30 places. In generation 3 the algorithm reaches the limit of 300 attempts, accepts the next nine offspring to fill the population and stops. That gives a final pressure of 309 ÷ 30 = 10.3.
+The first generation takes 118 attempts to fill 30 places. In generation 3 the algorithm reaches the limit of 300 attempts, accepts the next two offspring to fill the population and stops. That gives a final pressure of 302 ÷ 30 ≈ 10.07.
 
 </PressureBars>
 

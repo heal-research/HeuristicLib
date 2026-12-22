@@ -39,7 +39,7 @@ public sealed class OffspringSelectionDocumentationSpecs
 
         final.Population.EvaluatedCandidates.Count.ShouldBe(30);
         values.Length.ShouldBe(final.Generation + 1);
-        values.Skip(1).ShouldBe([149L, 212L, 309L]);
+        values.Skip(1).ShouldBe([118L, 260L, 302L]);
         final.SelectionPressureLimitReached.ShouldBeTrue();
         FigureData.Write("offspring-selection", new JsonObject
         {

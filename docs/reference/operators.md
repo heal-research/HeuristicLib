@@ -162,14 +162,16 @@ Name the candidate type when you create a terminator, as in `new AfterIterations
 | `AfterElapsedTimeTerminator`      | A time span has passed                                |
 | `AfterOperatorCountTerminator`    | A counter reaches a count                             |
 | `AfterOperatorDurationTerminator` | A duration reaches a time span                        |
-| `TargetTerminator`                | The best objective reaches a target                   |
+| `TargetTerminator`                | A candidate reaches the target in every objective     |
 | `StagnationTerminator`            | The objective has not improved for a number of states |
 | `CancellationTokenTerminator`     | A token is canceled                                   |
 | `AnyTerminator`                   | Any child terminator fires                            |
 | `AllTerminator`                   | All child terminators fire                            |
 | `NeverTerminator`                 | Never                                                 |
 
-With several objectives, `TargetTerminator` stops once the target does not dominate a candidate, even if that candidate misses one of the values. When minimizing, `(0, 100)` ends a run with target `(1, 1)`.
+With several objectives, one candidate must be at least as good as the target in all of them to end the run. To stop when any objective reaches its value, combine one `TargetTerminator` per objective. Infinity leaves out a minimized objective, negative infinity a maximized one:
+
+<<< ../../test/HeuristicLib.Tests.Docs/Reference/TerminatorDocumentationSpecs.cs#any-objective-target{csharp}
 
 ### Interceptors, mutators, crossovers and creators
 

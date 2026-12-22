@@ -25,6 +25,16 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
     public IEnumerable<ExpressionNode> TraversePostOrder() => Root.TraversePostOrder();
     public IEnumerable<ExpressionNode> TraverseBreadthFirst() => Root.TraverseBreadthFirst();
 
+    /// <summary>Compiles this expression for repeated evaluation.</summary>
+    /// <param name="optimize">
+    /// Whether to fold subtrees that hold only constants and to remove identity operations such as <c>x + 0</c>,
+    /// <c>x - 0</c>, <c>x * 1</c> and <c>x / 1</c>.
+    /// </param>
+    /// <remarks>
+    /// Removing an addition or subtraction of zero can change the sign of a zero: <c>x + 0</c> is <c>0</c> when <c>x</c>
+    /// is <c>-0</c>, but the optimized expression returns <c>-0</c>. The difference shows only where the sign of zero
+    /// matters, such as in <c>1 / (x + 0)</c>. Compile without optimization to keep every operation as written.
+    /// </remarks>
     public CompiledExpression Compile(bool optimize = true)
     {
         return ExpressionCompiler.Compile(this, optimize);

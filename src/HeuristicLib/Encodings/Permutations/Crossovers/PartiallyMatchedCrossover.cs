@@ -5,7 +5,7 @@ using HEAL.HeuristicLib.Random;
 namespace HEAL.HeuristicLib.Encodings.Permutations;
 
 /// <summary>
-/// Copies an inclusive segment from Parent1 by swapping mapped values in Parent2. For lengths at least four, the segment leaves at least two positions outside it. Cut selection uses bounded draws without rejection.
+/// Copies an inclusive segment from Parent1 by swapping mapped values in Parent2. For lengths at least four, the segment leaves at least two positions outside it. All such segments are equally likely, and drawing one needs no rejection.
 /// Parents must have equal lengths. Empty and singleton inputs are returned unchanged without random draws.
 /// </summary>
 /// <remarks>
@@ -23,9 +23,7 @@ public record PartiallyMatchedCrossover : SingleCandidateCrossover<Permutation>
             return parent1;
 
         var length = parent1.Count;
-        var start = random.NextInt(length - 1);
-        var maximumEnd = length < 4 ? length - 1 : Math.Min(length - 1, start + length - 3);
-        var end = random.NextInt(start + 1, maximumEnd + 1);
+        var (start, end) = DrawSegment(length, random);
         int[] result = [.. parent2];
         // The position of each value in result, kept current while values are exchanged.
         var positions = new int[length];
@@ -41,5 +39,28 @@ public record PartiallyMatchedCrossover : SingleCandidateCrossover<Permutation>
             positions[parent1[i]] = i;
         }
         return Permutation.FromOwnedArray(result);
+    }
+
+    /// <summary>
+    /// Draws the first and last position of a segment of at least two positions, uniformly over all segments that leave
+    /// two positions outside, or over all segments when the length is below four.
+    /// </summary>
+    internal static (int Start, int End) DrawSegment(int length, IRandomNumberGenerator random)
+    {
+        if (length < 4)
+            return random.NextSegment(length);
+
+        // A segment length and its complement have length + 2 start positions together, whichever length is drawn. Sharing
+        // the second draw between the two gives every segment the same probability.
+        var segmentLength = random.NextInt(2, length - 1);
+        var start = random.NextInt(length + 2);
+        var startCount = length - segmentLength + 1;
+        if (start >= startCount)
+        {
+            start -= startCount;
+            segmentLength = length - segmentLength;
+        }
+
+        return (start, start + segmentLength - 1);
     }
 }
