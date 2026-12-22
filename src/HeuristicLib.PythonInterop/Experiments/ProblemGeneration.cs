@@ -19,15 +19,15 @@ public class ProblemGeneration
 {
     public delegate double[] CustomFunc(RealVector solution);
 
-    private static readonly ConcurrentDictionary<string, ITravelingSalesmanProblemData> TSPCache = [];
+    private static readonly ConcurrentDictionary<string, FileData<ITravelingSalesmanProblemData>> TSPCache = [];
 
-    private static readonly ConcurrentDictionary<(string, double), RegressionData> SymRegCache = [];
+    private static readonly ConcurrentDictionary<(string, double), FileData<RegressionData>> SymRegCache = [];
 
     public static TravelingSalesmanProblem CreateTravellingSalesmanProblem(string file)
     {
-        var cdata = TSPCache.GetOrAdd(file, valueFactory: s =>
+        var cdata = ReadCached<string, ITravelingSalesmanProblemData>(TSPCache, Path.GetFullPath(file), file, () =>
         {
-            var t = TsplibTspInstanceProvider.LoadData(s);
+            var t = TsplibTspInstanceProvider.LoadData(file);
 
             return t.Distances != null || (t.Coordinates?.Length ?? 0) <= 1000 ? t.ToDistanceMatrixData() : t.ToCoordinatesData();
         });
@@ -37,7 +37,7 @@ public class ProblemGeneration
 
     public static SymbolicRegressionProblem CreateSymbolicRegressionProblem(string file, SymRegExperimentParameters parameters)
     {
-        var data = SymRegCache.GetOrAdd((file, parameters.TrainingSplit), static key => PythonRegressionData.ReadCsv(key.Item1, key.Item2));
+        var data = ReadCached(SymRegCache, (Path.GetFullPath(file), parameters.TrainingSplit), file, () => PythonRegressionData.ReadCsv(file, parameters.TrainingSplit));
         var operations = new OperationSymbol[]
         {
             Symbols.Addition,
@@ -130,4 +130,20 @@ public class ProblemGeneration
             return problem.Evaluate(p, random, cancellationToken);
         }
     }
+
+    // Runs over an unchanged file share its data. A file that was written since the last read is read again.
+    private static TData ReadCached<TKey, TData>(ConcurrentDictionary<TKey, FileData<TData>> cache, TKey key, string file, Func<TData> read)
+        where TKey : notnull
+    {
+        var info = new FileInfo(file);
+        var length = info.Length;
+        var lastWrite = info.LastWriteTimeUtc;
+
+        return cache.AddOrUpdate(
+            key,
+            _ => new FileData<TData>(lastWrite, length, read()),
+            (_, cached) => cached.LastWrite == lastWrite && cached.Length == length ? cached : new FileData<TData>(lastWrite, length, read())).Data;
+    }
+
+    private sealed record FileData<TData>(DateTime LastWrite, long Length, TData Data);
 }
