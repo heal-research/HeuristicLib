@@ -29,13 +29,10 @@ public static class TsplibTspInstanceProvider
                 TSPLIBEdgeWeightTypes.Att => DistanceMeasure.Att,
                 TSPLIBEdgeWeightTypes.CEIL_2D => DistanceMeasure.UpperEuclidean,
                 TSPLIBEdgeWeightTypes.EUC_2D => DistanceMeasure.RoundedEuclidean,
-                TSPLIBEdgeWeightTypes.EUC_3D => throw new InvalidDataException("3D coordinates are not supported."),
                 TSPLIBEdgeWeightTypes.Explicit => DistanceMeasure.Direct,
                 TSPLIBEdgeWeightTypes.Geo => DistanceMeasure.Geo,
                 TSPLIBEdgeWeightTypes.MAN_2D => DistanceMeasure.Manhattan,
-                TSPLIBEdgeWeightTypes.MAN_3D => throw new InvalidDataException("3D coordinates are not supported."),
                 TSPLIBEdgeWeightTypes.MAX_2D => DistanceMeasure.Maximum,
-                TSPLIBEdgeWeightTypes.MAX_3D => throw new InvalidDataException("3D coordinates are not supported."),
                 TSPLIBEdgeWeightTypes.Unknown => throw new InvalidDataException($"The TSP instance {parser.Name} does not specify an EDGE_WEIGHT_TYPE."),
                 _ => throw new InvalidDataException($"The edge weight type {parser.EdgeWeightType} is not supported.")
             },

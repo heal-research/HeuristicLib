@@ -212,15 +212,18 @@ public class TsplibParserTests
     [InlineData("DEMAND_SECTION\n1 1,5")]
     [InlineData("EDGE_WEIGHT_SECTION\n1,5")]
     [InlineData("NODE_COORD_SECTION\n1 1,5 0")]
+    [InlineData("DISPLAY_DATA_SECTION\n1 1,5 0")]
     [InlineData("CAPACITY : NaN")]
     [InlineData("DEMAND_SECTION\n1 NaN")]
     [InlineData("EDGE_WEIGHT_SECTION\nNaN")]
     [InlineData("NODE_COORD_SECTION\n1 NaN 0")]
     [InlineData("NODE_COORD_SECTION\n1 0 -Infinity")]
     [InlineData("NODE_COORD_SECTION\n1 0 1e999")]
+    [InlineData("DISPLAY_DATA_SECTION\n1 NaN 0")]
     public void Parse_ShouldRejectANumber_ThatIsNotPlainAndFinite(string section)
     {
-        var parser = ParserFor($"NAME : numbers\nTYPE : CVRP\nDIMENSION : 1\nEDGE_WEIGHT_FORMAT : FULL_MATRIX\n{section}\nEOF\n");
+        var parser = ParserFor("NAME : numbers\nTYPE : CVRP\nDIMENSION : 1\nEDGE_WEIGHT_FORMAT : FULL_MATRIX\n" +
+                               $"DISPLAY_DATA_TYPE : TWOD_DISPLAY\n{section}\nEOF\n");
 
         Should.Throw<InvalidDataException>(parser.Parse);
     }
@@ -228,8 +231,10 @@ public class TsplibParserTests
     [Fact]
     public void Parse_ShouldReadSignedDecimalsAndExponents_InEverySection()
     {
-        var parser = ParserFor("NAME : numbers\nTYPE : CVRP\nDIMENSION : 1\nEDGE_WEIGHT_FORMAT : FULL_MATRIX\nCAPACITY : -1.5e+2\n" +
-                               "DEMAND_SECTION\n1 -1.5e+2\nEDGE_WEIGHT_SECTION\n-1.5e+2\nNODE_COORD_SECTION\n1 -1.5e+2 .5\nEOF\n");
+        var parser = ParserFor("NAME : numbers\nTYPE : CVRP\nDIMENSION : 1\nEDGE_WEIGHT_FORMAT : FULL_MATRIX\n" +
+                               "DISPLAY_DATA_TYPE : TWOD_DISPLAY\nCAPACITY : -1.5e+2\nDEMAND_SECTION\n1 -1.5e+2\n" +
+                               "EDGE_WEIGHT_SECTION\n-1.5e+2\nNODE_COORD_SECTION\n1 -1.5e+2 .5\n" +
+                               "DISPLAY_DATA_SECTION\n1 -1.5e+2 .5\nEOF\n");
 
         parser.Parse();
 
@@ -237,6 +242,7 @@ public class TsplibParserTests
         parser.Demands.ShouldBe([-150]);
         parser.Distances.ShouldBe(new double[,] { { -150 } });
         parser.Vertices.ShouldBe(new[,] { { -150, 0.5 } });
+        parser.DisplayVertices.ShouldBe(new[,] { { -150, 0.5 } });
     }
 
     [Fact]
