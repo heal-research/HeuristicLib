@@ -316,7 +316,7 @@ app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
 @app.get("/", response_class=HTMLResponse)
 async def index():
-    return (HERE / "templates" / "index.html").read_text()
+    return (HERE / "templates" / "index.html").read_text(encoding="utf-8")
 
 
 @app.websocket("/ws")

@@ -41,6 +41,13 @@ def test_page_and_the_static_files_it_references_load():
     assert statuses == dict.fromkeys(assets, 200)
 
 
+def test_page_is_served_with_its_own_characters():
+    with TestClient(demonstrator.app) as client:
+        page = client.get("/")
+
+    assert "<title>Symbolic Regression – Draw to Fit (HeuristicLib)</title>" in page.text
+
+
 def test_fit_streams_each_generation_as_strict_json_before_the_result():
     with TestClient(demonstrator.app) as client, client.websocket_connect("/ws") as websocket:
         websocket.send_json(FIT)
