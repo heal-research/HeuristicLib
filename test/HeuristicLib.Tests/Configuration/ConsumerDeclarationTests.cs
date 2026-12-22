@@ -33,6 +33,36 @@ public sealed class ConsumerDeclarationTests
         [Configuration("Probe.Tagged")] public sealed class Tagged<T, [ConfigurationChoice("Tag")] TTag> : IProbe<T> where TTag : ITag<T> { }
         """));
 
+    // The other declarations of an owner with a choice: a child that supplies an argument, and a member whose parameter has another name.
+    private static readonly Lazy<Assembly> Owners = new(() => Compile("""
+        public interface IProbe<T> : IConfigurationNode { }
+        public interface IPair<TFirst, TSecond> : IConfigurationNode { }
+        public interface ITag<T> { }
+        [ConfigurationOption("Plain")] public sealed class Plain<T> : ITag<T> { }
+        [ConfigurationOption("Numbered")] public sealed class Numbered : ITag<int> { }
+        [Configuration("Probe.Texts")] public sealed record Texts : IPair<string, double> { }
+        [Configuration("Probe.Measured")] public sealed record Measured<T> : IPair<T, double> { }
+
+        [Configuration("Probe.Paired")]
+        public sealed record Paired<T, TOther, [ConfigurationChoice("Tag")] TTag>(IPair<T, TOther> Child) : IProbe<T> where TTag : ITag<T>
+        {
+            public static Parameter<Paired<T, TOther, TTag>, IPair<T, TOther>> ChildParameter { get; } =
+                new(nameof(Child), static node => node.Child, static (node, value) => node with { Child = value });
+            public static IReadOnlyList<IParameter> Parameters { get; } = [ChildParameter];
+            public IReadOnlyList<IParameter> GetParameters() => Parameters;
+        }
+
+        [Configuration("Probe.Renamed")]
+        public sealed record Renamed<T, [ConfigurationChoice("Tag")] TTag> : IProbe<T> where TTag : ITag<T>
+        {
+            public int Width { get; init; }
+            public static Parameter<Renamed<T, TTag>, int> SizeParameter { get; } =
+                new(nameof(Width), static node => node.Width, static (node, value) => node with { Width = value });
+            public static IReadOnlyList<IParameter> Parameters { get; } = [SizeParameter];
+            public IReadOnlyList<IParameter> GetParameters() => Parameters;
+        }
+        """));
+
     private static readonly Lazy<Assembly> Invalid = new(() => Compile("""
         public interface IProbe<T> : IConfigurationNode { }
         public interface IMode { }
@@ -101,6 +131,50 @@ public sealed class ConsumerDeclarationTests
     }
 
     [Fact]
+    public void AGenericChildClosesFromTheOwnersKnownArgumentAndSuppliesTheOpenOne()
+    {
+        var catalog = ConfigurationCatalog.Discover(Owners.Value);
+        var document = Paired("Plain", "Probe.Measured");
+
+        var built = catalog.Build(document, Slot(Owners.Value, typeof(string)));
+
+        built.GetType().GetGenericArguments().Take(2).ShouldBe<Type>([typeof(string), typeof(double)]);
+        catalog.Export(built).ShouldBe(document);
+    }
+
+    [Fact]
+    public void AnOwnerWithoutAnOptionForItsKnownArgumentsStillBindsItsChildren()
+    {
+        var catalog = ConfigurationCatalog.Discover(Owners.Value).WhereOption((name, _) => name == "Numbered");
+        var slot = Slot(Owners.Value, typeof(string));
+
+        // The child supplies TOther, so only the choice stays unresolved.
+        catalog.CheckBuild(Paired("Numbered", "Probe.Texts"), slot).Diagnostics.ShouldHaveSingleItem()
+            .ShouldBe(new ValidationDiagnostic("root", "Cannot infer TTag for 'Probe.Paired'."));
+        // The owner is described without its known argument, which would leave it without an option.
+        catalog.CheckBuild(Paired("Numbered", "Probe.Measured"), slot).Diagnostics.ShouldHaveSingleItem()
+            .ShouldBe(new ValidationDiagnostic("root.Child", "Cannot infer T for 'Probe.Measured'."));
+        catalog.FindCompatible(Paired("Numbered", "Probe.Texts"), "Child", slot)
+            .Single(match => match.Description.Id == "Probe.Texts").Compatibility.ShouldBe(ConfigurationCompatibility.Conditional);
+    }
+
+    // An open description reads the names of the members, and a closed one the names in the static list.
+    [Fact]
+    public void AClosedOwnerIsReadByItsListedParametersAlsoWhenItsChoiceMisfits()
+    {
+        var catalog = ConfigurationCatalog.Discover(Owners.Value);
+        var slot = Slot(Owners.Value, typeof(int));
+        var numbered = Owners.Value.GetType("Probe.Renamed`2")!.MakeGenericType(typeof(int), Owners.Value.GetType("Probe.Numbered")!);
+        var document = new ConfigurationDocument(new ConfigurationDefinition("Probe.Renamed", [("Tag", "Plain"), ("Width", 3)]));
+
+        catalog.Describe("Probe.Renamed").Parameters.Keys.ShouldBe<string>(["Size", "Tag"], ignoreOrder: true);
+        catalog.CheckBuild(document, slot).Diagnostics.ShouldBeEmpty();
+        catalog.Export(catalog.Build(document, slot)).ShouldBe(document);
+        catalog.CheckBuild(document, numbered).Diagnostics.ShouldHaveSingleItem()
+            .ShouldBe(new ValidationDiagnostic("root", "Tag 'Plain' of 'Probe.Renamed' does not fit Renamed<Int32, Numbered>."));
+    }
+
+    [Fact]
     public void ChoiceDeclarationsThatCannotBeReadAreReportedByValidation()
     {
         var catalog = ConfigurationCatalog.Discover(Invalid.Value);
@@ -159,6 +233,13 @@ public sealed class ConsumerDeclarationTests
         + "public ConfigurationValue Encode(Uri value) => value.ToString(); public Uri Decode(ConfigurationValue value) => new(\"x:y\");";
 
     private static ConfigurationDocument Tagged(string tag) => new(new ConfigurationDefinition("Probe.Tagged", [("Tag", (Value)tag)]));
+
+    private static ConfigurationDocument Paired(string tag, string child)
+    {
+        return new(new ConfigurationDefinition("Probe.Paired", [("Tag", tag), ("Child", new ConfigurationDefinition(child))]));
+    }
+
+    private static Type Slot(Assembly assembly, Type argument) => assembly.GetType("Probe.IProbe`1")!.MakeGenericType(argument);
 
     private static int compilations;
 

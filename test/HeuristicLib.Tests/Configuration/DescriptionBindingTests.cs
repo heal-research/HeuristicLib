@@ -41,6 +41,24 @@ public sealed class DescriptionBindingTests
         }
     }
 
+    // The text slot binds the argument, which must be a struct.
+    [Fact]
+    public void AnArgumentThatViolatesAConstraintIsRejectedWithTheReason()
+    {
+        var catalog = ConfigurationCatalog.Discover(typeof(DescriptionBindingTests).Assembly).Where((id, _) => id == "Inference.Sized");
+        var slot = typeof(DraftSlotTests.IRole<string>);
+
+        var error = Should.Throw<InvalidOperationException>(() => catalog.Describe("Inference.Sized").Bind(slot));
+
+        error.Message.ShouldBe($"Generic constraints on {typeof(Sized<>)} reject {typeof(string)}.");
+        error.InnerException.ShouldBeAssignableTo<ArgumentException>();
+        var match = catalog.FindCompatible(slot).ShouldHaveSingleItem();
+        (match.Compatibility, match.Reason).ShouldBe((ConfigurationCompatibility.Incompatible, "The inferred arguments violate a generic constraint."));
+        match.Description.IsBound.ShouldBeFalse();
+        catalog.CheckBuild(new ConfigurationDocument(new ConfigurationDefinition("Inference.Sized")), slot).Diagnostics[0]
+            .ShouldBe(new ValidationDiagnostic("root", "'Inference.Sized' does not fit IRole<String>. Its constraints reject String."));
+    }
+
     [Fact]
     public void KnownNullDefaultIsIndependentOfWhetherAnInputIsNullable()
     {
