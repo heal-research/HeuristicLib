@@ -276,6 +276,48 @@ public sealed class DataFrameTests
             DataFrame.ReadCsv(csv.Path, dataTypes: [typeof(double)]));
     }
 
+    // One value per column needs the wider type: the first integer beyond the int range, a fraction in an integer
+    // column, and a text among dates.
+    [Fact]
+    public void ReadCsv_InfersTheNarrowestTypeThatHoldsTheWholeColumn()
+    {
+        using var csv = new TemporaryCsvFile(
+            """
+            id,ratio,day,mixed
+            1,1,2024-02-29,2024-02-29
+            2147483648,0.5,2024-03-01,unknown
+            """);
+
+        var data = DataFrame.ReadCsv(csv.Path);
+
+        data.Get<long>("id").Values.ToArray().ShouldBe([1L, 2147483648L]);
+        data.Get<double>("ratio").Values.ToArray().ShouldBe([1.0, 0.5]);
+        data.Get<DateTime>("day").Values.ToArray().ShouldBe([new DateTime(2024, 2, 29, 0, 0, 0, DateTimeKind.Unspecified), new DateTime(2024, 3, 1, 0, 0, 0, DateTimeKind.Unspecified)]);
+        data.Get<string>("mixed").Values.ToArray().ShouldBe(["2024-02-29", "unknown"]);
+    }
+
+    [Fact]
+    public void ReadCsv_ReadsEveryRequestedColumnType()
+    {
+        using var csv = new TemporaryCsvFile(
+            """
+            text,flag,count,id,single,price,day
+            1,true,2,3,0.5,0.1,2024-02-29
+            """);
+
+        var data = DataFrame.ReadCsv(
+            csv.Path,
+            dataTypes: [typeof(string), typeof(bool), typeof(int), typeof(long), typeof(float), typeof(decimal), typeof(DateTime)]);
+
+        data.Get<string>("text").Values.ToArray().ShouldBe(["1"]);
+        data.Get<bool>("flag").Values.ToArray().ShouldBe([true]);
+        data.Get<int>("count").Values.ToArray().ShouldBe([2]);
+        data.Get<long>("id").Values.ToArray().ShouldBe([3L]);
+        data.Get<float>("single").Values.ToArray().ShouldBe([0.5f]);
+        data.Get<decimal>("price").Values.ToArray().ShouldBe([0.1m]);
+        data.Get<DateTime>("day").Values.ToArray().ShouldBe([new DateTime(2024, 2, 29, 0, 0, 0, DateTimeKind.Unspecified)]);
+    }
+
     private sealed class TemporaryCsvFile : IDisposable
     {
         public TemporaryCsvFile(string content)
