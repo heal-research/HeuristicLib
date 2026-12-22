@@ -450,6 +450,10 @@ Do not validate only to replace an immediate exception or normalize values unles
 
 Debug and release builds must behave the same. Do not use debug only validation or `Debug.Assert` in library code. Enforce invariants through types or normal runtime checks.
 
+### § 6.9 Pair a public validation guard with a boolean check
+
+Offer a public `ThrowIf…` guard together with a boolean check, such as `ThrowIfInvalidBounds` and `AreValidBounds`, so that callers can branch without using exceptions as control flow. Implement the rule once and let both use it.
+
 ## § 7 Performance and deterministic execution
 
 ### § 7.1 Treat hot path cost as part of the design
@@ -777,3 +781,15 @@ Give methods a block body. Use an expression body only for a trivial member that
 Fix diagnostics instead of suppressing them. For an intentional local exception with a standard ID, use a narrow `#pragma warning disable` and `#pragma warning restore` pair.
 
 Reserve `.editorconfig` severity changes for repository wide policy. Keep vendor specific suppressions in personal IDE settings.
+
+### § 10.5 Prefer LINQ and foreach until a measurement favors a loop
+
+Use LINQ and `foreach` for readability. Write a manual `for` loop or a hand-written copy only on a hot path where a measurement of time and allocations against the clear version shows a material gain (§ 7.1). Report the numbers.
+
+### § 10.6 Check for null with a type pattern or is not null
+
+Do not write `x is { } y`. Bind a nullable value with a type pattern, such as `SizeLimit is long limit`. For a reference, use `x is not null` or bind it with a type pattern, such as `context.Problem is IProblem problem`.
+
+### § 10.7 Limit style changes to touched code
+
+Bring a member in line with § 10.3, § 10.5 and § 10.6 when a change edits it. Leave other members alone, also in the same file, and do not sweep the repository for style.
