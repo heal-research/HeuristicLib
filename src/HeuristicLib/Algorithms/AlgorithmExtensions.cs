@@ -52,7 +52,13 @@ public static class AlgorithmExtensions
         /// <param name="initialState">An optional starting state.</param>
         /// <param name="cancellationToken">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
-        /// <remarks>Keep an explicit run to resume execution or read analysis results.</remarks>
+        /// <remarks>
+        /// Keep an explicit run to resume execution or read analysis results.
+        /// <para>
+        /// The thread that asks for a state computes it. Read the whole stream inside <see cref="Task.Run(Func{Task})"/> to
+        /// keep the calling thread free or to overlap several runs.
+        /// </para>
+        /// </remarks>
         public ExecutionStream<TSearchState> RunStreaming<TProblem, TSearchSpace>(
             Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
             where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
@@ -62,13 +68,19 @@ public static class AlgorithmExtensions
             return run.Stream(initialState);
         }
 
-        /// <summary>Creates a fresh run and asynchronously consumes it to its last yielded state.</summary>
+        /// <summary>Creates a fresh run and consumes it to its last yielded state.</summary>
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
         /// <param name="random">The new run's random source.</param>
         /// <param name="initialState">An optional starting state.</param>
         /// <param name="cancellationToken">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
-        /// <remarks>Keep an explicit run to read analysis results. Execution yielding no state has no last state.</remarks>
+        /// <remarks>
+        /// Keep an explicit run to read analysis results. Execution yielding no state has no last state.
+        /// <para>
+        /// The calling thread does the work, so the returned task is usually already completed. Call this method inside
+        /// <see cref="Task.Run{TResult}(Func{Task{TResult}})"/> to keep that thread free or to overlap several runs.
+        /// </para>
+        /// </remarks>
         public async Task<TSearchState> RunToCompletionAsync<TProblem, TSearchSpace>(
             Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
             where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
@@ -84,7 +96,13 @@ public static class AlgorithmExtensions
         /// <param name="initialState">An optional starting state.</param>
         /// <param name="cancellationToken">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
-        /// <remarks>Keep an explicit run to read analysis results. Execution yielding no state has no last state.</remarks>
+        /// <remarks>
+        /// Keep an explicit run to read analysis results. Execution yielding no state has no last state.
+        /// <para>
+        /// Do not call this method on a user interface thread. An algorithm that awaits would wait forever for the thread
+        /// that this method blocks.
+        /// </para>
+        /// </remarks>
         public TSearchState RunToCompletion<TProblem, TSearchSpace>(
             Problem<TProblem, TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
             where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
@@ -143,7 +161,13 @@ public static class AlgorithmExtensions
         /// <param name="initialState">An optional starting state.</param>
         /// <param name="cancellationToken">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
-        /// <remarks>Keep an explicit run to resume execution or read analysis results.</remarks>
+        /// <remarks>
+        /// Keep an explicit run to resume execution or read analysis results.
+        /// <para>
+        /// The thread that asks for a state computes it. Read the whole stream inside <see cref="Task.Run(Func{Task})"/> to
+        /// keep the calling thread free or to overlap several runs.
+        /// </para>
+        /// </remarks>
         public ExecutionStream<TSearchState> RunStreaming<TSearchSpace>(
             IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
             where TSearchSpace : class, ISearchSpace<TCandidate>
@@ -152,13 +176,19 @@ public static class AlgorithmExtensions
             return run.Stream(initialState);
         }
 
-        /// <summary>Creates a fresh run and asynchronously consumes it to its last yielded state.</summary>
+        /// <summary>Creates a fresh run and consumes it to its last yielded state.</summary>
         /// <param name="problem">The problem whose search space and contracts are used for validation.</param>
         /// <param name="random">The new run's random source.</param>
         /// <param name="initialState">An optional starting state.</param>
         /// <param name="cancellationToken">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
-        /// <remarks>Keep an explicit run to read analysis results. Execution yielding no state has no last state.</remarks>
+        /// <remarks>
+        /// Keep an explicit run to read analysis results. Execution yielding no state has no last state.
+        /// <para>
+        /// The calling thread does the work, so the returned task is usually already completed. Call this method inside
+        /// <see cref="Task.Run{TResult}(Func{Task{TResult}})"/> to keep that thread free or to overlap several runs.
+        /// </para>
+        /// </remarks>
         public async Task<TSearchState> RunToCompletionAsync<TSearchSpace>(
             IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
             where TSearchSpace : class, ISearchSpace<TCandidate>
@@ -173,7 +203,13 @@ public static class AlgorithmExtensions
         /// <param name="initialState">An optional starting state.</param>
         /// <param name="cancellationToken">Cancels the run, also in the middle of an iteration, by throwing an <see cref="OperationCanceledException"/>.</param>
         /// <param name="validate">Whether to validate the configuration before starting the run.</param>
-        /// <remarks>Keep an explicit run to read analysis results. Execution yielding no state has no last state.</remarks>
+        /// <remarks>
+        /// Keep an explicit run to read analysis results. Execution yielding no state has no last state.
+        /// <para>
+        /// Do not call this method on a user interface thread. An algorithm that awaits would wait forever for the thread
+        /// that this method blocks.
+        /// </para>
+        /// </remarks>
         public TSearchState RunToCompletion<TSearchSpace>(
             IProblem<TCandidate, TSearchSpace> problem, IRandomNumberGenerator random, TSearchState? initialState = null, CancellationToken cancellationToken = default, bool validate = true)
             where TSearchSpace : class, ISearchSpace<TCandidate>

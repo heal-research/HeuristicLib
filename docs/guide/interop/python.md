@@ -13,7 +13,7 @@ If a .NET application already hosts HLib, a Python client can instead [read desc
 ## Requirements
 
 - .NET 10 SDK or later
-- Python 3.10 or newer
+- Python 3.12 or newer
 - A local clone of HeuristicLib
 
 Create a virtual environment and install pythonnet:

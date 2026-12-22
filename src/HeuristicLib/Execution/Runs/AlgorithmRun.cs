@@ -207,6 +207,10 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
     /// token takes precedence over that token, and both over a pause request. A new stream resumes a paused run.
     /// Completion, cancellation of the run's token and failure are terminal; results remain readable. A completed run
     /// returns an empty stream.
+    /// <para>
+    /// The thread that asks for a state computes it. Read the whole stream inside <see cref="Task.Run(Func{Task})"/> to keep
+    /// the calling thread free, for example to call <see cref="AlgorithmRun.RequestPause"/> from it, or to overlap several runs.
+    /// </para>
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// A stream is active, the run is canceled or failed, or a resumed run receives an initial state. Reading the stream
@@ -270,6 +274,12 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
     /// no state is left to compute, such as on a completed run or after a pause during the last iteration, returns the last
     /// state the run yielded before. Canceling the run's token throws an <see cref="OperationCanceledException"/>, and no
     /// state is returned. A run that never yields a state has no last state.
+    /// <para>
+    /// The calling thread does the work, so the returned task is usually already completed. Call this method inside
+    /// <see cref="Task.Run{TResult}(Func{Task{TResult}})"/> to keep that thread free, for example to call
+    /// <see cref="AlgorithmRun.RequestPause"/> from it, or to overlap several runs. An algorithm that awaits, such as a
+    /// <see cref="CycleAlgorithm{TCandidate,TSearchState}"/> after a cycle without any state, can continue on another thread.
+    /// </para>
     /// </remarks>
     public async Task<TSearchState> CompleteAsync(TSearchState? initialState = null)
     {
@@ -278,6 +288,11 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
     }
 
     /// <summary>Blocks while <see cref="CompleteAsync"/> consumes execution to its last state.</summary>
+    /// <remarks>
+    /// Do not call this method on a user interface thread. An algorithm that awaits, such as a
+    /// <see cref="CycleAlgorithm{TCandidate,TSearchState}"/> after a cycle without any state, would wait forever for the
+    /// thread that this method blocks.
+    /// </remarks>
     public TSearchState Complete(TSearchState? initialState = null) =>
         CompleteAsync(initialState).GetAwaiter().GetResult();
 

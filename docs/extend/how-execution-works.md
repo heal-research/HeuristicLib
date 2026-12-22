@@ -34,15 +34,7 @@ Values local to one call stay in local variables of that call.
 
 The scope calls the algorithm's `CreateExecutor`. That hook resolves each child through the scope, and each child's hook does the same. So the executor graph mirrors the configuration graph, and nothing is built for a configuration the run never asks for.
 
-```csharp
-protected override IterativeAlgorithmExecutor<SingleSolutionState<RealVector>> CreateExecutor<TSearchSpace, TProblem>(
-    ResolutionScope<RealVector, TSearchSpace, TProblem, SingleSolutionState<RealVector>> scope)
-{
-    var creator = scope.Resolve(Creator);
-    var evaluator = scope.Resolve(Evaluator);
-    return new Executor(scope.ResolveOptional(Interceptor), creator, evaluator);
-}
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/AlgorithmAuthoringDocumentationSpecs.cs#create-executor-hook{csharp}
 
 Never call a child's hook directly. The scope decides whether to build or reuse, and the `HLib0001` analyzer reports a direct call.
 

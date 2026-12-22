@@ -18,10 +18,14 @@ public sealed partial class OperatorPreparationSpecs
         var mutator = (IOperator<Mutation, RealVector>)source;
         var counter = new Counter();
         var problem = new TestFunctionProblem(new SphereFunction(1));
-        var algorithm = new TwoOperationAlgorithm(source).TerminatedBy(AfterOperatorCountTerminator.For(problem, counter, 2)).Substitute(mutator.Invocations.Counting(counter));
+        // Each mutation waits for the ones of the other runs, so the runs overlap for certain.
+        using var allMutating = new Barrier(3);
+        var algorithm = new TwoOperationAlgorithm(source).TerminatedBy(AfterOperatorCountTerminator.For(problem, counter, 2)).Substitute(
+            mutator.Invocations.Counting(counter),
+            mutator.Invocations.Observing(_ => allMutating.SignalAndWait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken).ShouldBeTrue("The runs did not overlap.")));
         var runs = Enumerable.Range(0, 3).Select(_ => algorithm.CreateRun(problem, RandomNumberGenerator.Create(1))).ToArray();
 
-        await Task.WhenAll(runs.Select(run => run.CompleteAsync()));
+        await Task.WhenAll(runs.Select(run => Task.Run(() => run.CompleteAsync())));
 
         var counts = runs.Select(run => run.Result(counter)).ToArray();
         counts.ShouldAllBe(accumulator => accumulator.CurrentCount == 2);

@@ -95,7 +95,7 @@ public class TsplibParser
                 Dimension = dimension;
                 break;
             case TSPLIBSections.Capacity:
-                if (!double.TryParse(value.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out var capacity))
+                if (!TryParseNumber(value, out var capacity))
                     throw new InvalidDataException($"Parsing the capacity in line {currentLineNumber} failed. It is not recognized as double value.");
                 Capacity = capacity;
                 break;
@@ -188,6 +188,13 @@ public class TsplibParser
         return new InvalidDataException($"Input file contains an unsupported {name} ({value.Trim()}) in line {currentLineNumber}.");
     }
 
+    // Reads a sign, a decimal point and an exponent. A group separator would turn "1,5" into 15. TryParse also reads
+    // "NaN" and "Infinity", and reads a number beyond the range of double as infinite.
+    private static bool TryParseNumber(string token, out double number)
+    {
+        return double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out number) && double.IsFinite(number);
+    }
+
     private void RequireDimension()
     {
         if (Dimension == 0)
@@ -252,7 +259,7 @@ public class TsplibParser
             var node = NodeIndex(tokens[0]);
             for (var j = 0; j < coordinates; j++)
             {
-                if (!double.TryParse(tokens[j + 1], CultureInfo.InvariantCulture, out var coordinate))
+                if (!TryParseNumber(tokens[j + 1], out var coordinate))
                     throw new InvalidDataException($"Input file contains an unreadable {kind} coordinate ({tokens[j + 1]}) in line {currentLineNumber}.");
 
                 vertices[node, j] = coordinate;
@@ -287,7 +294,7 @@ public class TsplibParser
                 throw new InvalidDataException($"Input file contains an error in line {currentLineNumber}, exactly a node and its demand need to be given in each line.");
 
             var node = NodeIndex(tokens[0]);
-            if (!double.TryParse(tokens[1], NumberStyles.Any, CultureInfo.InvariantCulture, out var demand))
+            if (!TryParseNumber(tokens[1], out var demand))
                 throw new InvalidDataException($"Input file contains invalid demand information in line {currentLineNumber}.");
 
             Demands[node] = demand;
@@ -402,7 +409,7 @@ public class TsplibParser
                 $"Input file ends after {readWeights} of {expectedWeights} edge weights.");
             foreach (var weightString in line.Split(ItemSeparator, StringSplitOptions.RemoveEmptyEntries))
             {
-                if (!double.TryParse(weightString, NumberStyles.Any, CultureInfo.InvariantCulture.NumberFormat, out var weight))
+                if (!TryParseNumber(weightString, out var weight))
                 {
                     throw new InvalidDataException(
                         $"Input file contains unreadable weight ({weightString}) in line {currentLineNumber}.");

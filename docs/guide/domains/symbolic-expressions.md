@@ -10,11 +10,7 @@ Use these APIs to build, edit and format expression candidates. Read [Symbolic r
 
 The quickest way to obtain one by hand is the infix parser. During a search, a creator such as `RampedHalfAndHalfTreeCreator` produces them instead.
 
-```csharp
-var expression = InfixExpressionParser.Parse("x0 + 2 * sin(x1)");
-
-Console.WriteLine($"length {expression.Length}   depth {expression.Depth}");
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#parse-expression{csharp}
 
 ```
 length 6   depth 4
@@ -44,13 +40,7 @@ Node reference identity therefore does not identify a unique location. Obtain po
 
 Use the tree or a tree-bound point for public edits:
 
-```csharp
-var point = tree.RootPoint.Child(0);
-var edited = tree.Replace(point, replacementNode);
-
-// Equivalent convenience form.
-var editedFromPoint = point.ReplaceWith(replacementNode);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#edit-expression{csharp}
 
 `ExpressionTree.Replace` accepts either a replacement node or a replacement tree. `ReplaceMany` applies non-overlapping edits in one operation and rebuilds every affected ancestor at most once. `WithVariable` and `WithConstant` provide domain-specific tree edits.
 
@@ -58,40 +48,17 @@ Use points from the tree you are editing. `Replace` checks that a point belongs 
 
 ## Parsing infix expressions
 
-`InfixExpressionParser` parses arithmetic operators, supported functions, variables, and numeric literals directly into an `ExpressionTree`:
+`InfixExpressionParser` reads arithmetic operators, supported functions, variables and numbers. A number is a fixed constant by default. Choose evolvable constants when mutation or [numeric fitting](/guide/domains/symbolic-regression#numeric-parameter-fitting) may change them, or mark single numbers with `fixed(value)` and `param(value)`:
 
-```csharp
-var expression = InfixExpressionParser.Parse("x0 + 2 * sin(x1)");
-```
-
-Bare numeric literals are fixed constants by default. Select evolvable constants when the input describes parameters that may later be optimized or perturbed:
-
-```csharp
-var expression = InfixExpressionParser.Parse(
-    "x0 + 2",
-    NumericLiteralInterpretation.Evolvable);
-```
-
-`fixed(value)` and `param(value)` override the selected default for an individual literal:
-
-```csharp
-var expression = InfixExpressionParser.Parse("fixed(2) * x0 + param(0.5)");
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#numeric-literals{csharp}
 
 Use `TryParse` for expected user-input failures. `Parse` throws `FormatException`. Syntax failures include a one-based line and column without exposing the underlying parser library.
 
-```csharp
-if (!InfixExpressionParser.TryParse(text, out var expression))
-{
-    // Report invalid input.
-}
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#try-parse{csharp}
 
 Supplying an `ExpressionTreeSearchSpace` binds parsed nodes to its symbols and rejects unavailable variables, operations, ambiguous matches, and expressions outside its length or depth limits:
 
-```csharp
-var expression = InfixExpressionParser.Parse(text, searchSpace);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#parse-in-search-space{csharp}
 
 ### Identifier escaping
 
@@ -107,18 +74,9 @@ The infix formatter applies this escaping automatically. Backticks are specific 
 
 ## Formatting and round trips
 
-The default infix output writes every numeric value as an ordinary literal. This is concise but intentionally loses the distinction between fixed and evolvable constants:
+`ToInfixString()` writes every number as an ordinary literal, so the text no longer tells fixed from evolvable constants. Choose a constant notation when that distinction must survive a round trip:
 
-```csharp
-string text = expression.ToInfixString();
-```
-
-Choose a constant notation when that distinction must survive an infix round trip:
-
-```csharp
-string marked = expression.ToInfixString(InfixConstantNotation.MarkAll);
-ExpressionTree reparsed = InfixExpressionParser.Parse(marked);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#round-trip{csharp}
 
 Two less verbose round-trip pairings are available:
 
@@ -127,14 +85,9 @@ Two less verbose round-trip pairings are available:
 
 The predefined formatter instances are available through `ExpressionFormatters`. Extension methods cover the common exports:
 
-```csharp
-string infix = expression.ToInfixString();
-string csharp = expression.ToCSharpString();
-string python = expression.ToPythonString();
-string latex = expression.ToLatexString();
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#format-expression{csharp}
 
-For `x0 + 2 * sin(x1)` those four produce:
+For `x0 + 2 * sin(x1)` this prints:
 
 ```
 infix   (x0 + (2 * sin(x1)))

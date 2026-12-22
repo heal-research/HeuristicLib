@@ -217,9 +217,10 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         int maxDegreeOfParallelism = 1, TSearchState? initialState = null)
     {
         var trialTasks = StartTrials(maxDegreeOfParallelism, initialState);
+        // Complete and a synchronous enumeration block the caller's thread, so no await of this class resumes on its context.
         try
         {
-            return [.. await Task.WhenAll(trialTasks)];
+            return [.. await Task.WhenAll(trialTasks).ConfigureAwait(false)];
         }
         catch
         {
@@ -395,27 +396,27 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         RunLifecycleState? stoppedState = null;
         try
         {
-            while (await NextAsync() is { } entry)
-                yield return entry;
+            while (await NextAsync().ConfigureAwait(false) is (var trial, var state))
+                yield return (trial, state);
 
             ended = true;
         }
         finally
         {
             // Before the experiment can start again, which a late cancellation must not pause.
-            await stopOnCancellation.DisposeAsync();
+            await stopOnCancellation.DisposeAsync().ConfigureAwait(false);
             if (!ended)
             {
                 // The consumer left, a token ended the stream or the workers failed. The active trials pause after their
                 // current iteration, and no further trial starts.
                 RequestStop();
-                await scheduledExecution.WorkersCompletion;
-                await EndExecution(stoppedState ?? (cancellationToken.IsCancellationRequested ? RunLifecycleState.Canceled : RunLifecycleState.Paused));
+                await scheduledExecution.WorkersCompletion.ConfigureAwait(false);
+                await EndExecution(stoppedState ?? (cancellationToken.IsCancellationRequested ? RunLifecycleState.Canceled : RunLifecycleState.Paused)).ConfigureAwait(false);
             }
         }
 
         var endState = EndState();
-        await EndExecution(endState);
+        await EndExecution(endState).ConfigureAwait(false);
         // Canceled after the last check in NextAsync.
         if (endState == RunLifecycleState.Canceled)
             cancellationToken.ThrowIfCancellationRequested();
@@ -434,7 +435,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
                 {
                     // The active trials finish their iteration first. The run's token can still abort them meanwhile.
                     RequestStop();
-                    await scheduledExecution.WorkersCompletion;
+                    await scheduledExecution.WorkersCompletion.ConfigureAwait(false);
                     cancellationToken.ThrowIfCancellationRequested();
                     stoppedState = RunLifecycleState.Paused;
                     enumerationCancellation.ThrowIfCancellationRequested();
@@ -448,7 +449,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
                 try
                 {
                     // False once the workers have ended and every state is read. It throws a failure of the workers.
-                    completed = !await reader.WaitToReadAsync(enumerationCancellation);
+                    completed = !await reader.WaitToReadAsync(enumerationCancellation).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (enumerationCancellation.IsCancellationRequested)
                 {
@@ -560,7 +561,11 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
                 await foreach (var state in stream)
                 {
                     progressWriter?.TryWrite((trial, state));
-                    // Leaving the loop pauses the trial after the state of its current iteration.
+                    // Algorithms compute without awaiting, so a trial would otherwise keep its pool thread until it ends.
+                    // With a trial on every pool thread, stream readers, pause requests and timers would have to wait.
+                    await Task.Yield();
+                    // Checked only now, so that a pause requested while the trial waits for a thread starts no further
+                    // iteration. Leaving the loop pauses the trial after the state of its current iteration.
                     if (PauseRequested)
                         break;
                 }
@@ -595,7 +600,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
     private static async Task<(ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> Trial, TSearchState State)> RequireFinalState(
         ExperimentTrial<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm> trial, Task<TrialExecutionResult> completion)
     {
-        var result = await completion;
+        var result = await completion.ConfigureAwait(false);
         if (result.FinalState is null)
             throw TrialFailure(trial, new InvalidOperationException("The algorithm did not yield a search state."));
 
@@ -608,7 +613,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         Exception? workerFailure = null;
         try
         {
-            await Task.WhenAll(workers);
+            await Task.WhenAll(workers).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -617,7 +622,7 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
 
         // Canceled before every trial started. A stream ends the experiment itself.
         if (progressWriter is null)
-            await EndExecution(EndState());
+            await EndExecution(EndState()).ConfigureAwait(false);
 
         foreach (var completionSource in completionSources)
         {
@@ -650,7 +655,10 @@ public sealed class ExperimentRun<TCandidate, TSearchSpace, TProblem, TSearchSta
         if (endState == RunLifecycleState.Canceled)
         {
             foreach (var trial in Trials.Where(trial => trial.Run.LifecycleState == RunLifecycleState.Paused))
-                await ((Task)trial.Run.CompleteAsync()).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            {
+                // On the pool, because disposing the iterator can await on the context of the calling thread.
+                await Task.Run(() => (Task)trial.Run.CompleteAsync(), CancellationToken.None).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
         }
 
         TransitionFromRunning(endState);

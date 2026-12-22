@@ -13,6 +13,51 @@ namespace HEAL.HeuristicLib.Tests.Docs.Fundamentals;
 public class SearchSpaceDocumentationSpecs
 {
     [Fact]
+    public void ABoundIsBroadcastOrGivenPerPosition()
+    {
+        #region real-vector-space
+        var space = new BoundedRealVectorSearchSpace(
+            length: 4,
+            minimum: [-5.12],
+            maximum: [5.12]);
+        #endregion real-vector-space
+
+        #region mixed-bounds-space
+        var mixedSpace = new BoundedRealVectorSearchSpace(
+            length: 3,
+            minimum: [0.0, -10.0, 1.0],
+            maximum: [1.0, 10.0, 100.0]);
+        #endregion mixed-bounds-space
+
+        space.Contains([5.12, -5.12, 0, 0]).ShouldBeTrue();
+        space.Contains([5.13, -5.12, 0, 0]).ShouldBeFalse();
+        mixedSpace.Contains([0.5, -10, 100]).ShouldBeTrue();
+        mixedSpace.Contains([1.5, -10, 100]).ShouldBeFalse();
+        Should.Throw<ArgumentException>(() => new BoundedRealVectorSearchSpace(2, double.NaN, 1.0));
+        Should.Throw<ArgumentException>(() => new BoundedRealVectorSearchSpace(2, 2.0, 1.0));
+    }
+
+    [Fact]
+    public async Task OperatorsReadTheSearchSpaceOfTheRun()
+    {
+        #region operators-without-a-space
+        var creator = new UniformDistributedCreator();
+        var mutator = new GaussianMutator(
+            positions: 0.2,
+            mutationStrength: 0.15);
+        #endregion operators-without-a-space
+
+        var space = new BoundedRealVectorSearchSpace(length: 4, minimum: 2.0, maximum: 3.0);
+        var problem = FuncProblem.Create((RealVector candidate) => candidate.Sum(), space, SingleObjective.Minimize);
+        var algorithm = HillClimber.Create(creator, mutator);
+
+        var state = await algorithm.RunToCompletionAsync(
+            problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: TestContext.Current.CancellationToken);
+
+        space.Contains(state.EvaluatedCandidate.Candidate).ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task ACompositeSearchSpaceCombinesAnOrderWithSpeeds()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

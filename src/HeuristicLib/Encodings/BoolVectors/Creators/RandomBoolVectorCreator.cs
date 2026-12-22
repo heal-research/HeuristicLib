@@ -9,8 +9,8 @@ namespace HEAL.HeuristicLib.Encodings.BoolVectors;
 /// Draws each element independently, so the candidate has the search space's length and no other structure.
 /// </summary>
 /// <remarks>
-/// Use <see cref="FixedCardinalityBoolVectorSearchSpace"/> with a creator of its own when a candidate has to start at
-/// a given number of set elements; independent draws reach that count only by chance.
+/// Independent draws reach a given number of set elements only by chance. The library has no creator that draws members
+/// of <see cref="FixedCardinalityBoolVectorSearchSpace"/>.
 /// </remarks>
 public record RandomBoolVectorCreator : SingleCandidateCreator<BoolVector, BoolVectorSearchSpace>, IOperatorContract<BoolVector>
 {

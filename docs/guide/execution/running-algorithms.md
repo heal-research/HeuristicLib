@@ -25,31 +25,46 @@ Executor construction happens automatically. You do not need to manage those ste
 
 Use `RunToCompletionAsync` when the final state is enough:
 
-```csharp
-var finalState = await algorithm.RunToCompletionAsync(
-    problem,
-    random,
-    cancellationToken: cancellationToken);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#run-to-completion{csharp}
 
 Use `RunToCompletion` for synchronous completion. Both completion methods return the final search state without requiring you to retain a run object.
 
 Use `RunStreaming` when the caller needs progress:
 
-```csharp
-await foreach (var state in algorithm.RunStreaming(problem, random, cancellationToken: cancellationToken))
-{
-    RenderProgress(state);
-}
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#run-streaming{csharp}
 
 Each call on the configuration starts a new run. To continue an execution after ending enumeration early, retain an [explicit run](#pause-and-resume-an-explicit-run).
 
+### Keep the calling thread free
+
+The calling thread does the work, also with `RunToCompletionAsync` and `RunStreaming`. Runs started one after another therefore do not overlap, and a run started on a user interface thread freezes the window. Move the run to the thread pool with `Task.Run`. For a stream, move the whole loop, because the thread that asks for a state computes it:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#run-in-background{csharp}
+
+`Progress<T>` calls back on the user interface thread that created it. [Experiments](./experiments#control-concurrency) run their trials on the thread pool for you.
+
+Do not call the blocking `RunToCompletion` or `Complete` on a user interface thread, and do not read an algorithm's stream there with a synchronous `foreach`. Any algorithm that awaits, such as a `CycleAlgorithm` after a cycle without any state, would wait forever for the thread you block.
+
 ## Stopping budgets
 
-Prefer an algorithm's own budget for normal configuration. A genetic algorithm exposes `MaximumGenerations`, which defaults to `GeneticAlgorithmDefaults.MaximumGenerations` (1000) rather than to no limit. Set it to `null` for a run that should end on a terminator alone. Other algorithms may use iterations, evaluations or a domain specific condition.
+Population algorithms stop after `MaximumGenerations` at the latest, 1000 by default. `CMAEvolutionStrategy` can stop earlier and gives its reason in `StopReason`. `OffspringSelectionGeneticAlgorithm` also stops when a generation reaches `MaximumSelectionPressure`. `HillClimber` has no generation limit and ends when a step finds no improvement.
 
-External wrappers are useful when an experiment must impose the same budget across algorithms that expose different controls. When comparing methods, evaluation count is often fairer than generation count because one generation can perform very different amounts of work.
+To stop on something else, wrap the algorithm. `GeneticAlgorithm` and `OffspringSelectionGeneticAlgorithm` also accept a `Terminator` of their own. Set `MaximumGenerations` to `null` to remove the generation limit. The other criteria of the algorithm still apply:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#stopping-budgets{csharp}
+
+The limits are extension methods in `HEAL.HeuristicLib.Algorithms`. `TargetTerminator` and the [other terminators](/reference/operators#terminators) are in `HEAL.HeuristicLib.Operators`.
+
+| Limit                               | How it ends the run                                 |
+| ----------------------------------- | --------------------------------------------------- |
+| `LimitedToCandidates`               | After this many candidates in the operator you pass |
+| `LimitedToDuration`                 | After the algorithm has worked for this long        |
+| `TerminatedBy(TargetTerminator...)` | Once a candidate reaches the target value           |
+| `TerminatedAfterIterations`         | After this many states                              |
+
+Each limit is checked after a state is yielded. The iteration in progress finishes first, so a run can exceed its budget by up to one whole iteration. That can be a lot. One iteration of offspring selection may evaluate many times the population size, and slow evaluations can overshoot a time limit by far. With `MaximumSelectionPressure` set to `null`, an iteration of offspring selection may never end, and then no budget stops it. The time you spend on a streamed state does not count toward the duration.
+
+Use an evaluation budget to [compare algorithms](/examples/compare-algorithms#give-every-algorithm-the-same-budget), because one generation can cost very different amounts of work. [Budgets on operator work](/guide/fundamentals/operator-composition#budgets-on-operator-work) shows how to limit the work of other operators.
 
 ## Stop, pause or cancel a run
 
@@ -127,9 +142,7 @@ A pause during the final iteration leaves the run `Paused`. Resuming discovers t
 
 Create the random number generator from a recorded seed:
 
-```csharp
-var random = RandomNumberGenerator.Create(seed: 123);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RandomnessDocumentationSpecs.cs#randomness-seeded-run{csharp}
 
 The algorithm forks that source deterministically for its work. [Randomness](/guide/execution/randomness) shows how to draw values, fork independent streams and reproduce reported results.
 
@@ -152,10 +165,7 @@ Prefer [parallel trials](./experiments#control-concurrency) when you have at lea
 
 Create a run object when you need to retain execution control, attach analyzers or inspect results owned by one execution:
 
-```csharp
-var run = algorithm.CreateRun(problem, random);
-var finalState = await run.CompleteAsync();
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#explicit-run{csharp}
 
 Attach [analyzers](./observability-and-analysis) with `algorithm.CreateRun(problem, random, [analyzer])`. These [substitutions](../fundamentals/configurations#substituting-for-one-run) affect only this run.
 

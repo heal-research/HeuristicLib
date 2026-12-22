@@ -36,7 +36,7 @@ public static class RandomEnumerable
         ///   O(N) for all others.
         /// </remarks>
         /// <exception cref="ArgumentException">If the sequence is empty.</exception>
-        /// <param name="random">The random number generator to use, its NextDouble() method must produce values in the range [0;1)</param>
+        /// <param name="random">The random number generator to use.</param>
         /// <returns>An element that has been chosen randomly from the sequence.</returns>
         public T SampleRandom(IRandomNumberGenerator random)
         {
@@ -49,10 +49,10 @@ public static class RandomEnumerable
         /// </summary>
         /// <remarks>
         ///   Runtime complexity is O(count) for sequences that are <see cref="IList{T}" /> and
-        ///   O(N * count) for all other. No exception is thrown if the sequence is empty.
-        ///   The method is online.
+        ///   O(N * count) for all other, which are enumerated once for each selected element.
+        ///   No exception is thrown if the sequence is empty.
         /// </remarks>
-        /// <param name="random">The random number generator to use, its NextDouble() method must produce values in the range [0;1)</param>
+        /// <param name="random">The random number generator to use.</param>
         /// <param name="count">The number of items to be selected.</param>
         /// <returns>A sequence of elements that have been chosen randomly.</returns>
         public IEnumerable<T> SampleRandom(IRandomNumberGenerator random, int count)
@@ -89,9 +89,10 @@ public static class RandomEnumerable
         /// <remarks>
         ///   Runtime complexity is O(N) for all sequences.
         ///   No exception is thrown if the sequence contains fewer items than there are to be selected.
-        ///   The method is online.
+        ///   The method is online only when <paramref name="sourceCount" /> is given. Otherwise it first copies the
+        ///   sequence to count its elements.
         /// </remarks>
-        /// <param name="random">The random number generator to use, its NextDouble() method must produce values in the range [0;1)</param>
+        /// <param name="random">The random number generator to use.</param>
         /// <param name="count">The number of items to be selected.</param>
         /// <param name="sourceCount">Optional parameter specifying the number of elements in the source enumerations</param>
         /// <returns>A sequence of elements that have been chosen randomly.</returns>
@@ -188,10 +189,7 @@ public static class RandomEnumerable
         ///   The implementation is described in
         ///   http://stackoverflow.com/questions/1287567/c-is-using-random-and-orderby-a-good-shuffle-algorithm.
         /// </remarks>
-        /// <param name="random">
-        ///   The random number generator, its Next(n) method must deliver uniformly distributed random numbers
-        ///   in the range [0;n).
-        /// </param>
+        /// <param name="random">The random number generator to use.</param>
         /// <returns>An enumerable with the elements shuffled.</returns>
         public IEnumerable<T> Shuffle(IRandomNumberGenerator random)
         {

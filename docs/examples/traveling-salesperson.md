@@ -76,13 +76,7 @@ The known optimum for `berlin52` is `7542`, and seed `42` finishes at `7986`, ab
 
 Equal lengths suggest, but do not prove, that the population has converged onto one tour. Different tours can have the same length. To check, trace the number of distinct tours in each generation:
 
-```csharp
-var distinctTours = algorithm.Iterations.Trace(observation =>
-    observation.State.Population.EvaluatedCandidates
-        .Select(evaluated => evaluated.Candidate)
-        .Distinct()
-        .Count());
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Examples/TravelingSalespersonDocumentationSpecs.cs#traveling-salesperson-distinct{csharp}
 
 Pass `distinctTours` to `CreateRun` next to `qualityAnalyzer` and read it with `run.Result(distinctTours)`. A rotation or reversal of a tour is a different permutation, so the count can overstate the number of different routes. A low count combined with a stalled best value suggests premature convergence. Compare several seeds with a larger population, a smaller tournament size, or a higher mutation rate to see whether each change helps.
 

@@ -107,14 +107,14 @@ internal sealed record DisposalTrackingAlgorithm(Func<ValueTask> Dispose, Func<C
 }
 
 // Yields one state per step, counting on from the initial state's candidate. Before each step after the first, it awaits
-// BeforeStep, which lets a test hold a trial between two states.
-internal sealed record SteppingAlgorithm(int Steps, Func<CancellationToken, Task>? BeforeStep = null)
+// BeforeStep, which lets a test hold a trial between two states. BeforeState is called on the thread that delivers the state.
+internal sealed record SteppingAlgorithm(int Steps, Func<CancellationToken, Task>? BeforeStep = null, Action? BeforeState = null)
     : Algorithm<SteppingAlgorithm, int, PopulationState<int>>
 {
     protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(
-        ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope) => new Executor(Steps, BeforeStep);
+        ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope) => new Executor(Steps, BeforeStep, BeforeState);
 
-    private sealed class Executor(int steps, Func<CancellationToken, Task>? beforeStep) : AlgorithmExecutor<PopulationState<int>>
+    private sealed class Executor(int steps, Func<CancellationToken, Task>? beforeStep, Action? beforeState) : AlgorithmExecutor<PopulationState<int>>
     {
         public override async IAsyncEnumerable<PopulationState<int>> RunStreamingAsync(
             IRandomNumberGenerator random, PopulationState<int>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
@@ -125,6 +125,7 @@ internal sealed record SteppingAlgorithm(int Steps, Func<CancellationToken, Task
                 if (step > 0 && beforeStep is not null)
                     await beforeStep(ct);
                 ct.ThrowIfCancellationRequested();
+                beforeState?.Invoke();
                 yield return ExperimentTestSupport.CreateState(++candidate);
             }
         }

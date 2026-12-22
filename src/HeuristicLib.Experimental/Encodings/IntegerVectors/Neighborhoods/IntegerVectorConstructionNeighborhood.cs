@@ -30,10 +30,11 @@ public record IntegerVectorConstructionNeighborhood(MoveMode mode, int maxSize =
 
         var l = searchSpace.GetMinimum(genotype.Count);
         var u = searchSpace.GetMaximum(genotype.Count);
+        var moveCount = (int)Math.Min((long)u - l + 1, maxSize);
         switch (mode)
         {
             case MoveMode.Enumerate:
-                foreach (var i in Enumerable.Range(l, Math.Min(u - l, maxSize)))
+                foreach (var i in Enumerable.Range(l, moveCount))
                     yield return i;
                 break;
             case MoveMode.RandomWithRepetition:
@@ -41,10 +42,10 @@ public record IntegerVectorConstructionNeighborhood(MoveMode mode, int maxSize =
                     yield return random.NextInt(l, u, true);
                 break;
             case MoveMode.RandomWithoutRepetition:
-                if (u - l > maxSize / 2) //rejection sampling greater than 50%
+                if ((long)u - l > maxSize / 2) //rejection sampling greater than 50%
                 {
                     var seen = new HashSet<int>();
-                    for (var j = 0; j < maxSize; j++)
+                    for (var j = 0; j < moveCount; j++)
                     {
                         int i;
                         do
@@ -58,7 +59,7 @@ public record IntegerVectorConstructionNeighborhood(MoveMode mode, int maxSize =
                 }
                 else
                 {
-                    foreach (var i in Enumerable.Range(l, Math.Min(u - l, maxSize)).Shuffle(random).Take(maxSize))
+                    foreach (var i in Enumerable.Range(l, moveCount).Shuffle(random))
                     {
                         yield return i;
                     }

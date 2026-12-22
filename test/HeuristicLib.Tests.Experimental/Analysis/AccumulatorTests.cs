@@ -83,6 +83,23 @@ public class AccumulatorTests
         graph.AverageDescendantRanksOfPreviousGeneration().ShouldBe([0.5, 0.5]);
     }
 
+    // Equal survivors are one node, ranked by the best of their positions. The other positions stay unused.
+    [Fact]
+    public void AGenealogyGraph_RanksEqualSurvivorsByTheirBestPosition()
+    {
+        var graph = new GenealogyGraph<int>(EqualityComparer<int>.Default);
+        graph.SetAsNewGeneration([1]);
+        graph.AddConnection([1], 2);
+        graph.AddConnection([1], 3);
+
+        graph.SetAsNewGeneration([2, 2, 3]);
+
+        graph.CurrentGeneration.ToDictionary(node => node.Value, node => node.Rank)
+            .ShouldBe(new Dictionary<int, int> { [2] = 0, [3] = 2 }, ignoreOrder: true);
+        graph.Generation(1).Single(node => node.Value == 2).Children.ShouldBe(graph.CurrentGeneration.Where(node => node.Value == 2));
+        graph.AverageDescendantRanksOfPreviousGeneration().ShouldBe([1.0]);
+    }
+
     [Fact]
     public void AGenealogyGraph_SkipsCyclesAndLinksIntoStartingSurvivors()
     {

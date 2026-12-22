@@ -24,8 +24,7 @@ public record BitSwapMutator
     : SingleCandidateMutator<BoolVector, FixedCardinalityBoolVectorSearchSpace>, IOperatorContract<BoolVector>
 {
     /// <summary>
-    /// Length and cardinality both survive a swap, and no input invariant is needed, so this operator is usable over
-    /// constrained and unconstrained bool vector spaces alike.
+    /// A swap keeps the length, and a candidate that already has the search space's cardinality keeps that too.
     /// </summary>
     public bool? Ensures(ICandidateInvariant<BoolVector> invariant) => invariant switch
     {

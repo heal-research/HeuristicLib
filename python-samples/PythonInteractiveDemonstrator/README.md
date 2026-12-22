@@ -29,7 +29,7 @@ Select the picture to watch the recording.
 **Manual way**:
 
 - _.NET 10.0 SDK_ or later — required to build the HeuristicLib .NET libraries.
-- _Python 3.10+_ and [uv](https://docs.astral.sh/uv/) — `uv` installs the packages that `python-samples/pyproject.toml` declares.
+- _Python 3.12+_ and [uv](https://docs.astral.sh/uv/) — `uv` installs the packages that `python-samples/pyproject.toml` declares.
 
 ### Build HeuristicLib
 

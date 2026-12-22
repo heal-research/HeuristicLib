@@ -191,6 +191,28 @@ public class AlgorithmRunTests
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
     }
 
+    // The context never runs posted work, as a blocked UI thread cannot. A continuation posted between iterations would
+    // therefore keep Complete waiting forever.
+    [Fact]
+    public void Complete_OnASingleThreadedSynchronizationContext_Returns()
+    {
+        var context = new BlockedSynchronizationContext();
+        var run = new IterationCountAlgorithm(Iterations: 3).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+        PopulationState<int>? finalState = null;
+        var thread = new Thread(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(context);
+            finalState = run.Complete();
+        })
+        { IsBackground = true };
+
+        thread.Start();
+
+        thread.Join(TimeSpan.FromSeconds(10)).ShouldBeTrue("Complete did not return.");
+        StateValue(finalState.ShouldNotBeNull()).ShouldBe(3);
+        context.PostCount.ShouldBe(0);
+    }
+
     [Fact]
     public void Complete_WithoutAnyState_Throws()
     {
@@ -545,6 +567,39 @@ public class AlgorithmRunTests
 
     private static int StateValue(PopulationState<int> state) =>
         state.Population.EvaluatedCandidates.Single().Candidate;
+
+    // Counts posted work without running it.
+    private sealed class BlockedSynchronizationContext : SynchronizationContext
+    {
+        private int postCount;
+
+        public int PostCount => Volatile.Read(ref postCount);
+
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            Interlocked.Increment(ref postCount);
+        }
+    }
+
+    // Yields the number of each iteration through the shared iteration loop.
+    private sealed record IterationCountAlgorithm(int Iterations) : IterativeAlgorithm<IterationCountAlgorithm, int, PopulationState<int>>
+    {
+        protected override IterativeAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(
+            ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope) =>
+            new Executor(scope.ResolveOptional(Interceptor), Iterations);
+
+        private sealed class Executor(IInterceptionExecutor<PopulationState<int>>? interceptor, int iterations)
+            : IterativeAlgorithmExecutor<PopulationState<int>>(interceptor)
+        {
+            protected override bool HasCompleted(int yieldedStateCount, PopulationState<int>? previousState) => yieldedStateCount == iterations;
+
+            protected override PopulationState<int> ExecuteStep(PopulationState<int>? previousState, IRandomNumberGenerator random)
+            {
+                var value = previousState is null ? 1 : StateValue(previousState) + 1;
+                return Population.From([value.ToEvaluated(value)]).ToPopulationState();
+            }
+        }
+    }
 
     // Yields the states 1, 2 and 3, reporting each value while its state is produced.
     private sealed record SequenceAlgorithm(Action<int>? Producing = null, int Count = 3)

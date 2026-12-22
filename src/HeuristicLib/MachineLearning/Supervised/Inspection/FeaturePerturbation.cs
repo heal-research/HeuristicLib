@@ -1,4 +1,4 @@
-using System.Numerics.Tensors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.MachineLearning;
@@ -37,8 +37,7 @@ public sealed record MeanFeaturePerturbation : FeaturePerturbation
     public override void Apply(ReadOnlySpan<double> originalValues, Span<double> perturbedValues, IRandomNumberGenerator random)
     {
         ValidateBuffers(originalValues, perturbedValues);
-        var mean = TensorPrimitives.Sum(originalValues) / originalValues.Length;
-        perturbedValues.Fill(mean);
+        perturbedValues.Fill(DescriptiveStatistics.Mean(originalValues));
     }
 }
 
@@ -74,18 +73,14 @@ public sealed record ResamplingFeaturePerturbation(
             return;
         }
 
-        var sum = TensorPrimitives.Sum(originalValues);
-        var mean = sum / originalValues.Length;
-        var variance = (TensorPrimitives.SumOfSquares(originalValues) / originalValues.Length) - (mean * mean);
-        var standardDeviation = Math.Sqrt(Math.Max(0.0, variance));
-
-        if (standardDeviation <= 0.0)
+        var statistics = DescriptiveStatistics.MeanVariance(originalValues);
+        if (statistics.PopulationStandardDeviation <= 0.0)
         {
-            perturbedValues.Fill(mean);
+            perturbedValues.Fill(statistics.Mean);
             return;
         }
 
-        random.NextNormals(perturbedValues, mean, standardDeviation);
+        random.NextNormals(perturbedValues, statistics.Mean, statistics.PopulationStandardDeviation);
     }
 }
 

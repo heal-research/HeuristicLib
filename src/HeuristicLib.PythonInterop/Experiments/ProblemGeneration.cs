@@ -19,15 +19,16 @@ public class ProblemGeneration
 {
     public delegate double[] CustomFunc(RealVector solution);
 
-    private static readonly ConcurrentDictionary<string, ITravelingSalesmanProblemData> TSPCache = [];
+    private static readonly ConcurrentDictionary<string, FileData<ITravelingSalesmanProblemData>> TSPCache = [];
 
-    private static readonly ConcurrentDictionary<(string, double), RegressionData> SymRegCache = [];
+    private static readonly ConcurrentDictionary<(string, double), FileData<RegressionData>> SymRegCache = [];
 
     public static TravelingSalesmanProblem CreateTravellingSalesmanProblem(string file)
     {
-        var cdata = TSPCache.GetOrAdd(file, valueFactory: s =>
+        var path = Path.GetFullPath(file);
+        var cdata = ReadCached<string, ITravelingSalesmanProblemData>(TSPCache, path, path, () =>
         {
-            var t = TsplibTspInstanceProvider.LoadData(s);
+            var t = TsplibTspInstanceProvider.LoadData(path);
 
             return t.Distances != null || (t.Coordinates?.Length ?? 0) <= 1000 ? t.ToDistanceMatrixData() : t.ToCoordinatesData();
         });
@@ -37,7 +38,8 @@ public class ProblemGeneration
 
     public static SymbolicRegressionProblem CreateSymbolicRegressionProblem(string file, SymRegExperimentParameters parameters)
     {
-        var data = SymRegCache.GetOrAdd((file, parameters.TrainingSplit), static key => PythonRegressionData.ReadCsv(key.Item1, key.Item2));
+        var path = Path.GetFullPath(file);
+        var data = ReadCached(SymRegCache, (path, parameters.TrainingSplit), path, () => PythonRegressionData.ReadCsv(path, parameters.TrainingSplit));
         var operations = new OperationSymbol[]
         {
             Symbols.Addition,
@@ -87,7 +89,14 @@ public class ProblemGeneration
     public class PythonProblem(CustomFunc cfunc, int dimensions, double min, double max, bool[] maximization)
         : RealVectorProblem<PythonProblem>(MultiObjective.Create(maximization), new BoundedRealVectorSearchSpace(dimensions, min, max))
     {
-        public override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default) => cfunc(solution);
+        public override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
+        {
+            var objectives = cfunc(solution) ?? throw new InvalidOperationException("The objective function returned null.");
+            if (objectives.Length != Objective.Directions.Length)
+                throw new InvalidOperationException($"The objective function returned {objectives.Length} objectives, expected {Objective.Directions.Length}.");
+
+            return objectives;
+        }
     }
 
     public static MultiObjectiveTestFunctionProblem CreateZdt(int number, int dim)
@@ -123,4 +132,30 @@ public class ProblemGeneration
             return problem.Evaluate(p, random, cancellationToken);
         }
     }
+
+    // Runs over an unchanged file share its data. A file that was written since the last read is read again.
+    private static TData ReadCached<TKey, TData>(ConcurrentDictionary<TKey, FileData<TData>> cache, TKey key, string file, Func<TData> read)
+        where TKey : notnull
+    {
+        var (lastWrite, length) = ReadFileVersion(file);
+
+        return cache.AddOrUpdate(
+            key,
+            _ => new FileData<TData>(lastWrite, length, read()),
+            (_, cached) => cached.LastWrite == lastWrite && cached.Length == length ? cached : new FileData<TData>(lastWrite, length, read())).Data;
+    }
+
+    private static (DateTime LastWrite, long Length) ReadFileVersion(string file)
+    {
+        var info = new FileInfo(file);
+        if (info.LinkTarget is null)
+            return (info.LastWriteTimeUtc, info.Length);
+
+        // The properties of a symbolic link do not change with the file it refers to. Opening the link lets the operating
+        // system find that file, also when the link is relative and its directory is a link itself.
+        using var handle = File.OpenHandle(file, share: FileShare.ReadWrite | FileShare.Delete);
+        return (File.GetLastWriteTimeUtc(handle), RandomAccess.GetLength(handle));
+    }
+
+    private sealed record FileData<TData>(DateTime LastWrite, long Length, TData Data);
 }

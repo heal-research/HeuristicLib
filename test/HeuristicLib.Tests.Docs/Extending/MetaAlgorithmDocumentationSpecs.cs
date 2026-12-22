@@ -87,6 +87,30 @@ public sealed class MetaAlgorithmDocumentationSpecs
     }
 
     [Fact]
+    public void ACycleSharesTheConfigurationsItNames()
+    {
+        var first = new GeneticAlgorithm<RealVector>
+        {
+            Creator = new UniformDistributedCreator(),
+            Crossover = SelectFirstParentCrossover<RealVector>.Instance,
+            Mutator = new NoChangeMutator<RealVector>(),
+            PopulationSize = 4,
+            MaximumGenerations = 2
+        };
+        var second = first with { MutationRate = 0.5 };
+
+        #region sharing-cycle
+        var cycle = first.CycleWith(second, maximumCycles: 3).Sharing(first, second);
+        #endregion sharing-cycle
+
+        var problem = FuncProblem.Create(
+            (RealVector candidate) => candidate[0], new BoundedRealVectorSearchSpace(1, -10.0, 10.0), SingleObjective.Minimize);
+        IEnumerable<PopulationState<RealVector>> states = cycle.RunStreaming(
+            problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: TestContext.Current.CancellationToken);
+        states.Count().ShouldBe(12);
+    }
+
+    [Fact]
     public void ANullMaximumOfCyclesIsUnlimitedAndANonpositiveOneRunsNoCycles()
     {
         var searchSpace = new BoundedRealVectorSearchSpace(1, -10.0, 10.0);

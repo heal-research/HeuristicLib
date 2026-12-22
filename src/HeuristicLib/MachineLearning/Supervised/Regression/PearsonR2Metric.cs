@@ -1,4 +1,4 @@
-using System.Numerics.Tensors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 
 namespace HEAL.HeuristicLib.MachineLearning;
@@ -11,18 +11,11 @@ public sealed class PearsonR2Metric : IRegressionMetric
     {
         RegressionMetricValidation.Validate(predictedValues, targetValues);
 
-        var predictedSum = TensorPrimitives.Sum(predictedValues);
-        var targetSum = TensorPrimitives.Sum(targetValues);
-        var centeredPredictedSumOfSquares = TensorPrimitives.SumOfSquares(predictedValues) - predictedSum * predictedSum / predictedValues.Length;
-        var centeredTargetSumOfSquares = TensorPrimitives.SumOfSquares(targetValues) - targetSum * targetSum / targetValues.Length;
-
-        if (centeredPredictedSumOfSquares <= 0.0 || centeredTargetSumOfSquares <= 0.0)
+        var accumulator = DescriptiveStatistics.AccumulateCovariance(predictedValues, targetValues);
+        if (accumulator.SecondCentralMomentSumX <= 0.0 || accumulator.SecondCentralMomentSumY <= 0.0)
             return 0.0;
 
-        var covarianceSum = TensorPrimitives.Dot(predictedValues, targetValues) - predictedSum * targetSum / predictedValues.Length;
-        var correlation = covarianceSum / Math.Sqrt(centeredPredictedSumOfSquares * centeredTargetSumOfSquares);
-        correlation = Math.Clamp(correlation, -1.0, 1.0);
-
+        var correlation = new CovarianceStatistics(accumulator).Correlation;
         return correlation * correlation;
     }
 }

@@ -38,8 +38,8 @@ public readonly struct RoarNetNeighborhood<TG, TS, TP, TM1>(
 
     public IRoarNetMove<TG>? RandomMove(IRoarNetSolution<TG> solution)
     {
-        var m = creator.Moves(solution.Genotype, rng).Shuffle(rng).FirstOrDefault();
-        return m is not null ? new RoarNetMove<TG, TS, TP, TM1>(m, this) : null;
+        // Wrapped before taking the first, so that a value type move cannot turn an empty neighborhood into a default move.
+        return creator.Moves(solution.Genotype, rng).Shuffle(rng).Select(MakeMove).FirstOrDefault();
     }
 
     public IEnumerable<IRoarNetMove<TG>> RandomMoveWithOutReplacement(IRoarNetSolution<TG> solution) =>
@@ -54,7 +54,10 @@ public readonly struct RoarNetNeighborhood<TG, TS, TP, TM1>(
 
     public double? ObjectiveValueIncrement(TM1 move, IRoarNetSolution<TG> solution)
     {
-        return evaluator.Evaluate(solution.ObjectiveValue!, solution.Genotype, move, rng)[0];
+        if (solution.ObjectiveValue is not double objectiveValue)
+            return null;
+
+        return evaluator.Evaluate(objectiveValue, solution.Genotype, move, rng)[0] - objectiveValue;
     }
 
     public IRoarNetSolution<TG> Revert(TM1 move, IRoarNetSolution<TG> solution)
