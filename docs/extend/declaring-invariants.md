@@ -16,31 +16,11 @@ All three mutators face the same requirement. A swap preserves two set bits. A f
 
 `ICandidateInvariant<TCandidate>` is a named property, ordinarily a record so equality is by value:
 
-```csharp
-public sealed record BoolVectorCardinality(int Cardinality) : ICandidateInvariant<BoolVector>
-{
-    public string Name => $"Cardinality({Cardinality})";
-
-    public bool Holds(BoolVector candidate)
-    {
-        return candidate.TrueCount() == Cardinality;
-    }
-}
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/InvariantDocumentationSpecs.cs#invariant-declaration{csharp}
 
 `Implies` is the one member with a non-obvious job. It answers whether holding _this_ invariant is enough to guarantee another one, and defaults to value equality. Override it where one invariant is strictly stronger:
 
-```csharp
-public bool Implies(ICandidateInvariant<BoolVector> other)
-{
-    return other switch
-    {
-        BoolVectorCardinality cardinality => cardinality.Cardinality == Cardinality,
-        BoolVectorMinimumSetElements minimum => Cardinality >= minimum.Minimum,
-        _ => false
-    };
-}
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/InvariantDocumentationSpecs.cs#invariant-implies{csharp}
 
 An exact cardinality of 5 implies "at least 2", so an operator requiring the latter is satisfied by a space guaranteeing the former.
 
@@ -48,44 +28,17 @@ Nothing enumerates invariants. Any type may declare a new one, and a custom sear
 
 ### A search space states what its members satisfy
 
-```csharp
-public record FixedCardinalityBoolVectorSearchSpace : SearchSpace<BoolVector>
-{
-    // ... constructor, Length and Cardinality properties, and Contains override omitted.
+Override `Invariants`, as `FixedCardinalityBoolVectorSearchSpace` does:
 
-    public override ValueArray<ICandidateInvariant<BoolVector>> Invariants =>
-        [new BoolVectorLength(Length), new BoolVectorCardinality(Cardinality)];
-}
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/InvariantDocumentationSpecs.cs#search-space-invariants{csharp}
 
 The default `ValueArray<T>` is empty. A space that declares no invariants gives an operator no output invariant to answer for, so the output check passes for every operator over its candidate representation. An operator that requires an invariant is still rejected there, because nothing the space declares entails it.
 
 ### An operator states its side of the deal
 
-`IOperatorContract<TCandidate>` has two halves, and they decide two independent checks:
+`IOperatorContract<TCandidate>` has two halves, and they decide two independent checks. The first is `Ensures`. `BitSwapMutator` declares it like this, with `MutateCandidate` left out here:
 
-```csharp
-public record BitSwapMutator
-    : SingleCandidateMutator<BoolVector, FixedCardinalityBoolVectorSearchSpace>, IOperatorContract<BoolVector>
-{
-    public bool? Ensures(ICandidateInvariant<BoolVector> invariant)
-    {
-        return invariant switch
-        {
-            BoolVectorLength or BoolVectorCardinality => true,
-            _ => null
-        };
-    }
-
-    public override BoolVector MutateCandidate(
-        BoolVector parent,
-        IRandomNumberGenerator random,
-        FixedCardinalityBoolVectorSearchSpace searchSpace)
-    {
-        // ...
-    }
-}
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/InvariantDocumentationSpecs.cs#operator-contract{csharp}
 
 `Ensures` is three-valued, and the third value is the important one:
 
@@ -101,9 +54,7 @@ So **declaring is opt-in, per invariant**. An operator that implements nothing, 
 
 The other half is `Requires`, the invariants an operator needs of the candidates handed to it:
 
-```csharp
-public ValueArray<ICandidateInvariant<BoolVector>> Requires => [new BoolVectorMinimumSetElements(2)];
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/InvariantDocumentationSpecs.cs#operator-requires{csharp}
 
 An operator that swaps the second set element cannot be handed a candidate with fewer than two, so it is usable over a fixed cardinality space with a cardinality of at least two and not over an unconstrained one. A bit flip fails the other way: it accepts every bool vector, and its output can leave a fixed cardinality space. Neither check finds the other's failure, so both run.
 
@@ -144,15 +95,7 @@ Nothing forces `Ensures` to be truthful. An operator can claim to preserve cardi
 
 `OperatorContractVerification.Verify` closes that loop by running the operator over sample candidates and testing the result with `Holds`:
 
-```csharp
-var violations = OperatorContractVerification.Verify(
-    mutator,
-    constrained,
-    samples,
-    candidate => mutator.MutateCandidate(candidate, random, constrained));
-
-violations.ShouldBeEmpty();
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/InvariantDocumentationSpecs.cs#verify-contract{csharp}
 
 Compatibility checking never calls `Holds`. It compares declarations. `Verify` is where `Holds` is applied to actual
 output.
@@ -162,6 +105,6 @@ invariant that does not hold lets an operator through that leaves the space.
 
 ## Next steps
 
-- [Validation and invariants](/guide/fundamentals/invariants-and-validation) — when validation runs and what it reports.
-- [Write an operator](/extend/writing-operators) — the operator the contract belongs to.
-- [Search spaces](/guide/fundamentals/search-spaces) — the built-in spaces and their invariants.
+- [Validation and invariants](/guide/fundamentals/invariants-and-validation) explains when validation runs and what it reports.
+- [Write an operator](/extend/writing-operators) shows how to implement the operator the contract belongs to.
+- [Search spaces](/guide/fundamentals/search-spaces) lists the built-in spaces.

@@ -6,25 +6,23 @@ The types on this page live in `HEAL.HeuristicLib.Data` for tabular values, `HEA
 
 ## Represent regression data
 
-HeuristicLib represents tabular inputs with `DataFrame` and typed columns with
-`Series<T>`. Regression data binds one input frame to a named `Series<double>`
-target:
+A `DataFrame` holds the inputs in named columns, and each column is a `Series<T>`. `RegressionData` pairs the inputs with a target column:
 
-```csharp
-var data = new RegressionData(
-    DataFrame.FromMatrix(
-        ["x0", "x1"],
-        new double[,]
-        {
-            { 1.0, 2.0 },
-            { 3.0, 4.0 }
-        }),
-    new Series<double>("target", [5.0, 11.0]));
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#regression-data{csharp}
 
 Here the first input row `[1, 2]` goes with target `5`. The second row `[3, 4]` goes with `11`. Keep this alignment when splitting data.
 
 A `DataFrame` keeps immutable series in insertion order. Each column has a name and the same row count. Columns may have different element types, so read one with `Get<T>(name)`. The target must have the same number of rows. You decide which rows to reserve for validation or testing.
+
+## Load a CSV file and hold out test rows
+
+`DataFrame.ReadCsv` expects a header row by default. There is no built-in split, so select the rows yourself:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#csv-split{csharp}
+
+Pass the data types for numeric data. Without them, a column of whole numbers is read as `int`, and a `SymbolicRegressor` reads only `double` columns. If the rows are sorted, shuffle them before splitting. Keep a time series in order and test on its latest rows.
+
+Fields are separated by commas and numbers use a decimal point unless you say otherwise. For a file with semicolons and decimal commas, pass `delimiter: ';'` and a `culture` such as `new CultureInfo("de-DE")`.
 
 ## Estimators and predictors
 
@@ -34,14 +32,18 @@ Fit once, then apply the same predictor to new rows. The metric compares each pr
 
 </ConceptFlow>
 
-`estimator.Fit(trainingData, random)` returns a predictor. A stochastic estimator uses the supplied [random generator](/guide/execution/randomness). Call `Predict` on the fitted predictor.
+An estimator turns training data into a predictor. The library defines the contract, `IEstimator<TTrainingData, TPredictor>`, but has no ready-made estimator. Implement `FitAsync`, for example around a [symbolic regression](/guide/domains/symbolic-regression) run. `estimator.Fit(trainingData, random)` then returns the predictor. A stochastic estimator uses the supplied [random generator](/guide/execution/randomness). Call `Predict` on the fitted predictor.
 
 | Method                         | Where predictions go                                                            |
 | ------------------------------ | ------------------------------------------------------------------------------- |
 | `Predict(inputs)`              | A new series named by `PredictionName`                                          |
 | `Predict(inputs, destination)` | A span you provide, with exactly one slot per input row for built-in regressors |
 
-An `IRegressor` predicts `double` values. For example, `ToRegressor` turns an expression into a `SymbolicRegressor`.
+An `IRegressor` predicts `double` values. For example, `ToRegressor` turns an expression into a `SymbolicRegressor`. Here `model` is the best expression of a search on `trainingData`, such as `best.Candidate` in the [symbolic regression example](/examples/symbolic-regression#run-and-use-the-best-model). Score it on both parts of the data:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#held-out-score{csharp}
+
+A test score far below the training score means that the model does not generalize to new rows.
 
 ## Metrics
 
@@ -49,25 +51,33 @@ A metric scores predicted values against target values and declares through `Dir
 
 `IPredictionMetric<T>` compares predictions and targets of any element type `T`. `IRegressionMetric` is the `IPredictionMetric<double>` for regression, and the `Metrics` class offers the built-in ones. A regression metric is therefore a prediction metric, but not every prediction metric is a regression metric.
 
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#metrics{csharp}
+
+```
+MSE 1.2500
+MAE 0.7500
+R2  0.5349
+```
+
+| Metric              | Measures                                                         | Better |
+| ------------------- | ---------------------------------------------------------------- | ------ |
+| `MSE`               | Mean squared error                                               | Lower  |
+| `RMSE`              | Square root of the mean squared error, in the unit of the target | Lower  |
+| `NMSE`              | Squared error relative to always predicting the target mean      | Lower  |
+| `MAE`               | Mean absolute error                                              | Lower  |
+| `MaxAbsoluteError`  | Largest absolute error                                           | Lower  |
+| `MeanLogError`      | Mean of `ln(1 + absolute error)`, which dampens outliers         | Lower  |
+| `MeanRelativeError` | Mean of the absolute error divided by `1 + abs(target)`          | Lower  |
+| `R2`                | Coefficient of determination, 1 for a perfect fit                | Higher |
+| `PearsonR2`         | Squared correlation, which ignores a wrong scale or offset       | Higher |
+
+`NMSE`, `R2` and `PearsonR2` are not meaningful for a constant target, which includes a single row. `R2` then throws an `ArgumentException`, `PearsonR2` returns 0, and `NMSE` returns 0 and looks perfect although the predictions are wrong, so check first that the target varies.
+
 ## Descriptive statistics
 
 `DescriptiveStatistics` calculates one-shot summaries directly from spans:
 
-```csharp
-ReadOnlySpan<double> values = [2.0, 4.0, 4.0, 6.0];
-ReadOnlySpan<double> otherValues = [1.0, 2.0, 3.0, 4.0];
-
-double mean = DescriptiveStatistics.Mean(values);
-MeanVarianceStatistics variance = DescriptiveStatistics.MeanVariance(values);
-MomentStatistics moments = DescriptiveStatistics.Moments(values);
-CovarianceStatistics covariance = DescriptiveStatistics.Covariance(values, otherValues);
-
-Console.WriteLine($"mean                {mean}");
-Console.WriteLine($"population variance {variance.PopulationVariance}");
-Console.WriteLine($"sample variance     {variance.SampleVariance}");
-Console.WriteLine($"population skewness {moments.PopulationSkewness:F4}");
-Console.WriteLine($"sample covariance   {covariance.SampleCovariance:F4}");
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#descriptive-statistics{csharp}
 
 ```
 mean                4
@@ -77,61 +87,25 @@ population skewness 0.0000
 sample covariance   2.0000
 ```
 
-The two variances differ because one divides by `Count` and the other by `Count - 1`, which is the distinction the property names carry. Every composite result exposes both, so you choose at the point of use instead of at the point of calculation.
+The property names say how the sum is divided. Population variance divides by `Count`, sample variance and covariance by `Count - 1`. Sample skewness and kurtosis apply the matching finite-sample corrections. A statistic without enough observations is `double.NaN`. Paired calculations reject spans of different lengths.
 
-Composite results expose `Count` so they remain meaningful after the source
-span is no longer available. `Count` is a `long` because running statistics can
-merge multiple batches even though one span is limited to `int` length.
-
-Population properties divide by `Count`. Sample variance and covariance divide
-by `Count - 1`. Sample skewness and kurtosis apply their corresponding
-finite-sample corrections. A statistic returns `double.NaN` when it is not
-defined, including empty input and sample statistics with too few observations.
-Paired calculations reject spans with different lengths.
-
-Use `RunningMean`, `RunningMeanVariance`, `RunningMoments`, and
-`RunningCovariance` when observations arrive incrementally. These mutable,
-non-thread-safe accumulators support individual observations, span batches,
-merging independent accumulators, and resetting. Batch updates use the same
-centered calculations as the one-shot API and do not retain observations. They
-update the moments one observation at a time (Welford, 1962; Pébay, 2008) and
-merge accumulators with pairwise formulas (Chan et al., 1983; Pébay, 2008).
+When observations arrive one after another, use `RunningMean`, `RunningMeanVariance`, `RunningMoments` or `RunningCovariance`. They accept single values and spans, can be merged and reset, and do not store the observations. They are not thread-safe, so give each worker its own and merge at the end. Updates and merges use the one-pass formulas of Welford (1962), Chan et al. (1983) and Pébay (2008).
 
 ## Feature importance
 
-`FeatureImportance` measures how much a fitted predictor relies on each input feature
-by perturbing one feature at a time and observing how the metric changes. Permuting
-the values of a feature is the permutation importance of Breiman (2001):
+Find out how much a fitted predictor relies on each input. `FeatureImportance` perturbs one feature at a time and observes how the metric changes. Shuffling the values of a feature gives the permutation importance of Breiman (2001):
 
-```csharp
-FeatureImportanceResults results = FeatureImportance.Permutation(regressor, data, random);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#feature-importance{csharp}
 
-The simple entry point uses MSE, five repetitions, and every numeric input feature.
-Generic overloads accept any `IPredictor<T>` with a matching `IPredictionMetric<T>`,
-and a multi-metric overload reuses one baseline prediction and each perturbed
-prediction across all metrics.
+This call uses MSE, five repetitions and every `double` column. **A positive importance always means that perturbing the feature made the metric worse**, whether the metric is minimized or maximized. The result also holds the baseline score and, for each feature, the values of the single repetitions with their mean and population standard deviation.
 
-`Perturbation` takes an explicit replacement policy instead of assuming permutation:
+`Perturbation` lets you choose the metric and how values are replaced:
 
-```csharp
-var results = FeatureImportance.Perturbation(
-    regressor, data, random, Metrics.MSE, FeaturePerturbations.Median);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#feature-perturbation{csharp}
 
-`FeaturePerturbations` offers `Permutation`, `Mean`, `Median`, and
-`Resampling(distribution)`. Resampling without an explicit distribution derives a
-normal distribution from each feature's own mean and population standard deviation.
+`FeaturePerturbations` offers `Permutation`, `Mean`, `Median` and `Resampling(distribution)`. Without a distribution, resampling draws from a normal distribution with the feature's own mean and population standard deviation.
 
-**Positive importance always means perturbing the feature made the metric worse**,
-whether the metric is minimized or maximized. `FeatureImportanceResults` holds the
-baseline plus one `FeatureImportanceResult` per feature, each retaining the raw
-perturbed metric and importance values alongside their mean and population standard
-deviation.
-
-To estimate importance on a subset of rows, pass a `DataFrame` that contains only
-those rows. Features are perturbed one at a time and sequentially. Grouped features
-and categorical perturbation are not supported.
+Other overloads accept any `IPredictor<T>` with a matching metric, or several metrics at once, which reuse the same predictions. To measure importance on some rows only, pass `RegressionData` that contains just those rows. Perturbing groups of features together and categorical features are not supported.
 
 ## Linear scaling
 
@@ -153,34 +127,15 @@ The five dots are the targets from the [Python example](/examples/python-symboli
 
 Use the span API when predictions are already available:
 
-```csharp
-LinearScalingParameters parameters = LinearScaling.Fit(predictions, targets);
-LinearScaling.Apply(predictions, parameters, scaledPredictions);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#linear-scaling{csharp}
 
-`Fit` minimizes squared error on the supplied observations. If every raw
-prediction is equal, it returns a zero slope and maps all predictions to the
-target mean. `Apply` accepts a separate destination or the same span for an
-in-place transformation. Partially overlapping spans are rejected.
+`Fit` minimizes the squared error on the values you pass. If all predictions are equal, it returns a zero slope and maps them to the target mean. `Apply` can write into the predictions themselves, but rejects spans that overlap partially.
 
-To retain fitted scaling for later prediction, decorate an `IRegressor`:
+To apply the fitted scaling to later predictions, wrap the regressor:
 
-```csharp
-LinearlyScaledRegressor scaled = regressor.FitLinearScaling(trainingData);
-Series<double> predictions = scaled.Predict(testInputs);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#scaled-regressor{csharp}
 
-Enabling `useLinearScaling` on `SymbolicRegressionProblem` fits one
-least-squares transformation for each candidate evaluation and applies the same
-scaled predictions to every configured regression metric. Scaling does not
-modify the expression genotype and therefore does not affect expression
-identity, length, containment, mutation, or crossover.
-
-Least-squares scaling is authoritative when enabled even if the problem also
-uses metrics such as mean absolute error. It minimizes squared error and is not
-guaranteed to improve every other metric. Non-finite observations follow normal
-IEEE floating-point propagation. A broader invalid-prediction policy remains a
-separate problem-evaluation concern.
+In a search, set `useLinearScaling` on `SymbolicRegressionProblem`. It fits the scaling anew for each candidate and applies it before every regression metric. The expression itself does not change. The fit minimizes the squared error, so another metric such as the mean absolute error can get worse.
 
 Continue with [Symbolic regression](/guide/domains/symbolic-regression) to train expressions from data or [Symbolic expressions](/guide/domains/symbolic-expressions) to build and inspect expression candidates directly.
 

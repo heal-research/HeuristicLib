@@ -15,6 +15,77 @@ namespace HEAL.HeuristicLib.Tests.Docs.Execution;
 public class RunningAlgorithmsDocumentationSpecs
 {
     [Fact]
+    public async Task ARunIsCompletedStreamedOrRetained()
+    {
+        var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));
+        var algorithm = CreateAlgorithm();
+        var random = RandomNumberGenerator.Create(seed: 1);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var progress = new List<double>();
+        void RenderProgress(PopulationState<RealVector> state) => progress.Add(Best(state));
+
+        #region run-to-completion
+        var finalState = await algorithm.RunToCompletionAsync(
+            problem,
+            random,
+            cancellationToken: cancellationToken);
+        #endregion run-to-completion
+
+        #region run-streaming
+        await foreach (var state in algorithm.RunStreaming(problem, random, cancellationToken: cancellationToken))
+        {
+            RenderProgress(state);
+        }
+        #endregion run-streaming
+
+#pragma warning disable xUnit1051 // a reader of the published example has no test context
+        #region explicit-run
+        var run = algorithm.CreateRun(problem, random);
+        var retainedState = await run.CompleteAsync();
+        #endregion explicit-run
+#pragma warning restore xUnit1051
+
+        // All three entry points execute the same search.
+        progress[^1].ShouldBe(Best(finalState));
+        Best(retainedState).ShouldBe(Best(finalState));
+    }
+
+    [Fact]
+    public async Task ABudgetEndsTheRunAfterEvaluationsTimeOrATarget()
+    {
+        var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));
+        var algorithm = CreateAlgorithm();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        #region stopping-budgets
+        var unlimited = algorithm with { MaximumGenerations = null };
+
+        var byEvaluations = unlimited.LimitedToCandidates(unlimited.Evaluator, 10_000);
+        var byTime = unlimited.LimitedToDuration(TimeSpan.FromSeconds(30));
+        var byTarget = unlimited.TerminatedBy(TargetTerminator.For(problem, target: 0.01));
+        #endregion stopping-budgets
+
+        var evaluations = new Counter();
+        var budgeted = byEvaluations.CreateRun(problem, RandomNumberGenerator.Create(seed: 1),
+            [unlimited.Evaluator.Invocations.CountingCandidates(evaluations)], cancellationToken: cancellationToken);
+        await budgeted.CompleteAsync();
+        // The budget is checked after each generation, so the last one may exceed it.
+        budgeted.Result(evaluations).CurrentCount.ShouldBeInRange(10_000L, 10_000L + algorithm.PopulationSize);
+
+        var overshootEvaluations = new Counter();
+        var overshooting = unlimited.LimitedToCandidates(unlimited.Evaluator, 25).CreateRun(problem, RandomNumberGenerator.Create(seed: 1),
+            [unlimited.Evaluator.Invocations.CountingCandidates(overshootEvaluations)], cancellationToken: cancellationToken);
+        await overshooting.CompleteAsync();
+        // The third batch of ten candidates crosses the budget and is finished.
+        overshooting.Result(overshootEvaluations).CurrentCount.ShouldBe(30);
+
+        Best(await byTarget.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: cancellationToken)).ShouldBeLessThanOrEqualTo(0.01);
+        byTime.MaximumDuration.ShouldBe(TimeSpan.FromSeconds(30));
+        var immediately = unlimited.LimitedToDuration(TimeSpan.Zero);
+        (await immediately.RunStreaming(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: cancellationToken).CountAsync(cancellationToken)).ShouldBe(1);
+    }
+
+    [Fact]
     public async Task AStoppedRunCompletesAndANewRunCanStartFromItsLastState()
     {
         var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));

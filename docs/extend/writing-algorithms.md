@@ -49,19 +49,11 @@ For a recurring decision such as reevaluation, resolve each independently used t
 
 ### When to name the search space and problem instead
 
-An algorithm that reads something only one problem has — a distance matrix, a dataset, a domain-specific bound — cannot work that way, and derives from the five-argument base. This declaration excerpt shows only the base type arguments. The parameters, `CreateExecutor` and executor follow as in the previous example:
+An algorithm that reads something only one problem has, such as a distance matrix or a dataset, derives from the five-argument base. This algorithm always visits the nearest remaining city. It passes the problem to its executor, which reads the distances and is left out here:
 
-```csharp
-public sealed record MatrixAwareAlgorithm
-    : IterativeAlgorithm<
-        MatrixAwareAlgorithm,
-        Permutation,
-        PermutationSearchSpace,
-        TravelingSalesmanProblem,
-        SingleSolutionState<Permutation>>
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/AlgorithmAuthoringDocumentationSpecs.cs#problem-specific-algorithm{csharp}
 
-Its protected `CreateExecutor` takes no method type arguments and receives a scope typed to the declared contracts. Pass the typed problem to the executor if it reads the distance matrix. The hook returns `IterativeAlgorithmExecutor<SingleSolutionState<Permutation>>`. Operator slots still omit the run types. The base rejects a run whose search space or problem does not convert to the declared contracts before it calls the hook. Choose this base when the algorithm reads those contracts itself.
+Here `CreateExecutor` takes no method type arguments, because the scope is typed to the declared search space and problem. Operator slots still omit the run types. A run with another search space or problem is refused before the hook is called.
 
 Use `.TerminatedAfterIterations(count)` or another terminator when the algorithm does not stop itself.
 
@@ -77,12 +69,7 @@ An algorithm never passes one generator to two operator calls. Operators fork th
 
 Fork the step's generator by the name of the operator, as the example does with `nameof(Creator)` and `nameof(Evaluator)`. When a step calls an operator more than once, fork again by the index of the call:
 
-```csharp
-for (var i = 0; i < islands.Length; i++)
-{
-    var parents = selector.Select(islands[i], count, random.Fork(nameof(Selector)).Fork(i));
-}
-```
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/AlgorithmAuthoringDocumentationSpecs.cs#fork-repeated-calls{csharp}
 
 Keep the keys fixed. Renaming an operator property changes the results of seeded runs. A key that depends on thread IDs or completion order makes runs irreproducible. Runs of child algorithms and evaluations of a problem count as calls too.
 

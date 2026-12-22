@@ -4,13 +4,14 @@ Choose a representation by asking what a valid answer must contain. A route need
 
 ## Built-in spaces
 
-| Candidate       | Search space                            | Good fit                                         |
-| --------------- | --------------------------------------- | ------------------------------------------------ |
-| `RealVector`    | `BoundedRealVectorSearchSpace`          | Continuous parameters and numerical optimization |
-| `IntegerVector` | `IntegerVectorSearchSpace`              | Counts, choices and bounded discrete parameters  |
-| `BoolVector`    | `BoolVectorSearchSpace`                 | Feature selection and yes or no decisions        |
-| `BoolVector`    | `FixedCardinalityBoolVectorSearchSpace` | Selection of exactly _k_ items out of _n_        |
-| `Permutation`   | `PermutationSearchSpace`                | Orders, tours and assignments without duplicates |
+| Candidate        | Search space                            | Good fit                                                                        |
+| ---------------- | --------------------------------------- | ------------------------------------------------------------------------------- |
+| `RealVector`     | `BoundedRealVectorSearchSpace`          | Continuous parameters and numerical optimization                                |
+| `IntegerVector`  | `IntegerVectorSearchSpace`              | Counts, choices and bounded discrete parameters                                 |
+| `BoolVector`     | `BoolVectorSearchSpace`                 | Feature selection and yes or no decisions                                       |
+| `BoolVector`     | `FixedCardinalityBoolVectorSearchSpace` | Selection of exactly _k_ items out of _n_                                       |
+| `Permutation`    | `PermutationSearchSpace`                | Orders, tours and assignments without duplicates                                |
+| `ExpressionTree` | `ExpressionTreeSearchSpace`             | [Formulas](/guide/domains/symbolic-expressions) with a limited length and depth |
 
 <EncodingGallery>
 
@@ -22,23 +23,13 @@ Choose a representation that makes invalid candidates difficult to express. A pe
 
 ## Define a real vector space
 
-```csharp
-using HEAL.HeuristicLib.Encodings.RealVectors;
+Each space lives in the namespace of its encoding, here `HEAL.HeuristicLib.Encodings.RealVectors`:
 
-var space = new BoundedRealVectorSearchSpace(
-    length: 4,
-    minimum: [-5.12],
-    maximum: [5.12]);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/SearchSpaceDocumentationSpecs.cs#real-vector-space{csharp}
 
 A one element bound is broadcast across the vector. Use one bound per position when dimensions have different ranges.
 
-```csharp
-var mixedSpace = new BoundedRealVectorSearchSpace(
-    length: 3,
-    minimum: [0.0, -10.0, 1.0],
-    maximum: [1.0, 10.0, 100.0]);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/SearchSpaceDocumentationSpecs.cs#mixed-bounds-space{csharp}
 
 The constructor rejects a bound that is `NaN` or a minimum above its maximum, so a space always has members. Equal bounds fix a position, and infinite bounds leave it unbounded. `IntegerVectorSearchSpace` applies the same rule to its bounds.
 
@@ -46,12 +37,7 @@ The constructor rejects a bound that is `NaN` or a minimum above its maximum, so
 
 Creators need the search space to produce valid initial candidates. Some mutation and crossover operators also need it to clamp, repair or scale changes. The run supplies its search space to every operator call, so operators are configured without one:
 
-```csharp
-var creator = new UniformDistributedCreator();
-var mutator = new GaussianMutator(
-    positions: 0.2,
-    mutationStrength: 0.15);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/SearchSpaceDocumentationSpecs.cs#operators-without-a-space{csharp}
 
 Passing a space to `UniformDistributedCreator` pins its bounds to that space instead of the run's.
 
@@ -60,6 +46,26 @@ Choose operators designed for the candidate representation. Real vector crossove
 ::: warning Preserve validity
 If a custom operator can leave the search space, repair the candidate in that operator or reject it before evaluation. Do not let invalid values silently reach domain code.
 :::
+
+## Select a fixed number of items {#fixed-cardinality}
+
+Use `FixedCardinalityBoolVectorSearchSpace` when a selection must contain exactly _k_ of _n_ items. One Boolean operator is made for it, `BitSwapMutator`, which drops one item and adds another. The other Boolean operators can change the number of items, so a run over this space refuses them.
+
+Write the creator yourself. This one shuffles the item positions and selects the first _k_:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/FixedCardinalityDocumentationSpecs.cs#fixed-cardinality-imports{csharp}
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/FixedCardinalityDocumentationSpecs.cs#fixed-cardinality-creator{csharp}
+
+A hill climber needs only a creator and a mutator. Here it selects three of eight items for the highest total score:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/FixedCardinalityDocumentationSpecs.cs#fixed-cardinality-run{csharp}
+
+```
+Total score: 24
+```
+
+`EvolutionStrategy` works the same way, because its crossover is optional. A genetic algorithm needs one. `RandomCrossover` passes on one parent unchanged and so keeps _k_. To combine two parents, [write a crossover](/extend/writing-operators) that keeps _k_.
 
 ## Validation and invariants {#invariants-and-validation}
 

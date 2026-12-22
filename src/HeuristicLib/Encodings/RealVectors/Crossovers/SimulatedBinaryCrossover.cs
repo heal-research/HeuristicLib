@@ -129,7 +129,7 @@ public static class Sbx
 {
     /// <summary>
     ///   Simulated Binary Crossover (SBX) for two parents p1, p2.
-    ///   - RealVector length is nVar and must match encoding.Minimum/Maximum length.
+    ///   - Both parents must have the length of the search space.
     ///   - Scalar eta, probVar, probBin to mirror the Python source.
     ///   Returns (child1, child2).
     /// </summary>

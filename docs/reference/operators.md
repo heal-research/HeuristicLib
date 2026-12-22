@@ -2,6 +2,8 @@
 
 The operators of the core package, grouped by the candidate they work on. [Operators](/guide/fundamentals/operators) explains the roles, and [Operator composition](/guide/fundamentals/operator-composition) covers the operators that combine others.
 
+An operator for one encoding is in the namespace of that encoding, such as `HEAL.HeuristicLib.Encodings.Permutations`. The operators for [any candidate](#any-candidate) are in `HEAL.HeuristicLib.Operators`. The one exception is `NumericParameterFittingRefiner` in `HEAL.HeuristicLib.Problems.MachineLearning`.
+
 Operators with a `Positions` setting change a subset of positions. An integer is an exact count of positions, a fraction is a per-position probability, and `1.0` means all positions. [Operators](/guide/fundamentals/operators#choose-the-positions-an-operator-changes) explains the setting.
 
 <PageLookup label="Find an operator by name, role or encoding" example="Try permutation mutator" />
@@ -50,13 +52,13 @@ Candidate `IntegerVector`, search space `IntegerVectorSearchSpace`. The rounded 
 
 ## Bool vectors
 
-Candidate `BoolVector`, search space `BoolVectorSearchSpace` or `FixedCardinalityBoolVectorSearchSpace`.
+Candidate `BoolVector`, search space `BoolVectorSearchSpace`. `BitSwapMutator` is the exception. It works over `FixedCardinalityBoolVectorSearchSpace` only, and a run over that space refuses the other operators in this table. Operators that pass candidates on unchanged, such as `RandomCrossover`, work there too. [Select a fixed number of items](/guide/fundamentals/search-spaces#fixed-cardinality) shows how to use it.
 
 | Operator                  | Role      | Does                                                                      | Source                 |
 | ------------------------- | --------- | ------------------------------------------------------------------------- | ---------------------- |
 | `RandomBoolVectorCreator` | Creator   | Sets each element with probability `SetProbability`                       |                        |
 | `BitUniformCrossover`     | Crossover | Takes each element from a randomly chosen parent                          | Syswerda (1989)        |
-| `NPointCrossover`         | Crossover | Alternates between parents at distinct cut positions                      | De Jong (1975)         |
+| `NPointCrossover`         | Crossover | Alternates between parents at up to `NumberOfPoints` cuts, two by default | De Jong (1975)         |
 | `BitFlipMutator`          | Mutator   | Flips the bits at selected `Positions`                                    | Eiben and Smith (2003) |
 | `BitSwapMutator`          | Mutator   | Swaps one set and one cleared element, so the count of set elements stays | Manzoni et al. (2020)  |
 
@@ -152,6 +154,8 @@ These operators work for every candidate type.
 
 ### Terminators
 
+Name the candidate type when you create a terminator, as in `new AfterIterationsTerminator<RealVector>(100)`, or let the problem supply it with `AfterIterationsTerminator.For(problem, 100)`.
+
 | Operator                          | Stops when                                            |
 | --------------------------------- | ----------------------------------------------------- |
 | `AfterIterationsTerminator`       | A number of iterations is reached                     |
@@ -164,6 +168,8 @@ These operators work for every candidate type.
 | `AnyTerminator`                   | Any child terminator fires                            |
 | `AllTerminator`                   | All child terminators fire                            |
 | `NeverTerminator`                 | Never                                                 |
+
+With several objectives, `TargetTerminator` stops once the target does not dominate a candidate, even if that candidate misses one of the values. When minimizing, `(0, 100)` ends a run with target `(1, 1)`.
 
 ### Interceptors, mutators, crossovers and creators
 

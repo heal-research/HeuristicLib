@@ -232,8 +232,8 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
     /// </summary>
     /// <remarks>
     /// Internal, because when the environment advances is the schedule's decision. This exists for driving a problem
-    /// deterministically in a test, which the schedule cannot express: it is asked whether an epoch has ended only when
-    /// work is reported, so it has no way to say "now" while nothing is being evaluated.
+    /// deterministically in a test, which the schedule cannot express: it is asked whether an epoch has ended only while
+    /// the problem evaluates a batch, so it has no way to say "now" between batches.
     /// </remarks>
     internal void UpdateOnce()
     {
