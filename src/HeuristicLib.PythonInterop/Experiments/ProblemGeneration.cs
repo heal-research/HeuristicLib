@@ -87,7 +87,14 @@ public class ProblemGeneration
     public class PythonProblem(CustomFunc cfunc, int dimensions, double min, double max, bool[] maximization)
         : RealVectorProblem<PythonProblem>(MultiObjective.Create(maximization), new BoundedRealVectorSearchSpace(dimensions, min, max))
     {
-        public override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default) => cfunc(solution);
+        public override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
+        {
+            var objectives = cfunc(solution) ?? throw new InvalidOperationException("The objective function returned null.");
+            if (objectives.Length != Objective.Directions.Length)
+                throw new InvalidOperationException($"The objective function returned {objectives.Length} objectives, expected {Objective.Directions.Length}.");
+
+            return objectives;
+        }
     }
 
     public static MultiObjectiveTestFunctionProblem CreateZdt(int number, int dim)
