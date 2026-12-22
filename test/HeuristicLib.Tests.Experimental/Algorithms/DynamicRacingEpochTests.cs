@@ -12,12 +12,16 @@ namespace HEAL.HeuristicLib.Tests.Algorithms;
 
 public sealed class DynamicRacingEpochTests
 {
-    // With an epoch of two evaluations the incumbent's first population of four ends the race, so no challenger has a
-    // state in the first race.
-    [Fact]
-    public async Task ARaceThatEndsBeforeEveryContenderMoved_MergesTheStatesThatExist()
+    // Each move evaluates four candidates, so the first of three contenders ends an epoch of two evaluations, and the
+    // second ends an epoch of six. A contender that did not move still holds the state the race started from, whose
+    // objective values of an earlier epoch are better than all current ones.
+    [Theory]
+    [InlineData(2, 0, new[] { 1, 1 })]
+    [InlineData(6, 0, new[] { 2, 2 })]
+    [InlineData(2, 1, new[] { 1 })]
+    public async Task ARaceThatEndsBeforeEveryContenderMoved_MergesOnlyTheStatesOfThisRace(int evaluationsPerEpoch, int burnInEpochs, int[] expectedStateCounts)
     {
-        using var problem = new EpochProblem();
+        using var problem = new EpochProblem(evaluationsPerEpoch);
         var mergedStateCounts = new List<int>();
         var merger = new BestPopulationStateMerger<int>();
         var racing = new DynamicRacingAlgorithm<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>, GeneticAlgorithm<int>>(
@@ -33,11 +37,13 @@ public sealed class DynamicRacingEpochTests
                 Creator = new CandidateCreator(),
                 Crossover = SelectFirstParentCrossover<int>.Instance,
                 Mutator = new CandidateMutator(),
-                PopulationSize = 4
+                PopulationSize = 4,
+                Elites = 0
             },
             algorithm => algorithm.Evaluator)
         {
             NoRacers = 3,
+            BurnInEpochs = burnInEpochs,
             EarlyTerminationStrength = 0,
             HallOfFameStrength = 0
         };
@@ -46,15 +52,19 @@ public sealed class DynamicRacingEpochTests
             .RunStreamingAsync(RandomNumberGenerator.Create(1), ct: TestContext.Current.CancellationToken)
             .Take(2).ToListAsync(TestContext.Current.CancellationToken);
 
-        states[0].Population.Candidates.ShouldBe([0, 1, 2, 3]);
-        states[1].Population.Candidates.Count.ShouldBe(4);
-        mergedStateCounts[0].ShouldBe(1);
+        mergedStateCounts.ShouldBe(expectedStateCounts);
+        // The second step runs after the first update, so nothing in its result is scored by epoch 0.
+        states[1].Population.EvaluatedCandidates.Count.ShouldBe(4);
+        states[1].Population.EvaluatedCandidates.ShouldAllBe(evaluated => evaluated.ObjectiveVector[0] >= EpochProblem.IncreasePerEpoch);
     }
 
-    private sealed class EpochProblem() : DynamicProblem<EpochProblem, int, UnrestrictedSearchSpace<int>>(
-        SingleObjective.Minimize, UnrestrictedSearchSpace<int>.Instance, RandomNumberGenerator.Create(0), new EvaluationCountSchedule(2))
+    // Minimized, and every epoch scores all candidates worse than the one before.
+    private sealed class EpochProblem(int evaluationsPerEpoch) : DynamicProblem<EpochProblem, int, UnrestrictedSearchSpace<int>>(
+        SingleObjective.Minimize, UnrestrictedSearchSpace<int>.Instance, RandomNumberGenerator.Create(0), new EvaluationCountSchedule(evaluationsPerEpoch))
     {
-        protected override ObjectiveVector Evaluate(int candidate, IRandomNumberGenerator random, int epoch) => new(candidate);
+        public const double IncreasePerEpoch = 100.0;
+
+        protected override ObjectiveVector Evaluate(int candidate, IRandomNumberGenerator random, int epoch) => new(epoch * IncreasePerEpoch + candidate);
 
         protected override void Update()
         {

@@ -213,8 +213,9 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
                 completedEpochs++;
                 RecordSuccess(incumbent);
 
-                // The epoch can end before every contender has moved.
-                nextState = stateMerger.Merge(entries.Select(entry => entry.LastState).OfType<TSearchState>().ToArray(), problem.Objective);
+                // The epoch can end before every contender has moved. One that has not still holds the state the race
+                // started from, whose objective values belong to an earlier epoch.
+                nextState = stateMerger.Merge(entries.Where(entry => entry.HasMoved).Select(entry => entry.LastState!).ToArray(), problem.Objective);
             }
             catch (Exception exception)
             {
@@ -415,7 +416,13 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         /// <summary>What the builder returned, without the tracker, so a challenger built from it does not inherit the tracking.</summary>
         public TAlgorithm Algorithm { get; }
         private ResolutionScope ParentRegistry { get; }
+
+        /// <summary>The state a restart continues from: the latest of this entry, or the initial one before its first move.</summary>
         public TSearchState? LastState { get; private set; }
+
+        /// <summary>Whether <see cref="LastState"/> is a state of this entry rather than the initial one.</summary>
+        public bool HasMoved { get; private set; }
+
         public int UsedCount => performanceObserver.EvaluatedCandidateCount;
         public ObjectiveVector? CurrentBestObjectiveVector => performanceObserver.CurrentBestObjectiveVector;
         public double? CurrentBestObjectiveValue => performanceObserver.CurrentBestObjectiveValue;
@@ -435,6 +442,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             }
 
             LastState = current.Current;
+            HasMoved = true;
             return LastState;
         }
 
