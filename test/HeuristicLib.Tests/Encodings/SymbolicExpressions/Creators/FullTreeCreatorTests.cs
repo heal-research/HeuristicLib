@@ -52,7 +52,7 @@ public sealed class FullTreeCreatorTests
         const double nextDraw = 0.625;
         var random = new SequenceRandomNumberGenerator([.. draws, nextDraw]);
 
-        var root = FullTreeCreation.CreateSubtreeAtDepth(random, space, maximumLength: 6, depth: 3);
+        var root = FullTreeCreator.CreateSubtreeAtDepth(random, space, maximumLength: 6, depth: 3);
 
         root.Arity.ShouldBe(2);
         root.GetChild(0).Length.ShouldBe(firstChildLength);
@@ -107,7 +107,7 @@ public sealed class FullTreeCreatorTests
         var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"], constants: []);
 
         var error = Should.Throw<ArgumentException>(() =>
-            FullTreeCreation.CreateSubtreeAtDepth(
+            FullTreeCreator.CreateSubtreeAtDepth(
                 new SequenceRandomNumberGenerator(),
                 searchSpace,
                 maximumLength: 6,
@@ -129,7 +129,7 @@ public sealed class FullTreeCreatorTests
         var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"], constants: []);
 
         var error = Should.Throw<ArgumentOutOfRangeException>(() =>
-            FullTreeCreation.CreateSubtreeAtDepth(
+            FullTreeCreator.CreateSubtreeAtDepth(
                 new SequenceRandomNumberGenerator(),
                 searchSpace,
                 maximumLength,
@@ -143,7 +143,7 @@ public sealed class FullTreeCreatorTests
     {
         var searchSpace = new ExpressionTreeSearchSpace(15, 4, Array.Empty<OperationSymbol>(), ["x0"], constants: []);
 
-        var expression = FullTreeCreation.Create(RandomNumberGenerator.Create(123), searchSpace);
+        var expression = FullTreeCreator.Create(RandomNumberGenerator.Create(123), searchSpace);
 
         expression.Root.ShouldBeOfType<VariableExpressionNode>();
         expression.Length.ShouldBe(1);

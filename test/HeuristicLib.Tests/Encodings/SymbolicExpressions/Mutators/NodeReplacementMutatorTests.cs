@@ -80,7 +80,7 @@ public sealed class NodeReplacementMutatorTests
     public void Mutate_ReplacesVariableWithAnAllowedVariable()
     {
         var searchSpace = CreateSearchSpace(["x0", "x1"]);
-        var mutant = NodeReplacementMutation.Mutate(Variable("x0").Build(), new SequenceRandomNumberGenerator(0.0, 0.0, 0.9), searchSpace);
+        var mutant = NodeReplacementMutator.Mutate(Variable("x0").Build(), new SequenceRandomNumberGenerator(0.0, 0.0, 0.9), searchSpace);
 
         mutant.ToInfixString().ShouldBe("x1");
         searchSpace.Contains(mutant).ShouldBeTrue();
@@ -97,7 +97,7 @@ public sealed class NodeReplacementMutatorTests
             new VariableSymbol(["x1"])
         ]);
 
-        var offspring = NodeReplacementMutation.Mutate(
+        var offspring = NodeReplacementMutator.Mutate(
             parent,
             new SequenceRandomNumberGenerator(0.0, 0.9),
             searchSpace);
@@ -112,7 +112,7 @@ public sealed class NodeReplacementMutatorTests
     {
         var parent = Variable("x0").Build();
         var searchSpace = CreateSearchSpace(["x0", "x1"]);
-        var mutant = NodeReplacementMutation.Mutate(parent, new SequenceRandomNumberGenerator(0.0, 0.0, 0.0), searchSpace);
+        var mutant = NodeReplacementMutator.Mutate(parent, new SequenceRandomNumberGenerator(0.0, 0.0, 0.0), searchSpace);
 
         mutant.ToInfixString().ShouldBe("x0");
         searchSpace.Contains(mutant).ShouldBeTrue();
@@ -123,7 +123,7 @@ public sealed class NodeReplacementMutatorTests
     {
         var variableOnly = new ExpressionTreeSearchSpace(1, 1, [new VariableSymbol(["x0"])]);
 
-        var variable = NodeReplacementMutation.Mutate(FixedConstant(100.0).Build(), new SequenceRandomNumberGenerator(0.0, 0.0), variableOnly);
+        var variable = NodeReplacementMutator.Mutate(FixedConstant(100.0).Build(), new SequenceRandomNumberGenerator(0.0, 0.0), variableOnly);
 
         variable.ToInfixString().ShouldBe("x0");
         variableOnly.Contains(variable).ShouldBeTrue();
@@ -134,7 +134,7 @@ public sealed class NodeReplacementMutatorTests
     {
         var variables = new ExpressionTreeSearchSpace(1, 1, [new VariableSymbol(["x0", "x1"])]);
 
-        var result = NodeReplacementMutation.Mutate(Variable("x0").Build(), new SequenceRandomNumberGenerator(0.0, 0.9), variables);
+        var result = NodeReplacementMutator.Mutate(Variable("x0").Build(), new SequenceRandomNumberGenerator(0.0, 0.9), variables);
 
         result.ToInfixString().ShouldBe("x1");
         variables.Contains(result).ShouldBeTrue();

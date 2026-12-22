@@ -32,12 +32,11 @@ public sealed record GrowTreeCreator
             context.Require(MaximumDepth <= searchSpace.MaximumDepth, MaximumDepthParameter, $"must not exceed {searchSpace.MaximumDepth}, the maximum depth of the search space");
     }
 
-    public override ExpressionTree CreateCandidate(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace) =>
-        GrowTreeCreation.Create(random, searchSpace, MaximumDepth);
-}
+    public override ExpressionTree CreateCandidate(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
+    {
+        return Create(random, searchSpace, MaximumDepth);
+    }
 
-public static class GrowTreeCreation
-{
     public static ExpressionTree Create(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int? maximumDepth = null)
     {
         var effectiveMaximumDepth = maximumDepth ?? searchSpace.MaximumDepth;

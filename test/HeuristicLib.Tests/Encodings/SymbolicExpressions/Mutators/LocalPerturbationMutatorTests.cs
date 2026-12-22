@@ -39,7 +39,7 @@ public sealed class LocalPerturbationMutatorTests
         var broad = new EvolvableConstantSymbol(new UniformDoubleDistribution(100, 200), new ResampleInitialNumericPerturbation());
         var parent = Constant(0.0, narrow).Build();
 
-        var result = LocalPerturbationMutation.Mutate(parent, new SequenceRandomNumberGenerator(0.0, 0.75), new OneLocalPerturbationTarget());
+        var result = LocalPerturbationMutator.Mutate(parent, new SequenceRandomNumberGenerator(0.0, 0.75), new OneLocalPerturbationTarget());
 
         var constant = result.Root.ShouldBeOfType<NumericConstantExpressionNode>();
         constant.Symbol.ShouldBe(narrow);
@@ -89,7 +89,7 @@ public sealed class LocalPerturbationMutatorTests
             new AdditiveNumericPerturbation(new UniformDoubleDistribution(1.0, 1.0)));
         var parent = (Variable("x0") + Constant(1.0, constant) * Constant(2.0, constant)).Build();
 
-        var result = LocalPerturbationMutation.Mutate(
+        var result = LocalPerturbationMutator.Mutate(
             parent,
             new SequenceRandomNumberGenerator(0.0, 0.0),
             LocalPerturbationTargets.All);
@@ -108,7 +108,7 @@ public sealed class LocalPerturbationMutatorTests
     {
         var parent = FixedConstant(1.0).Build();
 
-        var result = LocalPerturbationMutation.Mutate(
+        var result = LocalPerturbationMutator.Mutate(
             parent,
             new SequenceRandomNumberGenerator(),
             LocalPerturbationTargets.One);

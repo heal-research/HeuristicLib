@@ -40,12 +40,9 @@ public sealed record BalancedTreeCreator
     public override ExpressionTree CreateCandidate(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
     {
         var requestedLength = RequestedLengthDistribution?.Sample(random);
-        return BalancedTreeCreation.Create(random, searchSpace, requestedLength, Irregularity);
+        return Create(random, searchSpace, requestedLength, Irregularity);
     }
-}
 
-public static class BalancedTreeCreation
-{
     public static ExpressionTree Create(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int? requestedLength = null, double irregularity = 0.0)
     {
         var root = CreateSubtree(random, searchSpace, searchSpace.MaximumLength, searchSpace.MaximumDepth, requestedLength, irregularity);

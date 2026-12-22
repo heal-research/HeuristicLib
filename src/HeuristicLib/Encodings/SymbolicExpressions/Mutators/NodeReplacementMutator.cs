@@ -9,12 +9,11 @@ namespace HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 public sealed record NodeReplacementMutator
     : SingleCandidateMutator<ExpressionTree, ExpressionTreeSearchSpace>
 {
-    public override ExpressionTree MutateCandidate(ExpressionTree parent, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace) =>
-        NodeReplacementMutation.Mutate(parent, random, searchSpace);
-}
+    public override ExpressionTree MutateCandidate(ExpressionTree parent, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
+    {
+        return Mutate(parent, random, searchSpace);
+    }
 
-public static class NodeReplacementMutation
-{
     public static ExpressionTree Mutate(ExpressionTree parent, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
     {
         var point = parent.GetPoint(random.NextInt(parent.Length));

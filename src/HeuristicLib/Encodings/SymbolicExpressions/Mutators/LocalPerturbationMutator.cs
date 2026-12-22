@@ -74,12 +74,11 @@ public sealed record LocalPerturbationMutator
     {
     }
 
-    public override ExpressionTree MutateCandidate(ExpressionTree parent, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace) =>
-        LocalPerturbationMutation.Mutate(parent, random, TargetSelection);
-}
+    public override ExpressionTree MutateCandidate(ExpressionTree parent, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
+    {
+        return Mutate(parent, random, TargetSelection);
+    }
 
-public static class LocalPerturbationMutation
-{
     public static ExpressionTree Mutate(ExpressionTree parent, IRandomNumberGenerator random, LocalPerturbationTargetSelection targetSelection)
     {
         var eligiblePoints = parent.FindLocallyPerturbablePoints().ToArray();
