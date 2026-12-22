@@ -308,76 +308,22 @@ public sealed class RealVectorTests
         result.ToArray().ShouldBe(new[] { 2, -2, 0 });
     }
 
-    // Clamp to [-1, 1]. Floor and ceiling tolerate deviations of 1e-12 from an integer.
-    // Rounding breaks ties away from zero. NaN maps to zero before clamping.
-    public static TheoryData<double, int, int, int> IntegerConversions => new()
-    {
-        { double.NegativeInfinity, -1, -1, -1 },
-        { Math.BitDecrement(-1.0), -1, -1, -1 },
-        { -1.0, -1, -1, -1 },
-        { Math.BitIncrement(-1.0), -1, -1, -1 },
-        { Math.BitDecrement(-0.5), -1, 0, -1 },
-        { -0.5, -1, 0, -1 },
-        { Math.BitIncrement(-0.5), -1, 0, 0 },
-        { Math.BitDecrement(-1e-12), -1, 0, 0 },
-        { -1e-12, 0, 0, 0 },
-        { 0.0, 0, 0, 0 },
-        { 1e-12, 0, 0, 0 },
-        { Math.BitIncrement(1e-12), 0, 1, 0 },
-        { Math.BitDecrement(0.5), 0, 1, 0 },
-        { 0.5, 0, 1, 1 },
-        { Math.BitIncrement(0.5), 0, 1, 1 },
-        { Boundaries.JustBelowOne, 1, 1, 1 },
-        { 1.0, 1, 1, 1 },
-        { Boundaries.JustAboveOne, 1, 1, 1 },
-        { double.PositiveInfinity, 1, 1, 1 },
-        { double.NaN, 0, 0, 0 }
-    };
-
-    [Theory]
-    [MemberData(nameof(IntegerConversions))]
-    public void ScalarToIntegerConversions_ClampAndRound(double value, int floor, int ceiling, int rounded)
-    {
-        RealVector.FloorToInteger(value, -1, 1).ShouldBe(floor);
-        RealVector.CeilToInteger(value, -1, 1).ShouldBe(ceiling);
-        RealVector.RoundToInteger(value, -1, 1).ShouldBe(rounded);
-    }
-
-    // When zero is outside the bounds, NaN maps to the nearer endpoint.
-    [Theory]
-    [InlineData(1, 2, 1)]
-    [InlineData(-2, -1, -1)]
-    public void ScalarToIntegerConversions_ClampNaNReplacement(int minimum, int maximum, int expected)
-    {
-        RealVector.FloorToInteger(double.NaN, minimum, maximum).ShouldBe(expected);
-        RealVector.CeilToInteger(double.NaN, minimum, maximum).ShouldBe(expected);
-        RealVector.RoundToInteger(double.NaN, minimum, maximum).ShouldBe(expected);
-    }
-
     [Fact]
-    public void RoundToIntegerAt_UsesDimensionBounds()
+    public void ToIntegerAtMethods_UseTheBoundsOfTheirCoordinate()
     {
-        IntegerVector min = IntegerVector.Create(-2, -1, -5);
-        IntegerVector max = IntegerVector.Create(2, 3, 0);
+        RealVector input = [1.6, -2.8, 17.6];
+        IntegerVector minimum = [-2, -1, 10];
+        IntegerVector maximum = [2, 3, 20];
 
-        RealVector.RoundToIntegerAt(1.6, min, max, 0).ShouldBe(2);
-        RealVector.RoundToIntegerAt(-2.8, min, max, 1).ShouldBe(-1);
-        RealVector.RoundToIntegerAt(0.2, min, max, 2).ShouldBe(0);
-    }
-
-    [Fact]
-    public void FloorAndCeilToIntegerAt_UseDimensionBounds()
-    {
-        IntegerVector min = IntegerVector.Create(0, 10, 100);
-        IntegerVector max = IntegerVector.Create(10, 20, 110);
-
-        RealVector.FloorToIntegerAt(1.9, min, max, 0).ShouldBe(1);
-        RealVector.FloorToIntegerAt(17.6, min, max, 1).ShouldBe(17);
-        RealVector.FloorToIntegerAt(108.4, min, max, 2).ShouldBe(108);
-
-        RealVector.CeilToIntegerAt(1.9, min, max, 0).ShouldBe(2);
-        RealVector.CeilToIntegerAt(17.6, min, max, 1).ShouldBe(18);
-        RealVector.CeilToIntegerAt(108.4, min, max, 2).ShouldBe(109);
+        input.FloorToIntegerAt(minimum, maximum, 0).ShouldBe(1);
+        input.CeilToIntegerAt(minimum, maximum, 0).ShouldBe(2);
+        input.RoundToIntegerAt(minimum, maximum, 0).ShouldBe(2);
+        input.FloorToIntegerAt(minimum, maximum, 1).ShouldBe(-1);
+        input.CeilToIntegerAt(minimum, maximum, 1).ShouldBe(-1);
+        input.RoundToIntegerAt(minimum, maximum, 1).ShouldBe(-1);
+        input.FloorToIntegerAt(minimum, maximum, 2).ShouldBe(17);
+        input.CeilToIntegerAt(minimum, maximum, 2).ShouldBe(18);
+        input.RoundToIntegerAt(minimum, maximum, 2).ShouldBe(18);
     }
 
     [Fact]

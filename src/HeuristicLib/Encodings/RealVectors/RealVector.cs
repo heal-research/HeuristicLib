@@ -12,8 +12,6 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 [SuppressMessage("Blocker Code Smell", "S3877:Exceptions should not be thrown from unexpected methods")]
 public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 {
-    private const double IntegerBoundaryTolerance = 1e-12;
-
     public RealVector(params ImmutableArray<double> elements)
         : base(elements) { }
 
@@ -103,14 +101,23 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
     public IntegerVector RoundToIntegerVector(IntegerVector minimum, IntegerVector maximum) =>
         RoundToIntegerVector(this, minimum, maximum);
 
-    public int FloorToIntegerAt(IntegerVector minimum, IntegerVector maximum, int dimension) =>
-        FloorToIntegerAt(this, minimum, maximum, dimension);
+    public int FloorToIntegerAt(IntegerVector minimum, IntegerVector maximum, int dimension)
+    {
+        var (lower, upper) = GetIntegerBounds(minimum, maximum, Count, dimension);
+        return IntegerVector.FloorToInteger(Elements[dimension], lower, upper);
+    }
 
-    public int CeilToIntegerAt(IntegerVector minimum, IntegerVector maximum, int dimension) =>
-        CeilToIntegerAt(this, minimum, maximum, dimension);
+    public int CeilToIntegerAt(IntegerVector minimum, IntegerVector maximum, int dimension)
+    {
+        var (lower, upper) = GetIntegerBounds(minimum, maximum, Count, dimension);
+        return IntegerVector.CeilToInteger(Elements[dimension], lower, upper);
+    }
 
-    public int RoundToIntegerAt(IntegerVector minimum, IntegerVector maximum, int dimension) =>
-        RoundToIntegerAt(this, minimum, maximum, dimension);
+    public int RoundToIntegerAt(IntegerVector minimum, IntegerVector maximum, int dimension)
+    {
+        var (lower, upper) = GetIntegerBounds(minimum, maximum, Count, dimension);
+        return IntegerVector.RoundToInteger(Elements[dimension], lower, upper);
+    }
 
     public IntegerVector AsIntegerVector()
     {
@@ -390,57 +397,6 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         return ToIntegerVector(input, minimum, maximum, MidpointRounding.AwayFromZero);
     }
 
-    public static int FloorToIntegerAt(double value, IntegerVector minimum, IntegerVector maximum, int dimension)
-    {
-        var (lower, upper) = GetIntegerBounds(minimum, maximum, dimension);
-        return FloorToInteger(value, lower, upper);
-    }
-
-    public static int FloorToIntegerAt(RealVector input, IntegerVector minimum, IntegerVector maximum, int dimension)
-    {
-        var (lower, upper) = GetIntegerBounds(minimum, maximum, dimension, input.Count);
-        return FloorToInteger(input[dimension], lower, upper);
-    }
-
-    public static int CeilToIntegerAt(double value, IntegerVector minimum, IntegerVector maximum, int dimension)
-    {
-        var (lower, upper) = GetIntegerBounds(minimum, maximum, dimension);
-        return CeilToInteger(value, lower, upper);
-    }
-
-    public static int CeilToIntegerAt(RealVector input, IntegerVector minimum, IntegerVector maximum, int dimension)
-    {
-        var (lower, upper) = GetIntegerBounds(minimum, maximum, dimension, input.Count);
-        return CeilToInteger(input[dimension], lower, upper);
-    }
-
-    public static int RoundToIntegerAt(double value, IntegerVector minimum, IntegerVector maximum, int dimension)
-    {
-        var (lower, upper) = GetIntegerBounds(minimum, maximum, dimension);
-        return RoundToInteger(value, lower, upper);
-    }
-
-    public static int RoundToIntegerAt(RealVector input, IntegerVector minimum, IntegerVector maximum, int dimension)
-    {
-        var (lower, upper) = GetIntegerBounds(minimum, maximum, dimension, input.Count);
-        return RoundToInteger(input[dimension], lower, upper);
-    }
-
-    public static int FloorToInteger(double value, int minimum, int maximum)
-    {
-        return ToInteger(value, minimum, maximum, MidpointRounding.ToNegativeInfinity);
-    }
-
-    public static int CeilToInteger(double value, int minimum, int maximum)
-    {
-        return ToInteger(value, minimum, maximum, MidpointRounding.ToPositiveInfinity);
-    }
-
-    public static int RoundToInteger(double value, int minimum, int maximum)
-    {
-        return ToInteger(value, minimum, maximum, MidpointRounding.AwayFromZero);
-    }
-
     private static IntegerVector ToIntegerVector(
         RealVector input, IntegerVector minimum, IntegerVector maximum, MidpointRounding rounding)
     {
@@ -455,28 +411,10 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         var result = new int[input.Count];
         for (var i = 0; i < input.Count; i++)
         {
-            result[i] = ToInteger(input[i], minimum.BroadcastAt(i), maximum.BroadcastAt(i), rounding);
+            result[i] = IntegerVector.ToInteger(input[i], minimum.BroadcastAt(i), maximum.BroadcastAt(i), rounding);
         }
 
         return IntegerVector.FromOwnedArray(result);
-    }
-
-    private static int ToInteger(double value, int minimum, int maximum, MidpointRounding rounding)
-    {
-        if (double.IsNaN(value))
-            return Math.Clamp(0, minimum, maximum);
-        if (value <= minimum)
-            return minimum;
-        if (value >= maximum)
-            return maximum;
-
-        var rounded = rounding switch
-        {
-            MidpointRounding.ToNegativeInfinity => Math.Floor(value + IntegerBoundaryTolerance),
-            MidpointRounding.ToPositiveInfinity => Math.Ceiling(value - IntegerBoundaryTolerance),
-            _ => Math.Round(value, rounding)
-        };
-        return (int)Math.Clamp(rounded, minimum, maximum);
     }
 
     private static void ValidateBoundLengths(RealVector? minimum, RealVector? maximum, int length,
@@ -524,11 +462,9 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
     }
 
     private static (int Lower, int Upper) GetIntegerBounds(
-        IntegerVector minimum, IntegerVector maximum, int dimension, int? length = null)
+        IntegerVector minimum, IntegerVector maximum, int length, int dimension)
     {
-        if (length is not null)
-            ValidateIntegerBoundLengths(minimum, maximum, length.Value);
-
+        ValidateIntegerBoundLengths(minimum, maximum, length);
         ValidateDimension(minimum, maximum, length, dimension);
         var lower = minimum.BroadcastAt(dimension);
         var upper = maximum.BroadcastAt(dimension);

@@ -70,7 +70,7 @@ public record RoundedNormalMutator
         {
             var s = sigma.BroadcastAt(i);
             var value = random.NextNormal(candidate[i], s);
-            result[i] = RealVector.RoundToIntegerAt(value, minimum, maximum, i);
+            result[i] = IntegerVector.RoundToInteger(value, minimum.BroadcastAt(i), maximum.BroadcastAt(i));
         }
 
         return length == 0 ? candidate : IntegerVector.FromOwnedArray(result);
