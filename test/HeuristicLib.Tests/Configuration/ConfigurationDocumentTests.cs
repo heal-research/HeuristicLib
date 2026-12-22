@@ -149,6 +149,55 @@ public class ConfigurationDocumentTests
         errors.ShouldContain(e => e.Path == "definitions[unused].Field[nested]" && e.Message.Contains("missing"));
     }
 
+    [Fact]
+    public void ACycleIsReportedAtTheReferenceThatClosesIt()
+    {
+        var unused = new ConfigurationDocument(new ConfigurationDefinition("Root"),
+        [
+            ("b", new ConfigurationDefinition("B", [("Next", new Reference("a"))])),
+            ("a", new ConfigurationDefinition("A", [("Next", new Reference("b"))]))
+        ]);
+        var used = unused.WithParameterValue("Child", new Reference("b"));
+
+        // Unused definitions are visited by key. The root comes before them and enters the cycle at the other end.
+        unused.ValidateReferences().Diagnostics.ShouldHaveSingleItem()
+            .ShouldBe(new ValidationDiagnostic("definitions[b].Next", "Cyclic reference to 'a'."));
+        used.ValidateReferences().Diagnostics.ShouldHaveSingleItem()
+            .ShouldBe(new ValidationDiagnostic("definitions[a].Next", "Cyclic reference to 'b'."));
+    }
+
+    [Fact]
+    public void MissingReferencesAreReportedFromTheRootByOrdinalKeyAndAscendingIndex()
+    {
+        var missing = new Reference("missing");
+        var holder = new ConfigurationDefinition("Holder", [("Next", missing)]);
+        var document = new ConfigurationDocument(new ConfigurationDefinition("Root",
+        [
+            ("b", missing),
+            ("a", holder),
+            ("B", new Sequence([missing, 1, new ConfigurationValue.Data([("y", missing), ("Z", missing)]), missing]))
+        ]),
+        [
+            ("first", holder),
+            ("Second", holder)
+        ]);
+
+        var errors = document.ValidateReferences().Diagnostics;
+
+        errors.Select(e => e.Path).ShouldBe(
+        [
+            "root.B[0]",
+            "root.B[2][Z]",
+            "root.B[2][y]",
+            "root.B[3]",
+            "root.a.Next",
+            "root.b",
+            "definitions[Second].Next",
+            "definitions[first].Next"
+        ]);
+        errors.ShouldAllBe(e => e.Message == "Missing definition 'missing'.");
+    }
+
     [Theory]
     [InlineData("Algorithms[3]")]
     [InlineData("Algorithms[-1]")]

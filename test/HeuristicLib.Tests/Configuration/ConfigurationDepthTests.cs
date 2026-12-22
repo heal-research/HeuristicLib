@@ -77,6 +77,21 @@ public sealed class ConfigurationDepthTests
     }
 
     [Fact]
+    public void StructuredDataPassesOnTheDepthOfItsOwner()
+    {
+        // The data adds no level, so a chain in it starts at level 2. Both fields are too deep, and the first key is reported.
+        InData(Chain(Maximum - 1, inline: true).Root).ValidateDepth().Diagnostics.ShouldBeEmpty();
+        InData(Chain(Maximum, inline: true).Root).ValidateDepth().Diagnostics.ShouldHaveSingleItem().ShouldBe(new ValidationDiagnostic(
+            "root.Field[B][0]" + string.Concat(Enumerable.Repeat(".ChildOperators[0]", Maximum - 1)), ConfigurationDocument.DepthMessage));
+
+        static ConfigurationDocument InData(ConfigurationDefinition child)
+        {
+            var list = new Value.Sequence([child]);
+            return new(new ConfigurationDefinition("Unknown", [("Field", new Value.Data([("a", list), ("B", list)]))]));
+        }
+    }
+
+    [Fact]
     public void ACycleIsReportedAsACycle()
     {
         var cyclic = new ConfigurationDocument(Pipeline(new Value.Reference("loop"))).WithDefinition("loop", Pipeline(new Value.Reference("loop")));

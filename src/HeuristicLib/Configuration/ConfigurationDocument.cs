@@ -180,7 +180,8 @@ public sealed record ConfigurationDocument
         var active = new HashSet<string>(StringComparer.Ordinal);
         var visited = new HashSet<string>(StringComparer.Ordinal);
         var pending = new Stack<(ConfigurationValue? Value, string Path)>();
-        foreach (var (id, _) in Definitions)
+        // The stack visits the last entry first, so entries are pushed in reverse.
+        foreach (var (id, _) in Ordered(Definitions).Reverse())
             pending.Push((new Reference(id), $"definitions[{id}]"));
         pending.Push((Root, "root"));
 
@@ -205,17 +206,9 @@ public sealed record ConfigurationDocument
                 case null:
                     active.Remove(path);
                     break;
-                case ConfigurationDefinition node:
-                    foreach (var (name, child) in node.Parameters)
-                        pending.Push((child, $"{path}.{name}"));
-                    break;
-                case ConfigurationValue.Data data:
-                    foreach (var (name, field) in data.Fields)
-                        pending.Push((field, $"{path}[{name}]"));
-                    break;
-                case Sequence sequence:
-                    for (var i = 0; i < sequence.Items.Count; i++)
-                        pending.Push((sequence.Items[i], $"{path}[{i}]"));
+                default:
+                    foreach (var child in Children(value, path).Reverse())
+                        pending.Push(child);
                     break;
             }
         }
@@ -243,13 +236,7 @@ public sealed record ConfigurationDocument
     {
         var next = new List<(ConfigurationDefinition, string)>();
         var seen = new HashSet<ConfigurationDefinition>(ReferenceEqualityComparer.Instance);
-        var pending = new Queue<(ConfigurationValue Value, string Path)>();
-        foreach (var (owner, path) in level)
-        {
-            foreach (var (name, value) in Ordered(owner.Parameters))
-                pending.Enqueue((value, $"{path}.{name}"));
-        }
-
+        var pending = new Queue<(ConfigurationValue Value, string Path)>(level.SelectMany(owner => Children(owner.Definition, owner.Path)));
         while (pending.TryDequeue(out var entry))
         {
             switch (entry.Value)
@@ -262,20 +249,28 @@ public sealed record ConfigurationDocument
                     if (follow && Definitions.TryGetValue(link.Id, out var target) && seen.Add(target))
                         next.Add((target, $"definitions[{link.Id}]"));
                     break;
-                case ConfigurationValue.Data data:
-                    foreach (var (name, field) in Ordered(data.Fields))
-                        pending.Enqueue((field, $"{entry.Path}[{name}]"));
-                    break;
-                case Sequence sequence:
-                    for (var i = 0; i < sequence.Items.Count; i++)
-                        pending.Enqueue((sequence.Items[i], $"{entry.Path}[{i}]"));
+                default:
+                    foreach (var nested in Children(entry.Value, entry.Path))
+                        pending.Enqueue(nested);
                     break;
             }
         }
         return next;
     }
 
-    // A map enumerates in an order that differs between processes. The first finding must not.
+    /// <summary>The values directly inside a value with their paths, by ordinal key or ascending index. References are not followed.</summary>
+    private static IEnumerable<(ConfigurationValue Value, string Path)> Children(ConfigurationValue value, string path)
+    {
+        return value switch
+        {
+            ConfigurationDefinition definition => Ordered(definition.Parameters).Select(pair => (pair.Value, $"{path}.{pair.Key}")),
+            ConfigurationValue.Data data => Ordered(data.Fields).Select(pair => (pair.Value, $"{path}[{pair.Key}]")),
+            Sequence sequence => sequence.Items.Select((item, i) => (item, $"{path}[{i}]")),
+            _ => []
+        };
+    }
+
+    // A map enumerates in an order that differs between processes. The order of findings must not.
     private static IEnumerable<(string Key, T Value)> Ordered<T>(ValueMap<string, T> map)
     {
         return map.OrderBy(pair => pair.Key, StringComparer.Ordinal);

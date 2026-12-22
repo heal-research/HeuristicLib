@@ -59,6 +59,8 @@ A reference states that the configuration is the same node. Whether executors ar
 
 Reading resolves no types and no references. A document keeps an unknown type, an unknown setting or a broken link when it is read and written back. `ConfigurationDocument.ValidateReferences()` reports missing definitions and cycles, such as `root.Child: Missing definition 'missing'.` A catalog reports unknown types and settings when it checks or builds the document.
 
+`ValidateReferences()` starts at the root and follows each reference when it first encounters it. It then checks any unvisited definitions in ordinal order by identifier. Within each node it visits map keys in ordinal order and list items by ascending index. For a cycle it reports the reference that leads back to a definition still being visited.
+
 ## Nesting depth
 
 A catalog accepts at most 64 levels of nested configurations. The root and each named definition start at level 1, and a configuration is one level deeper than the configuration that holds it. A reference adds a level like an inline definition, a list item is as deep as a single child, and settings add none. When several chains reach a shared definition, the longest one counts. Definitions that nothing refers to are limited as well.
