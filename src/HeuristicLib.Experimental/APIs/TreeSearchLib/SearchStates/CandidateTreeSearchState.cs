@@ -12,26 +12,26 @@ public class CandidateTreeSearchState<T, TS, TP, TM> : GenotypeAwareTreeSearchSt
     public CandidateTreeSearchState(T genotype, TreeSearchContext context) : base(context)
     {
         Genotype = genotype;
-        Bound = BoundsEvaluator.Evaluate(genotype, RandomHelpers.NoRandom);
-        var t = IsTerminal = Problem.IsTerminal(genotype, RandomHelpers.NoRandom);
+        Bound = BoundsEvaluator.Evaluate(genotype, RandomNumberGenerator.NoRandom);
+        var t = IsTerminal = Problem.IsTerminal(genotype, RandomNumberGenerator.NoRandom);
         if (!t)
             return;
 
-        Quality = Problem.Evaluate([genotype], RandomHelpers.NoRandom)[0];
+        Quality = Problem.Evaluate([genotype], RandomNumberGenerator.NoRandom)[0];
     }
 
     public CandidateTreeSearchState(CandidateTreeSearchState<T, TS, TP, TM> parent, TM move) : base(parent.Context)
     {
-        var g = Genotype = Applier.Apply(parent.Genotype, move, RandomHelpers.NoRandom);
-        Bound = BoundsEvaluator.Evaluate(parent.Bound, parent.Genotype, move, RandomHelpers.NoRandom);
-        var t = IsTerminal = Problem.IsTerminal(g, RandomHelpers.NoRandom);
+        var g = Genotype = Applier.Apply(parent.Genotype, move, RandomNumberGenerator.NoRandom);
+        Bound = BoundsEvaluator.Evaluate(parent.Bound, parent.Genotype, move, RandomNumberGenerator.NoRandom);
+        var t = IsTerminal = Problem.IsTerminal(g, RandomNumberGenerator.NoRandom);
         if (!t)
             return;
 
         if (parent.Quality != null)
-            Quality = Evaluator.Evaluate(parent.Quality, parent.Genotype, move, RandomHelpers.NoRandom);
+            Quality = Evaluator.Evaluate(parent.Quality, parent.Genotype, move, RandomNumberGenerator.NoRandom);
         else
-            Quality = Problem.Evaluate([g], RandomHelpers.NoRandom)[0];
+            Quality = Problem.Evaluate([g], RandomNumberGenerator.NoRandom)[0];
     }
 
     protected CandidateTreeSearchState(CandidateTreeSearchState<T, TS, TP, TM> other) : base(other)
@@ -50,7 +50,7 @@ public class CandidateTreeSearchState<T, TS, TP, TM> : GenotypeAwareTreeSearchSt
     protected override CandidateTreeSearchState<T, TS, TP, TM> Copy() => new(this);
 
     protected override IEnumerable<TM> Branches() =>
-        Creator.Moves(Genotype, RandomHelpers.NoRandom);
+        Creator.Moves(Genotype, RandomNumberGenerator.NoRandom);
 
     protected override CandidateTreeSearchState<T, TS, TP, TM> Branch(TM move) => new(this, move);
 
