@@ -108,7 +108,7 @@ An independent root prepares a fresh cursor:
 
 ## A concurrent cache wrapper
 
-This executable example keeps an `EvaluationCache<int>` in its executor. `EvaluationCache<TKey>` uses MemoryCache for concurrent storage, key equality and eviction, with an optional entry count limit. The wrapper keeps its child executor private and evaluates outside cache storage operations. Lookup, evaluation and publication are separate operations, so overlapping misses may evaluate the same key more than once. The wrapper assumes immutable keys and deterministic evaluation with compatible semantics for every use of the shared executor: a cache cannot make incompatible problems, parameter settings or stochastic results interchangeable. Cache admission is not guaranteed at capacity, and eviction order is not part of the evaluator contract.
+This executable example keeps an `EvaluationCache<int>` in its executor. `EvaluationCache<TKey>` provides concurrent storage with an optional entry count limit. At the limit, a new entry replaces the least recently used one, where finding an entry and setting it both count as a use. The wrapper keeps its child executor private and evaluates outside cache storage operations. Lookup, evaluation and publication are separate operations, so overlapping misses may evaluate the same key more than once. The wrapper assumes immutable keys and deterministic evaluation with compatible semantics for every use of the shared executor: a cache cannot make incompatible problems, parameter settings or stochastic results interchangeable. The same sequence of calls always finds the same entries, so a cache with a limit keeps a seeded run reproducible. Concurrent calls to a shared cache can still differ between runs, because their order does.
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/ResourceCachingDocumentationSpecs.cs#resource-cache-imports{csharp}
 
@@ -120,7 +120,7 @@ The following usage resolves the wrapper twice in one scope, so both resolutions
 
 Sharing does not synchronize calls. When the executor of an operator you write may be shared, use concurrency safe operations on its data or synchronize the complete invariant you need to preserve. Every participant must use the same synchronization object, and a lock must cover every path to the data. Prefer keeping synchronization inside the data structure itself. A cache with epoch metadata, for example, must coordinate invalidation and result publication with that epoch. Choose a simple lock, a read/write lock or concurrent storage according to those requirements, and avoid holding a shared lock across expensive child evaluation when validity can instead be checked before publication. Safe storage alone does not guarantee one evaluation per key or a strict shared evaluation budget. Child evaluators, key selectors and other dependencies must support the concurrency the author permits.
 
-Executors have no disposal lifecycle, so keep only data that needs no deterministic cleanup in executor fields. `EvaluationCache<TKey>` uses MemoryCache with statistics and linked entry tracking disabled and without expiration tokens or callbacks, so it requires none.
+Executors have no disposal lifecycle, so keep only data that needs no deterministic cleanup in executor fields. `EvaluationCache<TKey>` holds only its entries, so it requires none.
 
 ## Next steps
 

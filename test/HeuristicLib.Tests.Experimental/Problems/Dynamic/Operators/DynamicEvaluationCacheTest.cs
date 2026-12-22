@@ -401,6 +401,24 @@ public class DynamicEvaluationCacheTests
     }
 
     [Fact]
+    public void Cache_AtItsSizeLimitReplacesTheLeastRecentlyUsedEntry()
+    {
+        using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000);
+        var evaluator = new CountingEvaluator();
+        var source = evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance) with { SizeLimit = 2 };
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
+
+        var evaluated = new[] { 1, 2, 1, 3, 1, 3, 2 }.Where(value =>
+        {
+            var before = evaluator.Invocations;
+            executor.Evaluate([new DummyGenotype(value)], TestRandoms.NoRandom);
+            return evaluator.Invocations > before;
+        }).ToArray();
+
+        evaluated.ShouldBe([1, 2, 3, 2]);
+    }
+
+    [Fact]
     public void Cache_EmptyBatchAfterEpochChangeReleasesOldEntries()
     {
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000);
