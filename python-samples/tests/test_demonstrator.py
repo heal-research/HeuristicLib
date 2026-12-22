@@ -48,6 +48,31 @@ def test_page_is_served_with_its_own_characters():
     assert "<title>Symbolic Regression – Draw to Fit (HeuristicLib)</title>" in page.text
 
 
+# Constants show at most four decimals, and those below one at most four significant digits, so none becomes zero.
+@pytest.mark.parametrize(
+    ("expression", "latex"),
+    [
+        ("0.00004 * x ^ 4", r"4.0 \cdot 10^{-5} x^{4}"),
+        ("Log(0.00001 * x)", r"\log{\left(1.0 \cdot 10^{-5} x \right)}"),
+        ("0.0123456 * x", "0.01235 x"),
+        ("12.345678 * x", "12.3457 x"),
+        ("2.71828 * x", "2.7183 x"),
+        ("-1.5 * x", "- 1.5 x"),
+        ("2 * 'x' + 3", "2 x + 3"),
+        # A constant that rounds to one must not cancel against an exact one.
+        ("Log(0.99996 * x) / Log(x)", r"\frac{\log{\left(1.0 x \right)}}{\log{\left(x \right)}}"),
+        ("(x + 0.99999) / (x + 1)", r"\frac{x + 1.0}{x + 1}"),
+        # Neither must two constants that round to the same value.
+        ("(x + 1.00001) / (x + 1.00002)", r"\frac{x + 1.0}{x + 1.0}"),
+        ("Log(x + 1.00001) - Log(x + 1.00002)", r"\log{\left(x + 1.0 \right)} - \log{\left(x + 1.0 \right)}"),
+        # A function of a constant is computed from the full value: ln 2.123456789 is 0.75305, and ln 2.1235 is 0.75307.
+        ("Log(2.123456789) * x", "0.753 x"),
+    ],
+)
+def test_latex_keeps_every_constant(expression, latex):
+    assert demonstrator._expr_to_latex(expression) == latex
+
+
 def test_fit_streams_each_generation_as_strict_json_before_the_result():
     with TestClient(demonstrator.app) as client, client.websocket_connect("/ws") as websocket:
         websocket.send_json(FIT)
