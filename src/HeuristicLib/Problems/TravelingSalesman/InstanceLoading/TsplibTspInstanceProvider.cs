@@ -17,7 +17,7 @@ public static class TsplibTspInstanceProvider
         parser.Parse();
         if (parser.FixedEdges != null)
         {
-            throw new InvalidDataException("TSP instance " + parser.Name + " contains fixed edges which are not supported by HeuristicLab.");
+            throw new InvalidDataException($"The TSP instance {parser.Name} contains fixed edges, which are not supported.");
         }
         var data = new TspData
         {
@@ -36,11 +36,8 @@ public static class TsplibTspInstanceProvider
                 TSPLIBEdgeWeightTypes.MAN_3D => throw new InvalidDataException("3D coordinates are not supported."),
                 TSPLIBEdgeWeightTypes.MAX_2D => DistanceMeasure.Maximum,
                 TSPLIBEdgeWeightTypes.MAX_3D => throw new InvalidDataException("3D coordinates are not supported."),
-                TSPLIBEdgeWeightTypes.Unknown => throw new InvalidDataException("The given edge weight is not supported by HeuristicLab."),
-                TSPLIBEdgeWeightTypes.Xray1 => throw new InvalidDataException("The given edge weight is not supported by HeuristicLab."),
-                TSPLIBEdgeWeightTypes.Xray2 => throw new InvalidDataException("The given edge weight is not supported by HeuristicLab."),
-                TSPLIBEdgeWeightTypes.Special => throw new InvalidDataException("The given edge weight is not supported by HeuristicLab."),
-                _ => throw new InvalidDataException("The given edge weight is not supported by HeuristicLab.")
+                TSPLIBEdgeWeightTypes.Unknown => throw new InvalidDataException($"The TSP instance {parser.Name} does not specify an EDGE_WEIGHT_TYPE."),
+                _ => throw new InvalidDataException($"The edge weight type {parser.EdgeWeightType} is not supported.")
             },
             Name = parser.Name
         };
