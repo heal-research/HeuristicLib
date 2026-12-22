@@ -14,6 +14,14 @@ Here the first input row `[1, 2]` goes with target `5`. The second row `[3, 4]` 
 
 A `DataFrame` keeps immutable series in insertion order. Each column has a name and the same row count. Columns may have different element types, so read one with `Get<T>(name)`. The target must have the same number of rows. You decide which rows to reserve for validation or testing.
 
+## Load a CSV file and hold out test rows
+
+`DataFrame.ReadCsv` expects a header row by default. There is no built-in split, so select the rows yourself:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#csv-split{csharp}
+
+Pass the data types for numeric data. Without them, a column of whole numbers is read as `int`, and a `SymbolicRegressor` reads only `double` columns. If the rows are sorted, shuffle them before splitting. Keep a time series in order and test on its latest rows.
+
 ## Estimators and predictors
 
 <ConceptFlow :steps="[['Fit', 'Training inputs and targets'], ['Predict', 'Held-out inputs only'], ['Score', 'Predictions and held-out targets']]">
@@ -22,7 +30,7 @@ Fit once, then apply the same predictor to new rows. The metric compares each pr
 
 </ConceptFlow>
 
-`estimator.Fit(trainingData, random)` returns a predictor. A stochastic estimator uses the supplied [random generator](/guide/execution/randomness). Call `Predict` on the fitted predictor.
+An estimator turns training data into a predictor. The library defines the contract, `IEstimator<TTrainingData, TPredictor>`, but has no ready-made estimator. Implement `FitAsync`, for example around a [symbolic regression](/guide/domains/symbolic-regression) run. `estimator.Fit(trainingData, random)` then returns the predictor. A stochastic estimator uses the supplied [random generator](/guide/execution/randomness). Call `Predict` on the fitted predictor.
 
 | Method                         | Where predictions go                                                            |
 | ------------------------------ | ------------------------------------------------------------------------------- |
@@ -36,6 +44,28 @@ An `IRegressor` predicts `double` values. For example, `ToRegressor` turns an ex
 A metric scores predicted values against target values and declares through `Direction` whether lower or higher is better: `Metrics.MSE` is minimized and `Metrics.R2` is maximized. A metric does not know the problem that uses it, so the same metric serves any problem. A problem such as `SymbolicRegressionProblem` fills its objective vector with the scores of its metrics.
 
 `IPredictionMetric<T>` compares predictions and targets of any element type `T`. `IRegressionMetric` is the `IPredictionMetric<double>` for regression, and the `Metrics` class offers the built-in ones. A regression metric is therefore a prediction metric, but not every prediction metric is a regression metric.
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#metrics{csharp}
+
+```
+MSE 1.2500
+MAE 0.7500
+R2  0.5349
+```
+
+| Metric              | Measures                                                         | Better |
+| ------------------- | ---------------------------------------------------------------- | ------ |
+| `MSE`               | Mean squared error                                               | Lower  |
+| `RMSE`              | Square root of the mean squared error, in the unit of the target | Lower  |
+| `NMSE`              | Squared error relative to always predicting the target mean      | Lower  |
+| `MAE`               | Mean absolute error                                              | Lower  |
+| `MaxAbsoluteError`  | Largest absolute error                                           | Lower  |
+| `MeanLogError`      | Mean of `ln(1 + absolute error)`, which dampens outliers         | Lower  |
+| `MeanRelativeError` | Mean of the absolute error divided by `1 + abs(target)`          | Lower  |
+| `R2`                | Coefficient of determination, 1 for a perfect fit                | Higher |
+| `PearsonR2`         | Squared correlation, which ignores a wrong scale or offset       | Higher |
+
+`NMSE`, `R2` and `PearsonR2` are not meaningful for a constant target. `NMSE` can then return 0 and look perfect although the predictions are wrong, so check first that the target varies.
 
 ## Descriptive statistics
 

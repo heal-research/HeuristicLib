@@ -37,9 +37,22 @@ Each call on the configuration starts a new run. To continue an execution after 
 
 ## Stopping budgets
 
-Prefer an algorithm's own budget for normal configuration. A genetic algorithm exposes `MaximumGenerations`, which defaults to `GeneticAlgorithmDefaults.MaximumGenerations` (1000) rather than to no limit. Set it to `null` for a run that should end on a terminator alone. Other algorithms may use iterations, evaluations or a domain specific condition.
+Population algorithms stop after `MaximumGenerations` at the latest, 1000 by default. `CMAEvolutionStrategy` can stop earlier and gives its reason in `StopReason`. `OffspringSelectionGeneticAlgorithm` also stops when a generation reaches `MaximumSelectionPressure`. `HillClimber` has no generation limit and ends when a step finds no improvement.
 
-External wrappers are useful when an experiment must impose the same budget across algorithms that expose different controls. When comparing methods, evaluation count is often fairer than generation count because one generation can perform very different amounts of work.
+To stop on something else, wrap the algorithm. `GeneticAlgorithm` and `OffspringSelectionGeneticAlgorithm` also accept a `Terminator` of their own. Set `MaximumGenerations` to `null` to remove the generation limit. The other criteria of the algorithm still apply:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#stopping-budgets{csharp}
+
+| Limit                               | How it ends the run                                 |
+| ----------------------------------- | --------------------------------------------------- |
+| `LimitedToCandidates`               | After the evaluator has scored this many candidates |
+| `LimitedToDuration`                 | After the algorithm has worked for this long        |
+| `TerminatedBy(TargetTerminator...)` | Once a candidate reaches the target value           |
+| `TerminatedAfterIterations`         | After this many states                              |
+
+Each limit is checked after a state is yielded. The iteration in progress finishes first, so a run can exceed its budget by up to one whole iteration. That can be a lot. One iteration of offspring selection may evaluate many times the population size, and slow evaluations can overshoot a time limit by far. The time you spend on a streamed state does not count toward the duration.
+
+Use an evaluation budget to [compare algorithms](/examples/compare-algorithms#give-every-algorithm-the-same-budget), because one generation can cost very different amounts of work. [Budgets on operator work](/guide/fundamentals/operator-composition#budgets-on-operator-work) shows how to limit the work of other operators.
 
 ## Stop, pause or cancel a run
 

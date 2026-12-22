@@ -104,6 +104,9 @@ public sealed class DataDocumentationSpecs
         Metrics.MeanRelativeError.Evaluate(predictions, targets).ShouldBe((1.0 / 3 + 2.0 / 7) / 4, tolerance: 1e-12);
         Metrics.NMSE.Evaluate(predictions, targets).ShouldBe(1 - Metrics.R2.Evaluate(predictions, targets), tolerance: 1e-12);
         Metrics.PearsonR2.Evaluate([10, 20, 30, 40], [1, 2, 3, 4]).ShouldBe(1, tolerance: 1e-12);
+
+        // Two of these predictions are wrong, yet the constant target lets NMSE look perfect.
+        Metrics.NMSE.Evaluate([1, 2, 3], [2, 2, 2]).ShouldBe(0);
     }
 
     [Fact]

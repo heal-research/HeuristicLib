@@ -51,6 +51,34 @@ public class RunningAlgorithmsDocumentationSpecs
     }
 
     [Fact]
+    public async Task ABudgetEndsTheRunAfterEvaluationsTimeOrATarget()
+    {
+        var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));
+        var algorithm = CreateAlgorithm();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        #region stopping-budgets
+        var unlimited = algorithm with { MaximumGenerations = null };
+
+        var byEvaluations = unlimited.LimitedToCandidates(unlimited.Evaluator, 10_000);
+        var byTime = unlimited.LimitedToDuration(TimeSpan.FromSeconds(30));
+        var byTarget = unlimited.TerminatedBy(TargetTerminator.For(problem, target: 0.01));
+        #endregion stopping-budgets
+
+        var evaluations = new Counter();
+        var budgeted = byEvaluations.CreateRun(problem, RandomNumberGenerator.Create(seed: 1),
+            [unlimited.Evaluator.Invocations.CountingCandidates(evaluations)], cancellationToken: cancellationToken);
+        await budgeted.CompleteAsync();
+        // The budget is checked after each generation, so the last one may exceed it.
+        budgeted.Result(evaluations).CurrentCount.ShouldBeInRange(10_000L, 10_000L + algorithm.PopulationSize);
+
+        Best(await byTarget.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: cancellationToken)).ShouldBeLessThanOrEqualTo(0.01);
+        byTime.MaximumDuration.ShouldBe(TimeSpan.FromSeconds(30));
+        var immediately = unlimited.LimitedToDuration(TimeSpan.Zero);
+        (await immediately.RunStreaming(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: cancellationToken).CountAsync(cancellationToken)).ShouldBe(1);
+    }
+
+    [Fact]
     public async Task AStoppedRunCompletesAndANewRunCanStartFromItsLastState()
     {
         var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));

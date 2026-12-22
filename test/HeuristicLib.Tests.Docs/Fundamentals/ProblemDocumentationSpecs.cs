@@ -77,6 +77,13 @@ public sealed class ProblemDocumentationSpecs
         Evaluate(layout, Permutation.Range(2)).ShouldBe(20);
         // Shifting by s moves the optimum of the sphere to -s.
         Evaluate(shifted, new RealVector(-1.0, 2.0)).ShouldBe(0);
+        // The optimum of the Rosenbrock function lies at one, so a shift by 0.5 moves it to 0.5.
+        var shiftedRosenbrock = new TestFunctionProblem(
+            new ShiftedTestFunction(new RealVector(0.5, 0.5), new RosenbrockFunction(dimension: 2)));
+        Evaluate(shiftedRosenbrock, new RealVector(0.5, 0.5)).ShouldBe(0);
+        Should.Throw<ArgumentOutOfRangeException>(() => new Zdt5(30));
+        Should.Throw<ArgumentOutOfRangeException>(() => new Zdt5(36));
+        new Zdt5(35).SearchSpace.Length.ShouldBe(35);
     }
 
     [Fact]
