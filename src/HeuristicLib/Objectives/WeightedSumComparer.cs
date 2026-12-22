@@ -34,7 +34,7 @@ public class WeightedSumComparer : IComparer<ObjectiveVector>
     {
         if ((x is not null && x.Count != directedWeights.Length) || (y is not null && y.Count != directedWeights.Length))
         {
-            throw new ArgumentException("Objective vector must have the same length as the objective directions");
+            throw new ArgumentException("An objective vector must have one value for each direction of the problem's objective.");
         }
 
         if (x is null && y is null)

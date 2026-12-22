@@ -48,7 +48,7 @@ public sealed class ObjectiveVector : IReadOnlyList<double>, IEquatable<Objectiv
 
         if (Count != objective.Directions.Length)
         {
-            throw new ArgumentException("Objective values and directions must have the same length");
+            throw new ArgumentException("An objective vector must have one value for each direction of the problem's objective.");
         }
 
         // Skips the loop, which would reach the same result. Must stay below the argument checks.

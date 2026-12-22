@@ -327,7 +327,7 @@ internal static class ImprovementMargin
             throw new ArgumentException("Objective values must have the same length");
 
         if (refined.Count != objectiveDirections.Directions.Length)
-            throw new ArgumentException("Objective values and directions must have the same length");
+            throw new ArgumentException("An objective vector must have one value for each direction of the problem's objective.");
     }
 }
 
