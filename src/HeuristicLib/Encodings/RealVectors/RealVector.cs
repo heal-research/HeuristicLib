@@ -94,6 +94,12 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     public double RoundAt(int dimension) => RoundAt(this, dimension);
 
+    /// <inheritdoc cref="Truncate(RealVector)" />
+    public RealVector Truncate() => Truncate(this);
+
+    /// <inheritdoc cref="TruncateAt(RealVector, int)" />
+    public double TruncateAt(int dimension) => TruncateAt(this, dimension);
+
     public IntegerVector FloorToIntegerVector(IntegerVector minimum, IntegerVector maximum) =>
         FloorToIntegerVector(this, minimum, maximum);
 
@@ -375,6 +381,19 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         ArgumentOutOfRangeException.ThrowIfNegative(dimension);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(dimension, input.Count);
         return Math.Round(input[dimension], MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>Cuts off the decimals of every element, so 2.7 becomes 2 and -2.7 becomes -2.</summary>
+    /// <remarks>Infinite and NaN elements stay unchanged.</remarks>
+    public static RealVector Truncate(RealVector input) => new(input.Select(Math.Truncate));
+
+    /// <summary>Cuts off the decimals of one element, so 2.7 becomes 2 and -2.7 becomes -2.</summary>
+    /// <remarks>An infinite or NaN element stays unchanged.</remarks>
+    public static double TruncateAt(RealVector input, int dimension)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(dimension);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(dimension, input.Count);
+        return Math.Truncate(input[dimension]);
     }
 
     public static IntegerVector FloorToIntegerVector(RealVector input, IntegerVector minimum, IntegerVector maximum)
