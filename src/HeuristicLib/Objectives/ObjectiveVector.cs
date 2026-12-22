@@ -1,8 +1,10 @@
 using System.Collections;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace HEAL.HeuristicLib.Objectives;
 
+[CollectionBuilder(typeof(ObjectiveVectorBuilder), nameof(ObjectiveVectorBuilder.Create))]
 public sealed class ObjectiveVector : IReadOnlyList<double>, IEquatable<ObjectiveVector>
 {
     private readonly double[] values;
