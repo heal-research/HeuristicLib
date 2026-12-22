@@ -69,7 +69,7 @@ public sealed class ConfigurationDescription
             var valueType = GenericBinding.Substitute(declaration.ValueType, type, arguments);
             var state = NullabilityState.Unknown;
             if (argument is not null)
-                state = nullability.Create(argument).ReadState;
+                state = nullability.Create(argument).WriteState;
             else if (property is not null)
                 state = nullability.Create(property).WriteState;
             var nullable = Nullable.GetUnderlyingType(inputType) is not null || (!inputType.IsValueType && state == NullabilityState.Nullable);
@@ -93,6 +93,9 @@ public sealed class ConfigurationDescription
             var other = type.ContainsGenericParameters ? declared.FirstOrDefault(input => GenericBinding.MentionedParameters(input.ValueType).Contains(parameter)) : null;
             if (other is not null)
                 throw new InvalidOperationException($"{name}: '{id}' also determines {parameter.Name} through '{other.Name}'.");
+            var argument = TypeArguments[parameter.GenericParameterPosition];
+            if (!argument.IsGenericParameter)
+                settings.RequireOption(argument, name);
             var choice = TypeChoice.For(id, name, parameter, TypeArguments, settings.Options);
             inputs.Add(name, new ParameterDescription(name, typeof(string), null, null, true, false, null, settings,
                 [.. choice.Options.Select(option => option.Key).Order(StringComparer.Ordinal)]));
@@ -149,7 +152,7 @@ public sealed class ConfigurationDescription
         }
     }
 
-    private static bool IsDeclarationError(Exception error)
+    internal static bool IsDeclarationError(Exception error)
     {
         return error is InvalidOperationException or ArgumentException or AmbiguousMatchException or TargetInvocationException or TypeInitializationException;
     }

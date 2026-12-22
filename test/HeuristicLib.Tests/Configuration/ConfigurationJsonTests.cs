@@ -19,6 +19,24 @@ public sealed class ConfigurationJsonTests
         ConfigurationJson.Read(ConfigurationJson.Write(valid)).ShouldBe(valid);
     }
 
+    // JSON can escape half of a surrogate pair, or a caller can pass it as it is. A key names its owner, because it has no text.
+    [Theory]
+    [InlineData("""{"version":1,"root":{"type":"\uD800"}}""", "$.root.type")]
+    [InlineData("""{"version":1,"root":{"type":"T"},"\uD800":1}""", "$")]
+    [InlineData("""{"version":1,"root":{"type":"T","parameters":{"\uDC00":1}}}""", "$.root.parameters")]
+    [InlineData("""{"version":1,"root":{"type":"T","parameters":{"P":"\uD800"}}}""", "$.root.parameters.P")]
+    [InlineData("""{"version":1,"root":{"type":"T","parameters":{"P":{"$real":"\uD800"}}}}""", "$.root.parameters.P.$real")]
+    public void ReadingRejectsEscapedUnpairedSurrogates(string json, string path)
+    {
+        Should.Throw<JsonException>(() => ConfigurationJson.Read(json)).Path.ShouldBe(path);
+    }
+
+    [Fact]
+    public void ReadingRejectsUnescapedUnpairedSurrogates()
+    {
+        Should.Throw<JsonException>(() => ConfigurationJson.Read("{\"version\":1,\"root\":{\"type\":\"\ud800\"}}"));
+    }
+
     [Fact]
     public void UnknownDefinitionsAndUnresolvedReferencesSurviveInOrdinalKeyOrder()
     {
@@ -122,6 +140,9 @@ public sealed class ConfigurationJsonTests
     [InlineData("""{"$real":" 1.5 "}""", ".$real")]
     [InlineData("""{"$decimal":" 1.5 "}""", ".$decimal")]
     [InlineData("""{"$decimal":"1,2"}""", ".$decimal")]
+    [InlineData("""{"$integer":"1\u0000"}""", ".$integer")]
+    [InlineData("""{"$real":"1.5\u0000"}""", ".$real")]
+    [InlineData("""{"$decimal":"1.5\u0000"}""", ".$decimal")]
     [InlineData("""{"$decimal":"0.00000000000000000000000000001"}""", ".$decimal")]
     [InlineData("""{"$decimal":1}""", ".$decimal")]
     [InlineData("1e999", "")]

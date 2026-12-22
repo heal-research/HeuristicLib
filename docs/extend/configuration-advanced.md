@@ -47,10 +47,10 @@ The catalog builds a `DirectedNudgeMutator<EitherDirection>`. Exporting it write
 - **A choice is a required text setting.** Its description lists the names of the options that satisfy the constraints, here `Either` and `Increase`. `CheckBuild` reports another name at `root.Direction`.
 - **Use a choice only for an argument that no input determines.** `Validate` reports a choice whose type argument another input also mentions. Prefer an ordinary setting, such as an enumeration, when the code can select the behavior at run time. The direction above is a static abstract member, which only a type argument can supply.
 - **A catalog never constructs an option.** It uses the option's type as the type argument. Discovery finds public options in the selected assemblies, as it finds configurations.
-- **Keep option names unique within a choice.** An option serves every choice whose constraints it satisfies, and options of different choices can share a name. The choice key must differ from the configuration's other inputs.
+- **Keep option names unique within a choice.** An option serves every choice whose constraints it satisfies, and options of different choices can share a name. The choice key must be a parameter name, without dots or brackets, and differ from the configuration's other inputs.
 - **A generic option closes from the constraints.** `CountedAlgorithm` declares `[ConfigurationChoice("Observation")]`. Its option `Calls` is the generic `AlgorithmCallObservation<TCandidate, TSearchState>`, which the catalog closes once the candidate and search state are known. The constraints must determine every type argument of the option unambiguously, and the result must agree with any binding that the slot supplies.
 
-`catalog.Options` maps each option type to its name. `catalog.WhereOption((name, _) => name != "Increase")` returns a catalog that excludes that option from descriptions, construction and export. Restricting configurations with `Where` keeps every option. Call `Validate()` after filtering to find a choice that has no option left.
+`catalog.Options` maps each option type to its name. `catalog.WhereOption((name, _) => name != "Increase")` returns a catalog that excludes that option from descriptions, construction and export. `Build` also rejects a child that a constructor supplies with an excluded option. Restricting configurations with `Where` keeps every option. Call `Validate()` after filtering to find a choice that has no option left.
 
 ## Add a setting type
 
@@ -94,7 +94,7 @@ Indented, `json` reads:
 
 Before calling `Decode`, the catalog uses the shape in two ways:
 
-- **It converts integers to the described kind.** An integer becomes a real where the shape is real and a `double` represents it exactly. It becomes a decimal where the shape is decimal and the integer is in range. This includes the items of a sequence and the described fields of an object. In a `Choice`, it applies only when the value fits a single alternative. Between a list of texts and a list of reals, `[1, 2]` fits only the reals. `CountOrFraction` accepts an integer both ways, so `1` stays a count.
+- **It converts integers to the described kind.** An integer becomes a real where the shape is real and a `double` represents it exactly. It becomes a decimal where the shape is decimal and the integer is in range. This includes the items of a sequence and the described fields of an object. In a `Choice`, it applies only when all alternatives that the value fits agree on the kind. Between a list of texts and a list of reals, `[1, 2]` fits only the reals. An object fits an alternative even when fields are missing. `CountOrFraction` accepts an integer both ways, so `1` stays a count.
 - **It checks the items of a sequence.** An item that does not fit the element shape is reported at its index, such as `Target[0]`.
 
 `Decode` still checks everything else, such as the number of items or the fields of an object. An integer that does not convert exactly arrives unchanged, unless it is a list item that the catalog has already reported.

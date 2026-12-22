@@ -75,6 +75,16 @@ public sealed class BuildReportTests
         Check(invalid).Diagnostics.Select(d => d.Path).ShouldBe<string>(names.Select(name => $"root.Mutator.{name}"));
     }
 
+    // A key with a dot would read as the path of the mutator's own setting.
+    [Fact]
+    public void AnUnknownKeyThatCannotBeAParameterNameIsReportedOnItsOwner()
+    {
+        var invalid = new ConfigurationDocument(new ConfigurationDefinition(Draft.Root.Type, Draft.Root.Parameters.SetItem("Mutator.Positions", 1)));
+
+        Check(invalid).Diagnostics.ShouldHaveSingleItem()
+            .ShouldBe(new ValidationDiagnostic("root", "unknown setting 'Mutator.Positions' on 'GeneticAlgorithm'."));
+    }
+
     [Fact]
     public void InvalidCoordinatesIdentifyTheirOwnIndices()
     {
@@ -94,6 +104,23 @@ public sealed class BuildReportTests
         Check(document).Diagnostics.ShouldBeEmpty();
         Should.Throw<InvalidOperationException>(() => Build(document))
             .Message.ShouldContain("At least one configuration must be shared");
+    }
+
+    // The algorithm occurs only in the reference list, so no walk along the children reaches its default selector.
+    [Fact]
+    public void AnExcludedDefaultChildIsRejectedAlsoBehindAReferenceList()
+    {
+        var restricted = Catalog.Where((_, type) => type != typeof(TournamentSelector<>));
+        var document = new ConfigurationDocument(new ConfigurationDefinition("SharingAlgorithm",
+        [
+            ("ChildAlgorithm", new ConfigurationDefinition("CycleAlgorithm", [("Algorithms", new Value.Sequence([]))])),
+            ("Shared", new Value.Sequence([new Value.Reference("ga")]))
+        ]), [("ga", Draft.Root)]);
+
+        restricted.CheckBuild<SharingAlgorithm<RealVector, PopulationState<RealVector>>>(document).Diagnostics.ShouldBeEmpty();
+        Should.Throw<InvalidOperationException>(() => restricted.Build<SharingAlgorithm<RealVector, PopulationState<RealVector>>>(document))
+            .Message.ShouldBe($"Shared[0].Selector: {typeof(TournamentSelector<RealVector>)} is not exposed by this catalog.");
+        Catalog.Build<SharingAlgorithm<RealVector, PopulationState<RealVector>>>(document).Shared.ShouldHaveSingleItem();
     }
 
     [Fact]

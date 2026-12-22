@@ -186,25 +186,32 @@ public sealed class ConfigurationCatalog
         RequireRootType(rootType);
         CheckDocument(document).ThrowIfInvalid();
         var root = new ConfigurationReader(Types, document, settings).Build(rootType);
-        // A constructor can supply a child that the document omitted, such as the GA's default selector.
-        foreach (var (path, parameter, value) in root.GetParameterValues())
-        {
-            if (ParameterDescription.IsSetting(parameter))
-                continue;
-            if (value is IConfigurationNode node)
-                RequireExposed(node, path);
-            if (value is IReadOnlyList<IConfigurationNode> list)
-                for (var i = 0; i < list.Count; i++)
-                    RequireExposed(list[i], $"{path}[{i}]");
-        }
+        RequireExposed(root, "", new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance));
         return root;
     }
 
-    private void RequireExposed(IConfigurationNode node, string path)
+    // A constructor can supply a child that the document omitted, such as the GA's default selector. This includes reference
+    // lists such as Sharing.Shared, although execution does not traverse them, because their entries can hold such a child too.
+    private void RequireExposed(IConfigurationNode node, string path, HashSet<IConfigurationNode> visited)
     {
+        if (!visited.Add(node))
+            return;
         var type = node.GetType();
         if (!identifiers.ContainsKey(type.IsGenericType ? type.GetGenericTypeDefinition() : type))
             throw new InvalidOperationException($"{path}: {type} is not exposed by this catalog.");
+        foreach (var (name, parameter) in TypeChoice.Declared(type))
+            settings.RequireOption(type.GetGenericArguments()[parameter.GenericParameterPosition], ParameterPathResolution.Combine(path, name));
+        foreach (var parameter in node.GetParameters().Where(parameter => !ParameterDescription.IsSetting(parameter)))
+        {
+            var location = ParameterPathResolution.Combine(path, parameter.Name);
+            var value = parameter.GetValue(node);
+            if (value is IConfigurationNode child)
+                RequireExposed(child, location, visited);
+            if (value is not IReadOnlyList<IConfigurationNode> list)
+                continue;
+            for (var i = 0; i < list.Count; i++)
+                RequireExposed(list[i], $"{location}[{i}]", visited);
+        }
     }
 
     /// <summary>Checks whether the current graph can be exported by this catalog, independently of run validation.</summary>

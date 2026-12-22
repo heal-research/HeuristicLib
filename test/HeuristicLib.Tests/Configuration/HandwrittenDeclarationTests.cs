@@ -79,6 +79,7 @@ public sealed class HandwrittenDeclarationTests
             [("Leads[0].Offset", "GetParameters() omits this declared parameter, so its value cannot be saved.")]);
         ExportFindings(new Unmatched(1)).ShouldBe(
             [("Leads[0]", "'Handwritten.Unmatched' needs one unambiguous constructor, found 0.")]);
+        ExportFindings(new Throwing()).ShouldBe([("Leads[0]", "no declaration")]);
     }
 
     [Fact]
@@ -188,6 +189,14 @@ public sealed class HandwrittenDeclarationTests
             new(nameof(Offset), static node => node.Offset, static (node, value) => node with { Offset = value });
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [OffsetParameter];
+
+        public override IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    [Configuration("Handwritten.Throwing")]
+    public sealed record Throwing : Adapting
+    {
+        public static IReadOnlyList<IParameter> Parameters => throw new InvalidOperationException("no declaration");
 
         public override IReadOnlyList<IParameter> GetParameters() => Parameters;
     }

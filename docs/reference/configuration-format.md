@@ -120,7 +120,7 @@ The keys `type`, `$ref`, `$integer`, `$real`, `$decimal` and `$data` are reserve
 
 ### Text
 
-Text and keys are Unicode strings. The writer rejects text or a key that holds an unpaired UTF-16 surrogate, because a JSON encoder would replace it with U+FFFD and could make two keys equal. A character setting takes a string of one UTF-16 code unit outside the surrogate range, such as `"ä"`. Use a string setting for text that needs more code units.
+Text and keys are Unicode strings. The writer rejects text or a key that holds an unpaired UTF-16 surrogate, because a JSON encoder would replace it with U+FFFD and could make two keys equal. The reader rejects such text and keys as well, also when JSON escapes the surrogate. A character setting takes a string of one UTF-16 code unit outside the surrogate range, such as `"ä"`. Use a string setting for text that needs more code units.
 
 ## Setting values
 

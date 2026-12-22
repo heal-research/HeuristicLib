@@ -49,6 +49,9 @@ public sealed class ConverterDecodingTests
         { Either(new Shape.Sequence(new Shape.Integer()), Reals), List(1, 2), List(1, 2) },
         { Either(new Shape.Object([("Name", new Shape.Text())]), Range), Bounds(1), Bounds(1.0) },
         { Either(new Shape.Sequence(Texts), new Shape.Sequence(Reals)), List(List(1)), List(List(1.0)) },
+        // A field may be missing, so a lone minimum fits both objects. It converts only where they agree on its kind.
+        { Either(new Shape.Object([("Minimum", new Shape.Real())]), Range), Minimum(1), Minimum(1.0) },
+        { Either(new Shape.Object([("Minimum", new Shape.Integer())]), Range), Minimum(1), Minimum(1) },
         // The only alternative of the value's kind applies even when an item does not fit, so the converter can report the item.
         { Either(new Shape.Text(), Reals), List(1, "x"), List(1.0, "x") }
     };
@@ -75,6 +78,8 @@ public sealed class ConverterDecodingTests
     }
 
     private static Shape Either(Shape first, Shape second) => new Shape.Choice([("First", first), ("Second", second)]);
+
+    private static Value Minimum(Value minimum) => new Value.Data([("Minimum", minimum)]);
 
     private static Value Bounds(Value minimum) => new Value.Data([("Maximum", 2.5), ("Minimum", minimum)]);
 

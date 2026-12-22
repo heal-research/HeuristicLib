@@ -182,11 +182,22 @@ internal sealed class ConfigurationSettings
     /// <summary>The name that selects a chosen type argument in this host.</summary>
     internal string OptionName(Type argument)
     {
-        var definition = argument.IsGenericType ? argument.GetGenericTypeDefinition() : argument;
-        return options.TryGetValue(definition, out var name)
-            ? name
-            : throw new InvalidOperationException($"{ExecutionSignature.Name(argument)} is not an option of this catalog.");
+        return FindOption(argument) ?? throw new InvalidOperationException(MissingOption(argument));
     }
+
+    /// <summary>Rejects a type argument that no document of this host can select, naming the choice.</summary>
+    internal void RequireOption(Type argument, string choice)
+    {
+        if (FindOption(argument) is null)
+            throw new InvalidOperationException($"{choice}: {MissingOption(argument)}");
+    }
+
+    private string? FindOption(Type argument)
+    {
+        return options.GetValueOrDefault(argument.IsGenericType ? argument.GetGenericTypeDefinition() : argument);
+    }
+
+    private static string MissingOption(Type argument) => $"{ExecutionSignature.Name(argument)} is not an option of this catalog.";
 
     internal static bool IsConversionError(Exception error)
     {
@@ -299,8 +310,8 @@ internal sealed class ConfigurationSettings
         }
     }
 
-    // Gives each integer the real or decimal kind that the shape names. A choice names a kind only when the value selects one
-    // alternative. Every other value stays as it is for the converter to check.
+    // Gives each integer the real or decimal kind that the shape names. A choice names a kind only when all alternatives that
+    // the value fits agree on it. Every other value stays as it is for the converter to check.
     private static Value Conform(Value value, ParameterShape shape)
     {
         return (value, shape) switch
@@ -311,19 +322,19 @@ internal sealed class ConfigurationSettings
                 new Value.Sequence([.. sequence.Items.Select(item => Conform(item, list.Element))]),
             (Value.Data data, ParameterShape.Object known) => new Value.Data([.. data.Fields.Select(pair =>
                 (pair.Key, known.Fields.TryGetValue(pair.Key, out var field) ? Conform(pair.Value, field) : pair.Value))]),
-            (_, ParameterShape.Choice choice) when Selected(value, choice) is ParameterShape alternative => Conform(value, alternative),
+            (_, ParameterShape.Choice choice) => Conform(value, choice),
             _ => value
         };
     }
 
     // Items and fields matter only between alternatives of one kind, such as two sequences. A misfit inside the only
     // alternative of its kind is left to the converter.
-    private static ParameterShape? Selected(Value value, ParameterShape.Choice choice)
+    private static Value Conform(Value value, ParameterShape.Choice choice)
     {
         var alternatives = choice.Alternatives.Select(pair => pair.Value).Where(shape => Fits(value, shape)).ToArray();
         if (alternatives.Length > 1)
             alternatives = [.. alternatives.Where(shape => FitsThroughout(value, shape))];
-        return alternatives is [var only] ? only : null;
+        return alternatives.Select(shape => Conform(value, shape)).Distinct().ToArray() is [var agreed] ? agreed : value;
     }
 
     private static bool FitsThroughout(Value value, ParameterShape shape)

@@ -135,6 +135,40 @@ public sealed class TypeChoiceTests
         Consumer.Where((id, _) => id == "Consumer.ScaledOffset").Options.ShouldBe(Consumer.Options, ignoreOrder: true);
     }
 
+    // No document can name an excluded option, also when a constructor or a closed slot selects it.
+    [Fact]
+    public void AnExcludedOptionIsRejectedWhereNoDocumentNamesIt()
+    {
+        var catalog = ConfigurationCatalog.Discover(typeof(ScaledOffset<>).Assembly, typeof(TypeChoiceTests).Assembly)
+            .Where((id, _) => id is "Consumer.ScaledOffset" or "Choice.DefaultScaling");
+        var restricted = catalog.WhereOption((name, _) => name != "Doubled");
+        var document = new ConfigurationDocument(new ConfigurationDefinition("Choice.DefaultScaling"));
+        var slot = typeof(ScaledOffset<DoubledScaling>);
+
+        catalog.Build<DefaultScaling>(document).ShouldBe(new DefaultScaling());
+        Should.Throw<InvalidOperationException>(() => restricted.Build<DefaultScaling>(document))
+            .Message.ShouldBe("Adaptation.Scaling: DoubledScaling is not an option of this catalog.");
+        restricted.CheckExport(new DefaultScaling()).Diagnostics.ShouldHaveSingleItem()
+            .ShouldBe(new ValidationDiagnostic("Adaptation.Scaling", "DoubledScaling is not an option of this catalog."));
+        Compatibility(catalog).ShouldNotBe(ConfigurationCompatibility.Incompatible);
+        Compatibility(restricted).ShouldBe(ConfigurationCompatibility.Incompatible);
+
+        ConfigurationCompatibility Compatibility(ConfigurationCatalog host)
+        {
+            return host.FindCompatible(slot).Single(match => match.Description.Id == "Consumer.ScaledOffset").Compatibility;
+        }
+    }
+
+    // A choice is a document key and a path segment, like every parameter name.
+    [Theory]
+    [InlineData("")]
+    [InlineData("mode.name")]
+    [InlineData("mode[0]")]
+    public void AChoiceNeedsAParameterName(string name)
+    {
+        Should.Throw<ArgumentException>(() => new ConfigurationChoiceAttribute(name));
+    }
+
     [Fact]
     public void ValidationReportsAChoiceWithoutAnyOptionLeft()
     {
@@ -147,5 +181,18 @@ public sealed class TypeChoiceTests
         Should.Throw<InvalidOperationException>(() => empty.Describe("Consumer.ScaledOffset"));
         // The library's observations are still offered for the library's choice.
         empty.Describe("CountedAlgorithm").Parameters["Observation"].Choices.ShouldBe<string>(["Calls", "Iterations"]);
+    }
+
+    [Configuration("Choice.DefaultScaling")]
+    public sealed record DefaultScaling : IConfigurationNode
+    {
+        public IConfigurationNode<IAdaptation> Adaptation { get; init; } = new ScaledOffset<DoubledScaling>(1.5);
+
+        public static Parameter<DefaultScaling, IConfigurationNode<IAdaptation>> AdaptationParameter { get; } =
+            new(nameof(Adaptation), static owner => owner.Adaptation, static (owner, value) => owner with { Adaptation = value });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [AdaptationParameter];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
     }
 }

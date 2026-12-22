@@ -16,6 +16,11 @@ public sealed class LocalPackages
         return await RunDotnetAsync(ConsumersPath, [.. arguments, $"-p:HeuristicLibVersion={await version.Value}"]);
     }
 
+    public async Task<string> GetPackagePathAsync(string id)
+    {
+        return Path.Combine(RepositoryRoot, "artifacts", "package-tests", "feed", $"{id}.{await version.Value}.nupkg");
+    }
+
     private static async Task<string> PackAsync()
     {
         // The previous run stays available for inspection until the next one starts.

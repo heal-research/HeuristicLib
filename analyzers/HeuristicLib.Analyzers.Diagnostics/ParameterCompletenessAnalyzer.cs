@@ -45,7 +45,7 @@ public sealed class ParameterCompletenessAnalyzer : DiagnosticAnalyzer
             return;
 
         var method = owner.GetMembers().OfType<IMethodSymbol>().FirstOrDefault(m =>
-            !m.IsStatic && m.Parameters.IsEmpty
+            !m.IsStatic && m.Arity == 0 && m.Parameters.IsEmpty
             && (m.Name == "GetParameters" || m.ExplicitInterfaceImplementations.Any(i => i.Name == "GetParameters")));
         var token = context.CancellationToken;
         var returned = new HashSet<string>(StringComparer.Ordinal);
@@ -125,6 +125,7 @@ public sealed class ParameterCompletenessAnalyzer : DiagnosticAnalyzer
             });
 
         var token = context.CancellationToken;
+        var owner = (INamedTypeSymbol)context.Symbol;
         if (expression is BaseObjectCreationExpressionSyntax { ArgumentList.Arguments.Count: > 0 } creation)
         {
             var declared = creation.ArgumentList.Arguments[0].Expression switch
@@ -132,6 +133,8 @@ public sealed class ParameterCompletenessAnalyzer : DiagnosticAnalyzer
                 InvocationExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.ValueText: "nameof" }, ArgumentList.Arguments.Count: 1 } name
                     => name.ArgumentList.Arguments[0].Expression.GetLastToken().ValueText,
                 LiteralExpressionSyntax literal => literal.Token.Value as string,
+                IdentifierNameSyntax constant => owner.GetMembers(constant.Identifier.ValueText).OfType<IFieldSymbol>()
+                    .FirstOrDefault()?.ConstantValue as string,
                 _ => null
             };
             if (declared is null)
@@ -140,9 +143,13 @@ public sealed class ParameterCompletenessAnalyzer : DiagnosticAnalyzer
             return true;
         }
 
+        // An owner can qualify its own members, as in Consumer.Parameters.
+        if (expression is MemberAccessExpressionSyntax { Expression: SimpleNameSyntax qualifier } access
+            && qualifier.Identifier.ValueText == owner.Name && qualifier.Arity == owner.Arity)
+            expression = access.Name;
         if (expression is not IdentifierNameSyntax identifier)
             return false;
-        var symbol = ((INamedTypeSymbol)context.Symbol).GetMembers(identifier.Identifier.ValueText).FirstOrDefault();
+        var symbol = owner.GetMembers(identifier.Identifier.ValueText).FirstOrDefault();
         if (symbol is null || !symbol.IsStatic)
             return false;
         if (!visited.Add(symbol))

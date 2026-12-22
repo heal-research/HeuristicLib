@@ -11,6 +11,8 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
     private readonly Dictionary<IConfigurationNode, string?> names = new(ReferenceEqualityComparer.Instance);
     // The number of levels that a counted node spans, or zero while its children are being counted.
     private readonly Dictionary<IConfigurationNode, int> heights = new(ReferenceEqualityComparer.Instance);
+    // The declared parameters of each counted node, or null for a declaration that throws.
+    private readonly Dictionary<IConfigurationNode, IParameter[]?> parameters = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<Type, (ConfigurationDescription? Description, string? Error)> descriptions = [];
     private readonly Dictionary<string, ConfigurationDefinition> definitions = new(StringComparer.Ordinal);
     // What each definition was written from. Equal definitions can come from nodes of different types.
@@ -113,9 +115,10 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
 
         names.Add(node, null);
         heights.Add(node, 0);
+        parameters.Add(node, ReadParameters(node, path));
         var below = 0;
         // Include reference lists such as Sharing.Shared even though execution does not traverse them.
-        foreach (var parameter in Parameters(node))
+        foreach (var parameter in parameters[node] ?? [])
         {
             var location = ParameterPathResolution.Combine(path, parameter.Name);
             switch (parameter.GetValue(node))
@@ -137,13 +140,28 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
         return heights[node] = below + 1;
     }
 
-    // A list declared before its descriptors holds nulls. The declaration check reports them.
-    private static IEnumerable<IParameter> Parameters(IConfigurationNode node) => node.GetParameters().Where(parameter => parameter is not null);
+    // Reports a declaration that throws and returns null for it. A list declared before its descriptors holds nulls, which the
+    // declaration check reports.
+    private IParameter[]? ReadParameters(IConfigurationNode node, string path)
+    {
+        try
+        {
+            return [.. node.GetParameters().Where(parameter => parameter is not null)];
+        }
+        catch (Exception error) when (ConfigurationDescription.IsDeclarationError(error))
+        {
+            Report(path, ConfigurationDescription.Unwrap(error).Message, error);
+            return null;
+        }
+    }
 
     // Each problem is reported once, at the first path that reaches it. A check continues with placeholders and discards the document.
     private ConfigurationDefinition Describe(IConfigurationNode node, string path)
     {
         var type = node.GetType();
+        // Counting uses has reported a declaration that throws.
+        if (parameters[node] is not IParameter[] declarations)
+            return new ConfigurationDefinition(type.Name);
         var open = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
         if (!active.Add(node))
         {
@@ -156,7 +174,7 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
         var (description, error) = id is null ? default : DescribeType(id, open, type);
 
         ValueMap<string, Value> settings = default;
-        foreach (var parameter in Parameters(node))
+        foreach (var parameter in declarations)
         {
             var location = ParameterPathResolution.Combine(path, parameter.Name);
             var current = parameter.GetValue(node);

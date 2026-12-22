@@ -108,11 +108,11 @@ Generation never looks for converters. Whether a host can save and rebuild a gen
 
 Keep a record's declarations handwritten when a property's type could hold a configuration that a setting would hide from walks: a list or another collection of configurations, a reference list, a delegate, a type parameter, an interface or abstract type that is no configuration, `object`, or a collection without an element type. Also keep them handwritten for custom child execution or search space mappings. The generator does not inspect a type's members, so a concrete type that stores configurations in its members becomes a setting, as it would for a handwritten `Parameter`. Make such a value a configuration of its own instead.
 
-- `HLib0009` is a generation error. It reports unsupported marked records, omitted public init annotations, property types that could hold configurations, conflicts with handwritten declarations and hidden base properties.
+- `HLib0009` is a generation error. It reports unsupported marked records, omitted public init annotations, property types that could hold configurations, conflicts with handwritten declarations, hidden base properties and a base that implements `IConfigurationNode.GetParameters` explicitly, which would hide the generated override.
 - `HLib0004` warns when a stored member is absent from the returned parameters. It checks configuration records, structs and classes with parameter declarations, including inherited ones. Classes without declarations can represent identity-based leaves such as counters.
 - `HLib0005` warns when a `GetParameters()` override omits the call to `base.GetParameters()`.
 
-The two warnings apply independently of generation. They follow simple return expressions, collection expressions, static lists and descriptors named with `nameof` or string literals. A helper that assembles a list or a method with complex control flow needs review. A computed property without storage needs no declaration. Explain any intentional omission when suppressing a warning.
+The two warnings apply independently of generation. They follow simple return expressions, collection expressions, static lists and descriptors named with `nameof`, string literals or constants of the same type. A helper that assembles a list or a method with complex control flow needs review. A computed property without storage needs no declaration. Explain any intentional omission when suppressing a warning.
 
 ## Algorithms use the explicit path
 

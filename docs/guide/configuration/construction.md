@@ -45,7 +45,7 @@ root.Mutator.Strength: unknown setting on 'RealVector.GaussianMutator'.
 root.Mutator.MutationStrength: missing required setting.
 ```
 
-A path starts at `root` for the root definition and at `definitions[id]` for a named definition, such as `definitions[mutation].MutationStrength`. `Build` throws an `InvalidOperationException` with the same diagnostics. Show the report to the user before you build.
+A path starts at `root` for the root definition and at `definitions[id]` for a named definition, such as `definitions[mutation].MutationStrength`. A key that cannot be a parameter name, such as one with a dot, is reported on the definition that holds it. `Build` throws an `InvalidOperationException` with the same diagnostics. Show the report to the user before you build.
 
 ## What the check cannot see
 

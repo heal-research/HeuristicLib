@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 
@@ -65,6 +66,16 @@ public sealed class ConstructorMappingTests
 
         Catalog.Where((entry, _) => entry == "Mapping.Group").Validate().Diagnostics.ShouldBeEmpty();
         Catalog.Build<Group>(Catalog.Export(original)).ShouldBe(original);
+    }
+
+    // An argument's attributes can accept more or less than its type.
+    [Fact]
+    public void AnArgumentStatesWhetherItAcceptsNull()
+    {
+        var inputs = Catalog.Describe("Mapping.Labels").Parameters;
+
+        (inputs["Accepting"].IsRequired, inputs["Accepting"].IsNullable).ShouldBe((true, true));
+        (inputs["Rejecting"].IsRequired, inputs["Rejecting"].IsNullable).ShouldBe((true, false));
     }
 
     // Core wrappers name each child argument after the slot it initializes, also where no catalog exposes them yet.
@@ -136,6 +147,30 @@ public sealed class ConstructorMappingTests
             new(nameof(Count), static owner => owner.Count[0], static (owner, value) => owner with { Count = [value] });
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [CountParameter];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    [Configuration("Mapping.Labels")]
+    public sealed record Labels : IConfigurationNode
+    {
+        public Labels([AllowNull] string accepting, [DisallowNull] string? rejecting)
+        {
+            Accepting = accepting ?? "";
+            Rejecting = rejecting;
+        }
+
+        public string Accepting { get; init; }
+
+        public string? Rejecting { get; init; }
+
+        public static SettingParameter<Labels, string> AcceptingParameter { get; } =
+            new(nameof(Accepting), static labels => labels.Accepting, static (labels, value) => labels with { Accepting = value });
+
+        public static SettingParameter<Labels, string?> RejectingParameter { get; } =
+            new(nameof(Rejecting), static labels => labels.Rejecting, static (labels, value) => labels with { Rejecting = value });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [AcceptingParameter, RejectingParameter];
 
         public IReadOnlyList<IParameter> GetParameters() => Parameters;
     }

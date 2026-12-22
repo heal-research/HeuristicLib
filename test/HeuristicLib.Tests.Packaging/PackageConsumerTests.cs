@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.RegularExpressions;
 
 namespace HEAL.HeuristicLib.Tests.Packaging;
@@ -13,6 +14,20 @@ public sealed partial class PackageConsumerTests(LocalPackages packages) : IClas
         var (exitCode, log) = await packages.RunConsumerCommandAsync("run", "--project", project);
 
         exitCode.ShouldBe(0, log);
+    }
+
+    // A build does not run code fixes, so no consumer project notices when their assembly is missing.
+    [Fact(Explicit = true)]
+    public async Task AnalyzerPackage_ContainsTheAnalyzersCodeFixesAndGenerator()
+    {
+        using var package = ZipFile.OpenRead(await packages.GetPackagePathAsync("HEAL.HeuristicLib.Analyzers"));
+
+        package.Entries.Select(entry => entry.FullName).Where(name => name.EndsWith(".dll", StringComparison.Ordinal)).ShouldBe(
+        [
+            "analyzers/dotnet/cs/HEAL.HeuristicLib.Analyzers.CodeFixes.dll",
+            "analyzers/dotnet/cs/HEAL.HeuristicLib.Analyzers.Diagnostics.dll",
+            "analyzers/dotnet/cs/HEAL.HeuristicLib.Analyzers.Generators.dll"
+        ], ignoreOrder: true);
     }
 
     [Fact(Explicit = true)]

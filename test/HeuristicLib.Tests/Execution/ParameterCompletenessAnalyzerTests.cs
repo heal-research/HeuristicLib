@@ -85,6 +85,42 @@ public sealed class ParameterCompletenessAnalyzerTests
         diagnostics.ShouldBeEmpty();
     }
 
+    // Each spelling declares Count and forgets Hidden.
+    [Theory]
+    [InlineData("nameof(Count)", "Consumer.Parameters")]
+    [InlineData("CountKey", "Parameters")]
+    public async Task QualifiedListsAndConstantNamesAreFollowed(string name, string list)
+    {
+        var diagnostics = await Analyze($$"""
+            public record Consumer(int Count, int Hidden) : IConfigurationNode
+            {
+                private const string CountKey = "Count";
+                public static Parameter<Consumer, int> CountParameter { get; } =
+                    new({{name}}, node => node.Count, (node, value) => node with { Count = value });
+                public static IReadOnlyList<IParameter> Parameters { get; } = [CountParameter];
+                public IReadOnlyList<IParameter> GetParameters() => {{list}};
+            }
+            """);
+
+        diagnostics.ShouldHaveSingleItem().GetMessage().ShouldContain("'Hidden'");
+    }
+
+    [Fact]
+    public async Task AGenericOverloadIsNotTheDeclaration()
+    {
+        var diagnostics = await Analyze("""
+            public record Consumer(int Count) : IConfigurationNode
+            {
+                public IReadOnlyList<IParameter> GetParameters<T>() => [];
+                public static Parameter<Consumer, int> CountParameter { get; } =
+                    new(nameof(Count), node => node.Count, (node, value) => node with { Count = value });
+                public IReadOnlyList<IParameter> GetParameters() => [CountParameter];
+            }
+            """);
+
+        diagnostics.ShouldBeEmpty();
+    }
+
     private static async Task<Diagnostic[]> Analyze(string source)
     {
         const string preamble = """

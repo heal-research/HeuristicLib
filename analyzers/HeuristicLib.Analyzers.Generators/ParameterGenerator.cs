@@ -82,9 +82,18 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         if (error is not null)
             return (owner.Name, null, error.Value.Symbol.Locations.FirstOrDefault(), error.Value.Reason);
 
+        return (HintName(owner), Descriptors(owner, [.. properties.Where(IsMarked)]), null, null);
+    }
+
+    // Roslyn compares hint names without case and rejects some characters that identifiers allow. One rejected name would
+    // disable the generator for the whole project, so a hash of the exact name keeps the readable part distinct.
+    private static string HintName(INamedTypeSymbol owner)
+    {
         var prefix = owner.ContainingNamespace.IsGlobalNamespace ? "" : owner.ContainingNamespace + ".";
-        var source = Descriptors(owner, [.. properties.Where(IsMarked)]);
-        return ($"{prefix}{owner.MetadataName}.Parameters.g.cs", source, null, null);
+        var name = $"{prefix}{owner.MetadataName}";
+        var hash = name.Aggregate(2166136261u, static (hash, character) => unchecked((hash ^ character) * 16777619u));
+        var readable = string.Concat(name.Select(static character => char.IsLetterOrDigit(character) || character is '.' or '_' ? character : '-'));
+        return $"{readable}.{hash:x8}.Parameters.g.cs";
     }
 
     private static bool IsMarked(IPropertySymbol property)
@@ -216,8 +225,18 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         return type.DeclaringSyntaxReferences.Length > 0 && type.GetMembers().OfType<IPropertySymbol>().Any(IsMarked);
     }
 
+    private static bool ImplementsExplicitly(INamedTypeSymbol type)
+    {
+        return type.AllInterfaces.Where(IsNodeContract).SelectMany(static contract => contract.GetMembers("GetParameters"))
+            .Any(member => type.FindImplementationForInterfaceMember(member) is IMethodSymbol { MethodKind: MethodKind.ExplicitInterfaceImplementation });
+    }
+
     private static bool CanOverride(INamedTypeSymbol owner)
     {
+        // An explicit implementation in a base hides an override from callers that use the interface, unless the owner lists
+        // the interface again.
+        if (!owner.Interfaces.Any(IsNode) && ImplementsExplicitly(owner.BaseType!))
+            return false;
         foreach (var type in Bases(owner))
         {
             if (GeneratesParameters(type))

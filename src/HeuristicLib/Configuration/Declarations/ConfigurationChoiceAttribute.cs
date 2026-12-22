@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Execution;
+
 namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>Lets a configuration document select a generic argument by name.</summary>
@@ -17,12 +19,11 @@ namespace HEAL.HeuristicLib.Configuration;
 [AttributeUsage(AttributeTargets.GenericParameter, Inherited = false)]
 public sealed class ConfigurationChoiceAttribute : Attribute
 {
-    /// <summary>The case-sensitive document key of the choice.</summary>
+    /// <summary>The case-sensitive document key of the choice, which follows the rules for parameter names.</summary>
     public string Name { get; }
 
     public ConfigurationChoiceAttribute(string name)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        Name = name;
+        Name = ParameterNames.Require(name);
     }
 }

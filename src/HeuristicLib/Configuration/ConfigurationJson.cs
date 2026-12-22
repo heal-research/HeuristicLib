@@ -130,7 +130,7 @@ public static class ConfigurationJson
 
     public static ConfigurationDocument Read(string json)
     {
-        using var document = JsonDocument.Parse(json);
+        using var document = JsonDocument.Parse(RequireUnicode(json));
         var fields = Fields(document.RootElement, "$", "version", "root", "definitions");
         if (!fields.TryGetValue("version", out var version) || version.ValueKind != JsonValueKind.Number
             || !version.TryGetInt32(out var number) || number < 1)
@@ -179,7 +179,7 @@ public static class ConfigurationJson
             case JsonValueKind.True or JsonValueKind.False:
                 return new Value.Boolean(element.GetBoolean());
             case JsonValueKind.String:
-                return new Value.Text(element.GetString()!);
+                return new Value.Text(Decode(element.GetString, path));
             case JsonValueKind.Number:
                 var raw = element.GetRawText();
                 if (!IsReal(raw))
@@ -237,6 +237,11 @@ public static class ConfigurationJson
         }
         const NumberStyles real = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
         var text = Name(element, location);
+        // Number parsing tolerates trailing NUL characters.
+        if (tag != "$ref" && text.Contains('\0'))
+        {
+            throw Error(location, $"Invalid {tag} value.");
+        }
         return tag switch
         {
             "$ref" => new Value.Reference(text),
@@ -271,13 +276,14 @@ public static class ConfigurationJson
         var fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         foreach (var property in element.EnumerateObject())
         {
-            if (allowed.Length > 0 && !allowed.Contains(property.Name))
+            var name = Decode(() => property.Name, path);
+            if (allowed.Length > 0 && !allowed.Contains(name))
             {
-                throw Error($"{path}.{property.Name}", "Unexpected document field.");
+                throw Error($"{path}.{name}", "Unexpected document field.");
             }
-            if (!fields.TryAdd(property.Name, property.Value))
+            if (!fields.TryAdd(name, property.Value))
             {
-                throw Error($"{path}.{property.Name}", "Duplicate field.");
+                throw Error($"{path}.{name}", "Duplicate field.");
             }
         }
         return fields;
@@ -300,9 +306,21 @@ public static class ConfigurationJson
 
     private static string Name(JsonElement element, string path)
     {
-        return element.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(element.GetString())
-            ? element.GetString()!
-            : throw Error(path, "Expected a nonblank string.");
+        var text = element.ValueKind == JsonValueKind.String ? Decode(element.GetString, path) : null;
+        return string.IsNullOrWhiteSpace(text) ? throw Error(path, "Expected a nonblank string.") : text;
+    }
+
+    // A parsed document accepts an escaped unpaired surrogate until its text is read.
+    private static string Decode(Func<string?> read, string path)
+    {
+        try
+        {
+            return read()!;
+        }
+        catch (InvalidOperationException)
+        {
+            throw Error(path, "Text contains an unpaired surrogate.");
+        }
     }
 
     private static JsonException Error(string path, string message)

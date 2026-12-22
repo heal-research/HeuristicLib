@@ -25,6 +25,17 @@ public sealed class ParameterGeneratorTests
 
         """;
 
+    // Callers through the interface reach the explicit implementation, never an override of the public method.
+    private const string ExplicitBase = """
+        public record Explicit : IConfigurationNode
+        {
+            public virtual IReadOnlyList<IParameter> GetParameters() => [];
+
+            IReadOnlyList<IParameter> IConfigurationNode.GetParameters() => [];
+        }
+
+        """;
+
     private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.Preview);
 
     private static readonly CSharpCompilationOptions CompilationOptions =
@@ -242,6 +253,61 @@ public sealed class ParameterGeneratorTests
         Calls(output, getParameters, inherited).ShouldBeTrue();
     }
 
+    // The generator names one file per record. A name it cannot use would leave the whole project without parameters.
+    [Fact]
+    public void UnusualRecordNames_GetDistinctFiles()
+    {
+        // A keyword needs an escape, U+203F may occur in an identifier but in no file name, and the last two differ only in case.
+        ShouldGenerateCleanly(Create("""
+            using System.Collections.Generic;
+            using HEAL.HeuristicLib.Execution;
+
+            namespace @class;
+
+            public sealed partial record Tied\u203FName : IConfigurationNode
+            {
+                [Parameter]
+                public double Rate { get; init; }
+            }
+
+            public sealed partial record Limit : IConfigurationNode
+            {
+                [Parameter]
+                public double Rate { get; init; }
+            }
+
+            public sealed partial record LIMIT : IConfigurationNode
+            {
+                [Parameter]
+                public double Rate { get; init; }
+            }
+
+            file static class Usage
+            {
+                public static IReadOnlyList<IParameter> Declared { get; } =
+                    [Tied\u203FName.RateParameter, Limit.RateParameter, LIMIT.RateParameter];
+            }
+            """));
+    }
+
+    // Listing the interface again maps it to the generated override, which the base's explicit implementation would hide.
+    [Fact]
+    public void ReimplementedInterface_ReachesTheGeneratedOverride()
+    {
+        var output = ShouldGenerateCleanly(ExplicitBase + """
+            public sealed partial record Settings : Explicit, IConfigurationNode
+            {
+                [Parameter]
+                public double Rate { get; init; }
+            }
+            """);
+
+        var settings = output.GetTypeByMetadataName("Consumer.Settings").ShouldNotBeNull();
+        var contract = settings.AllInterfaces.Single(static type => type.Name == nameof(IConfigurationNode))
+            .GetMembers("GetParameters").ShouldHaveSingleItem();
+        settings.FindImplementationForInterfaceMember(contract).ShouldNotBeNull().ContainingType.Name.ShouldBe("Settings");
+    }
+
     [Fact]
     public void RecordsWithoutMarkedProperties_StayAsDeclared()
     {
@@ -409,6 +475,7 @@ public sealed class ParameterGeneratorTests
     [InlineData(InvalidShape.HiddenBaseProperty, "TournamentSize")]
     [InlineData(InvalidShape.ManualDescriptor, "RateParameter")]
     [InlineData(InvalidShape.ManualGetParameters, "GetParameters")]
+    [InlineData(InvalidShape.ExplicitBaseGetParameters, "GetParameters")]
     public void InvalidShape_ReportsHLib0009WithoutGenerating(InvalidShape shape, string declaration)
     {
         var (output, diagnostics) = Generate(InvalidSource(shape));
@@ -511,6 +578,13 @@ public sealed class ParameterGeneratorTests
                     public IReadOnlyList<IParameter> GetParameters() => [];
                 }
                 """,
+            InvalidShape.ExplicitBaseGetParameters => ExplicitBase + """
+                public sealed partial record Settings : Explicit
+                {
+                    [Parameter]
+                    public double Rate { get; init; }
+                }
+                """,
             _ => throw new ArgumentOutOfRangeException(nameof(shape), shape, null)
         };
     }
@@ -521,7 +595,8 @@ public sealed class ParameterGeneratorTests
         NotPartial,
         HiddenBaseProperty,
         ManualDescriptor,
-        ManualGetParameters
+        ManualGetParameters,
+        ExplicitBaseGetParameters
     }
 
     private static CSharpCompilation Create(params string[] sources)
