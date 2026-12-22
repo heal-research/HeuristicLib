@@ -47,12 +47,12 @@ The limits are extension methods in `HEAL.HeuristicLib.Algorithms`. `TargetTermi
 
 | Limit                               | How it ends the run                                 |
 | ----------------------------------- | --------------------------------------------------- |
-| `LimitedToCandidates`               | After the evaluator has scored this many candidates |
+| `LimitedToCandidates`               | After this many candidates in the operator you pass |
 | `LimitedToDuration`                 | After the algorithm has worked for this long        |
 | `TerminatedBy(TargetTerminator...)` | Once a candidate reaches the target value           |
 | `TerminatedAfterIterations`         | After this many states                              |
 
-Each limit is checked after a state is yielded. The iteration in progress finishes first, so a run can exceed its budget by up to one whole iteration. That can be a lot. One iteration of offspring selection may evaluate many times the population size, and slow evaluations can overshoot a time limit by far. The time you spend on a streamed state does not count toward the duration.
+Each limit is checked after a state is yielded. The iteration in progress finishes first, so a run can exceed its budget by up to one whole iteration. That can be a lot. One iteration of offspring selection may evaluate many times the population size, and slow evaluations can overshoot a time limit by far. With `MaximumSelectionPressure` set to `null`, an iteration of offspring selection may never end, and then no budget stops it. The time you spend on a streamed state does not count toward the duration.
 
 Use an evaluation budget to [compare algorithms](/examples/compare-algorithms#give-every-algorithm-the-same-budget), because one generation can cost very different amounts of work. [Budgets on operator work](/guide/fundamentals/operator-composition#budgets-on-operator-work) shows how to limit the work of other operators.
 

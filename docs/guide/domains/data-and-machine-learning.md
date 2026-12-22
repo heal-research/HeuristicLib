@@ -71,7 +71,7 @@ R2  0.5349
 | `R2`                | Coefficient of determination, 1 for a perfect fit                | Higher |
 | `PearsonR2`         | Squared correlation, which ignores a wrong scale or offset       | Higher |
 
-`NMSE`, `R2` and `PearsonR2` are not meaningful for a constant target. `NMSE` can then return 0 and look perfect although the predictions are wrong, so check first that the target varies.
+`NMSE`, `R2` and `PearsonR2` are not meaningful for a constant target, which includes a single row. `R2` then throws an `ArgumentException`, `PearsonR2` returns 0, and `NMSE` returns 0 and looks perfect although the predictions are wrong, so check first that the target varies.
 
 ## Descriptive statistics
 

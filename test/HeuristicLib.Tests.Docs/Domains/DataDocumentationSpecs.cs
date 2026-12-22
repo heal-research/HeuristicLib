@@ -110,6 +110,10 @@ public sealed class DataDocumentationSpecs
 
         // Two of these predictions are wrong, yet the constant target lets NMSE look perfect.
         Metrics.NMSE.Evaluate([1, 2, 3], [2, 2, 2]).ShouldBe(0);
+        Metrics.PearsonR2.Evaluate([1, 2, 3], [2, 2, 2]).ShouldBe(0);
+        Should.Throw<ArgumentException>(() => Metrics.R2.Evaluate([1, 2, 3], [2, 2, 2]));
+        // A single row is a constant target.
+        Should.Throw<ArgumentException>(() => Metrics.R2.Evaluate([1], [2]));
     }
 
     [Fact]

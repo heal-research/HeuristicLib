@@ -1,6 +1,6 @@
 # Reproducible randomness
 
-Record a seed so you can replay a run. A run forks the generator it receives and does not advance it, so a second run with the same generator repeats the first one exactly. [Fork the generator for each run](#repeated-runs) to get different results.
+Record a seed so you can replay a run. A run forks the generator it receives and does not advance it, so a second run with the same generator repeats the first one exactly, unless the run has a time limit or its evaluation is nondeterministic. [Fork the generator for each run](#repeated-runs) to get different results.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/RandomnessDocumentationSpecs.cs#randomness-seeded-run{csharp}
 

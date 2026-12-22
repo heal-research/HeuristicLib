@@ -46,7 +46,7 @@ Use a built-in problem to learn the library, test an operator or compare algorit
 | `QuadraticAssignmentProblem`        | `Permutation`    | Minimize flow times distance when placing facilities at locations                    | Koopmans and Beckmann (1957) |
 | `SymbolicRegressionProblem`         | `ExpressionTree` | Fit a formula to data, see [symbolic regression](/guide/domains/symbolic-regression) |                              |
 
-For example, with `flowValues` and `distanceValues` as `double[,]` matrices:
+The problems in this example are in `HEAL.HeuristicLib.Problems.TestFunctions`, `HEAL.HeuristicLib.Problems.TravelingSalesman` and `HEAL.HeuristicLib.Problems.QuadraticAssignment`, and `RealMatrix` is in `HEAL.HeuristicLib.Numerics`. `flowValues` and `distanceValues` are `double[,]` matrices:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ProblemDocumentationSpecs.cs#built-in-problems{csharp}
 

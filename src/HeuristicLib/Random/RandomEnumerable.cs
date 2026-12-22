@@ -92,7 +92,7 @@ public static class RandomEnumerable
         ///   The method is online only when <paramref name="sourceCount" /> is given. Otherwise it first copies the
         ///   sequence to count its elements.
         /// </remarks>
-        /// <param name="random">The random number generator to use, its NextDouble() method must produce values in the range [0;1)</param>
+        /// <param name="random">The random number generator to use.</param>
         /// <param name="count">The number of items to be selected.</param>
         /// <param name="sourceCount">Optional parameter specifying the number of elements in the source enumerations</param>
         /// <returns>A sequence of elements that have been chosen randomly.</returns>

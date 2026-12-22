@@ -101,7 +101,7 @@ An operator configuration can also be resolved against a problem. The executor t
 Both forms take the random source as an argument. Give each call [a fork of its own](/guide/execution/randomness#when-to-fork).
 
 ::: details Limits of direct calls
-A run first checks that its operators fit the search space. A direct call skips that check and does not verify the candidates you pass, so supply candidates inside the search space.
+A run first checks that its operators fit the search space. A static call skips that check. Resolving an operator checks its settings and whether it supports the type of the search space, but not its [invariants](/guide/fundamentals/invariants-and-validation#operator-invariants). Neither form verifies the candidates you pass, so supply candidates inside the search space.
 
 - **Real bounds.** `UniformDistributedCreator`, `UniformMutator`, `NonUniformMutator`, `PolynomialMutator`, `BreederGeneticAlgorithmMutator`, the blend crossovers and `HeuristicCrossover` need finite, ordered bounds.
 - **Blend factors.** Results are clamped to the bounds. A negative factor narrows the interval, an infinite one reaches the bound and `NaN` adds no extension.
