@@ -182,8 +182,6 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         return dot / (Math.Sqrt(ScaledSumOfSquares(exponent)) * Math.Sqrt(other.ScaledSumOfSquares(otherExponent)));
     }
 
-    private double BroadcastAt(int dimension) => this[Count == 1 ? 0 : dimension];
-
     public static RealVector Add(RealVector a, RealVector b)
     {
         var result = new double[BroadcastLength(a, b)];
@@ -451,13 +449,13 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         var boundCount = BroadcastLength(minimum, maximum);
         for (var i = 0; i < boundCount; i++)
         {
-            ValidateIntegerBoundOrder(IntegerBoundAt(minimum, i), IntegerBoundAt(maximum, i));
+            ValidateIntegerBoundOrder(minimum.BroadcastAt(i), maximum.BroadcastAt(i));
         }
 
         var result = new int[input.Count];
         for (var i = 0; i < input.Count; i++)
         {
-            result[i] = ToInteger(input[i], IntegerBoundAt(minimum, i), IntegerBoundAt(maximum, i), rounding);
+            result[i] = ToInteger(input[i], minimum.BroadcastAt(i), maximum.BroadcastAt(i), rounding);
         }
 
         return IntegerVector.FromOwnedArray(result);
@@ -532,8 +530,8 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
             ValidateIntegerBoundLengths(minimum, maximum, length.Value);
 
         ValidateDimension(minimum, maximum, length, dimension);
-        var lower = IntegerBoundAt(minimum, dimension);
-        var upper = IntegerBoundAt(maximum, dimension);
+        var lower = minimum.BroadcastAt(dimension);
+        var upper = maximum.BroadcastAt(dimension);
         ValidateIntegerBoundOrder(lower, upper);
         return (lower, upper);
     }
@@ -543,8 +541,6 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         if (!AreBroadcastableTo(length, minimum, maximum))
             throw new ArgumentException("Bounds must be of length 1 or match input length.");
     }
-
-    private static int IntegerBoundAt(IntegerVector bound, int dimension) => bound[bound.Count == 1 ? 0 : dimension];
 
     private static void ValidateIntegerBoundOrder(int lower, int upper)
     {

@@ -66,8 +66,8 @@ public record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerV
 
         for (int i = 0; i < length; i++)
         {
-            int minBound = minimum[minimum.Count == 1 ? 0 : i];
-            int maxBound = maximum[maximum.Count == 1 ? 0 : i];
+            int minBound = minimum.BroadcastAt(i);
+            int maxBound = maximum.BroadcastAt(i);
             var (first, second) = BlendAlphaBetaCrossover.BlendEnds(betterParent[i], worseParent[i], alpha, beta, minBound, maxBound);
             result[i] = SampleInteger(random, first, second, minBound, maxBound);
         }

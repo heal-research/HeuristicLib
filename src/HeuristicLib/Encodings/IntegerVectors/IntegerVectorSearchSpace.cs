@@ -36,8 +36,8 @@ public record IntegerVectorSearchSpace : SearchSpace<IntegerVector>
     public static implicit operator BoundedRealVectorSearchSpace(IntegerVectorSearchSpace integerVectorSpace) =>
         new(integerVectorSpace.Length, integerVectorSpace.Minimum, integerVectorSpace.Maximum);
 
-    public int GetMinimum(int dim) => Minimum.Count == 1 ? Minimum[0] : Minimum[dim];
-    public int GetMaximum(int dim) => Maximum.Count == 1 ? Maximum[0] : Maximum[dim];
+    public int GetMinimum(int dim) => Minimum.BroadcastAt(dim);
+    public int GetMaximum(int dim) => Maximum.BroadcastAt(dim);
 
     /// <summary>
     /// Returns whether bounds can describe a search space of the given length. Use it to branch on the answer; use
@@ -77,7 +77,7 @@ public record IntegerVectorSearchSpace : SearchSpace<IntegerVector>
             return new ArgumentException("The maximum must have length 1 or match the length.", nameof(maximum));
         for (var i = 0; i < length; i++)
         {
-            if (minimum[minimum.Count == 1 ? 0 : i] > maximum[maximum.Count == 1 ? 0 : i])
+            if (minimum.BroadcastAt(i) > maximum.BroadcastAt(i))
                 return new ArgumentException($"The minimum exceeds the maximum at coordinate {i}.", nameof(minimum));
         }
 

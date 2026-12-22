@@ -69,6 +69,25 @@ public sealed class VectorTests
         Vector.AreBroadcastableTo(length, vectors).ShouldBe(expected);
     }
 
+    // A scalar supplies its element for every coordinate. Any other length, also zero, has one element per coordinate.
+    [Theory]
+    [InlineData(new[] { 7 }, 0, 7)]
+    [InlineData(new[] { 7 }, 1, 7)]
+    [InlineData(new[] { 7 }, int.MaxValue, 7)]
+    [InlineData(new[] { 7, 8 }, 0, 7)]
+    [InlineData(new[] { 7, 8 }, 1, 8)]
+    [InlineData(new[] { 7, 8 }, 2, null)]
+    [InlineData(new int[0], 0, null)]
+    public void BroadcastAt_ReadsTheCoordinateOrTheScalar(int[] elements, int dimension, int? expected)
+    {
+        var vector = IntegerVector.Create(elements);
+
+        if (expected is int element)
+            vector.BroadcastAt(dimension).ShouldBe(element);
+        else
+            Should.Throw<IndexOutOfRangeException>(() => vector.BroadcastAt(dimension));
+    }
+
     private static IntegerVector OfLength(int length) => IntegerVector.Create(Enumerable.Range(0, length));
 
     [Fact]

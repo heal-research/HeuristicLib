@@ -55,8 +55,8 @@ public record BlendAlphaBetaCrossover : SingleCandidateCrossover<RealVector, Bou
         var result = new double[betterParent.Count];
         for (var i = 0; i < result.Length; i++)
         {
-            var low = minimum[minimum.Count == 1 ? 0 : i];
-            var high = maximum[maximum.Count == 1 ? 0 : i];
+            var low = minimum.BroadcastAt(i);
+            var high = maximum.BroadcastAt(i);
             var (first, second) = BlendEnds(betterParent[i], worseParent[i], alpha, beta, low, high);
             // One draw per coordinate, also when the interval collapses, so later coordinates keep their draws.
             var sample = RandomExtensions.ScaleToRange(random.NextDouble(), Math.Min(first, second), Math.Max(first, second));

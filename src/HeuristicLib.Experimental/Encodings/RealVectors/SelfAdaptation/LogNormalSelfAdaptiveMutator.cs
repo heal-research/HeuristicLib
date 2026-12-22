@@ -92,7 +92,7 @@ public sealed record LogNormalSelfAdaptiveMutator : Mutator<SelfAdaptiveVector, 
         var stepSizeSpace = searchSpace.StrategyParameterSpace;
         var clampedStepSizes = RealVector.Clamp(RealVector.FromOwnedArray(mutatedStepSizes), stepSizeSpace.Minimum, stepSizeSpace.Maximum);
 
-        double[] mutatedObjectParameters = [.. objectParameters.Select((value, position) => value + random.NextNormal(sigma: clampedStepSizes[clampedStepSizes.Count == 1 ? 0 : position]))];
+        double[] mutatedObjectParameters = [.. objectParameters.Select((value, position) => value + random.NextNormal(sigma: clampedStepSizes.BroadcastAt(position)))];
 
         var objectParameterSpace = searchSpace.ObjectParameterSpace;
         return new SelfAdaptiveVector(RealVector.Clamp(RealVector.FromOwnedArray(mutatedObjectParameters), objectParameterSpace.Minimum, objectParameterSpace.Maximum), clampedStepSizes);

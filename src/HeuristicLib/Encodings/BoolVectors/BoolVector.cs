@@ -24,8 +24,6 @@ public sealed class BoolVector : Vector<bool>, IEquatable<BoolVector>
     /// </summary>
     public static BoolVector FromOwnedArray(bool[] elements) => new(TakeOwnership(elements));
 
-    private bool BroadcastAt(int dimension) => this[Count == 1 ? 0 : dimension];
-
     public static BoolVector And(BoolVector a, BoolVector b)
     {
         var length = BroadcastLength(a, b);

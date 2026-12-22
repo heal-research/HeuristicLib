@@ -67,8 +67,6 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
         return input[dimension];
     }
 
-    private int BroadcastAt(int dimension) => this[Count == 1 ? 0 : dimension];
-
     public static IntegerVector Add(IntegerVector a, IntegerVector b)
     {
         var length = BroadcastLength(a, b);

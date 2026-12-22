@@ -68,7 +68,7 @@ public record RoundedNormalMutator
         int[] result = [.. candidate];
         foreach (var i in random.NextPositions(positions, length))
         {
-            var s = sigma.Count == 1 ? sigma[0] : sigma[i];
+            var s = sigma.BroadcastAt(i);
             var value = random.NextNormal(candidate[i], s);
             result[i] = RealVector.RoundToIntegerAt(value, minimum, maximum, i);
         }

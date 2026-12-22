@@ -72,12 +72,12 @@ public record UniformArithmeticCrossover : SingleCandidateCrossover<RealVector, 
         var selectedPositions = random.NextPositions(positions, length);
         var result = new double[length];
         for (var index = 0; index < result.Length; index++)
-            result[index] = parent1[parent1.Count == 1 ? 0 : index];
+            result[index] = parent1.BroadcastAt(index);
 
         foreach (var index in selectedPositions)
         {
             var value1 = result[index];
-            var value2 = parent2[parent2.Count == 1 ? 0 : index];
+            var value2 = parent2.BroadcastAt(index);
             result[index] = RealVector.ClampAt(WeightedAverage(value1, value2, alpha), minimum, maximum, index);
         }
 
