@@ -71,21 +71,30 @@ def _expr_to_latex(expr_str: str) -> str:
     """Best-effort conversion of an infix expression string to LaTeX via sympy."""
     try:
         import sympy as sy
+        from sympy.printing.latex import LatexPrinter
+
+        class RoundingPrinter(LatexPrinter):
+            # Rounds only what is shown. In the expression, two constants that round to the same value would cancel.
+            def _print_Float(self, expr):
+                return super()._print_Float(sy.Float(_round_for_display(float(expr))))
+
         # Normalise HeuristicLib variable names: "x" is used as the single variable
         cleaned = expr_str.replace("'x'", "x").lower()
 
         simplified = sy.parse_expr(cleaned, transformations="all")
-        simplified = sy.nsimplify(simplified, tolerance=1e-4, rational=False)
+        # Functions of constants, such as log(2.5), are computed from the full values.
+        fractions = [number for number in simplified.atoms(sy.Rational) if not number.is_integer]
+        simplified = simplified.xreplace({number: sy.Float(float(number)) for number in fractions})
 
-        # Round floats for display
-        for atom in list(simplified.atoms(sy.Number)):
-            if isinstance(atom, sy.Float) or (isinstance(atom, sy.Rational) and atom.q != 1):
-                simplified = simplified.subs(atom, sy.Float(round(float(atom), 4)))
-
-        return sy.latex(simplified)
+        return RoundingPrinter().doprint(simplified)
     except Exception as e:
         print(f"Error converting to LaTeX: {e}")
         return expr_str
+
+
+def _round_for_display(value):
+    """Round to four decimals, or below one to four significant digits, so that a small constant does not become zero."""
+    return round(value, 4) if abs(value) >= 1 else float(f"{value:.4g}")
 
 
 def _finite_or_none(value):
@@ -316,7 +325,7 @@ app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
 @app.get("/", response_class=HTMLResponse)
 async def index():
-    return (HERE / "templates" / "index.html").read_text()
+    return (HERE / "templates" / "index.html").read_text(encoding="utf-8")
 
 
 @app.websocket("/ws")

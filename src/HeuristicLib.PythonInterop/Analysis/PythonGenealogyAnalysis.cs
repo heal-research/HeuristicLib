@@ -10,6 +10,7 @@ using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.MachineLearning;
+using HEAL.HeuristicLib.Problems.TravelingSalesman;
 using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.SearchSpaces;
 using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
@@ -36,12 +37,13 @@ public class PythonGenealogyAnalysis
     }
 
     /// <summary>Runs independent seeded repetitions in parallel and returns one analysis result per repetition.</summary>
-    /// <remarks>Each repetition gets its own analyzer definitions and results.</remarks>
+    /// <remarks>Each repetition gets its own analyzer definitions and results. All of them run on the data read at the start.</remarks>
     public static ExperimentResult<ExpressionTree>[] RunSymbolicRegressionConfigurable(
         string file, SymRegExperimentParameters parameters, int repetitions)
     {
+        var problem = ProblemGeneration.CreateSymbolicRegressionProblem(file, parameters);
         return RunConfigurableRepeated(repetitions,
-            seed => RunSymbolicRegressionConfigurable(file, new SymRegExperimentParameters(parameters) { Seed = seed }),
+            seed => RunSymbolicRegression(problem, new SymRegExperimentParameters(parameters) { Seed = seed }),
             parameters.Seed);
     }
 
@@ -52,6 +54,14 @@ public class PythonGenealogyAnalysis
         SymRegExperimentParameters parameters,
         GenerationCallback? callback = null)
     {
+        return RunSymbolicRegression(ProblemGeneration.CreateSymbolicRegressionProblem(file, parameters), parameters, callback);
+    }
+
+    private static ExperimentResult<ExpressionTree> RunSymbolicRegression(
+        SymbolicRegressionProblem problem,
+        SymRegExperimentParameters parameters,
+        GenerationCallback? callback = null)
+    {
         parameters = new SymRegExperimentParameters(parameters)
         {
             Creator = parameters.Creator ?? new ProbabilisticTreeCreator(),
@@ -59,7 +69,6 @@ public class PythonGenealogyAnalysis
             Mutator = parameters.Mutator ??
                 new ChoosePerItem<Mutation, ExpressionTree>([.. SymbolicExpressionMutators.Default])
         };
-        var problem = ProblemGeneration.CreateSymbolicRegressionProblem(file, parameters);
         var actionCallback = callback is null ? null : new Action<PopulationState<ExpressionTree>>(callback);
         var parameterFitting = new NumericParameterFittingRefiner
         {
@@ -70,12 +79,13 @@ public class PythonGenealogyAnalysis
     }
 
     /// <summary>Runs independent seeded repetitions in parallel and returns one analysis result per repetition.</summary>
-    /// <remarks>Each repetition gets its own analyzer definitions and results.</remarks>
+    /// <remarks>Each repetition gets its own analyzer definitions and results. All of them run on the data read at the start.</remarks>
     public static ExperimentResult<Permutation>[] RunTravelingSalesmanConfigurable(
         string file, TravelingSalesmanExperimentParameters parameters, int repetitions)
     {
+        var problem = ProblemGeneration.CreateTravellingSalesmanProblem(file);
         return RunConfigurableRepeated(repetitions,
-            seed => RunTravelingSalesmanConfigurable(file, new TravelingSalesmanExperimentParameters(parameters) { Seed = seed }),
+            seed => RunTravelingSalesman(problem, new TravelingSalesmanExperimentParameters(parameters) { Seed = seed }),
             parameters.Seed);
     }
 
@@ -86,8 +96,14 @@ public class PythonGenealogyAnalysis
         TravelingSalesmanExperimentParameters parameters,
         GenerationCallback? callback = null)
     {
-        var problem = ProblemGeneration.CreateTravellingSalesmanProblem(file);
+        return RunTravelingSalesman(ProblemGeneration.CreateTravellingSalesmanProblem(file), parameters, callback);
+    }
 
+    private static ExperimentResult<Permutation> RunTravelingSalesman(
+        TravelingSalesmanProblem problem,
+        TravelingSalesmanExperimentParameters parameters,
+        GenerationCallback? callback = null)
+    {
         parameters = new TravelingSalesmanExperimentParameters(parameters)
         {
             Creator = parameters.Creator ?? new RandomPermutationCreator(),
