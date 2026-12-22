@@ -8,3 +8,49 @@ updates:
       github-actions:
         patterns:
           - "*"
+
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # Must stay compatible with the compilers that load the analyzers, so it is updated with the SDK.
+      - dependency-name: "Microsoft.CodeAnalysis*"
+    groups:
+      test-tooling:
+        patterns:
+          - "xunit*"
+          - "Shouldly"
+          - "Microsoft.NET.Test.Sdk"
+          - "coverlet*"
+          - "CsCheck"
+      nuget:
+        patterns:
+          - "*"
+        # Repeats the test-tooling patterns: the NuGet updater matches each group independently.
+        exclude-patterns:
+          - "xunit*"
+          - "Shouldly"
+          - "Microsoft.NET.Test.Sdk"
+          - "coverlet*"
+          - "CsCheck"
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns:
+          - "*"
+
+  - package-ecosystem: uv
+    directory: /python-samples
+    schedule:
+      interval: monthly
+    # Keeps deliberate version caps in pyproject.toml, which other strategies would raise.
+    versioning-strategy: lockfile-only
+    groups:
+      python-samples:
+        patterns:
+          - "*"
