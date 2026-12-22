@@ -66,6 +66,16 @@ public sealed class BuildReportTests
     }
 
     [Fact]
+    public void UnknownSettingsAreReportedInOrdinalOrder()
+    {
+        // Ordinal order puts uppercase letters first.
+        string[] names = ["B", "D", "Z", "a", "c", "e"];
+        var invalid = names.Aggregate(Draft, (draft, name) => draft.WithParameterValue($"Mutator.{name}", 1));
+
+        Check(invalid).Diagnostics.Select(d => d.Path).ShouldBe<string>(names.Select(name => $"root.Mutator.{name}"));
+    }
+
+    [Fact]
     public void InvalidCoordinatesIdentifyTheirOwnIndices()
     {
         var draft = Draft.WithParameterValue("Creator.Minimum", new Value.Sequence(["bad", 1, Value.Null]));

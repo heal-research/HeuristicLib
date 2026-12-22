@@ -97,11 +97,9 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             return null;
 
         var supplied = definition.Parameters;
-        foreach (var (name, _) in supplied)
-        {
-            if (!description.Parameters.ContainsKey(name))
-                Report($"{path}.{name}", $"unknown setting on '{definition.Type}'.");
-        }
+        // A map enumerates in an order that differs between processes. The order of findings must not.
+        foreach (var name in supplied.Select(pair => pair.Key).Where(name => !description.Parameters.ContainsKey(name)).Order(StringComparer.Ordinal))
+            Report($"{path}.{name}", $"unknown setting on '{definition.Type}'.");
 
         var plan = new Plan(description, path);
         foreach (var parameter in description.Parameters.Values)
