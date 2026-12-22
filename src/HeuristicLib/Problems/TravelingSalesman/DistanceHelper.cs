@@ -12,7 +12,7 @@ public static class DistanceHelper
 
         if (coordinates == null)
             throw new ArgumentNullException(nameof(coordinates), "Neither distances nor coordinates are provided");
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(coordinates.GetLength(0), dimension);
+        ArgumentOutOfRangeException.ThrowIfNotEqual(coordinates.GetLength(0), dimension);
 
         distances = new double[dimension, dimension];
         for (var i = 0; i < dimension - 1; i++)

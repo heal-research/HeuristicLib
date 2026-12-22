@@ -202,6 +202,49 @@ public class TsplibParserTests
         Should.Throw<InvalidDataException>(parser.Parse);
     }
 
+    // Numbers: an optional leading sign, a decimal point and an exponent; rejected with a group separator, a currency
+    // sign, parentheses or a trailing sign, or when not finite. Every section that reads real numbers applies the rule.
+    [Theory]
+    [InlineData("CAPACITY : 1,5")]
+    [InlineData("CAPACITY : ¤5")]
+    [InlineData("CAPACITY : (5)")]
+    [InlineData("CAPACITY : 5-")]
+    [InlineData("DEMAND_SECTION\n1 1,5")]
+    [InlineData("EDGE_WEIGHT_SECTION\n1,5")]
+    [InlineData("NODE_COORD_SECTION\n1 1,5 0")]
+    [InlineData("DISPLAY_DATA_SECTION\n1 1,5 0")]
+    [InlineData("CAPACITY : NaN")]
+    [InlineData("DEMAND_SECTION\n1 NaN")]
+    [InlineData("EDGE_WEIGHT_SECTION\nNaN")]
+    [InlineData("NODE_COORD_SECTION\n1 NaN 0")]
+    [InlineData("NODE_COORD_SECTION\n1 0 -Infinity")]
+    [InlineData("NODE_COORD_SECTION\n1 0 1e999")]
+    [InlineData("DISPLAY_DATA_SECTION\n1 NaN 0")]
+    public void Parse_ShouldRejectANumber_ThatIsNotPlainAndFinite(string section)
+    {
+        var parser = ParserFor("NAME : numbers\nTYPE : CVRP\nDIMENSION : 1\nEDGE_WEIGHT_FORMAT : FULL_MATRIX\n" +
+                               $"DISPLAY_DATA_TYPE : TWOD_DISPLAY\n{section}\nEOF\n");
+
+        Should.Throw<InvalidDataException>(parser.Parse);
+    }
+
+    [Fact]
+    public void Parse_ShouldReadSignedDecimalsAndExponents_InEverySection()
+    {
+        var parser = ParserFor("NAME : numbers\nTYPE : CVRP\nDIMENSION : 1\nEDGE_WEIGHT_FORMAT : FULL_MATRIX\n" +
+                               "DISPLAY_DATA_TYPE : TWOD_DISPLAY\nCAPACITY : -1.5e+2\nDEMAND_SECTION\n1 -1.5e+2\n" +
+                               "EDGE_WEIGHT_SECTION\n-1.5e+2\nNODE_COORD_SECTION\n1 -1.5e+2 .5\n" +
+                               "DISPLAY_DATA_SECTION\n1 -1.5e+2 .5\nEOF\n");
+
+        parser.Parse();
+
+        parser.Capacity.ShouldBe(-150);
+        parser.Demands.ShouldBe([-150]);
+        parser.Distances.ShouldBe(new double[,] { { -150 } });
+        parser.Vertices.ShouldBe(new[,] { { -150, 0.5 } });
+        parser.DisplayVertices.ShouldBe(new[,] { { -150, 0.5 } });
+    }
+
     [Fact]
     public void Parse_ShouldReadDemands_ByTheirNode()
     {
@@ -316,6 +359,6 @@ public class TsplibParserTests
 
     private static TsplibParser ParserFor(string instance)
     {
-        return new TsplibParser(new MemoryStream(Encoding.ASCII.GetBytes(instance)));
+        return new TsplibParser(new MemoryStream(Encoding.UTF8.GetBytes(instance)));
     }
 }

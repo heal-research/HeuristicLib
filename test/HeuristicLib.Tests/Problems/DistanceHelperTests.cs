@@ -122,6 +122,16 @@ public class DistanceHelperTests
         ex.Message.ShouldContain("Neither distances nor coordinates are provided");
     }
 
+    // Each city needs one row of coordinates.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void GetDistanceMatrix_ShouldThrow_WhenTheCoordinatesDoNotMatchTheDimension(int dimension)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() =>
+            DistanceHelper.GetDistanceMatrix(DistanceMeasure.Euclidean, new double[2, 2], distances: null, dimension));
+    }
+
     [Fact]
     public void GetDistanceMatrix_ShouldBuildSymmetricEuclideanMatrix_FromCoordinates()
     {
