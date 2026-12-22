@@ -32,7 +32,7 @@ public class LexicographicComparer : IComparer<ObjectiveVector>
     public int Compare(ObjectiveVector? x, ObjectiveVector? y)
     {
         if ((x is not null && x.Count != objectives.Length) || (y is not null && y.Count != objectives.Length))
-            throw new ArgumentException("Objective vector must have the same length as the objective directions");
+            throw new ArgumentException("An objective vector must have one value for each direction of the problem's objective.");
         if (x is null && y is null)
             return 0;
         if (x is null)

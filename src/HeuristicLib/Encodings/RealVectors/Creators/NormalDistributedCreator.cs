@@ -33,6 +33,9 @@ public record NormalDistributedCreator(RealVector Means, RealVector Sigmas)
     public static RealVector Create(IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace, RealVector means, RealVector sigmas) =>
         random.NextRealVectorNormal(searchSpace, means, sigmas);
 
-    public static RealVector Create(IRandomNumberGenerator random, int length, RealVector means, RealVector sigmas, RealVector minimum, RealVector maximum) =>
-        RealVector.Clamp(random.NextRealVectorNormal(means, sigmas, length), minimum, maximum);
+    public static RealVector Create(IRandomNumberGenerator random, int length, RealVector means, RealVector sigmas, RealVector minimum, RealVector maximum)
+    {
+        BoundedRealVectorSearchSpace.ThrowIfInvalidBounds(length, minimum, maximum);
+        return RealVector.Clamp(random.NextRealVectorNormal(means, sigmas, length), minimum, maximum);
+    }
 }

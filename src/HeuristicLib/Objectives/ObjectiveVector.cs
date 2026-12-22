@@ -1,8 +1,10 @@
 using System.Collections;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace HEAL.HeuristicLib.Objectives;
 
+[CollectionBuilder(typeof(ObjectiveVectorBuilder), nameof(ObjectiveVectorBuilder.Create))]
 public sealed class ObjectiveVector : IReadOnlyList<double>, IEquatable<ObjectiveVector>
 {
     private readonly double[] values;
@@ -48,7 +50,7 @@ public sealed class ObjectiveVector : IReadOnlyList<double>, IEquatable<Objectiv
 
         if (Count != objective.Directions.Length)
         {
-            throw new ArgumentException("Objective values and directions must have the same length");
+            throw new ArgumentException("An objective vector must have one value for each direction of the problem's objective.");
         }
 
         // Skips the loop, which would reach the same result. Must stay below the argument checks.

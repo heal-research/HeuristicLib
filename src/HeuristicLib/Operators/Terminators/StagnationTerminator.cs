@@ -18,7 +18,10 @@ public sealed record StagnationTerminator<TCandidate>
     /// Gets the number of consecutive produced search states without strict objective improvement that triggers
     /// termination. The expected value is positive.
     /// </summary>
-    /// <remarks>A zero or negative threshold terminates on the first checked produced search state.</remarks>
+    /// <remarks>
+    /// The first checked state is the baseline and never counts as stagnation. A zero or negative threshold terminates
+    /// on the first checked produced search state.
+    /// </remarks>
     public int StagnationThreshold { get; init; } = 20;
 
     public static Parameter<StagnationTerminator<TCandidate>, int> StagnationThresholdParameter { get; } =
@@ -48,12 +51,11 @@ public sealed record StagnationTerminator<TCandidate>
             if (threshold <= 0)
                 return true;
 
-            bestObjectiveVectorSoFar ??= problem.Objective.Worst;
-
             var comparer = problem.Objective.GetRequiredTotalOrder();
 
             var currentBestObjectiveVector = searchState.Population.EvaluatedCandidates.Select(s => s.ObjectiveVector).OrderBy(i => i, comparer).First();
-            if (comparer.Compare(currentBestObjectiveVector, bestObjectiveVectorSoFar) < 0)
+            // The first state has nothing to improve on, so it only sets the baseline.
+            if (bestObjectiveVectorSoFar is null || comparer.Compare(currentBestObjectiveVector, bestObjectiveVectorSoFar) < 0)
             {
                 bestObjectiveVectorSoFar = currentBestObjectiveVector;
                 stagnationCounter = 0;

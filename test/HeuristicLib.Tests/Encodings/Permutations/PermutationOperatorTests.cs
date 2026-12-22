@@ -44,10 +44,34 @@ public class PermutationOperatorTests
     [Fact]
     public void PartiallyMatched_MatchesReferenceExamples()
     {
-        PartiallyMatchedCrossover.Cross(Permutation.Range(8), [2, 6, 4, 0, 5, 7, 1, 3], new SequenceRandomNumberGenerator(3.0 / 7, 0.25))
+        PartiallyMatchedCrossover.Cross(Permutation.Range(8), [2, 6, 4, 0, 5, 7, 1, 3], new SequenceRandomNumberGenerator(1.5 / 5, 3.5 / 10))
             .ShouldBe(Permutation.Create(2, 6, 7, 3, 4, 5, 1, 0));
-        PartiallyMatchedCrossover.Cross(Permutation.Range(10), [2, 5, 6, 0, 9, 1, 3, 8, 4, 7], new SequenceRandomNumberGenerator(5.0 / 9, 0.25))
+        PartiallyMatchedCrossover.Cross(Permutation.Range(10), [2, 5, 6, 0, 9, 1, 3, 8, 4, 7], new SequenceRandomNumberGenerator(1.5 / 7, 5.5 / 12))
             .ShouldBe(Permutation.Create(2, 1, 3, 0, 9, 5, 6, 7, 4, 8));
+    }
+
+    // Lengths below four allow every segment of at least two positions. Longer ones keep two positions outside it.
+    // The midpoints of the grid cover both draws evenly, because its size is divisible by every range drawn from.
+    [Theory]
+    [InlineData(2, 2, 1)]
+    [InlineData(3, 6, 3)]
+    [InlineData(4, 6, 3)]
+    [InlineData(8, 10, 25)]
+    public void PartiallyMatched_DrawsEverySegmentEquallyOften(int length, int gridSize, int segmentCount)
+    {
+        double[] draws = [.. Enumerable.Range(0, gridSize).Select(index => (index + 0.5) / gridSize)];
+
+        var counts = (
+            from first in draws
+            from second in draws
+            select PartiallyMatchedCrossover.DrawSegment(length, new SequenceRandomNumberGenerator(first, second)))
+            .CountBy(segment => segment)
+            .ToArray();
+
+        var maximumSegmentLength = length < 4 ? length : length - 2;
+        counts.ShouldAllBe(pair => 0 <= pair.Key.Start && pair.Key.End < length);
+        counts.ShouldAllBe(pair => pair.Key.End - pair.Key.Start + 1 >= 2 && pair.Key.End - pair.Key.Start + 1 <= maximumSegmentLength);
+        counts.Select(pair => pair.Value).ShouldBe(Enumerable.Repeat(gridSize * gridSize / segmentCount, segmentCount));
     }
 
     [Fact]

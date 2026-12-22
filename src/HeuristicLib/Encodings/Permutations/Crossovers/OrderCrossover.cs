@@ -71,6 +71,9 @@ public record OrderCrossover : SingleCandidateCrossover<Permutation, Permutation
         }
     }
 
+    /// <summary>
+    /// Draws the first and last position of a segment of at least two positions, uniformly over all such segments.
+    /// </summary>
     public static (int, int) GetRandomBreakPoints(int length, IRandomNumberGenerator rng)
     {
         if (length < 2)
@@ -78,9 +81,6 @@ public record OrderCrossover : SingleCandidateCrossover<Permutation, Permutation
             throw new ArgumentException("Length must be at least 2 to have break points.");
         }
 
-        var start = rng.NextInt(0, length - 1);
-        var end = rng.NextInt(start + 1, length);
-
-        return (start, end);
+        return rng.NextSegment(length);
     }
 }

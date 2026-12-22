@@ -62,7 +62,7 @@ Your tree can differ from this one. The library computes with the widest vector 
 
 The printed tree does not look like `2.5x + 1.3`, because nothing simplifies it algebraically. This one multiplies `x` by three constants, `-3.25 * 3.853 * -0.1997`, which together give the slope `2.5`. Its intercept comes from subtracting `-1.3`. Genetic programming finds numerically correct models in structurally redundant forms, and the redundancy is normal rather than a defect.
 
-`Compile(optimize: true)` folds a subtree that holds only constants into one constant. It does not reorder the tree. Here each factor of the slope multiplies a term with `x`, so there is nothing to fold and the slope stays split:
+`Compile(optimize: true)` folds a subtree that holds only constants into one constant and removes identity operations such as `x + 0` and `x * 1`. Removing `x + 0` can change the sign of a zero, which matters only in expressions such as `1 / (x + 0)`. Use `Compile(optimize: false)` to keep every operation as written. Optimization does not reorder the tree. Here each factor of the slope multiplies a term with `x`, so there is nothing to fold and the slope stays split:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/SymbolicRegressionExampleDocumentationSpecs.cs#symbolic-regression-compiled{csharp}
 

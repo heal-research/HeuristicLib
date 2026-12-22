@@ -48,7 +48,7 @@ public sealed class LatexExpressionFormatter : ExpressionFormatter
             CubeSymbol => $"\\left({children[0]}\\right)^3",
             CubeRootSymbol => $"\\sqrt[3]{{{children[0]}}}",
             PowerSymbol => $"\\left({children[0]}\\right)^{{{children[1]}}}",
-            RootSymbol => $"\\sqrt[{children[1]}]{{{children[0]}}}",
+            RootSymbol => $"\\sqrt[{{{children[1]}}}]{{{children[0]}}}",
             AnalyticQuotientSymbol => FormatAnalyticQuotient(children),
             _ => $"\\operatorname{{{Escape(symbol.Name)}}}\\left({string.Join(", ", children)}\\right)"
         };

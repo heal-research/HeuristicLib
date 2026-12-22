@@ -14,6 +14,15 @@ public sealed class DoubleDistributionTests
         new UniformDoubleDistribution(10.0, 14.0).Sample(new SequenceRandomNumberGenerator(0.25)).ShouldBe(11.0);
     }
 
+    // The exact value 11 - 2^-53 lies between two doubles and rounds to the maximum.
+    [Fact]
+    public void UniformDoubleDistribution_CanRoundUpToTheMaximum()
+    {
+        var distribution = new UniformDoubleDistribution(10.0, 11.0);
+
+        distribution.Sample(new SequenceRandomNumberGenerator(Boundaries.JustBelowOne)).ShouldBe(11.0);
+    }
+
     [Fact]
     public void UniformDoubleDistribution_EqualBoundsReturnTheMinimumWithoutDrawing()
     {

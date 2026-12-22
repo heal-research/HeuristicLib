@@ -112,6 +112,17 @@ public sealed class SymbolicExpressionCompilerTests
         (FixedConstant(1.0) * product).Build().Compile().ToInfixString().ShouldBe("(x0 * x1)");
     }
 
+    // Adding zero turns -0 into 0, so removing the addition keeps the sign that the division then exposes.
+    [Theory]
+    [InlineData(true, double.NegativeInfinity)]
+    [InlineData(false, double.PositiveInfinity)]
+    public void Compile_RemovingAnAdditionOfZeroKeepsTheSignOfNegativeZero(bool optimize, double expected)
+    {
+        var expression = (FixedConstant(1.0) / (Variable("x") + FixedConstant(0.0))).Build();
+
+        expression.Compile(optimize).EvaluateSingleRow(("x", -0.0)).ShouldBe(expected);
+    }
+
     [Fact]
     public void Compile_DoesNotApplyUnsafeAnnihilatorOrDivisionRewrites()
     {
@@ -152,6 +163,30 @@ public sealed class SymbolicExpressionCompilerTests
 
         ExpressionInterpreter.Interpret(compiled, first).ShouldBe([3.0, 4.0]);
         ExpressionInterpreter.Interpret(compiled, second).ShouldBe([5.0, 6.0]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Compile_KeepsConstantsThatDifferOnlyInTheSignOfZero(bool optimize)
+    {
+        // The first term adds the constant 0 to the pool. The second one divides by -0 and must stay negative.
+        var expression = (Variable("x") * FixedConstant(0.0) + Variable("x") / FixedConstant(-0.0)).Build();
+
+        expression.Compile(optimize).EvaluateSingleRow(("x", 1.0)).ShouldBe(double.NegativeInfinity);
+    }
+
+    [Fact]
+    public void Compile_SharesNaNConstants()
+    {
+        var expression = (Variable("x") * FixedConstant(double.NaN) + Variable("y") * FixedConstant(double.NaN)).Build();
+
+        var payloadIndices = Enumerable.Range(0, 7)
+            .Select(expression.Compile().GetInstruction)
+            .Where(instruction => instruction.Operation == Operation.Constant)
+            .Select(instruction => instruction.PayloadIndex);
+
+        payloadIndices.ShouldBe([0, 0]);
     }
 
     private static double[] GetConstants(CompiledExpression expression)

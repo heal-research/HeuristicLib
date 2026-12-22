@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.Encodings.SymbolicExpressions;
@@ -127,7 +128,7 @@ internal static class ExpressionCompiler
                 {
                     case PayloadKind.Constant:
                         var constant = constants[instruction.PayloadIndex];
-                        var constantIndex = compactedConstants.IndexOf(constant);
+                        var constantIndex = IndexOfConstant(compactedConstants, constant);
                         if (constantIndex < 0)
                         {
                             constantIndex = compactedConstants.Count;
@@ -154,6 +155,12 @@ internal static class ExpressionCompiler
             }
 
             return CompiledExpression.FromOwnedArrays(compactedInstructions, compactedConstants.ToArray(), compactedVariables.ToArray());
+        }
+
+        // Compares bits, because 0 and -0 are equal as numbers but give different results, for example as a divisor.
+        private static int IndexOfConstant(List<double> constants, double constant)
+        {
+            return MemoryMarshal.Cast<double, long>(CollectionsMarshal.AsSpan(constants)).IndexOf(BitConverter.DoubleToInt64Bits(constant));
         }
 
         private bool TryOptimizeConstantFold(Operation operation, int arity)

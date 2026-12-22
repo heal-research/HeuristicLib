@@ -120,8 +120,8 @@ public sealed class SymbolicExpressionDocumentationSpecs
         // The page quotes this output.
         PrintedOutput.Lines().ShouldBe([
             "infix   (x0 + (2 * sin(x1)))",
-            "csharp  (x0 + (2 * Math.Sin(x1)))",
-            "python  (x0 + (2 * math.sin(x1)))",
+            "csharp  (x0 + (2.0 * Math.Sin(x1)))",
+            "python  (x0 + (2.0 * math.sin(x1)))",
             @"latex   (\mathrm{x0} + (2 \cdot \sin\left(\mathrm{x1}\right)))"
         ]);
     }
