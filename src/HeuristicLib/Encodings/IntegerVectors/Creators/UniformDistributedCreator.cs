@@ -11,8 +11,11 @@ public record UniformDistributedCreator : SingleCandidateCreator<IntegerVector, 
     public static IntegerVector Create(IntegerVectorSearchSpace searchSpace, IRandomNumberGenerator random) =>
         random.NextIntegerVectorUniform(searchSpace);
 
-    public static IntegerVector Create(IRandomNumberGenerator random, int length, IntegerVector minimum, IntegerVector maximum) =>
-        random.NextIntegerVectorUniform(minimum, maximum, length);
+    public static IntegerVector Create(IRandomNumberGenerator random, int length, IntegerVector minimum, IntegerVector maximum)
+    {
+        IntegerVectorSearchSpace.ThrowIfInvalidBounds(length, minimum, maximum);
+        return random.NextIntegerVectorUniform(minimum, maximum, length);
+    }
 
     public static IntegerVector Create(IRandomNumberGenerator random, int length, int minimum, int maximum) =>
         Create(random, length, [minimum], [maximum]);
