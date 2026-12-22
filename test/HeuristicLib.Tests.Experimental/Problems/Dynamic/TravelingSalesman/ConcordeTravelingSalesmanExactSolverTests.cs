@@ -45,13 +45,14 @@ public sealed class ConcordeTravelingSalesmanExactSolverTests : IDisposable
         Directory.Exists(workingDirectory).ShouldBeFalse();
     }
 
-    // The timeout covers the process and its output, which a child process can keep open.
+    // The timeout covers the process and its output, which a child process can keep open. It leaves the script time to
+    // start on a busy machine, and ends well before the sleeps do.
     [Theory]
     [InlineData("exec sleep 60")]
-    [InlineData("sleep 10 &")]
+    [InlineData("sleep 15 &")]
     public void Solve_WhenTheTimeoutExpires_StopsTheProcessAndKeepsItsDirectory(string command)
     {
-        var solver = new ConcordeTravelingSalesmanExactSolver(CreateScript(command), TimeSpan.FromSeconds(1));
+        var solver = new ConcordeTravelingSalesmanExactSolver(CreateScript(command), TimeSpan.FromSeconds(3));
 
         Should.Throw<TimeoutException>(() => solver.Solve(Data, [0, 1, 2], TestContext.Current.CancellationToken));
 

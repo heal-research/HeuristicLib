@@ -12,6 +12,7 @@ public sealed class IntegerVectorConstructionNeighborhoodTests
     [InlineData(-1, 2, int.MaxValue, new[] { -1, 0, 1, 2 })]
     [InlineData(-1, 2, 4, new[] { -1, 0, 1, 2 })]
     [InlineData(-1, 2, 3, new[] { -1, 0, 1 })]
+    [InlineData(int.MinValue, int.MaxValue, 3, new[] { int.MinValue, int.MinValue + 1, int.MinValue + 2 })]
     public void Enumerate_ReturnsEveryValueUpToTheMaximumSize(int minimum, int maximum, int maximumSize, int[] expected)
     {
         Moves(MoveMode.Enumerate, minimum, maximum, maximumSize, limit: 10).ShouldBe(expected);
@@ -30,6 +31,17 @@ public sealed class IntegerVectorConstructionNeighborhoodTests
         moves.Count.ShouldBe(expectedCount);
         moves.Distinct().Count().ShouldBe(expectedCount);
         moves.ShouldAllBe(move => move >= -1 && move <= 2);
+    }
+
+    // The range has more values than an int can count. Shuffling the first three would never draw from the rest of it.
+    [Fact]
+    public void RandomWithoutRepetition_DrawsFromTheFullIntegerRange()
+    {
+        var moves = Moves(MoveMode.RandomWithoutRepetition, int.MinValue, int.MaxValue, maximumSize: 3, limit: 10);
+
+        moves.Count.ShouldBe(3);
+        moves.Distinct().Count().ShouldBe(3);
+        moves.ShouldContain(move => move > int.MinValue + 2);
     }
 
     private static List<int> Moves(MoveMode mode, int minimum, int maximum, int maximumSize, int limit)

@@ -39,10 +39,27 @@ public sealed class RoarNetNeighborhoodTests
         move.Apply(solution).ObjectiveValue.ShouldBe(solution.ObjectiveValue + 10.0);
     }
 
+    [Fact]
+    public void ObjectiveValueIncrement_OfASolutionWithoutObjectiveValue_ReturnsNull()
+    {
+        var problem = CreateProblem(new AdditionNeighborhood(MoveCount: 1));
+        var solution = new UnevaluatedSolution(5);
+        var move = problem.LocalNeighbourhood().Moves(solution).ShouldHaveSingleItem();
+
+        move.ObjectiveValueIncrement(solution).ShouldBeNull();
+    }
+
     private static RoarNetProblem<int, UnrestrictedSearchSpace<int>, TenfoldProblem, int, int, int> CreateProblem(AdditionNeighborhood neighborhood)
     {
         return new(new TenfoldProblem(), new ProblemEvaluator<int>(), new ProblemEvaluator<int>(), neighborhood, neighborhood, neighborhood,
             new FiveCreator(), new FiveCreator(), new FiveCreator(), RandomNumberGenerator.Create(1), ResolutionScope.Create());
+    }
+
+    private sealed record UnevaluatedSolution(int Genotype) : IRoarNetSolution<int>
+    {
+        public double? LowerBound => null;
+        public double? ObjectiveValue => null;
+        public IRoarNetSolution<int> Copy() => this;
     }
 
     // The moves 1 to MoveCount add their number.

@@ -150,7 +150,8 @@ public sealed class ConcordeTravelingSalesmanExactSolver : ITravelingSalesmanExa
     }
 
     // Reads the output until the process has exited and its output is closed, which a child process can delay. Stops the
-    // process when the token is canceled or the timeout expires, and then throws.
+    // process when the token is canceled or the timeout expires, and then throws. Once Concorde itself has exited,
+    // stopping its process tree does not reach a child that is still running, so that child can outlive this call.
     private (string Stdout, string Stderr) WaitForOutput(Process process, CancellationToken cancellationToken)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

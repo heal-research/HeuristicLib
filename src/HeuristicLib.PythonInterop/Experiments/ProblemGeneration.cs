@@ -25,9 +25,10 @@ public class ProblemGeneration
 
     public static TravelingSalesmanProblem CreateTravellingSalesmanProblem(string file)
     {
-        var cdata = ReadCached<string, ITravelingSalesmanProblemData>(TSPCache, Path.GetFullPath(file), file, () =>
+        var path = Path.GetFullPath(file);
+        var cdata = ReadCached<string, ITravelingSalesmanProblemData>(TSPCache, path, path, () =>
         {
-            var t = TsplibTspInstanceProvider.LoadData(file);
+            var t = TsplibTspInstanceProvider.LoadData(path);
 
             return t.Distances != null || (t.Coordinates?.Length ?? 0) <= 1000 ? t.ToDistanceMatrixData() : t.ToCoordinatesData();
         });
@@ -37,7 +38,8 @@ public class ProblemGeneration
 
     public static SymbolicRegressionProblem CreateSymbolicRegressionProblem(string file, SymRegExperimentParameters parameters)
     {
-        var data = ReadCached(SymRegCache, (Path.GetFullPath(file), parameters.TrainingSplit), file, () => PythonRegressionData.ReadCsv(file, parameters.TrainingSplit));
+        var path = Path.GetFullPath(file);
+        var data = ReadCached(SymRegCache, (path, parameters.TrainingSplit), path, () => PythonRegressionData.ReadCsv(path, parameters.TrainingSplit));
         var operations = new OperationSymbol[]
         {
             Symbols.Addition,

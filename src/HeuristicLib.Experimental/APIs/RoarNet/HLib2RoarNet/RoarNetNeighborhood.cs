@@ -54,7 +54,9 @@ public readonly struct RoarNetNeighborhood<TG, TS, TP, TM1>(
 
     public double? ObjectiveValueIncrement(TM1 move, IRoarNetSolution<TG> solution)
     {
-        var objectiveValue = solution.ObjectiveValue!.Value;
+        if (solution.ObjectiveValue is not double objectiveValue)
+            return null;
+
         return evaluator.Evaluate(objectiveValue, solution.Genotype, move, rng)[0] - objectiveValue;
     }
 
