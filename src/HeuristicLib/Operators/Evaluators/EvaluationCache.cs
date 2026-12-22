@@ -16,7 +16,7 @@ namespace HEAL.HeuristicLib.Operators;
 public sealed class EvaluationCache<TKey> where TKey : notnull
 {
     private readonly Lock sync = new();
-    // Changed only under the lock, together with the order. Lookups read it without the lock.
+    // With a limit, changed only under the lock, together with the order. Lookups read it without the lock.
     private readonly ConcurrentDictionary<TKey, LinkedListNode<(TKey Key, ObjectiveVector Value)>> entries = [];
     private readonly LinkedList<(TKey Key, ObjectiveVector Value)> leastRecentlyUsedFirst = [];
     private readonly long? sizeLimit;
@@ -37,7 +37,6 @@ public sealed class EvaluationCache<TKey> where TKey : notnull
             return false;
         }
 
-        // Without a limit nothing is replaced, so the order does not matter and lookups need no lock.
         if (sizeLimit is not null)
             MarkAsUsed(entry);
         value = entry.Value.Value;
@@ -48,6 +47,13 @@ public sealed class EvaluationCache<TKey> where TKey : notnull
     {
         if (sizeLimit == 0)
             return;
+
+        // Without a limit nothing is replaced, so the entries need neither an order nor the lock.
+        if (sizeLimit is null)
+        {
+            entries[key] = new((key, value));
+            return;
+        }
 
         lock (sync)
         {
@@ -78,8 +84,8 @@ public sealed class EvaluationCache<TKey> where TKey : notnull
     {
         lock (sync)
         {
-            // Another caller may have removed the entry since the lookup.
-            if (entry.List is null)
+            // Nothing follows the newest entry, nor one that another caller has removed since the lookup.
+            if (entry.Next is null)
                 return;
             leastRecentlyUsedFirst.Remove(entry);
             leastRecentlyUsedFirst.AddLast(entry);

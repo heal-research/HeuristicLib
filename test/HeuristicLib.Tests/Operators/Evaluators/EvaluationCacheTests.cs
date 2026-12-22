@@ -83,6 +83,26 @@ public sealed class EvaluationCacheTests
         KeysIn(cache, Enumerable.Range(0, 100 + limit)).ShouldBe(Enumerable.Range(100, limit));
     }
 
+    [Fact]
+    public async Task ConcurrentUse_WithoutALimitKeepsEveryEntry()
+    {
+        const int keys = 20_000;
+        var cache = new EvaluationCache<int>();
+        using var start = new Barrier(4);
+
+        // Two workers set the even keys and two the odd ones, so that both new and existing keys are set concurrently.
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(worker => Task.Factory.StartNew(() =>
+        {
+            start.SignalAndWait();
+            for (var key = worker % 2; key < keys; key += 2)
+                cache.Set(key, new ObjectiveVector(key));
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
+
+        Enumerable.Range(0, keys)
+            .Count(key => cache.TryGet(key, out var value) && value.Equals(new ObjectiveVector(key)))
+            .ShouldBe(keys);
+    }
+
     private static void SetAll(EvaluationCache<int> cache, IEnumerable<int> keys)
     {
         foreach (var key in keys)
