@@ -1,4 +1,5 @@
 using System.Numerics.Tensors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 
 namespace HEAL.HeuristicLib.MachineLearning;
@@ -11,9 +12,7 @@ public sealed class NormalizedMeanSquaredErrorMetric : IRegressionMetric
     {
         RegressionMetricValidation.Validate(predictedValues, targetValues);
 
-        var targetSum = TensorPrimitives.Sum(targetValues);
-        var targetSumOfSquares = TensorPrimitives.SumOfSquares(targetValues);
-        var centeredTargetSumOfSquares = targetSumOfSquares - targetSum * targetSum / targetValues.Length;
+        var centeredTargetSumOfSquares = DescriptiveStatistics.AccumulateMeanVariance(targetValues).SecondCentralMomentSum;
 
         if (centeredTargetSumOfSquares <= 0.0)
             return 0.0;

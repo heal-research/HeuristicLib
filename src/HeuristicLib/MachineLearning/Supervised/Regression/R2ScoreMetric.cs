@@ -1,4 +1,5 @@
 using System.Numerics.Tensors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 
 namespace HEAL.HeuristicLib.MachineLearning;
@@ -13,8 +14,7 @@ public sealed class R2ScoreMetric : IRegressionMetric
 
         var residualDistance = TensorPrimitives.Distance(predictedValues, targetValues);
         var residualSumOfSquares = residualDistance * residualDistance;
-        var targetSum = TensorPrimitives.Sum(targetValues);
-        var totalSumOfSquares = TensorPrimitives.SumOfSquares(targetValues) - targetSum * targetSum / targetValues.Length;
+        var totalSumOfSquares = DescriptiveStatistics.AccumulateMeanVariance(targetValues).SecondCentralMomentSum;
 
         if (totalSumOfSquares <= 0.0)
             throw new ArgumentException("R2 score is undefined for a constant target series.", nameof(targetValues));
