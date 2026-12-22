@@ -27,19 +27,12 @@ public sealed record ConfigurationMatch(ConfigurationDescription Description, Co
         // With several matches, the description keeps the arguments they agree on.
         var (arguments, _) = GenericBinding.Summarize(candidate.ConfigurationType, matches);
 
-        ConfigurationDescription bound;
-        try
-        {
-            bound = candidate.BindArguments(slot, arguments);
-        }
-        catch (InvalidOperationException error) when (error.InnerException is ArgumentException)
-        {
+        var (type, _) = GenericBinding.Close(candidate.ConfigurationType, arguments);
+        if (type is null)
             return new(candidate, ConfigurationCompatibility.Incompatible, "The inferred arguments violate a generic constraint.");
-        }
-        catch (Exception error) when (ConfigurationDescription.IsDeclarationError(error))
-        {
+        var (bound, _) = ConfigurationDescription.Attempt(() => candidate.WithArguments(type, arguments));
+        if (bound is null)
             return new(candidate, ConfigurationCompatibility.Incompatible, "The bound declaration cannot be described.");
-        }
 
         // A configuration can fill an open slot in several ways, each binding that slot differently.
         if (matches.Count > 1)

@@ -179,45 +179,6 @@ internal sealed class ConfigurationSettings
         return new ParameterShape.Unknown();
     }
 
-    /// <summary>Describes a choice with the options of this host that satisfy its constraints for the owner's other arguments.</summary>
-    /// <exception cref="InvalidOperationException">
-    /// No option fits, two fitting options have the same name, or the constraints cannot close a fitting option.
-    /// </exception>
-    internal TypeChoice Choice(string id, string name, Type parameter, IReadOnlyList<Type> arguments)
-    {
-        var fitting = new SortedDictionary<string, Type>(StringComparer.Ordinal);
-        var known = Placeholders(parameter);
-        foreach (var (type, option) in options.OrderBy(pair => pair.Key.FullName, StringComparer.Ordinal))
-        {
-            if (GenericBinding.OptionMatches(type, parameter, arguments).Count == 0)
-                continue;
-            if (!fitting.TryAdd(option, type))
-                throw new InvalidOperationException(
-                    $"{name}: options {ExecutionSignature.Name(fitting[option])} and {ExecutionSignature.Name(type)} of '{id}' are both called '{option}'.");
-            // Once the owner's other arguments are known, the constraints must determine every argument of the option.
-            var (_, error) = TypeChoice.Determine(type, parameter, known);
-            if (error is not null)
-                throw new InvalidOperationException($"{name}: option {ExecutionSignature.Name(type)} of '{id}' {error}.");
-        }
-        if (fitting.Count == 0)
-            throw new InvalidOperationException($"{name}: no option of this catalog fits {parameter.Name} of '{id}'.");
-        return new TypeChoice(name, parameter, ValueMap.Create([.. fitting.Select(pair => (pair.Key, pair.Value))]));
-    }
-
-    // Distinct closed stand-ins for the owner's other arguments. Unification only compares them, so their kind does not matter.
-    private static Type[] Placeholders(Type parameter)
-    {
-        var arguments = parameter.DeclaringType!.GetGenericArguments();
-        for (var i = 0; i < arguments.Length; i++)
-        {
-            if (arguments[i] != parameter)
-                arguments[i] = i == 0 ? typeof(Placeholder).MakeArrayType() : typeof(Placeholder).MakeArrayType(i + 1);
-        }
-        return arguments;
-    }
-
-    private sealed class Placeholder;
-
     /// <summary>The name that selects a chosen type argument in this host.</summary>
     internal string OptionName(Type argument)
     {

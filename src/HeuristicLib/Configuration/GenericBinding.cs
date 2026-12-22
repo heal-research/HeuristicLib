@@ -10,23 +10,56 @@ namespace HEAL.HeuristicLib.Configuration;
 /// </remarks>
 internal static class GenericBinding
 {
-    internal static Type Close(Type configuration, Type slot, Type[] arguments)
+    /// <summary>Closes a definition for its arguments. The definition stays open while one of them is open.</summary>
+    /// <returns>The reason in place of a type when the constraints reject the arguments.</returns>
+    internal static (Type? Type, ArgumentException? Rejection) Close(Type definition, Type[] arguments)
     {
-        if (!configuration.ContainsGenericParameters)
-            return configuration;
-
-        var missing = arguments.Where(argument => argument.ContainsGenericParameters).ToArray();
-        if (missing.Length > 0)
-            throw new InvalidOperationException($"Missing type arguments for {configuration} in {slot}: {string.Join<Type>(", ", missing)}.");
-
+        if (!definition.ContainsGenericParameters || arguments.Any(argument => argument.ContainsGenericParameters))
+            return (definition, null);
         try
         {
-            return configuration.MakeGenericType(arguments);
+            return (definition.MakeGenericType(arguments), null);
         }
-        catch (ArgumentException error)
+        catch (ArgumentException rejection)
         {
-            throw new InvalidOperationException($"Generic constraints on {configuration} reject {string.Join<Type>(", ", arguments)}.", error);
+            return (null, rejection);
         }
+    }
+
+    /// <summary>Replaces the parameters of a configuration in the type of one of its members.</summary>
+    /// <remarks>Open arguments may not show yet that they satisfy a constraint. The member type then stays as declared.</remarks>
+    /// <exception cref="ArgumentException">Known arguments violate a constraint of the member type.</exception>
+    internal static Type Substitute(Type member, Type configuration, IReadOnlyList<Type> arguments)
+    {
+        if (!member.ContainsGenericParameters)
+            return member;
+        if (member.IsGenericParameter)
+            return member.DeclaringType == configuration ? arguments[member.GenericParameterPosition] : member;
+        if (member.IsArray)
+        {
+            var element = Substitute(member.GetElementType()!, configuration, arguments);
+            return member.IsSZArray ? element.MakeArrayType() : element.MakeArrayType(member.GetArrayRank());
+        }
+        if (!member.IsGenericType)
+            return member;
+        var parts = member.GetGenericArguments().Select(part => Substitute(part, configuration, arguments)).ToArray();
+        try
+        {
+            return member.GetGenericTypeDefinition().MakeGenericType(parts);
+        }
+        catch (ArgumentException) when (parts.Any(part => part.ContainsGenericParameters))
+        {
+            return member;
+        }
+    }
+
+    /// <summary>The generic parameters that a type mentions, at any depth.</summary>
+    internal static IEnumerable<Type> MentionedParameters(Type type)
+    {
+        if (type.IsGenericParameter)
+            return [type];
+        IEnumerable<Type> parts = type.HasElementType ? [type.GetElementType()!] : type.GetGenericArguments();
+        return parts.SelectMany(MentionedParameters);
     }
 
     /// <summary>One match per contract of the configuration that fits the slot, starting from the arguments already known.</summary>

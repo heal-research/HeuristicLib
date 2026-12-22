@@ -29,7 +29,10 @@ public sealed class GenericBindingTests
         var selection = GeneticAlgorithm<RealVector>.SelectorParameter.ValueType;
 
         Bind(typeof(ChoosePerItemOperator<,>), mutation).ShouldBe(typeof(ChoosePerItemOperator<Mutation, RealVector>));
-        Should.Throw<InvalidOperationException>(() => Bind(typeof(ChoosePerItemOperator<,>), selection)).Message.ShouldContain("constraints");
+        var chooser = typeof(ChoosePerItemOperator<,>);
+        var (type, rejection) = Close(chooser, Infer(chooser, selection));
+        type.ShouldBeNull();
+        rejection.ShouldNotBeNull();
         Should.Throw<InvalidOperationException>(() => Bind(typeof(TournamentSelector<>), mutation));
     }
 
@@ -76,7 +79,7 @@ public sealed class GenericBindingTests
         var candidate = algorithm.GetGenericArguments().Single();
 
         Infer(algorithm, slot).Single().ShouldBe(candidate);
-        Should.Throw<InvalidOperationException>(() => Bind(algorithm, slot)).Message.ShouldContain(candidate.Name);
+        Bind(algorithm, slot).ShouldBe(algorithm);
         Bind(algorithm, slot, (candidate, typeof(RealVector))).ShouldBe(typeof(GeneticAlgorithm<RealVector>));
     }
 
@@ -90,7 +93,7 @@ public sealed class GenericBindingTests
         var observation = Infer(counted, slot, input)[2];
 
         observation.IsGenericParameter.ShouldBeTrue();
-        Should.Throw<InvalidOperationException>(() => Bind(counted, slot, input)).Message.ShouldContain(observation.Name);
+        Bind(counted, slot, input).ShouldBe(counted);
         Bind(counted, slot, input, (observation, typeof(AlgorithmCallObservation<RealVector, PopulationState<RealVector>>)))
             .ShouldBe(typeof(CountedAlgorithm<RealVector, PopulationState<RealVector>, AlgorithmCallObservation<RealVector, PopulationState<RealVector>>>));
     }
@@ -124,10 +127,10 @@ public sealed class GenericBindingTests
         Bind(configuration, slot, (item, typeof(int))).ShouldBe(typeof(Alternatives<int>));
     }
 
-    // Close the configuration with the arguments that the slot and the inputs determine.
+    // Close the configuration with the arguments that the slot and the inputs determine. It stays open while one is missing.
     private static Type Bind(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs)
     {
-        return Close(configuration, slot, Infer(configuration, slot, inputs));
+        return Close(configuration, Infer(configuration, slot, inputs)).Type.ShouldNotBeNull();
     }
 
     private static Type[] Infer(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs)

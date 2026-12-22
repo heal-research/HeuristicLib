@@ -65,14 +65,15 @@ public sealed class ConfigurationDescription
             var argument = index < 0 ? null : args[index];
             var property = type.GetProperty(name);
             var required = argument is { HasDefaultValue: false } || property?.IsDefined(typeof(RequiredMemberAttribute)) == true;
-            var inputType = Substitute(argument?.ParameterType ?? declaration.ValueType);
+            var inputType = GenericBinding.Substitute(argument?.ParameterType ?? declaration.ValueType, type, arguments);
+            var valueType = GenericBinding.Substitute(declaration.ValueType, type, arguments);
             var state = NullabilityState.Unknown;
             if (argument is not null)
                 state = nullability.Create(argument).ReadState;
             else if (property is not null)
                 state = nullability.Create(property).WriteState;
             var nullable = Nullable.GetUnderlyingType(inputType) is not null || (!inputType.IsValueType && state == NullabilityState.Nullable);
-            if (!inputs.TryAdd(name, new ParameterDescription(name, Substitute(declaration.ValueType), declaration.Parameter, argument, required, nullable, declaration.Descriptor, settings)))
+            if (!inputs.TryAdd(name, new ParameterDescription(name, valueType, declaration.Parameter, argument, required, nullable, declaration.Descriptor, settings)))
                 throw new InvalidOperationException($"{name}: duplicate parameter on '{id}'.");
         }
         // Construction sets only declared inputs, and only a property makes one required, so these members could build unset.
@@ -89,10 +90,10 @@ public sealed class ConfigurationDescription
         {
             if (inputs.ContainsKey(name))
                 throw new InvalidOperationException($"{name}: duplicate parameter on '{id}'.");
-            var other = type.ContainsGenericParameters ? declared.FirstOrDefault(input => Mentions(input.ValueType, parameter)) : null;
+            var other = type.ContainsGenericParameters ? declared.FirstOrDefault(input => GenericBinding.MentionedParameters(input.ValueType).Contains(parameter)) : null;
             if (other is not null)
                 throw new InvalidOperationException($"{name}: '{id}' also determines {parameter.Name} through '{other.Name}'.");
-            var choice = settings.Choice(id, name, parameter, TypeArguments);
+            var choice = TypeChoice.For(id, name, parameter, TypeArguments, settings.Options);
             inputs.Add(name, new ParameterDescription(name, typeof(string), null, null, true, false, null, settings,
                 [.. choice.Options.Select(option => option.Key).Order(StringComparer.Ordinal)]));
             choices.Add(choice);
@@ -103,12 +104,6 @@ public sealed class ConfigurationDescription
 
     /// <summary>The generic arguments that documents select by name, with the options that can still satisfy them.</summary>
     internal ImmutableArray<TypeChoice> TypeChoices { get; }
-
-    private static bool Mentions(Type type, Type parameter)
-    {
-        return type == parameter || (type.HasElementType && Mentions(type.GetElementType()!, parameter))
-            || (type.IsGenericType && type.GetGenericArguments().Any(argument => Mentions(argument, parameter)));
-    }
 
     /// <summary>Refines the generic arguments using the expected slot, retaining previous bindings.</summary>
     public ConfigurationDescription Bind<TSlot>() where TSlot : class, IConfigurationNode => Bind(typeof(TSlot));
@@ -129,45 +124,32 @@ public sealed class ConfigurationDescription
         var (arguments, ambiguous) = GenericBinding.Summarize(ConfigurationType, matches);
         if (ambiguous)
             throw new InvalidOperationException($"'{Id}' fits {ExecutionSignature.Name(slot)} in more than one way.");
-        return BindArguments(slot, arguments);
+        var (type, rejection) = GenericBinding.Close(ConfigurationType, arguments);
+        if (type is null)
+            throw new InvalidOperationException($"Generic constraints on {ConfigurationType} reject {string.Join<Type>(", ", arguments)}.", rejection);
+        return WithArguments(type, arguments);
     }
 
-    internal ConfigurationDescription BindArguments(Type slot, Type[] inferred)
+    /// <summary>Describes this entry for refined arguments and the type that <see cref="GenericBinding.Close"/> returns for them.</summary>
+    internal ConfigurationDescription WithArguments(Type type, Type[] arguments)
     {
-        var type = ConfigurationType;
-        if (TypeArguments.SequenceEqual(inferred))
-            return this;
-        if (!inferred.Any(t => t.ContainsGenericParameters))
-            type = GenericBinding.Close(type, slot, inferred);
-        return new ConfigurationDescription(Id, type, settings, [.. inferred]);
+        return TypeArguments.SequenceEqual(arguments) ? this : new ConfigurationDescription(Id, type, settings, [.. arguments]);
     }
 
-    // Only close the member types that can be represented. The owner's constraints can depend on missing arguments.
-    private Type Substitute(Type type)
+    /// <summary>Describes an entry, or states in the words of its author why its declaration cannot be described.</summary>
+    internal static (ConfigurationDescription? Description, string? Error) Attempt(Func<ConfigurationDescription> describe)
     {
-        if (!type.ContainsGenericParameters)
-            return type;
-        if (type.IsGenericParameter)
-            return type.DeclaringType == ConfigurationType ? TypeArguments[type.GenericParameterPosition] : type;
-        if (type.IsArray)
-        {
-            var element = Substitute(type.GetElementType()!);
-            return type.IsSZArray ? element.MakeArrayType() : element.MakeArrayType(type.GetArrayRank());
-        }
-        if (!type.IsGenericType)
-            return type;
-        var arguments = type.GetGenericArguments().Select(Substitute).ToArray();
         try
         {
-            return type.GetGenericTypeDefinition().MakeGenericType(arguments);
+            return (describe(), null);
         }
-        catch (ArgumentException) when (arguments.Any(t => t.ContainsGenericParameters))
+        catch (Exception error) when (IsDeclarationError(error))
         {
-            return type;
+            return (null, Unwrap(error).Message);
         }
     }
 
-    internal static bool IsDeclarationError(Exception error)
+    private static bool IsDeclarationError(Exception error)
     {
         return error is InvalidOperationException or ArgumentException or AmbiguousMatchException or TargetInvocationException or TypeInitializationException;
     }

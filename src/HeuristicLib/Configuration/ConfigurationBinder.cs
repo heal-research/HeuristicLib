@@ -160,7 +160,7 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
         while (progressed && arguments.Any(IsOpen))
         {
             progressed = false;
-            foreach (var (name, pattern, actual) in Inputs(definition, description, Partial(description, slot, arguments)))
+            foreach (var (name, pattern, actual) in Inputs(definition, description, arguments))
             {
                 if (!seen.Add((pattern, actual)))
                     continue;
@@ -200,10 +200,10 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
                 if (actual is null && reason is null)
                     continue;
                 if (actual is null)
-                    return new Binding(Partial(description, slot, arguments), null, $"{choice.Name} '{name}' of '{definition.Type}' {reason}.");
+                    return new Binding(Partial(description, arguments), null, $"{choice.Name} '{name}' of '{definition.Type}' {reason}.");
                 var refined = GenericBinding.Refine(open, matches, choice.Parameter, actual);
                 if (refined.Count == 0)
-                    return new Binding(Partial(description, slot, arguments), null,
+                    return new Binding(Partial(description, arguments), null,
                         $"{choice.Name} '{name}' of '{definition.Type}' does not fit {ExecutionSignature.Name(slot)}.");
                 matches = refined;
                 (arguments, ambiguous) = GenericBinding.Summarize(open, matches);
@@ -216,29 +216,18 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
             var reason = $"Cannot infer {missing} for '{definition.Type}'.";
             if (ambiguous)
                 reason += cause is null ? " Multiple bindings match the slot." : $" Its {cause} fits in more than one way.";
-            return new Binding(Partial(description, slot, arguments), null, Unresolved: reason);
+            return new Binding(Partial(description, arguments), null, Unresolved: reason);
         }
 
-        Type type;
-        try
-        {
-            type = GenericBinding.Close(open, slot, arguments);
-        }
-        catch (InvalidOperationException)
-        {
+        var (type, _) = GenericBinding.Close(open, arguments);
+        if (type is null)
             return new Binding(description, null, $"'{definition.Type}' does not fit {ExecutionSignature.Name(slot)}. "
                 + $"Its constraints reject {string.Join(", ", arguments.Select(ExecutionSignature.Name))}.");
-        }
         if (!closed.TryGetValue(type, out var bound))
         {
-            try
-            {
-                bound = description.BindArguments(slot, arguments);
-            }
-            catch (Exception failure) when (ConfigurationDescription.IsDeclarationError(failure))
-            {
-                return new Binding(description, null, ConfigurationDescription.Unwrap(failure).Message);
-            }
+            (bound, var failure) = ConfigurationDescription.Attempt(() => description.WithArguments(type, arguments));
+            if (bound is null)
+                return new Binding(description, null, failure);
             closed.Add(type, bound);
         }
         return new Binding(bound, type);
@@ -246,14 +235,27 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
 
     // Each child of a known type supplies the arguments in its declared slot. A list supplies one input per item.
     private IEnumerable<(string Name, Type Pattern, Type Actual)> Inputs(ConfigurationDefinition definition,
-        ConfigurationDescription description, ConfigurationDescription partial)
+        ConfigurationDescription description, Type[] arguments)
     {
         foreach (var (declared, item) in Children(definition, description))
         {
-            var slot = partial.Parameters[declared.Name].ValueType;
+            var slot = KnownSlot(declared.ValueType, description.ConfigurationType, arguments);
             var actual = slot.ContainsGenericParameters ? TypeOf(item, slot) : null;
             if (actual is not null)
                 yield return (declared.Name, declared.ValueType, actual);
+        }
+    }
+
+    // The arguments known so far can already violate a constraint of the slot, which is reported once the owner is closed.
+    private static Type KnownSlot(Type declared, Type open, Type[] arguments)
+    {
+        try
+        {
+            return GenericBinding.Substitute(declared, open, arguments);
+        }
+        catch (ArgumentException)
+        {
+            return declared;
         }
     }
 
@@ -293,28 +295,18 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
     {
         if (descriptions.TryGetValue(id, out var entry))
             return entry;
-        try
-        {
-            entry = (new ConfigurationDescription(id, open, settings), null);
-        }
-        catch (Exception error) when (ConfigurationDescription.IsDeclarationError(error))
-        {
-            entry = (null, ConfigurationDescription.Unwrap(error).Message);
-        }
+        entry = ConfigurationDescription.Attempt(() => new ConfigurationDescription(id, open, settings));
         descriptions.Add(id, entry);
         return entry;
     }
 
-    private static ConfigurationDescription Partial(ConfigurationDescription description, Type slot, Type[] arguments)
+    // The description for the arguments known so far. If they cannot be described, the open description still names the inputs.
+    private static ConfigurationDescription Partial(ConfigurationDescription description, Type[] arguments)
     {
-        try
-        {
-            return description.BindArguments(slot, arguments);
-        }
-        catch (Exception error) when (ConfigurationDescription.IsDeclarationError(error))
-        {
+        var (type, _) = GenericBinding.Close(description.ConfigurationType, arguments);
+        if (type is null)
             return description;
-        }
+        return ConfigurationDescription.Attempt(() => description.WithArguments(type, arguments)).Description ?? description;
     }
 
     private static bool IsOpen(Type type) => type.ContainsGenericParameters;

@@ -52,6 +52,20 @@ public sealed class ConsumerDeclarationTests
             public IReadOnlyList<IParameter> GetParameters() => Parameters;
         }
 
+        // A text candidate violates the constraints of the owner and of its slot, but the owner stays open without its child.
+        public interface IWidth<T> : IConfigurationNode where T : struct { }
+        [Configuration("Probe.Wide")] public sealed record Wide : IWidth<int> { }
+        [Configuration("Probe.Limited")]
+        public sealed record Limited<T, TOther>(IWidth<T> Width, IPair<T, TOther>? Child = null) : IProbe<T> where T : struct
+        {
+            public static Parameter<Limited<T, TOther>, IWidth<T>> WidthParameter { get; } =
+                new(nameof(Width), static node => node.Width, static (node, value) => node with { Width = value });
+            public static Parameter<Limited<T, TOther>, IPair<T, TOther>?> ChildParameter { get; } =
+                new(nameof(Child), static node => node.Child, static (node, value) => node with { Child = value });
+            public static IReadOnlyList<IParameter> Parameters { get; } = [WidthParameter, ChildParameter];
+            public IReadOnlyList<IParameter> GetParameters() => Parameters;
+        }
+
         [Configuration("Probe.Renamed")]
         public sealed record Renamed<T, [ConfigurationChoice("Tag")] TTag> : IProbe<T> where TTag : ITag<T>
         {
@@ -156,6 +170,24 @@ public sealed class ConsumerDeclarationTests
             .ShouldBe(new ValidationDiagnostic("root.Child", "Cannot infer T for 'Probe.Measured'."));
         catalog.FindCompatible(Paired("Numbered", "Probe.Texts"), "Child", slot)
             .Single(match => match.Description.Id == "Probe.Texts").Compatibility.ShouldBe(ConfigurationCompatibility.Conditional);
+    }
+
+    [Fact]
+    public void AKnownArgumentThatAChildSlotRejectsIsReportedInsteadOfThrown()
+    {
+        var catalog = ConfigurationCatalog.Discover(Owners.Value);
+        var slot = Slot(Owners.Value, typeof(string));
+        var open = new ConfigurationDocument(new ConfigurationDefinition("Probe.Limited", [("Width", new ConfigurationDefinition("Probe.Wide"))]));
+
+        catalog.CheckBuild(open, slot).Diagnostics.ShouldHaveSingleItem()
+            .ShouldBe(new ValidationDiagnostic("root", "Cannot infer TOther for 'Probe.Limited'."));
+        catalog.CheckBuild(open.WithParameterValue("Child", new ConfigurationDefinition("Probe.Texts")), slot).Diagnostics.ShouldHaveSingleItem()
+            .ShouldBe(new ValidationDiagnostic("root", "'Probe.Limited' does not fit IProbe<String>. Its constraints reject String, Double."));
+        // The child binds TOther through the known text argument, so the rejected owner is reported as well.
+        catalog.CheckBuild(open.WithParameterValue("Child", new ConfigurationDefinition("Probe.Measured")), slot).Diagnostics
+            .Select(diagnostic => diagnostic.Path).ShouldBe<string>(["root", "root.Child"]);
+        catalog.FindCompatible(slot).Single(match => match.Description.Id == "Probe.Limited").Reason
+            .ShouldBe("The bound declaration cannot be described.");
     }
 
     // An open description reads the names of the members, and a closed one the names in the static list.

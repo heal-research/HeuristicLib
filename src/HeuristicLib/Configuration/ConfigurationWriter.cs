@@ -147,14 +147,8 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> iden
     {
         if (descriptions.TryGetValue(type, out var entry))
             return entry;
-        try
-        {
-            entry = (new ConfigurationDescription(id, open, conversions).BindArguments(type, type.GetGenericArguments()), null);
-        }
-        catch (Exception error) when (ConfigurationDescription.IsDeclarationError(error))
-        {
-            entry = (null, ConfigurationDescription.Unwrap(error).Message);
-        }
+        entry = ConfigurationDescription.Attempt(
+            () => new ConfigurationDescription(id, open, conversions).WithArguments(type, type.GetGenericArguments()));
         descriptions.Add(type, entry);
         return entry;
     }

@@ -76,15 +76,10 @@ public sealed class ConfigurationCatalog
 
     private ConfigurationDescription? TryDescribe(string id, List<ValidationDiagnostic>? diagnostics = null)
     {
-        try
-        {
-            return Describe(id);
-        }
-        catch (Exception exception) when (ConfigurationDescription.IsDeclarationError(exception))
-        {
-            diagnostics?.Add(new ValidationDiagnostic(id, ConfigurationDescription.Unwrap(exception).Message));
-            return null;
-        }
+        var (description, error) = ConfigurationDescription.Attempt(() => Describe(id));
+        if (error is not null)
+            diagnostics?.Add(new ValidationDiagnostic(id, error));
+        return description;
     }
 
     /// <summary>Describes a selected configuration without constructing it. Bind a slot to refine generic inputs.</summary>
