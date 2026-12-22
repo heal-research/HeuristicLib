@@ -35,63 +35,104 @@ public class ProblemGenerationTests
     [Fact]
     public void CreateSymbolicRegressionProblem_ReadsAFileAgainAfterItChanged()
     {
-        WithTemporaryFile(".csv", file =>
-        {
-            var parameters = new SymRegExperimentParameters { TrainingSplit = 1.0 };
-            File.WriteAllText(file, "x,y\n1,1\n2,2\n3,3\n");
-            ProblemGeneration.CreateSymbolicRegressionProblem(file, parameters).TrainingData.RowCount.ShouldBe(3);
+        using var file = new TemporaryFile(".csv", "x,y\n1,1\n2,2\n3,3\n");
+        var parameters = new SymRegExperimentParameters { TrainingSplit = 1.0 };
+        ProblemGeneration.CreateSymbolicRegressionProblem(file.Path, parameters).TrainingData.RowCount.ShouldBe(3);
 
-            File.WriteAllText(file, "u,v,y\n1,5,1\n2,6,2\n3,9,3\n4,1,1\n");
-            var problem = ProblemGeneration.CreateSymbolicRegressionProblem(file, parameters);
+        File.WriteAllText(file.Path, "u,v,y\n1,5,1\n2,6,2\n3,9,3\n4,1,1\n");
+        var problem = ProblemGeneration.CreateSymbolicRegressionProblem(file.Path, parameters);
 
-            problem.TrainingData.RowCount.ShouldBe(4);
-            problem.TrainingData.Inputs.Columns.Select(column => column.Name).ShouldBe(["u", "v"]);
-        });
+        problem.TrainingData.RowCount.ShouldBe(4);
+        problem.TrainingData.Inputs.Columns.Select(column => column.Name).ShouldBe(["u", "v"]);
+    }
+
+    // A file counts as changed when its length differs, or its write time does.
+    [Theory]
+    [InlineData(new[] { "1 0 0", "2 3 4", "3 6 8", "4 9 12" }, 0, 15.0)]
+    [InlineData(new[] { "1 0 0", "2 3 4", "3 0 1" }, 1, 1.0)]
+    public void CreateTravellingSalesmanProblem_ReadsAFileAgainAfterItChanged(string[] cities, int secondsLater, double firstToLast)
+    {
+        using var file = new TemporaryFile(".tsp", Tsplib("1 0 0", "2 3 4", "3 6 8"));
+        var lastWrite = File.GetLastWriteTimeUtc(file.Path);
+        ProblemGeneration.CreateTravellingSalesmanProblem(file.Path).ProblemData.GetDistance(0, 2).ShouldBe(10.0);
+
+        File.WriteAllText(file.Path, Tsplib(cities));
+        File.SetLastWriteTimeUtc(file.Path, lastWrite.AddSeconds(secondsLater));
+        var data = ProblemGeneration.CreateTravellingSalesmanProblem(file.Path).ProblemData;
+
+        data.NumberOfCities.ShouldBe(cities.Length);
+        data.GetDistance(0, cities.Length - 1).ShouldBe(firstToLast);
     }
 
     [Fact]
-    public void CreateTravellingSalesmanProblem_ReadsAFileAgainAfterItChanged()
+    public void CreateTravellingSalesmanProblem_FollowsASymbolicLinkToAChangedFile()
     {
-        WithTemporaryFile(".tsp", file =>
-        {
-            File.WriteAllText(file, Tsplib("1 0 0", "2 3 4", "3 6 8"));
-            ProblemGeneration.CreateTravellingSalesmanProblem(file).ProblemData.NumberOfCities.ShouldBe(3);
+        using var target = new TemporaryFile(".tsp", Tsplib("1 0 0", "2 3 4", "3 6 8"));
+        var link = target.Path + ".link";
+        CreateSymbolicLinkOrSkip(() => File.CreateSymbolicLink(link, target.Path));
 
-            File.WriteAllText(file, Tsplib("1 0 0", "2 3 4", "3 6 8", "4 9 12"));
-            ProblemGeneration.CreateTravellingSalesmanProblem(file).ProblemData.NumberOfCities.ShouldBe(4);
-        });
+        try
+        {
+            ProblemGeneration.CreateTravellingSalesmanProblem(link).ProblemData.NumberOfCities.ShouldBe(3);
+
+            File.WriteAllText(target.Path, Tsplib("1 0 0", "2 3 4", "3 6 8", "4 9 12"));
+            ProblemGeneration.CreateTravellingSalesmanProblem(link).ProblemData.NumberOfCities.ShouldBe(4);
+        }
+        finally
+        {
+            File.Delete(link);
+        }
     }
 
-    // Repeated runs over one file share its data instead of holding one distance matrix each.
+    // The operating system resolves the link ../data.tsp in the real directory a/b, not next to the linked one.
+    [Fact]
+    public void CreateTravellingSalesmanProblem_FollowsARelativeLinkInALinkedDirectory()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var directory = root.CreateSubdirectory("a/b").FullName;
+            File.WriteAllText(Path.Combine(root.FullName, "a", "data.tsp"), Tsplib("1 0 0", "2 3 4", "3 6 8"));
+            var linkedDirectory = Path.Combine(root.FullName, "linked");
+            CreateSymbolicLinkOrSkip(() =>
+            {
+                File.CreateSymbolicLink(Path.Combine(directory, "current.tsp"), Path.Combine("..", "data.tsp"));
+                Directory.CreateSymbolicLink(linkedDirectory, directory);
+            });
+
+            ProblemGeneration.CreateTravellingSalesmanProblem(Path.Combine(linkedDirectory, "current.tsp")).ProblemData.NumberOfCities.ShouldBe(3);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    private static void CreateSymbolicLinkOrSkip(Action create)
+    {
+        try
+        {
+            create();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Assert.Skip("The account may not create symbolic links.");
+        }
+    }
+
     [Fact]
     public void CreateTravellingSalesmanProblem_SharesTheDataOfAnUnchangedFile()
     {
-        WithTemporaryFile(".tsp", file =>
-        {
-            File.WriteAllText(file, Tsplib("1 0 0", "2 3 4", "3 6 8"));
+        using var file = new TemporaryFile(".tsp", Tsplib("1 0 0", "2 3 4", "3 6 8"));
 
-            var first = ProblemGeneration.CreateTravellingSalesmanProblem(file);
-            var second = ProblemGeneration.CreateTravellingSalesmanProblem(file);
+        var first = ProblemGeneration.CreateTravellingSalesmanProblem(file.Path);
+        var second = ProblemGeneration.CreateTravellingSalesmanProblem(file.Path);
 
-            second.ProblemData.ShouldBeSameAs(first.ProblemData);
-        });
+        second.ProblemData.ShouldBeSameAs(first.ProblemData);
     }
 
     private static string Tsplib(params string[] cities) =>
         $"NAME: test\nTYPE: TSP\nDIMENSION: {cities.Length}\nEDGE_WEIGHT_TYPE: EUC_2D\nNODE_COORD_SECTION\n{string.Join('\n', cities)}\nEOF\n";
-
-    private static void WithTemporaryFile(string extension, Action<string> test)
-    {
-        var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + extension);
-        try
-        {
-            test(file);
-        }
-        finally
-        {
-            File.Delete(file);
-        }
-    }
 
     private static IReadOnlyList<double> EvaluateTwoObjectives(double[] objectives)
     {

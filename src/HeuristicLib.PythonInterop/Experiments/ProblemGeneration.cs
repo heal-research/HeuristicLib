@@ -135,14 +135,24 @@ public class ProblemGeneration
     private static TData ReadCached<TKey, TData>(ConcurrentDictionary<TKey, FileData<TData>> cache, TKey key, string file, Func<TData> read)
         where TKey : notnull
     {
-        var info = new FileInfo(file);
-        var length = info.Length;
-        var lastWrite = info.LastWriteTimeUtc;
+        var (lastWrite, length) = ReadFileVersion(file);
 
         return cache.AddOrUpdate(
             key,
             _ => new FileData<TData>(lastWrite, length, read()),
             (_, cached) => cached.LastWrite == lastWrite && cached.Length == length ? cached : new FileData<TData>(lastWrite, length, read())).Data;
+    }
+
+    private static (DateTime LastWrite, long Length) ReadFileVersion(string file)
+    {
+        var info = new FileInfo(file);
+        if (info.LinkTarget is null)
+            return (info.LastWriteTimeUtc, info.Length);
+
+        // The properties of a symbolic link do not change with the file it refers to. Opening the link lets the operating
+        // system find that file, also when the link is relative and its directory is a link itself.
+        using var handle = File.OpenHandle(file, share: FileShare.ReadWrite | FileShare.Delete);
+        return (File.GetLastWriteTimeUtc(handle), RandomAccess.GetLength(handle));
     }
 
     private sealed record FileData<TData>(DateTime LastWrite, long Length, TData Data);
