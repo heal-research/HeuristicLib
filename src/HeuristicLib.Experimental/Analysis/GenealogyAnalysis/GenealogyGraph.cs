@@ -71,17 +71,22 @@ public class GenealogyGraph<TCandidate> : IRunResult where TCandidate : notnull
         }
     }
 
+    /// <summary>Closes the generation in progress and starts the next one with the survivors.</summary>
+    /// <param name="survivors">The survivors, best first. Equal survivors become one node, ranked by the first of them.</param>
+    /// <param name="saveSpace">Keeps parent links for the latest generation only.</param>
     public void SetAsNewGeneration(IEnumerable<TCandidate> survivors, bool saveSpace = false)
     {
         lock (sync)
         {
             var current = nodes[^1];
             var newGeneration = new Dictionary<TCandidate, Node>(current.Comparer);
-            var rank = 0;
-            foreach (var survivor in survivors)
+            foreach (var (rank, survivor) in survivors.Index())
             {
-                var newNode = new Node(nextId++, survivor, nodes.Count, 0, rank++);
-                newGeneration[survivor] = newNode;
+                if (newGeneration.ContainsKey(survivor))
+                    continue;
+
+                var newNode = new Node(nextId++, survivor, nodes.Count, 0, rank);
+                newGeneration.Add(survivor, newNode);
                 if (current.TryGetValue(survivor, out var oldNode))
                     oldNode.Link(newNode);
             }
@@ -211,6 +216,7 @@ public class GenealogyGraph<TCandidate> : IRunResult where TCandidate : notnull
         public int Generation { get; } = generation;
         /// <summary>Survivors start at layer zero. Observing another parent can move an offspring and its descendants deeper.</summary>
         public int Layer { get; private set; } = layer;
+        /// <summary>The position of a survivor in its generation, counting from the best at zero, or -1 for an offspring.</summary>
         public int Rank { get; } = rank;
 
         public IReadOnlyCollection<Node> Children => children;
