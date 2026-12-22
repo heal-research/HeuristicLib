@@ -11,7 +11,7 @@ Publishing puts the assemblies on disk. Loading connects one Python process to t
 ## Requirements
 
 - .NET 10 SDK or later
-- Python 3.10 or newer
+- Python 3.12 or newer
 - A local clone of HeuristicLib
 
 Create a virtual environment and install pythonnet:

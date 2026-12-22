@@ -2,7 +2,7 @@
 name = "heuristiclib-python-samples"
 version = "0.1.0"
 description = "Python demonstrations that drive HeuristicLib through pythonnet"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 dependencies = []
 
 # Each sample group includes pythonnet so that `pip install --group <name>` is self-contained.
