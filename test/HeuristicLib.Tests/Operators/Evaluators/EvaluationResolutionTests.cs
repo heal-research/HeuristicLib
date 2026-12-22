@@ -10,7 +10,7 @@ namespace HEAL.HeuristicLib.Tests.Operators.Evaluators;
 public sealed class EvaluationResolutionTests
 {
     private static readonly FuncProblem<int, DummySearchSpace<int>> Problem = FuncProblem.Create(static (int x) => x, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
-    // The store follows MemoryCache and rejects a negative argument; the configuration setting caches nothing instead.
+    // The store rejects a negative argument; the configuration setting caches nothing instead.
     [Fact]
     public void Cache_TheStoreRejectsANegativeLimitThatTheConfigurationAccepts()
     {
@@ -21,19 +21,24 @@ public sealed class EvaluationResolutionTests
         preparations.ShouldBe(1);
     }
 
-    // Size limits: zero stores nothing, and one and two bound storage at that count.
-    [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void Cache_EntryLimitBoundsStorageAndClearInvalidatesAllEntries(int capacity)
+    // Whether a candidate is evaluated again changes its stochastic score, so the seed must decide which entries remain.
+    [Fact]
+    public void Cache_WithASizeLimitGivesTheSameScoresForTheSameSeed()
     {
-        var cache = new EvaluationCache<int>(capacity);
-        for (var key = 0; key < 10; key++)
-            cache.Set(key, new ObjectiveVector(key));
-        Enumerable.Range(0, 10).Count(key => cache.TryGet(key, out _)).ShouldBeLessThanOrEqualTo(capacity);
-        cache.Clear();
-        Enumerable.Range(0, 10).Select(key => cache.TryGet(key, out _)).ShouldAllBe(found => !found);
+        var source = new StochasticEvaluator().Cached(sizeLimit: 60);
+
+        var runs = Enumerable.Range(0, 10).Select(_ => Scores(seed: 1)).ToArray();
+
+        runs.Count(scores => scores.SequenceEqual(runs[0])).ShouldBe(runs.Length);
+
+        double[] Scores(int seed)
+        {
+            var executor = Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), source);
+            var random = RandomNumberGenerator.Create(seed);
+            return Enumerable.Range(0, 5_000)
+                .Select(call => executor.Evaluate([random.NextInt(100)], random.Fork(call))[0][0])
+                .ToArray();
+        }
     }
 
     [Theory]
@@ -176,6 +181,12 @@ public sealed class EvaluationResolutionTests
     private static IReadOnlyList<ObjectiveVector> Evaluate(IEvaluationExecutor<int> executor, params int[] candidates)
     {
         return executor.Evaluate(candidates, RandomNumberGenerator.Create(1));
+    }
+
+    private sealed record StochasticEvaluator : StatelessEvaluator<int>
+    {
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random) =>
+            candidates.Select((_, index) => new ObjectiveVector(random.Fork(index).NextDouble())).ToArray();
     }
 
     private sealed record CountingEvaluator(Action Prepare, Action EvaluateCall) : Evaluator<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>
