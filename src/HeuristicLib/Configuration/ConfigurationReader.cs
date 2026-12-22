@@ -18,11 +18,14 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
 
     private static readonly MethodInfo OwnedValueArray = typeof(ValueArray).GetMethod(nameof(ValueArray.FromOwnedArray))!;
 
-    private enum Mode
+    /// <summary>A checked definition with its supplied inputs: decoded settings, plans of children and arrays of plans.</summary>
+    /// <remarks>All references to one definition share its plan, and with it the constructed instance.</remarks>
+    private sealed class Plan(ConfigurationDescription description, string path)
     {
-        Collect,
-        Check,
-        Construct
+        public ConfigurationDescription Description { get; } = description;
+        public string Path { get; } = path;
+        public Dictionary<string, object?> Inputs { get; } = new(StringComparer.Ordinal);
+        public IConfigurationNode? Instance { get; set; }
     }
 
     /// <summary>A definition's description for a slot. Without a type, the description is the open or partially bound one.</summary>
@@ -35,16 +38,11 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
     private readonly Dictionary<(ConfigurationDefinition, Type), Binding> bindings = new(new IdentityComparer());
     private readonly Dictionary<string, Type> referenced = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Type[]> conflicts = new(StringComparer.Ordinal);
-
-    private readonly List<ValidationDiagnostic> diagnostics = [];
-    private readonly Dictionary<string, object?> visited = new(StringComparer.Ordinal);
-    private Dictionary<string, List<Type>> uses = new(StringComparer.Ordinal);
-    // Keep the definition id separate because it can itself contain path syntax such as "].ChildOperators[0".
-    private readonly Dictionary<(string? Definition, string Path), object?> decoded = [];
-    private string? currentDefinition;
     // Inference follows references only when they all resolve without a cycle.
     private bool follow = true;
-    private Mode mode;
+
+    private readonly List<ValidationDiagnostic> diagnostics = [];
+    private readonly Dictionary<string, Plan?> named = new(StringComparer.Ordinal);
 
     /// <summary>Describes the child slot at the path, bound as far as the draft determines it. Reports and constructs nothing.</summary>
     /// <remarks>
@@ -56,8 +54,8 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
     {
         follow = document.ValidateReferences().IsValid;
         document.ValidateDepth(follow).ThrowIfInvalid();
-        if (follow && document.Definitions.Count > 0)
-            Resolve(root);
+        if (follow)
+            ResolveReferences(root);
 
         var slot = root;
         ParameterDescription? parameter = null;
@@ -77,132 +75,60 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
     /// <summary>Reports every finding for the root in the slot without invoking a configuration constructor.</summary>
     internal ValidationReport Check(Type slot)
     {
-        if (document.Definitions.Count > 0)
-            Resolve(slot);
-        Walk(Mode.Check, slot);
+        PlanRoot(slot);
         return new ValidationReport(diagnostics.ToValueArray());
     }
 
     /// <summary>Constructs the root after a successful check, with one instance per reachable named definition.</summary>
     internal IConfigurationNode Build(Type slot)
     {
-        var report = Check(slot);
-        if (!report.IsValid)
-            throw ValidationReport.Failure(Summary, report.Diagnostics);
-        var root = Walk(Mode.Construct, slot);
-        if (diagnostics.Count > 0)
-            throw ValidationReport.Failure(Summary, diagnostics);
-        return (IConfigurationNode)root!;
+        var root = PlanRoot(slot);
+        return diagnostics.Count == 0 ? Construct(root!) : throw ValidationReport.Failure(Summary, diagnostics);
     }
 
-    private object? Walk(Mode walk, Type slot)
+    private Plan? PlanRoot(Type slot)
     {
-        mode = walk;
-        diagnostics.Clear();
-        visited.Clear();
-        return Visit(document.Root, slot, "root");
+        ResolveReferences(slot);
+        return PlanDefinition(document.Root, slot, "root", diagnostics.Count);
     }
 
-    // Each pass can type further references from their uses. A type, once inferred, stays the same in later passes.
-    private void Resolve(Type slot)
-    {
-        var progressed = true;
-        while (progressed)
-        {
-            uses = new(StringComparer.Ordinal);
-            Walk(Mode.Collect, slot);
-            progressed = false;
-            foreach (var (id, candidates) in uses)
-            {
-                if (referenced.ContainsKey(id) || conflicts.ContainsKey(id))
-                    continue;
-                if (candidates.Count == 1)
-                {
-                    referenced.Add(id, candidates[0]);
-                    progressed = true;
-                }
-                else if (candidates.Count > 1)
-                {
-                    conflicts.Add(id, [.. candidates]);
-                }
-            }
-
-            // A definition that no use can type may still determine its own type, for example in a slot it does not fit.
-            if (!progressed)
-            {
-                foreach (var id in uses.Keys)
-                {
-                    if (referenced.ContainsKey(id) || conflicts.ContainsKey(id))
-                        continue;
-                    var own = Bind(document.Definitions[id], typeof(IConfigurationNode)).Type;
-                    if (own is not null)
-                    {
-                        referenced.Add(id, own);
-                        progressed = true;
-                    }
-                }
-            }
-            if (progressed)
-                bindings.Clear();
-        }
-    }
-
-    private object? Visit(Value value, Type slot, string path)
+    // A plan without findings holds everything that construction needs. With findings, only the findings matter.
+    private Plan? PlanChild(Value value, Type slot, string path)
     {
         switch (value)
         {
             case ConfigurationDefinition definition:
-                return Definition(definition, slot, path, diagnostics.Count);
+                return PlanDefinition(definition, slot, path, diagnostics.Count);
             case Value.Reference link:
-                return Referenced(link.Id, slot, path);
+                return PlanReference(link.Id, slot, path);
             default:
                 Report(path, "expected a configuration.");
                 return null;
         }
     }
 
-    private object? Referenced(string id, Type slot, string path)
+    private Plan? PlanReference(string id, Type slot, string path)
     {
-        if (!document.Definitions.TryGetValue(id, out var definition))
-        {
-            Report(path, $"Missing definition '{id}'.");
-            return null;
-        }
-        var type = referenced.GetValueOrDefault(id);
-        if (mode == Mode.Collect && type is null)
-        {
-            if (!uses.TryGetValue(id, out var candidates))
-            {
-                candidates = [];
-                uses.Add(id, candidates);
-            }
-            var candidate = Bind(definition, slot).Type;
-            if (candidate is not null && !candidates.Contains(candidate))
-                candidates.Add(candidate);
-        }
-
         // A use that the definition cannot fill explains why the definition stays unresolved.
         var start = diagnostics.Count;
+        var definition = document.Definitions[id];
+        var type = referenced.GetValueOrDefault(id);
         var actual = type ?? types.GetValueOrDefault(definition.Type);
-        if (mode != Mode.Collect && actual is not null && !GenericBinding.Fits(actual, slot))
+        if (actual is not null && !GenericBinding.Fits(actual, slot))
             Report(path, $"'{id}' does not fit {ExecutionSignature.Name(slot)}.");
-        if (visited.TryGetValue(id, out var instance))
-            return instance;
+        if (named.TryGetValue(id, out var plan))
+            return plan;
 
-        visited.Add(id, null);
         var at = $"definitions[{id}]";
         if (conflicts.TryGetValue(id, out var alternatives))
             Report(at, $"Its uses require different types: {string.Join(", ", alternatives.Select(ExecutionSignature.Name))}.");
-        var parent = currentDefinition;
-        currentDefinition = id;
-        instance = Definition(definition, type ?? typeof(IConfigurationNode), at, start);
-        currentDefinition = parent;
-        visited[id] = instance;
-        return instance;
+        plan = PlanDefinition(definition, type ?? typeof(IConfigurationNode), at, start);
+        named.Add(id, plan);
+        return plan;
     }
 
-    // Child findings make an unresolved argument a consequence, so it is reported only for a definition without them.
-    private object? Definition(ConfigurationDefinition definition, Type slot, string path, int start)
+    // Findings since the start make an unresolved argument a consequence, so it is reported only without them.
+    private Plan? PlanDefinition(ConfigurationDefinition definition, Type slot, string path, int start)
     {
         var binding = Bind(definition, slot);
         if (binding.Error is not null)
@@ -215,34 +141,24 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         foreach (var (name, _) in supplied)
         {
             if (!description.Parameters.ContainsKey(name))
-                Report(Join(path, name), $"unknown setting on '{definition.Type}'.");
+                Report($"{path}.{name}", $"unknown setting on '{definition.Type}'.");
         }
 
-        var values = mode == Mode.Construct ? new Dictionary<string, object?>(StringComparer.Ordinal) : null;
+        var plan = new Plan(description, path);
         foreach (var parameter in description.Parameters.Values)
         {
-            var at = Join(path, parameter.Name);
+            var at = $"{path}.{parameter.Name}";
             if (supplied.TryGetValue(parameter.Name, out var value))
-            {
-                var input = Input(value, parameter, at);
-                values?.Add(parameter.Name, input);
-            }
+                plan.Inputs.Add(parameter.Name, PlanInput(value, parameter, at));
             else if (parameter.IsRequired)
-            {
                 Report(at, "missing required setting.");
-            }
         }
-
-        if (binding.Type is null)
-        {
-            if (binding.Unresolved is not null && diagnostics.Count == start)
-                Report(path, binding.Unresolved);
-            return null;
-        }
-        return values is null || diagnostics.Count > 0 ? null : Construct(description, values, path);
+        if (binding.Unresolved is not null && diagnostics.Count == start)
+            Report(path, binding.Unresolved);
+        return plan;
     }
 
-    private object? Input(Value value, ParameterDescription parameter, string path)
+    private object? PlanInput(Value value, ParameterDescription parameter, string path)
     {
         if (value == Value.Null)
         {
@@ -251,28 +167,16 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             return null;
         }
         if (parameter.Participation == ParameterParticipation.Setting)
-            return Setting(value, parameter, path);
+            return DecodeSetting(value, parameter, path);
         if (!parameter.IsList)
-            return Visit(value, parameter.ValueType, path);
-        if (value is not Value.Sequence list)
-        {
-            Report(path, "expected a configuration list.");
-            return null;
-        }
-
-        var items = mode == Mode.Construct ? Array.CreateInstance(parameter.ValueType, list.Items.Count) : null;
-        for (var i = 0; i < list.Items.Count; i++)
-        {
-            var item = Visit(list.Items[i], parameter.ValueType, $"{path}[{i}]");
-            items?.SetValue(item, i);
-        }
-        // Constructors accept the array directly. WithParameterValue requires the descriptor's ValueArray<T>.
-        if (items is null || parameter.ConstructorArgument is not null)
-            return items;
-        return OwnedValueArray.MakeGenericMethod(parameter.ValueType).Invoke(null, [items]);
+            return PlanChild(value, parameter.ValueType, path);
+        if (value is Value.Sequence list)
+            return list.Items.Select((item, i) => PlanChild(item, parameter.ValueType, $"{path}[{i}]")).ToArray();
+        Report(path, "expected a configuration list.");
+        return null;
     }
 
-    private object? Setting(Value value, ParameterDescription parameter, string path)
+    private object? DecodeSetting(Value value, ParameterDescription parameter, string path)
     {
         // A semantic choice selects a type argument, which binding consumes. The constructor does not receive it.
         if (parameter.Choices.Count > 0)
@@ -282,47 +186,127 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             return null;
         }
         // An open setting type is reported as an unresolved argument of its owner.
-        if (mode == Mode.Collect || parameter.ValueType.ContainsGenericParameters)
-            return null;
-        // Construction follows a successful check, which decoded every setting that it reaches.
-        if (mode == Mode.Construct)
-            return decoded[(currentDefinition, path)];
-        decoded[(currentDefinition, path)] = settings.Decode(value, parameter.ValueType, path, diagnostics);
-        return null;
+        return parameter.ValueType.ContainsGenericParameters ? null : settings.Decode(value, parameter.ValueType, path, diagnostics);
     }
 
-    private object? Construct(ConfigurationDescription description, Dictionary<string, object?> values, string path)
+    private static IConfigurationNode Construct(Plan plan)
     {
-        var arguments = new object?[description.Constructor.GetParameters().Length];
-        foreach (var parameter in description.Parameters.Values)
+        if (plan.Instance is not null)
+            return plan.Instance;
+        // Omitted inputs keep the defaults of the constructor and the property initializers.
+        var constructor = plan.Description.Constructor;
+        var arguments = new object?[constructor.GetParameters().Length];
+        Array.Fill(arguments, Type.Missing);
+        var properties = new List<(string Name, object? Value)>();
+        foreach (var parameter in plan.Description.Parameters.Values)
         {
+            if (!plan.Inputs.TryGetValue(parameter.Name, out var input))
+                continue;
+            var value = ConstructInput(input, parameter);
             if (parameter.ConstructorArgument is ParameterInfo argument)
-                arguments[argument.Position] = values.GetValueOrDefault(parameter.Name, Type.Missing);
+                arguments[argument.Position] = value;
+            else if (parameter.Parameter is not null)
+                properties.Add((parameter.Name, value));
         }
         try
         {
-            var node = (IConfigurationNode)description.Constructor.Invoke(arguments);
-            foreach (var parameter in description.Parameters.Values)
-            {
-                if (parameter.ConstructorArgument is null && parameter.Parameter is not null && values.TryGetValue(parameter.Name, out var value))
-                    node = node.WithParameterValue(parameter.Name, value);
-            }
+            var node = (IConfigurationNode)constructor.Invoke(arguments);
+            foreach (var (name, value) in properties)
+                node = node.WithParameterValue(name, value);
+            plan.Instance = node;
             return node;
         }
         catch (Exception error) when (error is TargetInvocationException or ArgumentException or InvalidOperationException)
         {
-            Report(path, Detail(error));
-            return null;
+            throw ValidationReport.Failure(Summary, [new ValidationDiagnostic(plan.Path, Detail(error))]);
         }
     }
 
-    private void Report(string path, string message)
+    private static object? ConstructInput(object? input, ParameterDescription parameter)
     {
-        if (mode != Mode.Collect)
-            diagnostics.Add(new ValidationDiagnostic(path, message));
+        if (input is Plan child)
+            return Construct(child);
+        if (input is not Plan?[] plans)
+            return input;
+        var items = Array.CreateInstance(parameter.ValueType, plans.Length);
+        for (var i = 0; i < plans.Length; i++)
+            items.SetValue(Construct(plans[i]!), i);
+        // Constructors accept the array directly. WithParameterValue requires the descriptor's ValueArray<T>.
+        return parameter.ConstructorArgument is null ? OwnedValueArray.MakeGenericMethod(parameter.ValueType).Invoke(null, [items]) : items;
     }
 
-    private static string Join(string path, string name) => $"{path}.{name}";
+    private void Report(string path, string message) => diagnostics.Add(new ValidationDiagnostic(path, message));
+
+    /// <summary>Types each reachable named definition from all its uses. Requires resolvable, acyclic references.</summary>
+    /// <remarks>Each pass can type further definitions, because a new type closes further slots. A type, once inferred, stays the same.</remarks>
+    private void ResolveReferences(Type root)
+    {
+        if (document.Definitions.Count == 0)
+            return;
+        Dictionary<string, List<Type>> uses;
+        do
+        {
+            bindings.Clear();
+            uses = new(StringComparer.Ordinal);
+            CollectUses(document.Root, root, uses);
+        }
+        while (AddUsedTypes(uses) || AddOwnTypes(uses.Keys));
+    }
+
+    // The types that the uses of each definition require. A definition contributes the uses inside it once.
+    private void CollectUses(ConfigurationDefinition definition, Type slot, Dictionary<string, List<Type>> uses)
+    {
+        var description = Bind(definition, slot).Description;
+        if (description is null)
+            return;
+        foreach (var (parameter, value) in Children(definition, description))
+        {
+            if (value is ConfigurationDefinition child)
+                CollectUses(child, parameter.ValueType, uses);
+            if (value is not Value.Reference link)
+                continue;
+            var target = document.Definitions[link.Id];
+            var type = referenced.GetValueOrDefault(link.Id);
+            var first = uses.TryAdd(link.Id, []);
+            var candidate = type is null ? Bind(target, parameter.ValueType).Type : null;
+            if (candidate is not null && !uses[link.Id].Contains(candidate))
+                uses[link.Id].Add(candidate);
+            if (first)
+                CollectUses(target, type ?? typeof(IConfigurationNode), uses);
+        }
+    }
+
+    private bool AddUsedTypes(Dictionary<string, List<Type>> uses)
+    {
+        var progressed = false;
+        foreach (var (id, candidates) in uses.Where(use => IsUndecided(use.Key)))
+        {
+            if (candidates.Count > 1)
+                conflicts.Add(id, [.. candidates]);
+            if (candidates.Count != 1)
+                continue;
+            referenced.Add(id, candidates[0]);
+            progressed = true;
+        }
+        return progressed;
+    }
+
+    // A definition that no use can type may still determine its own type, for example in a slot it does not fit.
+    private bool AddOwnTypes(IEnumerable<string> ids)
+    {
+        var progressed = false;
+        foreach (var id in ids.Where(IsUndecided))
+        {
+            var own = Bind(document.Definitions[id], typeof(IConfigurationNode)).Type;
+            if (own is null)
+                continue;
+            referenced.Add(id, own);
+            progressed = true;
+        }
+        return progressed;
+    }
+
+    private bool IsUndecided(string id) => !referenced.ContainsKey(id) && !conflicts.ContainsKey(id);
 
     private static string Detail(Exception error)
     {
@@ -448,27 +432,32 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
     private IEnumerable<(string Name, Type Pattern, Type Actual)> Inputs(ConfigurationDefinition definition,
         ConfigurationDescription description, ConfigurationDescription partial)
     {
-        foreach (var (name, declared) in description.Parameters)
+        foreach (var (declared, item) in Children(definition, description))
         {
-            if (declared.Participation == ParameterParticipation.Setting || !definition.Parameters.TryGetValue(name, out var value))
-                continue;
-            var slot = partial.Parameters[name].ValueType;
-            if (!slot.ContainsGenericParameters)
-                continue;
-            foreach (var item in Items(value, declared.IsList))
-            {
-                var actual = TypeOf(item, slot);
-                if (actual is not null)
-                    yield return (name, declared.ValueType, actual);
-            }
+            var slot = partial.Parameters[declared.Name].ValueType;
+            var actual = slot.ContainsGenericParameters ? TypeOf(item, slot) : null;
+            if (actual is not null)
+                yield return (declared.Name, declared.ValueType, actual);
         }
     }
 
-    private static IEnumerable<Value> Items(Value value, bool list)
+    // The values supplied for the child slots and reference lists. A list supplies one value per item.
+    private static IEnumerable<(ParameterDescription Slot, Value Value)> Children(ConfigurationDefinition definition, ConfigurationDescription description)
     {
-        if (!list)
-            return [value];
-        return value is Value.Sequence sequence ? sequence.Items : [];
+        foreach (var slot in description.Parameters.Values)
+        {
+            if (slot.Participation == ParameterParticipation.Setting || !definition.Parameters.TryGetValue(slot.Name, out var value))
+                continue;
+            if (!slot.IsList)
+            {
+                yield return (slot, value);
+            }
+            else if (value is Value.Sequence list)
+            {
+                foreach (var item in list.Items)
+                    yield return (slot, item);
+            }
+        }
     }
 
     // A referenced type supplies arguments only where it fits, so that its use reports the misfit.
@@ -479,7 +468,7 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             ConfigurationDefinition definition => Bind(definition, slot).Type,
             Value.Reference when !follow => null,
             Value.Reference link when referenced.TryGetValue(link.Id, out var type) => GenericBinding.Fits(type, slot) ? type : null,
-            Value.Reference link when document.Definitions.TryGetValue(link.Id, out var target) => Bind(target, slot).Type,
+            Value.Reference link => Bind(document.Definitions[link.Id], slot).Type,
             _ => null
         };
     }
