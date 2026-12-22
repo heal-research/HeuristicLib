@@ -129,7 +129,7 @@ public sealed class ConfigurationCatalog
     public ValueArray<ConfigurationMatch> FindCompatible(ConfigurationDocument document, string path, Type rootType, ExecutionSignature? execution = null)
     {
         RequireRootType(rootType);
-        var slot = new ConfigurationReader(Types, document.WithoutOccurrence(path), settings).ResolveSlot(rootType, path);
+        var slot = new ConfigurationBinder(Types, document.WithoutOccurrence(path), settings).ResolveSlot(rootType, path);
         return FindCompatible(slot, execution);
     }
 
