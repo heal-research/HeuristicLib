@@ -17,7 +17,7 @@ public sealed class NamedOperatorTests
         Counter explored = new(), childCalls = new();
         var countingExploration = CountingNamed("exploration", explored);
         ISubstitution[] observing = [leaf.Invocations.Counting(childCalls), countingExploration];
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var problem = FuncProblem.Create(static (int candidate) => candidate, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
         var typedScope = scope.For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(problem);
         var random = RandomNumberGenerator.Create(1);
@@ -52,7 +52,7 @@ public sealed class NamedOperatorTests
     {
         // The name resolves its child in the same scope, so the named and the plain mutator share the child's state.
         var problem = FuncProblem.Create(static (int candidate) => candidate, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
-        var scope = ResolutionScope.Create().For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(problem);
         IOperator<Creation, int> creator = new SequenceCreator();
         IOperator<Crossover, int> crossover = new SelectFirstParentCrossover<int>();
         IOperator<Evaluation, int> evaluator = new ProblemEvaluator<int>();
@@ -89,7 +89,7 @@ public sealed class NamedOperatorTests
         var counted = algorithm.Substitute(Substitution.Of<IAlgorithm<int, PopulationState<int>>>(
             selected => selected is INamedConfiguration { Name: "search" },
             selected => new CountedAlgorithm<int, PopulationState<int>, AlgorithmCallObservation<int, PopulationState<int>>>(selected, calls)));
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var problem = FuncProblem.Create(static (int candidate) => candidate, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
         var scope = root.For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(problem);
 

@@ -82,7 +82,9 @@ internal static class PythonRegressionData
         var first = values[0];
         for (var i = 1; i < values.Length; i++)
         {
+#pragma warning disable S1244 // exact comparison is the intended semantics here
             if (!values[i].Equals(first))
+#pragma warning restore S1244
                 return false;
         }
 

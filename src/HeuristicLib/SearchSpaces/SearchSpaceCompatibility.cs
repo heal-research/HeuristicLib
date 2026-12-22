@@ -52,27 +52,19 @@ public static class SearchSpaceCompatibility
         var searchSpaceName = searchSpace.GetType().Name;
         var incompatibilities = new List<Incompatibility>();
 
-        foreach (var spaceInvariant in spaceInvariants)
-        {
-            if (contract.Ensures(spaceInvariant) == false)
-            {
-                incompatibilities.Add(new Incompatibility(
-                    IncompatibilityReason.OutputMayLeaveTheSearchSpace,
-                    spaceInvariant.Name,
-                    $"{operatorName} does not ensure {spaceInvariant.Name}, which {searchSpaceName} requires of its members, so its output may leave the search space."));
-            }
-        }
+        incompatibilities.AddRange(spaceInvariants
+            .Where(invariant => contract.Ensures(invariant) == false)
+            .Select(invariant => new Incompatibility(
+                IncompatibilityReason.OutputMayLeaveTheSearchSpace,
+                invariant.Name,
+                $"{operatorName} does not ensure {invariant.Name}, which {searchSpaceName} requires of its members, so its output may leave the search space.")));
 
-        foreach (var requiredInvariant in required)
-        {
-            if (!IsEntailedByAny(spaceInvariants, requiredInvariant))
-            {
-                incompatibilities.Add(new Incompatibility(
-                    IncompatibilityReason.InputMayNotBeAccepted,
-                    requiredInvariant.Name,
-                    $"{operatorName} requires {requiredInvariant.Name} of its input, which {searchSpaceName} does not guarantee of its members, so the operator may be handed a candidate it cannot accept."));
-            }
-        }
+        incompatibilities.AddRange(required
+            .Where(invariant => !IsEntailedByAny(spaceInvariants, invariant))
+            .Select(invariant => new Incompatibility(
+                IncompatibilityReason.InputMayNotBeAccepted,
+                invariant.Name,
+                $"{operatorName} requires {invariant.Name} of its input, which {searchSpaceName} does not guarantee of its members, so the operator may be handed a candidate it cannot accept.")));
 
         return incompatibilities;
     }
@@ -85,14 +77,6 @@ public static class SearchSpaceCompatibility
 
     private static bool IsEntailedByAny<TCandidate>(IReadOnlyList<ICandidateInvariant<TCandidate>> available, ICandidateInvariant<TCandidate> needed)
     {
-        foreach (var invariant in available)
-        {
-            if (invariant.Implies(needed))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return available.Any(invariant => invariant.Implies(needed));
     }
 }

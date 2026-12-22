@@ -19,7 +19,7 @@ public sealed class AlgorithmInspectionTests
         var completions = new Counter();
         var duration = new Duration();
         var observed = new List<IAlgorithm<int, PopulationState<int>>>();
-        var scope = ResolutionScope.Create(time);
+        var scope = ResolutionScope.Create(time, TestContext.Current.CancellationToken);
         var analyzed = new CountingCompletions(algorithm.Substitute(algorithm.Iterations.Observing(observation => observed.Add(observation.Algorithm))), completions);
         var problem = FuncProblem.Create(static (int candidate) => candidate, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
         var executor = scope.For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(problem).Resolve(analyzed.Timed(duration));

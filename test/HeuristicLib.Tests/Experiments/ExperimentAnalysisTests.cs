@@ -34,7 +34,7 @@ public class ExperimentAnalysisTests
         var algorithm = new CountingExecutionAlgorithm(1, new CountingResolutionEvaluator());
         var calls = new Counter();
         var run = algorithm.Substitute(algorithm.Evaluator.Invocations.Counting(calls)).Repeat(2).CreateRun(
-            MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42));
+            MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         await run.Trials[0].Run.CompleteAsync();
         run.Trials[0].Run.Result(calls).CurrentCount.ShouldBe(1);
@@ -123,7 +123,7 @@ public class ExperimentAnalysisTests
         var second = new ValidationProbeProblem();
         var experiment = Experiment.Create([new ProbeAlgorithm(1).AsParameterGrid(), new ProbeAlgorithm(2).AsParameterGrid()], repetitions: 3);
 
-        var run = experiment.CreateRun([first, second], RandomNumberGenerator.Create(42));
+        var run = experiment.CreateRun([first, second], RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         run.Trials.Length.ShouldBe(12);
         first.SearchSpaceReads.ShouldBe(2);
@@ -146,7 +146,7 @@ public class ExperimentAnalysisTests
         failure.Message.ShouldContain("problem 1, parameter candidate 1, repetition 0");
         failure.InnerException.ShouldBeOfType<InvalidOperationException>();
 
-        var uncheckedRun = experiment.CreateRun([wide, narrow], RandomNumberGenerator.Create(42), validate: false);
+        var uncheckedRun = experiment.CreateRun([wide, narrow], RandomNumberGenerator.Create(42), validate: false, cancellationToken: TestContext.Current.CancellationToken);
         uncheckedRun.Trials.Length.ShouldBe(8);
         var rawRun = new ExperimentRun<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>,
             PopulationState<RealVector>, GeneticAlgorithm<RealVector>>(experiment, narrow, RandomNumberGenerator.Create(42));

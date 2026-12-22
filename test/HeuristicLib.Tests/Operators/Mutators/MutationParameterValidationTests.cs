@@ -23,10 +23,10 @@ public sealed class MutatorParameterSemanticsTests
         var realProblem = FuncProblem.Create(static (RealVector _) => 0.0, realSpace, SingleObjective.Minimize);
         var integerProblem = FuncProblem.Create(static (IntegerVector _) => 0.0, integerSpace, SingleObjective.Minimize);
 
-        ResolutionScope.Create()
+        ResolutionScope.Create(TestContext.Current.CancellationToken)
             .For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(realProblem)
             .Resolve(new GaussianMutator(value, mutationStrength: 1)).ShouldNotBeNull();
-        ResolutionScope.Create()
+        ResolutionScope.Create(TestContext.Current.CancellationToken)
             .For<IntegerVector, IntegerVectorSearchSpace, IProblem<IntegerVector, IntegerVectorSearchSpace>>(integerProblem)
             .Resolve(new IntegerUniformMutator { Positions = value }).ShouldNotBeNull();
     }

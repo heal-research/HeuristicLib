@@ -18,7 +18,7 @@ public class ObservationModuleTests
         IOperator<Mutation, int> mutator = new AddOneMutator();
         var problem = CreateProblem();
         var observations = new List<MutationObservation<int>>();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         var offspring = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(mutator.Substitute(mutator.Invocations.Observing(observations.Add)), problem)
             .Mutate([1, 2], RandomNumberGenerator.Create(1));
@@ -40,7 +40,7 @@ public class ObservationModuleTests
     {
         IOperator<Mutation, int> mutator = new AddOneMutator();
         var observed = mutator.Substitute(mutator.Invocations.Observing(_ => { }));
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         var exception = Should.Throw<InvalidOperationException>(() =>
             scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(observed, CreateProblem()));
@@ -56,7 +56,7 @@ public class ObservationModuleTests
     public void AMismatch_NamesGenericTypesWithTheirTypeArguments()
     {
         IOperator<Mutation, int> mutator = new AddOneMutator();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         var exception = Should.Throw<InvalidOperationException>(() =>
             scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(mutator, CreateProblem()));
@@ -78,7 +78,7 @@ public class ObservationModuleTests
         var observed = new List<IOperator<Evaluation, int>>();
         var analyzed = evaluator.Substitute(evaluator.Invocations.Observing(observation => observed.Add(observation.Evaluator)));
         var budgeted = analyzed.Counting(evaluator, out var calls);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var budget = root.CreateChildScope();
 
         budget.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(budgeted, problem)
@@ -94,7 +94,7 @@ public class ObservationModuleTests
         IAlgorithm<int, PopulationState<int>> algorithm = new AdditiveStepAlgorithm(2);
         var problem = CreateProblem();
         var observations = new List<AlgorithmObservation<int, PopulationState<int>>>();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(
             algorithm.Substitute(algorithm.Iterations.Observing(observations.Add)), problem);
 
@@ -121,7 +121,7 @@ public class ObservationModuleTests
         var problem = CreateProblem();
         var state = Population.From([EvaluatedCandidate.From(4, 4)]).ToPopulationState();
         var observed = new List<PopulationState<int>>();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(
                 interceptor.Substitute(interceptor.Invocations.Observing(observation => observed.Add(observation.State))), problem)
@@ -141,7 +141,7 @@ public class ObservationModuleTests
         IAlgorithm<int, PopulationState<int>> algorithm = new AdditiveStepAlgorithm(2);
         var problem = CreateProblem();
         var recorder = new Recorder();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var evaluations = evaluator.Invocations.Observing(recorder.Record);
         var mutations = mutator.Invocations.Observing(recorder.Record);
         _ = algorithm.Iterations.Observing(recorder.Record);

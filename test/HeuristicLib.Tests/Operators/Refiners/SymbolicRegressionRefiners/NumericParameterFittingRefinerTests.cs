@@ -124,7 +124,7 @@ public sealed class NumericParameterFittingRefinerTests
         ];
 
         var refined = new NumericParameterFittingRefiner { MaximumIterations = 100 }
-            .Refine(candidates, RandomNumberGenerator.Create(42), problem.SearchSpace, problem);
+            .Refine(candidates, RandomNumberGenerator.Create(42), problem.SearchSpace, problem, TestContext.Current.CancellationToken);
 
         refined.Count.ShouldBe(2);
         foreach (var expression in refined)
@@ -154,7 +154,7 @@ public sealed class NumericParameterFittingRefinerTests
         var expression = (Constant(0.25) * Variable("x") + Constant(-0.5)).Build();
 
         var refiner = new NumericParameterFittingRefiner { MaximumIterations = 100 }.CheckedForImprovement();
-        var executor = ResolutionScope.Create().Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(refiner, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(refiner, problem);
 
         var refined = executor.Refine([expression], RandomNumberGenerator.Create(42));
 
@@ -168,7 +168,7 @@ public sealed class NumericParameterFittingRefinerTests
         var expression = (Constant(0.25) * Variable("x") + Constant(-0.5)).Build();
 
         var refiner = new NumericParameterFittingRefiner { MaximumIterations = 100 }.CheckedForImprovement();
-        var executor = ResolutionScope.Create().Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(refiner, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(refiner, problem);
 
         var refined = executor.Refine([expression], RandomNumberGenerator.Create(42));
 
@@ -183,7 +183,7 @@ public sealed class NumericParameterFittingRefinerTests
         var unsolvable = (FixedConstant(1.0) / Constant(0.0)).Build();
         var fittable = (Constant(0.25) * Variable("x") + Constant(-0.5)).Build();
 
-        var refined = ResolutionScope.Create().Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(new NumericParameterFittingRefiner { MaximumIterations = 100 }, problem)
+        var refined = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(new NumericParameterFittingRefiner { MaximumIterations = 100 }, problem)
             .Refine([unsolvable, fittable], RandomNumberGenerator.Create(42));
 
         refined[0].ShouldBeSameAs(unsolvable);

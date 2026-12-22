@@ -22,19 +22,23 @@ public class RunningAlgorithmsDocumentationSpecs
         using var stopButton = new CancellationTokenSource();
         await stopButton.CancelAsync();
 
+#pragma warning disable xUnit1051 // a reader of the published example has no test context
         #region stop-run
         var stoppable = algorithm.TerminatedBy(new CancellationTokenTerminator<RealVector>(stopButton.Token));
         var run = stoppable.CreateRun(problem, RandomNumberGenerator.Create(seed: 1));
         var lastState = await run.CompleteAsync();
         #endregion stop-run
+#pragma warning restore xUnit1051
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
         (await run.Stream().CountAsync(TestContext.Current.CancellationToken)).ShouldBe(0);
 
+#pragma warning disable xUnit1051 // a reader of the published example has no test context
         #region start-from-last-state
         var newRun = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 2));
         var finalState = await newRun.CompleteAsync(initialState: lastState);
         #endregion start-from-last-state
+#pragma warning restore xUnit1051
 
         // With one elite, the new run never falls behind the state it started from.
         Best(finalState).ShouldBeLessThanOrEqualTo(Best(lastState));
@@ -56,6 +60,7 @@ public class RunningAlgorithmsDocumentationSpecs
                 pauseButton.Click();
         }));
 
+#pragma warning disable xUnit1051 // a reader of the published example has no test context
         #region pause-run
         var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1));
         pauseButton.Clicked += run.RequestPause;
@@ -67,6 +72,7 @@ public class RunningAlgorithmsDocumentationSpecs
             state = await run.CompleteAsync(); // Continues where the run paused.
         }
         #endregion pause-run
+#pragma warning restore xUnit1051
 
         // Pausing loses no state and does not change the result.
         var withoutPause = await plain.RunStreaming(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: TestContext.Current.CancellationToken).ToListAsync(TestContext.Current.CancellationToken);
@@ -82,7 +88,9 @@ public class RunningAlgorithmsDocumentationSpecs
         var algorithm = CreateAlgorithm();
         using var cancellation = new CancellationTokenSource();
         var cancellationToken = cancellation.Token;
+#pragma warning disable S1172 // the published example passes the state it shows
         void ShowProgress(PopulationState<RealVector> state) => cancellation.Cancel();
+#pragma warning restore S1172
 
         #region cancel-run
         var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: cancellationToken);
@@ -150,7 +158,9 @@ public class RunningAlgorithmsDocumentationSpecs
 
     private sealed class FlowSimulator
     {
+#pragma warning disable S2325 // the published problem calls it on the simulator it holds
         public double ComputeDrag(RealVector wing, CancellationToken cancellationToken)
+#pragma warning restore S2325
         {
             cancellationToken.ThrowIfCancellationRequested();
             return wing.Sum();

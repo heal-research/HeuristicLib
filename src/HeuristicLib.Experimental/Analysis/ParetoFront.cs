@@ -32,8 +32,7 @@ public sealed class ParetoFront<T>(ObjectiveVector referencePoint, ObjectiveDire
         {
             var changed = false;
             foreach (var evaluatedCandidate in evaluatedCandidates)
-                if (DominationCalculator.TryAddToParetoFrontInPlace(front, evaluatedCandidate, Objective))
-                    changed = true;
+                changed |= DominationCalculator.TryAddToParetoFrontInPlace(front, evaluatedCandidate, Objective);
             return changed;
         }
     }

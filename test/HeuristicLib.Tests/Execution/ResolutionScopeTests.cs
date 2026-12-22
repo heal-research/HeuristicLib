@@ -12,7 +12,7 @@ public class ResolutionScopeTests
     [Fact]
     public void UnwrappedChild_ConstructsIndependentPrivateData()
     {
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var configuration = new CountingConfiguration("instance");
         var parentExecutor = parent.Resolve(configuration);
 
@@ -30,7 +30,7 @@ public class ResolutionScopeTests
     {
         var configuration = new CountingConfiguration("instance");
         var resolved = wrapped ? Wrap(configuration, "parent") : configuration;
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         var first = parent.CreateChildScope().Resolve(resolved);
         var second = parent.CreateChildScope().Resolve(resolved);
@@ -46,7 +46,7 @@ public class ResolutionScopeTests
     {
         var configuration = new CountingConfiguration("instance");
         var resolved = wrapped ? Wrap(configuration, "ancestor") : configuration;
-        var ancestor = ResolutionScope.Create();
+        var ancestor = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var ancestorExecutor = ancestor.Resolve(resolved);
         var parent = ancestor.CreateChildScope();
 
@@ -67,7 +67,7 @@ public class ResolutionScopeTests
     {
         var original = new CountingConfiguration("original");
         var resolved = wrapped ? Wrap(original, "parent") : original;
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var child = parent.CreateChildScope();
         var childExecutor = child.Resolve(resolved);
 
@@ -86,7 +86,7 @@ public class ResolutionScopeTests
     {
         var original = new CountingConfiguration("original");
         var wrapped = Wrap(original, "parent");
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var parentExecutor = parent.Resolve(wrapped);
 
         var childExecutor = parent.CreateChildScope().Resolve(wrapped);
@@ -103,7 +103,7 @@ public class ResolutionScopeTests
     {
         var late = new CountingConfiguration("late");
         var resolvedBelow = new CountingConfiguration("resolved below");
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var child = scope.CreateChildScope();
         var grandchild = child.CreateChildScope();
         grandchild.Resolve(resolvedBelow);
@@ -119,11 +119,11 @@ public class ResolutionScopeTests
     public void SharingAConfigurationTheScopeHasResolved_IsAnError()
     {
         var configuration = new CountingConfiguration("shared");
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         root.Share(configuration);
         var child = root.CreateChildScope();
         child.Resolve(configuration);
-        var local = ResolutionScope.Create();
+        var local = ResolutionScope.Create(TestContext.Current.CancellationToken);
         local.Resolve(configuration);
 
         Should.Throw<InvalidOperationException>(() => child.Share(configuration)).Message.ShouldContain("has already resolved it");
@@ -151,7 +151,7 @@ public class ResolutionScopeTests
     {
         var leaf = new CountingConfiguration("leaf");
         var composite = new CompositeConfiguration("composite", leaf);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         root.Share(composite);
         var rootLeaf = root.Resolve(leaf);
 
@@ -175,7 +175,7 @@ public class ResolutionScopeTests
         var leaf = new CountingConfiguration("leaf");
         var first = new CompositeConfiguration("first", leaf);
         var second = new CompositeConfiguration("second", leaf);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         IConfigurationNode[] shared = shareChild ? [first, second, leaf] : [first, second];
         root.Share(shared);
         var turn = root.CreateChildScope();
@@ -193,7 +193,7 @@ public class ResolutionScopeTests
         var fault = new InvalidOperationException("shared failure");
         var leaf = new CountingConfiguration("leaf");
         var failing = new CompositeConfiguration("failing", leaf, _ => throw fault);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         root.Share(failing);
         var turn = root.CreateChildScope();
 
@@ -209,7 +209,7 @@ public class ResolutionScopeTests
         var fault = new InvalidOperationException("child failure");
         var failing = new CompositeConfiguration("failing", new CountingConfiguration("leaf"), _ => throw fault);
         var fallback = new FallbackConfiguration(failing);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         Should.Throw<InvalidOperationException>(() => scope.TryResolve(fallback, out _, out _)).Message.ShouldContain("Resolve through a new scope");
         fallback.Caught.ShouldBeSameAs(fault);

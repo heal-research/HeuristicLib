@@ -13,7 +13,9 @@ public sealed class SystemRandomEngine : IRandomEngine
 
     public SystemRandomEngine(ulong seed)
     {
+#pragma warning disable S2245 // a seed has to reproduce its stream
         random = new System.Random(unchecked((int)seed));
+#pragma warning restore S2245
     }
 
     public ulong NextUInt64()

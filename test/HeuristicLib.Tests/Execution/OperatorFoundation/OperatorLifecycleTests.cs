@@ -105,7 +105,7 @@ public sealed class OperatorLifecycleTests
     {
         var probe = new Probe();
         var source = new SharedOperations(new ProbeLog());
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var mutation = Typed(scope).Resolve(new Lifecycle<Mutation>(source, probe));
         var control = Typed(scope).Resolve((IOperator<Mutation, RealVector>)source).ShouldBeAssignableTo<ILiveValue>();
         control.Value = 14;
@@ -128,7 +128,7 @@ public sealed class OperatorLifecycleTests
         var probe = new Probe();
         var interceptor = new IdentityInterceptor(new ProbeLog());
         var state = new ProbeState();
-        var scoped = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, ProbeState>(Problem);
+        var scoped = ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, ProbeState>(Problem);
         var operation = scoped.Resolve(new Lifecycle<Interception<ProbeState>>(interceptor, probe));
 
         var result = operation.Transform(state, null, RandomNumberGenerator.Create(1));
@@ -145,7 +145,7 @@ public sealed class OperatorLifecycleTests
         var timed = new Duration();
         var probe = new Probe { ChildAction = () => clock.Advance(17) };
         var source = new ProbeMutation(probe);
-        var operationScope = ResolutionScope.Create(clock);
+        var operationScope = ResolutionScope.Create(clock, TestContext.Current.CancellationToken);
         var operation = Typed(operationScope).Resolve(source.Timed(timed));
         var duration = operationScope.Results.Result(timed);
         InvokeOperation(operation);
@@ -172,7 +172,7 @@ public sealed class OperatorLifecycleTests
         var clock = new ManualClock { FailOnRead = failingRead, Failure = timestampFailure };
         var probe = new Probe { ChildFailure = new OperationCanceledException("timed cancellation") };
         var source = new ProbeMutation(probe);
-        var operation = Typed(ResolutionScope.Create(clock)).Resolve(source.Timed(new Duration()));
+        var operation = Typed(ResolutionScope.Create(clock, TestContext.Current.CancellationToken)).Resolve(source.Timed(new Duration()));
 
         Should.Throw<InvalidOperationException>(() => InvokeOperation(operation)).ShouldBeSameAs(timestampFailure);
         probe.ChildCalls.ShouldBe(expectedChildCalls);
@@ -190,7 +190,7 @@ public sealed class OperatorLifecycleTests
         IOperator<Mutation, RealVector> configured = timingInside
             ? new Lifecycle<Mutation>(source.Timed(duration), observer)
             : new Lifecycle<Mutation>(source, observer).Timed(duration);
-        var scope = ResolutionScope.Create(clock);
+        var scope = ResolutionScope.Create(clock, TestContext.Current.CancellationToken);
 
         InvokeOperation(Typed(scope).Resolve(configured));
 

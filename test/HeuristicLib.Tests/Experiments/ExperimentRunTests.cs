@@ -155,10 +155,10 @@ public class ExperimentRunTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var run = new ProbeAlgorithm(1, HoldAfterYieldMilliseconds: 1_000).Repeat(2).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
 
-        await foreach (var _ in run.Stream())
+        await using (var states = run.Stream().GetAsyncEnumerator(TestContext.Current.CancellationToken))
         {
+            (await states.MoveNextAsync()).ShouldBeTrue();
             await cancellation.CancelAsync();
-            break;
         }
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);

@@ -24,7 +24,7 @@ public class ObservationResolutionTests
         var problem = CreateProblem();
         var parentObservations = new List<AlgorithmObservation<int, PopulationState<int>>>();
         var observed = algorithm.Substitute(algorithm.Iterations.Observing(parentObservations.Add));
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var original = root.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(observed, problem);
         var parentInitial = CreateState(1);
         await using var paused = original.RunStreamingAsync(RandomNumberGenerator.Create(1), parentInitial, TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken);
@@ -52,7 +52,7 @@ public class ObservationResolutionTests
         parentObservations.ShouldAllBe(observation => ReferenceEquals(observation.SearchSpace, problem.SearchSpace) && ReferenceEquals(observation.Problem, problem));
 
         // A separate root selects a separate execution for the same configuration.
-        var independent = ResolutionScope.Create();
+        var independent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var independentStates = new List<PopulationState<int>>();
         await foreach (var state in independent.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(observed, problem)
             .RunStreamingAsync(RandomNumberGenerator.Create(3), ct: TestContext.Current.CancellationToken))
@@ -135,7 +135,7 @@ public class ObservationResolutionTests
         IOperator<Evaluation, int> source = new RecordingEvaluator(events.Add, () => objectiveVectors ?? throw failure);
         var observed = source.Substitute(source.Invocations.Observing(_ => events.Add("observed")));
         var problem = CreateProblem();
-        var executor = ResolutionScope.Create()
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken)
             .Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(observed, problem);
         var random = RandomNumberGenerator.Create(1);
         IReadOnlyList<int> candidates = [3];
@@ -204,7 +204,7 @@ public class ObservationResolutionTests
         });
         var observations = new List<CreationObservation<int>>();
         var observed = creator.Substitute(creator.Invocations.Observing(observations.Add));
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(observed, CreateProblem());
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(observed, CreateProblem());
         var random = RandomNumberGenerator.Create(1);
 
         executor.Create(1, random).ShouldBeSameAs(batch);

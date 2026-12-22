@@ -125,7 +125,7 @@ public class PreflightValidationSpecs
         var mutator = new FlipOneBitMutator();
         SearchConfigurationValidation.Validate(mutator, Constrained).IsValid.ShouldBeFalse();
 
-        var executor = ResolutionScope.Create()
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken)
             .Resolve<BoolVector, FixedCardinalityBoolVectorSearchSpace, IProblem<BoolVector, FixedCardinalityBoolVectorSearchSpace>>(mutator, ConstrainedProblem());
         var inSpace = BoolVector.Create(true, true, false, false);
         Constrained.Contains(inSpace).ShouldBeTrue();
@@ -222,7 +222,7 @@ public class PreflightValidationSpecs
 
         // Skipping the check does not make the configuration work; it only moves the failure to run start.
         var atRunStart = Record.Exception(
-            () => algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(seed: 1), validate: false));
+            () => algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(seed: 1), validate: false, cancellationToken: TestContext.Current.CancellationToken));
         atRunStart.ShouldNotBeNull();
         atRunStart.Message.ShouldContain(nameof(RandomBoolVectorCreator));
     }

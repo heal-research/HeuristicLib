@@ -20,6 +20,7 @@ public sealed class MetaAlgorithmDocumentationSpecs
         var anotherSubproblem = FuncProblem.Create((RealVector candidate) => candidate[0] * candidate[0], searchSpace, SingleObjective.Minimize);
         var random = RandomNumberGenerator.Create(seed: 42);
 
+#pragma warning disable xUnit1051 // a reader of the published example has no test context
         #region new-problem-per-turn
         // The creator remembers how many of its predefined candidates it has already returned.
         var creator = PredefinedCandidatesCreator.Create<RealVector>(
@@ -45,6 +46,7 @@ public sealed class MetaAlgorithmDocumentationSpecs
             .For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(subproblem)
             .Resolve(creator);
         #endregion new-problem-per-turn
+#pragma warning restore xUnit1051
 
         first.ShouldBe(new RealVector(1.0));
         forAnotherProblem.ShouldNotBeSameAs(executor);
@@ -70,7 +72,7 @@ public sealed class MetaAlgorithmDocumentationSpecs
             MaximumGenerations = 1
         };
         var exploit = explore with { MutationRate = 0.5 };
-        var scope = ResolutionScope.Create()
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken)
             .For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(problem);
 
         var first = scope.Resolve(explore);

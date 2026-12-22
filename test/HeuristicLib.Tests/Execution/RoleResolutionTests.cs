@@ -29,7 +29,7 @@ public sealed class RoleResolutionTests
         var outerReports = new List<double>();
         var innerReports = new List<double>();
         var observed = new ReportingMutator(source, outerReports.Add);
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var outer = parent.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(Problem).Resolve(observed);
         Next(outer).ShouldBe(1);
         Next(outer).ShouldBe(2);
@@ -56,7 +56,7 @@ public sealed class RoleResolutionTests
     {
         var preparations = 0;
         var source = CreateMutator(arity, () => preparations++);
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var child = parent.CreateChildScope();
         var local = child.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(source, Problem);
         preparations.ShouldBe(1);
@@ -67,7 +67,7 @@ public sealed class RoleResolutionTests
 
         Next(child.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(source, Problem)).ShouldBe(2);
         Next(parent.CreateChildScope().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(source, Problem)).ShouldBe(1);
-        Next(ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(source, Problem)).ShouldBe(1);
+        Next(ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(source, Problem)).ShouldBe(1);
         preparations.ShouldBe(4);
     }
 
@@ -78,7 +78,7 @@ public sealed class RoleResolutionTests
     {
         var preparations = 0;
         var source = CreateMutator(arity, () => preparations++);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var wide = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(source, Problem);
         var narrow = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(source, Problem);
 
@@ -92,7 +92,7 @@ public sealed class RoleResolutionTests
     {
         var preparations = 0;
         var source = new BoundMutator(() => preparations++);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         scope.TryResolve<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(
             source, Problem, out var executor, out var reason).ShouldBeFalse();
@@ -113,7 +113,7 @@ public sealed class RoleResolutionTests
             preparations++;
             throw failure;
         });
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         Should.Throw<InvalidOperationException>(() => parent.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(source, Problem)).ShouldBeSameAs(failure);
         Should.Throw<InvalidOperationException>(() => parent.CreateChildScope().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(source, Problem))
@@ -127,7 +127,7 @@ public sealed class RoleResolutionTests
     {
         var preparations = 0;
         var source = new InputFreeTerminator(() => preparations++);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var population = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>(source, Problem);
         var single = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>(source, Problem);
         var searchState = SingleSolutionState.From(RealVector.Repeat(0, 1), new ObjectiveVector(0));
@@ -146,7 +146,7 @@ public sealed class RoleResolutionTests
         var preparations = 0;
         var source = CreateAlgorithm(bound, () => preparations++);
 
-        ResolutionScope.Create().TryResolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>(
+        ResolutionScope.Create(TestContext.Current.CancellationToken).TryResolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>(
             source, Problem, out var executor, out var reason).ShouldBeFalse();
 
         executor.ShouldBeNull();
@@ -162,13 +162,13 @@ public sealed class RoleResolutionTests
     {
         var preparations = 0;
         var source = CreateAlgorithm(bound, () => preparations++);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         scope.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>(source, Problem).ShouldNotBeNull();
         scope.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>(source, Problem).ShouldNotBeNull();
         preparations.ShouldBe(1);
 
-        ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>(source, Problem).ShouldNotBeNull();
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>(source, Problem).ShouldNotBeNull();
         preparations.ShouldBe(2);
     }
 
@@ -178,7 +178,7 @@ public sealed class RoleResolutionTests
         var preparations = 0;
         var source = new BoundAlgorithm(() => preparations++);
 
-        ResolutionScope.Create().TryResolve<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, SingleSolutionState<RealVector>>(
+        ResolutionScope.Create(TestContext.Current.CancellationToken).TryResolve<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, SingleSolutionState<RealVector>>(
             source, Problem, out var executor, out var reason).ShouldBeFalse();
 
         executor.ShouldBeNull();
@@ -200,7 +200,7 @@ public sealed class RoleResolutionTests
             Mutator = new BitFlipMutator()
         };
 
-        ResolutionScope.Create().TryResolve<BoolVector, FixedCardinalityBoolVectorSearchSpace, IProblem<BoolVector, FixedCardinalityBoolVectorSearchSpace>, SingleSolutionState<BoolVector>>(
+        ResolutionScope.Create(TestContext.Current.CancellationToken).TryResolve<BoolVector, FixedCardinalityBoolVectorSearchSpace, IProblem<BoolVector, FixedCardinalityBoolVectorSearchSpace>, SingleSolutionState<BoolVector>>(
             source, FuncProblem.Create(static (BoolVector _) => 0.0, new FixedCardinalityBoolVectorSearchSpace(3, 1), SingleObjective.Minimize), out var executor, out var reason).ShouldBeFalse();
 
         executor.ShouldBeNull();
@@ -214,7 +214,7 @@ public sealed class RoleResolutionTests
     public void ATwoStateAlgorithm_IsBuiltForOneOfItsStatesInAScope()
     {
         var source = new TwoStateAlgorithm();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         scope.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>(source, Problem).ShouldNotBeNull();
         scope.TryResolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>(source, Problem, out _, out var reason).ShouldBeFalse();

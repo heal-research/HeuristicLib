@@ -69,7 +69,9 @@ public static class ProportionalSelector
             // Every fitness was NaN, so nothing can be ranked and the draw falls back to a uniform one.
             Array.Fill(list, 1.0);
         }
+#pragma warning disable S1244 // exact comparison is the intended semantics here
         else if (minQuality == maxQuality || Math.Abs(minQuality - maxQuality) < double.Epsilon)
+#pragma warning restore S1244
         {
             for (var i = 0; i < list.Length; i++)
             {

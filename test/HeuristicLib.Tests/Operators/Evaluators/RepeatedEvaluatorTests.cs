@@ -12,7 +12,7 @@ public class RepeatedEvaluatorTests
     {
         var problem = CreateProblem();
         var evaluator = new StatefulObjectiveEvaluator().AsRepeated(repetitions: 3);
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator, problem);
 
         var objectiveVectors = executor.Evaluate([7], RandomNumberGenerator.Create(1));
 
@@ -25,7 +25,7 @@ public class RepeatedEvaluatorTests
         var problem = CreateProblem();
         var evaluator = new ProblemEvaluator<int>()
             .AsRepeated(repetitions: 2);
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator, problem);
 
         var objectiveVectors = executor.Evaluate([3, 5, 8], RandomNumberGenerator.Create(1));
 

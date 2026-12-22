@@ -64,6 +64,7 @@ public sealed class ResourceCachingDocumentationSpecs
     [Fact]
     public async Task SharedExecutorServesConcurrentCallsFromSafeStorage()
     {
+#pragma warning disable xUnit1051 // a reader of the published example has no test context
         #region resource-cache-usage
         var evaluator = new ProblemEvaluator<int>();
         var memoized = new MemoizingEvaluator(evaluator) { SizeLimit = 100 };
@@ -81,6 +82,7 @@ public sealed class ResourceCachingDocumentationSpecs
             Task.Run(() => first.Evaluate([1, 2, 3], RandomNumberGenerator.Create(2))),
             Task.Run(() => second.Evaluate([1, 2, 3], RandomNumberGenerator.Create(3))));
         #endregion resource-cache-usage
+#pragma warning restore xUnit1051
 
         results.ShouldAllBe(result => result.Select(vector => vector[0]).SequenceEqual(new[] { 1.0, 4.0, 9.0 }));
         root.Results.Result(evaluations).CurrentCount.ShouldBeInRange(3, 4);

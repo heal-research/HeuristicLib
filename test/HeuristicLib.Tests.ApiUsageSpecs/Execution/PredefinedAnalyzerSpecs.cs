@@ -25,7 +25,7 @@ public sealed class PredefinedAnalyzerSpecs
         var interceptor = new IdentityInterceptor<RealVector, PopulationState<RealVector>>();
         var terminator = new NeverTerminator<RealVector>();
         var algorithm = GeneticAlgorithm.Create(creator, crossover, mutator);
-        var results = ResolutionScope.Create().Results;
+        var results = ResolutionScope.Create(TestContext.Current.CancellationToken).Results;
         (IConfigurationNode Source, ISubstitution Placement)[] placements =
         [
             (algorithm, algorithm.Calls.Counting(new Counter())),

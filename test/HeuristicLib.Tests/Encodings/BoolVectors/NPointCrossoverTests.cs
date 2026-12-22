@@ -61,7 +61,7 @@ public class NPointCrossoverTests
     public void Configuration_ResolvesANonpositiveCutCountAndCopiesTheFirstParent()
     {
         var problem = FuncProblem.Create((BoolVector candidate) => candidate.TrueCount(), new BoolVectorSearchSpace(2), SingleObjective.Minimize);
-        var executor = ResolutionScope.Create().For<BoolVector, BoolVectorSearchSpace, IProblem<BoolVector, BoolVectorSearchSpace>>(problem)
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).For<BoolVector, BoolVectorSearchSpace, IProblem<BoolVector, BoolVectorSearchSpace>>(problem)
             .Resolve(new NPointCrossover { NumberOfPoints = 0 });
 
         executor.Cross([Parents.From(new BoolVector(false, false), new BoolVector(true, true))], new SequenceRandomNumberGenerator())

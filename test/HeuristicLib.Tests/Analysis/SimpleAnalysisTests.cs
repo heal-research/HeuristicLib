@@ -72,7 +72,7 @@ public sealed class SimpleAnalysisTests
     {
         var duration = new Duration();
         duration.Clock.ShouldBe(duration.Clock);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var child = root.CreateChildScope();
         child.Share(duration);
         var rootAccumulator = root.Results.Result(duration);
@@ -210,7 +210,7 @@ public sealed class SimpleAnalysisTests
         IOperator<Evaluation, int> evaluator = new ProblemEvaluator<int>();
         var existing = new Counter();
         var best = Analyzer.BestSoFar<int>(retention: TraceRetention.EveryObservation());
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = Resolve(scope, evaluator.Counted(existing, OperatorCountMetric.Candidates).Substitute(best));
 
         executor.Evaluate([8, 6], RandomNumberGenerator.Create(1));
@@ -233,7 +233,7 @@ public sealed class SimpleAnalysisTests
         IOperator<Evaluation, int> cached = evaluator.Cached();
         var outer = Analyzer.BestSoFar(cached, retention: TraceRetention.EveryObservation());
         var misses = Analyzer.BestSoFar<int>(retention: TraceRetention.EveryObservation());
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = Resolve(scope, cached.Substitute(outer, misses));
 
         for (var i = 0; i < 3; i++)
@@ -314,7 +314,7 @@ public sealed class SimpleAnalysisTests
         var problem = FuncProblem.Create((RealVector candidate) => candidate[0], DummySearchSpace<RealVector>.Instance, SingleObjective.Minimize);
         IOperator<Evaluation, RealVector> evaluator = new ProblemEvaluator<RealVector>();
         var best = Analyzer.BestSoFar(evaluator);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.For<RealVector, DummySearchSpace<RealVector>, IProblem<RealVector, DummySearchSpace<RealVector>>>(problem)
             .Resolve(evaluator.Substitute(best));
 
@@ -365,7 +365,7 @@ public sealed class SimpleAnalysisTests
     {
         IOperator<Evaluation, int> evaluator = new ProblemEvaluator<int>();
         var best = Analyzer.BestSoFar(evaluator, retention: TraceRetention.EveryObservation());
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var record = best.CreateRecorder(scope.Results);
 
         record(new EvaluationObservation<int>(evaluator, [], [], Problem.SearchSpace, Problem));
@@ -379,7 +379,7 @@ public sealed class SimpleAnalysisTests
     {
         IOperator<Evaluation, int> evaluator = new ProblemEvaluator<int>();
         var best = Analyzer.BestSoFar(evaluator, retention: TraceRetention.EveryObservation());
-        var results = ResolutionScope.Create().Results;
+        var results = ResolutionScope.Create(TestContext.Current.CancellationToken).Results;
         var curve = results.Result(best);
         var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var firstRound = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -463,7 +463,7 @@ public sealed class SimpleAnalysisTests
     {
         IOperator<Evaluation, int> evaluator = new ProblemEvaluator<int>();
         var trace = evaluator.Invocations.Trace(observation => observation.Candidates.Single());
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = Resolve(scope, evaluator.Substitute(trace));
         executor.Evaluate([5], RandomNumberGenerator.Create(1));
         using var original = scope.Results.Result(trace).GetEnumerator();
@@ -482,7 +482,7 @@ public sealed class SimpleAnalysisTests
     {
         IOperator<Evaluation, int> evaluator = new ProblemEvaluator<int>();
         var best = Analyzer.BestSoFar(evaluator);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = Resolve(scope, evaluator.Substitute(best));
         executor.Evaluate([5], RandomNumberGenerator.Create(1));
         using var original = scope.Results.Result(best).GetEnumerator();
@@ -522,7 +522,7 @@ public sealed class SimpleAnalysisTests
         IOperator<Evaluation, int> evaluator = new ProblemEvaluator<int>();
         var trace = evaluator.Invocations.Trace(observation => observation.Candidates.Count);
         var omitted = new Counter();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = Resolve(scope, evaluator.Substitute(trace));
         var result = scope.Results.Result(trace);
         var empty = result.Snapshot();
@@ -541,7 +541,7 @@ public sealed class SimpleAnalysisTests
         IOperator<Evaluation, int> evaluator = new ProblemEvaluator<int>();
         var clock = new Counter();
         var best = Analyzer.BestSoFar(evaluator, clocks: [clock.Clock], retention: TraceRetention.LatestOnly());
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = Resolve(scope, evaluator.Substitute(best));
 
         foreach (var candidate in new[] { 5, 3, 7, 6 })

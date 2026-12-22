@@ -58,10 +58,10 @@ public class CancellationTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var run = CreateAlgorithm().CreateRun(new WaitingProblem { WaitFromEvaluation = 3 }, RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
 
-        await foreach (var _ in run.Stream())
+        await using (var states = run.Stream().GetAsyncEnumerator(TestContext.Current.CancellationToken))
         {
+            (await states.MoveNextAsync()).ShouldBeTrue();
             await cancellation.CancelAsync();
-            break;
         }
 
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
@@ -148,7 +148,9 @@ public class CancellationTests
 
         root.CancellationToken.ShouldBe(cancellation.Token);
         root.CreateChildScope().CancellationToken.ShouldBe(cancellation.Token);
+#pragma warning disable xUnit1051 // the omitted token is what this line checks
         ResolutionScope.Create().CancellationToken.ShouldBe(CancellationToken.None);
+#pragma warning restore xUnit1051
     }
 
     public static TheoryData<string, Func<Action, ResolutionScope<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>, object>> SingleCandidateOperators => new()

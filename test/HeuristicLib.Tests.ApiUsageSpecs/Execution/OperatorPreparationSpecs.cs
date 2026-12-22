@@ -21,7 +21,7 @@ public sealed partial class OperatorPreparationSpecs
         IOperator<Mutation, RealVector> twice = new Twice<Mutation, RealVector>(source);
         var childCalls = new Counter();
         var wrapperCalls = new Counter();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var problem = new TestFunctionProblem(new SphereFunction(1));
         var executor = scope
             .For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem).Resolve(twice.Substitute(source.Invocations.Counting(childCalls), twice.Invocations.Counting(wrapperCalls)));
@@ -39,7 +39,7 @@ public sealed partial class OperatorPreparationSpecs
         var calls = new CallCount();
         var twice = new Twice<ReadValue, RealVector>(new CountingCalls<ReadValue, RealVector>(source, calls));
         var problem = new TestFunctionProblem(new SphereFunction(1));
-        var scope = ResolutionScope.Create()
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken)
             .For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem);
         var executor = (IReadValueExecutor)scope.ResolveOperator(twice);
 
@@ -55,7 +55,7 @@ public sealed partial class OperatorPreparationSpecs
         var calls = new CallCount();
         var counted = forwarded.Substitute(source, child => new CountingCalls<ReadValue, RealVector>(child, calls));
         var problem = new TestFunctionProblem(new SphereFunction(1));
-        var scope = ResolutionScope.Create()
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken)
             .For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem);
 
         var executor = (IReadValueExecutor)scope.ResolveOperator(counted);

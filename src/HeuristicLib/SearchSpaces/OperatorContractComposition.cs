@@ -48,18 +48,9 @@ public static class OperatorContractComposition
     /// </summary>
     public static ValueArray<ICandidateInvariant<TCandidate>> Requires<TCandidate>(IEnumerable<IOperator> children)
     {
-        var required = new List<ICandidateInvariant<TCandidate>>();
-        foreach (var child in children)
-        {
-            foreach (var requirement in (child as IOperatorContract<TCandidate>)?.Requires ?? [])
-            {
-                if (!required.Contains(requirement))
-                {
-                    required.Add(requirement);
-                }
-            }
-        }
-
-        return required.ToValueArray();
+        return children.OfType<IOperatorContract<TCandidate>>()
+            .SelectMany(static child => child.Requires)
+            .Distinct()
+            .ToValueArray();
     }
 }

@@ -48,7 +48,8 @@ file readonly struct RetryWrapper(int maximumAttempts) : IInvocationWrapper
 {
     public TResult Invoke<TInvocation, TResult>(TInvocation invocation) where TInvocation : struct, IInvocation<TResult>
     {
-        for (var attempt = 1; ; attempt++)
+        var attempt = 1;
+        while (true)
         {
             try
             {
@@ -57,6 +58,7 @@ file readonly struct RetryWrapper(int maximumAttempts) : IInvocationWrapper
             catch (RetryableOperationException) when (attempt < maximumAttempts)
             {
                 // Retry with the same arguments and the random stream of the next attempt.
+                attempt++;
             }
         }
     }

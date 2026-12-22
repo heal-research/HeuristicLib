@@ -48,13 +48,9 @@ public static class OperatorContractVerification
             }
 
             var produced = produce(sample);
-            foreach (var invariant in claimed)
-            {
-                if (!invariant.Holds(produced))
-                {
-                    violations.Add($"{operatorName} declares that it ensures {invariant.Name}, but produced a candidate without it.");
-                }
-            }
+            violations.AddRange(claimed
+                .Where(invariant => !invariant.Holds(produced))
+                .Select(invariant => $"{operatorName} declares that it ensures {invariant.Name}, but produced a candidate without it."));
         }
 
         return violations.Distinct(StringComparer.Ordinal).ToArray();

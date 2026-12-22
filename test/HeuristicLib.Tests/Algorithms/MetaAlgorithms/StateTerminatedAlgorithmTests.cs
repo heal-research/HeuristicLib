@@ -106,7 +106,7 @@ public class StateTerminatedAlgorithmTests
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
         var timeProvider = new ManualTimeProvider();
         var terminator = new AfterElapsedTimeTerminator<int>(TimeSpan.FromSeconds(5));
-        var executor = ResolutionScope.Create(timeProvider).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(terminator, problem);
+        var executor = ResolutionScope.Create(timeProvider, TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(terminator, problem);
 
         executor.IsTerminalState(CreateState(1), RandomNumberGenerator.Create(0)).ShouldBeFalse();
 
@@ -124,7 +124,7 @@ public class StateTerminatedAlgorithmTests
     public void AfterElapsedTimeTerminator_StopsOnFirstCheck_WhenMaximumElapsedTimeIsNotPositive(int limitInTicks)
     {
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(new AfterElapsedTimeTerminator<int>(TimeSpan.FromTicks(limitInTicks)), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(new AfterElapsedTimeTerminator<int>(TimeSpan.FromTicks(limitInTicks)), problem);
 
         executor.IsTerminalState(CreateState(1), RandomNumberGenerator.Create(0)).ShouldBeTrue();
     }
@@ -135,7 +135,7 @@ public class StateTerminatedAlgorithmTests
         var events = new List<string>();
         var algorithm = new RecordingAlgorithm(events.Add).TerminatedBy(new RecordingResolveTerminator(events.Add));
 
-        _ = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(algorithm, MetaAlgorithmTestHelpers.CreateIntegerProblem());
+        _ = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(algorithm, MetaAlgorithmTestHelpers.CreateIntegerProblem());
 
         events.ShouldBe(["terminator", "algorithm"]);
     }

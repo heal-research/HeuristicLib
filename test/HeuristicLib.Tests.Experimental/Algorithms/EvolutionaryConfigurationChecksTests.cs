@@ -80,7 +80,7 @@ public class EvolutionaryConfigurationChecksTests
         var algorithm = Alps with { Selector = new LengthSelector(Length: 3), MaximumGenerations = 2 };
 
         algorithm.Validate(SingleObjectiveProblem).Diagnostics.ShouldBeEmpty();
-        algorithm.RunToCompletion(SingleObjectiveProblem, RandomNumberGenerator.Create(seed: 42)).Population.Candidates.ShouldHaveSingleItem();
+        algorithm.RunToCompletion(SingleObjectiveProblem, RandomNumberGenerator.Create(seed: 42), cancellationToken: TestContext.Current.CancellationToken).Population.Candidates.ShouldHaveSingleItem();
 
         (Alps with { Selector = new LengthSelector(Length: 2) }).Validate(SingleObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Selector");
     }

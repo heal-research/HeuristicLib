@@ -77,7 +77,7 @@ public sealed class ConcreteOperatorResolutionTests
             nameof(GenderSpecificSelector<int>) => [0, 0, 0, 0, 0, 1, 1],
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         invoke(parent, false);
         var child = parent.CreateChildScope();
 
@@ -87,7 +87,7 @@ public sealed class ConcreteOperatorResolutionTests
         counters.Select(counter => parent.Results.Result(counter).CurrentCount).ShouldBe(expectedInvocations);
         invoke(child, true);
         counters.Select(counter => parent.Results.Result(counter).CurrentCount).ShouldBe(expectedInvocations.Select(count => 2 * count));
-        invoke(ResolutionScope.Create(), false);
+        invoke(ResolutionScope.Create(TestContext.Current.CancellationToken), false);
         counters.Select(counter => parent.Results.Result(counter).CurrentCount).ShouldBe(expectedInvocations.Select(count => 2 * count));
     }
 

@@ -25,14 +25,7 @@ public sealed class ExpressionVariableCountMetric : IExpressionMetric
 
     public double Evaluate(ExpressionTree expression)
     {
-        var count = 0;
-        foreach (var node in expression.TraversePreOrder())
-        {
-            if (node is VariableExpressionNode)
-                count++;
-        }
-
-        return count;
+        return expression.TraversePreOrder().Count(static node => node is VariableExpressionNode);
     }
 }
 

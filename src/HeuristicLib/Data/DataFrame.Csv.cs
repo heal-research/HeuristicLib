@@ -26,7 +26,8 @@ public sealed partial class DataFrame
 
         // The first Read also reads the header, so a file with only a header has columns but no record.
         var hasRecord = reader.Read();
-        var columnCount = hasHeader ? reader.Headers.Count : hasRecord ? reader.FieldCount : 0;
+        var fieldCount = hasRecord ? reader.FieldCount : 0;
+        var columnCount = hasHeader ? reader.Headers.Count : fieldCount;
         if (columnCount == 0)
             throw new InvalidDataException("The CSV file does not contain any columns.");
 

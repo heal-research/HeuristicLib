@@ -61,7 +61,7 @@ public sealed class OperationBindingTests
     {
         var source = new AllOperations();
         var inspection = new Inspection(new Counter(), new Duration());
-        var scope = ResolutionScope.Create(new AdvancingTimeProvider());
+        var scope = ResolutionScope.Create(new AdvancingTimeProvider(), TestContext.Current.CancellationToken);
         var executor = ResolveOperation(scope, source, operation, inspection: inspection);
 
         InvokeOperation(executor, operation);
@@ -79,7 +79,7 @@ public sealed class OperationBindingTests
         var failure = new InvalidOperationException("operation failure");
         var source = new AllOperations { Failure = failure };
         var inspection = new Inspection(new Counter(), new Duration());
-        var scope = ResolutionScope.Create(new AdvancingTimeProvider());
+        var scope = ResolutionScope.Create(new AdvancingTimeProvider(), TestContext.Current.CancellationToken);
         var executor = ResolveOperation(scope, source, operation, inspection: inspection);
 
         Should.Throw<InvalidOperationException>(() => InvokeOperation(executor, operation)).ShouldBeSameAs(failure);
@@ -95,7 +95,7 @@ public sealed class OperationBindingTests
     {
         var source = new AllOperations();
         var inspection = new Inspection(new Counter(), new Duration(), OperatorCountMetric.Candidates);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = ResolveOperation(scope, source, operation, inspection: inspection);
 
         InvokeOperation(executor, operation);
@@ -111,7 +111,7 @@ public sealed class OperationBindingTests
     {
         var source = new AllOperations();
         var probe = new HookProbe();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         InvokeOperation(scope, source, operation, new ProbeWrapping(probe));
         probe.Work.ShouldBe(expectedWork);
         probe.Successes.ShouldBe(1);
@@ -127,7 +127,7 @@ public sealed class OperationBindingTests
         {
             var failure = new RetryableOperationException("again");
             var source = new AllOperations { Failure = failure, FailuresBeforeSuccess = failures };
-            var error = Record.Exception(() => InvokeOperation(ResolutionScope.Create(), source, operation, retry: true));
+            var error = Record.Exception(() => InvokeOperation(ResolutionScope.Create(TestContext.Current.CancellationToken), source, operation, retry: true));
             if (failures < 3)
                 error.ShouldBeNull();
             else
@@ -145,7 +145,7 @@ public sealed class OperationBindingTests
     {
         var source = new AllOperations();
         var twice = new TwiceWrapping();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         InvokeOperation(scope, source, operation, twice);
 
@@ -162,7 +162,7 @@ public sealed class OperationBindingTests
         var source = new AllOperations();
         var fork = RandomNumberGenerator.Create(2);
         var recorder = new InvocationRecorder();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         InvokeOperation(scope, source, operation, new RedirectingWrapping(null, fork, recorder));
 
@@ -177,8 +177,8 @@ public sealed class OperationBindingTests
         var source = new AllOperations();
         var other = new AllOperations();
         var recorder = new InvocationRecorder();
-        var otherExecutor = ResolveOperation(ResolutionScope.Create(), other, operation);
-        var scope = ResolutionScope.Create();
+        var otherExecutor = ResolveOperation(ResolutionScope.Create(TestContext.Current.CancellationToken), other, operation);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         InvokeOperation(scope, source, operation, new RedirectingWrapping(otherExecutor, null, recorder));
 
@@ -194,7 +194,7 @@ public sealed class OperationBindingTests
         IOperator<Mutation, RealVector> mutation = source;
         var factory = new TwiceWrapping();
         IOperator<Mutation, RealVector> wrapped = new Wrapped<Mutation>(mutation, factory);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var first = root.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(Problem).Resolve(wrapped);
         factory.Wraps.ShouldBe(1);
         source.Invocations.ShouldBe(0);
@@ -225,7 +225,7 @@ public sealed class OperationBindingTests
         var failure = new OperationCanceledException("operation canceled");
         var source = new AllOperations { Failure = failure };
         var probe = new HookProbe();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         Assert.Throws<OperationCanceledException>(() => InvokeOperation(scope, source, operation, new ProbeWrapping(probe))).ShouldBeSameAs(failure);
         probe.Failure.ShouldBeSameAs(failure);
         probe.Successes.ShouldBe(0);
@@ -246,7 +246,7 @@ public sealed class OperationBindingTests
         failure.Message.ShouldStartWith($"Counting candidates cannot measure candidate work for {nameof(AllOperations)}: {operation}");
         failure.Message.ShouldEndWith("reports none.");
         source.Constructions.ShouldBe(0);
-        ResolveOperation(ResolutionScope.Create(), source, operation);
+        ResolveOperation(ResolutionScope.Create(TestContext.Current.CancellationToken), source, operation);
         source.Constructions.ShouldBe(1);
     }
 
@@ -256,7 +256,7 @@ public sealed class OperationBindingTests
     {
         var source = new AllOperations();
         var probe = new HookProbe();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         Assert.Throws<NotSupportedException>(() => InvokeOperation(scope, source, operation, new CandidateWorkWrapping(probe)));
         probe.Successes.ShouldBe(0);
@@ -270,7 +270,7 @@ public sealed class OperationBindingTests
     public void AnOperationTheHooksExecutorDoesNotServe_IsRejected(bool unservedFirst)
     {
         var source = new MutatorAddingEvaluation();
-        var typed = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(Problem);
+        var typed = ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(Problem);
         Action served = () => typed.Resolve((IOperator<Mutation, RealVector>)source);
         Action unserved = () => typed.Resolve((IOperator<Evaluation, RealVector>)source);
 
@@ -284,7 +284,7 @@ public sealed class OperationBindingTests
     public void DifferentCandidatesOnDifferentProblems_ConstructTheirOwnExecutors()
     {
         var source = new TwoCandidateMutator();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var integerProblem = FuncProblem.Create(static (int x) => x, HEAL.HeuristicLib.Tests.TestSupport.Mocks.DummySearchSpace<int>.Instance, SingleObjective.Minimize);
         var real = scope.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(Problem);
         var integer = scope.For<int, ISearchSpace<int>, IProblem<int, ISearchSpace<int>>>(integerProblem);

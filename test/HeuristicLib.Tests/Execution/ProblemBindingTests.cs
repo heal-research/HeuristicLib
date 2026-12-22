@@ -9,7 +9,7 @@ public sealed class ProblemBindingTests
     [Fact]
     public void ViewsOfOneScope_ReuseOnlyTheSameConfigurationAndProblemReferences()
     {
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var configuration = new CountingMutator();
         var problem = new BoundProblem(new Space(), 10);
         var view = scope.For<int, Space, BoundProblem>(problem);
@@ -28,7 +28,7 @@ public sealed class ProblemBindingTests
     [Fact]
     public void SharedConfigurations_RetainOneExecutorPerProblemAcrossChildActivations()
     {
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var configuration = new CountingMutator();
         var firstProblem = new BoundProblem(new Space(), 10);
         var secondProblem = new BoundProblem(new Space(), 20);
@@ -46,7 +46,7 @@ public sealed class ProblemBindingTests
     [Fact]
     public void FreshActivations_KeepBindingsPrivateWhileProblemFreeConfigurationsSpanProblemViews()
     {
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var configuration = new CountingMutator();
         var plain = new PlainConfiguration();
         var problem = new BoundProblem(new Space(), 0);
@@ -62,7 +62,7 @@ public sealed class ProblemBindingTests
     [Fact]
     public void ShareGuard_IsConfigurationWideAcrossProblemViewsAndChildScopes()
     {
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var configuration = new CountingMutator();
         var unrelated = new CountingMutator();
         var problem = new BoundProblem(new Space(), 0);
@@ -76,7 +76,7 @@ public sealed class ProblemBindingTests
     [Fact]
     public void EveryResolve_PreflightsItsDeclaredSignatureEvenWhenThePairAlreadyExists()
     {
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var configuration = new ProblemSpecificMutator();
         var problem = new BoundProblem(new Space(), 0);
         var executor = scope.For<int, Space, BoundProblem>(problem).Resolve(configuration);
@@ -94,7 +94,7 @@ public sealed class ProblemBindingTests
         var configuration = new ProbedWrapper(new ProblemSpecificMutator(), probe);
         var problem = new BoundProblem(new Space(), 0);
 
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         root.For<int, Space, IProblem<int, Space>>(problem)
             .TryResolve(configuration, out var rejected, out var reason).ShouldBeFalse();
@@ -112,7 +112,7 @@ public sealed class ProblemBindingTests
     [Fact]
     public void ResultsBelongToTheRootAcrossProblemViewsAndRemainReadableAfterFailure()
     {
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var problem = new BoundProblem(new Space(), 0);
         var first = root.For<int, Space, BoundProblem>(problem);
         var second = root.CreateChildScope().For<int, Space, BoundProblem>(problem with { });
@@ -122,7 +122,7 @@ public sealed class ProblemBindingTests
         second.Share(counter); // Reading the result did not resolve the configuration.
 
         second.Results.Result(counter).ShouldBeSameAs(result);
-        ResolutionScope.Create().Results.Result(counter).ShouldNotBeSameAs(result);
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Results.Result(counter).ShouldNotBeSameAs(result);
         Should.Throw<InvalidOperationException>(() => second.Resolve(new FailingMutator()));
         first.Results.Result(counter).CurrentCount.ShouldBe(3);
         Should.Throw<InvalidOperationException>(() => first.Resolve(new CountingMutator()));
@@ -133,7 +133,7 @@ public sealed class ProblemBindingTests
     {
         IOperator<int> configuration = new ProblemSpecificMutator();
         var problem = new FuncProblem<int, Space>(static candidate => (double)candidate, new Space(), SingleObjective.Minimize);
-        var scope = ResolutionScope.Create().For<int, Space, FuncProblem<int, Space>, PopulationState<int>>(problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, Space, FuncProblem<int, Space>, PopulationState<int>>(problem);
 
         // Deliberately bypass preflight to exercise the construction bridge's defensive mismatch.
 #pragma warning disable HLib0001
@@ -148,7 +148,7 @@ public sealed class ProblemBindingTests
     {
         IOperator<int> configuration = new StateBoundMutator();
         var problem = new FuncProblem<int, Space>(static candidate => (double)candidate, new Space(), SingleObjective.Minimize);
-        var scope = ResolutionScope.Create().For<int, Space, FuncProblem<int, Space>, PopulationState<int>>(problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, Space, FuncProblem<int, Space>, PopulationState<int>>(problem);
 
         // Deliberately bypass preflight to exercise the construction bridge's defensive mismatch.
 #pragma warning disable HLib0001
@@ -163,7 +163,7 @@ public sealed class ProblemBindingTests
     {
         IAlgorithm<int, PopulationState<int>> configuration = new ProblemSpecificAlgorithm();
         var problem = new FuncProblem<int, Space>(static candidate => (double)candidate, new Space(), SingleObjective.Minimize);
-        var scope = ResolutionScope.Create().For<int, Space, FuncProblem<int, Space>, PopulationState<int>>(problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, Space, FuncProblem<int, Space>, PopulationState<int>>(problem);
 
         // Deliberately bypass preflight to exercise the construction bridge's defensive mismatch.
 #pragma warning disable HLib0001

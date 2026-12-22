@@ -130,7 +130,7 @@ public class CycleAlgorithmTests
         var algorithm = new CountingExecutionAlgorithm(1, evaluator);
         var fresh = CycleAlgorithm.Create(algorithm) with { MaximumCycles = 2 };
         IAlgorithm<int, PopulationState<int>> cycle = newExecutionInstancesPerCycle ? fresh : fresh.Sharing(algorithm);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         _ = scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(evaluator, problem);
         var cycleExecutor = scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(cycle, problem);
 
@@ -154,7 +154,7 @@ public class CycleAlgorithmTests
         var algorithm = new CountingExecutionAlgorithm(1, new CountingResolutionEvaluator());
         var fresh = CycleAlgorithm.Create(algorithm) with { MaximumCycles = 2 };
         IAlgorithm<int, PopulationState<int>> cycle = shared ? fresh.Sharing(algorithm) : fresh;
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var general = scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(cycle, problem);
         var concrete = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, PopulationState<int>>(cycle, problem);
         concrete.ShouldBeSameAs(general);

@@ -45,11 +45,15 @@ public sealed record FixedComparisonFactor(double Value) : ComparisonFactor
 public sealed record LinearComparisonFactor(double Start, double End, int? Generations = null) : ComparisonFactor
 {
     // Equal ends leave nothing to schedule.
+#pragma warning disable S1244 // exact comparison is the intended semantics here
     public override bool RequiresGenerationLimit => Generations is null && !Start.Equals(End);
+#pragma warning restore S1244
 
     public override double GetValue(int generation, int? maximumOffspringGenerations)
     {
+#pragma warning disable S1244 // exact comparison is the intended semantics here
         if (Start.Equals(End))
+#pragma warning restore S1244
             return End;
 
         var count = Generations ?? maximumOffspringGenerations ??

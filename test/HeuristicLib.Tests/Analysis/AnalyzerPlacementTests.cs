@@ -29,7 +29,7 @@ public sealed class AnalyzerPlacementTests
         var batches = new List<int>();
         var observer = evaluator.Invocations.Observing(observation => batches.Add(observation.Candidates.Count));
 
-        var executor = Resolve(ResolutionScope.Create(), evaluator.Substitute(observer));
+        var executor = Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), evaluator.Substitute(observer));
         Evaluate(executor, 1, 2);
         Evaluate(executor, 3);
 

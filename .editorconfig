@@ -238,11 +238,17 @@ dotnet_diagnostic.S125.severity = none # Sections of code should not be commente
 dotnet_diagnostic.S1144.severity = none # Unused private members should be removed
 dotnet_diagnostic.S3246.severity = none # Generic variance is an intentional API decision
 dotnet_diagnostic.S2368.severity = none # Multidimensional arrays are intentional in numerical APIs
+dotnet_diagnostic.S3218.severity = none # Nested types and their enclosing type often use the same name for the same operation
+dotnet_diagnostic.S2743.severity = none # A generic configuration declares its parameters once per constructed type
 
 csharp_style_prefer_primary_constructors = false:suggestion
 csharp_prefer_system_threading_lock = true:suggestion
 csharp_prefer_static_anonymous_function = true:suggestion
 csharp_style_prefer_readonly_struct_member = true:suggestion
+
+# Tests
+[test/**.cs]
+dotnet_diagnostic.S1215.severity = none # Lifetime tests collect garbage to see what stays reachable
 
 # Prettier-managed text files
 [*.{json,yml,yaml,md}]

@@ -22,7 +22,7 @@ public class RepeatingEvaluatorTests
         var observed = new CandidateEvaluator();
         var evaluator = observed.AsRepeated(3);
 
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator.Counting(observed, out var counter), problem)
             .Evaluate([1], RandomNumberGenerator.Create(1));
 
@@ -34,7 +34,7 @@ public class RepeatingEvaluatorTests
     {
         var problem = CreateProblem();
         var evaluator = new RandomEvaluator().AsRepeated(5);
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(evaluator, problem);
 
         var actual = executor.Evaluate([1, 2], RandomNumberGenerator.Create(42));
         var rootRandom = RandomNumberGenerator.Create(42);
@@ -57,9 +57,9 @@ public class RepeatingEvaluatorTests
         var sequential = new RandomEvaluator().AsRepeated(32);
         var concurrent = sequential with { MaxDegreeOfParallelism = 4 };
 
-        var sequentialResult = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(sequential, problem)
+        var sequentialResult = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(sequential, problem)
             .Evaluate([1, 2], RandomNumberGenerator.Create(42));
-        var concurrentResult = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(concurrent, problem)
+        var concurrentResult = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(concurrent, problem)
             .Evaluate([1, 2], RandomNumberGenerator.Create(42));
 
         concurrentResult.ShouldBe(sequentialResult);

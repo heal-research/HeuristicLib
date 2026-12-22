@@ -22,7 +22,7 @@ public sealed partial class OperatorPreparationSpecs
         var source = new CountingSource();
         var reads = new Counter();
         var counted = ((IOperator<ReadValue, RealVector>)source).Substitute(ReadSource(source).Counting(reads));
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var problem = new TestFunctionProblem(new SphereFunction(1));
         var scope = root.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem);
         var random = RandomNumberGenerator.Create(1);
@@ -43,7 +43,7 @@ public sealed partial class OperatorPreparationSpecs
     public void ExplicitSharingKeepsBothOperationsStateAcrossChildScopes()
     {
         var source = new CountingSource();
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         root.Share(source);
         var problem = new TestFunctionProblem(new SphereFunction(1));
         var scope = root.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem);
@@ -54,7 +54,7 @@ public sealed partial class OperatorPreparationSpecs
         Read(first, source).Read(random).ShouldBe(1);
         second.Resolve((IOperator<Mutation, RealVector>)source).Mutate([new(0.0)], random)[0][0].ShouldBe(2);
         Read(second, source).Read(random).ShouldBe(3);
-        Read(ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem), source)
+        Read(ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem), source)
             .Read(random).ShouldBe(1);
     }
 

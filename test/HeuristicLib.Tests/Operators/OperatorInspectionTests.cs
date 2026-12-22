@@ -19,7 +19,7 @@ public class OperatorInspectionTests
         var leaf = new AdvancingMutator(() => preparations++);
         var source = leaf.Counted(counter, metric);
         var random = RandomNumberGenerator.Create(1);
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var outer = parent.ResolveMutator(source);
         outer.Mutate([0, 0], random).ShouldBe([1, 1]);
 
@@ -34,7 +34,7 @@ public class OperatorInspectionTests
         parent.Results.Result(observedCalls).CurrentCount.ShouldBe(2);
         preparations.ShouldBe(2);
 
-        var independentScope = ResolutionScope.Create();
+        var independentScope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var independent = independentScope.ResolveMutator(source);
         independent.Mutate([0], random).ShouldBe([1]);
         parent.Results.Result(counter).CurrentCount.ShouldBe(sharedCount);
@@ -54,7 +54,7 @@ public class OperatorInspectionTests
         var leaf = new AdvancingMutator(() => preparations++);
         var source = leaf.Timed(duration);
         var random = RandomNumberGenerator.Create(1);
-        var parent = ResolutionScope.Create(timeProvider);
+        var parent = ResolutionScope.Create(timeProvider, TestContext.Current.CancellationToken);
         var measured = parent.Results.Result(duration);
         var outer = parent.ResolveMutator(source);
         measured.CurrentDuration.ShouldBe(TimeSpan.Zero);
@@ -74,7 +74,7 @@ public class OperatorInspectionTests
         parent.Results.Result(observedCalls).CurrentCount.ShouldBe(2);
         preparations.ShouldBe(2);
 
-        var independentScope = ResolutionScope.Create(timeProvider);
+        var independentScope = ResolutionScope.Create(timeProvider, TestContext.Current.CancellationToken);
         var independent = independentScope.ResolveMutator(source);
         independent.Mutate([0], random).ShouldBe([1]);
         measured.CurrentDuration.ShouldBe(TimeSpan.FromSeconds(12));
@@ -100,7 +100,7 @@ public class OperatorInspectionTests
         });
         var time = new CallbackTimeProvider(() => ++timestamps == 2 && failTimer ? throw timerFailure : timestamps);
         var duration = new Duration();
-        var scope = ResolutionScope.Create(time);
+        var scope = ResolutionScope.Create(time, TestContext.Current.CancellationToken);
         var executor = scope.ResolveMutator(source.Timed(duration));
 
         var failure = Record.Exception(() => executor.Mutate([1], RandomNumberGenerator.Create(1)));
@@ -120,7 +120,7 @@ public class OperatorInspectionTests
         var source = new CallbackMutator((parents, _, _, _) => { calls++; return parents; });
         var time = new CallbackTimeProvider(() => { timestamps++; throw failure; });
         var duration = new Duration();
-        var scope = ResolutionScope.Create(time);
+        var scope = ResolutionScope.Create(time, TestContext.Current.CancellationToken);
         var executor = scope.ResolveMutator(source.Timed(duration));
 
         Record.Exception(() => executor.Mutate([1], RandomNumberGenerator.Create(1)))
@@ -150,7 +150,7 @@ public class OperatorInspectionTests
             actualProblem.ShouldBeSameAs(problem);
             return actualParents;
         });
-        var scope = ResolutionScope.Create(timeProvider);
+        var scope = ResolutionScope.Create(timeProvider, TestContext.Current.CancellationToken);
         var executor = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(childMutator.Timed(innerDuration).Timed(outerDuration), problem);
 
         var result = executor.Mutate(parents, random);
@@ -174,7 +174,7 @@ public class OperatorInspectionTests
             calls++;
             throw new InvalidOperationException();
         });
-        var scope = ResolutionScope.Create(timeProvider);
+        var scope = ResolutionScope.Create(timeProvider, TestContext.Current.CancellationToken);
         var executor = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(childMutator.Timed(innerDuration).Timed(outerDuration), problem);
 
         Should.Throw<InvalidOperationException>(() =>
