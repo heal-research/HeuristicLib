@@ -11,11 +11,11 @@ public sealed class PearsonR2Metric : IRegressionMetric
     {
         RegressionMetricValidation.Validate(predictedValues, targetValues);
 
-        var statistics = DescriptiveStatistics.Covariance(predictedValues, targetValues);
-        if (statistics.PopulationVarianceX <= 0.0 || statistics.PopulationVarianceY <= 0.0)
+        var accumulator = DescriptiveStatistics.AccumulateCovariance(predictedValues, targetValues);
+        if (accumulator.SecondCentralMomentSumX <= 0.0 || accumulator.SecondCentralMomentSumY <= 0.0)
             return 0.0;
 
-        var correlation = statistics.Correlation;
+        var correlation = new CovarianceStatistics(accumulator).Correlation;
         return correlation * correlation;
     }
 }

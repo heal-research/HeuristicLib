@@ -20,6 +20,15 @@ public sealed class RegressionMetricPrecisionTests
         Should.Throw<ArgumentException>(() => Metrics.R2.Evaluate(predictions, targets));
     }
 
+    // The squared deviations sum to double.Epsilon, which dividing by the count would round to zero.
+    [Fact]
+    public void PearsonR2_RecognizesTheSmallestPositiveSpread()
+    {
+        double[] values = [0.0, 0.0, 0.0, 2.4e-162];
+
+        Metrics.PearsonR2.Evaluate(values, values).ShouldBe(1.0, tolerance: 1e-12);
+    }
+
     // targets 0, 1, 2, 3 have squared deviations of 5; each prediction is off by 0.5, so the squared errors sum to 1.
     [Theory]
     [InlineData(0.0)]

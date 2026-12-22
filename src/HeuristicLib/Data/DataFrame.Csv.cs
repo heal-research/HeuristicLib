@@ -91,8 +91,9 @@ public sealed partial class DataFrame
 
     // DateTime.TryParse reads "1.5" as a day in January or May, and "1.234,5" as a day in the year 234. A date of digits,
     // points, commas and spaces only, such as "24.12.2026", has two points or two spaces. A number with that many, such as
-    // "1.234.567", needs no check here because DateTime.TryParse rejects it. A Finnish time such as "12.30" also looks like
-    // a number, so a column of such times stays text.
+    // "1.234.567", needs no check here because DateTime.TryParse rejects it. With a decimal comma, a month such as
+    // "12.2026", a day such as "24.12" and a Finnish time such as "12.30" also look like numbers in another format, so a
+    // column of them stays text.
     private static bool IsNumberInAnotherFormat(string value)
     {
         var unsigned = value.Trim().TrimStart('-', '+');
