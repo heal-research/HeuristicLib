@@ -1,4 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Numerics;
 using CsvHelper;
 
 namespace HEAL.HeuristicLib.Data;
@@ -9,6 +11,11 @@ public sealed partial class DataFrame
     /// Reads a delimited text file into a data frame.
     /// When <paramref name="dataTypes"/> is omitted, each complete column is inferred as <see cref="bool"/>, <see cref="int"/>, <see cref="long"/>, <see cref="double"/>, <see cref="DateTime"/>, or <see cref="string"/>, in that order.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="culture"/> defines the decimal separator and defaults to the invariant culture. Numbers with thousands
+    /// separators or with the decimal separator of another culture are not read as numbers or inferred as dates: an inferred
+    /// column of them is a <see cref="string"/> column, and a requested numeric type throws a <see cref="FormatException"/>.
+    /// </remarks>
     public static DataFrame ReadCsv(string path, char delimiter = ',', bool hasHeader = true, IReadOnlyList<Type>? dataTypes = null, CultureInfo? culture = null)
     {
         culture ??= CultureInfo.InvariantCulture;
@@ -74,12 +81,25 @@ public sealed partial class DataFrame
             return typeof(int);
         if (AllValuesParse<long>(values, culture))
             return typeof(long);
-        if (AllValuesParse<double>(values, culture))
+        if (values.All(value => double.TryParse(value, NumberStyles.Float, culture, out _)))
             return typeof(double);
-        if (AllValuesParse<DateTime>(values, culture))
+        if (values.All(value => !IsNumberInAnotherFormat(value) && DateTime.TryParse(value, culture, out _)))
             return typeof(DateTime);
 
         return typeof(string);
+    }
+
+    // DateTime.TryParse reads "1.5" as a day in January or May, and "1.234,5" as a day in the year 234. A date of digits,
+    // points, commas and spaces only, such as "24.12.2026", has two points or two spaces. A number with that many, such as
+    // "1.234.567", needs no check here because DateTime.TryParse rejects it. A Finnish time such as "12.30" also looks like
+    // a number, so a column of such times stays text.
+    private static bool IsNumberInAnotherFormat(string value)
+    {
+        var unsigned = value.Trim().TrimStart('-', '+');
+
+        return unsigned.All(character => char.IsAsciiDigit(character) || char.IsWhiteSpace(character) || character is '.' or ',')
+            && unsigned.Count(character => character == '.') < 2
+            && unsigned.Count(char.IsWhiteSpace) < 2;
     }
 
     private static bool AllValuesParse<T>(IReadOnlyList<string> values, IFormatProvider formatProvider)
@@ -105,25 +125,40 @@ public sealed partial class DataFrame
         if (dataType == typeof(long))
             return ParseSeries<long>(name, values, formatProvider);
         if (dataType == typeof(float))
-            return ParseSeries<float>(name, values, formatProvider);
+            return ParseNumberSeries<float>(name, values, NumberStyles.Float, formatProvider);
         if (dataType == typeof(double))
-            return ParseSeries<double>(name, values, formatProvider);
+            return ParseNumberSeries<double>(name, values, NumberStyles.Float, formatProvider);
         if (dataType == typeof(decimal))
-            return ParseSeries<decimal>(name, values, formatProvider);
+            return ParseNumberSeries<decimal>(name, values, NumberStyles.Number & ~NumberStyles.AllowThousands, formatProvider);
         if (dataType == typeof(DateTime))
             return ParseSeries<DateTime>(name, values, formatProvider);
 
         throw new NotSupportedException($"CSV columns of type {dataType.Name} are not supported.");
     }
 
+    private delegate bool ValueParser<T>(string value, IFormatProvider formatProvider, [MaybeNullWhen(false)] out T result);
+
+    private static Series<T> ParseNumberSeries<T>(string name, IReadOnlyList<string> values, NumberStyles styles, IFormatProvider formatProvider)
+        where T : INumberBase<T>
+    {
+        return ParseSeries(name, values, formatProvider,
+            (string value, IFormatProvider provider, [MaybeNullWhen(false)] out T result) => T.TryParse(value, styles, provider, out result));
+    }
+
     private static Series<T> ParseSeries<T>(string name, IReadOnlyList<string> values, IFormatProvider formatProvider)
         where T : IParsable<T>
+    {
+        return ParseSeries<T>(name, values, formatProvider, T.TryParse);
+    }
+
+    private static Series<T> ParseSeries<T>(string name, IReadOnlyList<string> values, IFormatProvider formatProvider, ValueParser<T> tryParse)
+        where T : notnull
     {
         var parsedValues = new T[values.Count];
         for (var rowIndex = 0; rowIndex < values.Count; rowIndex++)
         {
             var value = values[rowIndex];
-            if (!T.TryParse(value, formatProvider, out var parsedValue))
+            if (!tryParse(value, formatProvider, out var parsedValue))
                 throw new FormatException($"Value '{value}' in column '{name}' at data row {rowIndex} cannot be parsed as {typeof(T).Name}.");
 
             parsedValues[rowIndex] = parsedValue;

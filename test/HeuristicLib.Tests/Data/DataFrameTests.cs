@@ -127,6 +127,63 @@ public sealed class DataFrameTests
         data.Get<long>("group").Values.ToArray().ShouldBe([1L, 2L]);
     }
 
+    // Under the invariant culture a comma separates thousands, so a decimal comma must not silently vanish: 1,5 is not 15.
+    // .NET would also read 1,5 as a day in January or May, and 1.234,5 as a day in the year 234.
+    [Theory]
+    [InlineData("", "1,5", "0,001")]
+    [InlineData("", "1,5", "2,75")]
+    [InlineData("", "1,234.5", "2.5")]
+    [InlineData("", "1 234.5", "2.5")]
+    [InlineData("", "1 234", "2 500")]
+    [InlineData("de-DE", "1.234,5", "2,5")]
+    [InlineData("de-AT", "1.5", "2.7")]
+    [InlineData("de-AT", "24.12.2026", "1.5")]
+    [InlineData("de-AT", "1.234,5", "2,5")]
+    [InlineData("de-AT", "-1.234,5", "2,5")]
+    [InlineData("de-CH", "1,5", "2,7")]
+    public void ReadCsv_KeepsNumbersInAnotherFormatAsText(string culture, string first, string second)
+    {
+        using var csv = new TemporaryCsvFile($"value\n{first}\n{second}\n");
+
+        var data = DataFrame.ReadCsv(csv.Path, delimiter: ';', culture: CultureInfo.GetCultureInfo(culture));
+
+        data.Get<string>("value").Values.ToArray().ShouldBe([first, second]);
+    }
+
+    [Theory]
+    [InlineData("de-DE", "24.12.2026", "01.02.2025")]
+    [InlineData("de-DE", "24.12.2026", "1.2.2025")]
+    [InlineData("de-AT", "24.12.2026", "01.02.2025")]
+    [InlineData("de-DE", "24.12.2026 00:00", "01.02.2025 00:00")]
+    [InlineData("de-DE", "2026-12-24", "2025-02-01")]
+    [InlineData("", "2026-12-24", "2025-02-01")]
+    [InlineData("", "2026-12-24T00:00:00", "2025-02-01T00:00:00")]
+    [InlineData("", "12/24/2026", "02/01/2025")]
+    [InlineData("", "2026 12 24", "2025 02 01")]
+    public void ReadCsv_InfersDates(string culture, string first, string second)
+    {
+        using var csv = new TemporaryCsvFile($"value\n{first}\n{second}\n");
+
+        var data = DataFrame.ReadCsv(csv.Path, delimiter: ';', culture: CultureInfo.GetCultureInfo(culture));
+
+        data.Get<DateTime>("value").Values.ToArray().ShouldBe([
+            new DateTime(2026, 12, 24, 0, 0, 0, DateTimeKind.Unspecified),
+            new DateTime(2025, 2, 1, 0, 0, 0, DateTimeKind.Unspecified)
+        ]);
+    }
+
+    [Theory]
+    [InlineData(typeof(float))]
+    [InlineData(typeof(double))]
+    [InlineData(typeof(decimal))]
+    public void ReadCsv_RejectsThousandsSeparatorsInARequestedNumericColumn(Type dataType)
+    {
+        using var csv = new TemporaryCsvFile("value\n1.5\n1,5\n");
+
+        Should.Throw<FormatException>(() => DataFrame.ReadCsv(csv.Path, delimiter: ';', dataTypes: [dataType]))
+            .Message.ShouldBe($"Value '1,5' in column 'value' at data row 1 cannot be parsed as {dataType.Name}.");
+    }
+
     [Fact]
     public void ReadCsv_GeneratesNamesWithoutAHeader()
     {
