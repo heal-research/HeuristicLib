@@ -236,7 +236,7 @@ public sealed class ScalarSettingTests
         public IReadOnlyList<IParameter> GetParameters() => Parameters;
     }
 
-    // Element shapes are checked before Decode, so Decode sees only integers and decimal numbers.
+    // Element shapes are applied before Decode, so Decode sees only decimal numbers.
     private sealed class DecimalsConverter : IConfigurationValueConverter<ValueArray<decimal>>
     {
         public ParameterShape Describe() => new ParameterShape.Sequence(new ParameterShape.Decimal());
@@ -245,7 +245,7 @@ public sealed class ScalarSettingTests
 
         public ValueArray<decimal> Decode(Value value)
         {
-            return [.. ((Value.Sequence)value).Items.Select(item => item is Value.Integer integer ? (decimal)integer.Value : ((Value.DecimalNumber)item).Value)];
+            return [.. ((Value.Sequence)value).Items.Select(item => ((Value.DecimalNumber)item).Value)];
         }
     }
 }

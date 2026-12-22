@@ -151,7 +151,7 @@ A document stores a value independently of the setting that receives it. An edit
 | `double Step` | `9007199254740993`          | `root.Step: value does not fit System.Double.` |
 | `double Step` | `null`                      | `root.Step: null is not permitted.`            |
 
-A setting of another type takes the form its converter describes, as [Add a setting type](/extend/configuration-advanced#add-a-setting-type) explains.
+A setting of another type takes the form its converter describes, as [Add a setting type](/extend/configuration-advanced#add-a-setting-type) explains. Where that form names a real or decimal number, an integer that converts exactly is accepted too.
 
 ## Diagnostic paths
 

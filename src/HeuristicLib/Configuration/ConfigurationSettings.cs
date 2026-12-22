@@ -227,7 +227,7 @@ internal sealed class ConfigurationSettings
                 CheckItems(sequence, shape.Element, path, diagnostics);
             if (diagnostics.Count > before)
                 return null;
-            return conversion.Decode(value) ?? throw new InvalidOperationException("The converter returned null.");
+            return conversion.Decode(Conform(value, conversion.Shape)) ?? throw new InvalidOperationException("The converter returned null.");
         }
         catch (Exception error) when (IsConversionError(error))
         {
@@ -261,7 +261,7 @@ internal sealed class ConfigurationSettings
     /// <summary>Reads a binary floating-point number. An integer counts when <typeparamref name="T"/> represents it exactly.</summary>
     /// <remarks>A real rounds to the nearest <typeparamref name="T"/>, but a finite real must stay finite and a nonzero real
     /// must stay nonzero. Signed zeros, infinities and NaN keep their meaning.</remarks>
-    internal static bool TryReal<T>(Value value, out T number) where T : IBinaryFloatingPointIeee754<T>
+    private static bool TryReal<T>(Value value, out T number) where T : IBinaryFloatingPointIeee754<T>
     {
         switch (value)
         {
@@ -297,6 +297,24 @@ internal sealed class ConfigurationSettings
             else if (!Fits(item, element))
                 diagnostics.Add(new ValidationDiagnostic(at, $"expected {Expected(element)}."));
         }
+    }
+
+    // Gives each integer the real or decimal kind that the shape names. A choice names a kind only when a single alternative
+    // accepts the value. Every other value stays as it is for the converter to check.
+    private static Value Conform(Value value, ParameterShape shape)
+    {
+        return (value, shape) switch
+        {
+            (Value.Integer, ParameterShape.Real) when TryReal(value, out double real) => real,
+            (Value.Integer, ParameterShape.Decimal) when TryDecimal(value, out var number) => number,
+            (Value.Sequence sequence, ParameterShape.Sequence list) =>
+                new Value.Sequence([.. sequence.Items.Select(item => Conform(item, list.Element))]),
+            (Value.Data data, ParameterShape.Object known) => new Value.Data([.. data.Fields.Select(pair =>
+                (pair.Key, known.Fields.TryGetValue(pair.Key, out var field) ? Conform(pair.Value, field) : pair.Value))]),
+            (_, ParameterShape.Choice choice) when choice.Alternatives.Where(pair => Fits(value, pair.Value)).ToArray() is [var only] =>
+                Conform(value, only.Value),
+            _ => value
+        };
     }
 
     // A configuration, an unknown or a runtime shape leaves the value to the converter.

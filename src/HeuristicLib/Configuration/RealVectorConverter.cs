@@ -3,8 +3,7 @@ using HEAL.HeuristicLib.Encodings.RealVectors;
 namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>Stores a <see cref="RealVector"/> as a sequence of real numbers.</summary>
-/// <remarks>An integer coordinate is accepted when a <see cref="double"/> represents it exactly. The catalog reports each
-/// coordinate that is not a real number at its own index.</remarks>
+/// <remarks>The catalog reports each coordinate that is not a real number at its own index.</remarks>
 [ConfigurationConverter]
 public sealed class RealVectorConverter : IConfigurationValueConverter<RealVector>
 {
@@ -22,8 +21,9 @@ public sealed class RealVectorConverter : IConfigurationValueConverter<RealVecto
         var coordinates = new double[sequence.Items.Count];
         for (var i = 0; i < coordinates.Length; i++)
         {
-            if (!ConfigurationSettings.TryReal(sequence.Items[i], out coordinates[i]))
-                throw new InvalidOperationException($"item {i} is not a real number.");
+            coordinates[i] = sequence.Items[i] is ConfigurationValue.Real coordinate
+                ? coordinate.Value
+                : throw new InvalidOperationException($"item {i} is not a real number.");
         }
         return new RealVector(coordinates);
     }

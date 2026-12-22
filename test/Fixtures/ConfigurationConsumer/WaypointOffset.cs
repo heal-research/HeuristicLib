@@ -17,22 +17,9 @@ public sealed class WaypointConverter : IConfigurationValueConverter<Waypoint>
 
     public Waypoint Decode(ConfigurationValue value)
     {
-        return value is ConfigurationValue.Sequence { Items: { Count: 2 } items }
-            ? new Waypoint(Coordinate(items[0]), Coordinate(items[1]))
+        return value is ConfigurationValue.Sequence { Items: [ConfigurationValue.Real x, ConfigurationValue.Real y] }
+            ? new Waypoint(x.Value, y.Value)
             : throw new InvalidOperationException("expected two coordinates.");
-    }
-
-    private static double Coordinate(ConfigurationValue value)
-    {
-        if (value is ConfigurationValue.Real real)
-            return real.Value;
-        if (value is ConfigurationValue.Integer integer)
-        {
-            var number = double.CreateTruncating(integer.Value);
-            if (double.IsFinite(number) && new System.Numerics.BigInteger(number) == integer.Value)
-                return number;
-        }
-        throw new InvalidOperationException("expected a real coordinate.");
     }
 }
 

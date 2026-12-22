@@ -89,10 +89,15 @@ Indented, `json` reads:
 - **`Describe` returns the shape** that descriptions show, here an object with two real fields. [Descriptions](/reference/configuration-format#descriptions) lists the shapes.
 - **`Encode` writes a non-null value.** The catalog handles null itself, so an encoder must not return `ConfigurationValue.Null`.
 - **`Decode` validates the representation.** For invalid data, throw `ArgumentException`, `InvalidOperationException`, `FormatException`, `OverflowException` or `KeyNotFoundException`. Checks report the message at the setting's path, such as `root.Steps: expected a real number.` Other exceptions propagate, including cancellation.
-- **Accept whole integers for real numbers.** A JavaScript client can write `2.0` as `2`, and the catalog keeps the value kind it reads. A real coordinate can arrive as a `ConfigurationValue.Real` or as a `ConfigurationValue.Integer` that a `double` represents exactly.
+- **Read numbers in the kind you describe.** A JavaScript client can write `2.0` as `2`. Where the shape is real, the catalog passes that integer to `Decode` as a `ConfigurationValue.Real`, so the example needs no case for integers.
 - **Check only the representation.** A rule about the meaning, such as a minimum no larger than the maximum, belongs in the configuration's [own validation](/extend/writing-operators#check-your-own-settings).
 
-The catalog checks a value against the shape only for a sequence. It compares each item with the element shape before calling `Decode` and reports a misfit at the item's index, such as `Target[0]`. `Decode` still checks everything else, such as the number of items or the fields of an object.
+Before calling `Decode`, the catalog uses the shape in two ways:
+
+- **It converts integers to the described kind.** An integer becomes a real where the shape is real and a `double` represents it exactly. It becomes a decimal where the shape is decimal and the integer is in range. This includes the items of a sequence and the described fields of an object. In a `Choice`, it applies only when a single alternative accepts the value. `CountOrFraction` accepts an integer both ways, so `1` stays a count.
+- **It checks the items of a sequence.** An item that does not fit the element shape is reported at its index, such as `Target[0]`.
+
+`Decode` still checks everything else, such as the number of items or the fields of an object. A number that cannot be converted exactly arrives unchanged, so the converter reports it.
 
 ### Register the converter
 

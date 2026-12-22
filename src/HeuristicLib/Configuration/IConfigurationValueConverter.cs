@@ -9,9 +9,12 @@ namespace HEAL.HeuristicLib.Configuration;
 /// <see cref="FormatException"/>, <see cref="OverflowException"/> or <see cref="KeyNotFoundException"/>.
 /// Checks report these errors at the setting path. Other exceptions propagate, including cancellation.
 /// When <see cref="Describe"/> returns a sequence, checks first compare each item with the element shape and report a
-/// misfit at the item's index, such as <c>Minimum[2]</c>. Checking preserves each item's original kind.
-/// A real coordinate can arrive as a <see cref="ConfigurationValue.Real"/> or an exactly representable
-/// <see cref="ConfigurationValue.Integer"/>.</remarks>
+/// misfit at the item's index, such as <c>Minimum[2]</c>.
+/// Before a catalog calls Decode, it converts an integer to the kind that the shape names: to a
+/// <see cref="ConfigurationValue.Real"/> where the shape is real and a <see cref="double"/> represents the integer exactly,
+/// and to a <see cref="ConfigurationValue.DecimalNumber"/> where the shape is decimal and the integer is in range.
+/// This includes sequence items and the described fields of an object. In a choice it applies only when a single alternative
+/// accepts the value. Every other value arrives as stored.</remarks>
 public interface IConfigurationValueConverter<T>
 {
     ParameterShape Describe();

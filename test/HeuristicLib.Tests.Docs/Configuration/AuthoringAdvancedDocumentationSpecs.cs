@@ -1,5 +1,4 @@
 #region advanced-imports
-using System.Numerics;
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
@@ -84,16 +83,9 @@ public sealed class StepRangeConverter : IConfigurationValueConverter<StepRange>
         return new StepRange(Real(fields["Minimum"]), Real(fields["Maximum"]));
     }
 
-    // A JavaScript client can write 2.0 as 2, so an integer that a double represents exactly is a real as well.
     private static double Real(ConfigurationValue value)
     {
-        return value switch
-        {
-            ConfigurationValue.Real real => real.Value,
-            ConfigurationValue.Integer integer when (double)integer.Value is var number
-                && double.IsFinite(number) && new BigInteger(number) == integer.Value => number,
-            _ => throw new FormatException("expected a real number.")
-        };
+        return value is ConfigurationValue.Real real ? real.Value : throw new FormatException("expected a real number.");
     }
 }
 #endregion step-range-converter
