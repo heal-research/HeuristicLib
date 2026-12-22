@@ -57,7 +57,7 @@ public static class Ranking
             var mean = numbers.Average();
             if (!double.IsFinite(mean))
             {
-                mean = DescriptiveStatistics.MeanAfterOverflow(numbers as double[] ?? numbers.ToArray(), mean);
+                mean = DescriptiveStatistics.MeanAfterOverflow(numbers as double[] ?? numbers.ToArray());
             }
 
             return new MinMeanMax(numbers.Min(), mean, numbers.Max());

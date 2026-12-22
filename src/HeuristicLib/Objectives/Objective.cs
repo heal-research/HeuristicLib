@@ -79,7 +79,7 @@ public static class ObjectiveExtensions
             double CoordinateMean(int index)
             {
                 var mean = arr.Average(vector => vector[index]);
-                return double.IsFinite(mean) ? mean : DescriptiveStatistics.MeanAfterOverflow(arr.Select(vector => vector[index]).ToArray(), mean);
+                return double.IsFinite(mean) ? mean : DescriptiveStatistics.MeanAfterOverflow(arr.Select(vector => vector[index]).ToArray());
             }
         }
     }

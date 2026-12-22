@@ -94,6 +94,47 @@ public sealed class RunningStatisticsTests
         DescriptiveStatistics.Mean([double.MaxValue, double.MinValue, double.NaN]).ShouldBe(double.NaN);
     }
 
+    // The IEEE sum decides a mean with infinities: that infinity in any order, and NaN when both signs or a NaN occur.
+    public static TheoryData<double[], double> InfiniteMeans => new()
+    {
+        { [double.PositiveInfinity, 1.0], double.PositiveInfinity },
+        { [1.0, double.PositiveInfinity], double.PositiveInfinity },
+        { [double.NegativeInfinity, 1.0], double.NegativeInfinity },
+        { [double.PositiveInfinity, double.PositiveInfinity], double.PositiveInfinity },
+        { [double.PositiveInfinity, double.MaxValue, double.MaxValue], double.PositiveInfinity },
+        { [double.PositiveInfinity, double.NegativeInfinity], double.NaN },
+        { [double.PositiveInfinity, double.NaN], double.NaN }
+    };
+
+    [Theory]
+    [MemberData(nameof(InfiniteMeans))]
+    public void Mean_OfInfiniteValues_DoesNotDependOnTheirOrder(double[] values, double expected)
+    {
+        var mean = new RunningMean();
+        var variance = new RunningMeanVariance();
+        var moments = new RunningMoments();
+        var covariance = new RunningCovariance();
+        foreach (var value in values)
+        {
+            mean.Add(value);
+            variance.Add(value);
+            moments.Add(value);
+            covariance.Add(value, value);
+        }
+
+        var merged = new RunningMean();
+        merged.Add(values[0]);
+        merged.AddRange(values.AsSpan(1));
+
+        DescriptiveStatistics.Mean(values).ShouldBe(expected);
+        mean.Mean.ShouldBe(expected);
+        variance.Mean.ShouldBe(expected);
+        moments.Mean.ShouldBe(expected);
+        covariance.MeanX.ShouldBe(expected);
+        covariance.MeanY.ShouldBe(expected);
+        merged.Mean.ShouldBe(expected);
+    }
+
     [Fact]
     public void RunningMean_AccumulatesRangesAndResets()
     {

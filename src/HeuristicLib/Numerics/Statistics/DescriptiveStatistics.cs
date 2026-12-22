@@ -24,25 +24,27 @@ public static class DescriptiveStatistics
             deviationSum += values[index] - origin;
 
         var mean = origin + deviationSum / values.Length;
-        return double.IsFinite(mean) ? mean : MeanAfterOverflow(values, mean);
+        return double.IsFinite(mean) ? mean : MeanAfterOverflow(values);
     }
 
-    /// <summary>Recomputes a nonfinite mean of finite values whose deviations or sum overflowed.</summary>
+    /// <summary>Recomputes a nonfinite mean, whose deviations or sum overflowed or met a nonfinite value.</summary>
     /// <remarks>
     /// Each value is scaled by the same power of two, so the scaled sum cannot overflow. The scaling is exact except for
-    /// values close to the subnormal range. Clamping keeps rounding within the range of the values. A nonfinite value
-    /// keeps <paramref name="mean"/>.
+    /// values close to the subnormal range. Clamping keeps rounding within the range of the values. Nonfinite values
+    /// decide the mean alone and in any order: their sum is an infinity, or NaN for a NaN or infinities of both signs.
     /// </remarks>
-    internal static double MeanAfterOverflow(ReadOnlySpan<double> values, double mean)
+    internal static double MeanAfterOverflow(ReadOnlySpan<double> values)
     {
         var exponent = BitOperations.Log2((uint)values.Length) + 2;
         var scaledSum = 0.0;
+        var nonfiniteSum = 0.0;
         double minimum = double.PositiveInfinity, maximum = double.NegativeInfinity;
         foreach (var value in values)
         {
             if (!double.IsFinite(value))
             {
-                return mean;
+                nonfiniteSum += value;
+                continue;
             }
 
             scaledSum += Math.ScaleB(value, -exponent);
@@ -50,21 +52,24 @@ public static class DescriptiveStatistics
             maximum = Math.Max(maximum, value);
         }
 
-        return Math.Clamp(Math.ScaleB(scaledSum / values.Length, exponent), minimum, maximum);
+        // Only a nonfinite value makes this sum differ from zero, and NaN differs as well.
+        return nonfiniteSum != 0.0
+            ? nonfiniteSum
+            : Math.Clamp(Math.ScaleB(scaledSum / values.Length, exponent), minimum, maximum);
     }
 
     /// <summary>Combines a mean with another mean that represents <paramref name="otherCount"/> of <paramref name="combinedCount"/> observations.</summary>
     /// <remarks>
     /// Finite means can have a weighted difference beyond the double range. Their weighted average cannot leave their
-    /// range, so it is interpolated instead. Nonfinite means keep the ordinary update.
+    /// range, so it is interpolated instead. Nonfinite means add up, so the order of merging does not matter.
     /// </remarks>
     internal static double MergeMean(double mean, double otherMean, long otherCount, long combinedCount)
     {
         var weightedDelta = (otherMean - mean) * otherCount;
-        if (!double.IsInfinity(weightedDelta) || !double.IsFinite(mean) || !double.IsFinite(otherMean))
-        {
+        if (double.IsFinite(weightedDelta))
             return mean + weightedDelta / combinedCount;
-        }
+        if (!double.IsFinite(mean) || !double.IsFinite(otherMean))
+            return mean + otherMean;
 
         var interpolated = double.Lerp(mean, otherMean, (double)otherCount / combinedCount);
         return Math.Clamp(interpolated, Math.Min(mean, otherMean), Math.Max(mean, otherMean));
