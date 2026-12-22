@@ -8,6 +8,15 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <summary>
+/// Stops once a single candidate is at least as good as the target in every objective.
+/// </summary>
+/// <remarks>
+/// To stop once any objective reaches its value, combine one terminator per objective in an
+/// <see cref="AnyTerminator{TCandidate}"/>, for example with <c>Or</c>. In each target, the worst value of the direction
+/// leaves an objective out: positive infinity when minimizing and negative infinity when maximizing. A candidate whose
+/// value there is <see cref="double.NaN"/> still misses the target.
+/// </remarks>
 public sealed record TargetTerminator<TCandidate>
     : StatelessTerminator<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, IPopulationState<TCandidate>>
 {
@@ -41,6 +50,6 @@ public static class TargetTerminator
 
     public static bool IsTerminalState<TCandidate>(IPopulationState<TCandidate> state, IProblem<TCandidate, ISearchSpace<TCandidate>> problem, ObjectiveVector target)
     {
-        return state.Population.EvaluatedCandidates.Any(x => !target.Dominates(x.ObjectiveVector, problem.Objective));
+        return state.Population.EvaluatedCandidates.Any(x => x.ObjectiveVector.CompareTo(target, problem.Objective) is DominanceRelation.Dominates or DominanceRelation.Equal);
     }
 }
