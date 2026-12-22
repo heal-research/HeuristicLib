@@ -26,13 +26,21 @@ If you already have an algorithm, start here. Create a catalog that includes its
 
 Some values exist only in the running process. A `CancellationTokenTerminator` holds a cancellation token, and some settings hold callbacks. For an algorithm with that terminator, `CheckExport` reports `Terminator.CancellationToken` for the token and `Terminator`, because the core catalog does not expose that terminator. A setting type without a conversion in the catalog cannot be saved either.
 
+A document does not store type arguments, except those that a component lets you [select by name](./descriptions#choose-a-type-by-name). Loading infers them again from the slots and children. `CheckExport` therefore reports each component whose type would change or could not be inferred. For example, `algorithm.Sharing(new TournamentSelector<RealVector>(2))` shares a selector that the algorithm does not use. The `Shared` list accepts any configuration, so nothing in the document says that this selector works on real vectors:
+
+```text
+Shared[0]: a document cannot restore TournamentSelector<RealVector>. Cannot infer TCandidate for 'TournamentSelector'.
+```
+
+Sharing `algorithm.Selector` works, because its use in the algorithm determines the type.
+
 ## Load it
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#persistence-load{csharp}
 
 `Read` parses the JSON without a catalog. `Build` then checks and constructs the document, as [Constructing configurations](./construction) describes. The loaded algorithm equals the saved one. The loading process needs a catalog that exposes every saved identifier and converts every saved setting.
 
-The root type you request when loading also matters. An empty `CycleAlgorithm` has no children from which to infer its search state. Building it as `IAlgorithm<RealVector>` leaves that type unknown. Supply the search state as well, for example with `IAlgorithm<RealVector, PopulationState<RealVector>>`. This lets you reopen the draft. The cycle still needs at least one algorithm before it can run.
+The root type you request when loading also matters. `CheckExport` assumes that you request the exact type of the saved root, which determines all its type arguments. A less specific root type can leave some of them open. An empty `CycleAlgorithm` has no children from which to infer its search state. Building it as `IAlgorithm<RealVector>` leaves that type unknown. Supply the search state as well, for example with `IAlgorithm<RealVector, PopulationState<RealVector>>`. This lets you reopen the draft. The cycle still needs at least one algorithm before it can run.
 
 If another application will load the file, use `CheckBuild` with that application's catalog and root type before saving.
 

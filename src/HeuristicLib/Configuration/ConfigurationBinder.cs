@@ -259,8 +259,8 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
         }
     }
 
-    // The values supplied for the child slots and reference lists. A list supplies one value per item.
-    private static IEnumerable<(ParameterDescription Slot, Value Value)> Children(ConfigurationDefinition definition, ConfigurationDescription description)
+    /// <summary>The values supplied for the child slots and reference lists. A list supplies one value per item.</summary>
+    internal static IEnumerable<(ParameterDescription Slot, Value Value)> Children(ConfigurationDefinition definition, ConfigurationDescription description)
     {
         foreach (var slot in description.Parameters.Values)
         {

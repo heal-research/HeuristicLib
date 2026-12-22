@@ -6,13 +6,15 @@ namespace HEAL.HeuristicLib.Configuration;
 /// <summary>Export the effective graph, including inherited defaults, by configuration identity.</summary>
 /// <remarks>Use one writer per export or check. Paths are relative to the root, as in a <see cref="ValidationDiagnostic"/>.
 /// Export messages prefix them with <c>root</c>.</remarks>
-internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> identifiers, ConfigurationSettings conversions)
+internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> types, IReadOnlyDictionary<Type, string> identifiers, ConfigurationSettings conversions)
 {
     private readonly Dictionary<IConfigurationNode, string?> names = new(ReferenceEqualityComparer.Instance);
     // The number of levels that a counted node spans, or zero while its children are being counted.
     private readonly Dictionary<IConfigurationNode, int> heights = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<Type, (ConfigurationDescription? Description, string? Error)> descriptions = [];
     private readonly Dictionary<string, ConfigurationDefinition> definitions = new(StringComparer.Ordinal);
+    // What each definition was written from. Equal definitions can come from nodes of different types.
+    private readonly Dictionary<ConfigurationDefinition, (Type Type, string Path)> sources = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<IConfigurationNode> active = new(ReferenceEqualityComparer.Instance);
     // Only a check collects. Writing stops at the first problem.
     private List<ValidationDiagnostic>? diagnostics;
@@ -21,23 +23,74 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> iden
 
     public ConfigurationDocument Write(IConfigurationNode root)
     {
-        var definition = Export(root);
-        return new ConfigurationDocument(definition, [.. definitions.Select(pair => (pair.Key, pair.Value))]);
+        var document = Export(root);
+        CheckTypes(document, root.GetType());
+        return document;
     }
 
     /// <summary>Runs the same export, but reports every independent problem instead of stopping at the first.</summary>
+    /// <remarks>Types are checked once everything can be written, because a placeholder supplies no type arguments.</remarks>
     public ValidationReport Check(IConfigurationNode root)
     {
         diagnostics = [];
-        Export(root);
+        var document = Export(root);
+        if (diagnostics.Count == 0)
+            CheckTypes(document, root.GetType());
         return new ValidationReport(diagnostics.ToValueArray());
     }
 
-    private ConfigurationDefinition Export(IConfigurationNode root)
+    private ConfigurationDocument Export(IConfigurationNode root)
     {
         CountUses(root, "", 1);
         // Describing recurses as deep as counting would have, so a check stops here.
-        return tooDeep ? new ConfigurationDefinition(root.GetType().Name) : Describe(root, "");
+        var definition = tooDeep ? new ConfigurationDefinition(root.GetType().Name) : Describe(root, "");
+        return new ConfigurationDocument(definition, [.. definitions.Select(pair => (pair.Key, pair.Value))]);
+    }
+
+    /// <summary>Reports each node whose type construction would not infer again from the document.</summary>
+    /// <remarks>
+    /// Except for semantic choices, a document stores no type arguments. The exact root type determines the most of them that
+    /// a host can request.
+    /// </remarks>
+    private void CheckTypes(ConfigurationDocument document, Type rootType)
+    {
+        var binder = new ConfigurationBinder(types, document, conversions);
+        binder.ResolveReferences(rootType);
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        CheckType(document.Root, rootType);
+
+        void CheckType(Value value, Type slot)
+        {
+            IReadOnlyList<Type> alternatives = [];
+            if (value is Value.Reference link)
+            {
+                if (!visited.Add(link.Id))
+                    return;
+                value = document.Definitions[link.Id];
+                slot = binder.ReferencedType(link.Id) ?? typeof(IConfigurationNode);
+                alternatives = binder.ConflictingTypes(link.Id);
+            }
+            if (value is not ConfigurationDefinition definition)
+                return;
+
+            var binding = binder.Bind(definition, slot);
+            var (type, path) = sources[definition];
+            // Conflicting uses prevent construction even where the children alone determine the right type.
+            if (alternatives.Count == 0 && binding.Type == type)
+            {
+                foreach (var (parameter, child) in ConfigurationBinder.Children(definition, binding.Description!))
+                    CheckType(child, parameter.ValueType);
+                return;
+            }
+            // The children take their arguments from this node, so their findings would only repeat this one.
+            var name = ExecutionSignature.Name(type);
+            if (alternatives.Count > 0)
+                Report(path, $"a document cannot restore {name}. Its uses require different types: {string.Join(", ", alternatives.Select(ExecutionSignature.Name))}.");
+            else if (binding.Type is null)
+                Report(path, $"a document cannot restore {name}. {binding.Error ?? binding.Unresolved}");
+            else
+                Report(path, $"a document would restore {name} as {ExecutionSignature.Name(binding.Type)}.");
+        }
     }
 
     /// <returns>The number of levels that the node spans.</returns>
@@ -139,7 +192,9 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<Type, string> iden
         if (error is not null && diagnostics?.Count == before)
             Report(path, error);
         active.Remove(node);
-        return new ConfigurationDefinition(id ?? type.Name, settings);
+        var definition = new ConfigurationDefinition(id ?? type.Name, settings);
+        sources.Add(definition, (type, path));
+        return definition;
     }
 
     /// <summary>Describes the type as construction does, first open and then bound, or states why it cannot be constructed.</summary>

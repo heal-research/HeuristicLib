@@ -49,6 +49,8 @@ This document holds the same nudge mutator twice in a pipeline. The mutator is t
 
 The writer emits compact JSON. It is indented here for reading. The writer puts `version`, `root` and `definitions` in this order, `type` before `parameters`, and sorts the keys of every map ordinally.
 
+The `type` of a generic configuration is its identifier without type arguments. Only an argument that a document chooses by name is stored, as a setting. A catalog infers the others from the slots and children, and `CheckExport` reports a node whose type this inference would not restore.
+
 ## References and identity
 
 A reference is an object with the single field `$ref`, which names a definition of the same document. Every reference to one definition denotes one node, so building the document above creates one mutator that both pipeline positions hold. Each inline definition is a node of its own, even when two of them are equal.

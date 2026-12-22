@@ -10,6 +10,7 @@ Inference follows a few rules that shape how you declare type parameters:
 
 - **Closed types fit by CLR assignability.** An `IConfigurationNode<AdaptedScale>` fits an `IConfigurationNode<IAdaptation>` slot, because the node's type parameter is covariant and `AdaptedScale` implements `IAdaptation`. This holds for inline and referenced children alike.
 - **Open types match type arguments exactly.** Inference does not search for a common base type through variance. It does not infer an argument from an array element type either, so declare a slot as `IReadOnlyList<TCandidate>` rather than `TCandidate[]`.
+- **A document does not store inferred arguments.** In C#, a slot of a covariant contract such as `IVariant<object>` also accepts a `GenericVariant<string>`. A document would rebuild it as `GenericVariant<object>`, so `CheckExport` reports that instance and `Export` throws.
 - **Some constraints remain open until construction.** A candidate query can leave constraints such as `class`, `struct`, `new()` or a constraint involving another type parameter unresolved. Check a completed document with `CheckBuild`.
 - **Name each parameter descriptor `<Name>Parameter`.** A catalog cannot run the static initializers of an open generic type. It finds the parameters of `PipelineMutator<TCandidate>` through the descriptors' names and types, including inherited ones such as `ChildOperatorsParameter`. Generated declarations follow this convention. [Write the declarations by hand](/extend/configuration#write-the-declarations-by-hand) lists the other conventions.
 

@@ -487,6 +487,10 @@ public sealed class CatalogGuideSpecs
         catalog.CheckExport(cancellable).Diagnostics.Select(diagnostic => diagnostic.Path)
             .ShouldBe<string>(["Terminator.CancellationToken", "Terminator"], ignoreOrder: true);
         Should.Throw<InvalidOperationException>(() => catalog.Export(cancellable));
+        // The list of shared configurations accepts any type, so only another use determines the candidate type.
+        catalog.CheckExport(algorithm.Sharing(new TournamentSelector<RealVector>(2))).ToString().ShouldBe(
+            "Shared[0]: a document cannot restore TournamentSelector<RealVector>. Cannot infer TCandidate for 'TournamentSelector'.");
+        catalog.CheckExport(algorithm.Sharing(algorithm.Selector)).IsValid.ShouldBeTrue();
     }
 
     [Fact]
