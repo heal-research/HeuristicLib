@@ -35,7 +35,7 @@ The root slot drives type inference. `IAlgorithm<RealVector>` fixes the candidat
 
 ## Read the report
 
-`CheckBuild` lists every defect, not only the first. Remove the crossover and misspell the mutation strength:
+`CheckBuild` can report several problems in one pass. Within each definition it reports unknown settings in ordinal order by name. Try removing the crossover and misspelling the mutation strength.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#construction-defects{csharp}
 
@@ -51,7 +51,8 @@ A path starts at `root` for the root definition and at `definitions[id]` for a n
 
 `CheckBuild` runs no constructors or property initializers, so some failures appear only in `Build`:
 
-- A constructor can reject a value it receives.
+- A constructor can reject a combination of values. The diagnostic points to the configuration and includes the constructor's own message.
+- A property setter can reject an individual setting. The diagnostic points to that setting within the configuration.
 - A property initializer can supply a child that the catalog excludes, such as the default tournament selector in [a restricted catalog](./catalogs#keep-the-defaults-in-the-catalog).
 
 Reading the static parameter declarations can run type initializers. Use catalogs of trusted assemblies only.
