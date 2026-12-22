@@ -58,6 +58,7 @@ public sealed partial record BestOfSeveralCreator : SingleCandidateCreator<RealV
     }
 }
 
+#region operator-validation-parameters
 public sealed partial record BestOfSeveralCreator
 {
     public static Parameter<BestOfSeveralCreator, RealVector> CenterParameter { get; } =
@@ -68,8 +69,12 @@ public sealed partial record BestOfSeveralCreator
 
     public new static IReadOnlyList<IParameter> Parameters { get; } = [CenterParameter, AttemptsParameter];
 
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+    public override IReadOnlyList<IParameter> GetParameters()
+    {
+        return [.. base.GetParameters(), .. Parameters];
+    }
 }
+#endregion operator-validation-parameters
 
 public sealed class OperatorAuthoringDocumentationSpecs
 {

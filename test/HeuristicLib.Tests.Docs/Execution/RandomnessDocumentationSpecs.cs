@@ -24,6 +24,8 @@ public sealed class RandomnessDocumentationSpecs
 
         var replayed = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 123));
         finalState.Population.Candidates.ShouldBe(replayed.Population.Candidates);
+        var repeated = await algorithm.RunToCompletionAsync(problem, random);
+        finalState.Population.Candidates.ShouldBe(repeated.Population.Candidates);
 
         var saved = new Dictionary<ulong, PopulationState<RealVector>>();
         void Save(ulong runIndex, PopulationState<RealVector> state) => saved.Add(runIndex, state);
@@ -41,6 +43,7 @@ public sealed class RandomnessDocumentationSpecs
 #pragma warning restore xUnit1051
 
         saved.Count.ShouldBe(20);
+        saved[0].Population.Candidates.ShouldNotBe(saved[1].Population.Candidates);
     }
 
     [Fact]

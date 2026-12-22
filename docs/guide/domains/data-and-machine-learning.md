@@ -22,6 +22,8 @@ A `DataFrame` keeps immutable series in insertion order. Each column has a name 
 
 Pass the data types for numeric data. Without them, a column of whole numbers is read as `int`, and a `SymbolicRegressor` reads only `double` columns. If the rows are sorted, shuffle them before splitting. Keep a time series in order and test on its latest rows.
 
+Fields are separated by commas and numbers use a decimal point unless you say otherwise. For a file with semicolons and decimal commas, pass `delimiter: ';'` and a `culture` such as `new CultureInfo("de-DE")`.
+
 ## Estimators and predictors
 
 <ConceptFlow :steps="[['Fit', 'Training inputs and targets'], ['Predict', 'Held-out inputs only'], ['Score', 'Predictions and held-out targets']]">
@@ -37,7 +39,11 @@ An estimator turns training data into a predictor. The library defines the contr
 | `Predict(inputs)`              | A new series named by `PredictionName`                                          |
 | `Predict(inputs, destination)` | A span you provide, with exactly one slot per input row for built-in regressors |
 
-An `IRegressor` predicts `double` values. For example, `ToRegressor` turns an expression into a `SymbolicRegressor`.
+An `IRegressor` predicts `double` values. For example, `ToRegressor` turns an expression into a `SymbolicRegressor`. Here `model` is the best expression of a search on `trainingData`, such as `best.Candidate` in the [symbolic regression example](/examples/symbolic-regression#run-and-use-the-best-model). Score it on both parts of the data:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#held-out-score{csharp}
+
+A test score far below the training score means that the model does not generalize to new rows.
 
 ## Metrics
 

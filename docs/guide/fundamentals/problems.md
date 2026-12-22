@@ -84,6 +84,8 @@ Built-in problems expose their search space, and a run hands it to every operato
 
 Use `SingleObjective.Minimize` or `SingleObjective.Maximize` for one value. Multiobjective problems return several values and provide one direction for each. A multiobjective algorithm such as NSGA-II then works with dominance instead of reducing every tradeoff to one score.
 
+`FuncProblem.Create` takes a function that returns one number. For several values, call the constructor `new FuncProblem<TCandidate, TSearchSpace>(...)`, as the [container example](/examples/multi-objective#define-the-problem) does.
+
 See [Objective vectors and evaluated candidates](/guide/fundamentals/objectives) for comparison semantics.
 
 ## When to create a problem type

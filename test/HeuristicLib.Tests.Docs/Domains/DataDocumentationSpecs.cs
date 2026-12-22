@@ -65,6 +65,9 @@ public sealed class DataDocumentationSpecs
 
             // Without data types, whole numbers become an int column.
             DataFrame.ReadCsv(path)["x0"].DataType.ShouldBe(typeof(int));
+
+            File.WriteAllLines(path, ["x0;target", "1,5;2,25"]);
+            DataFrame.ReadCsv(path, delimiter: ';', culture: new CultureInfo("de-DE")).Get<double>("target").Values.ToArray().ShouldBe([2.25]);
         }
         finally
         {
@@ -170,6 +173,29 @@ public sealed class DataDocumentationSpecs
             results.Features[0].MeanImportance.ShouldBeGreaterThan(0);
             results.Features[1].MeanImportance.ShouldBe(0);
         }
+    }
+
+    [Fact]
+    public void AModelIsScoredOnTrainingAndTestRows()
+    {
+        // The page shows the output of an invariant-culture console.
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        var model = InfixExpressionParser.Parse("2 * x0");
+        var trainingData = new RegressionData(DataFrame.FromMatrix(["x0"], new double[,] { { 1 }, { 2 }, { 3 } }), new Series<double>("target", [2, 4, 6]));
+        var testData = new RegressionData(DataFrame.FromMatrix(["x0"], new double[,] { { 4 }, { 5 }, { 6 } }), new Series<double>("target", [8, 10, 13]));
+
+        #region held-out-score
+        var regressor = model.ToRegressor();
+
+        foreach (var (part, rows) in new[] { ("Training", trainingData), ("Test", testData) })
+        {
+            var predictions = regressor.Predict(rows.Inputs);
+            Console.WriteLine($"{part} R2: {Metrics.R2.Evaluate(predictions, rows.Target):F4}");
+        }
+        #endregion held-out-score
+
+        // Test targets have mean 31/3 and total sum of squares 38/3, and one prediction is off by 1: 1 - 3/38.
+        PrintedOutput.Lines().ShouldBe(["Training R2: 1.0000", "Test R2: 0.9211"]);
     }
 
     [Fact]

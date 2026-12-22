@@ -2,6 +2,8 @@
 
 The operators of the core package, grouped by the candidate they work on. [Operators](/guide/fundamentals/operators) explains the roles, and [Operator composition](/guide/fundamentals/operator-composition) covers the operators that combine others.
 
+An operator for one encoding is in the namespace of that encoding, such as `HEAL.HeuristicLib.Encodings.Permutations`. The operators for [any candidate](#any-candidate) are in `HEAL.HeuristicLib.Operators`. The one exception is `NumericParameterFittingRefiner` in `HEAL.HeuristicLib.Problems.MachineLearning`.
+
 Operators with a `Positions` setting change a subset of positions. An integer is an exact count of positions, a fraction is a per-position probability, and `1.0` means all positions. [Operators](/guide/fundamentals/operators#choose-the-positions-an-operator-changes) explains the setting.
 
 <PageLookup label="Find an operator by name, role or encoding" example="Try permutation mutator" />
@@ -151,6 +153,8 @@ These operators work for every candidate type.
 | `PipelineRefiner`            | Refiner   | Applies refiners in order                                          |
 
 ### Terminators
+
+Name the candidate type when you create a terminator, as in `new AfterIterationsTerminator<RealVector>(100)`, or let the problem supply it with `AfterIterationsTerminator.For(problem, 100)`.
 
 | Operator                          | Stops when                                            |
 | --------------------------------- | ----------------------------------------------------- |

@@ -1,6 +1,6 @@
 # Reproducible randomness
 
-Record a seed so you can replay a run. Create a fresh generator with that seed each time. Reusing the same generator object continues from its current position.
+Record a seed so you can replay a run. A run forks the generator it receives and does not advance it, so a second run with the same generator repeats the first one exactly. [Fork the generator for each run](#repeated-runs) to get different results.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/RandomnessDocumentationSpecs.cs#randomness-seeded-run{csharp}
 
@@ -136,7 +136,7 @@ Sharing one generator across concurrent workers makes results depend on draw ord
 
 ## Repeated runs
 
-Algorithms do not own a seed. Derive one generator per run:
+Algorithms do not own a seed. Derive one generator per run. Passing `rootRandom` itself to every run would produce the same result 20 times.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/RandomnessDocumentationSpecs.cs#randomness-repeated-runs{csharp}
 
