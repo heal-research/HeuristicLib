@@ -213,7 +213,8 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
                 completedEpochs++;
                 RecordSuccess(incumbent);
 
-                nextState = stateMerger.Merge(entries.Select(x => x.LastState!).ToArray(), problem.Objective);
+                // The epoch can end before every contender has moved.
+                nextState = stateMerger.Merge(entries.Select(entry => entry.LastState).OfType<TSearchState>().ToArray(), problem.Objective);
             }
             catch (Exception exception)
             {
