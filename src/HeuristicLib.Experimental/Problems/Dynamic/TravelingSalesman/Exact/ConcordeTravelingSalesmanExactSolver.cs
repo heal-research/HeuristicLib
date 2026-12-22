@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
@@ -15,6 +16,7 @@ namespace HEAL.HeuristicLib.Problems.Dynamic;
 public sealed class ConcordeTravelingSalesmanExactSolver : ITravelingSalesmanExactSolver
 {
     private static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan KillTimeout = TimeSpan.FromSeconds(5);
     private readonly string concordeExecutable;
     private readonly string? cygwinRuntime;
 
@@ -37,7 +39,13 @@ public sealed class ConcordeTravelingSalesmanExactSolver : ITravelingSalesmanExa
     }
 
     public TimeSpan Timeout { get; }
+
+    /// <summary>
+    /// Whether a failed run, including one that times out, keeps its temporary directory for inspection. A canceled run
+    /// deletes it.
+    /// </summary>
     public bool PreserveWorkingDirectoryOnFailure { get; init; } = true;
+
     public bool AcceptSolutionFileOnNonZeroExit { get; init; } = true;
 
     public TravelingSalesmanExactSolution Solve(ITravelingSalesmanProblemData problemData, IReadOnlyList<int> cities,
@@ -69,9 +77,10 @@ public sealed class ConcordeTravelingSalesmanExactSolver : ITravelingSalesmanExa
                                                              IReadOnlyList<int> cities,
                                                              CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var workingDirectory = Path.Combine(Path.GetTempPath(), $"HeuristicLib_Concorde_{Guid.NewGuid():N}");
         Directory.CreateDirectory(workingDirectory);
-        var solved = false;
+        var deleteWorkingDirectory = !PreserveWorkingDirectoryOnFailure;
 
         try
         {
@@ -101,25 +110,7 @@ public sealed class ConcordeTravelingSalesmanExactSolver : ITravelingSalesmanExa
             };
 
             process.Start();
-            var stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var stderr = process.StandardError.ReadToEndAsync(cancellationToken);
-            if (!process.WaitForExit(Timeout))
-            {
-                try
-                {
-                    process.Kill(entireProcessTree: true);
-                }
-                catch (InvalidOperationException)
-                {
-                    // The process may have exited between timeout detection and Kill.
-                }
-
-                throw new TimeoutException($"Concorde did not finish within {Timeout}.");
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            var stdoutText = stdout.GetAwaiter().GetResult();
-            var stderrText = stderr.GetAwaiter().GetResult();
+            var (stdoutText, stderrText) = WaitForOutput(process, cancellationToken);
 
             if (!File.Exists(solutionPath))
             {
@@ -140,15 +131,54 @@ public sealed class ConcordeTravelingSalesmanExactSolver : ITravelingSalesmanExa
             var tour = localTour.Select(city => cities[city]).ToValueArray();
             var quality = TravelingSalesmanExactSolverExtensions.EvaluateTour(problemData, tour);
 
-            solved = true;
+            deleteWorkingDirectory = true;
             return new TravelingSalesmanExactSolution(tour, quality);
+        }
+        catch (OperationCanceledException)
+        {
+            // The caller asked for the cancellation, so there is no failure to inspect.
+            deleteWorkingDirectory = true;
+            throw;
         }
         finally
         {
-            if (solved || !PreserveWorkingDirectoryOnFailure)
+            if (deleteWorkingDirectory)
             {
                 TryDeleteDirectory(workingDirectory);
             }
+        }
+    }
+
+    // Reads the output until the process has exited and its output is closed, which a child process can delay. Stops the
+    // process when the token is canceled or the timeout expires, and then throws.
+    private (string Stdout, string Stderr) WaitForOutput(Process process, CancellationToken cancellationToken)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        stop.CancelAfter(Timeout);
+        try
+        {
+            var stdout = process.StandardOutput.ReadToEndAsync(stop.Token);
+            var stderr = process.StandardError.ReadToEndAsync(stop.Token);
+            process.WaitForExitAsync(stop.Token).GetAwaiter().GetResult();
+            var output = (stdout.GetAwaiter().GetResult(), stderr.GetAwaiter().GetResult());
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return output;
+        }
+        catch (OperationCanceledException)
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit(KillTimeout);
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or AggregateException)
+            {
+                // The process may have exited already, or the system refused to stop it or one of its children.
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new TimeoutException($"Concorde did not finish within {Timeout}.");
         }
     }
 
