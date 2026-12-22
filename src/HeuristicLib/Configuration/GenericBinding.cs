@@ -10,12 +10,6 @@ namespace HEAL.HeuristicLib.Configuration;
 /// </remarks>
 internal static class GenericBinding
 {
-    internal static Type Bind(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs)
-    {
-        var arguments = Infer(configuration, slot, inputs);
-        return Close(configuration, slot, arguments);
-    }
-
     internal static Type Close(Type configuration, Type slot, Type[] arguments)
     {
         if (!configuration.ContainsGenericParameters)
@@ -33,23 +27,6 @@ internal static class GenericBinding
         {
             throw new InvalidOperationException($"Generic constraints on {configuration} reject {string.Join<Type>(", ", arguments)}.", error);
         }
-    }
-
-    internal static Type[] Infer(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs)
-    {
-        var matches = Matches(configuration, slot);
-        if (matches.Count == 0)
-            throw new InvalidOperationException($"{configuration} is incompatible with slot {slot}.");
-        foreach (var (pattern, actual) in inputs)
-        {
-            matches = Refine(configuration, matches, pattern, actual);
-            if (matches.Count == 0)
-                throw new InvalidOperationException($"{actual} conflicts with {pattern} for {configuration} in {slot}.");
-        }
-        var (arguments, ambiguous) = Summarize(configuration, matches);
-        return ambiguous
-            ? throw new InvalidOperationException($"Ambiguous binding for {configuration} in {slot}. Multiple contracts match.")
-            : arguments;
     }
 
     /// <summary>One match per contract of the configuration that fits the slot, starting from the arguments already known.</summary>

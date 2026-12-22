@@ -124,6 +124,29 @@ public sealed class GenericBindingTests
         Bind(configuration, slot, (item, typeof(int))).ShouldBe(typeof(Alternatives<int>));
     }
 
+    // Close the configuration with the arguments that the slot and the inputs determine.
+    private static Type Bind(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs)
+    {
+        return Close(configuration, slot, Infer(configuration, slot, inputs));
+    }
+
+    private static Type[] Infer(Type configuration, Type slot, params (Type Pattern, Type Actual)[] inputs)
+    {
+        var matches = Matches(configuration, slot);
+        if (matches.Count == 0)
+            throw new InvalidOperationException($"{configuration} is incompatible with slot {slot}.");
+        foreach (var (pattern, actual) in inputs)
+        {
+            matches = Refine(configuration, matches, pattern, actual);
+            if (matches.Count == 0)
+                throw new InvalidOperationException($"{actual} conflicts with {pattern} for {configuration} in {slot}.");
+        }
+        var (arguments, ambiguous) = Summarize(configuration, matches);
+        return ambiguous
+            ? throw new InvalidOperationException($"Ambiguous binding for {configuration} in {slot}. Multiple contracts match.")
+            : arguments;
+    }
+
     private interface IChoice<T>
     {
         Type ItemType => typeof(T);
