@@ -13,8 +13,8 @@ namespace HEAL.HeuristicLib.Configuration;
 /// Before a catalog calls Decode, it converts an integer to the kind that the shape names: to a
 /// <see cref="ConfigurationValue.Real"/> where the shape is real and a <see cref="double"/> represents the integer exactly,
 /// and to a <see cref="ConfigurationValue.DecimalNumber"/> where the shape is decimal and the integer is in range.
-/// This includes sequence items and the described fields of an object. In a choice it applies only when a single alternative
-/// accepts the value. Every other value arrives as stored.</remarks>
+/// This includes sequence items and the described fields of an object. In a choice it applies only when the value fits a
+/// single alternative, where items and fields tell apart alternatives of one kind. Every other value arrives as stored.</remarks>
 public interface IConfigurationValueConverter<T>
 {
     ParameterShape Describe();

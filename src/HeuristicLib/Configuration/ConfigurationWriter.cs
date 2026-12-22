@@ -172,6 +172,8 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
                 _ => Report(location, "expected a configuration.")
             };
             settings = settings.SetItem(parameter.Name, value);
+            if (current is null && description?.Parameters.GetValueOrDefault(parameter.Name) is { IsNullable: false })
+                Report(location, "null is not permitted.");
             if (description?.Parameters.ContainsKey(parameter.Name) == false && current is not (CancellationToken or Delegate))
                 Report(location, "no static Parameters list declares this parameter, so a document cannot restore it.");
         }

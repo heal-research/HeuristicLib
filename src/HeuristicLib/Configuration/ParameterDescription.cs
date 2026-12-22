@@ -17,7 +17,7 @@ public sealed class ParameterDescription
         IsNullable = nullable;
         Choices = choices;
         var kind = descriptor?.IsGenericType == true ? descriptor.GetGenericTypeDefinition() : descriptor;
-        IsList = kind == typeof(ListParameter<,>) || kind == typeof(ReferenceListParameter<>);
+        IsList = descriptor is not null && IsListDescriptor(descriptor);
         Participation = Classify(kind, valueType);
 
         ParameterShape shape;
@@ -85,6 +85,12 @@ public sealed class ParameterDescription
 
     /// <summary>Whether this input holds a list of children or references. For lists, <see cref="ValueType"/> describes one element.</summary>
     public bool IsList { get; }
+
+    internal static bool IsListDescriptor(Type descriptor)
+    {
+        return descriptor.IsGenericType
+            && (descriptor.GetGenericTypeDefinition() == typeof(ListParameter<,>) || descriptor.GetGenericTypeDefinition() == typeof(ReferenceListParameter<>));
+    }
 
     internal static bool IsSetting(IParameter parameter)
     {

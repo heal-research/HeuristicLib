@@ -299,8 +299,8 @@ internal sealed class ConfigurationSettings
         }
     }
 
-    // Gives each integer the real or decimal kind that the shape names. A choice names a kind only when a single alternative
-    // accepts the value. Every other value stays as it is for the converter to check.
+    // Gives each integer the real or decimal kind that the shape names. A choice names a kind only when the value selects one
+    // alternative. Every other value stays as it is for the converter to check.
     private static Value Conform(Value value, ParameterShape shape)
     {
         return (value, shape) switch
@@ -311,9 +311,30 @@ internal sealed class ConfigurationSettings
                 new Value.Sequence([.. sequence.Items.Select(item => Conform(item, list.Element))]),
             (Value.Data data, ParameterShape.Object known) => new Value.Data([.. data.Fields.Select(pair =>
                 (pair.Key, known.Fields.TryGetValue(pair.Key, out var field) ? Conform(pair.Value, field) : pair.Value))]),
-            (_, ParameterShape.Choice choice) when choice.Alternatives.Where(pair => Fits(value, pair.Value)).ToArray() is [var only] =>
-                Conform(value, only.Value),
+            (_, ParameterShape.Choice choice) when Selected(value, choice) is ParameterShape alternative => Conform(value, alternative),
             _ => value
+        };
+    }
+
+    // Items and fields matter only between alternatives of one kind, such as two sequences. A misfit inside the only
+    // alternative of its kind is left to the converter.
+    private static ParameterShape? Selected(Value value, ParameterShape.Choice choice)
+    {
+        var alternatives = choice.Alternatives.Select(pair => pair.Value).Where(shape => Fits(value, shape)).ToArray();
+        if (alternatives.Length > 1)
+            alternatives = [.. alternatives.Where(shape => FitsThroughout(value, shape))];
+        return alternatives is [var only] ? only : null;
+    }
+
+    private static bool FitsThroughout(Value value, ParameterShape shape)
+    {
+        return (value, shape) switch
+        {
+            (Value.Sequence sequence, ParameterShape.Sequence list) => sequence.Items.All(item => FitsThroughout(item, list.Element)),
+            (Value.Data data, ParameterShape.Object known) => data.Fields.All(pair =>
+                known.Fields.TryGetValue(pair.Key, out var field) && FitsThroughout(pair.Value, field)),
+            (_, ParameterShape.Choice choice) => choice.Alternatives.Any(pair => FitsThroughout(value, pair.Value)),
+            _ => Fits(value, shape)
         };
     }
 

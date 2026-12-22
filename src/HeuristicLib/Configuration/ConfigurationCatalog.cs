@@ -210,8 +210,8 @@ public sealed class ConfigurationCatalog
     /// <summary>Checks whether the current graph can be exported by this catalog, independently of run validation.</summary>
     /// <remarks>
     /// Also reports a declaration that construction could not restore, such as a parameter that <see cref="IConfigurationNode.GetParameters"/>
-    /// returns but no static list declares, and a graph that nests more than 64 configurations. Once everything else can be
-    /// saved, it reports each node whose type arguments construction would not infer again from the document. This assumes
+    /// returns but no static list declares, a null that a document may not supply, and a graph that nests more than 64
+    /// configurations. Once everything else can be saved, it reports each node whose type arguments construction would not infer again from the document. This assumes
     /// that the host requests the exact type of the root. For a less specific root type, call
     /// <see cref="CheckBuild(ConfigurationDocument, Type)"/> on the exported document.
     /// </remarks>

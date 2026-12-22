@@ -78,6 +78,17 @@ public sealed class ExportReportTests
         catalog.WithConverter(new KelvinConverter()).CheckExport(mutator).Diagnostics.ShouldBeEmpty();
     }
 
+    // The property accepts null, but construction supplies the value through an argument that does not.
+    [Fact]
+    public void ANullThatConstructionCannotReceiveIsReported()
+    {
+        var labeled = new LabeledNode();
+
+        Consumer.CheckExport(labeled with { Label = null }).Diagnostics.ShouldHaveSingleItem()
+            .ShouldBe(new ValidationDiagnostic("Label", "null is not permitted."));
+        Consumer.CheckExport(labeled).Diagnostics.ShouldBeEmpty();
+    }
+
     // Except for semantic choices, a document stores no type arguments. The slots and children must determine each one again.
     public static TheoryData<string, IConfigurationNode, string, string> UnrestoredTypes()
     {
@@ -172,6 +183,24 @@ public sealed record WidthOwner(IVariant<object>? Wide = null, IVariant<string>?
         new(nameof(Exact), static owner => owner.Exact, static (owner, value) => owner with { Exact = value });
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [WideParameter, ExactParameter];
+
+    public IReadOnlyList<IParameter> GetParameters() => Parameters;
+}
+
+[Configuration("Export.LabeledNode")]
+public sealed record LabeledNode : IConfigurationNode
+{
+    public LabeledNode(string label = "none")
+    {
+        Label = label;
+    }
+
+    public string? Label { get; init; }
+
+    public static SettingParameter<LabeledNode, string?> LabelParameter { get; } =
+        new(nameof(Label), static node => node.Label, static (node, value) => node with { Label = value });
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [LabelParameter];
 
     public IReadOnlyList<IParameter> GetParameters() => Parameters;
 }

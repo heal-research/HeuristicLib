@@ -48,6 +48,25 @@ public sealed class ConstructorMappingTests
         diagnostic.Message.ShouldContain(reason);
     }
 
+    // A list parameter and an argument for one element share the element type. Neither can receive the other's value.
+    [Theory]
+    [InlineData("Mapping.ListForOne")]
+    [InlineData("Mapping.OneForList")]
+    public void AListAndASingleValueDoNotInitializeEachOther(string id)
+    {
+        Catalog.Where((entry, _) => entry == id).Validate().Diagnostics.ShouldHaveSingleItem()
+            .ShouldBe(new ValidationDiagnostic(id, $"'{id}' needs one unambiguous constructor, found 0."));
+    }
+
+    [Fact]
+    public void AConvenienceConstructorForOneElementIsNotAmbiguous()
+    {
+        var original = new Group([new Group([]), new Group([])]);
+
+        Catalog.Where((entry, _) => entry == "Mapping.Group").Validate().Diagnostics.ShouldBeEmpty();
+        Catalog.Build<Group>(Catalog.Export(original)).ShouldBe(original);
+    }
+
     // Core wrappers name each child argument after the slot it initializes, also where no catalog exposes them yet.
     [Theory]
     [InlineData(typeof(PipelineMutator<RealVector>), "ChildOperators", "childOperators")]
@@ -97,5 +116,47 @@ public sealed class ConstructorMappingTests
     public sealed record MismatchedStrength : GaussianMutator
     {
         public MismatchedStrength([ConfigurationArgument(nameof(MutationStrength))] string sigma) : base(1, sigma.Length) { }
+    }
+
+    [Configuration("Mapping.ListForOne")]
+    public sealed record ListForOne(IConfigurationNode Members) : IConfigurationNode
+    {
+        public static ListParameter<ListForOne, IConfigurationNode> MembersParameter { get; } =
+            new(nameof(Members), static owner => [owner.Members], static (owner, value) => owner with { Members = value[0] });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [MembersParameter];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    [Configuration("Mapping.OneForList")]
+    public sealed record OneForList(IReadOnlyList<int> Count) : IConfigurationNode
+    {
+        public static SettingParameter<OneForList, int> CountParameter { get; } =
+            new(nameof(Count), static owner => owner.Count[0], static (owner, value) => owner with { Count = [value] });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [CountParameter];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    [Configuration("Mapping.Group")]
+    public sealed record Group : IConfigurationNode
+    {
+        public Group(IConfigurationNode members) : this([members]) { }
+
+        public Group(IReadOnlyList<IConfigurationNode> members)
+        {
+            Members = members.ToValueArray();
+        }
+
+        public ValueArray<IConfigurationNode> Members { get; init; }
+
+        public static ListParameter<Group, IConfigurationNode> MembersParameter { get; } =
+            new(nameof(Members), static group => group.Members, static (group, value) => group with { Members = value.ToValueArray() });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [MembersParameter];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
     }
 }

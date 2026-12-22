@@ -214,8 +214,9 @@ public sealed class ConfigurationDescription
         var type = argument.ParameterType;
         bool Accepts(Declaration declaration)
         {
-            return type.IsAssignableFrom(declaration.ValueType)
-                || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>) && type.GetGenericArguments()[0] == declaration.ValueType);
+            return ParameterDescription.IsListDescriptor(declaration.Descriptor)
+                ? type == typeof(IReadOnlyList<>).MakeGenericType(declaration.ValueType)
+                : type.IsAssignableFrom(declaration.ValueType);
         }
 
         var mapping = argument.GetCustomAttribute<ConfigurationArgumentAttribute>();

@@ -235,12 +235,13 @@ public static class ConfigurationJson
         {
             return new Value.Data(ReadMap(Fields(element, location), location, ReadValue, allowBlank: true));
         }
+        const NumberStyles real = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
         var text = Name(element, location);
         return tag switch
         {
             "$ref" => new Value.Reference(text),
-            "$real" when double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var real)
-                && (double.IsFinite(real) ? !Vanishes(text, real) : text is "NaN" or "Infinity" or "-Infinity") => new Value.Real(real),
+            "$real" when double.TryParse(text, real, CultureInfo.InvariantCulture, out var number)
+                && (double.IsFinite(number) ? !Vanishes(text, number) : text is "NaN" or "Infinity" or "-Infinity") => new Value.Real(number),
             "$integer" when BigInteger.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var integer)
                 => new Value.Integer(integer),
             "$decimal" => ReadDecimal(text, location),

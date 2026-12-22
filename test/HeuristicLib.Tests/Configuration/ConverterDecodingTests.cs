@@ -15,6 +15,12 @@ public sealed class ConverterDecodingTests
 
     private static readonly Shape CountOrFraction = new Shape.Choice([("Count", new Shape.Integer()), ("Fraction", new Shape.Real())]);
 
+    private static readonly Shape Texts = new Shape.Sequence(new Shape.Text());
+
+    private static readonly Shape Reals = new Shape.Sequence(new Shape.Real());
+
+    private static readonly Shape Range = new Shape.Object([("Maximum", new Shape.Real()), ("Minimum", new Shape.Real())]);
+
     private static readonly Shape SecondsOrName = new Shape.Choice([("Seconds", new Shape.Real()), ("Name", new Shape.Text())]);
 
     // integer: becomes the described real or decimal if that type holds it exactly. Every other value keeps its kind.
@@ -36,7 +42,15 @@ public sealed class ConverterDecodingTests
         { CountOrFraction, 1, 1 },
         { CountOrFraction, 1.0, 1.0 },
         { SecondsOrName, 3, 3.0 },
-        { SecondsOrName, "soon", "soon" }
+        { SecondsOrName, "soon", "soon" },
+        // Items and fields tell apart alternatives of one kind. Whole numbers fit both number lists.
+        { Either(Texts, Reals), List(1, 2), List(1.0, 2.0) },
+        { Either(new Shape.Sequence(new Shape.Integer()), Reals), List(1, 2.5), List(1.0, 2.5) },
+        { Either(new Shape.Sequence(new Shape.Integer()), Reals), List(1, 2), List(1, 2) },
+        { Either(new Shape.Object([("Name", new Shape.Text())]), Range), Bounds(1), Bounds(1.0) },
+        { Either(new Shape.Sequence(Texts), new Shape.Sequence(Reals)), List(List(1)), List(List(1.0)) },
+        // The only alternative of the value's kind applies even when an item does not fit, so the converter can report the item.
+        { Either(new Shape.Text(), Reals), List(1, "x"), List(1.0, "x") }
     };
 
     [Theory]
@@ -59,6 +73,10 @@ public sealed class ConverterDecodingTests
         catalog.CheckBuild<CoolingOffset>(Start(LargestExactInteger + 1)).Diagnostics.ShouldHaveSingleItem()
             .ShouldBe(new ValidationDiagnostic("root.Start", "Expected kelvin."));
     }
+
+    private static Shape Either(Shape first, Shape second) => new Shape.Choice([("First", first), ("Second", second)]);
+
+    private static Value Bounds(Value minimum) => new Value.Data([("Maximum", 2.5), ("Minimum", minimum)]);
 
     private static Value List(params Value[] items) => new Value.Sequence([.. items]);
 
