@@ -9,7 +9,10 @@ public sealed class PythonExpressionFormatter : ExpressionFormatter
         "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"
     ];
 
-    protected override string FormatVariable(string variableName) => SanitizeIdentifier(variableName, ReservedWords);
+    // The output uses these names, which a variable of the same name would shadow.
+    private static readonly HashSet<string> ReservedVariableNames = [.. ReservedWords, "math", "abs", "sigmoid"];
+
+    protected override string FormatVariable(string variableName) => SanitizeIdentifier(variableName, ReservedVariableNames);
 
     protected override string FormatConstant(double value)
     {
@@ -25,7 +28,7 @@ public sealed class PythonExpressionFormatter : ExpressionFormatter
         return literal.Contains('.') || literal.Contains('E') ? literal : $"{literal}.0";
     }
 
-    protected override string FormatTerminal(string name) => SanitizeIdentifier(name, ReservedWords);
+    protected override string FormatTerminal(string name) => SanitizeIdentifier(name, ReservedVariableNames);
 
     protected override string FormatOperation(OperationSymbol symbol, IReadOnlyList<string> children) =>
         symbol switch

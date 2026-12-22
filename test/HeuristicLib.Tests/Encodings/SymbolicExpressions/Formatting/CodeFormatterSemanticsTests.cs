@@ -50,6 +50,16 @@ public sealed class CodeFormatterSemanticsTests
         InfixExpressionParser.Parse(infix).ToPythonString().ShouldBe(expected);
     }
 
+    // A variable with the name of a module, class or function used by the output would shadow it.
+    [Fact]
+    public void CodeFormatters_RenameVariablesThatShadowNamesUsedByTheOutput()
+    {
+        InfixExpressionParser.Parse("sin(Math)").ToCSharpString().ShouldBe("Math.Sin(_Math)");
+        InfixExpressionParser.Parse("sigmoid(sigmoid)").ToCSharpString().ShouldBe("sigmoid(_sigmoid)");
+        InfixExpressionParser.Parse("sin(math) + abs(abs)").ToPythonString().ShouldBe("(math.sin(_math) + abs(_abs))");
+        InfixExpressionParser.Parse("sigmoid(sigmoid)").ToPythonString().ShouldBe("sigmoid(_sigmoid)");
+    }
+
     private static double EvaluateCSharp(string code, double x)
     {
         var source = $"using System; public static class Generated {{ public static double Evaluate(double x) => {code}; }}";
