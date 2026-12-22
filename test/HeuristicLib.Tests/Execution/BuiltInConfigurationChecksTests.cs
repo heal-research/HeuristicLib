@@ -163,7 +163,7 @@ public class BuiltInConfigurationChecksTests
     public void ATargetOfAnotherLength_IsRejectedWhenTheTerminatorIsBuilt()
     {
         var problem = FuncProblem.Create(static (RealVector vector) => vector[0], RealSpace, MultiObjective.Minimize(2));
-        var scope = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(problem);
 
         Should.Throw<InvalidOperationException>(() => scope.Resolve(new TargetTerminator<RealVector>(1.0))).Message.ShouldContain("Target");
     }

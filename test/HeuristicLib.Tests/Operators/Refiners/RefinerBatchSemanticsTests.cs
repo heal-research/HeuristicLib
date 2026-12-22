@@ -17,7 +17,7 @@ public class RefinerBatchSemanticsTests
 
         foreach (var (name, topology) in PassThroughTopologies())
         {
-            var refinedScope = ResolutionScope.Create();
+            var refinedScope = ResolutionScope.Create(TestContext.Current.CancellationToken);
             var refined = refinedScope.Resolve<Individual, DummySearchSpace<Individual>, FuncProblem<Individual, DummySearchSpace<Individual>>>(topology, Problem).Refine(population, RandomNumberGenerator.Create(42));
 
             refined.Count.ShouldBe(population.Length, name);
@@ -32,7 +32,7 @@ public class RefinerBatchSemanticsTests
     [Fact]
     public void PipelineRefiner_PassesAResizedPopulationToTheNextStage()
     {
-        var executor = ResolutionScope.Create().Resolve<Individual, DummySearchSpace<Individual>, FuncProblem<Individual, DummySearchSpace<Individual>>>(PipelineRefiner.Create(new DropLastRefiner(), new AddOffsetRefiner(1)), Problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<Individual, DummySearchSpace<Individual>, FuncProblem<Individual, DummySearchSpace<Individual>>>(PipelineRefiner.Create(new DropLastRefiner(), new AddOffsetRefiner(1)), Problem);
 
         Refine(executor, 1, 2, 3).Select(individual => individual.Value).ShouldBe([2, 3]);
     }
@@ -40,7 +40,7 @@ public class RefinerBatchSemanticsTests
     [Fact]
     public void IteratedRefiner_ResizesThePopulationOncePerIteration()
     {
-        var executor = ResolutionScope.Create().Resolve<Individual, DummySearchSpace<Individual>, FuncProblem<Individual, DummySearchSpace<Individual>>>(new DropLastRefiner().AsIterated(2), Problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<Individual, DummySearchSpace<Individual>, FuncProblem<Individual, DummySearchSpace<Individual>>>(new DropLastRefiner().AsIterated(2), Problem);
 
         Refine(executor, 1, 2, 3, 4).Select(individual => individual.Value).ShouldBe([1, 2]);
     }
@@ -50,7 +50,7 @@ public class RefinerBatchSemanticsTests
     {
         var counter = new Counter();
         var observed = new DropLastRefiner();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve<Individual, DummySearchSpace<Individual>, FuncProblem<Individual, DummySearchSpace<Individual>>>(
             observed.Counted(counter, OperatorCountMetric.Candidates), Problem);
 

@@ -47,7 +47,7 @@ public class RoutedOperatorTests
         var creator = ChoosePerItemOperator.Create(
             [new ConstantCreator(100), new ConstantCreator(200)],
             [1.0, 1.0]);
-        var executor = ResolutionScope.Create().ResolveCreator(creator);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveCreator(creator);
 
         var result = executor.Create(3, new SequenceRandomNumberGenerator(0.2, 0.8, 0.3));
 
@@ -58,7 +58,7 @@ public class RoutedOperatorTests
     public void TransformedCreator_ShouldApplyMutatorToCreatedCandidates()
     {
         var creator = new ConstantCreator(5).TransformWith(new AddOffsetMutator(10));
-        var executor = ResolutionScope.Create().ResolveCreator(creator);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveCreator(creator);
 
         var result = executor.Create(3, RandomNumberGenerator.Create(0));
 
@@ -69,7 +69,7 @@ public class RoutedOperatorTests
     public void TransformedCrossover_ShouldAlwaysApplyMutatorToCrossedCandidates()
     {
         var crossover = new FirstParentCrossover(100).TransformWith(new AddOffsetMutator(10));
-        var executor = ResolutionScope.Create().ResolveCrossover(crossover);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveCrossover(crossover);
 
         var result = executor.Cross([Parents.From(1, 10), Parents.From(2, 20)], RandomNumberGenerator.Create(0));
 
@@ -84,7 +84,7 @@ public class RoutedOperatorTests
             [1.0, 1.0]);
 
         var rng = new SequenceRandomNumberGenerator(0.2, 0.8, 0.3);
-        var executor = ResolutionScope.Create().ResolveMutator(mutator);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveMutator(mutator);
 
         var result = executor.Mutate([1, 2, 3], rng);
 
@@ -97,7 +97,7 @@ public class RoutedOperatorTests
         var evaluator = ChoosePerItemOperator.Create(
             [new OffsetEvaluator(100), new OffsetEvaluator(200)],
             [1.0, 1.0]);
-        var executor = ResolutionScope.Create().ResolveEvaluator(evaluator);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveEvaluator(evaluator);
 
         var objectives = executor.Evaluate([1, 2, 3], new SequenceRandomNumberGenerator(0.2, 0.8, 0.3));
 
@@ -111,7 +111,7 @@ public class RoutedOperatorTests
             [new FirstCandidatesSelector(), new LastCandidatesSelector()],
             [1.0, 1.0]);
         var population = CreateEvaluatedCandidates(1, 2, 3);
-        var executor = ResolutionScope.Create().ResolveSelector(selector);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveSelector(selector);
 
         var selected = executor.Select(population, 2, new SequenceRandomNumberGenerator(0.8));
 
@@ -124,7 +124,7 @@ public class RoutedOperatorTests
         var replacer = ChoosePerInvocationOperator.Create(
             [new PreviousCandidatesReplacer(), new OffspringCandidatesReplacer()],
             [1.0, 1.0]);
-        var executor = ResolutionScope.Create().ResolveReplacer(replacer);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveReplacer(replacer);
 
         var replaced = executor.Replace(CreateEvaluatedCandidates(1, 2), CreateEvaluatedCandidates(3, 4), 2, new SequenceRandomNumberGenerator(0.8));
 
@@ -285,7 +285,7 @@ public class RoutedOperatorTests
         var emptyMutator = ChoosePerItemOperator.Create<Mutation, int>();
         var emptySelector = ChoosePerInvocationOperator.Create<Selection, int>();
         var emptyReplacer = ChoosePerInvocationOperator.Create<Replacement, int>();
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         emptyCreator.ChildOperators.ShouldBeEmpty();
         emptyCrossover.ChildOperators.ShouldBeEmpty();
@@ -307,7 +307,7 @@ public class RoutedOperatorTests
         var mutator = ChoosePerItemOperator.Create(new AddOffsetMutator(1)) with { ChildOperators = [] };
         var selector = ChoosePerInvocationOperator.Create(new FirstCandidatesSelector()) with { ChildOperators = [] };
         var replacer = ChoosePerInvocationOperator.Create(new PreviousCandidatesReplacer()) with { ChildOperators = [] };
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         Should.Throw<InvalidOperationException>(() => scope.ResolveCreator(creator));
         Should.Throw<InvalidOperationException>(() => scope.ResolveCrossover(crossover));
@@ -324,7 +324,7 @@ public class RoutedOperatorTests
     public void MutatorWithRate_ForwardsTheRateAndKeepsUnchangedParents(double rate, int first, int second)
     {
         var mutator = new AddOffsetMutator(100).AppliedAtRate(rate);
-        var executor = ResolutionScope.Create().ResolveMutator(mutator);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveMutator(mutator);
         var random = new SequenceRandomNumberGenerator(Math.BitDecrement(0.5), 0.5);
 
         executor.Mutate([1, 2], random).ShouldBe([first, second]);
@@ -338,7 +338,7 @@ public class RoutedOperatorTests
     public void CrossoverWithRate_ForwardsTheRateAndKeepsFirstParents(double rate, int first, int second)
     {
         var crossover = new FirstParentCrossover(100).AppliedAtRate(rate);
-        var executor = ResolutionScope.Create().ResolveCrossover(crossover);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveCrossover(crossover);
         var random = new SequenceRandomNumberGenerator(Math.BitDecrement(0.5), 0.5);
 
         executor.Cross([Parents.From(1, 10), Parents.From(2, 20)], random).ShouldBe([first, second]);
@@ -352,7 +352,7 @@ public class RoutedOperatorTests
             [1.0, 1.0]);
 
         var rng = new SequenceRandomNumberGenerator(0.2, 0.8, 0.3);
-        var executor = ResolutionScope.Create().ResolveCrossover(crossover);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveCrossover(crossover);
 
         var result = executor.Cross(
             [Parents.From(1, 10), Parents.From(2, 20), Parents.From(3, 30)],
@@ -366,7 +366,7 @@ public class RoutedOperatorTests
     {
         var mutator = new AddOffsetMutator(10).Then(new AddOffsetMutator(100));
 
-        var executor = ResolutionScope.Create().ResolveMutator(mutator);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveMutator(mutator);
 
         var result = executor.Mutate([1, 2, 3], RandomNumberGenerator.Create(0));
 
@@ -399,7 +399,7 @@ public class RoutedOperatorTests
             stageOrder.Add(2);
             return actualParents;
         });
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(PipelineMutator.Create(first, second), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(PipelineMutator.Create(first, second), problem);
 
         var result = executor.Mutate(parents, random);
 
@@ -434,7 +434,7 @@ public class RoutedOperatorTests
         var countingMutator = new CountingExecutionMutator();
         var mutator = PipelineMutator.Create(countingMutator);
 
-        var executor = ResolutionScope.Create().ResolveMutator(mutator);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveMutator(mutator);
 
         var first = executor.Mutate([1], RandomNumberGenerator.Create(0));
         var second = executor.Mutate([1], RandomNumberGenerator.Create(1));
@@ -450,7 +450,7 @@ public class RoutedOperatorTests
         var innerOperator = new CountingExecutionMutator();
         var firstWrapper = innerOperator.Timed(new Duration());
         var secondWrapper = innerOperator.Timed(new Duration());
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var firstExecutor = scope.CreateChildScope().ResolveMutator(firstWrapper);
         var secondExecutor = scope.CreateChildScope().ResolveMutator(secondWrapper);
 
@@ -468,7 +468,7 @@ public class RoutedOperatorTests
         var innerOperator = new CountingExecutionMutator();
         var chooseOne = ChoosePerItemOperator.Create(innerOperator, innerOperator);
 
-        _ = ResolutionScope.Create().ResolveMutator(chooseOne);
+        _ = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveMutator(chooseOne);
 
         innerOperator.ExecutionsCreated.ShouldBe(1);
     }
@@ -477,7 +477,7 @@ public class RoutedOperatorTests
     public void PipelineMutator_EmptyPipeline_IsIdentity()
     {
         var pipeline = new PipelineMutator<int>([]);
-        var executor = ResolutionScope.Create().ResolveMutator(pipeline);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveMutator(pipeline);
         var parents = new[] { 1, 2, 3 };
 
         var result = executor.Mutate(parents, RandomNumberGenerator.Create(0));
@@ -504,7 +504,7 @@ public class RoutedOperatorTests
             evaluateFunc: (int x) => x,
             encoding: DummySearchSpace<int>.Instance,
             objective: SingleObjective.Minimize);
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, TestAlgorithmState>(interceptor, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, TestAlgorithmState>(interceptor, problem);
 
         var result = executor.Transform(new TestAlgorithmState { Value = 1 }, previousState: null, RandomNumberGenerator.Create(1));
 
@@ -516,7 +516,7 @@ public class RoutedOperatorTests
     {
         var interceptor = new PipelineInterceptor<int, TestAlgorithmState>([]);
         var problem = FuncProblem.Create((int x) => x, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
-        var executor = ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, TestAlgorithmState>(interceptor, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, TestAlgorithmState>(interceptor, problem);
         var state = new TestAlgorithmState { Value = 1 };
 
         executor.Transform(state, previousState: null, RandomNumberGenerator.Create(1)).ShouldBeSameAs(state);
@@ -531,7 +531,7 @@ public class RoutedOperatorTests
         var previousState = new TestAlgorithmState { Value = 0 };
         var random = RandomNumberGenerator.Create(1);
 
-        ResolutionScope.Create().Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, TestAlgorithmState>(interceptor, problem)
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, TestAlgorithmState>(interceptor, problem)
             .Transform(new TestAlgorithmState { Value = 1 }, previousState, random);
 
         observations.Count.ShouldBe(2);
@@ -544,7 +544,7 @@ public class RoutedOperatorTests
     {
         var problem = FuncProblem.Create((int x) => x, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
         var state = new TestAlgorithmState { Value = 1 };
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var any = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, TestAlgorithmState>(new ConstantTerminator(true).Or(new ThrowingTerminator()), problem);
         var all = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, TestAlgorithmState>(new ConstantTerminator(false).And(new ThrowingTerminator()), problem);
 
@@ -557,7 +557,7 @@ public class RoutedOperatorTests
     {
         var problem = FuncProblem.Create((int x) => x, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
         var state = new TestAlgorithmState { Value = 1 };
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var any = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, TestAlgorithmState>(new AnyTerminator<int>(), problem);
         var all = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, TestAlgorithmState>(new AllTerminator<int>(), problem);
 

@@ -60,7 +60,7 @@ public sealed class OperatorRandomStreamTests
     public void Composition_GivesEveryChildCallItsOwnStream(string name)
     {
         var recorder = new StreamRecorder();
-        var scope = ResolutionScope.Create().For<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(MetaAlgorithmTestHelpers.CreateIntegerProblem());
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(MetaAlgorithmTestHelpers.CreateIntegerProblem());
 
         Compositions[name].Call(recorder, scope, RandomNumberGenerator.Create(42));
 

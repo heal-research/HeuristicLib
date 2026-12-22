@@ -15,8 +15,8 @@ public class AdaptableMutationStrengthTests
         var adaptation = new ScaleAdaptation();
         var mutator = new GaussianMutator(1.0, 2.0) { MutationStrengthAdaptation = adaptation };
         var problem = CreateProblem(new BoundedRealVectorSearchSpace(1, -10.0, 10.0));
-        var first = ResolutionScope.Create();
-        var second = ResolutionScope.Create();
+        var first = ResolutionScope.Create(TestContext.Current.CancellationToken);
+        var second = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var outer = first.For<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(mutator);
         var other = second.For<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(mutator);
         first.Resolve(adaptation).Factor *= 2.0;
@@ -53,7 +53,7 @@ public class AdaptableMutationStrengthTests
         };
         var problem = CreateProblem(new BoundedRealVectorSearchSpace(1, -10.0, 10.0));
         var algorithm = CreateAlgorithm(mutator, problem) with { MutationStrengthAdaptation = adaptation };
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(algorithm, problem);
 
         executor.RunStreamingAsync(new SequenceRandom(), ct: TestContext.Current.CancellationToken).ToBlockingEnumerable(TestContext.Current.CancellationToken)
@@ -73,7 +73,7 @@ public class AdaptableMutationStrengthTests
         var gaussian = new GaussianMutator(1.0, 3.0) { MutationStrengthAdaptation = linkMutator ? adaptation : null };
         var problem = CreateProblem(new BoundedRealVectorSearchSpace(1, -10.0, 10.0));
         var algorithm = CreateAlgorithm(gaussian, problem);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(algorithm, problem);
 
         executor.RunStreamingAsync(new SequenceRandom(), ct: TestContext.Current.CancellationToken).ToBlockingEnumerable(TestContext.Current.CancellationToken)
@@ -100,7 +100,7 @@ public class AdaptableMutationStrengthTests
             configured = cycle.Sharing(adaptation);
         else if (shareMutator)
             configured = cycle.Sharing(gaussian);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(configured, problem);
 
         var states = executor.RunStreamingAsync(new SequenceRandom(), ct: TestContext.Current.CancellationToken).ToBlockingEnumerable(TestContext.Current.CancellationToken).ToList();
@@ -124,7 +124,7 @@ public class AdaptableMutationStrengthTests
         var choice = ChoosePerInvocationOperator.Create<Mutation, RealVector>(first.Counted(calls[0]), second.Counted(calls[1]));
         var problem = CreateProblem(new BoundedRealVectorSearchSpace(1, -10.0, 10.0));
         var algorithm = CreateAlgorithm(choice, problem) with { MutationStrengthAdaptation = adaptation };
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(algorithm, problem);
 
         executor.RunStreamingAsync(new SequenceRandom(0.0, HalfDown, 0.5, 0.75, HalfDown, 0.5), ct: TestContext.Current.CancellationToken).ToBlockingEnumerable(TestContext.Current.CancellationToken)
@@ -137,7 +137,7 @@ public class AdaptableMutationStrengthTests
     {
         IConfigurationNode<IAdaptation> adaptation = new ExternalOffset();
         var mutator = new GaussianMutator(1.0, 2.0) { MutationStrengthAdaptation = adaptation };
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var problem = CreateProblem(new BoundedRealVectorSearchSpace(1, -10.0, 10.0));
         var executor = scope.For<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(mutator);
         executor.Mutate([new RealVector(0.0)], new SequenceRandom(HalfUp, 0.5)).Single()[0].ShouldBe(2.0, Tolerance);
@@ -149,7 +149,7 @@ public class AdaptableMutationStrengthTests
         var adaptation = new OffsetAdaptation();
         var mutator = new GaussianMutator(1.0, 2.0) { MutationStrengthAdaptation = adaptation };
         var problem = CreateProblem(new BoundedRealVectorSearchSpace(1, -10.0, 10.0));
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.For<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(mutator);
         ApplyExternalRule(scope.Resolve(adaptation));
 
@@ -168,7 +168,7 @@ public class AdaptableMutationStrengthTests
         var algorithm = CreateAlgorithm(mutator, problem) with { MutationStrengthAdaptation = adaptation };
         for (var i = 0; i < 2; i++)
         {
-            var scope = ResolutionScope.Create();
+            var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
             var executor = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(algorithm, problem);
             executor.RunStreamingAsync(new SequenceRandom(), ct: TestContext.Current.CancellationToken).ToBlockingEnumerable(TestContext.Current.CancellationToken)
                 .Select(state => state.Population.EvaluatedCandidates.Single().Candidate[0]).ShouldBe([0.0, -1.5, -2.5], Tolerance);
@@ -181,7 +181,7 @@ public class AdaptableMutationStrengthTests
         var adaptation = new CountingAdaptation();
         var mutator = new GaussianMutator(1.0, 2.0) { MutationStrengthAdaptation = adaptation };
         var problem = CreateProblem(new BoundedRealVectorSearchSpace(1, -10.0, 10.0));
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.For<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>>(problem).Resolve(mutator);
 
         executor.Mutate([new RealVector(0.0), new RealVector(0.0)], new SequenceRandom(HalfUp, 0.5, HalfUp, 0.5))
@@ -238,7 +238,12 @@ public class AdaptableMutationStrengthTests
         private readonly Queue<double> values = new(values);
         private int fallbackDraws;
 
-        public double NextDouble() => values.Count > 0 ? values.Dequeue() : fallbackDraws++ % 2 == 0 ? HalfDown : 0.5;
+        public double NextDouble()
+        {
+            if (values.TryDequeue(out var value))
+                return value;
+            return fallbackDraws++ % 2 == 0 ? HalfDown : 0.5;
+        }
 
         public ulong NextUInt64() => 0;
 

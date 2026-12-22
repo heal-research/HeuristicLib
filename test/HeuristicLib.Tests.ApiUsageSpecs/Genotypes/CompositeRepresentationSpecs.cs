@@ -136,14 +136,14 @@ public sealed class CompositeRepresentationSpecs
         var firstTwo = new Positions(Start: 0, Count: 2);
         var mother = new RealVector(0.5, 0.5, 0.5, 0.5);
         var father = new RealVector(1.5, 1.5, 1.5, 1.5);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var mutator = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(new GaussianMutator(1.0, 0.1).On(firstTwo).KeepOthers(), problem);
         var crossover = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(SelectSecondParentCrossover<RealVector>.Instance.On(firstTwo).OthersFromFirstParent(), problem);
 
         var mutated = mutator.Mutate([mother], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
         var child = crossover.Cross([Parents.From(mother, father)], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
 
-        mutated.Take(2).ShouldAllBe(value => value != 0.5);
+        mutated.Take(2).ShouldNotContain(0.5);
         mutated.Skip(2).ShouldBe([0.5, 0.5]);
         child.ShouldBe(new RealVector(1.5, 1.5, 0.5, 0.5));
     }

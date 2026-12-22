@@ -100,7 +100,7 @@ public sealed class ContextualRefinementDesignSpecs
     {
         var problem = new ThiefProblem(cities: 6, items: 8);
         var hillClimb = new IteratedRefiner<BoolVector>(ImprovementCheckingRefiner.Create(new FlipOneBitRefiner()), iterations: 20).OnInContext(ThiefSpace.Part2);
-        var executor = ResolutionScope.Create().Resolve<ThiefCandidate, ThiefSpace, IProblem<ThiefCandidate, ThiefSpace>>(hillClimb, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<ThiefCandidate, ThiefSpace, IProblem<ThiefCandidate, ThiefSpace>>(hillClimb, problem);
         var random = RandomNumberGenerator.Create(8);
         ThiefCandidate[] candidates = [new([5, 0, 4, 1, 3, 2], [false, true, false, false, true, false, false, false]), new([0, 1, 2, 3, 4, 5], [false, false, false, false, false, false, false, true])];
 

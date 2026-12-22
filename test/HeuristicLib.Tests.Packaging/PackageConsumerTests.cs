@@ -20,7 +20,8 @@ public sealed partial class PackageConsumerTests(LocalPackages packages) : IClas
     [Fact(Explicit = true)]
     public async Task AnalyzerPackage_ContainsTheAnalyzersCodeFixesAndGenerator()
     {
-        using var package = ZipFile.OpenRead(await packages.GetPackagePathAsync("HEAL.HeuristicLib.Analyzers"));
+        await using var package = await ZipFile.OpenReadAsync(
+            await packages.GetPackagePathAsync("HEAL.HeuristicLib.Analyzers"), TestContext.Current.CancellationToken);
 
         package.Entries.Select(entry => entry.FullName).Where(name => name.EndsWith(".dll", StringComparison.Ordinal)).ShouldBe(
         [

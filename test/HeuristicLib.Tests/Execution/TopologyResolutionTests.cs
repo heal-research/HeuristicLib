@@ -22,7 +22,7 @@ public sealed class TopologyResolutionTests
         var reports = new List<double>();
         var leaf = new CountingLeaf(() => preparations++);
         IOperator<Mutation, RealVector> source = chooseOne ? new ChoosePerItemOperator<Mutation, RealVector>([leaf]) : new PipelineMutator<RealVector>([leaf]);
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var outer = Resolve(parent, source);
         Next(outer).ShouldBe(1);
 
@@ -47,7 +47,7 @@ public sealed class TopologyResolutionTests
         IOperator<Mutation, RealVector> source = chooseOne ? new ChoosePerItemOperator<Mutation, RealVector>([leaf]) : new PipelineMutator<RealVector>([leaf]);
         var calls = new Counter();
         var counted = source.Counted(calls);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var first = Resolve(root, counted);
         var second = Resolve(root, counted);
         first.ShouldBeSameAs(second);
@@ -84,7 +84,7 @@ public sealed class TopologyResolutionTests
         var reports = new List<double>();
         var leaf = new CountingLeaf(() => childPreparations++);
         var source = CreateComposite(multi, leaf, () => preparations++, () => bindings++);
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var outer = Resolve(parent, source);
         Next(outer).ShouldBe(101);
 
@@ -111,7 +111,7 @@ public sealed class TopologyResolutionTests
         var childPreparations = 0;
         var leaf = new CountingLeaf(() => childPreparations++);
         var source = CreateComposite(multi, leaf, static () => { }, static () => { });
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var reports = new List<double>();
         var child = parent.CreateChildScope();
         var observedLeaf = new ObservingMutator(leaf, reports.Add);
@@ -137,8 +137,8 @@ public sealed class TopologyResolutionTests
         var childPreparations = 0;
         var leaf = new CountingLeaf(() => childPreparations++);
         var source = CreateComposite(multi, leaf, () => preparations++, static () => { });
-        var first = Resolve(ResolutionScope.Create(), source);
-        var second = Resolve(ResolutionScope.Create(), source);
+        var first = Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), source);
+        var second = Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), source);
 
         Next(first).ShouldBe(101);
         Next(first).ShouldBe(202);
@@ -156,7 +156,7 @@ public sealed class TopologyResolutionTests
         var failure = new InvalidOperationException("preparation failed");
         var leaf = new CountingLeaf(static () => { });
         var source = CreateComposite(multi, leaf, () => { preparations++; throw failure; }, static () => { });
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         Should.Throw<InvalidOperationException>(() => Resolve(parent, source)).ShouldBeSameAs(failure);
         Should.Throw<InvalidOperationException>(() => Resolve(parent.CreateChildScope(), source)).Message.ShouldContain("new scope");
@@ -175,11 +175,11 @@ public sealed class TopologyResolutionTests
         var failure = new InvalidOperationException("binding failed");
         var leaf = new CountingLeaf(() => childPreparations++);
         var source = CreateComposite(multi, leaf, () => preparations++, () => { if (++bindings == 1) throw failure; });
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         Should.Throw<InvalidOperationException>(() => Resolve(parent, source)).ShouldBeSameAs(failure);
         Should.Throw<InvalidOperationException>(() => Resolve(parent, source)).Message.ShouldContain("new scope");
-        var retry = ResolutionScope.Create();
+        var retry = ResolutionScope.Create(TestContext.Current.CancellationToken);
         Next(Resolve(retry, source)).ShouldBe(101);
         var child = retry.CreateChildScope();
         Next(Resolve(child, source.Substitute(leaf, mutator => new ObservingMutator(mutator, static _ => { })))).ShouldBe(101);
@@ -193,7 +193,7 @@ public sealed class TopologyResolutionTests
     {
         var source = new CountingMulti([new AddOneMutator(), new DoubleMutator()], static () => { }, static () => { });
 
-        Next(Resolve(ResolutionScope.Create(), source), input: 3).ShouldBe(108);
+        Next(Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), source), input: 3).ShouldBe(108);
     }
 
     [Fact]
@@ -202,7 +202,7 @@ public sealed class TopologyResolutionTests
         var preparations = 0;
         var leaf = new CountingLeaf(() => preparations++);
         var source = new CountingMulti([leaf, leaf], static () => { }, static () => { });
-        var executor = Resolve(ResolutionScope.Create(), source);
+        var executor = Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), source);
 
         Next(executor).ShouldBe(102);
         Next(executor).ShouldBe(204);
@@ -213,7 +213,7 @@ public sealed class TopologyResolutionTests
     public void MultiFactory_PassesAnEmptyChildCollectionToItsConstructor()
     {
         var source = new CountingMulti([], static () => { }, static () => { });
-        var executor = Resolve(ResolutionScope.Create(), source);
+        var executor = Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), source);
 
         Next(executor, input: 3).ShouldBe(103);
         Next(executor, input: 3).ShouldBe(203);

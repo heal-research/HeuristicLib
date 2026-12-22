@@ -463,7 +463,7 @@ public sealed class ObservabilityDocumentationSpecs
             objectiveComparer: new LexicographicComparer(problem.Objective.Directions));
         #endregion observability-lexicographic
 
-        ResolutionScope.Create().Results.Result(best).Count.ShouldBe(0);
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Results.Result(best).Count.ShouldBe(0);
     }
 
     [Fact]

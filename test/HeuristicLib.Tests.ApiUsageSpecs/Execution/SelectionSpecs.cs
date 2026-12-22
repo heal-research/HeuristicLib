@@ -25,7 +25,7 @@ public class SelectionSpecs
         var exploration = new NamedOperator<Mutation, RealVector>(child, "exploration");
         var refinement = new NamedOperator<Mutation, RealVector>(child, "refinement");
         var problem = new TestFunctionProblem(new SphereFunction(3));
-        var scope = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem);
 
         // Both names resolve their child in this scope, so its link resolves to the same adaptation.
         _ = scope.Resolve(exploration);
@@ -79,7 +79,7 @@ public class SelectionSpecs
         var recording = selectByReference
             ? Substitution.Of(warmup, schedule => new RecordedCooling(schedule, queriedTemperatures.Add))
             : Substitution.Of((ICoolingSchedule schedule) => new RecordedCooling(schedule, queriedTemperatures.Add));
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve(plan.Substitute(recording));
 
         executor.Temperature(step: 0).ShouldBe(100);
@@ -95,7 +95,7 @@ public class SelectionSpecs
         var plan = new AnnealingPlan(warmup, main, WarmupSteps: 3);
         var temperatures = Analyzer.Trace([Temperatures(warmup), Temperatures(warmup), Temperatures(main)],
             static temperature => temperature);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve(plan.Substitute(temperatures.Expand()));
 
         executor.Temperature(step: 0).ShouldBe(100);
@@ -113,7 +113,7 @@ public class SelectionSpecs
         var values = new List<double>();
         var callback = Temperatures(schedule).Observing(values.Add);
         var plan = new AnnealingPlan(schedule, schedule, WarmupSteps: 3);
-        var executor = ResolutionScope.Create().Resolve(plan.Substitute(callback));
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve(plan.Substitute(callback));
 
         callback.Expand().Single().ShouldBeSameAs(callback.Expand().Single());
         executor.Temperature(step: 0).ShouldBe(8);
@@ -133,7 +133,7 @@ public class SelectionSpecs
         var plan = attached
             ? new AnnealingPlan(warmup, main, WarmupSteps: 3)
             : new AnnealingPlan(new ObservedCooling(warmup, temperatures), new ObservedCooling(main, temperatures), WarmupSteps: 3);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve(attached ? plan.Substitute(temperatures.Expand()) : plan);
 
         executor.Temperature(step: 0).ShouldBe(100);
@@ -151,7 +151,7 @@ public class SelectionSpecs
         var plan = new AnnealingPlan(warmup, main, WarmupSteps: 3);
         var first = Analyzer.Trace([Temperatures(warmup)], static temperature => temperature);
         var second = Analyzer.Trace([Temperatures(warmup)], static temperature => temperature);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve(plan.Substitute(first.Expand()).Substitute(second.Expand()));
 
         executor.Temperature(step: 0).ShouldBe(100);

@@ -16,7 +16,7 @@ public sealed class AlgorithmCallTests
     {
         IAlgorithm<int, PopulationState<int>> algorithm = new ScriptedAlgorithm(States: 2);
         var events = new List<AlgorithmCallObservation<int, PopulationState<int>>>();
-        var executor = Resolve(ResolutionScope.Create(), ObservingCalls(algorithm, events));
+        var executor = Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), ObservingCalls(algorithm, events));
         await using var states = executor.RunStreamingAsync(RandomNumberGenerator.Create(1), ct: TestContext.Current.CancellationToken)
             .GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
@@ -52,7 +52,7 @@ public sealed class AlgorithmCallTests
         IAlgorithm<int, PopulationState<int>> algorithm = new ScriptedAlgorithm(States: 1, Failure: new OperationCanceledException());
         var events = new List<AlgorithmCallObservation<int, PopulationState<int>>>();
 
-        var executor = Resolve(ResolutionScope.Create(), ObservingCalls(algorithm, events));
+        var executor = Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), ObservingCalls(algorithm, events));
 
         await Should.ThrowAsync<OperationCanceledException>(async () => await executor.RunStreamingAsync(RandomNumberGenerator.Create(1), ct: new CancellationToken(tokenCanceled)).LastAsync(TestContext.Current.CancellationToken));
 
@@ -64,7 +64,7 @@ public sealed class AlgorithmCallTests
     {
         IAlgorithm<int, PopulationState<int>> algorithm = new ScriptedAlgorithm(States: 3);
         var events = new List<AlgorithmCallObservation<int, PopulationState<int>>>();
-        var executor = Resolve(ResolutionScope.Create(), ObservingCalls(algorithm, events));
+        var executor = Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), ObservingCalls(algorithm, events));
 
         await using (var states = executor.RunStreamingAsync(RandomNumberGenerator.Create(1), ct: TestContext.Current.CancellationToken)
                          .GetAsyncEnumerator(TestContext.Current.CancellationToken))
@@ -97,7 +97,7 @@ public sealed class AlgorithmCallTests
         IAlgorithm<int, PopulationState<int>> algorithm = new ScriptedAlgorithm(States: 3);
         var calls = new Counter();
         var iterations = new Counter();
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = Resolve(root, algorithm.Substitute(algorithm.Calls.Counting(calls), algorithm.Iterations.Counting(iterations)));
 
         await Run(executor);
@@ -201,7 +201,7 @@ public sealed class AlgorithmCallTests
     {
         var algorithm = new FailingDisposalAlgorithm();
         var events = new List<AlgorithmCallObservation<int, PopulationState<int>>>();
-        var executor = Resolve(ResolutionScope.Create(), ObservingCalls(algorithm, events));
+        var executor = Resolve(ResolutionScope.Create(TestContext.Current.CancellationToken), ObservingCalls(algorithm, events));
         var states = executor.RunStreamingAsync(RandomNumberGenerator.Create(1), ct: TestContext.Current.CancellationToken)
             .GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await states.MoveNextAsync()).ShouldBeTrue();

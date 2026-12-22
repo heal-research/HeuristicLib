@@ -114,7 +114,7 @@ public class ChoosePerInvocationOperatorTests
             .Substitute(ObservationSource.Create<Mutation, int, MutationObservation<int>>(first).Counting(firstCalls), ObservationSource.Create<Mutation, int, MutationObservation<int>>(second).Counting(secondCalls))
             .Counted(choiceCandidates, OperatorCountMetric.Candidates)
             .Counted(choiceCalls);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope
             .For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(Problem).Resolve(counted);
         var random = RandomNumberGenerator.Create(1);
@@ -133,7 +133,7 @@ public class ChoosePerInvocationOperatorTests
     {
         var child = new IndexMutator(0, _ => { });
         var choice = ChoosePerInvocationOperator.Create(child);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var plain = root.For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(Problem).Resolve(choice);
         var countedScope = root.CreateChildScope();
         var counted = countedScope.For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(Problem).Resolve(choice.Counting(child, out var calls));
@@ -150,7 +150,7 @@ public class ChoosePerInvocationOperatorTests
     {
         var choice = ChoosePerInvocationOperator.Create([new ChecksumValue(10), new ChecksumValue(20)], [0.0, 1.0]);
         var problem = new TestFunctionProblem(new SphereFunction(1));
-        var executor = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem).Resolve(choice);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem).Resolve(choice);
 
         executor.Read(RandomNumberGenerator.Create(1)).ShouldBe(20);
     }
