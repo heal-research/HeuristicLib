@@ -12,7 +12,7 @@ Inference follows a few rules that shape how you declare type parameters:
 - **Open types match type arguments exactly.** Inference does not search for a common base type through variance. It does not infer an argument from an array element type either, so declare a slot as `IReadOnlyList<TCandidate>` rather than `TCandidate[]`.
 - **A document does not store inferred arguments.** In C#, a slot of a covariant contract such as `IVariant<object>` also accepts a `GenericVariant<string>`. A document would rebuild it as `GenericVariant<object>`, so `CheckExport` reports that instance and `Export` throws.
 - **Some constraints remain open until construction.** A candidate query can leave constraints such as `class`, `struct`, `new()` or a constraint involving another type parameter unresolved. Check a completed document with `CheckBuild`.
-- **Name each parameter descriptor `<Name>Parameter`.** A catalog cannot run the static initializers of an open generic type. It finds the parameters of `PipelineMutator<TCandidate>` through the descriptors' names and types, including inherited ones such as `ChildOperatorsParameter`. Generated declarations follow this convention. [Write the declarations by hand](/extend/configuration#write-the-declarations-by-hand) lists the other conventions.
+- **Name each parameter descriptor `<Name>Parameter`.** A catalog cannot run the static initializers of an open generic type. It finds the parameters of `PipelineMutator<TCandidate>` through the descriptors' names and types, including inherited ones such as `ChildOperatorsParameter`. Generated declarations follow this convention. [Write the declarations by hand](/extend/declaring-parameters#write-the-declarations-by-hand) lists the other conventions.
 
 ## Let a document choose a type argument
 
@@ -88,7 +88,7 @@ Indented, `json` reads:
 
 - **`Describe` returns the shape** that descriptions show, here an object with two real fields. [Descriptions](/reference/configuration-format#descriptions) lists the shapes.
 - **`Encode` writes a non-null value.** The catalog handles null itself, so an encoder must not return `ConfigurationValue.Null`.
-- **`Decode` validates the representation.** For invalid data, throw `ArgumentException`, `InvalidOperationException`, `FormatException`, `OverflowException` or `KeyNotFoundException`. Checks report the message at the setting's path, such as `root.Steps: expected a real number.` Other exceptions propagate, including cancellation.
+- **`Decode` validates the representation.** For invalid data, throw `ArgumentException`, `InvalidOperationException`, `FormatException`, `OverflowException` or `KeyNotFoundException`. Checks report the message at the setting's path, such as `root.Steps: expected a real number.`, so write it for the person who edits the document. Leave out the parameter name of an `ArgumentException`, because .NET appends it to the message. An `OverflowException` has the code `value-out-of-range` and the others have `invalid-value`. Other exceptions propagate, including cancellation.
 - **Read numbers in the kind you describe.** A JavaScript client can write `2.0` as `2`. Where the shape is real, the catalog passes that integer to `Decode` as a `ConfigurationValue.Real`, so the example needs no case for integers.
 - **Check only the representation.** A rule about the meaning, such as a minimum no larger than the maximum, belongs in the configuration's [own validation](/extend/writing-operators#check-your-own-settings).
 

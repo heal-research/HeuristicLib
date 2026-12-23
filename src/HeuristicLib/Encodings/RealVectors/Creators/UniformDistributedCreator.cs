@@ -74,8 +74,8 @@ public record UniformDistributedCreator : SingleCandidateCreator<RealVector, Bou
         if (maximumViolation is not null)
             context.Require(false, MaximumParameter, maximumViolation);
         // What remains concerns both bounds together, or a bound the search space supplies.
-        if (minimumViolation is null && maximumViolation is null && searchSpace.FindSamplingBoundsViolation(Minimum, Maximum) is ArgumentException violation)
-            context.Require(false, $"cannot sample the search space uniformly: {violation.Message}");
+        if (minimumViolation is null && maximumViolation is null && searchSpace.FindSamplingBoundsViolation(Minimum, Maximum) is (var message, _))
+            context.Require(false, $"cannot sample the search space uniformly: {message}");
     }
 
     public override RealVector CreateCandidate(IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) =>

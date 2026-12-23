@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using static HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
@@ -145,8 +146,9 @@ public class ConfigurationDocumentTests
 
         var errors = document.ValidateReferences().Diagnostics;
         errors.Count.ShouldBe(2);
-        errors.ShouldContain(e => e.Message.Contains("Cyclic") && e.Path.EndsWith(".Next"));
-        errors.ShouldContain(e => e.Path == "definitions[unused].Field[nested]" && e.Message.Contains("missing"));
+        errors.ShouldContain(e => e.Code == ConfigurationCodes.CyclicReference && e.Message.Contains("Cyclic") && e.Path.EndsWith(".Next"));
+        errors.ShouldContain(e => e.Code == ConfigurationCodes.MissingReference && e.Path == "definitions[\"unused\"].Field[\"nested\"]" &&
+            e.Message.Contains("missing"));
     }
 
     [Fact]
@@ -161,9 +163,9 @@ public class ConfigurationDocumentTests
 
         // Unused definitions are visited by key. The root comes before them and enters the cycle at the other end.
         unused.ValidateReferences().Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("definitions[b].Next", "Cyclic reference to 'a'."));
+            .ShouldReport(ConfigurationCodes.CyclicReference, "definitions[\"b\"].Next", "Cyclic reference to 'a'.");
         used.ValidateReferences().Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("definitions[a].Next", "Cyclic reference to 'b'."));
+            .ShouldReport(ConfigurationCodes.CyclicReference, "definitions[\"a\"].Next", "Cyclic reference to 'b'.");
     }
 
     [Fact]
@@ -187,13 +189,13 @@ public class ConfigurationDocumentTests
         errors.Select(e => e.Path).ShouldBe(
         [
             "root.B[0]",
-            "root.B[2][Z]",
-            "root.B[2][y]",
+            "root.B[2][\"Z\"]",
+            "root.B[2][\"y\"]",
             "root.B[3]",
             "root.a.Next",
             "root.b",
-            "definitions[Second].Next",
-            "definitions[first].Next"
+            "definitions[\"Second\"].Next",
+            "definitions[\"first\"].Next"
         ]);
         errors.ShouldAllBe(e => e.Message == "Missing definition 'missing'.");
     }

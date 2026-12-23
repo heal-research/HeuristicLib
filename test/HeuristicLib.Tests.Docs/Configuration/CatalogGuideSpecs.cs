@@ -20,7 +20,8 @@ namespace HEAL.HeuristicLib.Tests.Docs.Configuration;
 // persistence. All pages use a genetic algorithm with Gaussian mutation on the four-dimensional Sphere problem.
 public sealed class CatalogGuideSpecs
 {
-    private const string ChildrenDecide = "Execution support depends on the selected children.";
+    private static readonly CompatibilityReason ChildrenDecide =
+        new(ConfigurationCodes.ChildrenRequired, "Execution support depends on the selected children.");
 
     private static readonly ExecutionSignature Sphere =
         ExecutionSignature.For<BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>();
@@ -238,7 +239,7 @@ public sealed class CatalogGuideSpecs
         #endregion compatibility-slot
 
         // The compatibility table on the page, with and without an execution.
-        mutators.Select(match => (match.Id, match.Compatibility, match.Reason)).ShouldBe<(string, ConfigurationCompatibility, string?)>(
+        mutators.Select(match => (match.Id, match.Compatibility, match.Reason)).ShouldBe<(string, ConfigurationCompatibility, CompatibilityReason?)>(
         [
             ("Counted", Conditional, ChildrenDecide),
             ("PipelineMutator", Conditional, ChildrenDecide),
@@ -247,9 +248,9 @@ public sealed class CatalogGuideSpecs
         Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator"))
             .ShouldBe<string>(["Counted", "PipelineMutator", "RealVector.GaussianMutator"]);
         Gaussian(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator"))
-            .ShouldBe((Conditional, "Execution requirements remain unchecked."));
+            .ShouldBe((Conditional, new CompatibilityReason(ConfigurationCodes.ExecutionUnknown, "Execution requirements remain unchecked.")));
         Gaussian(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded))
-            .ShouldBe((Incompatible, "The declared search space, problem or search state rejects this execution."));
+            .ShouldBe((Incompatible, new CompatibilityReason(ValidationCodes.UnsupportedExecution, "The declared search space, problem or search state rejects this execution.")));
         Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded)).ShouldBe<string>(["Counted", "PipelineMutator"]);
 
         // The description of a slot answers the same as its path in a draft.
@@ -317,7 +318,7 @@ public sealed class CatalogGuideSpecs
         edited.ValidateReferences().IsValid.ShouldBeTrue();
         // A named definition is reported at its own path.
         Catalog.CheckBuild<IAlgorithm<RealVector>>(draft).Diagnostics.Select(diagnostic => diagnostic.Path)
-            .ShouldBe<string>(["root.Creator", "root.Crossover", "definitions[mutation].MutationStrength"], ignoreOrder: true);
+            .ShouldBe<string>(["root.Creator", "root.Crossover", "definitions[\"mutation\"].MutationStrength"], ignoreOrder: true);
 
         // A leaf needs its owner, and an unknown type stays editable without a catalog.
         Should.Throw<KeyNotFoundException>(() => edited.WithParameterValue("Creator.MaxDegreeOfParallelism", 2));
@@ -576,13 +577,13 @@ public sealed class CatalogGuideSpecs
         return [.. matches.Where(match => match.Compatibility != Incompatible).Select(match => match.Description.Id)];
     }
 
-    private static (ConfigurationCompatibility Compatibility, string? Reason) Gaussian(IEnumerable<ConfigurationMatch> matches)
+    private static (ConfigurationCompatibility Compatibility, CompatibilityReason? Reason) Gaussian(IEnumerable<ConfigurationMatch> matches)
     {
         var gaussian = matches.Single(match => match.Description.Id == "RealVector.GaussianMutator");
         return (gaussian.Compatibility, gaussian.Reason);
     }
 
-    private static (string Id, ConfigurationCompatibility Compatibility, string? Reason)[] Decisions(IEnumerable<ConfigurationMatch> matches)
+    private static (string Id, ConfigurationCompatibility Compatibility, CompatibilityReason? Reason)[] Decisions(IEnumerable<ConfigurationMatch> matches)
     {
         return [.. matches.Select(match => (match.Description.Id, match.Compatibility, match.Reason))];
     }

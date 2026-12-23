@@ -1,6 +1,7 @@
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Tests.Consumer;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
@@ -23,17 +24,18 @@ public sealed class BuildReportTests
         ]))
     ]));
 
-    // Each row breaks one slot of a draft that checks. The report names the slot that Build rejects.
+    // Each row breaks one slot of a draft that checks. The report names the slot that Build rejects and classifies the defect.
     [Theory]
-    [InlineData(Defect.Missing, "Crossover")] // required member
-    [InlineData(Defect.Missing, "Mutator.Positions")] // constructor argument without a default
-    [InlineData(Defect.UnknownSetting, "Mutator.Strength")]
-    [InlineData(Defect.UnknownType, "Selector")]
-    [InlineData(Defect.Null, "PopulationSize")]
-    [InlineData(Defect.Mismatch, "MutationRate")]
-    [InlineData(Defect.MissingReference, "Terminator.Counter")]
-    [InlineData(Defect.MisfitReference, "Mutator")]
-    public void CheckBuildReportsTheSlotThatBuildRejects(Defect defect, string path)
+    [InlineData(Defect.Missing, "Crossover", ConfigurationCodes.MissingInput)] // required member
+    [InlineData(Defect.Missing, "Mutator.Positions", ConfigurationCodes.MissingInput)] // constructor argument without a default
+    [InlineData(Defect.UnknownSetting, "Mutator.Strength", ConfigurationCodes.UnknownInput)]
+    [InlineData(Defect.UnknownType, "Selector", ConfigurationCodes.UnknownConfiguration)]
+    [InlineData(Defect.Null, "PopulationSize", ConfigurationCodes.InvalidValue)]
+    [InlineData(Defect.Mismatch, "MutationRate", ConfigurationCodes.InvalidValue)]
+    [InlineData(Defect.Mismatch, "Crossover", ConfigurationCodes.InvalidValue)] // text in a child slot
+    [InlineData(Defect.MissingReference, "Terminator.Counter", ConfigurationCodes.MissingReference)]
+    [InlineData(Defect.MisfitReference, "Mutator", ConfigurationCodes.IncompatibleType)]
+    public void CheckBuildReportsTheSlotThatBuildRejects(Defect defect, string path, string code)
     {
         Check(Draft).Diagnostics.ShouldBeEmpty();
         var invalid = defect switch
@@ -48,7 +50,7 @@ public sealed class BuildReportTests
                 .WithParameterValue(path, new Value.Reference("counter"))
         };
 
-        Check(invalid).Diagnostics.ShouldContain(d => d.Path == $"root.{path}");
+        Check(invalid).Diagnostics.ShouldContain(d => d.Path == $"root.{path}" && d.Code == code);
         Should.Throw<InvalidOperationException>(() => Build(invalid)).Message.ShouldContain(path);
     }
 
@@ -75,14 +77,16 @@ public sealed class BuildReportTests
         Check(invalid).Diagnostics.Select(d => d.Path).ShouldBe<string>(names.Select(name => $"root.Mutator.{name}"));
     }
 
-    // A key with a dot would read as the path of the mutator's own setting.
+    // The key stays one name, so it does not read as the path of the mutator's own setting.
     [Fact]
-    public void AnUnknownKeyThatCannotBeAParameterNameIsReportedOnItsOwner()
+    public void AnUnknownKeyWithADotKeepsItsName()
     {
         var invalid = new ConfigurationDocument(new ConfigurationDefinition(Draft.Root.Type, Draft.Root.Parameters.SetItem("Mutator.Positions", 1)));
 
-        Check(invalid).Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("root", "unknown setting 'Mutator.Positions' on 'GeneticAlgorithm'."));
+        var unknown = Check(invalid).Diagnostics.ShouldHaveSingleItem();
+
+        unknown.Location.Segments.ShouldBe([new ValidationSegment.Name("root"), new ValidationSegment.Name("Mutator.Positions")]);
+        unknown.ShouldReport(ConfigurationCodes.UnknownInput, "root.\"Mutator.Positions\"", "unknown setting on 'GeneticAlgorithm'.");
     }
 
     [Fact]
@@ -91,6 +95,17 @@ public sealed class BuildReportTests
         var draft = Draft.WithParameterValue("Creator.Minimum", new Value.Sequence(["bad", 1, Value.Null]));
 
         Check(draft).Diagnostics.Select(d => d.Path).ShouldBe<string>(["root.Creator.Minimum[0]", "root.Creator.Minimum[2]"]);
+    }
+
+    [Fact]
+    public void AChildListNeedsConfigurationsInAList()
+    {
+        var pipeline = new ConfigurationDefinition("PipelineMutator", [("ChildOperators", Draft.Root)]);
+
+        Check(Draft.WithParameterValue("Mutator", pipeline)).Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.InvalidValue, "root.Mutator.ChildOperators", "expected a configuration list.");
+        Check(Draft.WithParameterValue("Mutator", pipeline).WithParameterValue("Mutator.ChildOperators", new Value.Sequence([3]))).Diagnostics
+            .ShouldHaveSingleItem().ShouldReport(ConfigurationCodes.InvalidValue, "root.Mutator.ChildOperators[0]", "expected a configuration.");
     }
 
     [Fact]
@@ -119,7 +134,7 @@ public sealed class BuildReportTests
 
         restricted.CheckBuild<SharingAlgorithm<RealVector, PopulationState<RealVector>>>(document).Diagnostics.ShouldBeEmpty();
         Should.Throw<InvalidOperationException>(() => restricted.Build<SharingAlgorithm<RealVector, PopulationState<RealVector>>>(document))
-            .Message.ShouldBe($"Shared[0].Selector: {typeof(TournamentSelector<RealVector>)} is not exposed by this catalog.");
+            .Message.ShouldBe("Shared[0].Selector: TournamentSelector<RealVector> is not exposed by this catalog.");
         Catalog.Build<SharingAlgorithm<RealVector, PopulationState<RealVector>>>(document).Shared.ShouldHaveSingleItem();
     }
 
@@ -133,7 +148,8 @@ public sealed class BuildReportTests
         reopened.Version.ShouldBe(2);
         // The same content under the current version builds.
         Check(new ConfigurationDocument(reopened.Root)).Diagnostics.ShouldBeEmpty();
-        Check(reopened).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("version");
+        var version = Check(reopened).Diagnostics.ShouldHaveSingleItem();
+        (version.Code, version.Path).ShouldBe((ConfigurationCodes.UnsupportedVersion, "version"));
         Should.Throw<InvalidOperationException>(() => Build(reopened)).Message.ShouldContain("version");
     }
 
@@ -145,7 +161,9 @@ public sealed class BuildReportTests
             ("ChildAlgorithm", Draft.Root), ("Shared", new Value.Sequence([new Value.Reference("unused")]))
         ]), [("unused", new ConfigurationDefinition("TournamentSelector", [("TournamentSize", 3)]))]);
 
-        Check(draft).Diagnostics.Single().Path.ShouldBe("definitions[unused]");
+        var unresolved = Check(draft).Diagnostics.Single();
+        unresolved.Code.ShouldBe(ConfigurationCodes.UnresolvedType);
+        unresolved.Location.Segments.ShouldBe([new ValidationSegment.Name("definitions"), new ValidationSegment.Key("unused")]);
     }
 
     [Fact]

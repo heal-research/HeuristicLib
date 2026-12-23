@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using HEAL.HeuristicLib.Analyzers.Generators;
+using HEAL.HeuristicLib.Tests.Architecture;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -100,6 +102,28 @@ public sealed class ParameterGeneratorTests
                 }
             }
             """);
+    }
+
+    // The page on declaring parameters shows this output with short type names.
+    [Fact]
+    public void TheDocumentedDeclarations_AreTheGeneratedOnes()
+    {
+        var examples = Path.Combine(SourceCompilation.FindRepositoryRoot(), "test", "HeuristicLib.Tests.Docs", "Configuration");
+        var example = Path.Combine(examples, "AuthoringDocumentationSpecs.cs");
+        var documented = Region(Path.Combine(examples, "AuthoringHandwrittenDeclarations.cs"), "nudge-handwritten-declarations");
+
+        var output = ShouldGenerateCleanly(Create(Region(example, "nudge-imports") + "namespace Consumer;\n" + Region(example, "nudge-mutator")));
+
+        var generated = output.SyntaxTrees.Select(static tree => tree.ToString()).Single(static text => text.Contains("StepParameter"));
+        var shortened = Regex.Replace(generated, @"global::(\w+\.)+|@", "").ReplaceLineEndings("\n");
+        shortened.ShouldEndWith(documented);
+    }
+
+    private static string Region(string path, string name)
+    {
+        var text = File.ReadAllText(path).ReplaceLineEndings("\n");
+        var start = text.IndexOf($"#region {name}\n", StringComparison.Ordinal) + $"#region {name}\n".Length;
+        return text[start..text.IndexOf($"#endregion {name}\n", StringComparison.Ordinal)];
     }
 
     // The compilation declares no converter for any of these types, so each kind follows from the declared type alone.

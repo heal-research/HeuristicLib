@@ -6,7 +6,7 @@ const stages = [
     {
         title: "Choose",
         request: "Which mutators fit this algorithm?",
-        action: "FindCompatible",
+        action: "FindCompatible · ToJson",
         detail: "The host supplies the draft, the Mutator path and the execution signature for that slot.",
         reply: "Candidate IDs and compatibility decisions",
     },
@@ -20,9 +20,9 @@ const stages = [
     {
         title: "Check",
         request: "Can I build this draft?",
-        action: "CheckBuild",
-        detail: "The host checks the document against the root contract. It can return paths and messages so the editor can locate missing inputs.",
-        reply: "Feedback on the draft",
+        action: "CheckBuild · ToJson",
+        detail: "The host checks the document against the root contract. The report locates each finding, so the editor can mark missing inputs.",
+        reply: "A report with a code, a location and a message for each finding",
     },
     {
         title: "Run",

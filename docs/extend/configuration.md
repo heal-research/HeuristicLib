@@ -14,33 +14,12 @@ This mutator moves a random coordinate up or down by `Step`, `Moves` times. It i
 
 <<< ../../test/HeuristicLib.Tests.Docs/Configuration/AuthoringDocumentationSpecs.cs#nudge-mutator{csharp}
 
-`[Configuration("Example.NudgeMutator")]` opts the type into discovery. The attribute comes from `HEAL.HeuristicLib.Configuration` and only marks the type, so a component can opt in without using documents or catalogs itself. `[Parameter]` lets the [analyzer package](#add-the-analyzer-package) generate the [declared parameters](/guide/fundamentals/configurations#declared-parameters).
+`[Configuration("Example.NudgeMutator")]` opts the type into discovery. The attribute comes from `HEAL.HeuristicLib.Configuration` and only marks the type, so a component can opt in without using documents or catalogs itself. `[Parameter]` generates the declarations that a catalog reads. [Declaring parameters](/extend/declaring-parameters) shows the generated code, the package it needs and when to write the declarations by hand.
 
 - **Keep the identifier stable.** A document stores the identifier, never a CLR type or assembly name. Renaming the class keeps saved documents valid, while changing the identifier breaks them. Identifiers are case-sensitive.
 - **Start it with a prefix of your own**, such as your package name. Discovery fails when two types claim one identifier.
 - **Opt in each concrete type.** The attribute is not inherited, so a derived configuration needs an identifier of its own. A catalog accepts public, concrete types that implement `IConfigurationNode`. For a generic type, the identifier names the generic definition.
 - **Generating declarations does not opt in.** A record with `[Parameter]` and no `[Configuration]` supports [parameter paths](/guide/fundamentals/configurations#settings-by-path) and substitution, but no catalog lists it.
-
-## Add the analyzer package
-
-The optional `HEAL.HeuristicLib.Analyzers` package generates the declarations for `[Parameter]` properties and checks configuration code. Reference it next to `HEAL.HeuristicLib`, with the same version:
-
-```xml
-<PackageReference Include="HEAL.HeuristicLib" Version="VERSION" />
-<PackageReference Include="HEAL.HeuristicLib.Analyzers" Version="VERSION" PrivateAssets="all" />
-```
-
-The package is a development dependency. `PrivateAssets="all"` keeps its tools in your project, so they do not flow to projects or packages that depend on it. The core package works without it, including catalogs and documents.
-
-The tools need Roslyn 5.9 or later, as shipped with the .NET SDK 10.0.400. An older compiler skips them and reports warning `CS9057`. Code using `[Parameter]` then fails to compile with `CS0246`, because the generator supplies the attribute itself.
-
-| Diagnostic | Severity | Reports                                                                                               |
-| ---------- | -------- | ----------------------------------------------------------------------------------------------------- |
-| `HLib0001` | Error    | A child configuration resolved outside the scope. The IDE offers **Resolve child through the scope**. |
-| `HLib0003` | Error    | A configuration member changed outside construction                                                   |
-| `HLib0004` | Warning  | A stored member that the returned parameters omit                                                     |
-| `HLib0005` | Warning  | A `GetParameters()` override that does not call `base.GetParameters()`                                |
-| `HLib0009` | Error    | A record or property that the generator cannot handle, with the reason                                |
 
 ## Check what a catalog sees
 
@@ -104,32 +83,6 @@ public NudgeMutator([ConfigurationArgument(nameof(Step))] double distance, int m
 ```
 
 The attribute takes the case-sensitive document key. `Validate` reports an attribute that names no declared parameter, or one whose value the argument cannot receive. Without the attribute, `distance` matches no parameter and the type has no usable constructor.
-
-## Write the declarations by hand
-
-The generator accepts a top-level public or internal partial record that implements `IConfigurationNode`. Mark every public init property with `[Parameter]` and use `[property: Parameter]` on a positional record parameter. A base other than `object` must offer an overridable `GetParameters()`. The generator declares a property that holds one configuration as a child and plain data as a setting.
-
-Write the declarations yourself when a property could hold configurations that a setting would hide from validation and substitution:
-
-- A list of child configurations. Declare it with `ListParameter`.
-- References to existing nodes. Declare them with `ReferenceListParameter`.
-- A value typed by a type parameter. Declare it with `SettingParameter` when it holds data.
-- A delegate, or an interface, abstract type or `object` that is not a configuration.
-
-Write them by hand also when a child runs under another execution or search space than its owner. [Optional parameter generation](/contributing/architecture/operator-implementation#optional-parameter-generation) lists the complete rules. Without `[Parameter]`, the declarations of `NudgeMutator` read:
-
-::: details Handwritten parameter declarations
-
-<<< ../../test/HeuristicLib.Tests.Docs/Configuration/AuthoringHandwrittenDeclarations.cs#nudge-handwritten-declarations{csharp}
-
-:::
-
-- **Name each descriptor after its parameter with the suffix `Parameter`.** A catalog cannot run the static initializers of an open generic type, so it finds a generic configuration's parameters by these names and the descriptors' types.
-- **Declare the static `Parameters` list after its descriptors**, because static initializers run in textual order. A list declared earlier holds null, which `Validate` reports. Hide the base's list with `new`.
-- **Return the inherited parameters first** from `GetParameters()`.
-- **Keep the static lists and `GetParameters()` in agreement.** Construction reads the static lists, while export reads `GetParameters()`. `catalog.CheckExport(configuration)` reports a parameter that only one of them holds, at the parameter's path, and a type without a usable constructor.
-
-[Write a composition](/extend/writing-compositions#declare-children-with-a-specific-part) declares a child by hand.
 
 ## Values a document cannot hold
 

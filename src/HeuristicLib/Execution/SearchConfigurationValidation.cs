@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
@@ -6,20 +7,30 @@ using HEAL.HeuristicLib.SearchSpaces;
 namespace HEAL.HeuristicLib.Execution;
 
 /// <summary>
-/// One finding from validating a configuration, naming where in the configuration it was found.
+/// One finding from validating a configuration: what kind of problem it is, where it was found and what to change.
 /// </summary>
-/// <remarks>
-/// <paramref name="Path"/> is relative to the validated configuration, in the notation of parameter paths, such as
-/// <c>Mutator.ChildOperators[1].Rate</c>. It is empty for the validated configuration itself.
-/// </remarks>
-public sealed record ValidationDiagnostic(string Path, string Message)
+/// <param name="Code">
+/// A stable code that classifies the finding, such as <see cref="ValidationCodes.InvalidSetting"/> or a code of
+/// <c>ConfigurationCodes</c> for configuration documents. A configuration of your own can report codes of its own.
+/// </param>
+/// <param name="Location">
+/// Where the finding was made. A graph validation gives it relative to the validated configuration, such as
+/// <c>Mutator.ChildOperators[1].Rate</c>, and the empty location is the validated configuration itself.
+/// </param>
+/// <param name="Message">What is wrong, written for the person editing the configuration.</param>
+[JsonConverter(typeof(ValidationDiagnosticConverter))]
+public sealed record ValidationDiagnostic(string Code, ValidationLocation Location, string Message)
 {
+    /// <summary>The location as text for display, such as <c>root.Mutator.ChildOperators[0]</c>. Empty for the validated configuration itself.</summary>
+    public string Path => Location.ToString();
+
     public override string ToString() => Path.Length == 0 ? Message : $"{Path}: {Message}";
 }
 
 /// <summary>
 /// Everything a validation found. An empty report means that nothing it checked stops the configuration from running.
 /// </summary>
+[JsonConverter(typeof(ValidationReportConverter))]
 public sealed record ValidationReport(ValueArray<ValidationDiagnostic> Diagnostics)
 {
     public static ValidationReport Valid { get; } = new([]);
@@ -101,7 +112,7 @@ public static class SearchConfigurationValidation
     public static ValidationReport Validate<TCandidate>(IConfigurationNode configuration, IProblem<TCandidate, ISearchSpace<TCandidate>> problem, ExecutionSignature execution)
     {
         var diagnostics = new List<ValidationDiagnostic>();
-        ReportMismatch(configuration, "", execution, diagnostics);
+        ReportMismatch(configuration, ValidationLocation.Empty, execution, diagnostics);
         new GraphWalk(diagnostics).Run(configuration, TypedSearchSpace.Of(problem.SearchSpace), problem);
         return new ValidationReport(diagnostics.ToValueArray());
     }
@@ -110,7 +121,7 @@ public static class SearchConfigurationValidation
     public static ValidationReport Validate(IConfigurationNode configuration, ExecutionSignature execution)
     {
         var diagnostics = new List<ValidationDiagnostic>();
-        ReportMismatch(configuration, "", execution, diagnostics);
+        ReportMismatch(configuration, ValidationLocation.Empty, execution, diagnostics);
         return new ValidationReport(diagnostics.ToValueArray());
     }
 
@@ -130,7 +141,7 @@ public static class SearchConfigurationValidation
     internal static InvalidOperationException Mismatch(IConfigurationNode configuration, ExecutionSignature execution)
     {
         var diagnostics = new List<ValidationDiagnostic>();
-        ReportMismatch(configuration, "", execution, diagnostics);
+        ReportMismatch(configuration, ValidationLocation.Empty, execution, diagnostics);
         return ValidationReport.Failure($"{ExecutionSignature.Name(configuration.GetType())} cannot run over {execution}", diagnostics);
     }
 
@@ -178,7 +189,7 @@ public static class SearchConfigurationValidation
     /// A subtree that answers yes is not descended into at all. Each child is asked about the execution its configuration
     /// and then its parameter hand it, so a child is reported against the same types it receives during construction.
     /// </remarks>
-    private static bool ReportMismatch(IConfigurationNode node, string path, ExecutionSignature execution, List<ValidationDiagnostic> diagnostics)
+    private static bool ReportMismatch(IConfigurationNode node, ValidationLocation location, ExecutionSignature execution, List<ValidationDiagnostic> diagnostics)
     {
         if (execution.Supports(node))
         {
@@ -186,46 +197,50 @@ public static class SearchConfigurationValidation
         }
 
         var blamedAChild = false;
-        foreach (var (child, childPath, parameter) in Children(node, path))
+        foreach (var (child, childLocation, parameter) in Children(node, location))
         {
-            blamedAChild |= ReportMismatch(child, childPath, parameter.ChildExecution(node.ChildExecution(execution)), diagnostics);
+            blamedAChild |= ReportMismatch(child, childLocation, parameter.ChildExecution(node.ChildExecution(execution)), diagnostics);
         }
 
         if (!blamedAChild)
         {
-            diagnostics.Add(new ValidationDiagnostic(path, $"{node.GetType().Name} was not written for an execution over {execution}."));
+            diagnostics.Add(new ValidationDiagnostic(ValidationCodes.UnsupportedExecution, location,
+                $"{ExecutionSignature.Name(node.GetType())} was not written for an execution over {execution}."));
         }
 
         return true;
     }
 
     /// <summary>
-    /// The configurations a node's parameters hold, each with its path and the parameter that declares it.
+    /// The configurations a node's parameters hold, each with its location and the parameter that declares it.
     /// </summary>
     /// <remarks>A reference entry runs nothing. The slot that holds the configuration says which problem it runs on.</remarks>
-    private static IEnumerable<(IConfigurationNode Child, string Path, IParameter Parameter)> Children(IConfigurationNode node, string path)
+    private static IEnumerable<(IConfigurationNode Child, ValidationLocation Location, IParameter Parameter)> Children(IConfigurationNode node, ValidationLocation location)
     {
-        return from parameter in node.GetParameters()
-               from slot in ParameterPathResolution.Children(node, parameter, path)
-               select (slot.Child, slot.Path, parameter);
+        return node.GetParameters().SelectMany(parameter =>
+        {
+            var parameterLocation = location.Then(parameter.Name);
+            return parameter.GetChildren(node).Select((child, index) =>
+                (child, parameter.HoldsList ? parameterLocation.At(index) : parameterLocation, parameter));
+        });
     }
 
     // Asks every configuration of one graph about its settings and invariants, and collects what they report.
     private sealed class GraphWalk(List<ValidationDiagnostic> diagnostics)
     {
         private readonly Dictionary<IConfigurationNode, Visits> visited = new(ReferenceEqualityComparer.Instance);
-        private readonly Queue<(IConfigurationNode Node, string Path, TypedSearchSpace SearchSpace)> onDerivedSearchSpaces = new();
-        private readonly Queue<(IConfigurationNode Node, string Path)> onUnknownSearchSpaces = new();
+        private readonly Queue<(IConfigurationNode Node, ValidationLocation Location, TypedSearchSpace SearchSpace)> onDerivedSearchSpaces = new();
+        private readonly Queue<(IConfigurationNode Node, ValidationLocation Location)> onUnknownSearchSpaces = new();
 
         // A configuration placed on several problems is checked first where most is known about it: on the run's problem,
         // then over derived search spaces, then without a search space. A later visit that knows nothing new is skipped.
         public void Run(IConfigurationNode configuration, TypedSearchSpace searchSpace, IProblem? problem)
         {
-            Visit(configuration, "", searchSpace, problem);
+            Visit(configuration, ValidationLocation.Empty, searchSpace, problem);
             while (onDerivedSearchSpaces.TryDequeue(out var next))
-                Visit(next.Node, next.Path, next.SearchSpace, problem: null);
+                Visit(next.Node, next.Location, next.SearchSpace, problem: null);
             while (onUnknownSearchSpaces.TryDequeue(out var next))
-                Visit(next.Node, next.Path, searchSpace: null, problem: null);
+                Visit(next.Node, next.Location, searchSpace: null, problem: null);
         }
 
         // Reports the node and everything below it on the same problem, returning the invariants reported there. For
@@ -233,7 +248,7 @@ public static class SearchConfigurationValidation
         // the same invariant. A composed operator inherits its children's limits, so repeating them would bury the one
         // diagnostic that names the operator a user has to change. A child on another problem suppresses nothing, because
         // its invariants belong to another search space.
-        private HashSet<string> Visit(IConfigurationNode node, string path, TypedSearchSpace? searchSpace, IProblem? problem)
+        private HashSet<string> Visit(IConfigurationNode node, ValidationLocation location, TypedSearchSpace? searchSpace, IProblem? problem)
         {
             var reported = new HashSet<string>(StringComparer.Ordinal);
             var isFirstVisit = visited.TryAdd(node, new Visits());
@@ -241,15 +256,15 @@ public static class SearchConfigurationValidation
             if (searchSpace is null ? !isFirstVisit : !visits.SearchSpaces.Add(searchSpace.SearchSpace))
                 return reported;
 
-            CheckSettings(node, path, searchSpace, problem, visits);
-            foreach (var (child, childPath, parameter) in Children(node, path))
+            CheckSettings(node, location, searchSpace, problem, visits);
+            foreach (var (child, childLocation, parameter) in Children(node, location))
             {
                 if (!parameter.HasOtherProblem)
-                    reported.UnionWith(Visit(child, childPath, searchSpace, problem));
-                else if (searchSpace is not null && parameter.ChildSearchSpace(node, searchSpace) is { } childSearchSpace)
-                    onDerivedSearchSpaces.Enqueue((child, childPath, childSearchSpace));
+                    reported.UnionWith(Visit(child, childLocation, searchSpace, problem));
+                else if (searchSpace is not null && parameter.ChildSearchSpace(node, searchSpace) is TypedSearchSpace childSearchSpace)
+                    onDerivedSearchSpaces.Enqueue((child, childLocation, childSearchSpace));
                 else
-                    onUnknownSearchSpaces.Enqueue((child, childPath));
+                    onUnknownSearchSpaces.Enqueue((child, childLocation));
             }
 
             if (searchSpace is null || node is not IOperator candidateOperator)
@@ -258,18 +273,18 @@ public static class SearchConfigurationValidation
             var incompatibilities = searchSpace.Check(candidateOperator);
             diagnostics.AddRange(incompatibilities
                 .Where(incompatibility => !reported.Contains(incompatibility.InvariantName))
-                .Select(incompatibility => new ValidationDiagnostic(path, incompatibility.Explanation)));
+                .Select(incompatibility => new ValidationDiagnostic(ValidationCodes.IncompatibleInvariant, location, incompatibility.Explanation)));
             reported.UnionWith(incompatibilities.Select(incompatibility => incompatibility.InvariantName));
             return reported;
         }
 
-        // Findings are compared by their path within the node, because each place that holds the node has another path.
-        private void CheckSettings(IConfigurationNode node, string path, TypedSearchSpace? searchSpace, IProblem? problem, Visits visits)
+        // Findings are compared by their location within the node, because each place that holds the node has another location.
+        private void CheckSettings(IConfigurationNode node, ValidationLocation location, TypedSearchSpace? searchSpace, IProblem? problem, Visits visits)
         {
             var findings = new List<ValidationDiagnostic>();
             node.Validate(new ValidationContext(node, problem, searchSpace?.SearchSpace, findings));
             foreach (var finding in findings.Where(visits.Findings.Add))
-                diagnostics.Add(finding with { Path = finding.Path.Length == 0 ? path : ParameterPathResolution.Combine(path, finding.Path) });
+                diagnostics.Add(finding with { Location = location.Then(finding.Location) });
         }
 
         // The search spaces one node was checked against, and what its settings reported. A search space counts by value,

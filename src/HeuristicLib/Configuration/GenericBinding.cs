@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>Matches CLR signatures structurally for description binding, catalog matches and document reading.</summary>
@@ -6,7 +8,7 @@ namespace HEAL.HeuristicLib.Configuration;
 /// generic parameter. Any other generic parameter, such as one that a partially bound slot leaves open, stands for an unknown
 /// type: it fits anything and binds nothing, while the known parts around it still have to agree. A slot typed by a generic
 /// parameter accepts what all of its type constraints accept. Inference unifies type arguments exactly. A closed configuration
-/// in a closed slot has nothing to infer and fits by CLR assignability, which includes declared variance.
+/// has nothing to infer and fits by CLR assignability, which includes declared variance, as far as the slot is known.
 /// </remarks>
 internal static class GenericBinding
 {
@@ -70,9 +72,10 @@ internal static class GenericBinding
         List<Type[]> matches = [known?.ToArray() ?? parameters];
         if (!configuration.ContainsGenericParameters && !slot.ContainsGenericParameters)
             return slot.IsAssignableFrom(configuration) ? matches : [];
+        var varies = !configuration.ContainsGenericParameters;
         foreach (var target in Targets(slot))
             matches = [.. matches.SelectMany(match => Contracts(configuration)
-                .Select(contract => Match(parameters, contract, target, match))).OfType<Type[]>()];
+                .Select(contract => Match(parameters, contract, target, match, varies: varies))).OfType<Type[]>()];
         return matches;
     }
 
@@ -147,8 +150,9 @@ internal static class GenericBinding
             yield return contract;
     }
 
-    // Returns the refined arguments, or null when the pattern cannot match. Resolve maps a parameter of the actual side to what is known about it.
-    private static Type[]? Match(Type[] parameters, Type pattern, Type actual, Type[] known, Func<Type, Type>? resolve = null)
+    // Returns the refined arguments, or null when the pattern cannot match. Resolve maps a parameter of the actual side to what
+    // is known about it. A closed pattern can also match by the declared variance of its contracts.
+    private static Type[]? Match(Type[] parameters, Type pattern, Type actual, Type[] known, Func<Type, Type>? resolve = null, bool varies = false)
     {
         var arguments = (Type[])known.Clone();
         return Unify(pattern, actual) ? arguments : null;
@@ -170,15 +174,42 @@ internal static class GenericBinding
             }
             if (pattern.IsGenericParameter || actual.IsGenericParameter)
                 return true;
+            if (AreArraysOfOneKind(pattern, actual))
+                return Unify(pattern.GetElementType()!, actual.GetElementType()!);
             if (!pattern.IsGenericType || !actual.IsGenericType || pattern.GetGenericTypeDefinition() != actual.GetGenericTypeDefinition())
                 return false;
-            foreach (var (child, argument) in pattern.GetGenericArguments().Zip(actual.GetGenericArguments()))
+            var declared = pattern.GetGenericTypeDefinition().GetGenericArguments();
+            foreach (var (parameter, child, argument) in declared.Zip(pattern.GetGenericArguments(), actual.GetGenericArguments()))
             {
-                if (!Unify(child, argument))
+                if (!Unify(child, argument) && !(varies && Varies(parameter, child, argument)))
                     return false;
             }
             return true;
         }
+
+        bool Varies(Type parameter, Type child, Type argument)
+        {
+            return (parameter.GenericParameterAttributes & GenericParameterAttributes.VarianceMask) switch
+            {
+                GenericParameterAttributes.Covariant => Converts(child, argument),
+                GenericParameterAttributes.Contravariant => Converts(argument, child),
+                _ => false
+            };
+        }
+
+        // Whether a reference conversion exists as far as the types are known.
+        bool Converts(Type from, Type to)
+        {
+            if (from.IsValueType || to.IsValueType)
+                return false;
+            return to == typeof(object) || Contracts(from).Any(contract => Unify(contract, to))
+                || (AreArraysOfOneKind(from, to) && Converts(from.GetElementType()!, to.GetElementType()!));
+        }
+    }
+
+    private static bool AreArraysOfOneKind(Type first, Type second)
+    {
+        return first.IsArray && second.IsArray && first.IsSZArray == second.IsSZArray && first.GetArrayRank() == second.GetArrayRank();
     }
 
     // Combines what two partial bindings of one argument know. A generic parameter on either side is unknown.
@@ -188,6 +219,11 @@ internal static class GenericBinding
             return known;
         if (known.IsGenericParameter)
             return actual;
+        if (AreArraysOfOneKind(known, actual))
+        {
+            var element = Merge(known.GetElementType()!, actual.GetElementType()!);
+            return known.IsSZArray ? element?.MakeArrayType() : element?.MakeArrayType(known.GetArrayRank());
+        }
         if (!known.IsGenericType || !actual.IsGenericType || known.GetGenericTypeDefinition() != actual.GetGenericTypeDefinition())
             return null;
         var pairs = known.GetGenericArguments().Zip(actual.GetGenericArguments()).ToArray();

@@ -46,15 +46,9 @@ This meta-algorithm runs one algorithm to completion, then hands its final searc
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/TwoStageAlgorithmDocumentationSpecs.cs#two-stage-algorithm-type{csharp}
 
-::: details Parameter declarations
-
-<<< ../../test/HeuristicLib.Tests.Docs/Extending/TwoStageAlgorithmDocumentationSpecs.cs#two-stage-algorithm-parameters{csharp}
-
-:::
-
 Five details matter:
 
-- **Both children are declared as parameters.** Analysis and other substitutions reach only declared children, so an undeclared child could not be observed.
+- **Both children are [declared as parameters](/extend/declaring-parameters).** Analysis and other substitutions reach only declared children, so an undeclared child could not be observed.
 - **Both children are resolved in `CreateExecutor`, in the one scope it received.** A configuration that both stages hold by the same reference, such as the same algorithm in both positions or an operator the two stages have in common, is built once, and its executor serves both stages, private fields included. Equal but distinct configurations get separate executors. Each build receives children with the requesting context's observations, and [sharing](/guide/fundamentals/configurations#sharing-executors) decides what a child scope or another run reuses.
 - **The last state of the first stage becomes the initial state of the second.** Nothing converts between them, because both stages are declared over the same `TSearchState`.
 - **Each stage gets its own random stream** through `random.Fork(index)`. Forking by a stable index keeps the stages independent and the run reproducible.

@@ -6,18 +6,18 @@ The [guide to configuration discovery and persistence](/guide/configuration/) sh
 
 ## Who does what
 
-| Party        | Responsibilities                                                                                                                                                                                                                    |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| HeuristicLib | Describes catalog entries without CLR types, answers compatibility queries, reads and writes documents, checks and builds them, and validates and runs the search.                                                                  |
-| Host         | Chooses the trusted assemblies and the entries that clients may use. Knows the problem and the execution signature. Defines the transport and the encoding of its answers. Supplies the problem and starts, limits and stores runs. |
-| Client       | Shows the offered entries, collects the user's selections, edits the draft document, shows the host's feedback and requests runs.                                                                                                   |
+| Party        | Responsibilities                                                                                                                                                                                                            |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HeuristicLib | Describes catalog entries without CLR types, answers compatibility queries, reads and writes documents, checks and builds them, and validates and runs the search. Writes these answers as JSON.                            |
+| Host         | Chooses the trusted assemblies and the entries that clients may use. Knows the problem and the execution signature. Defines the transport and the form of results. Supplies the problem and starts, limits and stores runs. |
+| Client       | Shows the offered entries, collects the user's selections, edits the draft document, shows the host's feedback and requests runs.                                                                                           |
 
 The client never loads HeuristicLib. It handles catalog identifiers and JSON only. A document cannot name a CLR type, so only the entries of the host's catalog can be built.
 
 <ConfigurationExchange />
 
 ::: info Illustrative transport
-HeuristicLib provides no server, endpoint or client library. The messages on this page are strings, and the host decides how they travel, for example over HTTP or a message queue. The [Python script](#write-a-client) runs the host and the client in one process and passes the strings directly.
+HeuristicLib provides no server, endpoint or client library. The messages on this page are strings, and the host decides how they travel. [Send the messages](#send-the-messages) covers common transports. The [Python script](#write-a-client) runs the host and the client in one process and passes the strings directly.
 :::
 
 ## Set up the host
@@ -32,25 +32,29 @@ The host in this guide runs population-based searches on the four-dimensional Sp
 
 The root type and the execution signature describe the runs this host performs. `Validate` checks the catalog's declarations once at startup. Restrict the catalog with `Where` to the entries that clients may choose, as [Configuration catalogs](/guide/configuration/catalogs) shows.
 
-HeuristicLib writes descriptions and documents as JSON. The host encodes its other answers itself. These serializer options write camel-case names and enumeration values as text.
-
 ## Offer choices
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-offer{csharp}
 
-`Algorithms` answers which root entries fit the host's runs. `Choices` answers the first request of the figure. It reads the client's draft and checks every catalog entry against the slot at `path`. HeuristicLib has no JSON format for these decisions, so the host selects the identifier, decision and reason of each match and writes them with `System.Text.Json`.
+`Algorithms` answers which root entries fit the host's runs. `Choices` answers the first request of the figure. It reads the client's draft and checks every catalog entry against the slot at `path`. `ToJson` writes the identifier, decision and reason of each match, without its description.
 
-For the `Mutator` slot of a draft genetic algorithm, the answer lists every catalog entry. The Gaussian mutator is the only compatible one:
+For the `Mutator` slot of a draft genetic algorithm, the `matches` of the answer list every catalog entry. Two of them are:
 
 ```json
-{
-  "id": "RealVector.GaussianMutator",
-  "compatibility": "Compatible",
-  "reason": null
-}
+[
+  {
+    "id": "PipelineMutator",
+    "compatibility": "conditional",
+    "reason": {
+      "code": "children-required",
+      "message": "Execution support depends on the selected children."
+    }
+  },
+  { "id": "RealVector.GaussianMutator", "compatibility": "compatible" }
+]
 ```
 
-`Counted` and `PipelineMutator` are conditional. Every other entry is incompatible and carries a reason. [Finding compatible components](/guide/configuration/compatibility) explains the three decisions.
+The Gaussian mutator is the only compatible entry. `Counted` is conditional like the pipeline. Every other entry is incompatible and carries a reason. [Finding compatible components](/guide/configuration/compatibility) explains the three decisions. A host that offers fewer entries can filter the matches before writing them.
 
 ## Describe an entry
 
@@ -77,21 +81,39 @@ A `configuration` shape does not name the contract that its slot requires. The c
 `CheckBuild` checks a document against the host's root type and constructs nothing. For a draft whose Gaussian mutator has no settings yet, the host answers:
 
 ```json
-[
-  {
-    "path": "root.Mutator.Positions",
-    "message": "missing required setting."
-  },
-  {
-    "path": "root.Mutator.MutationStrength",
-    "message": "missing required setting."
-  }
-]
+{
+  "version": 1,
+  "isValid": false,
+  "diagnostics": [
+    {
+      "code": "missing-input",
+      "location": [{ "name": "root" }, { "name": "Mutator" }, { "name": "Positions" }],
+      "path": "root.Mutator.Positions",
+      "message": "missing required setting."
+    },
+    {
+      "code": "missing-input",
+      "location": [{ "name": "root" }, { "name": "Mutator" }, { "name": "MutationStrength" }],
+      "path": "root.Mutator.MutationStrength",
+      "message": "missing required setting."
+    }
+  ]
+}
 ```
 
-Once the draft supplies both settings, the answer is the empty list `[]`. Each path starts at the root of the document, so an editor can mark the input that needs attention.
+Once the draft supplies both settings, `isValid` is true and `diagnostics` is empty. An editor marks the input that the `location` leads to, chooses a response by the `code` and shows the `message`. The [configuration format](/reference/configuration-format#diagnostics) explains how to follow a location and lists the codes.
 
 A request can also fail before any check. `ConfigurationJson.Read` throws a `JsonException` that names the location of malformed input, such as a definition without a `type`. `Describe` and `FindCompatible` throw for an unknown identifier or a path that names no child slot. Return these errors to the client as rejected requests.
+
+## Give the client a schema
+
+An editor or a language model can use a JSON Schema to propose and check documents without asking the host at each step:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-schema{csharp}
+
+`ToJsonSchema` describes the documents for a root type in one answer. The schema lists the entries that fit each slot, with their settings. The execution signature is optional. It removes entries that reject the host's runs.
+
+A generic validator for JSON Schema finds a misspelled setting, a missing one, a value of the wrong kind and a component in the wrong slot. The schema accepts every document that `CheckBuild` accepts for these runs, but not the other way round. The host still checks each document that it receives. The [configuration format](/reference/configuration-format#json-schema) lists what only the check finds.
 
 ## Run the search
 
@@ -102,6 +124,37 @@ A request can also fail before any check. `ConfigurationJson.Read` throws a `Jso
 The host decides what a result contains. This one returns the best objective. Progress reports, pausing and cancellation are host features built on the [run API](/guide/execution/running-algorithms).
 
 Treat every document as untrusted input. It can only select entries of the host's catalog, but it can still request a large population or a long run. Enforce your own limits before starting, such as a maximum generation count or a time limit, and pass a cancellation token to the run.
+
+## Send the messages
+
+Each answer is one JSON object. Send it as it is, for example as the `application/json` body of an HTTP response.
+
+To put a document or an answer inside a message of your own, use the types themselves. `JsonSerializer` reads and writes a `ConfigurationDocument` in the document format. It writes a `ValidationReport`, a `ConfigurationDescription` and each `ConfigurationMatch` as their `ToJson` does, whatever naming policy the host selects:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-message{csharp}
+
+The host answers such a request with the same check as above:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-message-check{csharp}
+
+With the web defaults of `JsonSerializer`, the answer to a valid draft reads:
+
+```json
+{ "revision": 7, "report": { "version": 1, "isValid": true, "diagnostics": [] } }
+```
+
+ASP.NET Core uses this serializer, so an endpoint can take and return these records. A malformed document fails with a `JsonException`, which a minimal API answers with status 400.
+
+| Transport                     | Recommendation                                                                                                                                                                                             |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HTTP                          | Send the JSON as the body. An invalid draft is a successful answer to a check, so return its report with status 200.                                                                                       |
+| WebSocket, SignalR or a queue | Send the same JSON as text. Add the draft's revision, so that a client can drop an answer to an older draft.                                                                                               |
+| gRPC                          | Put documents and descriptions into a `string` field. A report also maps to messages, with a `oneof` for each segment.                                                                                     |
+| Model Context Protocol (MCP)  | Offer finding components, checking and running as tools. Return an invalid draft's report, so that the model can correct it. A tool whose arguments are a document can use the schema as its input schema. |
+
+::: warning Keep integers and real numbers apart
+`1` is a count and `1.0` a share for a setting such as `Elites`. Do not pass a document through a type that stores every number as a double, such as `google.protobuf.Struct`. It can turn `1` into `1.0`, which selects 100 percent instead of one.
+:::
 
 ## Write a client
 
@@ -119,10 +172,10 @@ The chosen mutator has required settings. The client reads their shapes from the
 
 `Positions` accepts an integer count or a real fraction. Python writes `1` and `1.0` differently, and the host reads them as a count and a fraction. A JavaScript client writes both as `1`, so send `{"$real":"1"}` from such a client to select the fraction. The [configuration format](/reference/configuration-format) describes these tags.
 
-With an empty feedback list, a client would ask the host to run the draft. The script stops after the check.
+With a valid report, a client would ask the host to run the draft. The script stops after the check.
 
 ::: details The host side of the script
-The script plays the host through pythonnet. Its functions call the same catalog methods as the C# host and return JSON of the same form.
+The script plays the host through pythonnet. Its functions call the same catalog methods as the C# host and return the same JSON. Python calls the `ToJson` extensions through their class.
 
 <<< ../../../python-samples/Documentation/configuration_exchange.py#host{python}
 
@@ -137,8 +190,7 @@ python python-samples/Documentation/configuration_exchange.py
 ## Current limits
 
 - HeuristicLib provides no server, transport or client package. Python reaches it through pythonnet, with assemblies built from source.
-- Only descriptions and documents have a JSON writer. The host encodes compatibility decisions, diagnostics and results itself.
-- The description and document formats are experimental and at version `1`. HeuristicLib does not migrate documents, so store the library version with saved documents.
+- The JSON formats of documents, descriptions, matches and reports are experimental and at version `1`, and so is the schema of documents. HeuristicLib does not migrate documents, so store the library version with saved documents.
 - A document describes configurations only. The host supplies the problem and its data. A description marks inputs such as callbacks and cancellation tokens with the `runtime` shape, so a client can tell that only the host can supply them.
 - Compatibility decisions concern declared types. A conditional entry is confirmed only when the built search passes validation against the problem.
 - Runs, progress and results have no portable format.

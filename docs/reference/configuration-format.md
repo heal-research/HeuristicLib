@@ -1,8 +1,8 @@
 # Configuration document format
 
-Look up how a configuration document and a description are written as JSON. Use this page when you write a client, such as an editor or a script in another language, that reads or writes documents without loading HeuristicLib.
+Look up how configuration documents, descriptions, reports and compatibility answers are written as JSON, and what the JSON Schema of documents covers. Use this page when you write a client, such as an editor or a script in another language, that works with configurations without loading HeuristicLib.
 
-`ConfigurationJson.Write` and `ConfigurationJson.Read` convert between a `ConfigurationDocument` and this JSON. `ConfigurationDescription.ToJson` writes a description. The format is experimental. Keep the library version next to saved documents, because HeuristicLib does not migrate documents between versions. [Configuration documents](/guide/configuration/documents) shows how to edit a document in C#.
+`ConfigurationJson.Write` and `ConfigurationJson.Read` convert between a `ConfigurationDocument` and this JSON. `ToJson` writes a description, a validation report or the matches of a compatibility query, and nothing reads these back. The formats are experimental. Keep the library version next to saved documents, because HeuristicLib does not migrate documents between versions. [Configuration documents](/guide/configuration/documents) shows how to edit a document in C#.
 
 ## The envelope
 
@@ -70,7 +70,7 @@ A catalog accepts at most 64 levels of nested configurations. The root and each 
 `CheckBuild` reports the first configuration beyond the limit instead of checking the rest, and `Build` throws with the same diagnostic. For a chain of 65 pipelines and mutators linked by references, the report reads:
 
 ```text
-definitions[level65]: exceeds the maximum depth of 64 nested configurations. Flatten the composition, for example by listing its steps in one pipeline.
+definitions["level65"]: exceeds the maximum depth of 64 nested configurations. Flatten the composition, for example by listing its steps in one pipeline.
 ```
 
 - **A cycle or a missing definition is reported first.** The depth is checked once every reference resolves.
@@ -142,20 +142,107 @@ A document stores a value independently of the setting that receives it. An edit
 - **A plain fraction is a binary real.** It cannot initialize a `decimal` setting. Use `{"$decimal":"0.1"}` instead.
 - **Null needs a nullable setting.** Explicit null and an omitted key differ. An omitted key leaves the default in place.
 
-`CheckBuild` reports a value that does not fit at the setting's path:
+`CheckBuild` reports a value that does not fit at the setting's path. The code separates a number that the setting cannot represent from a value of the wrong kind:
 
-| Setting       | Value                       | Diagnostic                                     |
-| ------------- | --------------------------- | ---------------------------------------------- |
-| `int Moves`   | `{"$integer":"2147483648"}` | `root.Moves: value does not fit System.Int32.` |
-| `double Step` | `{"$decimal":"0.25"}`       | `root.Step: value does not fit System.Double.` |
-| `double Step` | `9007199254740993`          | `root.Step: value does not fit System.Double.` |
-| `double Step` | `null`                      | `root.Step: null is not permitted.`            |
+| Setting       | Value                       | Code                 | Diagnostic                                           |
+| ------------- | --------------------------- | -------------------- | ---------------------------------------------------- |
+| `int Moves`   | `{"$integer":"2147483648"}` | `value-out-of-range` | `root.Moves: cannot be represented by this setting.` |
+| `double Step` | `{"$decimal":"0.25"}`       | `invalid-value`      | `root.Step: expected a real number.`                 |
+| `double Step` | `9007199254740993`          | `value-out-of-range` | `root.Step: cannot be represented by this setting.`  |
+| `double Step` | `null`                      | `invalid-value`      | `root.Step: null is not permitted.`                  |
 
 A setting of another type takes the form its converter describes, as [Add a setting type](/extend/configuration-advanced#add-a-setting-type) explains. Where that form names a real or decimal number, an integer that converts exactly is accepted too.
 
-## Diagnostic paths
+## Diagnostics
 
-Catalog checks name a place in the document by a path. A path starts at `root` and follows document keys, with an index for a sequence item, such as `root.ChildOperators[1].Moves`. A path inside a named definition starts at the definition, such as `definitions[node1].Moves`, whichever reference reached it. `version` names the envelope's version.
+Checks report diagnostics. Each one has a code, a location and a message. Choose a response by the code and show the message to the user. The wording of a message can change, but the meaning of its code does not.
+
+### Locations
+
+A location is a list of segments. Each segment is a name, a zero-based index or a key. In C#, `diagnostic.Location.Segments` holds them and `diagnostic.Path` formats them as text:
+
+| Path                                        | Points to                                                      |
+| ------------------------------------------- | -------------------------------------------------------------- |
+| `root.Children[1]`                          | The second item of a list of the root definition               |
+| `root.Area["center.x"]`                     | A field of structured data                                     |
+| `definitions["mutation.v2"].Child`          | An input of a named definition, whichever reference reached it |
+| `definitions["mutation.v2"]."Mutator.Rate"` | An input whose name is not an identifier                       |
+| `version`                                   | The version in the envelope                                    |
+
+Follow the segments instead of parsing the text. A key keeps its exact characters in its segment. A location can name an input that is missing from the document or that the configuration does not declare.
+
+The segments leave out two parts of the document JSON. A name after a definition selects an entry of its `parameters`, so `root.Mutator` is at `root`, `parameters`, `Mutator`. A key selects a field of structured data, also inside a `$data` object. A location does not continue through a reference. It starts again at `definitions` and the identifier.
+
+The text is for display. `FindCompatible` and `WithParameterValue` take a [path from the root definition](/guide/configuration/documents#edit-by-path), such as `Mutator` instead of `root.Mutator`. They reach a named definition through a slot that refers to it.
+
+A location in a document starts at `root`, `definitions` or `version`. `CheckExport` and run validation check a configuration graph, so their locations are relative to the checked configuration, such as `ChildOperators[1].Moves`. The path of that configuration itself is empty. `Validate` on a catalog locates each entry by its identifier as a key, such as `["RealVector.GaussianMutator"]`.
+
+### Codes
+
+`ConfigurationCodes` defines the codes for documents, catalogs and exports:
+
+| Code                    | Meaning                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| `unsupported-version`   | The library does not read this document version.                                            |
+| `missing-reference`     | A reference names a definition that the document does not contain.                          |
+| `cyclic-reference`      | A definition or configuration contains itself.                                              |
+| `excessive-depth`       | Configurations are nested [too deeply](#nesting-depth).                                     |
+| `unknown-configuration` | The catalog does not expose this configuration.                                             |
+| `missing-input`         | A required setting or child is not supplied.                                                |
+| `unknown-input`         | The configuration does not declare this input.                                              |
+| `invalid-value`         | The value is null or has the wrong kind or form, or its converter rejects it.               |
+| `value-out-of-range`    | The setting cannot represent this number.                                                   |
+| `runtime-only`          | Only the host can supply this input, such as a callback.                                    |
+| `unrepresentable-value` | The catalog has no portable form for this value, setting type or chosen option.             |
+| `incompatible-type`     | A configuration or a chosen option does not fit its slot, its other inputs or all its uses. |
+| `unresolved-type`       | The slot and the children do not determine a type argument.                                 |
+| `ambiguous-binding`     | A configuration fits its slot in more than one way.                                         |
+| `unrestorable-type`     | An exported document would not restore the type of this configuration.                      |
+| `invalid-declaration`   | A configuration type declares its inputs incorrectly.                                       |
+
+`ValidationCodes` defines the codes for [validating a configuration graph](/guide/fundamentals/invariants-and-validation):
+
+| Code                     | Meaning                                                            |
+| ------------------------ | ------------------------------------------------------------------ |
+| `invalid-setting`        | The configuration cannot run with the value of this setting.       |
+| `invalid-configuration`  | The configuration cannot run, and no single setting is at fault.   |
+| `unsupported-execution`  | The configuration was not written for the types of this execution. |
+| `incompatible-invariant` | An operator and the search space disagree about an invariant.      |
+
+A component can report [codes of its own](/extend/writing-operators#check-your-own-settings).
+
+### Reports
+
+`ToJson` on a `ValidationReport` writes the findings in the order of the report. The JSON has its own format version, currently `1`:
+
+```json
+{
+  "version": 1,
+  "isValid": false,
+  "diagnostics": [
+    {
+      "code": "missing-input",
+      "location": [
+        { "name": "definitions" },
+        { "key": "mutation.v2" },
+        { "name": "ChildOperators" },
+        { "index": 0 },
+        { "name": "Step" }
+      ],
+      "path": "definitions[\"mutation.v2\"].ChildOperators[0].Step",
+      "message": "missing required setting."
+    }
+  ]
+}
+```
+
+Each object of `location` is one segment with a single field, `name`, `index` or `key`. The list is empty when the finding concerns the checked configuration itself. `path` is the text form of the location.
+
+`JsonSerializer` writes a report in the same format, also [inside a message of the host](/guide/interop/configuration#send-the-messages).
+
+Ignore fields that you do not know and show the message of a code that you do not know. HeuristicLib can add both without changing the version.
+
+### Reading errors
 
 Reading fails with a `JsonException` whose message starts with a JSON path, such as `$.extra` for an extra envelope field, `$.root.other` for an extra definition field and `$.root.parameters.a` for a duplicate key.
 
@@ -248,3 +335,82 @@ Every shape has a `kind`. Some kinds add a field:
 - **A type argument chosen by name is an enumeration.** Its `choices` hold the option names. The description stays unbound, because only a document selects the type argument.
 - **A configuration shape does not name the contract that its slot requires.** To offer candidates, a host queries the slot and sends the matches, as [Finding compatible components](/guide/configuration/compatibility) shows.
 - **A list of children or references is a sequence of configurations.** `participation` tells them apart.
+
+## Compatibility answers
+
+`ToJson` on the matches of a [compatibility query](/guide/configuration/compatibility) writes one object for each match, in the order of the query. The JSON has its own format version, currently `1`. For the mutation slot of a genetic algorithm on a bounded search space, it contains these matches:
+
+```json
+{
+  "version": 1,
+  "matches": [
+    {
+      "id": "PipelineMutator",
+      "compatibility": "conditional",
+      "reason": {
+        "code": "children-required",
+        "message": "Execution support depends on the selected children."
+      }
+    },
+    { "id": "RealVector.GaussianMutator", "compatibility": "compatible" }
+  ]
+}
+```
+
+`compatibility` is `compatible`, `conditional` or `incompatible`. A compatible match has no `reason`. The answer omits the descriptions, so ask for the description of the entry that the user selects.
+
+An entry can fail several requirements. The reason names the first one that the query checks:
+
+| Code                    | Decision     | Meaning                                                                         |
+| ----------------------- | ------------ | ------------------------------------------------------------------------------- |
+| `incompatible-type`     | Incompatible | The entry does not implement the slot's contract or does not accept its types.  |
+| `invalid-declaration`   | Incompatible | The entry declares its inputs incorrectly.                                      |
+| `unsupported-execution` | Incompatible | The entry was not written for the types of this execution.                      |
+| `ambiguous-binding`     | Conditional  | The entry fits the open slot in more than one way.                              |
+| `unresolved-type`       | Conditional  | The slot does not determine a type argument of the entry.                       |
+| `unresolved-slot`       | Conditional  | The slot itself is still open.                                                  |
+| `execution-unknown`     | Conditional  | The query named no execution.                                                   |
+| `instance-required`     | Conditional  | The entry has its own support check, which only a constructed instance can run. |
+| `children-required`     | Conditional  | Support depends on the children that are still to be selected.                  |
+
+## JSON Schema
+
+`catalog.ToJsonSchema<TRoot>(execution)` writes a schema of the [2020-12 draft](https://json-schema.org/draft/2020-12) for the documents that build a `TRoot`. The [interop guide](/guide/interop/configuration#give-the-client-a-schema) shows its use. The entry for the nudge mutator reads:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "type": { "const": "Example.NudgeMutator" },
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "Step": { "$ref": "#/$defs/real" },
+        "Moves": { "$ref": "#/$defs/integer" },
+        "MaxDegreeOfParallelism": { "$ref": "#/$defs/integer" }
+      },
+      "required": ["Step"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["type", "parameters"],
+  "additionalProperties": false
+}
+```
+
+`$defs` holds one such entry for each slot and for each component in the types that its slot gives it. The names of the entries can change with the catalog, so do not store links to them. All links start at the root of the schema. To use the schema inside another one, move its `$defs` to the root of the outer schema.
+
+The schema accepts every document that `CheckBuild` accepts. It relies on the shapes that the catalog's converters describe, so a value that a converter reads without describing it is rejected. With an execution signature, it also rejects components that do not support the execution. Only `CheckBuild` or the validation of a run finds the following problems:
+
+| Problem                                                           | Found by       |
+| ----------------------------------------------------------------- | -------------- |
+| A number that the setting's type cannot represent                 | `CheckBuild`   |
+| A reference without a definition or to a definition that misfits  | `CheckBuild`   |
+| An unknown component, setting or value inside a named definition  | `CheckBuild`   |
+| A value of the described shape that its converter rejects         | `CheckBuild`   |
+| Children that require different types from each other             | `CheckBuild`   |
+| A type that neither the slot nor the children determine           | `CheckBuild`   |
+| More than 64 nested configurations                                | `CheckBuild`   |
+| A setting outside its meaningful range, such as a negative number | Run validation |
+
+The schema treats `1.0` as an integer, as the draft prescribes. The reader treats it as a real number, which an integer setting does not accept.

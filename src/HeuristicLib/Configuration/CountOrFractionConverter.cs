@@ -25,7 +25,8 @@ public sealed class CountOrFractionConverter : IConfigurationValueConverter<Coun
             ConfigurationValue.Real fraction => CountOrFraction.FromFraction(fraction.Value),
             ConfigurationValue.Integer count when count.Value >= int.MinValue && count.Value <= int.MaxValue =>
                 CountOrFraction.FromCount((int)count.Value),
-            _ => throw new InvalidOperationException($"value does not fit {typeof(CountOrFraction)}.")
+            ConfigurationValue.Integer => throw new OverflowException("cannot be represented by this setting."),
+            _ => throw new InvalidOperationException("expected an integer count or a real fraction.")
         };
     }
 }

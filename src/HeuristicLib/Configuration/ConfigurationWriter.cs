@@ -4,8 +4,8 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>Export the effective graph, including inherited defaults, by configuration identity.</summary>
-/// <remarks>Use one writer per export or check. Paths are relative to the root, as in a <see cref="ValidationDiagnostic"/>.
-/// Export messages prefix them with <c>root</c>.</remarks>
+/// <remarks>Use one writer per export or check. Locations are relative to the root, as when validating a graph. Export
+/// messages prefix them with <c>root</c>.</remarks>
 internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> types, IReadOnlyDictionary<Type, string> identifiers, ConfigurationSettings conversions)
 {
     private readonly Dictionary<IConfigurationNode, string?> names = new(ReferenceEqualityComparer.Instance);
@@ -16,7 +16,7 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
     private readonly Dictionary<Type, (ConfigurationDescription? Description, string? Error)> descriptions = [];
     private readonly Dictionary<string, ConfigurationDefinition> definitions = new(StringComparer.Ordinal);
     // What each definition was written from. Equal definitions can come from nodes of different types.
-    private readonly Dictionary<ConfigurationDefinition, (Type Type, string Path)> sources = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<ConfigurationDefinition, (Type Type, ValidationLocation Location)> sources = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<IConfigurationNode> active = new(ReferenceEqualityComparer.Instance);
     // Only a check collects. Writing stops at the first problem.
     private List<ValidationDiagnostic>? diagnostics;
@@ -43,9 +43,9 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
 
     private ConfigurationDocument Export(IConfigurationNode root)
     {
-        CountUses(root, "", 1);
+        CountUses(root, ValidationLocation.Empty, 1);
         // Describing recurses as deep as counting would have, so a check stops here.
-        var definition = tooDeep ? new ConfigurationDefinition(root.GetType().Name) : Describe(root, "");
+        var definition = tooDeep ? new ConfigurationDefinition(root.GetType().Name) : Describe(root, ValidationLocation.Empty);
         return new ConfigurationDocument(definition, [.. definitions.Select(pair => (pair.Key, pair.Value))]);
     }
 
@@ -76,7 +76,7 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
                 return;
 
             var binding = binder.Bind(definition, slot);
-            var (type, path) = sources[definition];
+            var (type, location) = sources[definition];
             // Conflicting uses prevent construction even where the children alone determine the right type.
             if (alternatives.Count == 0 && binding.Type == type)
             {
@@ -86,24 +86,26 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
             }
             // The children take their arguments from this node, so their findings would only repeat this one.
             var name = ExecutionSignature.Name(type);
-            if (alternatives.Count > 0)
-                Report(path, $"a document cannot restore {name}. Its uses require different types: {string.Join(", ", alternatives.Select(ExecutionSignature.Name))}.");
-            else if (binding.Type is null)
-                Report(path, $"a document cannot restore {name}. {binding.Error ?? binding.Unresolved}");
-            else
-                Report(path, $"a document would restore {name} as {ExecutionSignature.Name(binding.Type)}.");
+            var message = binding.Type switch
+            {
+                _ when alternatives.Count > 0 =>
+                    $"a document cannot restore {name}. Its uses require different types: {string.Join(", ", alternatives.Select(ExecutionSignature.Name))}.",
+                null => $"a document cannot restore {name}. {(binding.Error ?? binding.Unresolved)!.Message}",
+                var restored => $"a document would restore {name} as {ExecutionSignature.Name(restored)}."
+            };
+            Report(location, ConfigurationCodes.UnrestorableType, message);
         }
     }
 
     /// <returns>The number of levels that the node spans.</returns>
-    private int CountUses(IConfigurationNode node, string path, int depth)
+    private int CountUses(IConfigurationNode node, ValidationLocation location, int depth)
     {
         // A shared node is counted once, but a longer chain can reach it later.
         var known = heights.TryGetValue(node, out var height);
         if (!tooDeep && depth + (known ? height : 1) - 1 > ConfigurationDocument.MaximumDepth)
         {
             tooDeep = true;
-            Report(path, ConfigurationDocument.DepthMessage);
+            Report(location, ConfigurationCodes.ExcessiveDepth, ConfigurationDocument.DepthMessage);
         }
         if (known)
         {
@@ -115,25 +117,25 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
 
         names.Add(node, null);
         heights.Add(node, 0);
-        parameters.Add(node, ReadParameters(node, path));
+        parameters.Add(node, ReadParameters(node, location));
         var below = 0;
         // Include reference lists such as Sharing.Shared even though execution does not traverse them.
         foreach (var parameter in parameters[node] ?? [])
         {
-            var location = ParameterPathResolution.Combine(path, parameter.Name);
+            var parameterLocation = location.Then(parameter.Name);
             switch (parameter.GetValue(node))
             {
                 case CancellationToken or Delegate:
-                    Report(location, "runtime-only value. Supply it when starting the run.");
+                    Report(parameterLocation, ConfigurationCodes.RuntimeOnly, ConfigurationSettings.RuntimeOnly);
                     break;
                 case var _ when ParameterDescription.IsSetting(parameter):
                     break;
                 case IConfigurationNode child:
-                    below = Math.Max(below, CountUses(child, location, depth + 1));
+                    below = Math.Max(below, CountUses(child, parameterLocation, depth + 1));
                     break;
                 case IReadOnlyList<IConfigurationNode> list:
                     for (var i = 0; i < list.Count; i++)
-                        below = Math.Max(below, CountUses(list[i], $"{location}[{i}]", depth + 1));
+                        below = Math.Max(below, CountUses(list[i], parameterLocation.At(i), depth + 1));
                     break;
             }
         }
@@ -142,7 +144,7 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
 
     // Reports a declaration that throws and returns null for it. A list declared before its descriptors holds nulls, which the
     // declaration check reports.
-    private IParameter[]? ReadParameters(IConfigurationNode node, string path)
+    private IParameter[]? ReadParameters(IConfigurationNode node, ValidationLocation location)
     {
         try
         {
@@ -150,13 +152,13 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
         }
         catch (Exception error) when (ConfigurationDescription.IsDeclarationError(error))
         {
-            Report(path, ConfigurationDescription.Unwrap(error).Message, error);
+            Report(location, ConfigurationCodes.InvalidDeclaration, ConfigurationDescription.Unwrap(error).Message, error);
             return null;
         }
     }
 
-    // Each problem is reported once, at the first path that reaches it. A check continues with placeholders and discards the document.
-    private ConfigurationDefinition Describe(IConfigurationNode node, string path)
+    // Each problem is reported once, at the first location that reaches it. A check continues with placeholders and discards the document.
+    private ConfigurationDefinition Describe(IConfigurationNode node, ValidationLocation location)
     {
         var type = node.GetType();
         // Counting uses has reported a declaration that throws.
@@ -165,55 +167,59 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
         var open = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
         if (!active.Add(node))
         {
-            Report(path, "cyclic configuration dependency.");
+            Report(location, ConfigurationCodes.CyclicReference, "cyclic configuration dependency.");
             return new ConfigurationDefinition(type.Name);
         }
         if (!identifiers.TryGetValue(open, out var id))
-            Report(path, $"{type} is not exposed by this catalog.");
+            Report(location, ConfigurationCodes.UnknownConfiguration, $"{ExecutionSignature.Name(type)} is not exposed by this catalog.");
         // The catalog does not construct a type that it does not expose, so its declarations do not matter.
         var (description, error) = id is null ? default : DescribeType(id, open, type);
 
         ValueMap<string, Value> settings = default;
         foreach (var parameter in declarations)
         {
-            var location = ParameterPathResolution.Combine(path, parameter.Name);
+            var parameterLocation = location.Then(parameter.Name);
             var current = parameter.GetValue(node);
             var value = current switch
             {
                 // Counting uses has reported it.
                 CancellationToken or Delegate => Value.Null,
                 var setting when ParameterDescription.IsSetting(parameter) =>
-                    Encode(location, () => conversions.Encode(setting, parameter.ValueType)),
-                IConfigurationNode child => Child(child, location),
-                IReadOnlyList<IConfigurationNode> list => new Value.Sequence([.. list.Select((item, i) => Child(item, $"{location}[{i}]"))]),
+                    Encode(parameterLocation, () => conversions.Encode(setting, parameter.ValueType)),
+                IConfigurationNode child => Child(child, parameterLocation),
+                IReadOnlyList<IConfigurationNode> list => new Value.Sequence([.. list.Select((item, i) => Child(item, parameterLocation.At(i)))]),
                 null => Value.Null,
-                _ => Report(location, "expected a configuration.")
+                _ => Report(parameterLocation, ConfigurationCodes.InvalidValue, "expected a configuration.")
             };
             settings = settings.SetItem(parameter.Name, value);
             if (current is null && description?.Parameters.GetValueOrDefault(parameter.Name) is { IsNullable: false })
-                Report(location, "null is not permitted.");
+                Report(parameterLocation, ConfigurationCodes.InvalidValue, "null is not permitted.");
             if (description?.Parameters.ContainsKey(parameter.Name) == false && current is not (CancellationToken or Delegate))
-                Report(location, "no static Parameters list declares this parameter, so a document cannot restore it.");
+            {
+                Report(parameterLocation, ConfigurationCodes.InvalidDeclaration,
+                    "no static Parameters list declares this parameter, so a document cannot restore it.");
+            }
         }
         // A semantic choice has no instance parameter.
         var omitted = (description?.Parameters.Values ?? [])
             .Where(declared => declared.Parameter is not null && !settings.ContainsKey(declared.Name));
         foreach (var declared in omitted)
         {
-            Report(ParameterPathResolution.Combine(path, declared.Name), "GetParameters() omits this declared parameter, so its value cannot be saved.");
+            Report(location.Then(declared.Name), ConfigurationCodes.InvalidDeclaration,
+                "GetParameters() omits this declared parameter, so its value cannot be saved.");
         }
 
         var before = diagnostics?.Count;
         // A chosen type argument is stored by the name of its option.
         foreach (var (name, parameter) in TypeChoice.Declared(type))
-            settings = settings.SetItem(name, Encode(ParameterPathResolution.Combine(path, name),
+            settings = settings.SetItem(name, Encode(location.Then(name),
                 () => conversions.OptionName(type.GetGenericArguments()[parameter.GenericParameterPosition])));
         // A type argument that is not an option also prevents the description, so its own finding suffices.
         if (error is not null && diagnostics?.Count == before)
-            Report(path, error);
+            Report(location, ConfigurationCodes.InvalidDeclaration, error);
         active.Remove(node);
         var definition = new ConfigurationDefinition(id ?? type.Name, settings);
-        sources.Add(definition, (type, path));
+        sources.Add(definition, (type, location));
         return definition;
     }
 
@@ -228,18 +234,18 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
         return entry;
     }
 
-    private Value Child(IConfigurationNode child, string path)
+    private Value Child(IConfigurationNode child, ValidationLocation location)
     {
         var id = names[child];
         if (id is null)
-            return Describe(child, path);
+            return Describe(child, location);
         // Inside a cycle a check stores a placeholder first. The outer description replaces it.
         if (!definitions.ContainsKey(id))
-            definitions[id] = Describe(child, path);
+            definitions[id] = Describe(child, location);
         return new Value.Reference(id);
     }
 
-    private Value Encode(string path, Func<Value> encode)
+    private Value Encode(ValidationLocation location, Func<Value> encode)
     {
         try
         {
@@ -247,18 +253,16 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
         }
         catch (Exception error) when (ConfigurationSettings.IsConversionError(error))
         {
-            return Report(path, error.Message, error);
+            return Report(location, ConfigurationCodes.UnrepresentableValue, error.Message, error);
         }
     }
 
     /// <summary>Throws while writing. A check records the problem and continues with a null placeholder.</summary>
-    private Value Report(string path, string message, Exception? error = null)
+    private Value Report(ValidationLocation location, string code, string message, Exception? error = null)
     {
         if (diagnostics is null)
-            throw new InvalidOperationException($"{Format(path)}: {message}", error);
-        diagnostics.Add(new ValidationDiagnostic(path, message));
+            throw new InvalidOperationException($"{ConfigurationDocument.RootLocation.Then(location)}: {message}", error);
+        diagnostics.Add(new ValidationDiagnostic(code, location, message));
         return Value.Null;
     }
-
-    private static string Format(string path) => path.Length == 0 ? "root" : $"root.{path}";
 }

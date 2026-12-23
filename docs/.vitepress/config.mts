@@ -198,7 +198,10 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                 },
                 {
                     text: "Foundations",
-                    items: [{ text: "How execution works", link: "/extend/how-execution-works" }],
+                    items: [
+                        { text: "How execution works", link: "/extend/how-execution-works" },
+                        { text: "Declare parameters", link: "/extend/declaring-parameters" },
+                    ],
                 },
                 {
                     text: "Configuration authoring",

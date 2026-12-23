@@ -58,7 +58,27 @@ public sealed class ConfigurationDescriptionSpecs
             .Select(match => (match.Description.Id, match.Compatibility, match.Reason)).ToArray();
 
         choices.ShouldContain(("RealVector.GaussianMutator", ConfigurationCompatibility.Compatible, null));
-        choices.Single(choice => choice.Id == "PipelineMutator").Compatibility.ShouldBe(ConfigurationCompatibility.Conditional);
+        var pipeline = choices.Single(choice => choice.Id == "PipelineMutator");
+        pipeline.Compatibility.ShouldBe(ConfigurationCompatibility.Conditional);
+        pipeline.Reason.ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.ChildrenRequired);
+    }
+
+    // A service answers a client outside .NET with the findings of a draft and the candidates for one of its slots.
+    [Fact]
+    public void SendTheFindingsAndCandidatesOfADraftToAnExternalClient()
+    {
+        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+        var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm"));
+
+        var report = catalog.CheckBuild<IAlgorithm<RealVector>>(draft).ToJson();
+        var candidates = catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator")
+            .Where(match => match.Compatibility != ConfigurationCompatibility.Incompatible)
+            .ToJson();
+
+        report.ShouldContain(
+            """{"code":"missing-input","location":[{"name":"root"},{"name":"Mutator"}],"path":"root.Mutator","message":"missing required setting."}""");
+        candidates.ShouldContain(
+            """{"id":"RealVector.GaussianMutator","compatibility":"conditional","reason":{"code":"execution-unknown","message":"Execution requirements remain unchecked."}}""");
     }
 
     [Fact]
@@ -71,6 +91,30 @@ public sealed class ConfigurationDescriptionSpecs
         var report = catalog.CheckBuild<IAlgorithm<RealVector>>(draft);
 
         report.Diagnostics.Select(d => d.Path).ShouldContain("root.Mutator");
+    }
+
+    // An editor acts on each finding by its code and follows its segments to the input, also inside a shared definition
+    // whose identifier contains a dot.
+    [Fact]
+    public void LocateAndClassifyTheFindingsOfADraftInAnEditor()
+    {
+        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+        var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm",
+            [("Mutator", new ConfigurationValue.Reference("mutation.v2"))]))
+            .WithDefinition("mutation.v2", new ConfigurationDefinition("RealVector.GaussianMutator",
+                [("Positions", 1), ("MutationStrength", "strong")]));
+
+        var report = catalog.CheckBuild<IAlgorithm<RealVector>>(draft);
+
+        var missing = report.Diagnostics.Where(diagnostic => diagnostic.Code == ConfigurationCodes.MissingInput)
+            .Select(diagnostic => diagnostic.Location.Segments[^1]).ToArray();
+        missing.ShouldContain(new ValidationSegment.Name("Creator"));
+        missing.ShouldContain(new ValidationSegment.Name("Crossover"));
+        var invalid = report.Diagnostics.Single(diagnostic => diagnostic.Code == ConfigurationCodes.InvalidValue);
+        invalid.Location.Segments.ShouldBe([
+            new ValidationSegment.Name("definitions"), new ValidationSegment.Key("mutation.v2"), new ValidationSegment.Name("MutationStrength")]);
+        invalid.Path.ShouldBe("definitions[\"mutation.v2\"].MutationStrength");
+        invalid.Message.ShouldBe("expected a real number.");
     }
 
     [Fact]

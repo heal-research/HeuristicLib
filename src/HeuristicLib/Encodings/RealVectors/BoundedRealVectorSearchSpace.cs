@@ -93,31 +93,31 @@ public record BoundedRealVectorSearchSpace : SearchSpace<RealVector>
         ThrowIfViolated(FindBoundsViolation(length, minimum, maximum, requireFinite: true));
     }
 
-    private static void ThrowIfViolated(ArgumentException? violation)
+    private static void ThrowIfViolated((string Message, string ParamName)? violation)
     {
-        if (violation is not null)
-            throw violation;
+        if (violation is (var message, var paramName))
+            throw new ArgumentException(message, paramName);
     }
 
-    // The bounds rules, shared by the checks and the guards: the first violation found, unthrown, or null.
-    internal static ArgumentException? FindBoundsViolation(int length, RealVector minimum, RealVector maximum, bool requireFinite)
+    // The bounds rules, shared by the checks and the guards: the first violation found or null.
+    private static (string Message, string ParamName)? FindBoundsViolation(int length, RealVector minimum, RealVector maximum, bool requireFinite)
     {
         if (!Vector.AreBroadcastableTo(length, minimum))
-            return new ArgumentException("The minimum must have length 1 or match the length.", nameof(minimum));
+            return ("The minimum must have length 1 or match the length.", nameof(minimum));
         if (!Vector.AreBroadcastableTo(length, maximum))
-            return new ArgumentException("The maximum must have length 1 or match the length.", nameof(maximum));
+            return ("The maximum must have length 1 or match the length.", nameof(maximum));
         if (minimum.Contains(double.NaN))
-            return new ArgumentException("The minimum must not be NaN.", nameof(minimum));
+            return ("The minimum must not be NaN.", nameof(minimum));
         if (maximum.Contains(double.NaN))
-            return new ArgumentException("The maximum must not be NaN.", nameof(maximum));
+            return ("The maximum must not be NaN.", nameof(maximum));
         if (requireFinite && !minimum.All(double.IsFinite))
-            return new ArgumentException("The minimum must be finite.", nameof(minimum));
+            return ("The minimum must be finite.", nameof(minimum));
         if (requireFinite && !maximum.All(double.IsFinite))
-            return new ArgumentException("The maximum must be finite.", nameof(maximum));
+            return ("The maximum must be finite.", nameof(maximum));
         for (var i = 0; i < length; i++)
         {
             if (minimum.BroadcastAt(i) > maximum.BroadcastAt(i))
-                return new ArgumentException($"The minimum exceeds the maximum at coordinate {i}.", nameof(minimum));
+                return ($"The minimum exceeds the maximum at coordinate {i}.", nameof(minimum));
         }
 
         return null;
@@ -125,14 +125,14 @@ public record BoundedRealVectorSearchSpace : SearchSpace<RealVector>
 
     // The rule for sampling within this space: any override is a finite bound inside this space's bounds, and the
     // effective bounds are valid finite bounds. A bound left null is taken from this space and needs no containment
-    // check. Returns the first violation found, unthrown, or null: the minimum override's, the maximum override's, then
+    // check. Returns the first violation found or null: the minimum override's, the maximum override's, then
     // the effective bounds'.
-    internal ArgumentException? FindSamplingBoundsViolation(RealVector? minimum, RealVector? maximum)
+    internal (string Message, string ParamName)? FindSamplingBoundsViolation(RealVector? minimum, RealVector? maximum)
     {
         if (minimum is not null && FindSamplingBoundViolation(minimum, nameof(minimum)) is string minimumViolation)
-            return new ArgumentException(minimumViolation, nameof(minimum));
+            return (minimumViolation, nameof(minimum));
         if (maximum is not null && FindSamplingBoundViolation(maximum, nameof(maximum)) is string maximumViolation)
-            return new ArgumentException(maximumViolation, nameof(maximum));
+            return (maximumViolation, nameof(maximum));
         return FindBoundsViolation(Length, minimum ?? Minimum, maximum ?? Maximum, requireFinite: true);
     }
 

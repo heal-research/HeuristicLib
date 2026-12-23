@@ -7,6 +7,7 @@ using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.Tests.Consumer;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using State = HEAL.HeuristicLib.Algorithms.PopulationState<HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
@@ -102,7 +103,8 @@ public sealed class TypeChoiceTests
 
         var diagnostic = Consumer.CheckBuild(Counted("Calls"), slot).Diagnostics.ShouldHaveSingleItem();
 
-        diagnostic.Path.ShouldBe("root");
+        diagnostic.Code.ShouldBe(ConfigurationCodes.IncompatibleType);
+        diagnostic.Path.ShouldBe("root.Observation");
         diagnostic.Message.ShouldStartWith("Observation 'Calls' of 'CountedAlgorithm' does not fit");
         Consumer.Describe("CountedAlgorithm").Bind(slot).Parameters["Observation"].Choices
             .ShouldBe<string>(["Calls", "Consumer.EvenIterations", "Iterations"]);
@@ -128,9 +130,10 @@ public sealed class TypeChoiceTests
 
         restricted.Options.Values.ShouldNotContain("Doubled");
         restricted.Describe("Consumer.ScaledOffset").Parameters["Scaling"].Choices.ShouldBe<string>(["Identity"]);
-        restricted.CheckBuild<IConfigurationNode<IAdaptation>>(Scaled("Doubled")).Diagnostics
-            .ShouldBe<ValidationDiagnostic>([new("root.Scaling", "expected Identity.")]);
-        restricted.CheckExport(new ScaledOffset<DoubledScaling>(1.5)).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Scaling");
+        restricted.CheckBuild<IConfigurationNode<IAdaptation>>(Scaled("Doubled")).Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.InvalidValue, "root.Scaling", "expected Identity.");
+        restricted.CheckExport(new ScaledOffset<DoubledScaling>(1.5)).Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.UnrepresentableValue, "Scaling", "DoubledScaling is not an option of this catalog.");
         // Filtering the configurations keeps the options.
         Consumer.Where((id, _) => id == "Consumer.ScaledOffset").Options.ShouldBe(Consumer.Options, ignoreOrder: true);
     }
@@ -149,13 +152,21 @@ public sealed class TypeChoiceTests
         Should.Throw<InvalidOperationException>(() => restricted.Build<DefaultScaling>(document))
             .Message.ShouldBe("Adaptation.Scaling: DoubledScaling is not an option of this catalog.");
         restricted.CheckExport(new DefaultScaling()).Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("Adaptation.Scaling", "DoubledScaling is not an option of this catalog."));
-        Compatibility(catalog).ShouldNotBe(ConfigurationCompatibility.Incompatible);
-        Compatibility(restricted).ShouldBe(ConfigurationCompatibility.Incompatible);
+            .ShouldReport(ConfigurationCodes.UnrepresentableValue, "Adaptation.Scaling", "DoubledScaling is not an option of this catalog.");
+        // The declaration is valid. The slot asks for a type that this host does not offer.
+        restricted.Validate().Diagnostics.ShouldBeEmpty();
+        restricted.CheckBuild(Scaled("Identity"), slot).Diagnostics
+            .ShouldContain(finding => finding.Code == ConfigurationCodes.IncompatibleType && finding.Path == "root.Scaling");
+        restricted.CheckBuild(Scaled("Doubled"), slot).Diagnostics
+            .Select(finding => (finding.Code, finding.Path)).ShouldBe(
+                [(ConfigurationCodes.IncompatibleType, "root"), (ConfigurationCodes.InvalidValue, "root.Scaling")]);
+        Match(catalog).Compatibility.ShouldNotBe(ConfigurationCompatibility.Incompatible);
+        Match(restricted).Compatibility.ShouldBe(ConfigurationCompatibility.Incompatible);
+        Match(restricted).Reason.ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.IncompatibleType);
 
-        ConfigurationCompatibility Compatibility(ConfigurationCatalog host)
+        ConfigurationMatch Match(ConfigurationCatalog host)
         {
-            return host.FindCompatible(slot).Single(match => match.Description.Id == "Consumer.ScaledOffset").Compatibility;
+            return host.FindCompatible(slot).Single(match => match.Description.Id == "Consumer.ScaledOffset");
         }
     }
 
@@ -176,7 +187,8 @@ public sealed class TypeChoiceTests
 
         var diagnostic = empty.Validate().Diagnostics.ShouldHaveSingleItem();
 
-        diagnostic.Path.ShouldBe("Consumer.ScaledOffset");
+        diagnostic.Code.ShouldBe(ConfigurationCodes.InvalidDeclaration);
+        diagnostic.Location.Segments.ShouldBe([new ValidationSegment.Key("Consumer.ScaledOffset")]);
         diagnostic.Message.ShouldContain("Scaling");
         Should.Throw<InvalidOperationException>(() => empty.Describe("Consumer.ScaledOffset"));
         // The library's observations are still offered for the library's choice.

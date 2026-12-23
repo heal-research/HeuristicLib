@@ -31,20 +31,23 @@ public sealed record AdjacentSwapMutator : SingleCandidateMutator<Permutation>
 }
 #endregion adjacent-swap-mutator
 
+#region operator-validation
 public sealed partial record BestOfSeveralCreator : SingleCandidateCreator<RealVector, BoundedRealVectorSearchSpace>
 {
+    [Parameter]
     public required RealVector Center { get; init; }
 
+    [Parameter]
     public int Attempts { get; init; } = 10;
 
-    #region operator-validation
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);
         context.Require(Attempts > 0, AttemptsParameter, "must be positive");
         if (context.SearchSpace is BoundedRealVectorSearchSpace searchSpace)
         {
-            context.Require(Center.Count == searchSpace.Length, CenterParameter, $"must have the search space's length {searchSpace.Length}");
+            context.Require(Center.Count == searchSpace.Length, CenterParameter,
+                $"must have the search space's length {searchSpace.Length}", code: "sampling.center-length");
         }
     }
     #endregion operator-validation
@@ -56,25 +59,9 @@ public sealed partial record BestOfSeveralCreator : SingleCandidateCreator<RealV
             .Select(_ => random.NextRealVectorUniform(searchSpace))
             .MinBy(sample => sample.Zip(Center, (x, center) => (x - center) * (x - center)).Sum())!;
     }
+    #region operator-validation
 }
-
-#region operator-validation-parameters
-public sealed partial record BestOfSeveralCreator
-{
-    public static Parameter<BestOfSeveralCreator, RealVector> CenterParameter { get; } =
-        new(nameof(Center), static creator => creator.Center, static (creator, value) => creator with { Center = value });
-
-    public static Parameter<BestOfSeveralCreator, int> AttemptsParameter { get; } =
-        new(nameof(Attempts), static creator => creator.Attempts, static (creator, value) => creator with { Attempts = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [CenterParameter, AttemptsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters()
-    {
-        return [.. base.GetParameters(), .. Parameters];
-    }
-}
-#endregion operator-validation-parameters
+#endregion operator-validation
 
 public sealed class OperatorAuthoringDocumentationSpecs
 {
@@ -87,6 +74,8 @@ public sealed class OperatorAuthoringDocumentationSpecs
 
         MessageFor(new BestOfSeveralCreator { Center = [0, 0], Attempts = 0 }).ShouldContain("Creator.Attempts: must be positive, but is 0");
         MessageFor(new BestOfSeveralCreator { Center = [0, 0, 0] }).ShouldContain("Creator.Center: must have the search space's length 2");
+        (valid with { Creator = new BestOfSeveralCreator { Center = [0, 0, 0] } }).Validate(problem).Diagnostics
+            .ShouldHaveSingleItem().Code.ShouldBe("sampling.center-length");
         Should.NotThrow(() => valid.CreateRun(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: TestContext.Current.CancellationToken));
 
         string MessageFor(BestOfSeveralCreator creator) =>

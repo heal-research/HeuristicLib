@@ -173,8 +173,6 @@ public class BoundedRealVectorSearchSpaceTests
 
         var violation = space.FindSamplingBoundsViolation(minimum is null ? null : new RealVector(minimum), new RealVector(maximum));
 
-        violation.ShouldNotBeNull();
-        violation.ParamName.ShouldBe(parameter);
-        violation.Message.ShouldStartWith(message);
+        violation.ShouldNotBeNull().ShouldBe((message, parameter));
     }
 }

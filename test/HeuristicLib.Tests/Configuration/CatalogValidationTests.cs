@@ -14,7 +14,7 @@ public sealed class CatalogValidationTests
     public void OneMalformedDeclarationDoesNotHideTheOtherCandidates()
     {
         var report = Catalog.Validate();
-        report.Diagnostics.Single().Path.ShouldBe("Review.Ambiguous");
+        report.Diagnostics.Single().Location.Segments.ShouldBe([new ValidationSegment.Key("Review.Ambiguous")]);
         Catalog.Where((_, type) => type != typeof(Ambiguous)).Validate().IsValid.ShouldBeTrue();
 
         var slot = Catalog.Describe("GeneticAlgorithm").Bind<IAlgorithm<RealVector>>().Parameters["Mutator"];
@@ -33,7 +33,7 @@ public sealed class CatalogValidationTests
 
         var undecided = open.Single(match => match.Description.Id == "Review.Dual");
         undecided.Compatibility.ShouldBe(ConfigurationCompatibility.Conditional);
-        undecided.Reason.ShouldNotBeNull().ShouldContain("Multiple contracts");
+        undecided.Reason.ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.AmbiguousBinding);
         bound.Single(match => match.Description.Id == "Review.Dual").Description.IsBound.ShouldBeTrue();
     }
 
@@ -58,7 +58,9 @@ public sealed class CatalogValidationTests
         var matches = Catalog.FindCompatible(slot);
 
         matches.Single(m => m.Description.Id == "RealVector.GaussianMutator").Compatibility.ShouldBe(ConfigurationCompatibility.Conditional);
-        matches.Single(m => m.Description.Id == "TournamentSelector").Compatibility.ShouldBe(ConfigurationCompatibility.Incompatible);
+        var violating = matches.Single(m => m.Description.Id == "TournamentSelector");
+        violating.Compatibility.ShouldBe(ConfigurationCompatibility.Incompatible);
+        violating.Reason.ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.IncompatibleType);
     }
 
     [Fact]

@@ -5,6 +5,7 @@ using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Tests.Consumer;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
@@ -55,8 +56,17 @@ public sealed class ConverterDiscoveryTests
         Library.Export(count).GetParameterValue("Positions").ShouldBe(new Value.Integer(1));
         Library.Export(fraction).GetParameterValue("Positions").ShouldBe(new Value.Real(1.0));
         Library.Build<GaussianMutator>(ConfigurationJson.Read(ConfigurationJson.Write(Library.Export(fraction)))).ShouldBe(fraction);
-        Library.CheckBuild<GaussianMutator>(Library.Export(count).WithParameterValue("Positions", "half")).Diagnostics
-            .ShouldHaveSingleItem().Path.ShouldBe("root.Positions");
+    }
+
+    [Fact]
+    public void ACountBeyondItsRangeIsNoWrongKindOfValue()
+    {
+        var document = Library.Export(new GaussianMutator(1, 0.1));
+
+        Library.CheckBuild<GaussianMutator>(document.WithParameterValue("Positions", "half")).Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.InvalidValue, "root.Positions", "expected an integer count or a real fraction.");
+        Library.CheckBuild<GaussianMutator>(document.WithParameterValue("Positions", int.MaxValue + 1L)).Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.ValueOutOfRange, "root.Positions", "cannot be represented by this setting.");
     }
 
     [Fact]
@@ -81,12 +91,18 @@ public sealed class ConverterDiscoveryTests
         var coordinates = Library.CheckBuild<UniformDistributedCreator>(new ConfigurationDocument(
             new ConfigurationDefinition("RealVector.UniformDistributedCreator", [("Minimum", new Value.Sequence([0, true]))])));
 
-        items.Diagnostics.ShouldBe<ValidationDiagnostic>(
+        Findings(items).ShouldBe(
         [
-            new("root.Target[0]", "expected a real number."), new("root.Target[2]", "expected a real number.")
+            (ConfigurationCodes.InvalidValue, "root.Target[0]", "expected a real number."),
+            (ConfigurationCodes.InvalidValue, "root.Target[2]", "expected a real number.")
         ]);
         // Once every item fits, the converter judges the whole value.
-        whole.Diagnostics.ShouldBe<ValidationDiagnostic>([new("root.Target", "expected two coordinates.")]);
-        coordinates.Diagnostics.ShouldBe<ValidationDiagnostic>([new("root.Minimum[1]", "expected a real number.")]);
+        Findings(whole).ShouldBe([(ConfigurationCodes.InvalidValue, "root.Target", "expected two coordinates.")]);
+        Findings(coordinates).ShouldBe([(ConfigurationCodes.InvalidValue, "root.Minimum[1]", "expected a real number.")]);
+    }
+
+    private static IEnumerable<(string Code, string Path, string Message)> Findings(ValidationReport report)
+    {
+        return report.Diagnostics.Select(diagnostic => (diagnostic.Code, diagnostic.Path, diagnostic.Message));
     }
 }

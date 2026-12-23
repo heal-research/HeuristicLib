@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Configuration;
@@ -64,8 +65,11 @@ public sealed class ConfigurationCatalog
         return new(Types.Select(pair => (pair.Key, pair.Value)), settings.WhereOption(include));
     }
 
-    /// <summary>Checks the declarations retained by this host. Paths identify catalog entries.</summary>
-    /// <remarks>Open declarations may need further checks after binding a concrete slot.</remarks>
+    /// <summary>Checks the declarations retained by this host.</summary>
+    /// <remarks>
+    /// Each finding has the code <see cref="ConfigurationCodes.InvalidDeclaration"/> and is located at the identifier of its
+    /// entry. Open declarations may need further checks after binding a concrete slot.
+    /// </remarks>
     public ValidationReport Validate()
     {
         var diagnostics = new List<ValidationDiagnostic>();
@@ -78,7 +82,7 @@ public sealed class ConfigurationCatalog
     {
         var (description, error) = ConfigurationDescription.Attempt(() => Describe(id));
         if (error is not null)
-            diagnostics?.Add(new ValidationDiagnostic(id, error));
+            diagnostics?.Add(new ValidationDiagnostic(ConfigurationCodes.InvalidDeclaration, ValidationLocation.Empty.AtKey(id), error));
         return description;
     }
 
@@ -146,9 +150,38 @@ public sealed class ConfigurationCatalog
             throw new ArgumentException("Expected a closed configuration class or interface.", nameof(rootType));
     }
 
+    /// <summary>Writes a JSON Schema for the documents that build a <typeparamref name="T"/>, for an editor or a client in another language.</summary>
+    /// <remarks>
+    /// <para>
+    /// The schema follows the 2020-12 draft. For each slot it lists the configurations that <see cref="FindCompatible(Type, ExecutionSignature?)"/>
+    /// does not rule out, with their settings. It relies on the shapes that the host's converters describe and, where a type
+    /// argument is open, on descriptors named after their parameters, as <see cref="Describe"/> does.
+    /// </para>
+    /// <para>
+    /// Every document that <see cref="CheckBuild{T}"/> accepts satisfies the schema, unless a component rejects the given
+    /// execution. A document that satisfies the schema can still fail the check, for example with a number outside the range
+    /// of its setting. The schema checks only the form of the named definitions.
+    /// </para>
+    /// </remarks>
+    /// <param name="execution">The execution of the root, if known. It narrows the slots whose owners pass it on.</param>
+    /// <exception cref="JsonException">An identifier, a document key or an option name contains an unpaired surrogate.</exception>
+    public string ToJsonSchema<T>(ExecutionSignature? execution = null) where T : class, IConfigurationNode
+    {
+        return ToJsonSchema(typeof(T), execution);
+    }
+
+    /// <summary>Writes a JSON Schema for the documents of a root contract selected by the host at runtime.</summary>
+    /// <inheritdoc cref="ToJsonSchema{T}" path="/remarks|/param|/exception"/>
+    public string ToJsonSchema(Type rootType, ExecutionSignature? execution = null)
+    {
+        RequireRootType(rootType);
+        return new ConfigurationSchema(this, settings).Create(rootType, execution).ToJsonString();
+    }
+
     /// <summary>Checks a document against a root slot without invoking configuration constructors.</summary>
     /// <remarks>
-    /// Uses the host's converters. A document can nest at most 64 configurations, counting the root and following references.
+    /// Uses the host's converters. The findings have codes of <see cref="ConfigurationCodes"/>. A document can nest at most
+    /// 64 configurations, counting the root and following references.
     /// Constructors, property defaults and execution validation can still fail separately.
     /// </remarks>
     public ValidationReport CheckBuild<T>(ConfigurationDocument document) where T : class, IConfigurationNode
@@ -167,7 +200,10 @@ public sealed class ConfigurationCatalog
     private static ValidationReport CheckDocument(ConfigurationDocument document)
     {
         if (document.Version != ConfigurationDocument.CurrentVersion)
-            return new ValidationReport([new ValidationDiagnostic("version", $"Unsupported configuration document version {document.Version}.")]);
+        {
+            return new ValidationReport([new ValidationDiagnostic(ConfigurationCodes.UnsupportedVersion, ValidationLocation.Empty.Then("version"),
+                $"Unsupported configuration document version {document.Version}.")]);
+        }
         var references = document.ValidateReferences();
         return references.IsValid ? document.ValidateDepth() : references;
     }
@@ -198,7 +234,7 @@ public sealed class ConfigurationCatalog
             return;
         var type = node.GetType();
         if (!identifiers.ContainsKey(type.IsGenericType ? type.GetGenericTypeDefinition() : type))
-            throw new InvalidOperationException($"{path}: {type} is not exposed by this catalog.");
+            throw new InvalidOperationException($"{path}: {ExecutionSignature.Name(type)} is not exposed by this catalog.");
         foreach (var (name, parameter) in TypeChoice.Declared(type))
             settings.RequireOption(type.GetGenericArguments()[parameter.GenericParameterPosition], ParameterPathResolution.Combine(path, name));
         foreach (var parameter in node.GetParameters().Where(parameter => !ParameterDescription.IsSetting(parameter)))

@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
@@ -12,16 +13,19 @@ public sealed class ConstructionFailureTests
 
     // Created reaches the constructor, and Assigned only its setter.
     [Theory]
-    [InlineData("Created", Failure.Unsupported, "definitions[x]: rejected")]
-    [InlineData("Assigned", Failure.Unsupported, "definitions[x].Assigned: rejected")]
-    [InlineData("Created", Failure.Nested, "definitions[x]: outer explanation")]
-    [InlineData("Assigned", Failure.Nested, "definitions[x].Assigned: outer explanation")]
+    [InlineData("Created", Failure.Unsupported, "definitions[\"x\"]: rejected")]
+    [InlineData("Assigned", Failure.Unsupported, "definitions[\"x\"].Assigned: rejected")]
+    [InlineData("Created", Failure.Nested, "definitions[\"x\"]: outer explanation")]
+    [InlineData("Assigned", Failure.Nested, "definitions[\"x\"].Assigned: outer explanation")]
     public void AnOrdinaryExceptionIsReportedWhereItWasThrown(string setting, Failure failure, string diagnostic)
     {
         var document = Failing(setting, failure);
 
         Catalog.CheckBuild<Shelf>(document).Diagnostics.ShouldBeEmpty();
-        Should.Throw<InvalidOperationException>(() => Catalog.Build<Shelf>(document)).Message.ShouldEndWith($"  - {diagnostic}");
+        var error = Should.Throw<InvalidOperationException>(() => Catalog.Build<Shelf>(document));
+        error.Message.ShouldEndWith($"  - {diagnostic}");
+        // The rejection keeps its stack trace for the developer.
+        diagnostic.ShouldEndWith(error.InnerException.ShouldNotBeNull().Message);
     }
 
     [Theory]
@@ -41,14 +45,17 @@ public sealed class ConstructionFailureTests
     {
         var document = new ConfigurationDocument(new ConfigurationDefinition(id));
 
-        Catalog.Where((entry, _) => entry == id).Validate().Diagnostics.ShouldBe([new ValidationDiagnostic(id, "outer explanation")]);
-        Catalog.CheckBuild<IConfigurationNode>(document).Diagnostics.ShouldBe([new ValidationDiagnostic("root", "outer explanation")]);
+        Catalog.Where((entry, _) => entry == id).Validate().Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.InvalidDeclaration, $"[\"{id}\"]", "outer explanation");
+        Catalog.CheckBuild<IConfigurationNode>(document).Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.InvalidDeclaration, "root", "outer explanation");
     }
 
     [Fact]
     public void ExportKeepsTheMessageOfAFailingDeclaration()
     {
-        Catalog.CheckExport(new FailingGetter()).Diagnostics.ShouldBe([new ValidationDiagnostic("", "outer explanation")]);
+        Catalog.CheckExport(new FailingGetter()).Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.InvalidDeclaration, "", "outer explanation");
     }
 
     private static ConfigurationDocument Failing(string setting, Failure failure)

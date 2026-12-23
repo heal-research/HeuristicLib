@@ -55,6 +55,26 @@ public class SearchSpaceCompatibilityTests
         incompatibility.InvariantName.ShouldBe("Cardinality(2)");
     }
 
+    // An explanation is shown to the person who edits the configuration, so it avoids the metadata name Tagged`1.
+    [Fact]
+    public void AnExplanationNamesAGenericOperatorWithItsTypeArguments()
+    {
+        var space = new FixedCardinalityBoolVectorSearchSpace(length: 4, cardinality: 2);
+
+        var incompatibility = SearchSpaceCompatibility.Check(new Tagged<int>(Tag: 1), space)[0];
+
+        incompatibility.Explanation.ShouldStartWith($"Tagged<Int32> does not ensure {incompatibility.InvariantName}, which {nameof(FixedCardinalityBoolVectorSearchSpace)} requires");
+    }
+
+    // Stands in for a generic operator that ensures nothing the search space requires.
+    private sealed record Tagged<TTag>(TTag Tag) : IOperator, IOperatorContract<BoolVector>
+    {
+        public bool? Ensures(ICandidateInvariant<BoolVector> invariant)
+        {
+            return false;
+        }
+    }
+
     /// <summary>
     /// Stands in for an operator whose guarantee depends on how it is configured.
     /// </summary>

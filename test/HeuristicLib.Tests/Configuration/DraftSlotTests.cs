@@ -211,7 +211,7 @@ public sealed class DraftSlotTests
         return matches.Single(match => match.Description.Id == id).Compatibility;
     }
 
-    private static (string Id, ConfigurationCompatibility Compatibility, string? Reason)[] Decisions(ValueArray<ConfigurationMatch> matches)
+    private static (string Id, ConfigurationCompatibility Compatibility, CompatibilityReason? Reason)[] Decisions(ValueArray<ConfigurationMatch> matches)
     {
         return [.. matches.Select(match => (match.Description.Id, match.Compatibility, match.Reason))];
     }

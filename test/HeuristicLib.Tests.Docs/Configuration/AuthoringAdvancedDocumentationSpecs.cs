@@ -185,7 +185,7 @@ public sealed class AuthoringAdvancedDocumentationSpecs
             [("Direction", "Decrease"), ("Step", 0.5)]));
 
         Catalog.CheckBuild<IOperator<Mutation, RealVector>>(document).Diagnostics
-            .ShouldContain(new ValidationDiagnostic("root.Direction", "expected Either or Increase."));
+            .ShouldContain(diagnostic => diagnostic.ToString() == "root.Direction: expected Either or Increase.");
     }
 
     [Fact]
@@ -228,8 +228,8 @@ public sealed class AuthoringAdvancedDocumentationSpecs
 
         Catalog.Build<RangeNudgeMutator>(whole).Steps.ShouldBe(new StepRange(0, 1));
         // The page quotes this diagnostic.
-        Catalog.CheckBuild<RangeNudgeMutator>(text).Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("root.Steps", "expected a real number."));
+        Catalog.CheckBuild<RangeNudgeMutator>(text).Diagnostics.ShouldHaveSingleItem().ToString()
+            .ShouldBe("root.Steps: expected a real number.");
     }
 
     [Fact]

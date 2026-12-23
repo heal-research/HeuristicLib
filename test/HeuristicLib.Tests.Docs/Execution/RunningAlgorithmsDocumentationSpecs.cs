@@ -345,48 +345,6 @@ public class RunningAlgorithmsDocumentationSpecs
         }
     }
 
-    private sealed partial record SmoothingRefiner
-    {
-        public static Parameter<SmoothingRefiner, int> StepsParameter { get; } =
-            new(nameof(Steps), static refiner => refiner.Steps, static (refiner, value) => refiner with { Steps = value });
-
-        public static IReadOnlyList<IParameter> Parameters { get; } = [StepsParameter];
-
-        public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-    }
-
-    #region cancelable-refiner
-    private sealed partial record SmoothingRefiner : Refiner<RealVector>
-    {
-        public int Steps { get; init; } = 1000;
-
-        protected override IRefinementExecutor<RealVector> CreateExecutor<TSearchState>(
-            ResolutionScope<RealVector, ISearchSpace<RealVector>, IProblem<RealVector, ISearchSpace<RealVector>>, TSearchState> scope)
-        {
-            return new Executor(Steps, scope.CancellationToken);
-        }
-
-        private sealed class Executor(int steps, CancellationToken cancellationToken) : RefinementExecutor<RealVector>
-        {
-            public override IReadOnlyList<RealVector> Refine(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random)
-            {
-                return [.. candidates.Select(Smooth)];
-            }
-
-            private RealVector Smooth(RealVector candidate)
-            {
-                for (var step = 0; step < steps; step++)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    candidate *= 0.5;
-                }
-
-                return candidate;
-            }
-        }
-    }
-    #endregion cancelable-refiner
-
     #region slow-problem
     private sealed class WingProblem(FlowSimulator simulator)
         : RealVectorProblem<WingProblem>(SingleObjective.Minimize, new BoundedRealVectorSearchSpace(2, 0, 1))
@@ -398,3 +356,36 @@ public class RunningAlgorithmsDocumentationSpecs
     }
     #endregion slow-problem
 }
+
+#region cancelable-refiner
+internal sealed partial record SmoothingRefiner : Refiner<RealVector>
+{
+    [Parameter]
+    public int Steps { get; init; } = 1000;
+
+    protected override IRefinementExecutor<RealVector> CreateExecutor<TSearchState>(
+        ResolutionScope<RealVector, ISearchSpace<RealVector>, IProblem<RealVector, ISearchSpace<RealVector>>, TSearchState> scope)
+    {
+        return new Executor(Steps, scope.CancellationToken);
+    }
+
+    private sealed class Executor(int steps, CancellationToken cancellationToken) : RefinementExecutor<RealVector>
+    {
+        public override IReadOnlyList<RealVector> Refine(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random)
+        {
+            return [.. candidates.Select(Smooth)];
+        }
+
+        private RealVector Smooth(RealVector candidate)
+        {
+            for (var step = 0; step < steps; step++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                candidate *= 0.5;
+            }
+
+            return candidate;
+        }
+    }
+}
+#endregion cancelable-refiner

@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
@@ -128,8 +129,8 @@ public sealed class ScalarSettingTests
         var integer = BigInteger.CreateTruncating(bound);
 
         Build<T>(new Value.Integer(integer)).ShouldBe(bound);
-        Catalog.CheckBuild<ScalarSetting<T>>(Document(new Value.Integer(integer + step))).Diagnostics
-            .ShouldBe([new ValidationDiagnostic("root.Value", $"value does not fit {typeof(T)}.")]);
+        Catalog.CheckBuild<ScalarSetting<T>>(Document(new Value.Integer(integer + step))).Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.ValueOutOfRange, "root.Value", "cannot be represented by this setting.");
     }
 
     // Half and float: a finite real rounds to the nearest value, also just below the overflow midpoint and just above the
@@ -158,6 +159,7 @@ public sealed class ScalarSettingTests
 
         lostByFloat.Where(Fits<float>).ShouldBeEmpty();
         lostByHalf.Where(Fits<Half>).ShouldBeEmpty();
+        Misfit<float>(FloatOverflow).ShouldReport(ConfigurationCodes.ValueOutOfRange, "root.Value", "cannot be represented by this setting.");
     }
 
     [Fact]
@@ -168,8 +170,10 @@ public sealed class ScalarSettingTests
         Build<decimal>(2).ShouldBe(2m);
         Fits<decimal>(2.0).ShouldBeFalse();
         sequences.CheckBuild<ScalarSetting<ValueArray<decimal>>>(Document(new Value.Sequence([1, 2.5m]))).IsValid.ShouldBeTrue();
-        sequences.CheckBuild<ScalarSetting<ValueArray<decimal>>>(Document(new Value.Sequence([2.5m, 2.5]))).Diagnostics
-            .ShouldBe([new ValidationDiagnostic("root.Value[1]", "expected a decimal number.")]);
+        sequences.CheckBuild<ScalarSetting<ValueArray<decimal>>>(Document(new Value.Sequence([2.5m, 2.5]))).Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.InvalidValue, "root.Value[1]", "expected a decimal number.");
+        sequences.CheckBuild<ScalarSetting<ValueArray<decimal>>>(Document(new Value.Sequence([new Value.Integer(BigInteger.One << 200)]))).Diagnostics
+            .ShouldHaveSingleItem().ShouldReport(ConfigurationCodes.ValueOutOfRange, "root.Value[0]", "cannot be represented by this setting.");
     }
 
     // A character is exactly one UTF-16 code unit outside the surrogate range, stored as text.
@@ -179,9 +183,19 @@ public sealed class ScalarSettingTests
         Value[] misfits = ["", "ab", "\uD83D\uDE00", "\uD800", "\uDFFF", 120];
 
         misfits.Where(Fits<char>).ShouldBeEmpty();
+        Misfit<char>("ab").ShouldReport(ConfigurationCodes.InvalidValue, "root.Value", "expected a single character.");
         Should.Throw<InvalidOperationException>(() => Document('\uD800'));
-        Catalog.CheckExport(new ScalarSetting<char>('\uDFFF')).Diagnostics
-            .ShouldBe([new ValidationDiagnostic("Value", "a surrogate is not a whole character.")]);
+        Catalog.CheckExport(new ScalarSetting<char>('\uDFFF')).Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.UnrepresentableValue, "Value", "a surrogate is not a whole character.");
+    }
+
+    [Fact]
+    public void AnEnumerationIsStoredByTheNameOfItsValue()
+    {
+        Misfit<ConfigurationCompatibility>("Unknown").ShouldReport(ConfigurationCodes.InvalidValue, "root.Value",
+            "expected one of Compatible, Conditional, Incompatible.");
+        Catalog.CheckExport(new ScalarSetting<ConfigurationCompatibility>((ConfigurationCompatibility)7)).Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.UnrepresentableValue, "Value", "'7' is not a named value of ConfigurationCompatibility.");
     }
 
     [Fact]
@@ -202,6 +216,11 @@ public sealed class ScalarSettingTests
     private static T Build<T>(Value value) => Catalog.Build<ScalarSetting<T>>(Document(value)).Value;
 
     private static bool Fits<T>(Value value) => Catalog.CheckBuild<ScalarSetting<T>>(Document(value)).IsValid;
+
+    private static ValidationDiagnostic Misfit<T>(Value value)
+    {
+        return Catalog.CheckBuild<ScalarSetting<T>>(Document(value)).Diagnostics.ShouldHaveSingleItem();
+    }
 
     private static ParameterShape Shape<T>() => Catalog.Describe("Scalar.Setting").Bind<ScalarSetting<T>>().Parameters["Value"].Shape;
 

@@ -131,8 +131,8 @@ public sealed class AuthoringDocumentationSpecs
     {
         var document = new ConfigurationDocument(new ConfigurationDefinition("Example.NudgeMutator", [("Moves", 2)]));
 
-        Catalog.CheckBuild<NudgeMutator>(document).Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("root.Step", "missing required setting."));
+        Catalog.CheckBuild<NudgeMutator>(document).Diagnostics.ShouldHaveSingleItem().ToString()
+            .ShouldBe("root.Step: missing required setting.");
     }
 
     [Fact]
