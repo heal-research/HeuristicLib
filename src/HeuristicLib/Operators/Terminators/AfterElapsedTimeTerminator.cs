@@ -1,8 +1,10 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
+[Configuration("AfterElapsedTimeTerminator")]
 public sealed record AfterElapsedTimeTerminator<TCandidate>
     : Terminator<TCandidate>
 {

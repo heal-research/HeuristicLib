@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -15,6 +16,7 @@ public enum RelativeQualityZeroBestKnownPolicy
 /// <summary>
 /// Normalizes the objective vectors produced by the child evaluator against a fixed best-known objective vector.
 /// </summary>
+[Configuration("RelativeQualityEvaluator")]
 public sealed record RelativeQualityEvaluator<TCandidate>
     : WrappingOperator<Evaluation, TCandidate>
 {

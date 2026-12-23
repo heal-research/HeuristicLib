@@ -36,6 +36,8 @@ public sealed class CoreEntryTests
             ("PipelineAlgorithm", $""" "Algorithms":[{Algorithm}] """),
             ("StateTerminatedAlgorithm", $""" "Algorithm":{Algorithm},"Terminator":{Terminator} """),
             ("OperatorCountBudgetAlgorithm", $""" "Algorithm":{Algorithm},"Counter":{Counter},"MaximumCount":10 """),
+            ("AlgorithmDurationBudgetAlgorithm", $$""" "Algorithm":{{Algorithm}},"MaximumDuration":{"Seconds":10} """),
+            ("OperatorDurationBudgetAlgorithm", $$""" "Algorithm":{{Algorithm}},"Duration":{{Duration}},"MaximumDuration":{"Seconds":10} """),
             ("TimedAlgorithm", $""" "ChildAlgorithm":{Algorithm},"Duration":{Duration} """)
         ]),
         (typeof(IOperator<Creation, RealVector>),
@@ -64,6 +66,8 @@ public sealed class CoreEntryTests
             ("CountedOperator", $""" "ChildOperator":{Mutator},"Counter":{Counter} """),
             ("TimedOperator", $""" "ChildOperator":{Mutator},"Duration":{Duration} """),
             ("NamedOperator", $""" "ChildOperator":{Mutator},"Name":"mutation" """),
+            ("ChoosePerItemOperator", $""" "ChildOperators":[{Mutator}],"Weights":[1.0] """),
+            ("ChoosePerInvocationOperator", $""" "ChildOperators":[{Mutator}] """),
             ("RetryOperator", $""" "ChildOperator":{Mutator},"MaximumAttempts":3 """)
         ]),
         (typeof(IOperator<Creation, IntegerVector>),
@@ -118,6 +122,8 @@ public sealed class CoreEntryTests
         (typeof(IOperator<Evaluation, RealVector>),
         [
             ("ProblemEvaluator", ""),
+            ("LimitEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"MaxEvaluations":100 """),
+            ("RelativeQualityEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"BestKnown":[1.0] """),
             ("RefinementEvaluator", $""" "Refiner":{Refiner} """)
         ]),
         (typeof(IOperator<Refinement, RealVector>),
@@ -136,6 +142,9 @@ public sealed class CoreEntryTests
             ("NeverTerminator", ""), ("StagnationTerminator", ""),
             ("AfterIterationsTerminator", """ "MaximumIterations":10 """),
             ("AfterOperatorCountTerminator", $""" "Counter":{Counter},"MaximumCount":10 """),
+            ("AfterElapsedTimeTerminator", """ "MaximumElapsedTime":{"Seconds":10} """),
+            ("AfterOperatorDurationTerminator", $$""" "Duration":{{Duration}},"MaximumDuration":{"Seconds":10} """),
+            ("TargetTerminator", """ "Target":[1.0] """),
             ("AllTerminator", $""" "ChildOperators":[{Terminator}] """),
             ("AnyTerminator", $""" "ChildOperators":[{Terminator}] """)
         ]),

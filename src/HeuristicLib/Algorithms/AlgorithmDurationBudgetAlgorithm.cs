@@ -1,9 +1,11 @@
 using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib;
 
+[Configuration("AlgorithmDurationBudgetAlgorithm")]
 public record AlgorithmDurationBudgetAlgorithm<TCandidate, TSearchState>
     : Algorithm<AlgorithmDurationBudgetAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState

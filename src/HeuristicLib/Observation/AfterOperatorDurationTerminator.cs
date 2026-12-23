@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -11,6 +12,7 @@ namespace HEAL.HeuristicLib;
 /// place it on the root algorithm to stop the run. A maximum duration of zero or less is already reached by a duration
 /// that is not negative, so the terminator is terminal at its first check unless something subtracted from the duration.
 /// </remarks>
+[Configuration("AfterOperatorDurationTerminator")]
 public sealed record AfterOperatorDurationTerminator<TCandidate> : Terminator<TCandidate>
 {
     public AfterOperatorDurationTerminator(IConfigurationNode<DurationAccumulator> duration, TimeSpan maximumDuration)

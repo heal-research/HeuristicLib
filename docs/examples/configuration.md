@@ -17,7 +17,7 @@ The program decides which assemblies the catalog scans. `Discover` collects the 
 <<< ../../test/HeuristicLib.Tests.Docs/Configuration/ExampleDocumentationSpecs.cs#configuration-example-discover{csharp}
 
 ```
-Algorithms: CountedAlgorithm, CycleAlgorithm, EvolutionStrategy, GeneticAlgorithm, NSGA2, NamedAlgorithm, OperatorCountBudgetAlgorithm, PipelineAlgorithm, SharingAlgorithm, StateTerminatedAlgorithm, TimedAlgorithm
+Algorithms: AlgorithmDurationBudgetAlgorithm, CountedAlgorithm, CycleAlgorithm, EvolutionStrategy, GeneticAlgorithm, NSGA2, NamedAlgorithm, OperatorCountBudgetAlgorithm, OperatorDurationBudgetAlgorithm, PipelineAlgorithm, SharingAlgorithm, StateTerminatedAlgorithm, TimedAlgorithm
 ```
 
 All of them are conditional, because each needs choices that the program has not made yet. `EvolutionStrategy`, `GeneticAlgorithm` and `NSGA2` need their operators. The others run algorithms that are still to be chosen, and `CountedAlgorithm` also needs to know what to count. [Finding compatible components](/guide/configuration/compatibility) explains the three decisions. `CMAEvolutionStrategy` is missing, because it produces another search state than the signature names.
@@ -42,6 +42,8 @@ Start a draft that names only the algorithm. The catalog can already tell which 
 
 ```
 Mutators:
+  ChoosePerInvocationOperator: Conditional
+  ChoosePerItemOperator: Conditional
   CountedOperator: Conditional
   NamedOperator: Conditional
   NoChangeMutator: Compatible

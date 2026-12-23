@@ -136,7 +136,8 @@ A document stores a value independently of the setting that receives it. An edit
 | `char`                                                   | Text of one UTF-16 code unit outside the surrogate range                         |
 | An enumeration                                           | The case-sensitive name of a member                                              |
 | `CountOrFraction`                                        | An integer count or a real fraction                                              |
-| `RealVector`                                             | A sequence of real numbers or exactly representable integers                     |
+| `RealVector`, `ObjectiveVector`, `ValueArray<double>`    | A sequence of real numbers or exactly representable integers                     |
+| `TimeSpan`                                               | An object with the real number `Seconds`, such as `{"Seconds": 90}`              |
 
 - **A real number stays finite and nonzero.** A finite number that overflows the setting type to infinity is an error, and so is a nonzero number that rounds to zero. Negative zero, the infinities and NaN keep their meaning.
 - **A plain fraction is a binary real.** It cannot initialize a `decimal` setting. Use `{"$decimal":"0.1"}` instead.

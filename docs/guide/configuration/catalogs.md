@@ -18,7 +18,7 @@ The examples of this section build one search: a genetic algorithm for `IAlgorit
 
 The core assembly exposes these entries:
 
-- **Algorithms:** `GeneticAlgorithm`, `EvolutionStrategy`, `NSGA2`, `CMAEvolutionStrategy`, `CycleAlgorithm`, `PipelineAlgorithm`, `SharingAlgorithm`, `StateTerminatedAlgorithm`, `OperatorCountBudgetAlgorithm`, `CountedAlgorithm`, `TimedAlgorithm`, `NamedAlgorithm`.
+- **Algorithms:** `GeneticAlgorithm`, `EvolutionStrategy`, `NSGA2`, `CMAEvolutionStrategy`, `CycleAlgorithm`, `PipelineAlgorithm`, `SharingAlgorithm`, `StateTerminatedAlgorithm`, `OperatorCountBudgetAlgorithm`, `OperatorDurationBudgetAlgorithm`, `AlgorithmDurationBudgetAlgorithm`, `CountedAlgorithm`, `TimedAlgorithm`, `NamedAlgorithm`.
 - **Real-vector creators:** `RealVector.NormalDistributedCreator`, `RealVector.UniformDistributedCreator`.
 - **Real-vector crossovers:** `RealVector.BlendAlphaBetaCrossover`, `RealVector.BlendAlphaCrossover`, `RealVector.BoundedSimulatedBinaryCrossover`, `RealVector.DiscreteCrossover`, `RealVector.HeuristicCrossover`, `RealVector.LocalCrossover`, `RealVector.RandomConvexCrossover`, `RealVector.SimulatedBinaryCrossover`, `RealVector.SinglePointCrossover`, `RealVector.UniformArithmeticCrossover`.
 - **Real-vector mutators:** `RealVector.BreederGeneticAlgorithmMutator`, `RealVector.GaussianMutator`, `RealVector.NonUniformMutator`, `RealVector.PolynomialMutator`, `RealVector.UniformMutator`.
@@ -32,10 +32,11 @@ The core assembly exposes these entries:
 - **Selectors:** `BestSelector`, `WorstSelector`, `RandomSelector`, `TournamentSelector`, `ProportionalSelector`, `LinearRankSelector`, `GeneralizedRankSelector`, `ParetoCrowdingTournamentSelector`, `EliteSelector`, `GenderSpecificSelector`, `ObjectiveProjectingSelector`, `OrderedParentPairsSelector`, `DistinctParentPairsSelector`.
 - **Replacers:** `CommaSelectionReplacer`, `PlusSelectionReplacer`, `ElitismReplacer`, `ParetoCrowdingReplacer`.
 - **Crossovers and mutators for any candidate:** `RandomCrossover`, `SelectFirstParentCrossover`, `SelectSecondParentCrossover`, `NoChangeMutator`, `PipelineMutator`.
-- **Evaluators and refiners:** `ProblemEvaluator`, `RefinementEvaluator`, `NoChangeRefiner`, `IteratedRefiner`, `PipelineRefiner`.
-- **Terminators:** `AfterIterationsTerminator`, `AfterOperatorCountTerminator`, `StagnationTerminator`, `NeverTerminator`, `AllTerminator`, `AnyTerminator`.
+- **Evaluators and refiners:** `ProblemEvaluator`, `RefinementEvaluator`, `LimitEvaluator`, `RelativeQualityEvaluator`, `NoChangeRefiner`, `IteratedRefiner`, `PipelineRefiner`.
+- **Terminators:** `AfterIterationsTerminator`, `AfterOperatorCountTerminator`, `AfterElapsedTimeTerminator`, `AfterOperatorDurationTerminator`, `TargetTerminator`, `StagnationTerminator`, `NeverTerminator`, `AllTerminator`, `AnyTerminator`.
 - **Interceptors:** `IdentityInterceptor`, `PipelineInterceptor`.
 - **Wrappers for any operator:** `CountedOperator`, `TimedOperator`, `NamedOperator`, `RetryOperator`.
+- **Choices between operators:** `ChoosePerItemOperator`, `ChoosePerInvocationOperator`.
 - **Variation with a following mutation:** `TransformedCreator`, `TransformedCrossover`.
 - **Measurement:** `Counter`, `Duration`, `CounterClock`, `DurationClock`, `ElapsedClock`.
 - **Triggers and adaptations:** `EveryNthIterationTrigger`, `OnChangeTrigger`, `ScaleAdaptation`, `OffsetAdaptation`.
@@ -71,7 +72,7 @@ With this catalog, `CheckBuild` accepts the complete document from [Constructing
 
 ## Add a setting type
 
-Numbers, Boolean values, text, characters and enumerations are built-in setting types. The core assembly adds converters for `RealVector` and `CountOrFraction`, so scan it when your settings use them.
+Numbers, Boolean values, text, characters and enumerations are built-in setting types. The core assembly adds converters for `RealVector`, `ObjectiveVector`, `ValueArray<double>`, `CountOrFraction` and `TimeSpan`, so scan it when your settings use them.
 
 For a setting type from an assembly you do not scan, or a converter that needs constructor arguments, call `catalog.WithConverter(converter)`. It returns a new catalog and leaves the original unchanged. Use the returned catalog for descriptions, export and construction. [Advanced configuration authoring](/extend/configuration-advanced) shows how to write a converter and declare options.
 

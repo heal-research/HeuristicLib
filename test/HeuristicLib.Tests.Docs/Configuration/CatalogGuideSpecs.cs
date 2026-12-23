@@ -46,7 +46,8 @@ public sealed class CatalogGuideSpecs
         catalog.Types.Keys.ShouldBe<string>(
         [
             "GeneticAlgorithm", "EvolutionStrategy", "NSGA2", "CMAEvolutionStrategy", "CycleAlgorithm", "PipelineAlgorithm",
-            "SharingAlgorithm", "StateTerminatedAlgorithm", "OperatorCountBudgetAlgorithm", "CountedAlgorithm", "TimedAlgorithm", "NamedAlgorithm",
+            "SharingAlgorithm", "StateTerminatedAlgorithm", "OperatorCountBudgetAlgorithm",
+            "OperatorDurationBudgetAlgorithm", "AlgorithmDurationBudgetAlgorithm", "CountedAlgorithm", "TimedAlgorithm", "NamedAlgorithm",
             "RealVector.NormalDistributedCreator", "RealVector.UniformDistributedCreator",
             "RealVector.BlendAlphaBetaCrossover", "RealVector.BlendAlphaCrossover",
             "RealVector.BoundedSimulatedBinaryCrossover", "RealVector.DiscreteCrossover", "RealVector.HeuristicCrossover",
@@ -72,6 +73,8 @@ public sealed class CatalogGuideSpecs
             "GeneralizedRankSelector", "ParetoCrowdingTournamentSelector", "EliteSelector", "GenderSpecificSelector",
             "ObjectiveProjectingSelector", "OrderedParentPairsSelector", "DistinctParentPairsSelector",
             "CommaSelectionReplacer", "PlusSelectionReplacer", "ElitismReplacer", "ParetoCrowdingReplacer",
+            "ChoosePerItemOperator", "ChoosePerInvocationOperator", "LimitEvaluator", "RelativeQualityEvaluator",
+            "AfterElapsedTimeTerminator", "AfterOperatorDurationTerminator", "TargetTerminator",
             "RandomCrossover", "SelectFirstParentCrossover", "SelectSecondParentCrossover", "NoChangeMutator",
             "PipelineMutator", "ProblemEvaluator", "RefinementEvaluator", "NoChangeRefiner", "IteratedRefiner",
             "PipelineRefiner", "AfterIterationsTerminator", "AfterOperatorCountTerminator", "StagnationTerminator",

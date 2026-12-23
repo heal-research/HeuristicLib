@@ -2,7 +2,7 @@
 
 Save a configuration graph as JSON and rebuild it in another process. The same format stores drafts that cannot be built yet, so a user can continue them later.
 
-**Not every built-in component supports persistence.** Check the [core catalog entries](./catalogs#discover-the-entries) for every component in your graph, including wrappers and defaults. For example, you can export a Gaussian mutator on its own. Calling `mutator.AppliedAtRate(0.5)` adds a `ChoosePerItemOperator`, which the core catalog does not expose yet.
+**Not every built-in component supports persistence.** Check the [core catalog entries](./catalogs#discover-the-entries) for every component in your graph, including wrappers and defaults. For example, you can export a genetic algorithm with a Gaussian mutator. Wrapping its evaluator in a `RepeatingEvaluator` adds a component that the core catalog does not expose yet.
 
 The examples build a genetic algorithm for `IAlgorithm<RealVector>` that mutates one position with Gaussian noise of strength 0.1, for the four-dimensional Sphere problem.
 

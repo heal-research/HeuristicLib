@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -15,6 +16,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// Per-invocation choice is <see cref="ChoosePerInvocationOperator{TOperation, TCandidate}"/>. The choice exposes no
 /// controls of its children.
 /// </remarks>
+[Configuration("ChoosePerItemOperator")]
 public sealed record ChoosePerItemOperator<TOperation, TCandidate> : MultiOperator<TOperation, TCandidate>
     where TOperation : IItemOperation<TOperation>
 {
