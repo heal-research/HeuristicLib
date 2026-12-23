@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Random;
+
 namespace HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 public static class TestRandoms

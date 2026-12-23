@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Algorithms;
+
 namespace HEAL.HeuristicLib.Evolutionary;
 
 /// <summary>The population of an <see cref="AlpsGeneticAlgorithm{TCandidate}"/> after one generation, in layers from youngest to oldest.</summary>

@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Execution;
+
 namespace HEAL.HeuristicLib.Analysis;
 
 /// <summary>The part of a configuration node that takes observations of one type.</summary>

@@ -5,7 +5,7 @@ The operators of the core package, grouped by the candidate they work on. [Opera
 An operator for one representation is in the namespace of that representation, such as `HEAL.HeuristicLib.Permutations`. Operators for expression trees are in `HEAL.HeuristicLib.SymbolicRegression`. The operators for [any candidate](#any-candidate) are in `HEAL.HeuristicLib`, except these:
 
 - Selectors and replacers of evolutionary search are in `HEAL.HeuristicLib.Evolutionary`.
-- Operators that combine or wrap other operators are in `HEAL.HeuristicLib.Composition`.
+- Operators that combine or wrap other operators are in `HEAL.HeuristicLib.Composition`, apart from the [terminators](#terminators) and the operators that count or time calls.
 
 Operators with a `Positions` setting change a subset of positions. An integer is an exact count of positions, a fraction is a per-position probability, and `1.0` means all positions. [Operators](/guide/fundamentals/operators#choose-the-positions-an-operator-changes) explains the setting.
 

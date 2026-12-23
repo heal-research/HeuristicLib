@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.LocalSearch;

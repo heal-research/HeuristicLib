@@ -1,4 +1,3 @@
-using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.TestFunctions;
 

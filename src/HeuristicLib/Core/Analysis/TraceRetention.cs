@@ -29,7 +29,7 @@ public abstract class TraceRetention
 }
 
 /// <summary>Appends every computed value without keeping retention progress.</summary>
-public sealed class EveryObservationRetention : TraceRetention
+internal sealed class EveryObservationRetention : TraceRetention
 {
     public override RetentionDecider<TValue> CreateDecider<TValue>() => new Decider<TValue>();
 
@@ -40,7 +40,7 @@ public sealed class EveryObservationRetention : TraceRetention
 }
 
 /// <summary>Records observations n, 2n, 3n, and so on. No extra initial or final entry is added.</summary>
-public sealed class EveryNthRetention : TraceRetention
+internal sealed class EveryNthRetention : TraceRetention
 {
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="interval"/> is not positive.</exception>
     public EveryNthRetention(int interval)
@@ -69,7 +69,7 @@ public sealed class EveryNthRetention : TraceRetention
 /// Sameness is decided by <see cref="EqualityComparer{T}.Default"/> unless <see cref="Equality"/> holds a comparer.
 /// That comparer is untyped because the retention serves traces of every value type.
 /// </remarks>
-public sealed class OnChangeRetention : TraceRetention
+internal sealed class OnChangeRetention : TraceRetention
 {
     /// <summary>Decides which observed values count as the same. Null uses the value type's default equality.</summary>
     public IEqualityComparer? Equality { get; init; }
@@ -99,7 +99,7 @@ public sealed class OnChangeRetention : TraceRetention
 /// Keeps one entry, the most recent, with the moment of its own observation. Earlier values are not history the
 /// trace ever held, so a trace retaining this way answers what it reads now rather than how that moved.
 /// </summary>
-public sealed class LatestOnlyRetention : TraceRetention
+internal sealed class LatestOnlyRetention : TraceRetention
 {
     public override RetentionDecider<TValue> CreateDecider<TValue>() => new Decider<TValue>();
 

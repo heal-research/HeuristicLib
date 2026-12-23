@@ -77,7 +77,7 @@ number of set elements, is accepted.
 
 The check compares declarations and does not run operators. An operator that declares nothing about an invariant is
 not reported, so the warning above still applies to custom operators. Test what an operator declares with
-`OperatorContractVerification.Verify`.
+`OperatorContractVerification.Verify` from `HEAL.HeuristicLib.Operators`.
 
 See [Validation and invariants](/guide/fundamentals/invariants-and-validation) for the contracts, the two checks, how
 to opt out with `validate: false`, and how to test that a declared contract actually holds.

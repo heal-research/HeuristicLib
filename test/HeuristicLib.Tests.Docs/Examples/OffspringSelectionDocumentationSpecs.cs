@@ -1,6 +1,5 @@
 #region osga-imports
 using HEAL.HeuristicLib;
-using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Permutations;

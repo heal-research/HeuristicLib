@@ -1,4 +1,3 @@
-using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Experiments;
 using HEAL.HeuristicLib.IntegerVectors;

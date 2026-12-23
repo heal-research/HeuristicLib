@@ -98,7 +98,7 @@ A crossover receives each pair as `Parent1` and `Parent2`. Algorithms pair the s
 
 ## Adaptable parameters
 
-To read a value that changes during the run, resolve an `IConfigurationNode<IAdaptation>` child in `CreateExecutor` and apply it to the configured base value. `GaussianMutator` does this for `MutationStrength`. [Adaptable parameters](/guide/fundamentals/operator-composition#adaptable-parameters) shows the wiring.
+To read a value that changes during the run, resolve an `IConfigurationNode<IAdaptation>` child in `CreateExecutor` and apply it to the configured base value. `IAdaptation` is in `HEAL.HeuristicLib.Operators`. `GaussianMutator` does this for `MutationStrength`. [Adaptable parameters](/guide/fundamentals/operator-composition#adaptable-parameters) shows the wiring.
 
 ## Resolve an operator under another objective
 
@@ -135,7 +135,7 @@ Override `Validate` when some values of a setting leave the operator nothing mea
 
 `[Parameter]` generates `CenterParameter` and `AttemptsParameter`, which the checks use to name the setting at fault. [Declaring parameters](/extend/declaring-parameters) shows the generated code and how to write it without the generator.
 
-The first argument states what must hold. The parameter tells the user which setting to change, so the report reads `Creator.Attempts: must be positive, but is 0`. Use the overload without a parameter when no single setting is at fault. `ObjectiveValidationExtensions` builds checks against the problem's objective on these two overloads: `RequireTotalOrder()` when the operator compares any two objective vectors, `RequireSingleObjective()` when it serves one objective only, and `RequireOneValuePerObjective(Target, TargetParameter)` for a setting that holds one value per objective. If the operator compares by a total order only for some values of a setting, such as a positive number of elites, pass that parameter as in `RequireTotalOrder(ElitesParameter)`. A check of your own can be an extension over `Require` in the same way.
+The first argument states what must hold. The parameter tells the user which setting to change, so the report reads `Creator.Attempts: must be positive, but is 0`. Use the overload without a parameter when no single setting is at fault. `ObjectiveValidationExtensions` in `HEAL.HeuristicLib.Execution` builds checks against the problem's objective on these two overloads: `RequireTotalOrder()` when the operator compares any two objective vectors, `RequireSingleObjective()` when it serves one objective only, and `RequireOneValuePerObjective(Target, TargetParameter)` for a setting that holds one value per objective. If the operator compares by a total order only for some values of a setting, such as a positive number of elites, pass that parameter as in `RequireTotalOrder(ElitesParameter)`. A check of your own can be an extension over `Require` in the same way.
 
 The parameter overload reports the code `invalid-setting`, and the overload for the whole configuration reports `invalid-configuration`. Supply a code of your own when a client can respond to one particular failure. With the code `sampling.center-length` from the example, an editor can offer to resize the center. Keep a published code stable, because clients compare it. Write the requirement for the person who edits the configuration.
 

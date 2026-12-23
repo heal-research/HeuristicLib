@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Analysis;
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.DynamicProblems;

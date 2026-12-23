@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Execution;
+
 namespace HEAL.HeuristicLib;
 
 /// <summary>A mutable count with atomic reads and additions, initially zero.</summary>

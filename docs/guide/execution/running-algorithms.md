@@ -53,7 +53,7 @@ To stop on something else, wrap the algorithm. `GeneticAlgorithm` and `Offspring
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#stopping-budgets{csharp}
 
-The limits are extension methods in `HEAL.HeuristicLib.Composition`. `TargetTerminator` is in `HEAL.HeuristicLib`, and the [operator reference](/reference/operators#terminators) lists the other terminators.
+The limits are extension methods of the algorithm in `HEAL.HeuristicLib`. The [operator reference](/reference/operators#terminators) lists all terminators.
 
 | Limit                               | How it ends the run                                 |
 | ----------------------------------- | --------------------------------------------------- |

@@ -8,7 +8,7 @@ namespace HEAL.HeuristicLib;
 /// </summary>
 /// <remarks>
 /// To stop once any objective reaches its value, combine one terminator per objective in an
-/// <see cref="Composition.AnyTerminator{TCandidate}"/>, for example with <c>Or</c>. In each target, the worst value of the direction
+/// <see cref="AnyTerminator{TCandidate}"/>, for example with <c>Or</c>. In each target, the worst value of the direction
 /// leaves an objective out: positive infinity when minimizing and negative infinity when maximizing. A candidate whose
 /// value there is <see cref="double.NaN"/> still misses the target.
 /// </remarks>

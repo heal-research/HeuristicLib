@@ -35,7 +35,6 @@ public sealed class LayerDependencyTests
         ("Core/Problems", "Content"),
         ("Core/Random", "Vocabulary"),
         ("Core/Runs", "RunHosting"),
-        ("Core/Runs/Results", "Execution"),
         ("Core/SearchSpaces", "Vocabulary"),
         ("Decoding", "Content"),
         ("DynamicProblems", "Content"),
@@ -57,6 +56,7 @@ public sealed class LayerDependencyTests
         ("Problems", "Content"),
         ("Properties", "Assembly"),
         ("QuadraticAssignment", "Content"),
+        ("Random", "Vocabulary"),
         ("RealVectors", "Content"),
         ("Representations", "Content"),
         ("SymbolicRegression", "Content"),
@@ -66,7 +66,7 @@ public sealed class LayerDependencyTests
 
     // Main, the base class namespaces and Execution are what every program shares, so they depend on no choice. Only main
     // files about analysis and observation may use the Analysis base classes and the observations.
-    private static readonly string[] SharedFolders = ["Core/", "Operators/", "Algorithms/", "Problems/", "Representations/", "Analysis/", "Execution/"];
+    private static readonly string[] SharedFolders = ["Core/", "Operators/", "Algorithms/", "Problems/", "Representations/", "Analysis/", "Random/", "Execution/"];
 
     private static readonly string[] SharedNamespaces =
     [
@@ -78,6 +78,7 @@ public sealed class LayerDependencyTests
         "HEAL.HeuristicLib.Numerics.LeastSquares",
         "HEAL.HeuristicLib.Operators",
         "HEAL.HeuristicLib.Problems",
+        "HEAL.HeuristicLib.Random",
         "HEAL.HeuristicLib.Representations",
     ];
 
@@ -116,12 +117,12 @@ public sealed class LayerDependencyTests
         AssertPublicTypeLocations(compilation, repositoryRoot, MainRoot,
         [
             ("Execution.IExecutionNode", "Execution/"),
-            ("IAdaptation", "Core/Operators/Adaptation/"),
+            ("Operators.IAdaptation", "Operators/Adaptation/"),
             ("Operators.Adaptation`1", "Operators/Adaptation/"),
             ("ScaleAdaptation", "Core/Operators/Adaptation/"),
-            ("AdaptedScale", "Core/Operators/Adaptation/"),
+            ("Operators.AdaptedScale", "Operators/Adaptation/"),
             ("OffsetAdaptation", "Core/Operators/Adaptation/"),
-            ("AdaptedOffset", "Core/Operators/Adaptation/"),
+            ("Operators.AdaptedOffset", "Operators/Adaptation/"),
             ("CountAccumulator", "Core/Observation/"),
             ("DurationAccumulator", "Core/Observation/"),
             ("SearchConfigurationValidation", "Core/ConfigurationNodes/"),
@@ -137,7 +138,14 @@ public sealed class LayerDependencyTests
             ("RunLifecycleState", "Core/Runs/"),
             ("Execution.BatchExecution", "Execution/Concurrency/"),
             ("ISubstitution", "Core/ConfigurationNodes/"),
-            ("RunResults", "Core/Runs/Results/"),
+            ("Execution.RunResults", "Execution/"),
+            ("Execution.IRunResult", "Execution/"),
+            ("RandomProfile", "Core/Random/"),
+            ("Random.IRandomEngine", "Random/"),
+            ("Random.IKeyCombiner", "Random/"),
+            ("Operators.OperatorContractComposition", "Operators/"),
+            ("Operators.OperatorContractVerification", "Operators/"),
+            ("Evolutionary.CrowdingDistance", "Evolutionary/"),
             ("Analysis.AlgorithmObservation`2", "Analysis/Observation/Algorithms/"),
             ("Analysis.AlgorithmCallObservation`2", "Analysis/Observation/Algorithms/"),
             ("AlgorithmCallEvent", "Core/Observation/Algorithms/"),
@@ -163,6 +171,14 @@ public sealed class LayerDependencyTests
             ("Analysis.ObservedOperator`3", "Analysis/Observation/"),
             ("Analysis.Analyzer`1", "Analysis/"),
             ("Analyzer", "Core/Analysis/"),
+            ("StateTerminatedAlgorithm`2", "Core/Algorithms/"),
+            ("AlgorithmDurationBudgetAlgorithm`2", "Core/Algorithms/"),
+            ("OperatorCountBudgetAlgorithm`2", "Core/Observation/Algorithms/"),
+            ("OperatorDurationBudgetAlgorithm`2", "Core/Observation/Algorithms/"),
+            ("AnyTerminator`1", "Core/Operators/Terminators/"),
+            ("AllTerminator`1", "Core/Operators/Terminators/"),
+            ("ISearchState", "Core/Algorithms/"),
+            ("Algorithms.SearchState", "Algorithms/"),
             ("TraceAnalyzer`2", "Core/Analysis/"),
             ("Experiments.ExperimentRun`5", "Experiments/"),
             ("Configuration.ConfigurationAttribute", "Configuration/Declarations/"),
@@ -243,7 +259,6 @@ public sealed class LayerDependencyTests
     [InlineData("Core/Observation/Algorithms", "Core", "Observation")]
     [InlineData("Execution", "Execution", "Execution")]
     [InlineData("Core/ConfigurationNodes", "Core", "Execution")]
-    [InlineData("Core/Runs/Results", "Core", "Execution")]
     [InlineData("Core/Runs", "Core", "RunHosting")]
     [InlineData("Experiments", "Experiments", "RunHosting")]
     public void SemanticCheck_KeepsContentObservationAndResolutionFreeOfAnalyzers(string folder, string concept, string kind)
@@ -317,6 +332,7 @@ public sealed class LayerDependencyTests
     [InlineData("Analysis", "HEAL.HeuristicLib.Evolutionary.GeneticAlgorithm<int>", "Evolutionary")]
     [InlineData("Analysis/Observation", "HEAL.HeuristicLib.Composition.NamedOperator<int, int>", "Composition")]
     [InlineData("Core/Analysis", "HEAL.HeuristicLib.Permutations.Permutation", "Permutations")]
+    [InlineData("Random", "HEAL.HeuristicLib.RealVectors.RealVector", "RealVectors")]
     [InlineData("Core/Observation", "HEAL.HeuristicLib.RealVectors.RealVector", "RealVectors")]
     [InlineData("Execution", "HEAL.HeuristicLib.MachineLearning.DataFrame", "MachineLearning")]
     [InlineData("Execution", "HEAL.HeuristicLib.Configuration.ConfigurationCatalog", "Configuration")]
@@ -356,7 +372,7 @@ public sealed class LayerDependencyTests
     }
 
     [Fact]
-    public void SemanticCheck_AllowsNumericsAndDeclarationsInSharedNamespaces()
+    public void SemanticCheck_AllowsNumericsRandomAndDeclarationsInSharedNamespaces()
     {
         var repositoryRoot = FindRepositoryRoot();
         var (compilation, _) = CreateMainCompilation(repositoryRoot);
@@ -364,9 +380,10 @@ public sealed class LayerDependencyTests
             """
             using HEAL.HeuristicLib.Configuration;
             using HEAL.HeuristicLib.Numerics;
+            using HEAL.HeuristicLib.Random;
             namespace HEAL.HeuristicLib.Operators;
             [Configuration("Probe.Shared")]
-            internal sealed class SharedProbe { private RealMatrix? matrix; }
+            internal sealed class SharedProbe { private RealMatrix? matrix; private IRandomEngine? engine; }
             """,
             SourceParseOptions,
             Path.Combine(repositoryRoot, MainRoot, "Operators", "SharedProbe.cs"),
@@ -401,7 +418,7 @@ public sealed class LayerDependencyTests
         var repositoryRoot = FindRepositoryRoot();
         var (compilation, _) = CreateMainCompilation(repositoryRoot);
         var probe = CSharpSyntaxTree.ParseText(
-            "global using HEAL.HeuristicLib.Analysis; global using Probe = HEAL.HeuristicLib.TraceAnalyzer<int, int>; namespace HEAL.HeuristicLib.Operators; internal class LayerProbe { object Empty => new HEAL.HeuristicLib.RunResults(System.TimeProvider.System); }",
+            "global using HEAL.HeuristicLib.Analysis; global using Probe = HEAL.HeuristicLib.TraceAnalyzer<int, int>; namespace HEAL.HeuristicLib.Operators; internal class LayerProbe { object Empty => new HEAL.HeuristicLib.Execution.RunResults(System.TimeProvider.System); }",
             SourceParseOptions,
             Path.Combine(repositoryRoot, MainRoot, "Operators", "LayerProbe.cs"),
             cancellationToken: TestContext.Current.CancellationToken);
@@ -718,7 +735,7 @@ public sealed class LayerDependencyTests
             if (IsResolutionInternal(symbol, targetType) &&
                 sourceKind != "RunHosting" &&
                 !path.StartsWith(MainRoot + "Execution/ResolutionScope.", StringComparison.Ordinal) &&
-                !path.StartsWith(MainRoot + "Core/Runs/Results/", StringComparison.Ordinal))
+                !path.StartsWith(MainRoot + "Execution/RunResults.", StringComparison.Ordinal))
                 found.Add($"{path} | OutsideExecution -> ResolutionInternal");
 
             if (IsRunInternal(symbol, targetType) &&
@@ -777,12 +794,11 @@ public sealed class LayerDependencyTests
         var folder = Folder(type);
         return folder switch
         {
-            _ when In(folder, "Core/SearchSpaces") => type.Name is not ("OperatorContractComposition" or
-                "OperatorContractVerification" or "SearchSpaceCompatibility"),
+            _ when In(folder, "Core/SearchSpaces") => type.Name is not "SearchSpaceCompatibility",
             _ when In(folder, "Core/Objectives") || In(folder, "Core/Random") || In(folder, "Core/Collections") ||
-                   In(folder, "Core/Numerics") || In(folder, "Numerics") => true,
+                   In(folder, "Core/Numerics") || In(folder, "Numerics") || In(folder, "Random") => true,
             _ when In(folder, "Execution/Concurrency") => type.Name is "BatchExecution",
-            _ when In(folder, "Core/Problems") => type.Name is "IProblem" or "IStochasticProblem",
+            _ when In(folder, "Core/Problems") => type.Name is "IProblem",
             _ when In(folder, "Problems") => type.Name is "Problem" or "SingleSolutionProblem",
             _ when In(folder, "Representations") => type.Name is "SearchSpace",
             _ => false,
@@ -841,7 +857,7 @@ public sealed class LayerDependencyTests
         if (type is null)
             return false;
         type = Outermost(type);
-        return type.ContainingNamespace.ToDisplayString() is "HEAL.HeuristicLib" or "HEAL.HeuristicLib.Execution" &&
+        return type.ContainingNamespace.ToDisplayString() == "HEAL.HeuristicLib.Execution" &&
                type.Name is ("ResolutionScope" or "RunResults") &&
                (symbol.DeclaredAccessibility == Accessibility.Internal || type.DeclaredAccessibility == Accessibility.Internal);
     }

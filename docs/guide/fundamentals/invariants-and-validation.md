@@ -165,11 +165,11 @@ The walk runs once per validation and never during a run, so it costs nothing pe
 
 ## Choose the right check
 
-| Question                                                  | Use                                                                   |
-| --------------------------------------------------------- | --------------------------------------------------------------------- |
-| Can this configuration be used for this problem at all?   | `CreateRun` by default, or `Validate` and `ValidateAndThrow` up front |
-| Does this one candidate belong to the search space?       | `ISearchSpace.Contains`                                               |
-| Does my operator's output actually keep what it declares? | `OperatorContractVerification.Verify` in a test of the operator       |
+| Question                                                  | Use                                                                                                  |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Can this configuration be used for this problem at all?   | `CreateRun` by default, or `Validate` and `ValidateAndThrow` up front                                |
+| Does this one candidate belong to the search space?       | `ISearchSpace.Contains`                                                                              |
+| Does my operator's output actually keep what it declares? | `OperatorContractVerification.Verify`, from `HEAL.HeuristicLib.Operators`, in a test of the operator |
 
 Validation refuses an incompatible configuration and never repairs a candidate. An operator that can leave its space
 repairs or rejects the candidate itself. A search space that states no invariants gives the output check nothing to

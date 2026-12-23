@@ -17,7 +17,7 @@ Compare the original graph with the graph after substitution. Solid branches sho
 An analyzer that combines different observation types derives from `Analyzer<TResult>` and implements `IObservationReceiver<TObservation>` once for each type. These types and the observation records are in `HEAL.HeuristicLib.Analysis`. The analyzer needs three parts:
 
 - `CreateSubstitutions` places one observation wrapper per boundary with `source.RecordingInto(this)`.
-- `CreateExecutionNode` creates an empty result for each run. The result implements `IRunResult` and synchronizes its own updates.
+- `CreateExecutionNode` creates an empty result for each run. The result implements `IRunResult`, from `HEAL.HeuristicLib.Execution`, and synchronizes its own updates.
 - Each `CreateRecorder` looks up the run's result with `results.Result(this)` and returns the callback for its observation type.
 
 This analyzer counts the candidates the mutator produces in each yielded iteration. Mutation observations add to a pending count, and each iteration observation closes it:

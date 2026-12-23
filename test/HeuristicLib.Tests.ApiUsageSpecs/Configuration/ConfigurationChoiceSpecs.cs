@@ -2,6 +2,7 @@ using HEAL.HeuristicLib.Analysis;
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.RealVectors;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Configuration;

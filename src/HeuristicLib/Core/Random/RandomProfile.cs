@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Random;
+
 namespace HEAL.HeuristicLib;
 
 public sealed class RandomProfile

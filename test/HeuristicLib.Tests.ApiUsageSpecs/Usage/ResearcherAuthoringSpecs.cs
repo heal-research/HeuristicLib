@@ -1,4 +1,3 @@
-using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.LocalSearch;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.RealVectors;

@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Algorithms;
+
 namespace HEAL.HeuristicLib;
 
 public record PopulationState<TCandidate> : SearchState, IPopulationState<TCandidate>

@@ -1,6 +1,5 @@
 #region compare-algorithms-imports
 using HEAL.HeuristicLib;
-using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Experiments;
 using HEAL.HeuristicLib.LocalSearch;

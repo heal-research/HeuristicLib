@@ -3,7 +3,7 @@ namespace HEAL.HeuristicLib;
 /// <summary>
 /// Orders objective vectors by their weighted sum. A zero weight excludes its objective from the comparison.
 /// </summary>
-public class WeightedSumComparer : IComparer<ObjectiveVector>
+internal class WeightedSumComparer : IComparer<ObjectiveVector>
 {
     private readonly ImmutableArray<double> directedWeights;
 

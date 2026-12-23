@@ -681,12 +681,14 @@ Name a type for the narrowest domain or representation that binds it. Use genoty
 
 The first of these that applies decides the namespace of a type:
 
-1. It serves one special purpose: `Configuration`, `Experiments`, `MachineLearning`, `Numerics`, `Execution` for executor contracts, or `Interop.*` for an external library.
-2. It is a general base class for users' own components: `Operators`, `Algorithms`, `Problems`, `Representations` or `Analysis`. `Analysis` also holds the observation records and sources that custom analyzers build on.
+1. It serves one special purpose: `Configuration`, `Experiments`, `MachineLearning`, `Numerics`, `Random` for random engines and key combiners, `Execution` for executor contracts and run results, or `Interop.*` for an external library.
+2. It is a general base class for users' own components: `Operators`, `Algorithms`, `Problems`, `Representations` or `Analysis`. Contracts and helpers that only authors of such components need are there too, such as `IAdaptation` and `OperatorContractVerification` in `Operators`. `Analysis` also holds the observation records and sources that custom analyzers build on.
 3. It belongs to one choice: the problem domain first, then the kind of algorithm, then the representation. Intended use decides, not current callers, so `TournamentSelector` is in `Evolutionary`. A base bound to one representation, such as `RealVectorProblem`, is in that representation's namespace, and an operator that requires one problem is in that problem's, as `NumericParameterFittingRefiner` is in `SymbolicRegression`. The same holds for analysis: `GenealogyAnalyzer` is in `Evolutionary`.
-4. It observes, counts, times or analyzes any run: the main namespace, `HEAL.HeuristicLib`. This includes quality curves, counters, clocks and the terminators that use them. An extensive, specialized analysis gets a namespace of its own.
+4. It observes, counts, times, analyzes or stops any run: the main namespace, `HEAL.HeuristicLib`. This includes quality curves, counters, clocks, terminators and their combinations, `TerminatedBy` and the budgets. An extensive, specialized analysis gets a namespace of its own.
 5. It is built from other operators or algorithms: `Composition`.
 6. Otherwise it is in the main namespace.
+
+The main namespace is for programs that combine ready-made components. A type belongs there when such a program names it, receives it or reads it, when its extension methods should be available without another import, or when every kind of custom component needs it, as with `Parameter`. Make a type `internal` when only the library uses it, such as the retentions behind `TraceRetention.EveryNth`. When a public type fits none of these, reconsider rules 1 to 5.
 
 Name a role-specific configuration interface for its role, without a `Node` suffix. `IOperator<Mutation, TCandidate>`, `IAlgorithm<TCandidate>` and `IClock` are configuration nodes by deriving from `IConfigurationNode`, and the `IConfigurationNode` interfaces are the only configuration interfaces named for the graph concept.
 
@@ -703,7 +705,7 @@ For example, `ExpressionDraft` takes an `ExpressionTreeSearchSpace` to resolve s
 A program imports the main namespace and one namespace for each choice it makes: the algorithm, the representation and the problem.
 
 - Give a choice one namespace. Do not split it into small public namespaces that a user has to import together.
-- The main namespace, the base class namespaces and `Execution` do not depend on a choice or on `Composition`. They may use `Numerics` and the configuration attributes. In the main namespace, only `Core/Analysis` and `Core/Observation` use `Analysis`, counters or timers.
+- The main namespace, the base class namespaces and `Execution` do not depend on a choice or on `Composition`. They may use `Numerics`, `Random` and the configuration attributes. In the main namespace, only `Core/Analysis` and `Core/Observation` use `Analysis`, counters or timers.
 - Keep base classes out of the main namespace, so users see `IOperator` without `Operator` next to it.
 - The first source folder is the namespace. Deeper folders only sort files: `RealVectors/Mutators/GaussianMutator.cs` is in `HEAL.HeuristicLib.RealVectors`. Files of the main namespace are in `Core`, sorted by concept.
 - Only `Interop.*`, `TestFunctions.BBoB`, `Numerics.AutomaticDifferentiation`, `Numerics.LeastSquares` and `Legacy`, for code awaiting removal, have a second namespace level.

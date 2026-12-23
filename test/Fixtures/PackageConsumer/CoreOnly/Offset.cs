@@ -1,6 +1,7 @@
 using HEAL.HeuristicLib;
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Operators;
 
 namespace PackageConsumer;
 

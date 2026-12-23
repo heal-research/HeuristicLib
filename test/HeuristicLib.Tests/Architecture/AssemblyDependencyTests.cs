@@ -47,6 +47,7 @@ public sealed class AssemblyDependencyTests
         "Permutations",
         "Problems",
         "QuadraticAssignment",
+        "Random",
         "RealVectors",
         "Representations",
         "SymbolicRegression",

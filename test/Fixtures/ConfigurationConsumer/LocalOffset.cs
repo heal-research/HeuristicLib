@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Tests.Consumer;
 

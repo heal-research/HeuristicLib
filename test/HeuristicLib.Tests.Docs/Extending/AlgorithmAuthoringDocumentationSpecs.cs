@@ -1,7 +1,6 @@
 #region iterative-algorithm-imports
 using HEAL.HeuristicLib;
 using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.RealVectors;

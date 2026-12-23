@@ -6,7 +6,7 @@ namespace HEAL.HeuristicLib.Operators;
 /// <see cref="ChildOperators"/>. Each composition decides
 /// what no children mean: <see cref="Composition.ChoosePerItemOperator{TOperation, TCandidate}"/> and
 /// <see cref="Composition.ChoosePerInvocationOperator{TOperation, TCandidate}"/> reject them when they are validated, and
-/// <see cref="Composition.AnyTerminator{TCandidate}"/> and <see cref="Composition.AllTerminator{TCandidate}"/> return a fixed result.
+/// <see cref="AnyTerminator{TCandidate}"/> and <see cref="AllTerminator{TCandidate}"/> return a fixed result.
 /// </remarks>
 public abstract record MultiOperator<TOperation, TCandidate> : Operator<TOperation, TCandidate>, IOperatorContract<TCandidate>
     where TOperation : IOperation<TOperation>

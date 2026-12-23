@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Random;
+
 namespace HEAL.HeuristicLib.Tests.Core.Random;
 
 public sealed class RandomStreamTests

@@ -1,6 +1,6 @@
 namespace HEAL.HeuristicLib;
 
-public static class EnumerableExtensions
+internal static class EnumerableExtensions
 {
     extension<T>(IEnumerable<T> source)
     {
