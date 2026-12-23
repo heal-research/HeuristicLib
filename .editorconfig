@@ -246,6 +246,10 @@ csharp_prefer_system_threading_lock = true:suggestion
 csharp_prefer_static_anonymous_function = true:suggestion
 csharp_style_prefer_readonly_struct_member = true:suggestion
 
+# Libraries
+[src/**.cs]
+dotnet_diagnostic.HLib0007.severity = error # A warning for package consumers
+
 # Tests
 [test/**.cs]
 dotnet_diagnostic.S1215.severity = none # Lifetime tests collect garbage to see what stays reachable

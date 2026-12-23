@@ -383,6 +383,8 @@ A record has value semantics, so what it holds has value semantics too, and its 
 
 This member rule covers every public or protected record and every record whose equality, hashing or serialization is used. A private or internal record that nothing compares, hashes or serializes and that only carries values as a named tuple is exempt. Executors keep `ImmutableArray<T>`. Experimental code may keep arrays and mutable data in records until it is promoted (§ 9.6). The BBoB test-function data does.
 
+The [`HLib0007` analyzer](/contributing/architecture/operator-implementation#retained-collections) checks the stored members of configuration records. Review computed members and other records manually.
+
 ### § 5.5 Construct value arrays without accidental nesting
 
 Use `ValueArray.Create(a, b, c)` or a collection expression for elements. A single list argument becomes one element, so use `items.ToValueArray()` to snapshot a sequence. Use `ValueArray.FromOwnedArray(array)` only when the caller transfers ownership and will not mutate the array.

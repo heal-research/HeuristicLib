@@ -42,3 +42,19 @@ public sealed class Wrapper(Leaf child) : IConfigurationNode<Node>
 
     public Node Rebuild(ResolutionScope scope) => this!.CreateExecutionNode(scope);
 }
+
+public sealed record Schedule(
+    ValueArray<int> Rounds,
+    IReadOnlyList<int> Sizes // HLib0007
+) : IConfigurationNode
+{
+    public static IReadOnlyList<IParameter> Parameters { get; } =
+    [
+        new SettingParameter<Schedule, ValueArray<int>>(nameof(Rounds),
+            static owner => owner.Rounds, static (owner, value) => owner with { Rounds = value }),
+        new SettingParameter<Schedule, IReadOnlyList<int>>(nameof(Sizes),
+            static owner => owner.Sizes, static (owner, value) => owner with { Sizes = value })
+    ];
+
+    public IReadOnlyList<IParameter> GetParameters() => Parameters;
+}
