@@ -26,6 +26,18 @@ public sealed class PopulationSimilarityTests
     }
 
     [Fact]
+    public void Similarity_OfASingleCandidate_HasNoAverage()
+    {
+        EvaluatedCandidate<RealVector>[] population = [new(new RealVector(1.0), 1.0)];
+        var matrix = new RealMatrix(new double[,] { { 1.0 } });
+
+        var similarity = population.Similarity(new FixedSimilarity(matrix), SingleObjective.Minimize);
+
+        similarity.Matrix.ShouldBe(matrix);
+        similarity.Average.ShouldBe(new MinMeanMax(double.NaN, double.NaN, double.NaN));
+    }
+
+    [Fact]
     public void Equality_ComparesMatrixByValue()
     {
         var population = ThreeCandidates();

@@ -28,6 +28,28 @@ public class DynamicAnalysisTests
         provider.Epochs.ShouldBe([0, 1]);
     }
 
+    [Fact]
+    public void RelativeQuality_DoesNotKeepTheReferenceOfAnEpochThatEndsWhileItIsComputed()
+    {
+        var problem = new IntegerDynamicProblem(epochLength: 100);
+        var requestedEpochs = new List<int>();
+        var evaluator = new ProblemEvaluator().ScaledToDynamicBestKnown<int, IntegerSearchSpace, IntegerDynamicProblem>(current =>
+        {
+            var epoch = current.CurrentEpoch;
+            requestedEpochs.Add(epoch);
+            // A concurrent evaluation can end the epoch at this point.
+            if (epoch == 0)
+                current.UpdateOnce();
+            return new ObjectiveVector(epoch + 1);
+        });
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, IntegerSearchSpace, IntegerDynamicProblem>(evaluator, problem);
+
+        executor.Evaluate([2], RandomNumberGenerator.Create(0));
+
+        executor.Evaluate([2], RandomNumberGenerator.Create(0)).Single()[0].ShouldBe(0);
+        requestedEpochs.ShouldBe([0, 1]);
+    }
+
     private sealed class EpochBestKnown : IBestKnownObjectiveProvider<int, IntegerSearchSpace, IntegerDynamicProblem>
     {
         public List<int> Epochs { get; } = [];

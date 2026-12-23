@@ -227,6 +227,10 @@ public class OperatorAuthoringAnalyzerTests
     [InlineData("((Settings)this).Calls = 1;", "Calls")]
     [InlineData("((ICounter)this!).Calls++;", "Calls")]
     [InlineData("(this as ICounter)!.Calls = 1;", "Calls")]
+    [InlineData("System.Threading.Interlocked.Increment(ref total);", "total")]
+    [InlineData("int.TryParse(\"1\", out this.total);", "total")]
+    [InlineData("Swap(ref (total), ref ((Settings)this!).count);", "total", "count")]
+    [InlineData("Swap(second: ref count, first: ref local);", "count")]
     public async Task ConfigurationMutationRule_ReportsEachMemberWrittenOnTheCurrentInstance(string statement, params string[] members)
     {
         var diagnostics = await AnalyzeAsync(SettingsRunning(statement));
@@ -240,14 +244,20 @@ public class OperatorAuthoringAnalyzerTests
     [InlineData("(var first, local) = (1, 2);")]
     [InlineData("var created = new Settings { Calls = 1, Offset = 2 };")]
     [InlineData("var changed = this! with { Calls = 1 };")]
-    public async Task ConfigurationMutationRule_AllowsWritesToOtherInstances(string statement)
+    [InlineData("Swap(ref another.total, ref local);")]
+    [InlineData("int.TryParse(\"1\", out var parsed);")]
+    [InlineData("int.TryParse(\"1\", out _);")]
+    [InlineData("local = Read(ref total);")]
+    [InlineData("local = Read(in total);")]
+    [InlineData("local = System.Threading.Volatile.Read(ref total);")]
+    public async Task ConfigurationMutationRule_AllowsWritesToOtherInstancesAndReads(string statement)
     {
         var diagnostics = await AnalyzeAsync(SettingsRunning(statement));
 
         diagnostics.ShouldBeEmpty();
     }
 
-    // The constructor initializes its own instance, so its deconstruction is allowed in every case.
+    // The constructor initializes its own instance, so its writes are allowed in every case.
     private static string SettingsRunning(string statement)
     {
         return Preamble + $$"""
@@ -263,12 +273,23 @@ public class OperatorAuthoringAnalyzerTests
 
             file sealed record Settings : ICounter, IConfigurationNode
             {
-                public Settings() => (Calls, Offset) = (1, 2);
+                private int total;
+                private int count;
+
+                public Settings()
+                {
+                    (Calls, Offset) = (1, 2);
+                    Swap(ref total, ref count);
+                }
 
                 public int Calls { get; set; }
                 public int Offset { get; set; }
 
                 public static explicit operator Other(Settings settings) => new Other();
+
+                private static void Swap(ref int first, ref int second) => (first, second) = (second, first);
+
+                private static int Read(ref readonly int value) => value;
 
                 public void Run(Settings another)
                 {

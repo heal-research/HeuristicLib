@@ -28,6 +28,8 @@ public sealed class FuncBestKnownObjectiveProvider<TCandidate, TSearchSpace, TPr
 /// </summary>
 /// <remarks>
 /// Each executor retains the problem supplied during resolution and keeps a separate normalization reference for its epochs.
+/// A value can still be compared with the reference of the next epoch if the epoch ends between its evaluation and the
+/// comparison, or within one batch under <see cref="UpdatePolicy.AfterEachEvaluation"/>.
 /// </remarks>
 public sealed record DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, TProblem>
     : Evaluator<TCandidate, TSearchSpace, TProblem>, IOperatorContract<TCandidate>
@@ -76,8 +78,7 @@ public sealed record DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, T
         private readonly RelativeQualityZeroBestKnownPolicy zeroBestKnownPolicy;
         private readonly IEvaluationExecutor<TCandidate> childEvaluator;
         private readonly TProblem problem;
-        private ObjectiveVector? bestKnown;
-        private int bestKnownEpoch = -1;
+        private Reference? reference;
 
         public Executor(IEvaluationExecutor<TCandidate> childEvaluator, TProblem problem, IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem> bestKnownProvider, RelativeQualityZeroBestKnownPolicy zeroBestKnownPolicy)
         {
@@ -92,16 +93,22 @@ public sealed record DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, T
             var objectiveVectors = childEvaluator.Evaluate(candidates, random);
             // A deferred batch update is applied inside Evaluate. Read its reference afterwards, while that
             // environment is still current, instead of retaining an event subscription to the problem.
-            if (bestKnownEpoch != problem.CurrentEpoch)
+            // A concurrent call can end the epoch while the provider works, so the epoch is read before asking it. The
+            // epoch and its reference are published together.
+            var epoch = problem.CurrentEpoch;
+            var current = reference;
+            if (current?.Epoch != epoch)
             {
-                bestKnown = bestKnownProvider.GetBestKnown(problem);
-                bestKnownEpoch = problem.CurrentEpoch;
+                current = new(epoch, bestKnownProvider.GetBestKnown(problem));
+                reference = current;
             }
-            var currentBestKnown = bestKnown!;
+
             return objectiveVectors
-                .Select(objectiveVector => RelativeQuality.Normalize(objectiveVector, currentBestKnown, zeroBestKnownPolicy))
+                .Select(objectiveVector => RelativeQuality.Normalize(objectiveVector, current.BestKnown, zeroBestKnownPolicy))
                 .ToArray();
         }
+
+        private sealed record Reference(int Epoch, ObjectiveVector BestKnown);
     }
 }
 

@@ -11,7 +11,7 @@ namespace HEAL.HeuristicLib.Analysis;
 /// </summary>
 /// <remarks>
 /// <see cref="Matrix"/> is the raw similarity of every candidate pair, indexed in the order the candidates were ranked
-/// by the run's objective.
+/// by the run's objective. A single candidate has no pair, so its <see cref="Average"/> holds <see cref="double.NaN"/> only.
 /// </remarks>
 public sealed record PopulationSimilarity(RealMatrix Matrix, MinMeanMax Average);
 
@@ -41,6 +41,9 @@ public static class PopulationSimilarityExtensions
             var count = candidates.Length;
             if (similarities.Rows != count || similarities.Columns != count)
                 throw new InvalidOperationException($"The similarity matrix must be {count} by {count}, but was {similarities.Rows} by {similarities.Columns}.");
+            if (count == 1)
+                return new PopulationSimilarity(similarities, new MinMeanMax(double.NaN, double.NaN, double.NaN));
+
             var minSimilarities = new double[count];
             var meanSimilarities = new double[count];
             var maxSimilarities = new double[count];
