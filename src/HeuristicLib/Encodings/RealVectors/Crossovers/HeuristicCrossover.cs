@@ -45,7 +45,7 @@ public record HeuristicCrossover : SingleCandidateCrossover<RealVector, BoundedR
         var factor = random.NextDouble();
         var result = new double[betterParent.Count];
         for (var i = 0; i < result.Length; i++)
-            result[i] = Math.Clamp(betterParent[i] + factor * differences[i], minimum[minimum.Count == 1 ? 0 : i], maximum[maximum.Count == 1 ? 0 : i]);
+            result[i] = Math.Clamp(betterParent[i] + factor * differences[i], minimum.BroadcastAt(i), maximum.BroadcastAt(i));
         return RealVector.FromOwnedArray(result);
     }
 }

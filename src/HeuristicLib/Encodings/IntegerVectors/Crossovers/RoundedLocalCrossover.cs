@@ -1,4 +1,3 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Random;
@@ -26,7 +25,7 @@ public record RoundedLocalCrossover : SingleCandidateCrossover<IntegerVector, In
         {
             double factor = random.NextDouble();
             double value = factor * parent1[i] + (1.0 - factor) * parent2[i];
-            result[i] = RealVector.RoundToIntegerAt(value, minimum, maximum, i);
+            result[i] = IntegerVector.RoundToInteger(value, minimum.BroadcastAt(i), maximum.BroadcastAt(i));
         }
 
         return IntegerVector.FromOwnedArray(result);

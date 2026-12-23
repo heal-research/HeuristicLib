@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Encodings.Vectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Crossovers;
@@ -125,135 +126,6 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
     }
 }
 
-public static class Sbx
-{
-    /// <summary>
-    ///   Simulated Binary Crossover (SBX) for two parents p1, p2.
-    ///   - Both parents must have the length of the search space.
-    ///   - Scalar eta, probVar, probBin to mirror the Python source.
-    ///   Returns (child1, child2).
-    /// </summary>
-    public static (RealVector child1, RealVector child2) CrossSbx(RealVector p1, RealVector p2, BoundedRealVectorSearchSpace searchSpace, double eta, double probVar, double probBin, IRandomNumberGenerator rng, double eps = 1.0e-14)
-    {
-        var nVar = p1.Count;
-        var xl = searchSpace.Minimum; // IReadOnlyList<double>
-        var xu = searchSpace.Maximum;
-
-        // Children start as copies (preserve parents where crossover does not apply)
-        double[] c1 = [.. p1];
-        double[] c2 = [.. p2];
-
-        for (var v = 0; v < nVar; v++)
-        {
-            var x1 = p1[v];
-            var x2 = p2[v];
-
-            // skip fixed variables (equal bounds)
-#pragma warning disable S1244
-            if (xl[v % xl.Count] == xu[v % xu.Count])
-            {
-#pragma warning restore S1244
-                continue;
-            }
-
-            // per-variable crossover decision (scalar probVar)
-            var doCross = rng.NextDouble() < probVar;
-
-            // disable if too close
-            if (Math.Abs(x1 - x2) <= eps)
-            {
-                doCross = false;
-            }
-
-            if (!doCross)
-            {
-                continue;
-            }
-
-            // SBX core
-            var y1 = Math.Min(x1, x2);
-            var y2 = Math.Max(x1, x2);
-            var delta = y2 - y1;
-
-            if (delta <= eps)
-            {
-                continue;
-            }
-
-            var rv = rng.NextDouble(); // one random per locus (as in Python)
-
-            // lower side
-            var beta = 1.0 + (2.0 * RatioToDistance(y1, xl[v % xl.Count], y1, y2));
-            var betaq = SpreadOrNone(CalcBetaQ(beta, eta, rv));
-            var cc1 = SpreadFromMidpoint(y1, y2, -betaq, delta);
-
-            // upper side
-            beta = 1.0 + (2.0 * RatioToDistance(xu[v % xu.Count], y2, y1, y2));
-            betaq = SpreadOrNone(CalcBetaQ(beta, eta, rv));
-            var cc2 = SpreadFromMidpoint(y1, y2, betaq, delta);
-
-            // map back to each parent�s side
-            var ch1 = x1 < x2 ? cc1 : cc2; // child for parent 1
-            var ch2 = x1 < x2 ? cc2 : cc1; // child for parent 2
-
-            // exchange with XOR: (rng < probBin) XOR (x1 > x2)
-            if ((rng.NextDouble() < probBin) ^ (x1 > x2))
-            {
-                (ch1, ch2) = (ch2, ch1);
-            }
-
-            c1[v] = ch1;
-            c2[v] = ch2;
-        }
-
-        return (RealVector.Clamp(RealVector.FromOwnedArray(c1), searchSpace.Minimum, searchSpace.Maximum),
-            RealVector.Clamp(RealVector.FromOwnedArray(c2), searchSpace.Minimum, searchSpace.Maximum));
-    }
-
-    // An undefined spread factor, as from a NaN distribution index, keeps the parent values.
-    private static double SpreadOrNone(double betaq) => double.IsNaN(betaq) ? 1.0 : betaq;
-
-    // 0.5 * (y1 + y2 + signedBetaq * delta). A finite result means no term overflowed; otherwise it is computed in half
-    // units, so huge parents or an infinite spread never meet opposite infinities. The clamp afterwards cuts an infinite
-    // child.
-    private static double SpreadFromMidpoint(double y1, double y2, double signedBetaq, double delta)
-    {
-        // A spread of one reproduces the parent on that side, which rounding the sum of distant parents can miss.
-#pragma warning disable S1244 // exact comparison is the intended semantics here
-        if (signedBetaq == -1)
-            return y1;
-        if (signedBetaq == 1)
-            return y2;
-#pragma warning restore S1244
-
-        var value = 0.5 * (y1 + y2 + (signedBetaq * delta));
-        if (double.IsFinite(value))
-            return value;
-
-        return (y1 * 0.5) + (y2 * 0.5) + (signedBetaq * ((y2 * 0.5) - (y1 * 0.5)));
-    }
-
-    // (a - b) / (y2 - y1), in half units when the parent distance or the distance to the bound overflows, so the ratio
-    // keeps its value.
-    private static double RatioToDistance(double a, double b, double y1, double y2)
-    {
-        var numerator = a - b;
-        var distance = y2 - y1;
-        if (double.IsFinite(numerator) && double.IsFinite(distance))
-            return numerator / distance;
-
-        return ((a * 0.5) - (b * 0.5)) / ((y2 * 0.5) - (y1 * 0.5));
-    }
-
-    public static double CalcBetaQ(double beta, double d, double rv)
-    {
-        var alpha = 2.0 - Math.Pow(beta, -(d + 1.0));
-        return rv <= 1.0 / alpha
-            ? Math.Pow(rv * alpha, 1.0 / (d + 1.0))
-            : Math.Pow(1.0 / (2.0 - (rv * alpha)), 1.0 / (d + 1.0));
-    }
-}
-
 /// <summary>
 /// Simulated binary crossover whose spread at each variable shrinks with the distance of the parents to the search space
 /// bounds. The result is clamped to the bounds.
@@ -265,6 +137,9 @@ public static class Sbx
 /// </remarks>
 public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>
 {
+    // Parents at most this far apart count as equal, as in pymoo.
+    private const double MinimumParentDistance = 1.0e-14;
+
     /// <summary>
     /// Probability of crossing an individual variable, normally in <c>[0,1]</c>.
     /// </summary>
@@ -320,21 +195,126 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    public (RealVector child1, RealVector child2) Do(RealVector p1, RealVector p2, BoundedRealVectorSearchSpace searchSpace, IRandomNumberGenerator rng, double? eta = null, double? probVar = null, double? probBin = null)
+    public override RealVector CrossParents(Parents<RealVector> parents, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace)
     {
-        var e = eta ?? Eta;
-        var pv = probVar ?? ProbVar;
-        var pb = probBin ?? ProbBin;
-
-        // One strict threshold draw gates the exchange for the whole call.
-        if (!rng.NextBool(ProbExch))
-        {
-            pb = 0.0;
-        }
-
-        var (c1, c2) = Sbx.CrossSbx(p1, p2, searchSpace, e, pv, pb, rng);
-        return (c1, c2);
+        return Cross(parents.Parent1, parents.Parent2, random, searchSpace, Eta, ProbVar, ProbExch, ProbBin).Child1;
     }
 
-    public override RealVector CrossParents(Parents<RealVector> parents, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) => Do(parents.Parent1, parents.Parent2, searchSpace, random).child1;
+    /// <summary>
+    /// Crosses two parents into two children within the bounds of a search space.
+    /// </summary>
+    public static (RealVector Child1, RealVector Child2) Cross(RealVector parent1, RealVector parent2, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace,
+        double eta, double probVar, double probExch, double probBin)
+    {
+        return Cross(parent1, parent2, random, searchSpace.Minimum, searchSpace.Maximum, eta, probVar, probExch, probBin);
+    }
+
+    /// <summary>
+    /// Crosses two parents into two children, both clamped to the bounds.
+    /// </summary>
+    /// <remarks>
+    /// The call takes one draw for the exchange. Then each variable takes a draw for the decision to cross it and, when it
+    /// is crossed, one for the spread and one for the swap. A variable with equal bounds keeps its parent values without a
+    /// draw, and one whose parents are at most 1e-14 apart keeps them after its decision draw.
+    /// </remarks>
+    /// <param name="parent1">The first parent.</param>
+    /// <param name="parent2">The second parent.</param>
+    /// <param name="random">The random number generator to use.</param>
+    /// <param name="minimum">The lower bounds, which limit the spread. They may be infinite.</param>
+    /// <param name="maximum">The upper bounds, which limit the spread. They may be infinite.</param>
+    /// <param name="eta">The distribution index. See <see cref="Eta"/>.</param>
+    /// <param name="probVar">The probability of crossing a variable. See <see cref="ProbVar"/>.</param>
+    /// <param name="probExch">The probability of the offspring exchange. See <see cref="ProbExch"/>.</param>
+    /// <param name="probBin">The probability of swapping the offspring of a crossed variable. See <see cref="ProbBin"/>.</param>
+    /// <exception cref="ArgumentException">
+    /// The parents differ in length, or the bounds are invalid for that length. See
+    /// <see cref="BoundedRealVectorSearchSpace.ThrowIfInvalidBounds"/>.
+    /// </exception>
+    public static (RealVector Child1, RealVector Child2) Cross(RealVector parent1, RealVector parent2, IRandomNumberGenerator random, RealVector minimum, RealVector maximum,
+        double eta, double probVar, double probExch, double probBin)
+    {
+        if (parent1.Count != parent2.Count)
+            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
+        BoundedRealVectorSearchSpace.ThrowIfInvalidBounds(parent1.Count, minimum, maximum);
+
+        var swapProbability = random.NextBool(probExch) ? probBin : 0.0;
+
+        // Variables that are not crossed keep their parent values.
+        double[] child1 = [.. parent1];
+        double[] child2 = [.. parent2];
+        for (var i = 0; i < child1.Length; i++)
+        {
+            var (value1, value2) = (parent1[i], parent2[i]);
+            var (low, high) = (minimum.BroadcastAt(i), maximum.BroadcastAt(i));
+#pragma warning disable S1244 // exact comparison is the intended semantics here
+            if (low == high)
+                continue;
+#pragma warning restore S1244
+
+            var crosses = random.NextDouble() < probVar;
+            if (!crosses || Math.Abs(value1 - value2) <= MinimumParentDistance)
+                continue;
+
+            var lower = Math.Min(value1, value2);
+            var upper = Math.Max(value1, value2);
+            var distance = upper - lower;
+
+            // Both sides share one draw, but each side limits its spread by the distance to its own bound.
+            var spreadDraw = random.NextDouble();
+            var lowerSpread = SpreadOrNone(CalcBetaQ(1.0 + (2.0 * RatioToDistance(lower, low, lower, upper)), eta, spreadDraw));
+            var upperSpread = SpreadOrNone(CalcBetaQ(1.0 + (2.0 * RatioToDistance(high, upper, lower, upper)), eta, spreadDraw));
+            var lowerChild = SpreadFromMidpoint(lower, upper, -lowerSpread, distance);
+            var upperChild = SpreadFromMidpoint(lower, upper, upperSpread, distance);
+
+            // Unswapped, the first child takes the lower side, whatever the order of the parents.
+            var swaps = random.NextDouble() < swapProbability;
+            (child1[i], child2[i]) = swaps ? (upperChild, lowerChild) : (lowerChild, upperChild);
+        }
+
+        return (RealVector.Clamp(RealVector.FromOwnedArray(child1), minimum, maximum),
+            RealVector.Clamp(RealVector.FromOwnedArray(child2), minimum, maximum));
+    }
+
+    // An undefined spread factor, as from a NaN distribution index, keeps the parent values.
+    private static double SpreadOrNone(double betaq) => double.IsNaN(betaq) ? 1.0 : betaq;
+
+    // 0.5 * (y1 + y2 + signedBetaq * delta). A finite result means no term overflowed; otherwise it is computed in half
+    // units, so huge parents or an infinite spread never meet opposite infinities. The clamp afterwards cuts an infinite
+    // child.
+    private static double SpreadFromMidpoint(double y1, double y2, double signedBetaq, double delta)
+    {
+        // A spread of one reproduces the parent on that side, which rounding the sum of distant parents can miss.
+#pragma warning disable S1244 // exact comparison is the intended semantics here
+        if (signedBetaq == -1)
+            return y1;
+        if (signedBetaq == 1)
+            return y2;
+#pragma warning restore S1244
+
+        var value = 0.5 * (y1 + y2 + (signedBetaq * delta));
+        if (double.IsFinite(value))
+            return value;
+
+        return (y1 * 0.5) + (y2 * 0.5) + (signedBetaq * ((y2 * 0.5) - (y1 * 0.5)));
+    }
+
+    // (a - b) / (y2 - y1), in half units when the parent distance or the distance to the bound overflows, so the ratio
+    // keeps its value.
+    private static double RatioToDistance(double a, double b, double y1, double y2)
+    {
+        var numerator = a - b;
+        var distance = y2 - y1;
+        if (double.IsFinite(numerator) && double.IsFinite(distance))
+            return numerator / distance;
+
+        return ((a * 0.5) - (b * 0.5)) / ((y2 * 0.5) - (y1 * 0.5));
+    }
+
+    private static double CalcBetaQ(double beta, double d, double rv)
+    {
+        var alpha = 2.0 - Math.Pow(beta, -(d + 1.0));
+        return rv <= 1.0 / alpha
+            ? Math.Pow(rv * alpha, 1.0 / (d + 1.0))
+            : Math.Pow(1.0 / (2.0 - (rv * alpha)), 1.0 / (d + 1.0));
+    }
 }

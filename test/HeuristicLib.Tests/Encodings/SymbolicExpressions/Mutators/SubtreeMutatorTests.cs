@@ -36,7 +36,7 @@ public sealed class SubtreeMutatorTests
             new VariableSymbol(["x1"])
         ]);
 
-        var offspring = SubtreeMutation.Mutate(
+        var offspring = SubtreeMutator.Mutate(
             parent,
             new SequenceRandomNumberGenerator(0.0, 0.9),
             searchSpace);
@@ -65,7 +65,7 @@ public sealed class SubtreeMutatorTests
             0.0,  // Allocate one node to the second child.
             0.0); // Sample x0.
 
-        var offspring = SubtreeMutation.Mutate(parent, random, searchSpace);
+        var offspring = SubtreeMutator.Mutate(parent, random, searchSpace);
 
         offspring.ToInfixString().ShouldBe("(x0 + (x1 + x0))");
         offspring.Length.ShouldBe(5);

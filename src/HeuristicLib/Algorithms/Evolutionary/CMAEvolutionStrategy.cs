@@ -126,7 +126,7 @@ public record CMAEvolutionStrategy
         if (minimum >= maximum)
             return 0;
         if (InitialStepSizes is not null)
-            return Math.Abs(InitialStepSizes.Count == 1 ? InitialStepSizes[0] : InitialStepSizes[variable]);
+            return Math.Abs(InitialStepSizes.BroadcastAt(variable));
 
         // Halving the bounds first keeps the distance between extreme bounds finite.
         return 2 * CMAEvolutionStrategyDefaults.InitialStepSizeRatio * ((maximum / 2) - (minimum / 2));

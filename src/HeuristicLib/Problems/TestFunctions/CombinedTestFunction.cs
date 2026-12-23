@@ -38,7 +38,7 @@ public class CombinedTestFunction : IMultiObjectiveTestFunction
         var result = new double[Vector.BroadcastLength(a, b)];
         for (var i = 0; i < result.Length; i++)
         {
-            result[i] = combine(a.Count == 1 ? a[0] : a[i], b.Count == 1 ? b[0] : b[i]);
+            result[i] = combine(a.BroadcastAt(i), b.BroadcastAt(i));
         }
 
         return RealVector.FromOwnedArray(result);

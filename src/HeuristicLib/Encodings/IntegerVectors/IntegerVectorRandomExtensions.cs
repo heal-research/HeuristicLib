@@ -27,8 +27,8 @@ public static class IntegerVectorRandomExtensions
 
         public int NextIntegerVectorUniformAt(IntegerVector minimum, IntegerVector maximum, int dim)
         {
-            int low = minimum.Count == 1 ? minimum[0] : minimum[dim];
-            int high = maximum.Count == 1 ? maximum[0] : maximum[dim];
+            int low = minimum.BroadcastAt(dim);
+            int high = maximum.BroadcastAt(dim);
             return random.NextInt(low, high, inclusiveHigh: true);
         }
     }

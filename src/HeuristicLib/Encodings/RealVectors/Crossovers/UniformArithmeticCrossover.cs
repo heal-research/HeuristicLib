@@ -72,26 +72,31 @@ public record UniformArithmeticCrossover : SingleCandidateCrossover<RealVector, 
         var selectedPositions = random.NextPositions(positions, length);
         var result = new double[length];
         for (var index = 0; index < result.Length; index++)
-            result[index] = parent1[parent1.Count == 1 ? 0 : index];
+            result[index] = parent1.BroadcastAt(index);
 
         foreach (var index in selectedPositions)
         {
             var value1 = result[index];
-            var value2 = parent2[parent2.Count == 1 ? 0 : index];
+            var value2 = parent2.BroadcastAt(index);
             result[index] = RealVector.ClampAt(WeightedAverage(value1, value2, alpha), minimum, maximum, index);
         }
 
         return RealVector.FromOwnedArray(result);
     }
 
-    // The weighted average with weight alpha on the first value. A NaN weight keeps the first value. An extrapolating
-    // weight keeps equal values, so a huge weight cannot cancel them to zero; a weight in [0, 1] runs the ordinary
-    // formula, whose rounding stays within an ulp. A zero weight or a zero value adds nothing, so 0 * infinity never
-    // yields NaN. When the weighted terms of finite values overflow to opposite infinities, the result is taken as a
-    // step away from the second value, and an overflowing step saturates in its direction. An infinite value follows
-    // IEEE arithmetic, and opposite infinite values, which have no average, keep the first value.
-    internal static double WeightedAverage(double value1, double value2, double alpha)
+    /// <summary>
+    /// Computes the average of two values with weight <paramref name="alpha"/> on the first and the complementary weight
+    /// on the second.
+    /// </summary>
+    /// <remarks>
+    /// A weight outside <c>[0, 1]</c> extrapolates and keeps equal values, and <c>NaN</c> keeps the first value. A zero
+    /// weight or a zero value adds nothing, also beside an infinity. An infinite value follows IEEE arithmetic, and
+    /// opposite infinite values, which have no average, keep the first value.
+    /// </remarks>
+    public static double WeightedAverage(double value1, double value2, double alpha)
     {
+        // A huge weight must not cancel equal values to zero. A weight in [0, 1] runs the ordinary formula, whose rounding
+        // stays within an ulp.
 #pragma warning disable S1244 // exact comparison is the intended semantics here
         if (double.IsNaN(alpha) || (value1 == value2 && alpha is < 0 or > 1))
             return value1;
@@ -104,6 +109,8 @@ public record UniformArithmeticCrossover : SingleCandidateCrossover<RealVector, 
         if (!double.IsFinite(value1) || !double.IsFinite(value2))
             return double.IsNaN(value) ? value1 : value;
 
+        // The weighted terms of finite values overflowed, possibly to opposite infinities, so the result is taken as a step
+        // away from the second value. An overflowing step saturates in its direction.
         var difference = value1 - value2;
         var step = double.IsFinite(difference) ? alpha * difference : 2 * (alpha * ((value1 * 0.5) - (value2 * 0.5)));
         return value2 + step;

@@ -71,7 +71,7 @@ public record RoundedUniformArithmeticCrossover : SingleCandidateCrossover<Integ
         foreach (var index in random.NextPositions(positions, result.Length))
         {
             var value = UniformArithmeticCrossover.WeightedAverage(parent1[index], parent2[index], alpha);
-            result[index] = RealVector.RoundToIntegerAt(value, minimum, maximum, index);
+            result[index] = IntegerVector.RoundToInteger(value, minimum.BroadcastAt(index), maximum.BroadcastAt(index));
         }
 
         return IntegerVector.FromOwnedArray(result);
