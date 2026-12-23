@@ -1,6 +1,6 @@
 using HEAL.HeuristicLib.Execution;
 
-namespace HEAL.HeuristicLib.Composition;
+namespace HEAL.HeuristicLib;
 
 /// <summary>A recurring decision. Resolve each independent use in its own child scope.</summary>
 public interface ITrigger : IConfigurationNode<ITriggerExecutor>;

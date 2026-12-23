@@ -1,5 +1,4 @@
 using HEAL.HeuristicLib.CompositeCandidates;
-using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Decoding;
 using HEAL.HeuristicLib.RealVectors;
 

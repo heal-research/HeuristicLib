@@ -5,7 +5,7 @@ using HEAL.HeuristicLib.Representations;
 
 namespace HEAL.HeuristicLib.IntegerVectors;
 
-[CollectionBuilder(typeof(IntegerVectorBuilder), nameof(IntegerVectorBuilder.Create))]
+[CollectionBuilder(typeof(IntegerVector), nameof(Create))]
 public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
 {
     private const double IntegerBoundaryTolerance = 1e-12;
@@ -37,7 +37,7 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
 
     public static implicit operator RealVector(IntegerVector integerVector) => ToRealVector(integerVector);
 
-    public static IntegerVector Create(params ImmutableArray<int> elements) => new(elements);
+    public static IntegerVector Create(params ReadOnlySpan<int> elements) => FromOwnedArray(elements.ToArray());
 
     public static IntegerVector Create(IEnumerable<int> elements) => new(elements);
 

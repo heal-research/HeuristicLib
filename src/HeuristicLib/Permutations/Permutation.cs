@@ -4,7 +4,7 @@ using HEAL.HeuristicLib.Representations;
 
 namespace HEAL.HeuristicLib.Permutations;
 
-[CollectionBuilder(typeof(PermutationBuilder), nameof(PermutationBuilder.Create))]
+[CollectionBuilder(typeof(Permutation), nameof(Create))]
 public sealed class Permutation : Vector<int>, IEquatable<Permutation>
 {
     public Permutation(params ImmutableArray<int> elements)
@@ -26,7 +26,7 @@ public sealed class Permutation : Vector<int>, IEquatable<Permutation>
             ValidatePermutation();
     }
 
-    public static Permutation Create(params ImmutableArray<int> elements) => new(elements);
+    public static Permutation Create(params ReadOnlySpan<int> elements) => FromOwnedArray(elements.ToArray());
 
     public static Permutation Create(IEnumerable<int> elements) => new(elements);
 

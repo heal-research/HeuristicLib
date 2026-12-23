@@ -12,7 +12,7 @@ public class SelfAdaptiveEvolutionStrategyTests
         var algorithm = EvolutionStrategy.SelfAdaptive(initialStepSize: 0.5, populationSize: 1, numberOfChildren: 1,
             strategy: EvolutionStrategyType.Plus, maximumGenerations: 1, reevaluation: Trigger.EveryIteration());
         var parent = new SelfAdaptiveCandidate<RealVector, RealVector>(
-            RealVector.Create(new double[3]), RealVector.Create(new[] { 0.1, 0.2, 0.3 }));
+            RealVector.Create(new double[3]), RealVector.Create(0.1, 0.2, 0.3));
         // The origin must beat the mutated child once its stale score is replaced.
         var initial = Population.From([parent.ToEvaluated(new ObjectiveVector(double.PositiveInfinity))]).ToPopulationState();
 

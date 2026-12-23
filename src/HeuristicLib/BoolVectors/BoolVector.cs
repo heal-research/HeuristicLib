@@ -3,7 +3,7 @@ using HEAL.HeuristicLib.Representations;
 
 namespace HEAL.HeuristicLib.BoolVectors;
 
-[CollectionBuilder(typeof(BoolVectorBuilder), nameof(BoolVectorBuilder.Create))]
+[CollectionBuilder(typeof(BoolVector), nameof(Create))]
 public sealed class BoolVector : Vector<bool>, IEquatable<BoolVector>
 {
     public BoolVector(params ImmutableArray<bool> elements)
@@ -14,7 +14,7 @@ public sealed class BoolVector : Vector<bool>, IEquatable<BoolVector>
 
     public static implicit operator BoolVector(bool value) => new(value);
 
-    public static BoolVector Create(params ImmutableArray<bool> elements) => new(elements);
+    public static BoolVector Create(params ReadOnlySpan<bool> elements) => FromOwnedArray(elements.ToArray());
 
     public static BoolVector Create(IEnumerable<bool> elements) => new(elements);
 

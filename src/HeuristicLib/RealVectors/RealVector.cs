@@ -7,7 +7,7 @@ using HEAL.HeuristicLib.Representations;
 
 namespace HEAL.HeuristicLib.RealVectors;
 
-[CollectionBuilder(typeof(RealVectorBuilder), nameof(RealVectorBuilder.Create))]
+[CollectionBuilder(typeof(RealVector), nameof(Create))]
 [SuppressMessage("Blocker Code Smell", "S3877:Exceptions should not be thrown from unexpected methods")]
 public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 {
@@ -146,7 +146,7 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     public static implicit operator RealVector(double value) => new(value);
 
-    public static RealVector Create(params ImmutableArray<double> elements) => new(elements);
+    public static RealVector Create(params ReadOnlySpan<double> elements) => FromOwnedArray(elements.ToArray());
 
     public static RealVector Create(IEnumerable<double> elements) => new(elements);
 

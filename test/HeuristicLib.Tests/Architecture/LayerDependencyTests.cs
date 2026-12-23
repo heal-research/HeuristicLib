@@ -255,6 +255,7 @@ public sealed class LayerDependencyTests
     [InlineData("Evolutionary/Selectors", "Evolutionary", "Content")]
     [InlineData("Operators/Mutators", "Operators", "Content")]
     [InlineData("Core/Operators", "Core", "Content")]
+    [InlineData("Core/SearchSpaces", "Core", "Vocabulary")]
     [InlineData("Core/Observation", "Core", "Observation")]
     [InlineData("Core/Observation/Algorithms", "Core", "Observation")]
     [InlineData("Execution", "Execution", "Execution")]
@@ -700,12 +701,12 @@ public sealed class LayerDependencyTests
             var targetType = symbol as INamedTypeSymbol ?? symbol.ContainingType;
             var targetKind = targetType is null ? null : KindOfPath(Folder(targetType));
 
-            if (sourceKind is "Content" or "Observation" or "Execution" or "Declarations" or "RunHosting" or "Configuration" &&
+            if (sourceKind is "Vocabulary" or "Content" or "Observation" or "Execution" or "Declarations" or "RunHosting" or "Configuration" &&
                 targetKind == "Analysis")
                 found.Add($"{path} | {sourceKind} -> Analysis");
 
             // Configuration hosting and run hosting are independent modules of L4, so run hosting is checked like a lower layer.
-            if (sourceKind is "Content" or "Observation" or "Execution" or "Declarations" or "RunHosting" &&
+            if (sourceKind is "Vocabulary" or "Content" or "Observation" or "Execution" or "Declarations" or "RunHosting" &&
                 targetType is not null && IsConfigurationHosting(targetType))
                 found.Add($"{path} | {sourceKind} -> Configuration");
 

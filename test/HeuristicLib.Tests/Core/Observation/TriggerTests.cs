@@ -1,4 +1,4 @@
-namespace HEAL.HeuristicLib.Tests.Composition.Algorithms;
+namespace HEAL.HeuristicLib.Tests.Core.Observation;
 
 public sealed class TriggerTests
 {
