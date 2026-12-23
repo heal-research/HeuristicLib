@@ -97,6 +97,18 @@ public sealed class VectorTests
         BoolVector.Create(true, false).All(static value => value).ShouldBeFalse();
     }
 
+    // Create([...]) fits several overloads, so this test fails to compile when none of them is preferred.
+    [Fact]
+    public void Create_AcceptsACollectionExpression()
+    {
+#pragma warning disable S3878 // The collection expressions are what this test is about.
+        RealVector.Create([1, 2]).ShouldBe(RealVector.Create(1, 2));
+        IntegerVector.Create([1, 2]).ShouldBe(IntegerVector.Create(1, 2));
+        BoolVector.Create([true, false]).ShouldBe(BoolVector.Create(true, false));
+        Permutation.Create([1, 0]).ShouldBe(Permutation.Create(1, 0));
+#pragma warning restore S3878
+    }
+
     [Fact]
     public void DefaultImmutableArrays_AreNormalizedToEmptyVectors()
     {

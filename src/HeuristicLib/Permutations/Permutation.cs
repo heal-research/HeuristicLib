@@ -26,7 +26,12 @@ public sealed class Permutation : Vector<int>, IEquatable<Permutation>
             ValidatePermutation();
     }
 
+    // The priority makes Create([a, b]) choose this overload, which would otherwise tie with the ImmutableArray one.
+    [OverloadResolutionPriority(1)]
     public static Permutation Create(params ReadOnlySpan<int> elements) => FromOwnedArray(elements.ToArray());
+
+    /// <summary>Creates a permutation backed by <paramref name="elements"/> without copying it.</summary>
+    public static Permutation Create(ImmutableArray<int> elements) => new(elements);
 
     public static Permutation Create(IEnumerable<int> elements) => new(elements);
 

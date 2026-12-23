@@ -146,7 +146,12 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     public static implicit operator RealVector(double value) => new(value);
 
+    // The priority makes Create([a, b]) choose this overload, which would otherwise tie with the ImmutableArray one.
+    [OverloadResolutionPriority(1)]
     public static RealVector Create(params ReadOnlySpan<double> elements) => FromOwnedArray(elements.ToArray());
+
+    /// <summary>Creates a vector backed by <paramref name="elements"/> without copying it.</summary>
+    public static RealVector Create(ImmutableArray<double> elements) => new(elements);
 
     public static RealVector Create(IEnumerable<double> elements) => new(elements);
 

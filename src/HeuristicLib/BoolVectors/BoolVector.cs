@@ -14,7 +14,12 @@ public sealed class BoolVector : Vector<bool>, IEquatable<BoolVector>
 
     public static implicit operator BoolVector(bool value) => new(value);
 
+    // The priority makes Create([a, b]) choose this overload, which would otherwise tie with the ImmutableArray one.
+    [OverloadResolutionPriority(1)]
     public static BoolVector Create(params ReadOnlySpan<bool> elements) => FromOwnedArray(elements.ToArray());
+
+    /// <summary>Creates a vector backed by <paramref name="elements"/> without copying it.</summary>
+    public static BoolVector Create(ImmutableArray<bool> elements) => new(elements);
 
     public static BoolVector Create(IEnumerable<bool> elements) => new(elements);
 

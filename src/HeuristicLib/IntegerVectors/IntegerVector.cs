@@ -37,7 +37,12 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
 
     public static implicit operator RealVector(IntegerVector integerVector) => ToRealVector(integerVector);
 
+    // The priority makes Create([a, b]) choose this overload, which would otherwise tie with the ImmutableArray one.
+    [OverloadResolutionPriority(1)]
     public static IntegerVector Create(params ReadOnlySpan<int> elements) => FromOwnedArray(elements.ToArray());
+
+    /// <summary>Creates a vector backed by <paramref name="elements"/> without copying it.</summary>
+    public static IntegerVector Create(ImmutableArray<int> elements) => new(elements);
 
     public static IntegerVector Create(IEnumerable<int> elements) => new(elements);
 

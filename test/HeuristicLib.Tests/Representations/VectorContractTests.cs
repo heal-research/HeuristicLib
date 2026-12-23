@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using CsCheck;
 using HEAL.HeuristicLib.BoolVectors;
 using HEAL.HeuristicLib.IntegerVectors;
@@ -19,6 +20,8 @@ public abstract class VectorContractTests<TVector, TElement>
 
     protected abstract TVector Create(TElement[] elements);
 
+    protected abstract TVector Create(ImmutableArray<TElement> elements);
+
     protected abstract TVector FromOwnedArray(TElement[] elements);
 
     /// <summary>Returns valid elements that differ from <paramref name="elements" /> at <paramref name="index" />, or null when no such vector exists.</summary>
@@ -38,7 +41,7 @@ public abstract class VectorContractTests<TVector, TElement>
     [Fact]
     public void Equality_IsConsistentWithHashCode()
     {
-        Should.NotThrow(() => Elements.Select(Create).Equality());
+        Should.NotThrow(() => Elements.Select(elements => Create(elements)).Equality());
     }
 
     // Distinct vectors may share a hash code, so no single pair has to differ. A hash code that ignores the elements
@@ -90,21 +93,25 @@ public abstract class VectorContractTests<TVector, TElement>
     }
 
     [Fact]
-    public void Create_CopiesItsSource_AndFromOwnedArray_SharesIt()
+    public void Create_CopiesAnArray_AndSharesAnImmutableOrOwnedArray()
     {
         ElementsWithIndex.Sample(sample =>
         {
             if (ChangedAt(sample.Elements, sample.Index) is not { } changed)
                 return;
             var copiedSource = (TElement[])sample.Elements.Clone();
+            var immutableSource = (TElement[])sample.Elements.Clone();
             var ownedSource = (TElement[])sample.Elements.Clone();
             var copied = Create(copiedSource);
+            var immutable = Create(ImmutableCollectionsMarshal.AsImmutableArray(immutableSource));
             var owned = FromOwnedArray(ownedSource);
 
             changed.CopyTo(copiedSource, 0);
+            changed.CopyTo(immutableSource, 0);
             changed.CopyTo(ownedSource, 0);
 
             copied.ShouldBe(Create(sample.Elements));
+            immutable.ShouldBe(Create(changed));
             owned.ShouldBe(Create(changed));
         });
     }
@@ -146,6 +153,8 @@ public sealed class RealVectorContractTests : VectorContractTests<RealVector, do
 
     protected override RealVector Create(double[] elements) => RealVector.Create(elements);
 
+    protected override RealVector Create(ImmutableArray<double> elements) => RealVector.Create(elements);
+
     protected override RealVector FromOwnedArray(double[] elements) => RealVector.FromOwnedArray(elements);
 
     protected override double[] ChangedAt(double[] elements, int index) => With(elements, index, elements[index] is 1.0 ? 2.0 : 1.0);
@@ -178,6 +187,8 @@ public sealed class IntegerVectorContractTests : VectorContractTests<IntegerVect
 
     protected override IntegerVector Create(int[] elements) => IntegerVector.Create(elements);
 
+    protected override IntegerVector Create(ImmutableArray<int> elements) => IntegerVector.Create(elements);
+
     protected override IntegerVector FromOwnedArray(int[] elements) => IntegerVector.FromOwnedArray(elements);
 
     protected override int[] ChangedAt(int[] elements, int index) => RealVectorContractTests.With(elements, index, elements[index] == 1 ? 2 : 1);
@@ -194,6 +205,8 @@ public sealed class BoolVectorContractTests : VectorContractTests<BoolVector, bo
     protected override Gen<bool[]> Elements => Gen.Bool.Array[0, 6];
 
     protected override BoolVector Create(bool[] elements) => BoolVector.Create(elements);
+
+    protected override BoolVector Create(ImmutableArray<bool> elements) => BoolVector.Create(elements);
 
     protected override BoolVector FromOwnedArray(bool[] elements) => BoolVector.FromOwnedArray(elements);
 
@@ -212,6 +225,8 @@ public sealed class PermutationContractTests : VectorContractTests<Permutation, 
         Gen.Int[0, 6].SelectMany(length => Gen.Shuffle(Enumerable.Range(0, length).ToList())).Select(elements => elements.ToArray());
 
     protected override Permutation Create(int[] elements) => Permutation.Create(elements);
+
+    protected override Permutation Create(ImmutableArray<int> elements) => Permutation.Create(elements);
 
     protected override Permutation FromOwnedArray(int[] elements) => Permutation.FromOwnedArray(elements);
 

@@ -32,10 +32,10 @@ public sealed class PermutationTests
         var immutable = elements.ToImmutableArray();
         (string Name, Func<Permutation> Construct)[] constructors =
         [
-#pragma warning disable S3220 // The ImmutableArray arguments deliberately target the params overloads.
+#pragma warning disable S3220 // The ImmutableArray argument deliberately targets the params overload.
             ("constructor from immutable array", () => new Permutation(immutable)),
-            ("Create from immutable array", () => Permutation.Create(immutable)),
 #pragma warning restore S3220
+            ("Create from immutable array", () => Permutation.Create(immutable)),
             ("constructor from enumerable", () => new Permutation((IEnumerable<int>)elements)),
             ("Create from enumerable", () => Permutation.Create((IEnumerable<int>)elements)),
             ("FromOwnedArray", () => Permutation.FromOwnedArray([.. elements])),
