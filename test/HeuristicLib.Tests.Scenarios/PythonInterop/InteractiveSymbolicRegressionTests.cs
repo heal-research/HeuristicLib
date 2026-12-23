@@ -110,6 +110,43 @@ public sealed class InteractiveSymbolicRegressionTests
         callbackCount.ShouldBe(1);
     }
 
+    [Theory]
+    [InlineData("add,variable", false)]
+    [InlineData("add,variable,constant", true)]
+    [InlineData("add,variable, Constant ", true)]
+    public void BuildSearchSpace_AllowsConstantsOnlyWhenTheyAreAmongTheSymbols(string symbols, bool allowsConstants)
+    {
+        var searchSpace = InteractiveSymbolicRegression.BuildSearchSpace(symbols.Split(','), ["x"], useLinearScaling: false, TreeLength, TreeDepth);
+
+        searchSpace.Symbols.OfType<ConstantSymbol>().Any().ShouldBe(allowsConstants);
+        searchSpace.AllowsVariables.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Run_WithoutConstants_FindsExpressionsOfVariablesOnly()
+    {
+        var algorithm = InteractiveSymbolicRegression.CreateAlgorithm()
+            .WithParameterValue("PopulationSize", 20)
+            .WithParameterValue("MaximumGenerations", 5)
+            .WithParameterValue("MutationRate", 1.0);
+
+        var population = InteractiveSymbolicRegression.Run(
+            [-1.0, 0.0, 1.0, 2.0],
+            [1.0, 0.0, 1.0, 4.0],
+            (_, objectives) => objectives.Select(objective => objective.ToArray()).ToArray(),
+            algorithm,
+            ["add", "mul", "variable"],
+            TreeLength,
+            TreeDepth,
+            useLinearScaling: false,
+            Seed,
+            TestContext.Current.CancellationToken);
+
+        population.EvaluatedCandidates
+            .SelectMany(candidate => candidate.Candidate.TraversePreOrder())
+            .ShouldAllBe(node => !(node is NumericConstantExpressionNode));
+    }
+
     private const int TreeLength = 7;
     private const int TreeDepth = 3;
     private const int Seed = 42;
