@@ -88,6 +88,18 @@ public sealed class TsplibTspInstanceProviderTests
         withoutTour.BestKnownQuality.ShouldBeNull();
     }
 
+    // The parser keeps one line per COMMENT and adds a line break after each.
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("COMMENT :  29 cities \n", "29 cities")]
+    [InlineData("COMMENT : 29 cities\nCOMMENT : (Groetschel)\n", "29 cities\n(Groetschel)")]
+    public void LoadData_DescribesTheInstanceByItsComment(string comment, string expected)
+    {
+        using var file = new TemporaryFile($"NAME : one\n{comment}TYPE : TSP\nDIMENSION : 1\nEDGE_WEIGHT_TYPE : EUC_2D\nNODE_COORD_SECTION\n1 0 0\nEOF\n");
+
+        TsplibTspInstanceProvider.LoadData(file.Path).Description.ReplaceLineEndings("\n").ShouldBe(expected);
+    }
+
     private static string LoadFailure(string content)
     {
         using var file = new TemporaryFile(content);

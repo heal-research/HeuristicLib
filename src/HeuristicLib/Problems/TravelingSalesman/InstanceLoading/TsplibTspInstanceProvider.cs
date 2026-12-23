@@ -36,7 +36,8 @@ public static class TsplibTspInstanceProvider
                 TSPLIBEdgeWeightTypes.Unknown => throw new InvalidDataException($"The TSP instance {parser.Name} does not specify an EDGE_WEIGHT_TYPE."),
                 _ => throw new InvalidDataException($"The edge weight type {parser.EdgeWeightType} is not supported.")
             },
-            Name = parser.Name
+            Name = parser.Name,
+            Description = parser.Comment.Trim()
         };
         if (!string.IsNullOrEmpty(tourFile))
         {
