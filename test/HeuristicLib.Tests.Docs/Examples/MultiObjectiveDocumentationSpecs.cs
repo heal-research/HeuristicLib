@@ -162,7 +162,7 @@ public sealed class MultiObjectiveDocumentationSpecs
             minimum: [2.0, 2.0],
             maximum: [12.0, 25.0]);
 
-        var problem = new FuncProblem<RealVector, BoundedRealVectorSearchSpace>(
+        var problem = FuncProblem.Create(
             (RealVector candidate) =>
             {
                 var radius = candidate[0];
