@@ -14,6 +14,7 @@ The algorithms of the core package, the operators each one requires and the valu
 | `CMAEvolutionStrategy`                  | `CMAEvolutionStrategyState`  | none                              | `Creator`, `Evaluator`, `Interceptor`                                                        | Hansen and Ostermeier (2001)       |
 | `NSGA2<T>`                              | `PopulationState<T>`         | `Creator`, `Crossover`, `Mutator` | `Selector`, `Replacer`, `Evaluator`, `Refiner`, `Interceptor`                                | Deb et al. (2002)                  |
 | `HillClimber<T>`                        | `SingleSolutionState<T>`     | `Creator`, `Mutator`              | `Evaluator`, `Refiner`, `Interceptor`                                                        |                                    |
+| `RandomSearch<T>`                       | `SingleSolutionState<T>`     | `Creator`                         | `Evaluator`, `Refiner`, `Interceptor`                                                        | Brooks (1958)                      |
 
 `For(problem, ...)` and `For(searchSpace, ...)` fill missing required operators from [recommendations](#operator-recommendations). Optional operators are never filled from recommendations. `CMAEvolutionStrategy` optimizes real vectors only. It requires no operators, so it has neither `Create(...)` nor `For(...)`.
 
@@ -93,6 +94,16 @@ The learning rates and recombination weights are not settings. They follow from 
 
 With `BatchSize` equal to `MaxNeighbors`, both directions inspect the full neighborhood of 100 sampled candidates. [Compare the two directions with smaller batches](/guide/fundamentals/algorithms#how-a-hill-climber-chooses-a-neighbor).
 
+### `RandomSearchDefaults`
+
+| Setting             | Default            |
+| ------------------- | ------------------ |
+| `MaximumCandidates` | 100,000            |
+| `BatchSize`         | 100                |
+| `Evaluator`         | `ProblemEvaluator` |
+
+Every batch yields one state with the best candidate so far. The last batch is cut so that a run creates exactly `MaximumCandidates` candidates. Set it to `null` to remove the limit.
+
 For algorithms with `MaximumGenerations`, setting it to `null` removes the generation limit. Supply a terminator or external budget if needed. Record the settings you rely on when a result must stay reproducible.
 
 ## Reevaluation of retained candidates {#reevaluate-retained-candidates}
@@ -126,6 +137,8 @@ With comma selection, random parent selection and no mutation strength adaptatio
 
 Hill Climber reevaluates the incumbent before examining neighbors. If no neighbor improves on the refreshed score, the run publishes the reevaluated incumbent once and stops, even when its score stayed the same. Without reevaluation, a step with no improvement produces no new state.
 
+`RandomSearch` has no `Reevaluation` setting, because the candidate it keeps does not influence which candidates it creates next.
+
 ALPS checks the trigger once per generation and calls the evaluator separately for each nonempty layer before forming any mating pools. Reevaluation preserves birth generations and layer membership and skips refinement. With batch-based environmental updates, layers can therefore see different environments.
 
 `CMAEvolutionStrategy` has no `Reevaluation` setting, because it retains no candidates. Every generation samples new ones and learns only from their fresh scores. The best score of the previous generation is used only to count generations with equal quality. When the objective changes during a run, the distribution widens again and follows the new optimum. Once the run has ended by itself, for example as `Converged`, it no longer notices a change. Start a new run in that case, because continuing from the last state would end at once.
@@ -157,6 +170,7 @@ A problem's recommendation wins over its search space's.
 ## References
 
 - Affenzeller, M. and Wagner, S. (2005). [Offspring selection: A new self-adaptive selection scheme for genetic algorithms](https://doi.org/10.1007/3-211-27389-1_52). Adaptive and Natural Computing Algorithms, 218–221.
+- Brooks, S. H. (1958). [A discussion of random methods for seeking maxima](https://doi.org/10.1287/opre.6.2.244). Operations Research 6(2), 244–251.
 - Deb, K., Pratap, A., Agarwal, S. and Meyarivan, T. (2002). [A fast and elitist multiobjective genetic algorithm: NSGA-II](https://doi.org/10.1109/4235.996017). IEEE Transactions on Evolutionary Computation 6(2), 182–197.
 - Hansen, N. (2016). [The CMA evolution strategy: A tutorial](https://arxiv.org/abs/1604.00772). arXiv:1604.00772.
 - Hansen, N. and Ostermeier, A. (2001). [Completely derandomized self-adaptation in evolution strategies](https://doi.org/10.1162/106365601750190398). Evolutionary Computation 9(2), 159–195.

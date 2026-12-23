@@ -13,6 +13,7 @@ public sealed class ConcreteAlgorithmResolutionTests
     [InlineData(nameof(OffspringSelectionGeneticAlgorithm<int>))]
     [InlineData(nameof(EvolutionStrategy<int>))]
     [InlineData(nameof(NSGA2<int>))]
+    [InlineData(nameof(RandomSearch<int>))]
     public async Task EachScopeKeepsItsExecutorsAndAChildScopeObservesOnlyItsOwn(string kind)
     {
         var creatorPreparations = 0;
@@ -98,6 +99,13 @@ public sealed class ConcreteAlgorithmResolutionTests
             return (hillClimber, counter => solutionInterceptor.Invocations.Counting(counter));
         }
 
+        if (kind == nameof(RandomSearch<int>))
+        {
+            var solutionInterceptor = new IdentityInterceptor<SingleSolutionState<int>>(prepareInterceptor);
+            var randomSearch = new RandomSearch<int> { Creator = creator, Interceptor = solutionInterceptor, MaximumCandidates = 1 };
+            return (randomSearch, counter => solutionInterceptor.Invocations.Counting(counter));
+        }
+
         if (kind == nameof(OffspringSelectionGeneticAlgorithm<int>))
         {
             var offspringSelectionInterceptor = new IdentityInterceptor<OffspringSelectionState<int>>(prepareInterceptor);
@@ -162,7 +170,7 @@ public sealed class ConcreteAlgorithmResolutionTests
     {
         return algorithm switch
         {
-            HillClimber<int> => Run<SingleSolutionState<int>>(scope, algorithm),
+            HillClimber<int> or RandomSearch<int> => Run<SingleSolutionState<int>>(scope, algorithm),
             OffspringSelectionGeneticAlgorithm<int> => Run<OffspringSelectionState<int>>(scope, algorithm),
             _ => Run<PopulationState<int>>(scope, algorithm)
         };

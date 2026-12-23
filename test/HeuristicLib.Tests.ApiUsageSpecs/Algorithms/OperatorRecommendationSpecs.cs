@@ -177,6 +177,7 @@ public class OperatorRecommendationSpecs
         NSGA2<Permutation> nsga2 = NSGA2.For(problem);
         HillClimber<Permutation> hillClimber =
             HillClimber.For(problem);
+        RandomSearch<Permutation> randomSearch = RandomSearch.For(problem);
 
         evolutionStrategy.Creator.ShouldBeOfType<RandomPermutationCreator>();
         evolutionStrategy.Mutator.ShouldBeOfType<InversionMutator>();
@@ -188,6 +189,8 @@ public class OperatorRecommendationSpecs
 
         hillClimber.Creator.ShouldBeOfType<RandomPermutationCreator>();
         hillClimber.Mutator.ShouldBeOfType<InversionMutator>();
+
+        randomSearch.Creator.ShouldBeOfType<RandomPermutationCreator>();
     }
 
     [Fact]
@@ -201,6 +204,7 @@ public class OperatorRecommendationSpecs
             NSGA2.For(searchSpace);
         HillClimber<Permutation> hillClimber =
             HillClimber.For(searchSpace);
+        RandomSearch<Permutation> randomSearch = RandomSearch.For(searchSpace);
 
         evolutionStrategy.Creator.ShouldBeOfType<RandomPermutationCreator>();
         evolutionStrategy.Mutator.ShouldBeOfType<InversionMutator>();
@@ -212,6 +216,8 @@ public class OperatorRecommendationSpecs
 
         hillClimber.Creator.ShouldBeOfType<RandomPermutationCreator>();
         hillClimber.Mutator.ShouldBeOfType<InversionMutator>();
+
+        randomSearch.Creator.ShouldBeOfType<RandomPermutationCreator>();
     }
 
     /// <summary>
@@ -227,10 +233,12 @@ public class OperatorRecommendationSpecs
             NSGA2.Create(new RandomPermutationCreator(), new EdgeRecombinationCrossover(), new InversionMutator());
         HillClimber<Permutation> hillClimber =
             HillClimber.Create(new RandomPermutationCreator(), new InversionMutator());
+        RandomSearch<Permutation> randomSearch = RandomSearch.Create(new RandomPermutationCreator());
 
         evolutionStrategy.Creator.ShouldBeOfType<RandomPermutationCreator>();
         nsga2.Crossover.ShouldBeOfType<EdgeRecombinationCrossover>();
         hillClimber.Mutator.ShouldBeOfType<InversionMutator>();
+        randomSearch.Creator.ShouldBeOfType<RandomPermutationCreator>();
     }
 
     private static RealMatrix SymmetricMatrix() => new(new double[,]

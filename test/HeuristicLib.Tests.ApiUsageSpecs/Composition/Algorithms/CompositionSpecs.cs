@@ -2,6 +2,7 @@ using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.LocalSearch;
 using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.TestFunctions;
+using HEAL.HeuristicLib.TravelingSalesman;
 using UniformDistributedCreator = HEAL.HeuristicLib.RealVectors.UniformDistributedCreator;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Composition.Algorithms;
@@ -40,6 +41,22 @@ public class CompositionSpecs
           cancellationToken: TestContext.Current.CancellationToken);
 
         problem.SearchSpace.Contains(finalState.EvaluatedCandidate.Candidate).ShouldBeTrue();
+    }
+
+    // Random search as the first stage gives the hill climber a better start than a single random candidate.
+    [Fact]
+    public void RandomSearch_CanSupplyTheStartOfAHillClimber()
+    {
+        var problem = new TravelingSalesmanProblem();
+        var search = RandomSearch.For(problem, maximumCandidates: 200, batchSize: 50);
+
+        var states = search.Then(HillClimber.For(problem)).RunStreaming(
+            problem,
+            RandomNumberGenerator.Create(333),
+            cancellationToken: TestContext.Current.CancellationToken).ToList();
+
+        states.Count.ShouldBeGreaterThan(4, "The hill climber improves the best of the four random batches.");
+        states.Select(state => state.EvaluatedCandidate.ObjectiveVector[0]).ShouldBeInOrder(SortDirection.Descending);
     }
 
     private static TestFunctionProblem CreateRastriginProblem(int dimension)

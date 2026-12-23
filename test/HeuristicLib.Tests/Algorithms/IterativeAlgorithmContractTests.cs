@@ -61,7 +61,7 @@ public abstract class IterativeAlgorithmContractTests<TCandidate, TSearchSpace, 
     {
         ExemptIfDeclared(nameof(EveryState_HasConfiguredPopulationSize), name);
         if (PopulationSize is not { } size)
-            Assert.Skip("Not applicable: HillClimber has one solution and no population size setting.");
+            Assert.Skip("Not applicable: the algorithm keeps one solution and has no population size setting.");
         else
             foreach (var state in Stream(name, 42))
                 Members(state).Count.ShouldBe(size);
@@ -143,6 +143,19 @@ public sealed class HillClimberAlgorithmContractTests
     protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(SingleSolutionState<RealVector> state) => [state.EvaluatedCandidate];
     protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, SingleSolutionState<RealVector>>>> Implementations =>
         new Dictionary<string, Func<IAlgorithm<RealVector, SingleSolutionState<RealVector>>>> { ["HillClimber"] = () => AlgorithmTrial.Climber(Problem.SearchSpace).TerminatedAfterIterations(5) };
+}
+
+public sealed class RandomSearchAlgorithmContractTests
+    : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>
+{
+    public static TheoryData<string> Names => new() { "RandomSearch" };
+    protected override TestFunctionProblem Problem { get; } = new(new SphereFunction(3));
+    protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(SingleSolutionState<RealVector> state) => [state.EvaluatedCandidate];
+    protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, SingleSolutionState<RealVector>>>> Implementations =>
+        new Dictionary<string, Func<IAlgorithm<RealVector, SingleSolutionState<RealVector>>>>
+        {
+            ["RandomSearch"] = () => new RandomSearch<RealVector> { Creator = new UniformDistributedCreator(Problem.SearchSpace), MaximumCandidates = 18, BatchSize = 4 }
+        };
 }
 
 internal static class AlgorithmTrial

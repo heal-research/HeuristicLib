@@ -8,6 +8,7 @@ Select an algorithm to follow one decision through a worked example.
 
 | Algorithm                                                                 | Use it when                                                                             |
 | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [`RandomSearch`](/reference/algorithms#randomsearchdefaults)              | You want to know whether another algorithm beats independent random candidates          |
 | [`HillClimber`](../algorithms/hill-climber)                               | A meaningful local mutation exists and a fast baseline is useful                        |
 | [`GeneticAlgorithm`](../algorithms/genetic-algorithm)                     | A population and recombination can explore a broad search space                         |
 | [`OffspringSelectionGeneticAlgorithm`](../algorithms/offspring-selection) | You want to screen children against their parents                                       |
