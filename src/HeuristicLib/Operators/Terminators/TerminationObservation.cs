@@ -49,7 +49,9 @@ public static class TerminationObservations
             ObservationSource.Create<Termination, TCandidate, TerminationObservation<TCandidate>>(terminator);
 
         /// <summary>Records this terminator's successful calls into the receiver, wherever this configuration is placed.</summary>
-        public Observed<Termination, TCandidate, TerminationObservation<TCandidate>> Observed(IObservationReceiver<TerminationObservation<TCandidate>> receiver) =>
-            new(terminator, receiver);
+        public ObservedOperator<Termination, TCandidate, TerminationObservation<TCandidate>> Observed(IObservationReceiver<TerminationObservation<TCandidate>> receiver)
+        {
+            return new(terminator, receiver);
+        }
     }
 }

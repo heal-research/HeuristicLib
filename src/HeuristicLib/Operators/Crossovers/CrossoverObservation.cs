@@ -47,7 +47,9 @@ public static class CrossoverObservations
             ObservationSource.Create<Crossover, TCandidate, CrossoverObservation<TCandidate>>(crossover);
 
         /// <summary>Records this crossover's successful calls into the receiver, wherever this configuration is placed.</summary>
-        public Observed<Crossover, TCandidate, CrossoverObservation<TCandidate>> Observed(IObservationReceiver<CrossoverObservation<TCandidate>> receiver) =>
-            new(crossover, receiver);
+        public ObservedOperator<Crossover, TCandidate, CrossoverObservation<TCandidate>> Observed(IObservationReceiver<CrossoverObservation<TCandidate>> receiver)
+        {
+            return new(crossover, receiver);
+        }
     }
 }

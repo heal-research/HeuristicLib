@@ -50,7 +50,7 @@ public class NumericParameterFittingSpecs
         var original = (Constant(1.0) * Variable("x") + Constant(0.0)).Build();
 
         var fitted = new NumericParameterFittingRefiner { MaximumIterations = 10 }
-            .RefineCandidate(original, RandomNumberGenerator.Create(42), problem.SearchSpace, problem);
+            .RefineCandidate(original, RandomNumberGenerator.Create(42), problem.SearchSpace, problem, TestContext.Current.CancellationToken);
 
         ConstantValues(fitted).ShouldBe([2.5, 1.3], tolerance: 1e-6);
         ConstantValues(original).ShouldBe([1.0, 0.0]);
@@ -191,7 +191,7 @@ public class NumericParameterFittingSpecs
             MaximumGenerations = 10,
             Creator = new RampedHalfAndHalfTreeCreator(),
             Crossover = new SubtreeCrossover(),
-            Mutator = ChoosePerItem.Create(
+            Mutator = ChoosePerItemOperator.Create(
                 new NodeReplacementMutator(),
                 new LocalPerturbationMutator(),
                 new SubtreeMutator()),

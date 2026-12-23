@@ -107,6 +107,18 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     ],
                 },
                 {
+                    text: "Configuration discovery and persistence",
+                    items: [
+                        { text: "Overview", link: "/guide/configuration/" },
+                        { text: "Configuration catalogs", link: "/guide/configuration/catalogs" },
+                        { text: "Inspecting configurations", link: "/guide/configuration/descriptions" },
+                        { text: "Finding compatible components", link: "/guide/configuration/compatibility" },
+                        { text: "Configuration documents", link: "/guide/configuration/documents" },
+                        { text: "Constructing configurations", link: "/guide/configuration/construction" },
+                        { text: "Saving and loading configurations", link: "/guide/configuration/persistence" },
+                    ],
+                },
+                {
                     text: "Extending HeuristicLib",
                     items: [{ text: "Choose an extension point", link: "/extend/" }],
                 },
@@ -132,7 +144,10 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                 },
                 {
                     text: "Interop",
-                    items: [{ text: "Python", link: "/guide/interop/python" }],
+                    items: [
+                        { text: "Integrating external applications", link: "/guide/interop/configuration" },
+                        { text: "Python", link: "/guide/interop/python" },
+                    ],
                 },
             ],
             "/examples/": [
@@ -163,6 +178,10 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     ],
                 },
                 {
+                    text: "Configuration",
+                    items: [{ text: "Build and save a search", link: "/examples/configuration" }],
+                },
+                {
                     text: "Connect from Python",
                     items: [
                         {
@@ -180,6 +199,13 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                 {
                     text: "Foundations",
                     items: [{ text: "How execution works", link: "/extend/how-execution-works" }],
+                },
+                {
+                    text: "Configuration authoring",
+                    items: [
+                        { text: "Authoring discoverable configurations", link: "/extend/configuration" },
+                        { text: "Advanced configuration authoring", link: "/extend/configuration-advanced" },
+                    ],
                 },
                 {
                     text: "Operators",
@@ -216,6 +242,10 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                         { text: "Glossary", link: "/reference/glossary" },
                         { text: "Candidate model", link: "/reference/candidate-model" },
                     ],
+                },
+                {
+                    text: "Formats",
+                    items: [{ text: "Configuration document format", link: "/reference/configuration-format" }],
                 },
                 {
                     text: "Catalogs",

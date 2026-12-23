@@ -1,0 +1,249 @@
+using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Operators;
+using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
+
+namespace HEAL.HeuristicLib.Tests.Configuration;
+
+// A handwritten consumer declares what the parameter generator leaves to it, such as lists of configurations.
+public sealed class HandwrittenDeclarationTests
+{
+    private static readonly ConfigurationCatalog Catalog =
+        ConfigurationCatalog.Discover(typeof(HandwrittenDeclarationTests).Assembly)
+            .Where((id, _) => id == "Consumer.FixedOffset" || id.StartsWith("Handwritten.", StringComparison.Ordinal));
+
+    // One definition fills the constructor's list, an init list and an init reference list.
+    private static readonly ConfigurationDocument Draft = new ConfigurationDocument(new ConfigurationDefinition("Handwritten.Roster",
+    [
+        ("Leads", new Value.Sequence([new Value.Reference("shared")])),
+        ("Members", new Value.Sequence(
+            [new Value.Reference("shared"), new ConfigurationDefinition("Consumer.FixedOffset", [("Offset", 1.5)])])),
+        ("Watched", new Value.Sequence([new Value.Reference("shared")]))
+    ])).WithDefinition("shared", new ConfigurationDefinition("Consumer.FixedOffset", [("Offset", 0.5)]));
+
+    [Fact]
+    public void InitListsBuildWithOneInstancePerDefinition()
+    {
+        Catalog.CheckBuild<Roster>(Draft).Diagnostics.ShouldBeEmpty();
+
+        var roster = Catalog.Build<Roster>(Draft);
+
+        var shared = roster.Leads.ShouldHaveSingleItem().ShouldBeOfType<ConsumerOffset>();
+        shared.Offset.ShouldBe(0.5);
+        roster.Members.Count.ShouldBe(2);
+        roster.Members[0].ShouldBeSameAs(shared);
+        roster.Members[1].ShouldBe(new ConsumerOffset(1.5));
+        roster.Watched.ShouldHaveSingleItem().ShouldBeSameAs(shared);
+    }
+
+    // Only a property can mark a required input, so a required field is rejected whether or not a parameter declares it.
+    [Theory]
+    [InlineData("Handwritten.UndeclaredField")]
+    [InlineData("Handwritten.DeclaredField")]
+    public void ARequiredFieldIsRejectedAsAnUnsupportedDeclaration(string id)
+    {
+        const string reason = "Label: required field is unsupported; declare a required property.";
+        var draft = new ConfigurationDocument(new ConfigurationDefinition(id));
+        var type = Catalog.Types[id];
+
+        Catalog.Where((entry, _) => entry == id).Validate().Diagnostics.ShouldHaveSingleItem()
+            .ShouldBe(new ValidationDiagnostic(id, reason));
+        Catalog.CheckBuild(draft, type).Diagnostics.ShouldHaveSingleItem()
+            .ShouldBe(new ValidationDiagnostic("root", reason));
+        Should.Throw<InvalidOperationException>(() => Catalog.Build(draft, type)).Message.ShouldContain(reason);
+    }
+
+    // The list initializer runs before the one of the descriptor it holds, so the list holds null.
+    [Fact]
+    public void AListDeclaredBeforeItsDescriptorIsReported()
+    {
+        const string id = "Handwritten.EarlyList";
+        const string reason = "EarlyList.Parameters contains a null entry. Declare the list after its descriptors";
+        var catalog = Catalog.Where((entry, _) => entry == id);
+
+        var invalid = catalog.Validate().Diagnostics.ShouldHaveSingleItem();
+        invalid.Path.ShouldBe(id);
+        invalid.Message.ShouldStartWith(reason);
+        var unsaved = catalog.CheckExport(new EarlyList(1)).Diagnostics.ShouldHaveSingleItem();
+        unsaved.Path.ShouldBe("");
+        unsaved.Message.ShouldStartWith(reason);
+    }
+
+    // Export reads GetParameters(), while construction reads the static declarations and the constructor.
+    [Fact]
+    public void ExportReportsDeclarationsThatConstructionCannotRestore()
+    {
+        ExportFindings(new Unlisted { Offset = 1 }).ShouldBe(
+            [("Leads[0].Offset", "no static Parameters list declares this parameter, so a document cannot restore it.")]);
+        ExportFindings(new Omitted { Offset = 1 }).ShouldBe(
+            [("Leads[0].Offset", "GetParameters() omits this declared parameter, so its value cannot be saved.")]);
+        ExportFindings(new Unmatched(1)).ShouldBe(
+            [("Leads[0]", "'Handwritten.Unmatched' needs one unambiguous constructor, found 0.")]);
+        ExportFindings(new Throwing()).ShouldBe([("Leads[0]", "no declaration")]);
+    }
+
+    [Fact]
+    public void AnUndeclaredRuntimeValueIsReportedOnlyAsARuntimeValue()
+    {
+        ExportFindings(new RuntimeOnly { Callback = () => { } }).ShouldBe(
+            [("Leads[0].Callback", "runtime-only value. Supply it when starting the run.")]);
+    }
+
+    [Fact]
+    public void AnUnexposedTypeIsReportedWithoutItsDeclarations()
+    {
+        Catalog.Where((id, _) => id != "Handwritten.Unmatched").CheckExport(new Unmatched(1)).Diagnostics.ShouldHaveSingleItem()
+            .Message.ShouldEndWith("is not exposed by this catalog.");
+    }
+
+    private static IEnumerable<(string Path, string Message)> ExportFindings(IConfigurationNode<IAdaptation> node)
+    {
+        var roster = new Roster([node]);
+        var findings = Catalog.CheckExport(roster).Diagnostics.Select(finding => (finding.Path, finding.Message)).ToArray();
+        Should.Throw<InvalidOperationException>(() => Catalog.Export(roster)).Message.ShouldBe($"root.{findings[0].Path}: {findings[0].Message}");
+        return findings;
+    }
+
+    [Configuration("Handwritten.Roster")]
+    public sealed record Roster : IConfigurationNode<IAdaptation>
+    {
+        public Roster(IReadOnlyList<IConfigurationNode<IAdaptation>> leads)
+        {
+            Leads = leads.ToValueArray();
+        }
+
+        public ValueArray<IConfigurationNode<IAdaptation>> Leads { get; init; }
+
+        public ValueArray<IConfigurationNode<IAdaptation>> Members { get; init; }
+
+        public ValueArray<IConfigurationNode> Watched { get; init; }
+
+        public static ListParameter<Roster, IConfigurationNode<IAdaptation>> LeadsParameter { get; } =
+            new(nameof(Leads), static roster => roster.Leads, static (roster, value) => roster with { Leads = value.ToValueArray() });
+
+        public static ListParameter<Roster, IConfigurationNode<IAdaptation>> MembersParameter { get; } =
+            new(nameof(Members), static roster => roster.Members, static (roster, value) => roster with { Members = value.ToValueArray() });
+
+        public static ReferenceListParameter<Roster> WatchedParameter { get; } =
+            new(nameof(Watched), static roster => roster.Watched, static (roster, value) => roster with { Watched = value.ToValueArray() });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [LeadsParameter, MembersParameter, WatchedParameter];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
+
+        public IAdaptation CreateExecutionNode(ResolutionScope scope)
+        {
+            throw new NotSupportedException("Only its construction is under test.");
+        }
+    }
+
+    [Configuration("Handwritten.EarlyList")]
+    public sealed record EarlyList(double Offset) : Adapting
+    {
+        // The list is deliberately initialized before its descriptor.
+        public static IReadOnlyList<IParameter> Parameters { get; } = CreateParameters();
+
+        private static IReadOnlyList<IParameter> CreateParameters() => [OffsetParameter];
+
+        public static Parameter<EarlyList, double> OffsetParameter { get; } =
+            new(nameof(Offset), static node => node.Offset, static (node, value) => node with { Offset = value });
+
+        public override IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    [Configuration("Handwritten.Unlisted")]
+    public sealed record Unlisted : Adapting
+    {
+        public double Offset { get; init; }
+
+        public static Parameter<Unlisted, double> OffsetParameter { get; } =
+            new(nameof(Offset), static node => node.Offset, static (node, value) => node with { Offset = value });
+
+        public override IReadOnlyList<IParameter> GetParameters() => [OffsetParameter];
+    }
+
+    [Configuration("Handwritten.Omitted")]
+    public sealed record Omitted : Adapting
+    {
+        public double Offset { get; init; }
+
+        public static Parameter<Omitted, double> OffsetParameter { get; } =
+            new(nameof(Offset), static node => node.Offset, static (node, value) => node with { Offset = value });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [OffsetParameter];
+
+        public override IReadOnlyList<IParameter> GetParameters() => [];
+    }
+
+    [Configuration("Handwritten.Unmatched")]
+    public sealed record Unmatched : Adapting
+    {
+        public Unmatched(double distance)
+        {
+            Offset = distance;
+        }
+
+        public double Offset { get; init; }
+
+        public static Parameter<Unmatched, double> OffsetParameter { get; } =
+            new(nameof(Offset), static node => node.Offset, static (node, value) => node with { Offset = value });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [OffsetParameter];
+
+        public override IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    [Configuration("Handwritten.Throwing")]
+    public sealed record Throwing : Adapting
+    {
+        public static IReadOnlyList<IParameter> Parameters => throw new InvalidOperationException("no declaration");
+
+        public override IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    [Configuration("Handwritten.RuntimeOnly")]
+    public sealed record RuntimeOnly : Adapting
+    {
+        public Action? Callback { get; init; }
+
+        public static Parameter<RuntimeOnly, Action?> CallbackParameter { get; } =
+            new(nameof(Callback), static node => node.Callback, static (node, value) => node with { Callback = value });
+
+        public override IReadOnlyList<IParameter> GetParameters() => [CallbackParameter];
+    }
+
+    public abstract record Adapting : IConfigurationNode<IAdaptation>
+    {
+        public abstract IReadOnlyList<IParameter> GetParameters();
+
+        public IAdaptation CreateExecutionNode(ResolutionScope scope)
+        {
+            throw new NotSupportedException("Only its declarations are under test.");
+        }
+    }
+
+#pragma warning disable S1104 // The public required fields are the declarations under test.
+    [Configuration("Handwritten.UndeclaredField")]
+    public sealed record UndeclaredField : IConfigurationNode
+    {
+        public required string Label;
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    [Configuration("Handwritten.DeclaredField")]
+    public sealed record DeclaredField : IConfigurationNode
+    {
+        public required string Label;
+
+        public static Parameter<DeclaredField, string> LabelParameter { get; } =
+            new(nameof(Label), static node => node.Label, static (node, value) => node with { Label = value });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [LabelParameter];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+#pragma warning restore S1104
+}

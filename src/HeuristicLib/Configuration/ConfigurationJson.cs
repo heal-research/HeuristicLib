@@ -1,0 +1,330 @@
+using System.Buffers;
+using System.Globalization;
+using System.Numerics;
+using System.Text;
+using System.Text.Json;
+using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
+
+namespace HEAL.HeuristicLib.Configuration;
+
+/// <summary>Reads and writes configuration documents without resolving types or references.</summary>
+public static class ConfigurationJson
+{
+    // Utf8JsonWriter replaces isolated surrogates with U+FFFD, which can even merge distinct keys.
+    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+
+    internal static string RequireUnicode(string text)
+    {
+        try
+        {
+            StrictUtf8.GetByteCount(text);
+            return text;
+        }
+        catch (EncoderFallbackException error)
+        {
+            throw new JsonException("Configuration text contains an unpaired surrogate.", error);
+        }
+    }
+
+    public static string Write(ConfigurationDocument document)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { MaxDepth = 64 }))
+        {
+            writer.WriteStartObject();
+            writer.WriteNumber("version", document.Version);
+            writer.WritePropertyName("root");
+            WriteValue(writer, document.Root);
+            if (document.Definitions.Count > 0)
+            {
+                writer.WritePropertyName("definitions");
+                WriteMap(writer, document.Definitions);
+            }
+            writer.WriteEndObject();
+        }
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    private static void WriteMap<T>(Utf8JsonWriter writer, ValueMap<string, T> map) where T : Value
+    {
+        writer.WriteStartObject();
+        foreach (var (key, value) in map.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            writer.WritePropertyName(RequireUnicode(key));
+            WriteValue(writer, value);
+        }
+        writer.WriteEndObject();
+    }
+
+    internal static void WriteValue(Utf8JsonWriter writer, Value value)
+    {
+        switch (value)
+        {
+            case ConfigurationDefinition definition:
+                writer.WriteStartObject();
+                writer.WriteString("type", RequireUnicode(definition.Type));
+                if (definition.Parameters.Count > 0)
+                {
+                    writer.WritePropertyName("parameters");
+                    WriteMap(writer, definition.Parameters);
+                }
+                writer.WriteEndObject();
+                break;
+            case Value.Data data when data.Fields.Any(pair => IsReserved(pair.Key)):
+                writer.WriteStartObject();
+                writer.WritePropertyName("$data");
+                WriteMap(writer, data.Fields);
+                writer.WriteEndObject();
+                break;
+            case Value.Data data:
+                WriteMap(writer, data.Fields);
+                break;
+            case Value.Sequence sequence:
+                writer.WriteStartArray();
+                foreach (var item in sequence.Items)
+                {
+                    WriteValue(writer, item);
+                }
+                writer.WriteEndArray();
+                break;
+            case Value.Reference reference:
+                WriteTag(writer, "$ref", RequireUnicode(reference.Id));
+                break;
+            case Value.Boolean boolean:
+                writer.WriteBooleanValue(boolean.Value);
+                break;
+            case Value.Text text:
+                writer.WriteStringValue(RequireUnicode(text.Value));
+                break;
+            case Value.Integer integer:
+                // JSON clients using binary64 numbers cannot distinguish all integers above this boundary.
+                if (BigInteger.Abs(integer.Value) <= 9_007_199_254_740_991L)
+                    writer.WriteNumberValue((long)integer.Value);
+                else
+                    WriteTag(writer, "$integer", integer.Value.ToString(CultureInfo.InvariantCulture));
+                break;
+            case Value.Real real:
+                // An integral real can select a fraction where the same integer selects a count.
+                if (double.IsInteger(real.Value) || !double.IsFinite(real.Value))
+                    WriteTag(writer, "$real", real.Value.ToString("R", CultureInfo.InvariantCulture));
+                else
+                    writer.WriteNumberValue(real.Value);
+                break;
+            case Value.DecimalNumber numberValue:
+                WriteTag(writer, "$decimal", numberValue.Value.ToString(CultureInfo.InvariantCulture));
+                break;
+            case var _ when value == Value.Null:
+                writer.WriteNullValue();
+                break;
+            default:
+                throw new JsonException("Unsupported configuration value.");
+        }
+    }
+
+    private static void WriteTag(Utf8JsonWriter writer, string tag, string value)
+    {
+        writer.WriteStartObject();
+        writer.WriteString(tag, value);
+        writer.WriteEndObject();
+    }
+
+    public static ConfigurationDocument Read(string json)
+    {
+        using var document = JsonDocument.Parse(RequireUnicode(json));
+        var fields = Fields(document.RootElement, "$", "version", "root", "definitions");
+        if (!fields.TryGetValue("version", out var version) || version.ValueKind != JsonValueKind.Number
+            || !version.TryGetInt32(out var number) || number < 1)
+        {
+            throw Error("$.version", "Expected a positive integer version.");
+        }
+        if (!fields.TryGetValue("root", out var root))
+        {
+            throw Error("$.root", "Missing root definition.");
+        }
+        return new ConfigurationDocument(ReadDefinition(root, "$.root"),
+            fields.TryGetValue("definitions", out var definitions)
+                ? ReadMap(Fields(definitions, "$.definitions"), "$.definitions", ReadDefinition)
+                : default, number);
+    }
+
+    private static ConfigurationDefinition ReadDefinition(JsonElement element, string path)
+    {
+        return ReadDefinitionFields(Fields(element, path), path);
+    }
+
+    private static ConfigurationDefinition ReadDefinitionFields(Dictionary<string, JsonElement> fields, string path)
+    {
+        var unexpected = fields.Keys.FirstOrDefault(key => key is not ("type" or "parameters"));
+        if (unexpected is not null)
+        {
+            throw Error($"{path}.{unexpected}", "Unexpected definition field.");
+        }
+        if (!fields.TryGetValue("type", out var type))
+        {
+            throw Error($"{path}.type", "Missing definition type.");
+        }
+        var parametersPath = $"{path}.parameters";
+        return new ConfigurationDefinition(Name(type, $"{path}.type"),
+            fields.TryGetValue("parameters", out var parameters)
+                ? ReadMap(Fields(parameters, parametersPath), parametersPath, ReadValue)
+                : default);
+    }
+
+    private static Value ReadValue(JsonElement element, string path)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Null:
+                return Value.Null;
+            case JsonValueKind.True or JsonValueKind.False:
+                return new Value.Boolean(element.GetBoolean());
+            case JsonValueKind.String:
+                return new Value.Text(Decode(element.GetString, path));
+            case JsonValueKind.Number:
+                var raw = element.GetRawText();
+                if (!IsReal(raw))
+                {
+                    return new Value.Integer(BigInteger.Parse(raw, CultureInfo.InvariantCulture));
+                }
+                return element.TryGetDouble(out var real) && double.IsFinite(real) && !Vanishes(raw, real)
+                    ? new Value.Real(real)
+                    : throw Error(path, "Expected a finite real number that does not round to zero.");
+            case JsonValueKind.Array:
+                return new Value.Sequence([.. element.EnumerateArray()
+                    .Select((item, i) => ReadValue(item, $"{path}[{i}]"))]);
+            default:
+                return ReadObject(Fields(element, path), path);
+        }
+    }
+
+    private static bool IsReal(string number)
+    {
+        return number.AsSpan().IndexOfAny('.', 'e', 'E') >= 0;
+    }
+
+    // Parsing rounds a nonzero number too small for a double to zero. A nonzero digit before the exponent reveals it.
+    private static bool Vanishes(string number, double value)
+    {
+        var exponent = number.AsSpan().IndexOfAny('e', 'E');
+        return value == 0 && number.AsSpan(0, exponent < 0 ? number.Length : exponent).IndexOfAnyInRange('1', '9') >= 0;
+    }
+
+    private static bool IsReserved(string key)
+    {
+        return key is "type" or "$ref" or "$real" or "$integer" or "$decimal" or "$data";
+    }
+
+    private static Value ReadObject(Dictionary<string, JsonElement> fields, string path)
+    {
+        var tag = fields.Keys.FirstOrDefault(IsReserved);
+        if (tag is null)
+        {
+            return new Value.Data(ReadMap(fields, path, ReadValue, allowBlank: true));
+        }
+        if (tag == "type")
+        {
+            return ReadDefinitionFields(fields, path);
+        }
+        if (fields.Count != 1)
+        {
+            throw Error($"{path}.{fields.Keys.First(key => key != tag)}", $"Unexpected field alongside {tag}.");
+        }
+        var element = fields[tag];
+        var location = $"{path}.{tag}";
+        if (tag == "$data")
+        {
+            return new Value.Data(ReadMap(Fields(element, location), location, ReadValue, allowBlank: true));
+        }
+        const NumberStyles real = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
+        var text = Name(element, location);
+        // Number parsing tolerates trailing NUL characters.
+        if (tag != "$ref" && text.Contains('\0'))
+        {
+            throw Error(location, $"Invalid {tag} value.");
+        }
+        return tag switch
+        {
+            "$ref" => new Value.Reference(text),
+            "$real" when double.TryParse(text, real, CultureInfo.InvariantCulture, out var number)
+                && (double.IsFinite(number) ? !Vanishes(text, number) : text is "NaN" or "Infinity" or "-Infinity") => new Value.Real(number),
+            "$integer" when BigInteger.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var integer)
+                => new Value.Integer(integer),
+            "$decimal" => ReadDecimal(text, location),
+            _ => throw Error(location, $"Invalid {tag} value.")
+        };
+    }
+
+    private static Value.DecimalNumber ReadDecimal(string text, string path)
+    {
+        const NumberStyles style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+        // TryParse can round excess fractional digits. Only trailing zeroes can be dropped losslessly.
+        var point = text.IndexOf('.');
+        if (!decimal.TryParse(text, style, CultureInfo.InvariantCulture, out var number)
+            || (point >= 0 && text.TrimEnd('0').Length - point - 1 > number.Scale))
+        {
+            throw Error(path, "Invalid or inexact decimal number.");
+        }
+        return new Value.DecimalNumber(number);
+    }
+
+    private static Dictionary<string, JsonElement> Fields(JsonElement element, string path, params string[] allowed)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            throw Error(path, "Expected an object.");
+        }
+        var fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var property in element.EnumerateObject())
+        {
+            var name = Decode(() => property.Name, path);
+            if (allowed.Length > 0 && !allowed.Contains(name))
+            {
+                throw Error($"{path}.{name}", "Unexpected document field.");
+            }
+            if (!fields.TryAdd(name, property.Value))
+            {
+                throw Error($"{path}.{name}", "Duplicate field.");
+            }
+        }
+        return fields;
+    }
+
+    private static ValueMap<string, T> ReadMap<T>(Dictionary<string, JsonElement> fields, string path,
+        Func<JsonElement, string, T> read, bool allowBlank = false) where T : Value
+    {
+        ValueMap<string, T> result = default;
+        foreach (var (key, element) in fields)
+        {
+            if (!allowBlank && string.IsNullOrWhiteSpace(key))
+            {
+                throw Error(path, "Expected a nonblank key.");
+            }
+            result = result.SetItem(key, read(element, $"{path}.{key}"));
+        }
+        return result;
+    }
+
+    private static string Name(JsonElement element, string path)
+    {
+        var text = element.ValueKind == JsonValueKind.String ? Decode(element.GetString, path) : null;
+        return string.IsNullOrWhiteSpace(text) ? throw Error(path, "Expected a nonblank string.") : text;
+    }
+
+    // A parsed document accepts an escaped unpaired surrogate until its text is read.
+    private static string Decode(Func<string?> read, string path)
+    {
+        try
+        {
+            return read()!;
+        }
+        catch (InvalidOperationException)
+        {
+            throw Error(path, "Text contains an unpaired surrogate.");
+        }
+    }
+
+    private static JsonException Error(string path, string message)
+    {
+        return new JsonException($"{path}: {message}", path, null, null);
+    }
+}

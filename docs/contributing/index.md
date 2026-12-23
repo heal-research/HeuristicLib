@@ -27,7 +27,7 @@ dotnet build --configuration Release --no-restore
 | `src/HeuristicLib`               | The core package: contracts, algorithms, operators and encodings |
 | `src/HeuristicLib.Experimental`  | Experimental problems, workflows and features                    |
 | `src/HeuristicLib.PythonInterop` | The Python integration                                           |
-| `test`                           | Unit, scenario, API usage and documentation suites               |
+| `test`                           | Unit, scenario, API usage, documentation and packaging suites    |
 | `analyzers`                      | Roslyn analyzers for the repository's API rules                  |
 | `docs`                           | This site                                                        |
 | `python-samples`                 | Python demonstrations with their own environment and validation  |
@@ -44,6 +44,12 @@ Run the narrowest tests that give confidence, then widen. The [test suite guide]
 ```console
 dotnet test --project test/HeuristicLib.Tests/HeuristicLib.Tests.csproj --configuration Release --no-restore
 dotnet format whitespace ./HEAL.HeuristicLib.slnx --verify-no-changes --no-restore
+```
+
+For changes to NuGet packages or analyzers, run the package tests explicitly. Ordinary solution runs skip them.
+
+```console
+dotnet test --project test/HeuristicLib.Tests.Packaging/HeuristicLib.Tests.Packaging.csproj --configuration Release --explicit only
 ```
 
 For a documentation change, run `npm run docs:build` and the documentation tests. [Writing documentation](/contributing/writing-documentation) covers the rest.

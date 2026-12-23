@@ -15,8 +15,8 @@ namespace HEAL.HeuristicLib.Operators;
 /// </summary>
 public record OrderedParentPairsSelector<TCandidate> : WrappingOperator<Selection, TCandidate>
 {
-    public OrderedParentPairsSelector(IOperator<Selection, TCandidate> childSelector)
-        : base(childSelector)
+    public OrderedParentPairsSelector(IOperator<Selection, TCandidate> childOperator)
+        : base(childOperator)
     {
     }
 

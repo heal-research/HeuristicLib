@@ -167,6 +167,11 @@ only words an exception message is acceptable. Architecture and arity tests read
 the architecture tests build, and reading assembly references from metadata remains acceptable. A check that must see
 undeclared members belongs in a Roslyn analyzer, because only source shows what a declaration omits.
 
+The configuration integration layer may use reflection for discovery and construction. A host selects the assemblies
+to inspect and filters the types that opt in with `[Configuration]`. Bind a document through that catalog. Use the same
+declared parameters for generated and handwritten configurations. Keep reflection out of traversal, validation,
+substitution and execution.
+
 ## § 4 Configuration and execution ownership
 
 See [execution resolution](/contributing/architecture/execution-resolution) for executor construction, state sharing and contextual node binding.
@@ -271,6 +276,7 @@ A child slot has one public name.
 
 - Use the wrapping or multi base when a child has no role beyond being a child. Do not add an alias for its canonical property.
 - Derive from the role base when children have distinct responsibilities. Declare and resolve each child by its role, as `SelectorForRemaining`, `FemaleSelector` and `MaleSelector` do.
+- Name a constructor argument after the slot it initializes, such as `childOperators` for `ChildOperators`, so configuration documents match it by the slot's public name. `[ConfigurationArgument]` remains for external configurations whose arguments keep names of their own.
 
 ### § 4.14 Choose an operator base by execution ownership
 
@@ -291,6 +297,10 @@ A single-candidate base seals the batch operation and exposes `int MaxDegreeOfPa
 ### § 4.16 Keep operator scaffolding out of the build
 
 Operator scaffolding remains checked in source. Do not add source generators, IDE actions or scaffolding commands for operator families. Coding agents may prepare ordinary source. Review, test and maintain it like handwritten code.
+
+For ordinary configuration properties, authors may opt into [typed parameter generation](/contributing/architecture/operator-implementation#optional-parameter-generation)
+with `[Parameter]` on a partial record. This generates only parameter declarations. Keep construction hooks, executors,
+child mappings and other execution behavior in source. Choosing generation and opting into external discovery are independent.
 
 ### § 4.17 Give algorithms explicit executors
 
@@ -402,7 +412,7 @@ A setting is a value an operator or algorithm configuration holds, such as a rat
 
 1. **Intended range.** The values the operator or algorithm was designed for. Run the documented behavior.
 2. **Arguable range.** Values outside the intended range for which one behavior follows from the formula, from IEEE arithmetic or from the nearest intended value. Run that behavior instead of throwing. A negative rate never applies, `IteratedRefiner` with zero iterations returns its candidates unchanged, a negative `CachingEvaluator` size limit caches nothing, and `NonUniformMutator` past its last iteration keeps the zero step of the schedule's end.
-3. **Failure range.** Values for which no behavior can be determined, because the operation would have no result or the definition it implements does not exist there. Reject them in `Validate` (§ 4.7), so that a run never starts with them. `Retry.MaximumAttempts` and `RepeatingEvaluator.Repetitions` below one, a nonpositive concurrency limit and a tree depth the search space cannot hold are in this tier.
+3. **Failure range.** Values for which no behavior can be determined, because the operation would have no result or the definition it implements does not exist there. Reject them in `Validate` (§ 4.7), so that a run never starts with them. `RetryOperator.MaximumAttempts` and `RepeatingEvaluator.Repetitions` below one, a nonpositive concurrency limit and a tree depth the search space cannot hold are in this tier.
 
 Prefer the arguable range to the failure range, so that an experiment or a schedule can push a setting past its usual range without crashing the run. Preserve unusual floating point values when IEEE behavior gives them stable meaning, and do not reject or clamp them by convention. § 6.3 lists the shared semantics for rates, weights and bounds.
 
@@ -642,7 +652,7 @@ covers every implementer: `Ensures` includes creators that establish an invarian
 
 ### § 8.14 Say item for a split call and candidate for the candidates
 
-A name says item when it belongs to splitting or routing a call, which any item operation can use, such as `IItemOperation<TSelf>` and `ChoosePerItem`. A name says candidate when it is about candidates themselves: an operation's candidate inputs and outputs (`SingleCandidateMutator`, `MutateCandidate`), candidate work (`SupportsCandidateWork`, `CountCandidateWork`, `CountingCandidates`, `LimitedToCandidates`). Rate helpers such as `AppliedAtRate` return `ChoosePerItem` and describe each operation's own unit in their documentation, such as each parent, parent group or candidate.
+A name says item when it belongs to splitting or routing a call, which any item operation can use, such as `IItemOperation<TSelf>` and `ChoosePerItemOperator`. A name says candidate when it is about candidates themselves: an operation's candidate inputs and outputs (`SingleCandidateMutator`, `MutateCandidate`), candidate work (`SupportsCandidateWork`, `CountCandidateWork`, `CountingCandidates`, `LimitedToCandidates`). Rate helpers such as `AppliedAtRate` return `ChoosePerItemOperator` and describe each operation's own unit in their documentation, such as each parent, parent group or candidate.
 
 An item does not always yield a candidate: evaluation yields an objective vector for each candidate, and a crossover item is a group of parents. That is why a name that works for every item operation says item.
 
@@ -793,3 +803,7 @@ Do not write `x is { } y`. Bind a nullable value with a type pattern, such as `S
 ### § 10.7 Limit style changes to touched code
 
 Bring a member in line with § 10.3, § 10.5 and § 10.6 when a change edits it. Leave other members alone, also in the same file, and do not sweep the repository for style.
+
+### § 10.8 Prefer LINQ method chains to query syntax
+
+Prefer LINQ method chains such as `items.Where(item => item.IsValid).Select(item => item.Name)`. Check this manually during review.

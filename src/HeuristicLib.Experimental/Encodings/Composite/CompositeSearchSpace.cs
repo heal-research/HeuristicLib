@@ -42,7 +42,7 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2>(TS1 SearchSpace1, TS2 Searc
     }
 
     /// <summary>Mutates both components of every candidate.</summary>
-    /// <remarks>Mutate one component per candidate with <see cref="ChoosePerItem.Create{TOperation, TCandidate}(IReadOnlyList{IOperator{TOperation, TCandidate}})"/> over <c>mutator.On(component).KeepOthers()</c> for each component instead.</remarks>
+    /// <remarks>Mutate one component per candidate with <see cref="ChoosePerItemOperator.Create{TOperation, TCandidate}(IReadOnlyList{IOperator{TOperation, TCandidate}})"/> over <c>mutator.On(component).KeepOthers()</c> for each component instead.</remarks>
     public CompositeMutator<CompositeCandidate<T1, T2>, CompositeSearchSpace<T1, TS1, T2, TS2>> CombineMutators(IOperator<Mutation, T1> operator1, IOperator<Mutation, T2> operator2)
     {
         return CompositeMutator.Create(operator1.On(Part1), operator2.On(Part2));
@@ -103,7 +103,7 @@ public record CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>(TS1 SearchSpace1, 
     }
 
     /// <summary>Mutates every component of every candidate.</summary>
-    /// <remarks>Mutate one component per candidate with <see cref="ChoosePerItem.Create{TOperation, TCandidate}(IReadOnlyList{IOperator{TOperation, TCandidate}})"/> over <c>mutator.On(component).KeepOthers()</c> for each component instead.</remarks>
+    /// <remarks>Mutate one component per candidate with <see cref="ChoosePerItemOperator.Create{TOperation, TCandidate}(IReadOnlyList{IOperator{TOperation, TCandidate}})"/> over <c>mutator.On(component).KeepOthers()</c> for each component instead.</remarks>
     public CompositeMutator<CompositeCandidate<T1, T2, T3>, CompositeSearchSpace<T1, TS1, T2, TS2, T3, TS3>> CombineMutators(IOperator<Mutation, T1> operator1, IOperator<Mutation, T2> operator2, IOperator<Mutation, T3> operator3)
     {
         return CompositeMutator.Create(operator1.On(Part1), operator2.On(Part2), operator3.On(Part3));

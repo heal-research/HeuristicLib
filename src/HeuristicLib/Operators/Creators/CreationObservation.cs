@@ -47,7 +47,9 @@ public static class CreationObservations
             ObservationSource.Create<Creation, TCandidate, CreationObservation<TCandidate>>(creator);
 
         /// <summary>Records this creator's successful calls into the receiver, wherever this configuration is placed.</summary>
-        public Observed<Creation, TCandidate, CreationObservation<TCandidate>> Observed(IObservationReceiver<CreationObservation<TCandidate>> receiver) =>
-            new(creator, receiver);
+        public ObservedOperator<Creation, TCandidate, CreationObservation<TCandidate>> Observed(IObservationReceiver<CreationObservation<TCandidate>> receiver)
+        {
+            return new(creator, receiver);
+        }
     }
 }

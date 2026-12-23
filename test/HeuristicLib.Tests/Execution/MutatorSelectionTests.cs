@@ -18,10 +18,10 @@ public sealed class MutatorSelectionTests
     {
         var small = new StepMutator(1);
         var large = new StepMutator(5);
-        var mutator = ChoosePerItem.Create<Mutation, int>(small, large);
+        var mutator = ChoosePerItemOperator.Create<Mutation, int>(small, large);
         var selected = new List<(IOperator<Mutation, int> Mutator, Counter Count)>();
         var counted = Algorithm(mutator).Substitute((IOperator<Mutation, int> selection) => Counting(selection, selected));
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         await RunToCompletion(scope, counted);
 
@@ -41,7 +41,7 @@ public sealed class MutatorSelectionTests
         var cycle = Algorithm(first).CycleWith(Algorithm(second), maximumCycles: 2);
         var selected = new List<(IOperator<Mutation, int> Mutator, Counter Count)>();
         var counted = cycle.Substitute((IOperator<Mutation, int> selection) => Counting(selection, selected));
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 
         await RunToCompletion(scope, counted);
 
@@ -68,8 +68,8 @@ public sealed class MutatorSelectionTests
             ? nsga2 with { Mutator = explicitMutator, MutationRate = 1 }
             : ga with { Mutator = explicitMutator, MutationRate = 1 };
 
-        var actual = await States(ResolutionScope.Create(), algorithm);
-        var expected = await States(ResolutionScope.Create(), baseline);
+        var actual = await States(ResolutionScope.Create(TestContext.Current.CancellationToken), algorithm);
+        var expected = await States(ResolutionScope.Create(TestContext.Current.CancellationToken), baseline);
         actual.Length.ShouldBe(expected.Length);
         for (var i = 0; i < actual.Length; i++)
             actual[i].Population.EvaluatedCandidates.ShouldBe(expected[i].Population.EvaluatedCandidates);
@@ -84,7 +84,7 @@ public sealed class MutatorSelectionTests
         var offered = new List<IOperator<Mutation, int>>();
         var counter = new Counter();
         var countedSource = source.Counted(counter, OperatorCountMetric.Candidates);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var count = scope.Results.Result(counter);
         var algorithm = Algorithm(source) with { PopulationSize = 16, MaximumGenerations = 2, MutationRate = 0.5 };
         IAlgorithm<int, PopulationState<int>> root = nsga ? AsNsga2(algorithm) : algorithm;
@@ -110,7 +110,7 @@ public sealed class MutatorSelectionTests
     {
         IOperator<Mutation, int> source = new StepMutator(1);
         var algorithm = Algorithm(source) with { PopulationSize = 16, MaximumGenerations = 3, MutationRate = 0.5 };
-        var parent = ResolutionScope.Create();
+        var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         await using var paused = Run(parent, algorithm).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await paused.MoveNextAsync()).ShouldBeTrue();
         var observing = algorithm.Counting(source, out var counter, OperatorCountMetric.Candidates);
@@ -135,7 +135,7 @@ public sealed class MutatorSelectionTests
     public async Task ZeroRate_DoesNotObserveTheConfiguredSource_EvenWhenItIsTheSharedNoChangeMutator(bool nsga, bool noChange)
     {
         IOperator<Mutation, int> source = noChange ? NoChangeMutator<int>.Instance : new StepMutator(1);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var algorithm = Algorithm(source) with { MutationRate = 0 };
         IAlgorithm<int, PopulationState<int>> root = nsga ? AsNsga2(algorithm) : algorithm;
         await RunToCompletion(scope, root.Counting(source, out var counter, OperatorCountMetric.Invocations));
@@ -156,7 +156,7 @@ public sealed class MutatorSelectionTests
         IAlgorithm<int, PopulationState<int>> root = nsga ? AsNsga2(algorithm) : algorithm;
         var random = new DrawCountingRandom(RandomNumberGenerator.Create(7), new DrawCount());
 
-        await ResolutionScope.Create()
+        await ResolutionScope.Create(TestContext.Current.CancellationToken)
             .Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(root, Problem)
             .RunStreamingAsync(random, ct: TestContext.Current.CancellationToken)
             .LastAsync(TestContext.Current.CancellationToken);

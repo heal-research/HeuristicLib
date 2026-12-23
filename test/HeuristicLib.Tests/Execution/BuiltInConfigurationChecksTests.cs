@@ -60,10 +60,10 @@ public class BuiltInConfigurationChecksTests
         ["Cycle stages"] = Over(new CycleAlgorithm<RealVector, PopulationState<RealVector>>([]), "Algorithms", CycleAlgorithm.Create(Genetic)),
         ["Pipeline stages"] = Over(new PipelineAlgorithm<RealVector, PopulationState<RealVector>>([]), "Algorithms", PipelineAlgorithm.Create(Genetic)),
         ["Repetitions"] = Over(Evaluator.AsRepeated(0), "Repetitions", Evaluator.AsRepeated(1)),
-        ["Choice per call without children"] = Over(new ChoosePerInvocation<Mutation, RealVector>([]), "ChildOperators", new ChoosePerInvocation<Mutation, RealVector>([Mutator])),
-        ["Choice per item without children"] = Over(new ChoosePerItem<Mutation, RealVector>([]), "ChildOperators", new ChoosePerItem<Mutation, RealVector>([Mutator])),
-        ["Choice per call weights"] = Over(ChoosePerInvocation.Create([Mutator, Mutator], [1.0]), "Weights", ChoosePerInvocation.Create([Mutator, Mutator], [1.0, 1.0])),
-        ["Choice per item weights"] = Over(ChoosePerItem.Create([Mutator, Mutator], [1.0]), "Weights", ChoosePerItem.Create([Mutator, Mutator], [1.0, 1.0])),
+        ["Choice per call without children"] = Over(new ChoosePerInvocationOperator<Mutation, RealVector>([]), "ChildOperators", new ChoosePerInvocationOperator<Mutation, RealVector>([Mutator])),
+        ["Choice per item without children"] = Over(new ChoosePerItemOperator<Mutation, RealVector>([]), "ChildOperators", new ChoosePerItemOperator<Mutation, RealVector>([Mutator])),
+        ["Choice per call weights"] = Over(ChoosePerInvocationOperator.Create([Mutator, Mutator], [1.0]), "Weights", ChoosePerInvocationOperator.Create([Mutator, Mutator], [1.0, 1.0])),
+        ["Choice per item weights"] = Over(ChoosePerItemOperator.Create([Mutator, Mutator], [1.0]), "Weights", ChoosePerItemOperator.Create([Mutator, Mutator], [1.0, 1.0])),
         ["Uniform creator minimum"] = Over(new UniformRealCreator { Minimum = Math.BitDecrement(-1.0) }, "Minimum", new UniformRealCreator { Minimum = -1.0 }),
         ["Uniform creator maximum"] = Over(new UniformRealCreator { Maximum = Math.BitIncrement(1.0) }, "Maximum", new UniformRealCreator { Maximum = 1.0 }),
         ["Uniform creator order"] = Over(new UniformRealCreator { Minimum = 0.5, Maximum = 0.25 }, "", new UniformRealCreator { Minimum = 0.25, Maximum = 0.5 }),
@@ -163,7 +163,7 @@ public class BuiltInConfigurationChecksTests
     public void ATargetOfAnotherLength_IsRejectedWhenTheTerminatorIsBuilt()
     {
         var problem = FuncProblem.Create(static (RealVector vector) => vector[0], RealSpace, MultiObjective.Minimize(2));
-        var scope = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(problem);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>(problem);
 
         Should.Throw<InvalidOperationException>(() => scope.Resolve(new TargetTerminator<RealVector>(1.0))).Message.ShouldContain("Target");
     }

@@ -1,4 +1,4 @@
-using HEAL.HeuristicLib.Analyzers;
+using HEAL.HeuristicLib.Analyzers.Diagnostics;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -143,6 +143,48 @@ public class ChildResolutionAnalyzerTests
             """);
 
         diagnostics.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("this")]
+    [InlineData("this!")]
+    [InlineData("((SelfBuilding)this)")]
+    [InlineData("((IConfigurationNode<Value>)this!)")]
+    [InlineData("(this as IConfigurationNode<Value>)!")]
+    public async Task DoesNotReport_WhenTheReceiverIsTheCurrentInstance(string receiver)
+    {
+        var diagnostics = await AnalyzeAsync(Preamble + $$"""
+            file sealed class Value : IExecutionNode;
+            file sealed record SelfBuilding : IConfigurationNode<Value>
+            {
+                public Value CreateExecutionNode(ResolutionScope scope) => new Value();
+                public Value Build(ResolutionScope scope) => {{receiver}}.CreateExecutionNode(scope);
+            }
+            """);
+
+        diagnostics.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("((Leaf)this)")]
+    [InlineData("((Leaf)this!)!")]
+    [InlineData("((IConfigurationNode<Value>)(Leaf)this)")]
+    public async Task Reports_WhenAUserDefinedConversionReturnsAChild(string receiver)
+    {
+        var diagnostics = await AnalyzeAsync(Preamble + $$"""
+            file sealed class Value : IExecutionNode;
+            file sealed record Leaf : IConfigurationNode<Value>
+            {
+                public Value CreateExecutionNode(ResolutionScope scope) => new Value();
+            }
+            file sealed record Holder(Leaf Child) : IConfigurationNode<Value>
+            {
+                public static explicit operator Leaf(Holder holder) => holder.Child;
+                public Value CreateExecutionNode(ResolutionScope scope) => {{receiver}}.CreateExecutionNode(scope);
+            }
+            """);
+
+        diagnostics.ShouldHaveSingleItem().Id.ShouldBe(ChildResolutionAnalyzer.DiagnosticId);
     }
 
     [Fact]

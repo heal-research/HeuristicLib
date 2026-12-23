@@ -28,7 +28,7 @@ namespace HEAL.HeuristicLib.Encodings.Composite;
 /// </para>
 /// <para>
 /// Mutate one randomly chosen component per candidate with
-/// <see cref="ChoosePerItem.Create{TOperation, TCandidate}(IReadOnlyList{IOperator{TOperation, TCandidate}})"/> over one
+/// <see cref="ChoosePerItemOperator.Create{TOperation, TCandidate}(IReadOnlyList{IOperator{TOperation, TCandidate}})"/> over one
 /// composite mutator per component, each of which keeps the others.
 /// </para>
 /// </remarks>

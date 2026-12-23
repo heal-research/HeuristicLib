@@ -67,7 +67,7 @@ public class PythonGenealogyAnalysis
             Creator = parameters.Creator ?? new ProbabilisticTreeCreator(),
             Crossover = parameters.Crossover ?? new SubtreeCrossover { InternalNodeProbability = 0.9 },
             Mutator = parameters.Mutator ??
-                new ChoosePerItem<Mutation, ExpressionTree>([.. SymbolicExpressionMutators.Default])
+                new ChoosePerItemOperator<Mutation, ExpressionTree>([.. SymbolicExpressionMutators.Default])
         };
         var actionCallback = callback is null ? null : new Action<PopulationState<ExpressionTree>>(callback);
         var parameterFitting = new NumericParameterFittingRefiner

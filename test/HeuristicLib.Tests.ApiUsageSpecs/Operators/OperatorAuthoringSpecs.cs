@@ -32,7 +32,7 @@ public class OperatorAuthoringSpecs
         IOperator<Mutation, RealVector> mutator = gaussian;
         var observedCalls = 0;
         var observed = mutator.Substitute(mutator.Invocations.Observing(_ => observedCalls++));
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem).Resolve(observed);
         scope.Resolve(adaptation).Factor *= 0.0;
 
@@ -92,10 +92,10 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         IOperator<Mutation, RealVector> mutator = new CountingMutator();
-        var runScope = ResolutionScope.Create();
+        var runScope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var outer = runScope.For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem).Resolve(mutator);
         var inner = runScope.CreateChildScope().For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem).Resolve(mutator);
-        var anotherRun = ResolutionScope.Create().For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem).Resolve(mutator);
+        var anotherRun = ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(problem).Resolve(mutator);
         var parent = RealVector.Repeat(0.0, 3);
 
         var first = outer.Mutate([parent], RandomNumberGenerator.Create(1));
@@ -138,7 +138,7 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 1);
         var mutator = new CallOffsetMutator(new PullTowardZeroMutator());
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var outer = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(mutator, problem);
         var inner = scope.CreateChildScope().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(mutator, problem);
         var independent = ResolveMutator(mutator);
@@ -263,7 +263,7 @@ public class OperatorAuthoringSpecs
         var evaluator = new ProblemEvaluator<RealVector>()
             .AppliedAfterRefinement(new HalveRefiner());
 
-        var objectiveVectors = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem).Evaluate(
+        var objectiveVectors = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem).Evaluate(
             [candidate], RandomNumberGenerator.Create(7));
 
         objectiveVectors[0].ShouldBe(problem.Evaluate(RealVector.Repeat(0.5, 3), RandomNumberGenerator.Create(7), TestContext.Current.CancellationToken));
@@ -296,8 +296,8 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         var creator = new CountingCreator();
-        var firstExecutor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(creator, problem);
-        var secondExecutor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(creator, problem);
+        var firstExecutor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(creator, problem);
+        var secondExecutor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(creator, problem);
 
         var first = firstExecutor.Create(1, RandomNumberGenerator.Create(1));
         var second = firstExecutor.Create(1, RandomNumberGenerator.Create(2));
@@ -313,8 +313,8 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         var crossover = new CountingCrossover();
-        var firstExecutor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(crossover, problem);
-        var secondExecutor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(crossover, problem);
+        var firstExecutor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(crossover, problem);
+        var secondExecutor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(crossover, problem);
         var parents = Parents.From(RealVector.Repeat(0.0, 3), RealVector.Repeat(10.0, 3));
 
         var first = firstExecutor.Cross([parents], RandomNumberGenerator.Create(1));
@@ -331,7 +331,7 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         var crossover = new ForwardingCrossover(SelectFirstParentCrossover.For(problem));
-        var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(crossover, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(crossover, problem);
         var parents = Parents.From(RealVector.Repeat(1.0, 3), RealVector.Repeat(2.0, 3));
 
         var offspring = executor.Cross([parents], RandomNumberGenerator.Create(4));
@@ -344,7 +344,7 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         var evaluator = new FirstValueEvaluator();
-        var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem);
 
         var candidate = RealVector.Repeat(2.0, 3);
         var evaluatedCandidates = executor.Evaluate([candidate], RandomNumberGenerator.Create(5));
@@ -372,7 +372,7 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         var evaluator = new ConcurrentFirstValueEvaluator { MaxDegreeOfParallelism = 2 };
-        var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem);
 
         var objectives = executor.Evaluate(
             [RealVector.Repeat(2.0, 3), RealVector.Repeat(4.0, 3)], RandomNumberGenerator.Create(5));
@@ -385,8 +385,8 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         var evaluator = new CountingEvaluator();
-        var firstExecutor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem);
-        var secondExecutor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem);
+        var firstExecutor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem);
+        var secondExecutor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem);
         var candidates = new[] { RealVector.Repeat(0.0, 3) };
 
         var first = firstExecutor.Evaluate(candidates, RandomNumberGenerator.Create(1));
@@ -403,7 +403,7 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         var evaluator = new ForwardingEvaluator(new FirstValueEvaluator());
-        var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(evaluator, problem);
 
         var candidate = RealVector.Repeat(4.0, 3);
         var evaluatedCandidates = executor.Evaluate([candidate], RandomNumberGenerator.Create(6));
@@ -419,9 +419,9 @@ public class OperatorAuthoringSpecs
         var wrapping = new ForwardingWrappingEvaluator(child);
         var multi = new FirstMultiEvaluator([child, new FirstValueEvaluator()]);
 
-        var wrapped = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(wrapping, problem)
+        var wrapped = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(wrapping, problem)
             .Evaluate([RealVector.Repeat(3.0, 3)], RandomNumberGenerator.Create(1));
-        var first = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(multi, problem)
+        var first = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(multi, problem)
             .Evaluate([RealVector.Repeat(4.0, 3)], RandomNumberGenerator.Create(2));
 
         wrapping.ChildOperator.ShouldBeSameAs(child);
@@ -451,7 +451,7 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         var selector = new FirstSelector();
-        var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(selector, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(selector, problem);
         var population = CreatePopulation(1.0, 2.0);
 
         var selected = executor.Select(population, 1, RandomNumberGenerator.Create(7));
@@ -464,8 +464,8 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         var selector = new RotatingSelector();
-        var firstExecutor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(selector, problem);
-        var secondExecutor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(selector, problem);
+        var firstExecutor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(selector, problem);
+        var secondExecutor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(selector, problem);
         var population = CreatePopulation(1.0, 2.0);
 
         var first = firstExecutor.Select(population, 1, RandomNumberGenerator.Create(1));
@@ -482,7 +482,7 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         var selector = new ForwardingSelector(new FirstSelector());
-        var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(selector, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(selector, problem);
         var population = CreatePopulation(1.0, 2.0);
 
         var selected = executor.Select(population, 1, RandomNumberGenerator.Create(8));
@@ -496,7 +496,7 @@ public class OperatorAuthoringSpecs
         var problem = CreateRastriginProblem(dimension: 3);
         var childSelector = new FirstSelector();
         var selector = new DoublingWrappingSelector(childSelector);
-        var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(selector, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(selector, problem);
         var population = CreatePopulation(1.0, 2.0);
 
         var selected = executor.Select(population, 1, RandomNumberGenerator.Create(11));
@@ -512,7 +512,7 @@ public class OperatorAuthoringSpecs
         var first = new FirstSelector();
         var last = new LastSelector();
         var selector = new PreferFirstMultiSelector([first, last]);
-        var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(selector, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(selector, problem);
         var population = CreatePopulation(1.0, 2.0);
 
         var selected = executor.Select(population, 1, RandomNumberGenerator.Create(12));
@@ -526,7 +526,7 @@ public class OperatorAuthoringSpecs
     {
         IOperator<Selection, RealVector> childSelector = new FirstSelector();
         var counting = new Counter();
-        var chooseOne = ChoosePerInvocation.Create(childSelector, new LastSelector());
+        var chooseOne = ChoosePerInvocationOperator.Create(childSelector, new LastSelector());
         childSelector.Substitute(childSelector.Invocations.Counting(counting)).ShouldNotBeSameAs(childSelector);
         chooseOne.ChildOperators[0].ShouldBeSameAs(childSelector);
     }
@@ -536,7 +536,7 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         var replacer = new OffspringReplacer();
-        var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(replacer, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(replacer, problem);
         var previous = CreatePopulation(1.0);
         var offspring = CreatePopulation(2.0);
 
@@ -550,8 +550,8 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         var replacer = new AlternatingReplacer();
-        var firstExecutor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(replacer, problem);
-        var secondExecutor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(replacer, problem);
+        var firstExecutor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(replacer, problem);
+        var secondExecutor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(replacer, problem);
         var previous = CreatePopulation(1.0);
         var offspring = CreatePopulation(2.0);
 
@@ -569,7 +569,7 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         var replacer = new ForwardingReplacer(new OffspringReplacer());
-        var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(replacer, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(replacer, problem);
         var previous = CreatePopulation(1.0);
         var offspring = CreatePopulation(2.0);
 
@@ -588,9 +588,9 @@ public class OperatorAuthoringSpecs
         var previous = CreatePopulation(1.0);
         var offspring = CreatePopulation(2.0);
 
-        var wrapped = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(wrapping, problem)
+        var wrapped = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(wrapping, problem)
             .Replace(previous, offspring, 1, RandomNumberGenerator.Create(1));
-        var first = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(multi, problem)
+        var first = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(multi, problem)
             .Replace(previous, offspring, 1, RandomNumberGenerator.Create(2));
 
         wrapping.ChildOperator.ShouldBeSameAs(child);
@@ -613,7 +613,7 @@ public class OperatorAuthoringSpecs
     public void StatelessInterceptor_AuthoringExample_UsesConfigurationAndExplicitInputs()
     {
         var problem = CreateRastriginProblem(dimension: 3);
-        var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(new IncrementingInterceptor(), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(new IncrementingInterceptor(), problem);
 
         var transformed = executor.Transform(new CounterSearchState(1), previousState: null, RandomNumberGenerator.Create(1));
 
@@ -625,8 +625,8 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         var interceptor = new CountingInterceptor();
-        var firstExecutor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(interceptor, problem);
-        var secondExecutor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(interceptor, problem);
+        var firstExecutor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(interceptor, problem);
+        var secondExecutor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(interceptor, problem);
 
         var first = firstExecutor.Transform(new CounterSearchState(0), previousState: null, RandomNumberGenerator.Create(1));
         var second = firstExecutor.Transform(new CounterSearchState(0), previousState: null, RandomNumberGenerator.Create(2));
@@ -641,7 +641,7 @@ public class OperatorAuthoringSpecs
     public void ExplicitInterceptor_AuthoringExample_OwnsResolvedChildExecution()
     {
         var problem = CreateRastriginProblem(dimension: 3);
-        var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(new ForwardingInterceptor(new IncrementingInterceptor()), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(new ForwardingInterceptor(new IncrementingInterceptor()), problem);
 
         var transformed = executor.Transform(new CounterSearchState(1), previousState: null, RandomNumberGenerator.Create(1));
 
@@ -658,8 +658,8 @@ public class OperatorAuthoringSpecs
 
         wrapping.ChildOperator.ShouldBeSameAs(child);
         multi.ChildOperators[0].ShouldBeSameAs(child);
-        ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(wrapping, problem).Transform(new CounterSearchState(1), null, RandomNumberGenerator.Create(1)).Value.ShouldBe(2);
-        ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(multi, problem).Transform(new CounterSearchState(1), null, RandomNumberGenerator.Create(1)).Value.ShouldBe(2);
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(wrapping, problem).Transform(new CounterSearchState(1), null, RandomNumberGenerator.Create(1)).Value.ShouldBe(2);
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(multi, problem).Transform(new CounterSearchState(1), null, RandomNumberGenerator.Create(1)).Value.ShouldBe(2);
     }
 
     [Fact]
@@ -671,17 +671,17 @@ public class OperatorAuthoringSpecs
         IOperator<Interception<CounterSearchState>, RealVector> statefulSearchSpaceOnly = new ExplicitSearchSpaceInterceptor();
         IOperator<Interception<CounterSearchState>, RealVector> statefulCandidateOnly = new ExplicitCandidateInterceptor();
 
-        ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(searchSpaceOnly, problem).Transform(new CounterSearchState(0), null, RandomNumberGenerator.Create(1)).Value.ShouldBe(1);
-        ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(candidateOnly, problem).Transform(new CounterSearchState(0), null, RandomNumberGenerator.Create(1)).Value.ShouldBe(1);
-        ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(statefulSearchSpaceOnly, problem).Transform(new CounterSearchState(0), null, RandomNumberGenerator.Create(1)).Value.ShouldBe(1);
-        ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(statefulCandidateOnly, problem).Transform(new CounterSearchState(0), null, RandomNumberGenerator.Create(1)).Value.ShouldBe(1);
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(searchSpaceOnly, problem).Transform(new CounterSearchState(0), null, RandomNumberGenerator.Create(1)).Value.ShouldBe(1);
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(candidateOnly, problem).Transform(new CounterSearchState(0), null, RandomNumberGenerator.Create(1)).Value.ShouldBe(1);
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(statefulSearchSpaceOnly, problem).Transform(new CounterSearchState(0), null, RandomNumberGenerator.Create(1)).Value.ShouldBe(1);
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(statefulCandidateOnly, problem).Transform(new CounterSearchState(0), null, RandomNumberGenerator.Create(1)).Value.ShouldBe(1);
     }
 
     [Fact]
     public void StatelessTerminator_AuthoringExample_UsesConfigurationAndExplicitInputs()
     {
         var problem = CreateRastriginProblem(dimension: 3);
-        var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(new ValueTerminator(2), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(new ValueTerminator(2), problem);
 
         executor.IsTerminalState(new CounterSearchState(1), RandomNumberGenerator.Create(0)).ShouldBeFalse();
         executor.IsTerminalState(new CounterSearchState(2), RandomNumberGenerator.Create(0)).ShouldBeTrue();
@@ -692,8 +692,8 @@ public class OperatorAuthoringSpecs
     {
         var problem = CreateRastriginProblem(dimension: 3);
         var terminator = new CountingTerminator();
-        var firstExecutor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(terminator, problem);
-        var secondExecutor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(terminator, problem);
+        var firstExecutor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(terminator, problem);
+        var secondExecutor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(terminator, problem);
         var state = new CounterSearchState(0);
 
         firstExecutor.IsTerminalState(state, RandomNumberGenerator.Create(0)).ShouldBeFalse();
@@ -705,7 +705,7 @@ public class OperatorAuthoringSpecs
     public void ExplicitTerminator_AuthoringExample_OwnsResolvedChildExecution()
     {
         var problem = CreateRastriginProblem(dimension: 3);
-        var executor = ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(new ForwardingTerminator(new ValueTerminator(2)), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(new ForwardingTerminator(new ValueTerminator(2)), problem);
 
         executor.IsTerminalState(new CounterSearchState(2), RandomNumberGenerator.Create(0)).ShouldBeTrue();
     }
@@ -720,8 +720,8 @@ public class OperatorAuthoringSpecs
 
         wrapping.ChildOperator.ShouldBeSameAs(child);
         multi.ChildOperators[0].ShouldBeSameAs(child);
-        ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(wrapping, problem).IsTerminalState(new CounterSearchState(2), RandomNumberGenerator.Create(0)).ShouldBeTrue();
-        ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(multi, problem).IsTerminalState(new CounterSearchState(2), RandomNumberGenerator.Create(0)).ShouldBeTrue();
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(wrapping, problem).IsTerminalState(new CounterSearchState(2), RandomNumberGenerator.Create(0)).ShouldBeTrue();
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(multi, problem).IsTerminalState(new CounterSearchState(2), RandomNumberGenerator.Create(0)).ShouldBeTrue();
     }
 
     [Fact]
@@ -735,12 +735,12 @@ public class OperatorAuthoringSpecs
         IOperator<Termination, RealVector> statefulStateOnly = new ExplicitStateTerminator();
         IOperator<Termination, RealVector> statefulStateAgnostic = new ExplicitStateAgnosticTerminator();
 
-        ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(searchSpaceOnly, problem).IsTerminalState(new CounterSearchState(0), RandomNumberGenerator.Create(0)).ShouldBeFalse();
-        ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(stateOnly, problem).IsTerminalState(new CounterSearchState(0), RandomNumberGenerator.Create(0)).ShouldBeFalse();
-        ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(stateAgnostic, problem).IsTerminalState(new CounterSearchState(0), RandomNumberGenerator.Create(0)).ShouldBeFalse();
-        ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(statefulSearchSpaceOnly, problem).IsTerminalState(new CounterSearchState(0), RandomNumberGenerator.Create(0)).ShouldBeFalse();
-        ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(statefulStateOnly, problem).IsTerminalState(new CounterSearchState(0), RandomNumberGenerator.Create(0)).ShouldBeFalse();
-        ResolutionScope.Create().Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(statefulStateAgnostic, problem).IsTerminalState(new CounterSearchState(0), RandomNumberGenerator.Create(0)).ShouldBeFalse();
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(searchSpaceOnly, problem).IsTerminalState(new CounterSearchState(0), RandomNumberGenerator.Create(0)).ShouldBeFalse();
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(stateOnly, problem).IsTerminalState(new CounterSearchState(0), RandomNumberGenerator.Create(0)).ShouldBeFalse();
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(stateAgnostic, problem).IsTerminalState(new CounterSearchState(0), RandomNumberGenerator.Create(0)).ShouldBeFalse();
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(statefulSearchSpaceOnly, problem).IsTerminalState(new CounterSearchState(0), RandomNumberGenerator.Create(0)).ShouldBeFalse();
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(statefulStateOnly, problem).IsTerminalState(new CounterSearchState(0), RandomNumberGenerator.Create(0)).ShouldBeFalse();
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, CounterSearchState>(statefulStateAgnostic, problem).IsTerminalState(new CounterSearchState(0), RandomNumberGenerator.Create(0)).ShouldBeFalse();
     }
 
     [Fact]

@@ -22,4 +22,6 @@ If you need new behavior, write a configuration that describes it and an executo
 | A runtime policy around selected executors                     | [Write wrappers](/extend/writing-wrappers)                 |
 | An analyzer over several observation types or a new clock      | [Observations and clocks](/extend/observations-and-clocks) |
 
+To let another application discover and build your component, [expose it in a catalog](/extend/configuration). For generic options and custom setting types, see [advanced configuration authoring](/extend/configuration-advanced).
+
 The [contributor architecture](/contributing/architecture/layering) states the rules the library's own components follow.

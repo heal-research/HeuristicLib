@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Evaluators;
@@ -34,6 +35,7 @@ public record ProblemEvaluator<TCandidate, TSearchSpace, TProblem>
     }
 }
 
+[Configuration("ProblemEvaluator")]
 public record ProblemEvaluator<TCandidate>
     : ProblemEvaluator<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>>;
 

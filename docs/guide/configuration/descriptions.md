@@ -1,0 +1,106 @@
+# Inspecting configurations
+
+Ask the catalog what an entry needs before you choose it. A description lists the settings and children of one configuration and binds its type arguments to the slot it would fill. It creates no instance.
+
+The examples build a genetic algorithm for `IAlgorithm<RealVector>` that mutates one position with Gaussian noise of strength 0.1, for the four-dimensional Sphere problem.
+
+::: details Namespaces for the examples
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#imports{csharp}
+:::
+
+## Describe an entry for a slot
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#describe-algorithm{csharp}
+
+`Describe` returns the open description of `GeneticAlgorithm<>`. `Bind<IAlgorithm<RealVector>>()` infers the candidate type from the slot. In the bound description, `IsBound` is true, `ConfigurationType` is `GeneticAlgorithm<RealVector>` and `TypeArguments` holds `RealVector`. `Parameters` maps each document key to a `ParameterDescription`.
+
+`IsBound` only says that every type argument is known. Required settings can still be missing, and whether the algorithm supports a run still depends on the problem and the children you select.
+
+## Read the inputs
+
+The bound genetic algorithm has 13 inputs. These are the ones the example sets or relies on:
+
+| Key                  | Participation | Required | Accepts null | Value         |
+| -------------------- | ------------- | -------- | ------------ | ------------- |
+| `Creator`            | child         | yes      | no           | configuration |
+| `Crossover`          | child         | yes      | no           | configuration |
+| `Mutator`            | child         | yes      | no           | configuration |
+| `PopulationSize`     | setting       | no       | no           | integer       |
+| `MaximumGenerations` | setting       | no       | yes          | integer       |
+| `MutationRate`       | setting       | no       | no           | real          |
+| `Selector`           | child         | no       | no           | configuration |
+| `Terminator`         | child         | no       | yes          | configuration |
+
+The others are `Evaluator`, `Reevaluation`, `Refiner`, `Elites` and the inherited `Interceptor`.
+
+- `Participation` says whether an input is a setting, a child configuration or a reference to a configuration that the graph defines elsewhere.
+- `IsRequired` means that a document must supply the key. `IsNullable` says whether it accepts an explicit null. A required input can still accept null.
+- `ValueType` is the declared type, such as `IOperator<Mutation, RealVector>` for `Mutator`.
+- `Shape` is the structure of the accepted value, which the last column shows. It follows the conversions of the catalog, so a setting type without a converter has the shape `Unknown`.
+- `HasKnownDefault` says whether `DefaultValue` holds the default. None of these inputs has a known default. `PopulationSize` gets its default of 100 from a property initializer, which runs only during construction. A constructor default is known. `Counted` declares its `metric` argument with a default, so its `Metric` input reports `Invocations`.
+
+The Gaussian mutator for the `Mutator` slot has three inputs:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#describe-mutator{csharp}
+
+| Key                          | Participation | Required | Accepts null | Value                                    |
+| ---------------------------- | ------------- | -------- | ------------ | ---------------------------------------- |
+| `Positions`                  | setting       | yes      | no           | `Count` as integer or `Fraction` as real |
+| `MutationStrength`           | setting       | yes      | no           | real                                     |
+| `MutationStrengthAdaptation` | child         | no       | yes          | configuration                            |
+
+`Positions` and `MutationStrength` are constructor arguments without defaults, so they are required. `Positions` is a `CountOrFraction`. The integer `1` changes exactly one position, while the real `1.0` changes every position.
+
+## Bind a child to its slot
+
+Bind a candidate child to the `ValueType` of the slot it would fill. A pipeline mutator for the mutation slot needs a list of real-vector mutators:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#describe-list{csharp}
+
+The result describes `PipelineMutator<RealVector>`. `ChildOperators` has `IsList` set, and its `ValueType` describes one element, the same `IOperator<Mutation, RealVector>` as the slot. Use the key `ChildOperators` in documents.
+
+`Bind` throws when the configuration does not fit the slot, fits it in more than one way or violates a constraint. A binding keeps what earlier bindings inferred. An argument that one slot leaves open can be refined by a later, more specific slot.
+
+## Choose a type by name
+
+Some inputs select a type argument by name instead of holding a value. A `CountedAlgorithm` bound to `IAlgorithm<RealVector, PopulationState<RealVector>>` is still unbound, because the slot does not say what to count. Its required `Observation` input lists `Calls` and `Iterations` in `Choices`, and a document supplies one of those names as text.
+
+## Describe an entry to a client
+
+`ToJson()` writes a description without CLR types, for an editor or a client in another language. The JSON has its own format version, currently `1`:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#describe-json{csharp}
+
+The writer emits compact JSON. Indented for reading, the entry for `Positions` is:
+
+```json
+{
+  "key": "Positions",
+  "required": true,
+  "nullable": false,
+  "participation": "setting",
+  "shape": {
+    "kind": "choice",
+    "alternatives": {
+      "Count": {
+        "kind": "integer"
+      },
+      "Fraction": {
+        "kind": "real"
+      }
+    }
+  }
+}
+```
+
+- `participation` is `setting`, `child` or `reference`.
+- `shape.kind` describes the value: `boolean`, `integer`, `real`, `decimal`, `text`, `enumeration` with its `choices`, `choice` with named `alternatives`, `sequence` with an `element`, `object` with `fields`, or `configuration`. A list of children or references is a `sequence` of `configuration`.
+- A `configuration` shape does not name the contract its slot requires. The host answers that with a [compatibility query](./compatibility).
+- `runtime` marks a value that only the host can supply, such as a callback or a cancellation token. `unknown` means that the catalog has no conversion for the setting type.
+- An absent `defaultValue` means the default is unknown. A known null default appears as JSON null. Defaults use the value encoding of [configuration documents](/reference/configuration-format).
+
+[Integrating external applications](/guide/interop/configuration) shows how a client reads these descriptions.
+
+## Next step
+
+[Find compatible components](./compatibility) to list the catalog entries that fit the mutation slot.

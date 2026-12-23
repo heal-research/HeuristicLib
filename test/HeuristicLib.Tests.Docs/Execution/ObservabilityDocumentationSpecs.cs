@@ -463,7 +463,7 @@ public sealed class ObservabilityDocumentationSpecs
             objectiveComparer: new LexicographicComparer(problem.Objective.Directions));
         #endregion observability-lexicographic
 
-        ResolutionScope.Create().Results.Result(best).Count.ShouldBe(0);
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Results.Result(best).Count.ShouldBe(0);
     }
 
     [Fact]
@@ -562,7 +562,7 @@ public sealed class ObservabilityDocumentationSpecs
             mutator => mutator.Counted(counter, OperatorCountMetric.Candidates));
         #endregion observability-predicate-selection
 
-        algorithm.Substitute(smallMutations).Mutator.ShouldBeOfType<Counted<Mutation, RealVector>>();
+        algorithm.Substitute(smallMutations).Mutator.ShouldBeOfType<CountedOperator<Mutation, RealVector>>();
     }
 
     private static GeneticAlgorithm<RealVector> CreateAlgorithm(int maximumGenerations) =>

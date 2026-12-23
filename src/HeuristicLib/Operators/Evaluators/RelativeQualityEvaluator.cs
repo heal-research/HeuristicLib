@@ -43,8 +43,8 @@ public sealed record RelativeQualityEvaluator<TCandidate>
         context.RequireOneValuePerObjective(BestKnown, BestKnownParameter);
     }
 
-    public RelativeQualityEvaluator(IOperator<Evaluation, TCandidate> childEvaluator, ObjectiveVector bestKnown)
-        : base(childEvaluator)
+    public RelativeQualityEvaluator(IOperator<Evaluation, TCandidate> childOperator, ObjectiveVector bestKnown)
+        : base(childOperator)
     {
         BestKnown = bestKnown;
     }

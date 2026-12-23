@@ -1,0 +1,250 @@
+# Configuration document format
+
+Look up how a configuration document and a description are written as JSON. Use this page when you write a client, such as an editor or a script in another language, that reads or writes documents without loading HeuristicLib.
+
+`ConfigurationJson.Write` and `ConfigurationJson.Read` convert between a `ConfigurationDocument` and this JSON. `ConfigurationDescription.ToJson` writes a description. The format is experimental. Keep the library version next to saved documents, because HeuristicLib does not migrate documents between versions. [Configuration documents](/guide/configuration/documents) shows how to edit a document in C#.
+
+## The envelope
+
+A document is a JSON object with three fields:
+
+| Field         | Required | Holds                                                       |
+| ------------- | -------- | ----------------------------------------------------------- |
+| `version`     | Yes      | A positive integer. The current format is `1`.              |
+| `root`        | Yes      | The root definition                                         |
+| `definitions` | No       | Named definitions, keyed by an identifier that is not blank |
+
+A definition is an object with a `type`, the catalog identifier, and an optional `parameters` object that maps each document key to a value. Keys are case-sensitive and not blank. The writer omits empty `parameters` and empty `definitions`.
+
+This document holds the same nudge mutator twice in a pipeline. The mutator is the example of [Authoring discoverable configurations](/extend/configuration):
+
+```json
+{
+  "version": 1,
+  "root": {
+    "type": "PipelineMutator",
+    "parameters": {
+      "ChildOperators": [
+        {
+          "$ref": "node1"
+        },
+        {
+          "$ref": "node1"
+        }
+      ]
+    }
+  },
+  "definitions": {
+    "node1": {
+      "type": "Example.NudgeMutator",
+      "parameters": {
+        "MaxDegreeOfParallelism": 1,
+        "Moves": 1,
+        "Step": 0.25
+      }
+    }
+  }
+}
+```
+
+The writer emits compact JSON. It is indented here for reading. The writer puts `version`, `root` and `definitions` in this order, `type` before `parameters`, and sorts the keys of every map ordinally.
+
+The `type` of a generic configuration is its identifier without type arguments. Only an argument that a document chooses by name is stored, as a setting. A catalog infers the others from the slots and children, and `CheckExport` reports a node whose type this inference would not restore.
+
+## References and identity
+
+A reference is an object with the single field `$ref`, which names a definition of the same document. Every reference to one definition denotes one node, so building the document above creates one mutator that both pipeline positions hold. Each inline definition is a node of its own, even when two of them are equal.
+
+Exporting a graph writes a configuration that the graph holds in several places as a named definition and refers to it from each place. It names these definitions `node1`, `node2` and so on, in the order it first meets the second use. It compares configurations by reference, not by equality. The pipeline `nudge.Then(nudge)` gives the document above. The pipeline `nudge.Then(nudge with { })` holds two equal but separate mutators and gives two inline definitions.
+
+A reference states that the configuration is the same node. Whether executors are shared stays a matter of the configuration graph, such as the `Shared` setting of a [sharing algorithm](/guide/fundamentals/configurations#sharing-executors).
+
+Reading resolves no types and no references. A document keeps an unknown type, an unknown setting or a broken link when it is read and written back. `ConfigurationDocument.ValidateReferences()` reports missing definitions and cycles, such as `root.Child: Missing definition 'missing'.` A catalog reports unknown types and settings when it checks or builds the document.
+
+`ValidateReferences()` starts at the root and follows each reference when it first encounters it. It then checks any unvisited definitions in ordinal order by identifier. Within each node it visits map keys in ordinal order and list items by ascending index. For a cycle it reports the reference that leads back to a definition still being visited.
+
+## Nesting depth
+
+A catalog accepts at most 64 levels of nested configurations. The root and each named definition start at level 1, and a configuration is one level deeper than the configuration that holds it. A reference adds a level like an inline definition, a list item is as deep as a single child, and settings add none. When several chains reach a shared definition, the longest one counts. Definitions that nothing refers to are limited as well.
+
+`CheckBuild` reports the first configuration beyond the limit instead of checking the rest, and `Build` throws with the same diagnostic. For a chain of 65 pipelines and mutators linked by references, the report reads:
+
+```text
+definitions[level65]: exceeds the maximum depth of 64 nested configurations. Flatten the composition, for example by listing its steps in one pipeline.
+```
+
+- **A cycle or a missing definition is reported first.** The depth is checked once every reference resolves.
+- **A compatibility query on a draft throws** when what remains without the queried child is too deep. If a reference in the draft is missing or cyclic, the query does not follow references and limits only inline nesting.
+- **Exporting has the same limit.** `CheckExport` reports a configuration graph that could not be built again.
+- **JSON text has its own limit.** Its objects and arrays can nest 64 deep, which a chain of inline list items reaches at 21 configurations. Name the deeper definitions and refer to them, because references keep the JSON flat.
+
+## Values
+
+The JSON form of a value determines its kind. The setting that receives it is not part of the document.
+
+| JSON                                                 | Value                                                     |
+| ---------------------------------------------------- | --------------------------------------------------------- |
+| `null`                                               | An explicit null. Omit the key to leave it unset.         |
+| `true`, `false`                                      | A boolean                                                 |
+| A string                                             | Text                                                      |
+| A number without `.`, `e` or `E`                     | An integer of any size                                    |
+| A number with `.`, `e` or `E`                        | A real number, which must be finite and not round to zero |
+| An array                                             | A sequence, in order                                      |
+| An object with `type`                                | An inline definition                                      |
+| `{"$ref": "id"}`                                     | A reference to a definition                               |
+| `{"$integer": …}`, `{"$real": …}`, `{"$decimal": …}` | A tagged number                                           |
+| `{"$data": {…}}`                                     | Structured data that has a reserved key                   |
+| Any other object                                     | Structured data                                           |
+
+So `1` is an integer, while `1.0` and `1e2` are real numbers.
+
+### Tagged numbers
+
+JavaScript and many other JSON clients store every number as a binary64 double. They cannot keep a large integer exactly, and they can write `1.0` back as `1`. The writer therefore tags the numbers that plain JSON cannot carry through such a client. The tag's value is a string.
+
+| Value                                              | JSON                                                               |
+| -------------------------------------------------- | ------------------------------------------------------------------ |
+| An integer from −(2⁵³ − 1) to 2⁵³ − 1, such as `1` | `1`                                                                |
+| A larger integer, such as `ulong.MaxValue`         | `{"$integer":"18446744073709551615"}`                              |
+| A real number with a fraction, such as `0.25`      | `0.25`                                                             |
+| A whole real number, such as `1.0`                 | `{"$real":"1"}`                                                    |
+| Negative zero                                      | `{"$real":"-0"}`                                                   |
+| Infinity and NaN                                   | `{"$real":"Infinity"}`, `{"$real":"-Infinity"}`, `{"$real":"NaN"}` |
+| A decimal number, such as `0.125m`                 | `{"$decimal":"0.125"}`                                             |
+
+The tag keeps a choice between alternatives intact. Gaussian mutation reads `Positions` as a count for `1` and as a fraction for `{"$real":"1"}`. The reader also accepts a tag on a number that needs none, such as `{"$integer":"5"}`. A `$decimal` must be exact: digits beyond the precision of `decimal` are an error unless they are trailing zeros.
+
+### Escaped data
+
+The keys `type`, `$ref`, `$integer`, `$real`, `$decimal` and `$data` are reserved. An object with one of them is a definition or a tagged value, and a tagged object has no other field. Structured data that has a reserved key is wrapped in `$data`, so data with the fields `type` and `radius` becomes `{"$data":{"radius":2,"type":"circle"}}`. The writer wraps each level that needs it. Data whose field `outer` holds `{"$ref": "x"}` becomes `{"outer":{"$data":{"$ref":"x"}}}`. Keys of structured data can be blank.
+
+### Text
+
+Text and keys are Unicode strings. The writer rejects text or a key that holds an unpaired UTF-16 surrogate, because a JSON encoder would replace it with U+FFFD and could make two keys equal. The reader rejects such text and keys as well, also when JSON escapes the surrogate. A character setting takes a string of one UTF-16 code unit outside the surrogate range, such as `"ä"`. Use a string setting for text that needs more code units.
+
+## Setting values
+
+A document stores a value independently of the setting that receives it. An editor can save `256` in a draft. A catalog reports the value when it checks the document against a setting of type `byte`. The `integer` shape does not state the range.
+
+| Setting type                                             | Accepts                                                                          |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Signed and unsigned 8- to 128-bit integers, `BigInteger` | An integer in the type's range                                                   |
+| `Half`, `float`, `double`                                | A real number, rounded to the type. An integer that the type represents exactly. |
+| `decimal`                                                | A tagged decimal. An integer in range.                                           |
+| `bool`                                                   | A boolean                                                                        |
+| `string`                                                 | Text                                                                             |
+| `char`                                                   | Text of one UTF-16 code unit outside the surrogate range                         |
+| An enumeration                                           | The case-sensitive name of a member                                              |
+| `CountOrFraction`                                        | An integer count or a real fraction                                              |
+| `RealVector`                                             | A sequence of real numbers or exactly representable integers                     |
+
+- **A real number stays finite and nonzero.** A finite number that overflows the setting type to infinity is an error, and so is a nonzero number that rounds to zero. Negative zero, the infinities and NaN keep their meaning.
+- **A plain fraction is a binary real.** It cannot initialize a `decimal` setting. Use `{"$decimal":"0.1"}` instead.
+- **Null needs a nullable setting.** Explicit null and an omitted key differ. An omitted key leaves the default in place.
+
+`CheckBuild` reports a value that does not fit at the setting's path:
+
+| Setting       | Value                       | Diagnostic                                     |
+| ------------- | --------------------------- | ---------------------------------------------- |
+| `int Moves`   | `{"$integer":"2147483648"}` | `root.Moves: value does not fit System.Int32.` |
+| `double Step` | `{"$decimal":"0.25"}`       | `root.Step: value does not fit System.Double.` |
+| `double Step` | `9007199254740993`          | `root.Step: value does not fit System.Double.` |
+| `double Step` | `null`                      | `root.Step: null is not permitted.`            |
+
+A setting of another type takes the form its converter describes, as [Add a setting type](/extend/configuration-advanced#add-a-setting-type) explains. Where that form names a real or decimal number, an integer that converts exactly is accepted too.
+
+## Diagnostic paths
+
+Catalog checks name a place in the document by a path. A path starts at `root` and follows document keys, with an index for a sequence item, such as `root.ChildOperators[1].Moves`. A path inside a named definition starts at the definition, such as `definitions[node1].Moves`, whichever reference reached it. `version` names the envelope's version.
+
+Reading fails with a `JsonException` whose message starts with a JSON path, such as `$.extra` for an extra envelope field, `$.root.other` for an extra definition field and `$.root.parameters.a` for a duplicate key.
+
+## Versions
+
+A reader accepts any positive integer version and keeps it. Writing the document back preserves the number. A document of a later format can still fail to read, for example when it adds envelope or definition fields. A catalog checks and builds only version `1` and reports any other:
+
+```text
+version: Unsupported configuration document version 2.
+```
+
+HeuristicLib does not migrate documents.
+
+## Descriptions
+
+A [description](/guide/configuration/descriptions) tells a client which inputs a catalog entry accepts. Its JSON has its own format version, currently `1`. The [Python client example](/guide/interop/configuration#write-a-client) reads this JSON to find required child slots.
+
+The nudge mutator has the following description.
+
+```json
+{
+  "version": 1,
+  "id": "Example.NudgeMutator",
+  "isBound": true,
+  "parameters": [
+    {
+      "key": "Step",
+      "required": true,
+      "nullable": false,
+      "participation": "setting",
+      "shape": {
+        "kind": "real"
+      }
+    },
+    {
+      "key": "Moves",
+      "required": false,
+      "nullable": false,
+      "participation": "setting",
+      "shape": {
+        "kind": "integer"
+      },
+      "defaultValue": 1
+    },
+    {
+      "key": "MaxDegreeOfParallelism",
+      "required": false,
+      "nullable": false,
+      "participation": "setting",
+      "shape": {
+        "kind": "integer"
+      }
+    }
+  ]
+}
+```
+
+| Field           | Holds                                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| `id`            | The catalog identifier, which a definition's `type` names                                                |
+| `isBound`       | Whether all type arguments are known. It says nothing about missing settings.                            |
+| `parameters`    | The inputs in presentation order: the type's own, then the inherited ones                                |
+| `key`           | The case-sensitive document key                                                                          |
+| `required`      | Whether a document must supply the key. A required input can still accept null.                          |
+| `nullable`      | Whether the input accepts an explicit null                                                               |
+| `participation` | `setting` for a value, `child` for a child configuration and `reference` for a link to an existing node  |
+| `shape`         | The structure of the accepted value                                                                      |
+| `defaultValue`  | The default, written like a document value. Absent when unknown, and JSON null for a known null default. |
+
+### Shapes
+
+Every shape has a `kind`. Some kinds add a field:
+
+| `kind`          | Added field    | Example                                                                                        |
+| --------------- | -------------- | ---------------------------------------------------------------------------------------------- |
+| `boolean`       |                | A `bool` setting                                                                               |
+| `integer`       |                | Any integral setting. The shape does not state the range.                                      |
+| `real`          |                | A `Half`, `float` or `double` setting                                                          |
+| `decimal`       |                | A `decimal` setting                                                                            |
+| `text`          |                | A `string` or `char` setting                                                                   |
+| `enumeration`   | `choices`      | `["Either","Increase"]` for the `Direction` choice of a directed nudge                         |
+| `choice`        | `alternatives` | `{"Count":{"kind":"integer"},"Fraction":{"kind":"real"}}` for `Positions` of Gaussian mutation |
+| `sequence`      | `element`      | `{"kind":"real"}` for a `RealVector`, `{"kind":"configuration"}` for `ChildOperators`          |
+| `object`        | `fields`       | `{"Maximum":{"kind":"real"},"Minimum":{"kind":"real"}}` for a step range                       |
+| `configuration` |                | A child slot, such as `MutationStrengthAdaptation` of Gaussian mutation                        |
+| `runtime`       |                | A delegate or cancellation token that the host supplies at run time                            |
+| `unknown`       |                | A setting type that the catalog cannot describe                                                |
+
+- **A choice names its alternatives.** Supply the value in the form of one alternative. The names only describe it, so `Positions` takes `2` or `0.5`, not a name.
+- **A type argument chosen by name is an enumeration.** Its `choices` hold the option names. The description stays unbound, because only a document selects the type argument.
+- **A configuration shape does not name the contract that its slot requires.** To offer candidates, a host queries the slot and sends the matches, as [Finding compatible components](/guide/configuration/compatibility) shows.
+- **A list of children or references is a sequence of configurations.** `participation` tells them apart.

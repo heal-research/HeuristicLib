@@ -7,8 +7,8 @@ namespace HEAL.HeuristicLib.Operators;
 /// <remarks>
 /// The base accepts an empty child collection, which the derived construction hook reads from
 /// <see cref="ChildOperators"/>. Each composition decides
-/// what no children mean: <see cref="ChoosePerItem{TOperation, TCandidate}"/> and
-/// <see cref="ChoosePerInvocation{TOperation, TCandidate}"/> reject them when they are validated, and
+/// what no children mean: <see cref="ChoosePerItemOperator{TOperation, TCandidate}"/> and
+/// <see cref="ChoosePerInvocationOperator{TOperation, TCandidate}"/> reject them when they are validated, and
 /// <see cref="AnyTerminator{TCandidate}"/> and <see cref="AllTerminator{TCandidate}"/> return a fixed result.
 /// </remarks>
 public abstract record MultiOperator<TOperation, TCandidate> : Operator<TOperation, TCandidate>, IOperatorContract<TCandidate>

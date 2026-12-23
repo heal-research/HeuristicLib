@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <IsPackable>false</IsPackable>
+        <RootNamespace>HEAL.HeuristicLib.Tests.Consumer</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../../../src/HeuristicLib/HeuristicLib.csproj" />
+        <ProjectReference Include="../../../analyzers/HeuristicLib.Analyzers.Diagnostics/HeuristicLib.Analyzers.Diagnostics.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="../../../analyzers/HeuristicLib.Analyzers.Generators/HeuristicLib.Analyzers.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+</Project>

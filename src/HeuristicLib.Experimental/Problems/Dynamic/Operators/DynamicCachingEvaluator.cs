@@ -47,8 +47,8 @@ public sealed record DynamicCachingEvaluator<TCandidate, TKey>
 
     public new static IReadOnlyList<IParameter> Parameters { get; } = [KeySelectorParameter, SizeLimitParameter, GraceCountParameter];
 
-    public DynamicCachingEvaluator(IOperator<Evaluation, TCandidate> childEvaluator, ICacheKeySelector<TCandidate, TKey> keySelector)
-        : base(childEvaluator)
+    public DynamicCachingEvaluator(IOperator<Evaluation, TCandidate> childOperator, ICacheKeySelector<TCandidate, TKey> keySelector)
+        : base(childOperator)
     {
         KeySelector = keySelector;
     }

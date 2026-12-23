@@ -116,7 +116,7 @@ public static class InteractiveSymbolicRegression
         {
             Creator = new RampedHalfAndHalfTreeCreator(),
             Crossover = new SubtreeCrossover(),
-            Mutator = new ChoosePerItem<Mutation, ExpressionTree>(
+            Mutator = new ChoosePerItemOperator<Mutation, ExpressionTree>(
                 [
                     new NodeReplacementMutator(),
                     new LocalPerturbationMutator(),

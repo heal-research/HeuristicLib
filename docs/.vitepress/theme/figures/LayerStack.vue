@@ -13,7 +13,7 @@ const layers = [
         does: "results from observations",
         types: ["Analyzer<TResult>", "AggregateAnalyzer"],
     },
-    { id: "L4", name: "Hosting", does: "start and coordinate runs", types: ["AlgorithmRun", "ExperimentRun"] },
+    { id: "L4", name: "Hosting", does: "configurations and runs", types: ["ConfigurationCatalog", "AlgorithmRun"] },
     {
         id: "L3",
         name: "Library content",
