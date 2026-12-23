@@ -30,29 +30,21 @@ A generic wrapper of your own returns `TOperation.Wrap<TCandidate, TSearchState,
 
 Derive from `Operator<TOperation, TCandidate>` when a composition coordinates different operations or declares children with specific domain responsibilities. `TransformedCreator` and `TransformedCrossover` follow this path because each coordinates both a source operator and a mutator.
 
-A composition deriving from `Operator<TOperation, TCandidate>` declares its own children, because pre-run validation and substitution reach a child only through its declaration. `EliteSelector` declares the selector that fills the remaining places as a parameter and adds it to `GetParameters`. The library writes these declarations by hand. In a composition of your own, [`[Parameter]`](/extend/declaring-parameters) generates the same members. This configuration excerpt omits the executor body:
+A composition deriving from `Operator<TOperation, TCandidate>` declares its own children, because pre-run validation and substitution reach a child only through its declaration. `EliteSelector` declares the selector that fills the remaining places and the number of elites. [`[Parameter]`](/extend/declaring-parameters) generates both declarations. This configuration excerpt omits the executor body:
 
 ```csharp
-public record EliteSelector<TCandidate> : Operator<Selection, TCandidate>
+public partial record EliteSelector<TCandidate> : Operator<Selection, TCandidate>
 {
     public EliteSelector(IOperator<Selection, TCandidate> selectorForRemaining)
     {
         SelectorForRemaining = selectorForRemaining;
     }
 
+    [Parameter]
     public IOperator<Selection, TCandidate> SelectorForRemaining { get; init; }
 
+    [Parameter]
     public CountOrFraction Elites { get; init; } = 1;
-
-    public static Parameter<EliteSelector<TCandidate>, IOperator<Selection, TCandidate>> SelectorForRemainingParameter { get; } =
-        new(nameof(SelectorForRemaining), static selector => selector.SelectorForRemaining, static (selector, value) => selector with { SelectorForRemaining = value });
-
-    public static Parameter<EliteSelector<TCandidate>, CountOrFraction> ElitesParameter { get; } =
-        new(nameof(Elites), static selector => selector.Elites, static (selector, value) => selector with { Elites = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [SelectorForRemainingParameter, ElitesParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {
@@ -72,6 +64,8 @@ public record EliteSelector<TCandidate> : Operator<Selection, TCandidate>
     // the bound problem's objective to rank the elites.
 }
 ```
+
+The library's own `EliteSelector` has the same members, which the library declares by hand.
 
 A fraction of elites is a share of the requested count, which only the call knows. A positive share is rounded up to at least one elite, so `Validate` can already tell that the selector ranks candidates.
 

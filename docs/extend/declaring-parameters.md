@@ -1,6 +1,6 @@
 # Declaring parameters
 
-Mark the settings and children of your configuration with `[Parameter]`. The [analyzer package](#add-the-analyzer-package) then generates the declarations that the library reads.
+Mark the settings and children of your configuration with `[Parameter]`. A source generator in the [analyzer package](#add-the-analyzer-package) then writes the declarations that the library reads.
 
 A property alone is visible only to your own code. Its declaration tells the library how to read the property by name and how to copy the configuration with another value. These features depend on it:
 
@@ -69,11 +69,11 @@ One record uses one of the two ways. The generator does not add to a record that
 - **Return the inherited parameters first** from `GetParameters()`.
 - **Keep the static list and `GetParameters()` in agreement.** Construction from a document reads the static lists, while export reads `GetParameters()`. `catalog.CheckExport(configuration)` reports a parameter that only one of them holds.
 
-[Write a composition](/extend/writing-compositions#declare-children-with-a-specific-part) and [Write wrappers](/extend/writing-wrappers) show handwritten declarations. [Optional parameter generation](/contributing/architecture/operator-implementation#optional-parameter-generation) lists the complete rules of the generator.
+[Write wrappers](/extend/writing-wrappers) shows handwritten declarations. [Optional parameter generation](/contributing/architecture/operator-implementation#optional-parameter-generation) lists the complete rules of the generator.
 
 ## Add the analyzer package
 
-The optional `HEAL.HeuristicLib.Analyzers` package generates the declarations for `[Parameter]` properties and checks configuration code. Reference it next to `HEAL.HeuristicLib`, with the same version:
+The generator is part of the optional NuGet package `HEAL.HeuristicLib.Analyzers`. The package also contains analyzers that report common mistakes in configuration code, such as a child resolved outside the scope, and code fixes for some of them. Reference it next to `HEAL.HeuristicLib`, with the same version:
 
 ```xml
 <PackageReference Include="HEAL.HeuristicLib" Version="VERSION" />
@@ -83,14 +83,6 @@ The optional `HEAL.HeuristicLib.Analyzers` package generates the declarations fo
 The package is a development dependency. `PrivateAssets="all"` keeps its tools in your project, so they do not flow to projects or packages that depend on it. The core package works without it, including catalogs and documents.
 
 The tools need Roslyn 5.9 or later, as shipped with the .NET SDK 10.0.400. An older compiler skips them and reports warning `CS9057`. Code using `[Parameter]` then fails to compile with `CS0246`, because the generator supplies the attribute itself.
-
-| Diagnostic | Severity | Reports                                                                                               |
-| ---------- | -------- | ----------------------------------------------------------------------------------------------------- |
-| `HLib0001` | Error    | A child configuration resolved outside the scope. The IDE offers **Resolve child through the scope**. |
-| `HLib0003` | Error    | A configuration member changed outside construction                                                   |
-| `HLib0004` | Warning  | A stored member that the returned parameters omit                                                     |
-| `HLib0005` | Warning  | A `GetParameters()` override that does not call `base.GetParameters()`                                |
-| `HLib0009` | Error    | A record or property that the generator cannot handle, with the reason                                |
 
 ## Next steps
 
