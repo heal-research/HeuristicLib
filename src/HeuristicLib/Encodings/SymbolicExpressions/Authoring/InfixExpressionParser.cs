@@ -22,6 +22,8 @@ public enum NumericLiteralInterpretation
 /// <c>fixed(value)</c> and <c>param(value)</c> forms override that interpretation.
 /// Identifiers containing punctuation, whitespace, or reserved names can be enclosed in backticks;
 /// a backtick within a quoted identifier is escaped by doubling it.
+/// Powers follow Python's precedence: <c>-x^2</c> means <c>-(x^2)</c>, <c>x^y^z</c> means <c>x^(y^z)</c>, and an exponent
+/// may carry a sign, so <c>2^-x^2</c> means <c>2^(-(x^2))</c>.
 /// Parsing with a search space binds variables, constants, and operations to the
 /// matching symbols from that search space.
 /// </remarks>
@@ -100,9 +102,12 @@ public static class InfixExpressionParser
         var variable = name.Then<SyntaxNode>(static value => new IdentifierSyntax(value.Value, value.WasQuoted));
         var primary = function.Or(number).Or(group).Or(variable);
 
-        var power = primary.RightAssociative(
-            (Terms.Char('^'), static (left, right) => new BinarySyntax(BinaryOperator.Power, left, right)));
-        var unary = power.Unary(
+        // The exponent is a signed power, which makes the operator right associative and lets a sign follow it.
+        var unary = Deferred<SyntaxNode>();
+        var power = primary
+            .And(Optional(Terms.Char('^').SkipAnd(unary)))
+            .Then<SyntaxNode>(static value => value.Item2.HasValue ? new BinarySyntax(BinaryOperator.Power, value.Item1, value.Item2.Value) : value.Item1);
+        unary.Parser = power.Unary(
             (Terms.Char('+'), static value => value),
             (Terms.Char('-'), static value => new UnarySyntax(value)));
         var multiplicative = unary.LeftAssociative(
