@@ -1,0 +1,118 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: heuristiclib-server
+  namespace: heuristiclib
+spec:
+  # The replicas share the work. Runs continue when one of them stops, and also when none is left for a while.
+  replicas: 2
+  selector:
+    matchLabels:
+      app: heuristiclib-server
+  template:
+    metadata:
+      labels:
+        app: heuristiclib-server
+    spec:
+      serviceAccountName: heuristiclib-server
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: heuristiclib-server
+      containers:
+        - name: server
+          image: heuristiclib-server
+          ports:
+            - name: clients
+              containerPort: 8080
+            - name: workers
+              containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: heuristiclib-server
+            # Database__ConnectionString, and the settings for sign-in and registries.
+            - secretRef:
+                name: heuristiclib-server
+          startupProbe:
+            httpGet:
+              path: /health/ready
+              port: clients
+            failureThreshold: 60
+            periodSeconds: 2
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: clients
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: clients
+          # The ingress needs a moment to notice that this replica stops.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            # Large requests pass through files.
+            - name: temporary
+              mountPath: /tmp
+      volumes:
+        - name: temporary
+          emptyDir: {}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: heuristiclib-server
+  namespace: heuristiclib
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: heuristiclib-server
+---
+# For clients. An ingress or a gateway makes it available outside of the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: heuristiclib-server
+  namespace: heuristiclib
+spec:
+  selector:
+    app: heuristiclib-server
+  ports:
+    - name: http
+      port: 80
+      targetPort: clients
+---
+# For the programs of runs, only inside the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: heuristiclib-server-workers
+  namespace: heuristiclib
+spec:
+  selector:
+    app: heuristiclib-server
+  ports:
+    - name: http
+      port: 8081
+      targetPort: workers

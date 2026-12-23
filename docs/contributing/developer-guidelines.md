@@ -711,7 +711,7 @@ A program imports the main namespace and one namespace for each choice it makes:
 - Only `Interop.*`, `TestFunctions.BBoB`, `Numerics.AutomaticDifferentiation`, `Numerics.LeastSquares` and `Legacy`, for code awaiting removal, have a second namespace level.
 - Keep sorting folders optional and shallow. Folders for operator roles, such as `Creators` and `Mutators`, have the same names everywhere. There are no `BaseClasses` folders.
 - `Core/Observation` and `Analysis/Observation` hold the counters, timers and observations that operators of a choice may use, and `Configuration/Declarations` holds the attributes that every layer may use. The architecture tests rely on these folders.
-- Experimental follows the same rules and shares the core namespaces. PythonInterop is one namespace. Test projects use the same folders as the source they test.
+- Experimental follows the same rules and shares the core namespaces. PythonInterop, Worker and Server are one namespace each. Test projects use the same folders as the source they test.
 - The architecture test compares source folders with namespaces and lists every namespace, so adding one is a deliberate act. `IDE0130` stays off because it cannot express these rules.
 - Keep project roots free of source files.
 
@@ -726,6 +726,8 @@ Do not move empty implementations, inaccessible results or known unbounded defec
 Promote a feature from Experimental only when its responsibility belongs in the standard toolkit, its central API has no expected replacement, its ownership rules match this guide, its advertised behavior is complete, its normal setup has an API usage spec and its important failure behavior has unit tests. Promotion must not force unrelated experimental concepts or unsuitable dependencies into the main package.
 
 The main package must never reference Experimental. Experimental may reference the main package.
+
+What an author needs to build an image belongs in `HeuristicLib.Worker`, which depends on the main package only. Its public types are the ones that such a program names and the formats that it shares with the server. Everything for storing, scheduling and serving runs belongs in `HeuristicLib.Server`, which is published as a container image and not as a package.
 
 ### § 9.7 Keep XML documentation verifiable by the build
 

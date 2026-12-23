@@ -1,0 +1,18 @@
+# The server without a database and without settings of its own. See README.md of the server.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespaces.yaml
+  - access.yaml
+  - server.yaml
+  - network.yaml
+configMapGenerator:
+  - name: heuristiclib-server
+    namespace: heuristiclib
+    literals:
+      - Launcher__Kind=Kubernetes
+      - Launcher__WorkerUrl=http://heuristiclib-server-workers.heuristiclib.svc.cluster.local:8081
+      - Launcher__Kubernetes__Namespace=heuristiclib-runs
+      - Database__Provider=Postgres
+      # The server is behind an ingress, which says how the browser reached it.
+      - ASPNETCORE_FORWARDEDHEADERS_ENABLED=true

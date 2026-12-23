@@ -106,6 +106,8 @@ Research algorithms such as ALPS and the open ended relevant alleles preserving 
 dotnet add package HEAL.HeuristicLib.Experimental --prerelease
 ```
 
+To run searches for several users on one computer or on a cluster, use the [HeuristicLib server](https://github.com/heal-research/HeuristicLib/tree/main/src/HeuristicLib.Server). It runs container images, and `HEAL.HeuristicLib.Worker` turns a program with your own problems and operators into one.
+
 ## Documentation
 
 - [Build your first optimizer](https://heuristiclib.github.io/guide/getting-started.html)

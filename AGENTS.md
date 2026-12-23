@@ -51,7 +51,9 @@ A requested public rename, move or removal is an authorized breaking change: mig
 - `src/HeuristicLib`: core public contracts and library implementations.
 - `src/HeuristicLib.Experimental`: experimental problems, workflows and features. Its `SymbolicRegression/Legacy` and `MachineLearning/Legacy` folders and their tests are scheduled for removal: change them only when the task requires it, and otherwise only report findings there.
 - `src/HeuristicLib.PythonInterop`: Python integration and adapters.
-- `test`: core, Experimental, scenario, API usage and documentation suites.
+- `src/HeuristicLib.Worker`: package that turns a program with its own problems into a container image for the server.
+- `src/HeuristicLib.Server`: server that runs such images for several users. `deploy` holds its Compose and Kubernetes files. Published as a container image, not as a package.
+- `test`: core, Experimental, server, scenario, API usage and documentation suites.
 - `analyzers`: Roslyn analyzers and code fixes for repository-specific API usage rules.
 - `docs`: published VitePress documentation.
 - `samples`: runnable C# applications in the solution, referencing `src` projects.
@@ -76,6 +78,7 @@ Run `npm ci` once per checkout before the `npm` and `npx` commands.
 - Documentation: `npm run docs:build`.
 - Markdown, which CI does not check: `npx --no-install prettier --check <files>`.
 - Packaging: `dotnet pack --configuration Release --no-restore`.
+- Server with containers: `python src/HeuristicLib.Server/deploy/check.py`, as [its README](src/HeuristicLib.Server/README.md#check-an-installation) describes. The server suite needs no Docker.
 - Python samples: `uv run pytest` in `python-samples`, after `dotnet publish src/HeuristicLib.PythonInterop --configuration Release`.
 
 Select tests by the [validation order](test/README.md#validation-order). For prose-only changes, run the relevant documentation and formatting checks; validate tooling and build changes through the affected workflows.

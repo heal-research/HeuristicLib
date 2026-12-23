@@ -17,3 +17,5 @@ dotnet run --project samples/TravelingSalesman
 | ------------------- | --------------------------------------------------------------------------------------------------------- |
 | `TravelingSalesman` | A problem that supplies its own operators, a run with quality tracking, and reading the best candidate    |
 | `RestApi`           | A web server that configures searches from JSON, runs them for several clients and streams their progress |
+| `ShiftPlanning`     | An image for the server, with its own candidate type, operators and a problem whose data comes with runs  |
+| `StandardProblems`  | The smallest image for the server, which offers problems of HeuristicLib itself                           |

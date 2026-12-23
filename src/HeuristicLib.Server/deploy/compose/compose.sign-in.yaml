@@ -1,0 +1,42 @@
+# Adds Keycloak as an example of an OpenID Connect provider, with the users ada (administrator), ben and eva.
+# Each password is the name of the user, so this is only for trying it out.
+#
+#   docker compose --file compose.yaml --file compose.sign-in.yaml up --detach --wait
+#
+# Then open http://localhost:5080 and sign in. The console of Keycloak is at http://localhost:8180 (admin, admin).
+services:
+  server:
+    depends_on:
+      sign-in:
+        condition: service_healthy
+    environment:
+      Access__Mode: OpenIdConnect
+      Access__OpenIdConnect__Authority: http://localhost:8180/realms/heuristiclib
+      # The address above means the browser's computer. The server itself takes this way.
+      Access__OpenIdConnect__MetadataAddress: http://sign-in:8080/realms/heuristiclib/.well-known/openid-configuration
+      Access__OpenIdConnect__ClientId: heuristiclib
+      Access__OpenIdConnect__ClientSecret: only-for-this-example
+      Access__OpenIdConnect__DeviceClientId: heuristiclib-client
+      Access__OpenIdConnect__AdministratorGroup: administrators
+      Access__OpenIdConnect__AllowHttp: "true"
+
+  sign-in:
+    image: quay.io/keycloak/keycloak
+    command: start-dev --import-realm
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:8180:8080
+      - "[::1]:8180:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./keycloak/heuristiclib.json:/opt/keycloak/data/import/heuristiclib.json:ro
+    healthcheck:
+      # The image has no tool for HTTP.
+      test: exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 && grep --quiet UP <&3
+      interval: 3s
+      retries: 60

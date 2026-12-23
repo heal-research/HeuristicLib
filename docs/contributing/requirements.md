@@ -55,6 +55,8 @@ Use the [Glossary](/reference/glossary) for terminology, [How HeuristicLib works
 ### Integration
 
 - Support embedding in applications, services and notebooks.
+- Provide a server that runs searches for several users, on one computer or on a cluster, from container images that bring their own problems and operators.
+- Let the server use existing software for databases, image registries, sign-in, scheduling and monitoring.
 - Provide clean integration boundaries for Python and external evaluation systems.
 - Keep the design open to specialized execution backends where they provide concrete value.
 

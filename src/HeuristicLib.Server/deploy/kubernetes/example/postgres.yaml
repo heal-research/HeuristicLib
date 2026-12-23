@@ -1,0 +1,57 @@
+# One PostgreSQL without a backup, for tests. Use an existing server or an operator such as CloudNativePG for real work.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: heuristiclib
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: heuristiclib
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: runs
+            - name: POSTGRES_USER
+              value: runs
+            # The same password as in settings.env.
+            - name: POSTGRES_PASSWORD
+              value: change-me
+          readinessProbe:
+            exec:
+              command: [pg_isready, --username, runs, --dbname, runs]
+            periodSeconds: 2
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 10Gi

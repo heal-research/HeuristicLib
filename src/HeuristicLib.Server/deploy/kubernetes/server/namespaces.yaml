@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: heuristiclib
+---
+# The programs of runs have a namespace of their own. The cluster refuses pods with special rights here.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: heuristiclib-runs
+  labels:
+    pod-security.kubernetes.io/enforce: restricted

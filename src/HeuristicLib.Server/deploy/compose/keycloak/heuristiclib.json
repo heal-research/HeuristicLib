@@ -1,0 +1,134 @@
+{
+  "realm": "heuristiclib",
+  "enabled": true,
+  "sslRequired": "none",
+  "groups": [
+    {
+      "name": "administrators"
+    },
+    {
+      "name": "project-scheduling"
+    },
+    {
+      "name": "project-vision"
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "heuristiclib",
+      "name": "Web page of the server",
+      "secret": "only-for-this-example",
+      "redirectUris": ["http://localhost:5080/*"],
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "heuristiclib",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "heuristiclib-client",
+      "name": "Scripts and notebooks",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "attributes": {
+        "oauth2.device.authorization.grant.enabled": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "heuristiclib",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "ada",
+      "enabled": true,
+      "email": "ada@example.org",
+      "emailVerified": true,
+      "firstName": "Ada",
+      "lastName": "Example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ada",
+          "temporary": false
+        }
+      ],
+      "groups": ["/administrators", "/project-scheduling"]
+    },
+    {
+      "username": "ben",
+      "enabled": true,
+      "email": "ben@example.org",
+      "emailVerified": true,
+      "firstName": "Ben",
+      "lastName": "Example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ben",
+          "temporary": false
+        }
+      ],
+      "groups": ["/project-scheduling"]
+    },
+    {
+      "username": "eva",
+      "enabled": true,
+      "email": "eva@example.org",
+      "emailVerified": true,
+      "firstName": "Eva",
+      "lastName": "Example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "eva",
+          "temporary": false
+        }
+      ],
+      "groups": ["/project-vision"]
+    }
+  ]
+}

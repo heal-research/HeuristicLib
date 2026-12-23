@@ -1,0 +1,16 @@
+# Lets Kueue decide whose run starts next, instead of the first free place in the cluster. Requires an installed Kueue.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - queues.yaml
+  - priorities.yaml
+patches:
+  - target:
+      kind: Deployment
+      name: heuristiclib-server
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env
+        value:
+          - name: Launcher__Kubernetes__Kueue
+            value: "true"

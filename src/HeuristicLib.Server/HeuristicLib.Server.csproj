@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <RootNamespace>HEAL.HeuristicLib.Server</RootNamespace>
+        <AssemblyName>HEAL.HeuristicLib.Server</AssemblyName>
+        <!-- Releases publish the server as a container image, not as a package. -->
+        <IsPackable>false</IsPackable>
+        <Description>Runs HeuristicLib searches for several users, on one computer or on a cluster.</Description>
+        <ContainerRepository>heuristiclib-server</ContainerRepository>
+        <!-- Adds the label that connects the image with this repository. -->
+        <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Docker.DotNet.Enhanced" Version="4.6.0" />
+        <PackageReference Include="KubernetesClient" Version="21.0.41" />
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.16" />
+        <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.16" />
+        <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+        <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.16" />
+        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+        <PackageReference Include="Npgsql.OpenTelemetry" Version="10.0.4" />
+        <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
+        <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
+        <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
+        <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.22.0" />
+        <PackageReference Include="OrasProject.Oras" Version="0.10.0" />
+    </ItemGroup>
+
+    <!-- Fixed versions of packages that the ones above bring along with known vulnerabilities. -->
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+        <PackageReference Include="YamlDotNet" Version="18.1.2" />
+    </ItemGroup>
+
+    <!-- In a container, clients and the started programs use different ports. -->
+    <ItemGroup>
+        <ContainerPort Include="8080" />
+        <ContainerPort Include="8081" />
+        <ContainerEnvironmentVariable Include="Urls" Value="http://+:8080%3Bhttp://+:8081" />
+        <ContainerEnvironmentVariable Include="Launcher__WorkerPort" Value="8081" />
+    </ItemGroup>
+
+    <!-- The server finds its web page beside the program, however it is started. -->
+    <ItemGroup>
+        <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <!-- The files for an installation are not part of the program. -->
+    <ItemGroup>
+        <Content Remove="deploy\**" />
+        <None Include="deploy\**" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\HeuristicLib\HeuristicLib.csproj" />
+        <ProjectReference Include="..\HeuristicLib.Worker\HeuristicLib.Worker.csproj" />
+    </ItemGroup>
+</Project>

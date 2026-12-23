@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <RootNamespace>HEAL.HeuristicLib.Samples.ShiftPlanning</RootNamespace>
+        <AssemblyName>HEAL.HeuristicLib.Samples.ShiftPlanning</AssemblyName>
+        <IsPackable>false</IsPackable>
+        <ContainerRepository>shift-planning</ContainerRepository>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\HeuristicLib.Worker\HeuristicLib.Worker.csproj" />
+    </ItemGroup>
+</Project>

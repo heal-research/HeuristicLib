@@ -9,6 +9,7 @@ public sealed partial class PackageConsumerTests(LocalPackages packages) : IClas
     [Theory(Explicit = true)]
     [InlineData("CoreOnly")]
     [InlineData("WithAnalyzers")]
+    [InlineData("ImageProgram")]
     public async Task Consumer_BuildsAndRuns(string project)
     {
         var (exitCode, log) = await packages.RunConsumerCommandAsync("run", "--project", project);

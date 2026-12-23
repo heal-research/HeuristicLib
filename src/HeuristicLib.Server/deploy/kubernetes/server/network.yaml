@@ -1,0 +1,49 @@
+# Programs of runs reach the names of the cluster and the worker port of the server. Nothing reaches them.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: only-heuristiclib-server
+  namespace: heuristiclib-runs
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: heuristiclib
+          podSelector:
+            matchLabels:
+              app: heuristiclib-server
+      ports:
+        - port: 8081
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+# Only the programs of runs reach the worker port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: heuristiclib-server
+  namespace: heuristiclib
+spec:
+  podSelector:
+    matchLabels:
+      app: heuristiclib-server
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - port: 8080
+    - ports:
+        - port: 8081
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: heuristiclib-runs

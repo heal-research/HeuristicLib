@@ -1,0 +1,73 @@
+# The server with PostgreSQL on one computer. Each run is a container of the same Docker engine.
+#
+#   docker compose up --detach --wait
+#
+# Settings of the server, such as tokens, images and registries, belong in the file server.env. The variables of this file
+# belong in the file .env. README.md explains both.
+name: heuristiclib
+
+services:
+  server:
+    image: ${SERVER_IMAGE:-heuristiclib-server}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Only this computer can reach the server. Choose Token or OpenIdConnect before you change the address.
+    ports:
+      - ${BIND:-127.0.0.1}:${PORT:-5080}:8080
+      # Many programs try this address first when they look for localhost.
+      - "[::1]:${PORT:-5080}:8080"
+    environment:
+      Database__Provider: Postgres
+      Database__ConnectionString: Host=postgres;Database=runs;Username=runs;Password=${POSTGRES_PASSWORD:-runs}
+      Launcher__Kind: Docker
+      Launcher__WorkerUrl: http://heuristiclib-server:8081
+      Launcher__DockerNetwork: heuristiclib-workers
+    env_file:
+      - path: server.env
+        required: false
+    # The server creates containers. On Linux, DOCKER_GROUP is the number that `getent group docker` shows.
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - ${DOCKER_GROUP:-0}
+    healthcheck:
+      # The image has no tool for HTTP.
+      test:
+        [
+          CMD,
+          bash,
+          -c,
+          "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep --quiet Healthy <&3",
+        ]
+      interval: 2s
+      retries: 30
+    networks:
+      default:
+      workers:
+        aliases:
+          - heuristiclib-server
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: runs
+      POSTGRES_USER: runs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-runs}
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready --username runs --dbname runs
+      interval: 2s
+      retries: 30
+
+networks:
+  # The containers of runs reach the server, but neither the internet nor the database.
+  workers:
+    name: heuristiclib-workers
+    internal: true
+
+volumes:
+  database:

@@ -79,6 +79,45 @@ jobs:
       - name: Test
         run: dotnet test --configuration "${{ env.CONFIGURATION }}" --no-restore
 
+  test-server:
+    name: Test server with containers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          global-json-file: global.json
+
+      - name: Build images
+        run: |
+          for project in src/HeuristicLib.Server samples/StandardProblems test/Fixtures/FaultyImage; do
+            dotnet publish "$project" --os linux --arch x64 --configuration "${{ env.CONFIGURATION }}" -t:PublishContainer
+          done
+
+      - name: Start the server
+        working-directory: src/HeuristicLib.Server/deploy/compose
+        run: |
+          printf 'Images__0=standard-problems\nImages__1=faulty-image\n' > server.env
+          echo "DOCKER_GROUP=$(getent group docker | cut -d: -f3)" > .env
+          docker compose up --detach --wait
+
+      - name: Submit a batch
+        run: python3 src/HeuristicLib.Server/client.py
+
+      - name: Check every way in which a run can end
+        run: python3 src/HeuristicLib.Server/deploy/check.py http://localhost:5080
+
+      - name: Show the log of the server
+        if: failure()
+        working-directory: src/HeuristicLib.Server/deploy/compose
+        run: docker compose logs
+
   test-python:
     name: Test Python samples
     runs-on: ubuntu-latest
@@ -182,17 +221,19 @@ jobs:
         run: npm run analyzers:check
 
   publish:
-    name: Publish packages and documentation
+    name: Publish packages, server image and documentation
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref_type == 'tag'
     needs:
       - test
       - test-packages
+      - test-server
       - build-docs
     environment: nuget
     permissions:
       contents: read
       id-token: write
+      packages: write
 
     steps:
       - name: Checkout
@@ -230,6 +271,17 @@ jobs:
             --api-key "$NUGET_API_KEY" \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate
+
+      - name: Publish the server image
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          dotnet publish src/HeuristicLib.Server --os linux --arch x64 --configuration "${{ env.CONFIGURATION }}" -t:PublishContainer \
+            "-p:Version=${GITHUB_REF_NAME#v}" \
+            -p:ContainerRegistry=ghcr.io \
+            "-p:ContainerRepository=${GITHUB_REPOSITORY_OWNER}/heuristiclib-server" \
+            "-p:ContainerImageTag=${GITHUB_REF_NAME#v}"
 
       - name: Download documentation artifact
         uses: actions/download-artifact@v8.0.2

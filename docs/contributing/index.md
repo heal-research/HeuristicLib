@@ -27,6 +27,8 @@ dotnet build --configuration Release --no-restore
 | `src/HeuristicLib`               | The core package: contracts, algorithms, operators and representations |
 | `src/HeuristicLib.Experimental`  | Experimental problems, workflows and features                          |
 | `src/HeuristicLib.PythonInterop` | The Python integration                                                 |
+| `src/HeuristicLib.Worker`        | The package that turns a program into an image for the server          |
+| `src/HeuristicLib.Server`        | The server that runs images, with its installation files               |
 | `test`                           | Unit, scenario, API usage, documentation and packaging suites          |
 | `analyzers`                      | Roslyn analyzers for the repository's API rules                        |
 | `docs`                           | This site                                                              |

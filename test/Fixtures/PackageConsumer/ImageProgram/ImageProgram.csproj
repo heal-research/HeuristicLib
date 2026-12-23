@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <!-- The arguments of dotnet run. -->
+        <StartArguments>describe</StartArguments>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="HEAL.HeuristicLib.Worker" Version="$(HeuristicLibVersion)" />
+    </ItemGroup>
+</Project>

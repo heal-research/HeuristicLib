@@ -12,20 +12,26 @@
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/RestApi/RestApi.csproj" />
+    <Project Path="samples/ShiftPlanning/ShiftPlanning.csproj" />
+    <Project Path="samples/StandardProblems/StandardProblems.csproj" />
     <Project Path="samples/TravelingSalesman/TravelingSalesman.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/HeuristicLib.Experimental/HeuristicLib.Experimental.csproj" />
     <Project Path="src/HeuristicLib.PythonInterop/HeuristicLib.PythonInterop.csproj" />
+    <Project Path="src/HeuristicLib.Server/HeuristicLib.Server.csproj" />
+    <Project Path="src/HeuristicLib.Worker/HeuristicLib.Worker.csproj" />
     <Project Path="src/HeuristicLib/HeuristicLib.csproj" />
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/Fixtures/ConfigurationConsumer/ConfigurationConsumer.csproj" />
+    <Project Path="test/Fixtures/FaultyImage/FaultyImage.csproj" />
     <Project Path="test/HeuristicLib.Tests.ApiUsageSpecs/HeuristicLib.Tests.ApiUsageSpecs.csproj" />
     <Project Path="test/HeuristicLib.Tests.Docs/HeuristicLib.Tests.Docs.csproj" />
     <Project Path="test/HeuristicLib.Tests.Experimental/HeuristicLib.Tests.Experimental.csproj" />
     <Project Path="test/HeuristicLib.Tests.Packaging/HeuristicLib.Tests.Packaging.csproj" />
     <Project Path="test/HeuristicLib.Tests.Scenarios/HeuristicLib.Tests.Scenarios.csproj" />
+    <Project Path="test/HeuristicLib.Tests.Server/HeuristicLib.Tests.Server.csproj" />
     <Project Path="test/HeuristicLib.Tests/HeuristicLib.Tests.csproj" />
   </Folder>
   <Folder Name="/_ Solution Items/">

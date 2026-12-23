@@ -1,0 +1,21 @@
+# Adds Grafana with metrics, traces and logs at http://localhost:3000.
+#
+#   docker compose --file compose.yaml --file compose.monitoring.yaml up --detach --wait
+#
+# This image is for one computer. In production, point OTEL_EXPORTER_OTLP_ENDPOINT to your own OpenTelemetry collector.
+services:
+  server:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://monitoring:4317
+      OTEL_SERVICE_NAME: heuristiclib-server
+      OTEL_METRIC_EXPORT_INTERVAL: "10000"
+
+  monitoring:
+    image: grafana/otel-lgtm
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:3000:3000
+      - "[::1]:3000:3000"
+    volumes:
+      - ./grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/heuristiclib.yaml:ro
+      - ./grafana/runs.json:/otel-lgtm/heuristiclib/runs.json:ro

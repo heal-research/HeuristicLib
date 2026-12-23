@@ -29,6 +29,8 @@ Generic operator contracts and operations are in the main namespace. The operato
 
 Experimental can contain content, hosting or analysis at the corresponding layers and depend on the main library. The main library must not depend on Experimental. PythonInterop is an integration client above both libraries.
 
+Worker and Server are applications of the main library and stay outside its layers. `HeuristicLib.Worker` turns a program with its own problems into an image and owns the formats that an image and a server exchange. `HeuristicLib.Server` stores runs, starts images on a platform and serves clients. It references Worker for those formats and never loads the code of an image. Neither the main library nor Experimental references them.
+
 Folders and assemblies help locate types. A type’s responsibility determines its layer. Lower layers must not take over higher-layer responsibilities.
 
 ## Dependency rules

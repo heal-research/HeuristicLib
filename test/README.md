@@ -6,8 +6,10 @@
 - `HeuristicLib.Tests.Packaging`: explicit tests that pack the solution and consume the NuGet packages.
 - `Fixtures/PackageConsumer`: standalone projects outside the solution that the packaging tests build and run against the local packages.
 - `Fixtures/ConfigurationConsumer`: fixtures compiled with the opt-in parameter generator in a separate assembly for the core discovery and construction tests.
+- `Fixtures/FaultyImage`: a program that fails in every way a run can, for the server suite and the check of an installed server.
 - `HeuristicLib.Tests.Experimental`: fast unit tests for the experimental assembly.
 - `HeuristicLib.Tests.Scenarios`: composed workflows, execution composition, data-backed checks and integration across the main, experimental and integration libraries.
+- `HeuristicLib.Tests.Server`: scenarios of the server and of the programs that it runs, as normal processes and without Docker.
 - `HeuristicLib.Tests.ApiUsageSpecs`: executable specs of intended public API usage.
 - `HeuristicLib.Tests.Docs`: executable examples imported into the published documentation.
 
@@ -89,5 +91,6 @@ Use the narrowest scope that gives confidence:
 5. `uv run pytest` in `python-samples` for changes to the Python interop, public APIs that the Python samples call, the Python samples or the Python code of the documentation.
 6. `HeuristicLib.Tests.Experimental` for experimental changes or affected consumers.
 7. `HeuristicLib.Tests.Scenarios` for broad workflow validation or near completion; these runs are slow.
-8. `HeuristicLib.Tests.Packaging` with `--explicit only` for changes to package contents, packaging settings, the analyzers package or the package consumers.
-9. The complete solution test suite for final validation of substantial cross-project changes. It skips the package tests.
+8. `HeuristicLib.Tests.Server` for changes to the server, the worker package, configuration documents or the samples that are images. For changes to the Docker, Compose or Kubernetes parts, also run [`check.py`](../src/HeuristicLib.Server/README.md#check-an-installation) against an installed server.
+9. `HeuristicLib.Tests.Packaging` with `--explicit only` for changes to package contents, packaging settings, the analyzers package or the package consumers.
+10. The complete solution test suite for final validation of substantial cross-project changes. It skips the package tests.

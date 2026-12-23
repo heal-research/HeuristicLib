@@ -1,0 +1,15 @@
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: scheduling
+  namespace: heuristiclib-runs
+spec:
+  clusterQueue: heuristiclib
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: vision
+  namespace: heuristiclib-runs
+spec:
+  clusterQueue: heuristiclib

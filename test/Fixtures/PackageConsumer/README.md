@@ -1,9 +1,10 @@
 # Package consumer checks
 
-`HeuristicLib.Tests.Packaging` packs the solution and checks these three standalone consumers against the local packages. All consumers treat warnings as errors.
+`HeuristicLib.Tests.Packaging` packs the solution and checks these four standalone consumers against the local packages. All consumers treat warnings as errors.
 
 - `CoreOnly` references only `HEAL.HeuristicLib`, declares its parameters by hand and runs the JSON roundtrip in `Roundtrip.cs`. It also compiles `Budget` with an undeclared setting to check that the core package leaves the analyzers disabled.
 - `WithAnalyzers` adds `HEAL.HeuristicLib.Analyzers` with `PrivateAssets="all"`, generates its parameters from `[Parameter]` and runs the same roundtrip. It also generates an XML documentation file, so a missing comment on a generated member would fail its build.
+- `ImageProgram` references only `HEAL.HeuristicLib.Worker` and offers a problem, as the author of an image does. The test runs its `describe` command.
 - `Violations` breaks the analyzer rules on purpose. The test builds it and compares all reported errors and warnings with the rule each line names in its comment, so a missing or an additional diagnostic fails.
 
 Run the checks from the repository root:
