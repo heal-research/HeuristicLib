@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Selectors;
 using HEAL.HeuristicLib.Problems;
@@ -25,19 +26,22 @@ public record EliteSelector<TCandidate>
     public IOperator<Selection, TCandidate> SelectorForRemaining { get; init; }
 
     /// <summary>
-    /// Gets the number of best candidates taken before the remaining places are filled. The expected value is
-    /// nonnegative.
+    /// Gets the best candidates taken before the remaining places are filled. An integer is an exact count, which is
+    /// expected to be nonnegative. A fraction is a share of the requested count, rounded up and expected in <c>[0, 1]</c>.
     /// </summary>
     /// <remarks>
-    /// The selection never returns more than the requested count, so a value above that count is capped and leaves
-    /// no remaining places. A nonpositive value takes no elites.
+    /// The share does not depend on the population size. A genetic algorithm requests two parents for each offspring, so
+    /// <c>0.05</c> takes 10 elites for a population of 100. <see cref="CountOrFraction.ToCount"/> describes the rounding, by
+    /// which a positive share takes at least one elite. The selection never returns more than the requested count, so a
+    /// larger value is capped and leaves no remaining places. It takes each candidate at most once, so the population caps
+    /// the elites too. A value at most zero and <c>NaN</c> take no elites.
     /// </remarks>
-    public int Elites { get; init; } = 1;
+    public CountOrFraction Elites { get; init; } = 1;
 
     public static Parameter<EliteSelector<TCandidate>, IOperator<Selection, TCandidate>> SelectorForRemainingParameter { get; } =
         new(nameof(SelectorForRemaining), static selector => selector.SelectorForRemaining, static (selector, value) => selector with { SelectorForRemaining = value });
 
-    public static Parameter<EliteSelector<TCandidate>, int> ElitesParameter { get; } =
+    public static Parameter<EliteSelector<TCandidate>, CountOrFraction> ElitesParameter { get; } =
         new(nameof(Elites), static selector => selector.Elites, static (selector, value) => selector with { Elites = value });
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [SelectorForRemainingParameter, ElitesParameter];
@@ -47,7 +51,7 @@ public record EliteSelector<TCandidate>
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);
-        if (Elites > 0)
+        if (Elites.ToCount(referenceCount: 1) > 0)
             context.RequireTotalOrder(ElitesParameter);
     }
 
@@ -58,13 +62,13 @@ public record EliteSelector<TCandidate>
         return new Executor(selectorForRemaining, Elites, scope.Problem);
     }
 
-    private sealed class Executor(ISelectionExecutor<TCandidate> selectorForRemaining, int elites, IProblem problem)
+    private sealed class Executor(ISelectionExecutor<TCandidate> selectorForRemaining, CountOrFraction elites, IProblem problem)
         : SelectionExecutor<TCandidate>
     {
         public override IReadOnlyList<EvaluatedCandidate<TCandidate>> Select(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, int count, IRandomNumberGenerator random)
         {
             // Without elites nothing is ranked, so an objective without a total order serves too.
-            var eliteCount = Math.Min(elites, count);
+            var eliteCount = Math.Min(elites.ToCount(count), count);
             IReadOnlyList<EvaluatedCandidate<TCandidate>> selectedElites = eliteCount > 0 ? BestSelector.Select(population, problem.Objective, eliteCount) : [];
             var remainingCount = count - selectedElites.Count;
             if (remainingCount <= 0)
@@ -79,13 +83,15 @@ public record EliteSelector<TCandidate>
 
 public static class EliteSelector
 {
-    public static EliteSelector<TCandidate> Create<TCandidate>(IOperator<Selection, TCandidate> selector, int elites = 1) => new(selector) { Elites = elites };
+    /// <remarks>Without <paramref name="elites"/>, the selector takes one elite.</remarks>
+    public static EliteSelector<TCandidate> Create<TCandidate>(IOperator<Selection, TCandidate> selector, CountOrFraction? elites = null) => new(selector) { Elites = elites ?? 1 };
 }
 
 public static class EliteSelectorExtensions
 {
     extension<TCandidate>(IOperator<Selection, TCandidate> selector)
     {
-        public EliteSelector<TCandidate> CombinedWithElites(int elites = 1) => EliteSelector.Create(selector, elites);
+        /// <inheritdoc cref="EliteSelector.Create"/>
+        public EliteSelector<TCandidate> CombinedWithElites(CountOrFraction? elites = null) => EliteSelector.Create(selector, elites);
     }
 }

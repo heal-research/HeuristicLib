@@ -42,7 +42,7 @@ public class ParameterPathTests
         var values = Ga().GetParameterValues().ToDictionary(value => value.Path, value => value.Value);
 
         values["Mutator.MutationStrength"].ShouldBe(0.15);
-        values["Selector.TournamentSize"].ShouldBe(3);
+        values["Selector.TournamentSize"].ShouldBe(CountOrFraction.FromCount(3));
         values["Mutator"].ShouldBeSameAs(Mutator);
     }
 

@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Operators.Evaluators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.MachineLearning;
 using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using NormalIntegerCreator = HEAL.HeuristicLib.Encodings.IntegerVectors.NormalDistributedCreator;
 using NormalRealCreator = HEAL.HeuristicLib.Encodings.RealVectors.NormalDistributedCreator;
 using UniformRealCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
@@ -51,6 +52,11 @@ public class BuiltInConfigurationChecksTests
         ["NSGA-II population"] = Over(Nsga with { PopulationSize = 0 }, "PopulationSize", Nsga with { PopulationSize = 1 }),
         ["ES population"] = Over(Strategy with { PopulationSize = 0 }, "PopulationSize", Strategy with { PopulationSize = 1 }),
         ["ES children"] = Over(Strategy with { NumberOfChildren = 0 }, "NumberOfChildren", Strategy with { NumberOfChildren = 1 }),
+        ["ES without a share of children"] = Over(Strategy with { NumberOfChildren = 0.0 }, "NumberOfChildren", Strategy with { NumberOfChildren = Boundaries.JustAboveZero }),
+        ["ES undefined share of children"] = Over(Strategy with { NumberOfChildren = double.NaN }, "NumberOfChildren", Strategy with { NumberOfChildren = 1.0 }),
+        ["ES infinite share of children"] = Over(Strategy with { NumberOfChildren = double.PositiveInfinity }, "NumberOfChildren", Strategy with { NumberOfChildren = double.MaxValue }),
+        ["Tournament of an infinite share"] = Over(new TournamentSelector<RealVector>(double.PositiveInfinity), "TournamentSize", new TournamentSelector<RealVector>(double.MaxValue)),
+        ["Crowding tournament of an infinite share"] = Over(new ParetoCrowdingTournamentSelector<RealVector>(false) { TournamentSize = double.PositiveInfinity }, "TournamentSize", new ParetoCrowdingTournamentSelector<RealVector>(false) { TournamentSize = double.MaxValue }),
         ["CMA-ES population"] = Over(Cma with { PopulationSize = 1 }, "PopulationSize", Cma with { PopulationSize = 2 }),
         ["CMA-ES step size of zero"] = Over(Cma with { InitialStepSizes = 0.0 }, "InitialStepSizes", Cma with { InitialStepSizes = double.Epsilon }),
         ["CMA-ES infinite step size"] = Over(Cma with { InitialStepSizes = double.PositiveInfinity }, "InitialStepSizes", Cma with { InitialStepSizes = double.MaxValue }),
@@ -93,16 +99,24 @@ public class BuiltInConfigurationChecksTests
     {
         ["GA without elites"] = (Genetic with { Elites = 0 }, null),
         ["GA with an elite"] = (Genetic with { Elites = 1 }, "Elites"),
+        ["GA with a share of elites"] = (Genetic with { Elites = Boundaries.JustAboveZero }, "Elites"),
+        ["GA with an empty share of elites"] = (Genetic with { Elites = 0.0 }, null),
+        ["GA with an undefined share of elites"] = (Genetic with { Elites = double.NaN }, null),
         ["NSGA-II"] = (Nsga, null),
         ["Comma strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Comma }, ""),
         ["Plus strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Plus }, ""),
         ["CMA-ES"] = (Cma, ""),
         ["Hill climber"] = (Climber, null),
         ["Tournament of two"] = (new TournamentSelector<RealVector>(2), null),
+        ["Tournament of an undefined share"] = (new TournamentSelector<RealVector>(double.NaN), null),
         ["Elite selector without elites"] = (Selector.CombinedWithElites(0), null),
         ["Elite selector with an elite"] = (Selector.CombinedWithElites(1), "Elites"),
+        ["Elite selector with a share of elites"] = (Selector.CombinedWithElites(Boundaries.JustAboveZero), "Elites"),
+        ["Elite selector with an empty share of elites"] = (Selector.CombinedWithElites(0.0), null),
         ["Elitism replacer without elites"] = (new ElitismReplacer<RealVector>(0), null),
         ["Elitism replacer with an elite"] = (new ElitismReplacer<RealVector>(1), "Elites"),
+        ["Elitism replacer with a share of elites"] = (new ElitismReplacer<RealVector>(Boundaries.JustAboveZero), "Elites"),
+        ["Elitism replacer with an empty share of elites"] = (new ElitismReplacer<RealVector>(0.0), null),
         ["Random selector"] = (Selector, null),
         ["Best selector"] = (new BestSelector<RealVector>(), ""),
         ["Worst selector"] = (new WorstSelector<RealVector>(), ""),
@@ -147,6 +161,7 @@ public class BuiltInConfigurationChecksTests
     {
         Validate(Genetic with { Elites = 2 }, MultiObjective.Minimize(2)).Diagnostics.ShouldHaveSingleItem().Message
             .ShouldBe("must not require a total order of objective vectors, which the problem's objective does not define (use an objective with one, such as MultiObjective.WeightedSum, or an algorithm that works without one, such as NSGA2), but is 2");
+        Validate(Genetic with { Elites = 1.0 }, MultiObjective.Minimize(2)).Diagnostics.ShouldHaveSingleItem().Message.ShouldEndWith(", but is 1.0");
     }
 
     [Fact]

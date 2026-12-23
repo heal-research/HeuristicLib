@@ -48,7 +48,7 @@ public class ExperimentSpecs
         var gridA = ga.AsParameterGrid()
             .VaryBy(GeneticAlgorithm<RealVector>.PopulationSizeParameter, [50, 100])
             .VaryBy("MutationRate", [0.1, 0.3])
-            .VaryBy([0.1], (g, eliteFraction) => g with { Elites = (int)(g.PopulationSize * eliteFraction) });
+            .VaryBy("Elites", [0.1]);
         var gridB = ga.AsParameterGrid().VaryBy(GeneticAlgorithm<RealVector>.SelectorParameter, [tournament2, tournament4]);
         var experiment = Experiment.Create([gridA, gridB], repetitions: 5);
 

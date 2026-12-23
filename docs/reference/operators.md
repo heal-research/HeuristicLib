@@ -114,7 +114,7 @@ These operators work for every candidate type.
 
 | Operator                           | Does                                                                                 | Source                                                   |
 | ---------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| `TournamentSelector`               | Picks the best of `TournamentSize` random candidates                                 | Goldberg and Deb (1991)                                  |
+| `TournamentSelector`               | Picks the best of `TournamentSize` random candidates, a count or a share             | Goldberg and Deb (1991)                                  |
 | `ProportionalSelector`             | Picks in proportion to quality                                                       | Goldberg and Deb (1991)                                  |
 | `LinearRankSelector`               | Picks in proportion to rank                                                          | Baker (1985)                                             |
 | `GeneralizedRankSelector`          | Picks by rank with a configurable `Pressure`                                         | Tate and Smith (1995); Misevičius and Rubliauskas (2009) |
@@ -122,7 +122,7 @@ These operators work for every candidate type.
 | `BestSelector`                     | Picks the best candidates                                                            |                                                          |
 | `WorstSelector`                    | Picks the worst candidates                                                           |                                                          |
 | `ParetoCrowdingTournamentSelector` | Tournament by Pareto rank, then crowding distance                                    | Deb et al. (2002)                                        |
-| `EliteSelector`                    | Takes the best `Elites`, then asks another selector for the rest                     |                                                          |
+| `EliteSelector`                    | Takes the best `Elites`, a count or a share, then asks another selector for the rest |                                                          |
 | `DistinctParentPairsSelector`      | Asks another selector again when both parents of a pair have equal objective vectors | Gustafson et al. (2005)                                  |
 | `OrderedParentPairsSelector`       | Puts the better candidate of each parent pair first                                  |                                                          |
 | `GenderSpecificSelector`           | Pairs one candidate from each of two selectors                                       | Wagner and Affenzeller (2005)                            |
@@ -130,12 +130,12 @@ These operators work for every candidate type.
 
 ### Replacers
 
-| Operator                 | Does                                                    | Source            |
-| ------------------------ | ------------------------------------------------------- | ----------------- |
-| `ElitismReplacer`        | Keeps the best `Elites` of the previous population      | De Jong (1975)    |
-| `PlusSelectionReplacer`  | Keeps the best of parents and offspring together        | Schwefel (1981)   |
-| `CommaSelectionReplacer` | Keeps the best offspring only                           | Schwefel (1981)   |
-| `ParetoCrowdingReplacer` | Keeps candidates by Pareto rank, then crowding distance | Deb et al. (2002) |
+| Operator                 | Does                                                                    | Source            |
+| ------------------------ | ----------------------------------------------------------------------- | ----------------- |
+| `ElitismReplacer`        | Keeps the best `Elites`, a count or a share, of the previous population | De Jong (1975)    |
+| `PlusSelectionReplacer`  | Keeps the best of parents and offspring together                        | Schwefel (1981)   |
+| `CommaSelectionReplacer` | Keeps the best offspring only                                           | Schwefel (1981)   |
+| `ParetoCrowdingReplacer` | Keeps candidates by Pareto rank, then crowding distance                 | Deb et al. (2002) |
 
 ### Evaluators and refiners
 

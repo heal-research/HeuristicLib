@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators.Creators;
 using HEAL.HeuristicLib.Operators.Evaluators;
 using HEAL.HeuristicLib.Operators.Mutators;
@@ -151,6 +152,26 @@ public sealed class AlpsGeneticAlgorithmTests
         Members(next, 0).ShouldBe([(1, 3), (10, 2)]);
         Members(next, 1).ShouldBe([(5, 31), (7, 31)]);
         next.Layers[0].EvaluatedCandidates[0].ShouldBeSameAs(state.Layers[0].EvaluatedCandidates[1]);
+    }
+
+    // elites as a share of the 4 places, also in a layer with fewer members: none for NaN or share <= 0; rounded up for
+    // share > 0, capped at the members. Offspring are copies of the first members and start at the age of their parents.
+    [Theory]
+    [InlineData(double.NaN, new[] { 9, 5, 9, 5 }, new[] { 7, 7, 7, 7 })]
+    [InlineData(0.0, new[] { 9, 5, 9, 5 }, new[] { 7, 7, 7, 7 })]
+    [InlineData(0.05, new[] { 5, 9, 5, 9 }, new[] { 7, 7, 7, 7 })]
+    [InlineData(0.5, new[] { 5, 9, 9, 5 }, new[] { 7, 7, 7, 7 })]
+    public void AShareOfElites_RefersToTheLayerSize(double share, int[] expectedBottom, int[] expectedTop)
+    {
+        var state = State(generation: 21, [(9, 1), (5, 1)], [(7, 30)]);
+
+        var next = Next(Copying with { LayerSize = 4, Elites = share, MatingPoolRange = 0 }, state);
+
+        Members(next, 0).Select(member => member.Candidate).ShouldBe(expectedBottom);
+        Members(next, 1).Select(member => member.Candidate).ShouldBe(expectedTop);
+        // Only an elite keeps its evaluation.
+        next.Layers[0].EvaluatedCandidates.Count(member => state.Layers[0].EvaluatedCandidates.Any(previous => ReferenceEquals(previous, member)))
+            .ShouldBe(CountOrFraction.FromFraction(share).ToCount(4));
     }
 
     // The member of the bottom layer passes the limit of 10 and joins an equal candidate in the next layer.

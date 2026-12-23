@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Selectors;
@@ -81,5 +82,80 @@ public class TournamentSelectorTests
     {
         ParetoCrowdingTournamentSelector.Select(Population, SingleObjective.Minimize, 1, new SequenceRandomNumberGenerator(0.9, 0.0), false, tournamentSize)
             .ShouldHaveSingleItem().Candidate.ShouldBe(expected);
+    }
+
+    // share of the population: one participant for NaN or share <= 0; rounded up for share > 0; more participants than
+    // candidates for share > 1, because they are drawn with replacement
+    public static TheoryData<double, int, int> SharesAndParticipants => new()
+    {
+        { double.NaN, 3, 1 },
+        { double.NegativeInfinity, 3, 1 },
+        { -0.5, 3, 1 },
+        { 0.0, 3, 1 },
+        { Boundaries.JustAboveZero, 3, 1 },
+        { 1.0 / 3, 3, 1 },
+        { 0.5, 3, 2 },
+        { 0.5, 6, 3 },
+        { 1.0, 3, 3 },
+        { 2.0, 3, 6 }
+    };
+
+    [Theory]
+    [MemberData(nameof(SharesAndParticipants))]
+    public void Tournament_DrawsAShareOfThePopulation(double share, int populationSize, int participants)
+    {
+        CountDraws((population, random) => TournamentSelector.Select(population, SingleObjective.Minimize, 1, random, share), populationSize)
+            .ShouldBe(participants);
+    }
+
+    [Theory]
+    [MemberData(nameof(SharesAndParticipants))]
+    public void ParetoCrowdingTournament_DrawsAShareOfThePopulation(double share, int populationSize, int participants)
+    {
+        CountDraws((population, random) => ParetoCrowdingTournamentSelector.Select(population, SingleObjective.Minimize, 1, random, false, share), populationSize)
+            .ShouldBe(participants);
+    }
+
+    [Fact]
+    public void ParetoCrowdingTournament_WithoutASize_HasTwoParticipants()
+    {
+        CountDraws((population, random) => ParetoCrowdingTournamentSelector.Select(population, SingleObjective.Minimize, 1, random, false), 5).ShouldBe(2);
+        new ParetoCrowdingTournamentSelector<int>(false).TournamentSize.ShouldBe(2);
+    }
+
+    [Fact]
+    public void Tournament_OfAnInfiniteShare_IsRejectedBeforeADraw()
+    {
+        var random = new SequenceRandomNumberGenerator();
+
+        Should.Throw<ArgumentOutOfRangeException>(() => TournamentSelector.Select(Population, SingleObjective.Minimize, 1, random, double.PositiveInfinity)).ParamName.ShouldBe("tournamentSize");
+        Should.Throw<ArgumentOutOfRangeException>(() => ParetoCrowdingTournamentSelector.Select(Population, SingleObjective.Minimize, 1, random, false, double.PositiveInfinity)).ParamName.ShouldBe("tournamentSize");
+    }
+
+    private static int CountDraws(Action<EvaluatedCandidate<int>[], IRandomNumberGenerator> select, int populationSize)
+    {
+        var random = new CountingRandomNumberGenerator();
+        select([.. Enumerable.Range(0, populationSize).Select(candidate => EvaluatedCandidate.From(candidate, new ObjectiveVector(candidate)))], random);
+        return random.Draws;
+    }
+
+    // Every participant is one draw.
+    private sealed class CountingRandomNumberGenerator : IRandomNumberGenerator
+    {
+        public int Draws { get; private set; }
+
+        public double NextDouble()
+        {
+            Draws++;
+            return 0;
+        }
+
+        public ulong NextUInt64()
+        {
+            Draws++;
+            return 0;
+        }
+
+        public IRandomNumberGenerator Fork(ulong forkKey) => this;
     }
 }

@@ -43,7 +43,7 @@ Each generation repeats these steps in batches of `OffspringBatchSize`:
 
 The generation is complete when the population is full. `SuccessRatio` sets the share of places that only successful offspring can take. The remaining places go to the first unsuccessful offspring. Affenzeller et al. (2009) choose them at random from all unsuccessful offspring instead. With the default of 1, every place needs a success.
 
-The best `Elites` of the previous population then replace the worst offspring. Copying an elite costs no extra evaluation. If a [reevaluation trigger](/guide/fundamentals/algorithms#reevaluation) fires, the algorithm refreshes the parent scores once before selection and uses them across all batches in that generation.
+The best `Elites` of the previous population then replace the worst offspring. An integer is a count, and a fraction such as `0.05` is a share of the population size, rounded up. Copying an elite costs no extra evaluation. If a [reevaluation trigger](/guide/fundamentals/algorithms#reevaluation) fires, the algorithm refreshes the parent scores once before selection and uses them across all batches in that generation.
 
 With `CompareBeforeMutation`, the comparison judges the offspring right after crossover. The refiner and evaluator run before the comparison, and again for every offspring that is mutated afterwards. The population receives the mutated offspring, but whether it succeeded was decided before mutation. This costs one more refinement and evaluation per mutated offspring.
 

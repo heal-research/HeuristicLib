@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators.Selectors;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
@@ -35,6 +36,39 @@ public class EliteSelectorTests
         requestedCounts.ShouldBe(expectedChildCount is int remaining ? [remaining] : []);
     }
 
+    // elites as a share of the request, not of the 3 candidates: none for NaN or share <= 0; rounded up for share > 0,
+    // capped by the request and by the population
+    [Theory]
+    [InlineData(double.NaN, 4, new[] { "worst", "worst", "worst", "worst" }, 4)]
+    [InlineData(-0.5, 4, new[] { "worst", "worst", "worst", "worst" }, 4)]
+    [InlineData(0.0, 4, new[] { "worst", "worst", "worst", "worst" }, 4)]
+    [InlineData(0.05, 1, new[] { "best" }, null)]
+    [InlineData(0.5, 2, new[] { "best", "worst" }, 1)]
+    [InlineData(0.5, 4, new[] { "best", "middle", "worst", "worst" }, 2)]
+    [InlineData(1.0, 2, new[] { "best", "middle" }, null)]
+    [InlineData(1.0, 4, new[] { "best", "middle", "worst", "worst" }, 1)]
+    [InlineData(double.PositiveInfinity, 2, new[] { "best", "middle" }, null)]
+    [InlineData(0.5, 0, new string[0], null)]
+    public void Select_TakesAShareOfTheRequestedCount(double share, int count, string[] expected, int? expectedChildCount)
+    {
+        var requestedCounts = new List<int>();
+
+        var selected = Select(new RecordingSelector(requestedCounts.Add), share, count);
+
+        selected.Select(candidate => candidate.Candidate).ShouldBe(expected);
+        requestedCounts.ShouldBe(expectedChildCount is int remaining ? [remaining] : []);
+    }
+
+    [Fact]
+    public void Construction_WithoutElites_TakesOneElite()
+    {
+        var child = new RandomSelector<string>();
+
+        new EliteSelector<string>(child).Elites.ShouldBe(1);
+        EliteSelector.Create(child).Elites.ShouldBe(1);
+        child.CombinedWithElites().Elites.ShouldBe(1);
+    }
+
     [Fact]
     public void Select_WithoutElites_NeedsNoTotalOrder()
     {
@@ -47,7 +81,7 @@ public class EliteSelectorTests
         requestedCounts.ShouldBe([2]);
     }
 
-    private static IReadOnlyList<EvaluatedCandidate<string>> Select(RecordingSelector childSelector, int elites, int count, ObjectiveDirections? objective = null)
+    private static IReadOnlyList<EvaluatedCandidate<string>> Select(RecordingSelector childSelector, CountOrFraction elites, int count, ObjectiveDirections? objective = null)
     {
         var population = new[]
         {

@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Selectors;
 using HEAL.HeuristicLib.Problems;
@@ -24,18 +25,37 @@ namespace HEAL.HeuristicLib.Operators;
 public record TournamentSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {
-    /// <summary>The number of uniformly drawn participants of each tournament; the best one is selected.</summary>
-    /// <remarks>Sizes below one act as one, a uniform random pick.</remarks>
-    public int TournamentSize { get; init; }
+    /// <summary>
+    /// The uniformly drawn participants of each tournament, of which the best one is selected. An integer is an exact count,
+    /// which is expected to be positive. A fraction is a share of the population the selector receives, rounded up and
+    /// expected in <c>(0, 1]</c>, so <c>0.1</c> draws ten percent.
+    /// </summary>
+    /// <remarks>
+    /// Selection pressure follows from the number of participants, so a share raises it as the population grows. A tenth of
+    /// 50 candidates is a tournament of 5, and a tenth of 1000 is one of 100. Use a count to keep the pressure when the
+    /// population size varies.
+    /// <para>
+    /// <see cref="CountOrFraction.ToCount"/> describes the rounding. Participants are drawn with replacement, so a tournament
+    /// can have more of them than the population has candidates. Sizes below one, shares at most zero and <c>NaN</c> act as
+    /// one participant, a uniform random pick. Validation rejects an infinite share, whose tournament would never end.
+    /// </para>
+    /// </remarks>
+    public CountOrFraction TournamentSize { get; init; }
 
-    public static Parameter<TournamentSelector<TCandidate>, int> TournamentSizeParameter { get; } =
+    public static Parameter<TournamentSelector<TCandidate>, CountOrFraction> TournamentSizeParameter { get; } =
         new(nameof(TournamentSize), static selector => selector.TournamentSize, static (selector, value) => selector with { TournamentSize = value });
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [TournamentSizeParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    public TournamentSelector(int tournamentSize)
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(TournamentSize.Fraction is not double.PositiveInfinity, TournamentSizeParameter, "must be finite");
+    }
+
+    public TournamentSelector(CountOrFraction tournamentSize)
     {
         TournamentSize = tournamentSize;
     }
@@ -46,19 +66,22 @@ public record TournamentSelector<TCandidate>
 
 public static class TournamentSelector
 {
-    public static TournamentSelector<TCandidate> For<TCandidate>(IProblem<TCandidate, ISearchSpace<TCandidate>> problem, int tournamentSize) => new(tournamentSize);
+    public static TournamentSelector<TCandidate> For<TCandidate>(IProblem<TCandidate, ISearchSpace<TCandidate>> problem, CountOrFraction tournamentSize) => new(tournamentSize);
 
-
-    public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Select<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random, int tournamentSize)
+    public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Select<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective, int count, IRandomNumberGenerator random, CountOrFraction tournamentSize)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
+        if (tournamentSize.Fraction is double.PositiveInfinity)
+            throw new ArgumentOutOfRangeException(nameof(tournamentSize), tournamentSize, "The tournament size must be finite.");
+
+        var participants = tournamentSize.ToCount(population.Count);
 
         // Participants are drawn one at a time, so even the largest tournament needs no participant buffer.
         var selected = new EvaluatedCandidate<TCandidate>[count];
         for (var i = 0; i < count; i++)
         {
             var best = population[random.NextInt(population.Count)];
-            for (var participant = 1; participant < tournamentSize; participant++)
+            for (var participant = 1; participant < participants; participant++)
             {
                 var challenger = population[random.NextInt(population.Count)];
                 if (challenger.ObjectiveVector.IsBetterThan(best.ObjectiveVector, objective))

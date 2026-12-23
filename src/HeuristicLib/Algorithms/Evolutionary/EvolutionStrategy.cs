@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
@@ -24,17 +25,22 @@ public record EvolutionStrategy<TCandidate>
     public int PopulationSize { get; init; } = EvolutionStrategyDefaults.PopulationSize;
 
     /// <summary>
-    /// Gets the number of children λ produced each generation. The expected value is positive, and above
-    /// <see cref="PopulationSize"/> for the comma strategy.
+    /// Gets the number of children λ produced each generation. An integer is an exact count. A fraction is a multiple of
+    /// <see cref="PopulationSize"/>, rounded up, so <c>7.0</c> produces seven children per parent. Both are expected to be
+    /// positive, and to give more children than <see cref="PopulationSize"/> for the comma strategy.
     /// </summary>
     /// <remarks>
     /// Comma selection as described by Beyer and Schwefel (2002), Evolution Strategies – A Comprehensive Introduction,
     /// Natural Computing 1(1), selects the survivors among more children than survivors. With fewer children than
     /// <see cref="PopulationSize"/>, the comma strategy keeps all children, so the population shrinks to
-    /// <see cref="NumberOfChildren"/>. With exactly as many, it keeps all children regardless of their quality.
-    /// Building the executor rejects zero or less, which leaves no children to select survivors from.
+    /// the number of children. With exactly as many, it keeps all children regardless of their quality.
+    /// <para>
+    /// <see cref="CountOrFraction.ToCount"/> describes the rounding, by which a positive fraction produces at least one
+    /// child. Building the executor rejects a value at most zero and <c>NaN</c>, which leave no children to select survivors
+    /// from, and an infinite one.
+    /// </para>
     /// </remarks>
-    public int NumberOfChildren { get; init; } = EvolutionStrategyDefaults.NumberOfChildren;
+    public CountOrFraction NumberOfChildren { get; init; } = EvolutionStrategyDefaults.NumberOfChildren;
 
     public EvolutionStrategyType Strategy { get; init; } = EvolutionStrategyDefaults.Strategy;
     public required IOperator<Creation, TCandidate> Creator { get; init; }
@@ -80,7 +86,7 @@ public record EvolutionStrategy<TCandidate>
     public static Parameter<EvolutionStrategy<TCandidate>, int> PopulationSizeParameter { get; } =
         new(nameof(PopulationSize), static algorithm => algorithm.PopulationSize, static (algorithm, value) => algorithm with { PopulationSize = value });
 
-    public static Parameter<EvolutionStrategy<TCandidate>, int> NumberOfChildrenParameter { get; } =
+    public static Parameter<EvolutionStrategy<TCandidate>, CountOrFraction> NumberOfChildrenParameter { get; } =
         new(nameof(NumberOfChildren), static algorithm => algorithm.NumberOfChildren, static (algorithm, value) => algorithm with { NumberOfChildren = value });
 
     public static Parameter<EvolutionStrategy<TCandidate>, EvolutionStrategyType> StrategyParameter { get; } =
@@ -121,7 +127,8 @@ public record EvolutionStrategy<TCandidate>
     {
         base.Validate(context);
         context.Require(PopulationSize > 0, PopulationSizeParameter, "must be positive");
-        context.Require(NumberOfChildren > 0, NumberOfChildrenParameter, "must be positive");
+        context.Require(NumberOfChildren.ToCount(referenceCount: 1) > 0, NumberOfChildrenParameter, "must be positive");
+        context.Require(NumberOfChildren.Fraction is not double.PositiveInfinity, NumberOfChildrenParameter, "must be finite");
         context.RequireTotalOrder();
     }
 
@@ -138,7 +145,7 @@ public record EvolutionStrategy<TCandidate>
         var crossover = scope.ResolveOptional(Crossover);
         var refiner = scope.ResolveOptional(Refiner);
         return new Executor(interceptor, evaluator, reevaluation, creator, mutator, adaptation, selector, crossover, refiner,
-            PopulationSize, NumberOfChildren, Strategy, MaximumGenerations, scope.Problem);
+            PopulationSize, NumberOfChildren.ToCount(PopulationSize), Strategy, MaximumGenerations, scope.Problem);
     }
 
     private sealed class Executor(
@@ -242,7 +249,7 @@ public static class EvolutionStrategy
     /// </summary>
     /// <remarks>
     /// The creator and mutator are selected independently. An explicit argument wins, followed by a problem
-    /// recommendation and then a search space recommendation. The selector and evaluator come from
+    /// recommendation and then a search space recommendation. The selector, evaluator and number of children come from
     /// <see cref="EvolutionStrategyDefaults"/> when omitted. Crossover and the other optional operators are not
     /// populated from recommendations.
     /// </remarks>
@@ -257,7 +264,7 @@ public static class EvolutionStrategy
         IOperator<Refinement, TCandidate>? refiner = null,
         IOperator<Interception<PopulationState<TCandidate>>, TCandidate>? interceptor = null,
         int populationSize = EvolutionStrategyDefaults.PopulationSize,
-        int numberOfChildren = EvolutionStrategyDefaults.NumberOfChildren,
+        CountOrFraction? numberOfChildren = null,
         EvolutionStrategyType strategy = EvolutionStrategyDefaults.Strategy,
         int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations,
         ITrigger? reevaluation = null)
@@ -283,9 +290,9 @@ public static class EvolutionStrategy
     /// instance.
     /// </summary>
     /// <remarks>
-    /// An explicit creator or mutator wins over its search space recommendation. The selector and evaluator come
-    /// from <see cref="EvolutionStrategyDefaults"/> when omitted. Crossover and the other optional operators are not
-    /// populated from recommendations.
+    /// An explicit creator or mutator wins over its search space recommendation. The selector, evaluator and number of
+    /// children come from <see cref="EvolutionStrategyDefaults"/> when omitted. Crossover and the other optional operators
+    /// are not populated from recommendations.
     /// </remarks>
     /// <exception cref="InvalidOperationException">No value or recommendation is available for one or more required operators.</exception>
     public static EvolutionStrategy<TCandidate> For<TCandidate>(
@@ -298,7 +305,7 @@ public static class EvolutionStrategy
         IOperator<Refinement, TCandidate>? refiner = null,
         IOperator<Interception<PopulationState<TCandidate>>, TCandidate>? interceptor = null,
         int populationSize = EvolutionStrategyDefaults.PopulationSize,
-        int numberOfChildren = EvolutionStrategyDefaults.NumberOfChildren,
+        CountOrFraction? numberOfChildren = null,
         EvolutionStrategyType strategy = EvolutionStrategyDefaults.Strategy,
         int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations,
         ITrigger? reevaluation = null)
@@ -329,7 +336,7 @@ public static class EvolutionStrategy
         IOperator<Refinement, TCandidate>? refiner = null,
         IOperator<Interception<PopulationState<TCandidate>>, TCandidate>? interceptor = null,
         int populationSize = EvolutionStrategyDefaults.PopulationSize,
-        int numberOfChildren = EvolutionStrategyDefaults.NumberOfChildren,
+        CountOrFraction? numberOfChildren = null,
         EvolutionStrategyType strategy = EvolutionStrategyDefaults.Strategy,
         int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations,
         ITrigger? reevaluation = null)
@@ -345,7 +352,7 @@ public static class EvolutionStrategy
             Refiner = refiner,
             Interceptor = interceptor,
             PopulationSize = populationSize,
-            NumberOfChildren = numberOfChildren,
+            NumberOfChildren = numberOfChildren ?? EvolutionStrategyDefaults.NumberOfChildren,
             Strategy = strategy,
             MaximumGenerations = maximumGenerations
         };

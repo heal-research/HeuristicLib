@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Encodings.Composite;
+using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.Encodings.RealVectors;
 
@@ -34,7 +35,7 @@ public static class SelfAdaptiveEvolutionStrategy
         /// </param>
         /// <param name="stepSizePerPosition">Whether every position has its own step size, rather than one for all.</param>
         /// <param name="populationSize">The number of parents, μ.</param>
-        /// <param name="numberOfChildren">The number of children per generation, λ.</param>
+        /// <param name="numberOfChildren">The number of children per generation, λ, as a count or a multiple of <paramref name="populationSize"/>, or <see langword="null"/> for <see cref="EvolutionStrategyDefaults.NumberOfChildren"/>.</param>
         /// <param name="strategy">Whether parents compete with their children, which the comma strategy avoids so that outdated step sizes die out.</param>
         /// <param name="maximumGenerations">The generation limit, or <see langword="null"/> for no limit.</param>
         /// <param name="reevaluation">When to reevaluate the parents while retaining their step sizes.
@@ -44,7 +45,7 @@ public static class SelfAdaptiveEvolutionStrategy
             double initialStepSize,
             bool stepSizePerPosition = true,
             int populationSize = 15,
-            int numberOfChildren = 100,
+            CountOrFraction? numberOfChildren = null,
             EvolutionStrategyType strategy = EvolutionStrategyType.Comma,
             int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations,
             ITrigger? reevaluation = null)

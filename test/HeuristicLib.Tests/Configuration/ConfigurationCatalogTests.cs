@@ -49,6 +49,22 @@ public sealed class ConfigurationCatalogTests
         run.Result(counter).CurrentCount.ShouldBe(3);
     }
 
+    // One member and the whole population differ only in the kind of the stored number.
+    [Fact]
+    public void CountsAndSharesOfThePopulationStayDistinctInADocument()
+    {
+        var counts = Configure(new Counter()) with { Mutator = new GaussianMutator(1, 0.1), Terminator = null, Elites = 1, Selector = new TournamentSelector<RealVector>(1) };
+        var shares = counts with { Elites = 1.0, Selector = new TournamentSelector<RealVector>(1.0) };
+
+        foreach (var path in new[] { "Elites", "Selector.TournamentSize" })
+        {
+            RoundTrip(Catalog, counts).GetParameterValue(path).ShouldBe(new Value.Integer(1));
+            RoundTrip(Catalog, shares).GetParameterValue(path).ShouldBe(new Value.Real(1.0));
+        }
+        Catalog.Build<GeneticAlgorithm<RealVector>>(RoundTrip(Catalog, counts)).ShouldBe(counts);
+        Catalog.Build<GeneticAlgorithm<RealVector>>(RoundTrip(Catalog, shares)).ShouldBe(shares);
+    }
+
     [Fact]
     public void ConsumerConfigurationOptsInDirectlyFromASelectedAssembly()
     {

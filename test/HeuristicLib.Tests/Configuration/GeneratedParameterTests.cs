@@ -65,6 +65,7 @@ public sealed class GeneratedParameterTests
         rebuilt.GetParameters().ShouldBe<IParameter>(
             [TournamentSelector<RealVector>.TournamentSizeParameter, TaggedTournament<RealVector>.LabelParameter]);
         rebuilt.WithParameterValue("TournamentSize", 5).ShouldBe(selector with { TournamentSize = 5 });
+        rebuilt.WithParameterValue("TournamentSize", 0.5).ShouldBe(selector with { TournamentSize = 0.5 });
     }
 
     [Fact]

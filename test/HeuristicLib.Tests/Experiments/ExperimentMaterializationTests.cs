@@ -154,7 +154,7 @@ public class ExperimentMaterializationTests
         var run = Experiment.Create(grid).CreateRun(new TestFunctionProblem(new RastriginFunction(2)), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         run.Trials.Select(trial => ((GaussianMutator)trial.Algorithm.Mutator).MutationStrength).ShouldBe([0.1, 0.3]);
-        run.Trials[1].Settings.Select(setting => (setting.Path, setting.Value)).ShouldBe([("Mutator.MutationStrength", (object?)0.3), ("Selector.TournamentSize", 2)]);
+        run.Trials[1].Settings.Select(setting => (setting.Path, setting.Value)).ShouldBe([("Mutator.MutationStrength", (object?)0.3), ("Selector.TournamentSize", CountOrFraction.FromCount(2))]);
         run.Trials[1].Settings[0].Parameter.ShouldBeSameAs(GaussianMutator.MutationStrengthParameter);
         grid.Dimensions[0].Path.ShouldBe("Mutator.MutationStrength");
     }
@@ -185,7 +185,7 @@ public class ExperimentMaterializationTests
         var (algorithm, settings) = Experiment.Create(grid).Decode(0);
 
         algorithm.Selector.ShouldBe(pareto with { TournamentSize = 4 });
-        settings[1].ShouldBe(new ParameterValue("Selector.TournamentSize", ParetoCrowdingTournamentSelector<RealVector>.TournamentSizeParameter, 4));
+        settings[1].ShouldBe(new ParameterValue("Selector.TournamentSize", ParetoCrowdingTournamentSelector<RealVector>.TournamentSizeParameter, CountOrFraction.FromCount(4)));
         grid.Dimensions[1].Parameter.ShouldBeSameAs(TournamentSelector<RealVector>.TournamentSizeParameter);
     }
 
@@ -294,6 +294,58 @@ public class ExperimentMaterializationTests
         var grid = ga.AsParameterGrid().VaryBy(GeneticAlgorithm<RealVector>.MutatorParameter.Then(GaussianMutator.PositionsParameter), [1, 0.5]);
 
         grid.Dimensions.Single().Values.ShouldBe([CountOrFraction.FromCount(1), CountOrFraction.FromFraction(0.5)]);
+    }
+
+    [Fact]
+    public void ACountAndAShareOfElites_AreDifferentSettings()
+    {
+        var ga = ExperimentTestSupport.CreateGeneticAlgorithm();
+        var byDescriptor = ga.AsParameterGrid().VaryBy(GeneticAlgorithm<RealVector>.ElitesParameter, [1, 1.0]);
+        var countsByName = ga.AsParameterGrid().VaryBy("Elites", [1]);
+        var sharesByName = ga.AsParameterGrid().VaryBy("Elites", [1.0]);
+
+        var run = Experiment.Create([byDescriptor, countsByName, sharesByName]).CreateRun(new TestFunctionProblem(new SphereFunction(2)), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+
+        CountOrFraction[] expected = [CountOrFraction.FromCount(1), CountOrFraction.FromFraction(1.0), CountOrFraction.FromCount(1), CountOrFraction.FromFraction(1.0)];
+        run.Trials.Select(trial => trial.Algorithm.Elites).ShouldBe(expected);
+        run.Trials.Select(trial => trial.Settings.Single().Value).ShouldBe(expected.Cast<object?>());
+    }
+
+    [Fact]
+    public void ATournamentSizeKeepsCountsAndSharesDistinct()
+    {
+        var ga = ExperimentTestSupport.CreateGeneticAlgorithm();
+        var counts = ga.AsParameterGrid().VaryBy("Selector.TournamentSize", [1]);
+        var shares = ga.AsParameterGrid().VaryBy("Selector.TournamentSize", [1.0]);
+
+        var experiment = Experiment.Create([counts, shares]);
+
+        experiment.Decode(0).Algorithm.Selector.ShouldBe(new TournamentSelector<RealVector>(CountOrFraction.FromCount(1)));
+        experiment.Decode(1).Algorithm.Selector.ShouldBe(new TournamentSelector<RealVector>(CountOrFraction.FromFraction(1.0)));
+    }
+
+    // Five percent of 50, 100 and 200 are 2.5, 5 and 10 elites.
+    [Fact]
+    public void AShareOfElites_ScalesWithThePopulationSizesOfAGrid()
+    {
+        var ga = ExperimentTestSupport.CreateGeneticAlgorithm();
+        var shares = ga.AsParameterGrid().VaryBy("PopulationSize", [50, 100, 200]).VaryBy("Elites", [0.05]);
+
+        var populations = FinalPopulations(shares);
+
+        populations.ShouldBe(FinalPopulations(Counted(50, 3), Counted(100, 5), Counted(200, 10)));
+        populations[0].ShouldNotBe(FinalPopulations(Counted(50, 2))[0]);
+
+        ParameterGrid<RealVector, GeneticAlgorithm<RealVector>, PopulationState<RealVector>> Counted(int populationSize, int elites)
+        {
+            return (ga with { PopulationSize = populationSize, Elites = elites }).AsParameterGrid();
+        }
+
+        static Population<RealVector>[] FinalPopulations(params ParameterGrid<RealVector, GeneticAlgorithm<RealVector>, PopulationState<RealVector>>[] grids)
+        {
+            var results = Experiment.Create([.. grids]).RunToCompletion(new TestFunctionProblem(new SphereFunction(2)), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+            return [.. results.Select(result => result.State.Population)];
+        }
     }
 
     [Fact]

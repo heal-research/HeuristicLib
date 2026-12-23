@@ -81,7 +81,7 @@ public class ExperimentDocumentationSpecs
         var grid = algorithm.AsParameterGrid()
             .VaryBy(populationSize, [50, 100, 200])
             .VaryBy("MutationRate", [0.1, 0.3])
-            .VaryBy([0.05], (ga, fraction) => ga with { Elites = (int)(ga.PopulationSize * fraction) });
+            .VaryBy("Elites", [0.05]);
 
         var experiment = Experiment.Create(grid, repetitions: 5);
         var gridResults = await experiment.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 999), cancellationToken: cancellationToken);
@@ -107,8 +107,8 @@ public class ExperimentDocumentationSpecs
         // The page quotes this output as (median, best) per population size and mutation rate.
         var quoted = new Dictionary<(int, double), (double Median, double Best)>
         {
-            [(50, 0.1)] = (1.0418, 0.0009),
-            [(50, 0.3)] = (0.9950, 0.0000),
+            [(50, 0.1)] = (0.9979, 0.0023),
+            [(50, 0.3)] = (0.9957, 0.0000),
             [(100, 0.1)] = (0.9983, 0.0015),
             [(100, 0.3)] = (0.0001, 0.0000),
             [(200, 0.1)] = (0.0009, 0.0006),

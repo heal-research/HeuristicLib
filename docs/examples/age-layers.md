@@ -33,7 +33,7 @@ Console.WriteLine($"Best score: {best.ObjectiveVector[0]}");
 - `LayerSize` sets each layer's population. Five full layers here cost about 250 evaluations per generation.
 - `AgeGap` is the number of generations before the bottom layer starts over. It also scales the age limits.
 - `NumberOfLayers` defaults to 10. Set it to `null` to allow unlimited layers. Here the fifth opens after 90 generations.
-- `Elites` protects each layer’s best members except when the youngest layer restarts.
+- `Elites` protects each layer’s best members except when the youngest layer restarts. A fraction is a share of `LayerSize`, rounded up.
 - `MatingPoolRange` includes younger layers in parent selection. `AgeInheritance` shifts the inherited age toward the younger parent.
 - Each layer calls its operators at most once per generation. Reseeding calls only the creator, refiner and evaluator. The terminator and interceptor see the whole state once per generation.
 

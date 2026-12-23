@@ -55,6 +55,47 @@ public class EvolutionStrategyTests
         ExecutorConstruction.ShouldBuildOnlyWhen(builds, () => Build(algorithm), nameof(EvolutionStrategy<>.NumberOfChildren));
     }
 
+    // numberOfChildren as a multiple of the population size: rejected for NaN, fraction <= 0 and infinity; built for finite
+    // positive fractions, also above one.
+    [Theory]
+    [InlineData(double.NaN, false)]
+    [InlineData(double.NegativeInfinity, false)]
+    [InlineData(-1.0, false)]
+    [InlineData(0.0, false)]
+    [InlineData(Boundaries.JustAboveZero, true)]
+    [InlineData(double.MaxValue, true)]
+    [InlineData(double.PositiveInfinity, false)]
+    public void CreateExecutor_RequiresAPositiveFiniteFractionOfChildren(double fraction, bool builds)
+    {
+        var algorithm = AlgorithmTrial.Strategy(ExecutorConstruction.RealVectorSpace, EvolutionStrategyType.Plus) with { NumberOfChildren = fraction };
+
+        ExecutorConstruction.ShouldBuildOnlyWhen(builds, () => Build(algorithm), nameof(EvolutionStrategy<>.NumberOfChildren));
+    }
+
+    // A fraction is a multiple of the 15 parents, rounded up. An integer is a count, so 1 and 1.0 differ.
+    [Theory]
+    [InlineData(0.01, false, 1)]
+    [InlineData(0.01, true, 1)]
+    [InlineData(1.0, false, 15)]
+    [InlineData(2.5, false, 38)]
+    [InlineData(2.5, true, 38)]
+    [InlineData(1, false, 1)]
+    [InlineData(38, true, 38)]
+    public void RunStreaming_ProducesTheNumberOfChildrenEachGeneration(object numberOfChildren, bool withCrossover, int expected)
+    {
+        var problem = FuncProblem.Create((int candidate) => candidate, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
+        var algorithm = EvolutionStrategy.Create(new RandomCreator(), new RandomStepMutator(),
+            crossover: withCrossover ? SelectFirstParentCrossover<int>.Instance : null, populationSize: 15,
+            numberOfChildren: numberOfChildren is int count ? CountOrFraction.FromCount(count) : CountOrFraction.FromFraction((double)numberOfChildren),
+            maximumGenerations: 3);
+        var evaluated = new List<int>();
+
+        algorithm.Substitute(algorithm.Evaluator.Invocations.Observing(call => evaluated.Add(call.Candidates.Count)))
+            .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+
+        evaluated.ShouldBe([15, expected, expected]);
+    }
+
     // children: fewer than, as many as and more than PopulationSize. Plus keeps the best PopulationSize of parents and
     // children; comma keeps the best PopulationSize children, or all of them when there are not more.
     [Theory]

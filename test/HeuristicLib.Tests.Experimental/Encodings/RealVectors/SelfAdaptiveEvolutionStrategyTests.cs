@@ -40,6 +40,18 @@ public class SelfAdaptiveEvolutionStrategyTests
     }
 
     [Fact]
+    public void SelfAdaptive_TakesTheChildrenAsAMultipleOfThePopulation()
+    {
+        var algorithm = EvolutionStrategy.SelfAdaptive(initialStepSize: 1.0, populationSize: 4, numberOfChildren: 1.5, maximumGenerations: 2);
+        var batches = new List<int>();
+        var evaluator = ((EvolutionStrategy<SelfAdaptiveCandidate<RealVector, RealVector>>)algorithm.Algorithm).Evaluator;
+
+        Run(algorithm.Substitute(evaluator.Invocations.Observing(call => batches.Add(call.Candidates.Count))), seed: 1);
+
+        batches.ShouldBe([4, 6]);
+    }
+
+    [Fact]
     public void SelfAdaptive_IsValidForARealVectorProblem_UnlessTheInitialStepSizeIsNotPositive()
     {
         var problem = new TestFunctionProblem(new SphereFunction(3));

@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
@@ -31,7 +32,17 @@ public record GeneticAlgorithm<TCandidate>
     /// <remarks>A nonpositive limit completes before the first generation is produced.</remarks>
     public int? MaximumGenerations { get; init; } = GeneticAlgorithmDefaults.MaximumGenerations;
 
-    public int Elites { get; init; } = GeneticAlgorithmDefaults.Elites;
+    /// <summary>
+    /// Gets the best candidates of the previous population that survive into the next one. An integer is an exact count,
+    /// which is expected to be nonnegative and below <see cref="PopulationSize"/>. A fraction is a share of
+    /// <see cref="PopulationSize"/>, rounded up and expected in <c>[0, 1]</c>, so <c>0.05</c> keeps five percent.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="CountOrFraction.ToCount"/> describes the rounding, by which a positive share keeps at least one candidate.
+    /// A value at most zero and <c>NaN</c> keep none. A larger value keeps at most <see cref="PopulationSize"/>
+    /// candidates, which leaves no places for offspring.
+    /// </remarks>
+    public CountOrFraction Elites { get; init; } = GeneticAlgorithmDefaults.Elites;
 
     /// <summary>
     /// Gets the probability that an offspring is mutated. The expected value is in <c>[0, 1]</c>.
@@ -71,7 +82,7 @@ public record GeneticAlgorithm<TCandidate>
     public static Parameter<GeneticAlgorithm<TCandidate>, int?> MaximumGenerationsParameter { get; } =
         new(nameof(MaximumGenerations), static algorithm => algorithm.MaximumGenerations, static (algorithm, value) => algorithm with { MaximumGenerations = value });
 
-    public static Parameter<GeneticAlgorithm<TCandidate>, int> ElitesParameter { get; } =
+    public static Parameter<GeneticAlgorithm<TCandidate>, CountOrFraction> ElitesParameter { get; } =
         new(nameof(Elites), static algorithm => algorithm.Elites, static (algorithm, value) => algorithm with { Elites = value });
 
     public static Parameter<GeneticAlgorithm<TCandidate>, double> MutationRateParameter { get; } =
@@ -88,7 +99,7 @@ public record GeneticAlgorithm<TCandidate>
     {
         base.Validate(context);
         context.Require(PopulationSize > 0, PopulationSizeParameter, "must be positive");
-        if (Elites > 0)
+        if (Elites.ToCount(referenceCount: 1) > 0)
             context.RequireTotalOrder(ElitesParameter);
     }
 
@@ -105,7 +116,7 @@ public record GeneticAlgorithm<TCandidate>
         var terminator = scope.ResolveOptional(Terminator);
         var refiner = scope.ResolveOptional(Refiner);
         return new Executor(interceptor, evaluator, reevaluation, creator, crossover, mutator, selector, terminator, refiner,
-            PopulationSize, MaximumGenerations, Elites, MutationRate, scope.Problem);
+            PopulationSize, MaximumGenerations, Elites.ToCount(PopulationSize), MutationRate, scope.Problem);
     }
 
     private sealed class Executor(
@@ -178,7 +189,7 @@ public static class GeneticAlgorithm
     /// </summary>
     /// <remarks>
     /// The creator, crossover and mutator are selected independently. An explicit argument wins, followed by a
-    /// problem recommendation and then a search space recommendation. The selector and evaluator come from
+    /// problem recommendation and then a search space recommendation. The selector, evaluator and elites come from
     /// <see cref="GeneticAlgorithmDefaults"/> when omitted. Other omitted operators remain null.
     /// </remarks>
     /// <exception cref="InvalidOperationException">No value or recommendation is available for one or more required operators.</exception>
@@ -195,7 +206,7 @@ public static class GeneticAlgorithm
         int populationSize = GeneticAlgorithmDefaults.PopulationSize,
         int? maximumGenerations = GeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = GeneticAlgorithmDefaults.MutationRate,
-        int elites = GeneticAlgorithmDefaults.Elites,
+        CountOrFraction? elites = null,
         ITrigger? reevaluation = null)
         where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
         where TSearchSpace : class, ISearchSpace<TCandidate>
@@ -223,7 +234,7 @@ public static class GeneticAlgorithm
     /// recommendations should be consulted.
     /// <para>
     /// The creator, crossover and mutator are selected independently. An explicit argument wins over the search
-    /// space recommendation. The selector and evaluator come from <see cref="GeneticAlgorithmDefaults"/> when
+    /// space recommendation. The selector, evaluator and elites come from <see cref="GeneticAlgorithmDefaults"/> when
     /// omitted. Other omitted operators remain null.
     /// </para>
     /// </remarks>
@@ -241,7 +252,7 @@ public static class GeneticAlgorithm
         int populationSize = GeneticAlgorithmDefaults.PopulationSize,
         int? maximumGenerations = GeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = GeneticAlgorithmDefaults.MutationRate,
-        int elites = GeneticAlgorithmDefaults.Elites,
+        CountOrFraction? elites = null,
         ITrigger? reevaluation = null)
     {
         var recommendations = new OperatorRecommendationResolution(problem: null, searchSpace);
@@ -278,7 +289,7 @@ public static class GeneticAlgorithm
         int populationSize = GeneticAlgorithmDefaults.PopulationSize,
         int? maximumGenerations = GeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = GeneticAlgorithmDefaults.MutationRate,
-        int elites = GeneticAlgorithmDefaults.Elites,
+        CountOrFraction? elites = null,
         ITrigger? reevaluation = null)
     {
         return new()
@@ -295,7 +306,7 @@ public static class GeneticAlgorithm
             PopulationSize = populationSize,
             MaximumGenerations = maximumGenerations,
             MutationRate = mutationRate,
-            Elites = elites
+            Elites = elites ?? GeneticAlgorithmDefaults.Elites
         };
     }
 }

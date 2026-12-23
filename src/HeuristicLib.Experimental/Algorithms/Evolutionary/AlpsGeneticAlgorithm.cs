@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
@@ -104,15 +105,18 @@ public record AlpsGeneticAlgorithm<TCandidate>
     public ITrigger? Reevaluation { get; init; }
 
     /// <summary>
-    /// Gets the number of best members each layer keeps from its own members. The expected value is nonnegative and below
-    /// <see cref="LayerSize"/>.
+    /// Gets the best members each layer keeps from its own members. An integer is an exact count, which is expected to be
+    /// nonnegative and below <see cref="LayerSize"/>. A fraction is a share of <see cref="LayerSize"/>, rounded up and
+    /// expected in <c>[0, 1]</c>, so <c>0.05</c> keeps five percent.
     /// </summary>
     /// <remarks>
-    /// A nonpositive value keeps none. A value of at least <see cref="LayerSize"/> leaves no places for offspring in a full
-    /// layer, so only reseeding and members from the layer below add candidates there. A layer with fewer members, such as
-    /// a new one or one whose members moved up, fills its empty places with offspring.
+    /// <see cref="CountOrFraction.ToCount"/> describes the rounding, by which a positive share keeps at least one member.
+    /// The share is the same for a layer with fewer members. A value at most zero and <c>NaN</c> keep none. A value of at
+    /// least <see cref="LayerSize"/> leaves no places for offspring in a full layer, so only reseeding and members from the
+    /// layer below add candidates there. A layer with fewer members, such as a new one or one whose members moved up, fills
+    /// its empty places with offspring.
     /// </remarks>
-    public int Elites { get; init; } = AlpsGeneticAlgorithmDefaults.Elites;
+    public CountOrFraction Elites { get; init; } = AlpsGeneticAlgorithmDefaults.Elites;
 
     /// <remarks>It has to return one candidate for each it receives, in the same order, because a candidate's birth generation follows from its position.</remarks>
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
@@ -170,7 +174,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
     public static Parameter<AlpsGeneticAlgorithm<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
         new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
 
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, int> ElitesParameter { get; } =
+    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, CountOrFraction> ElitesParameter { get; } =
         new(nameof(Elites), static algorithm => algorithm.Elites, static (algorithm, value) => algorithm with { Elites = value });
 
     public static Parameter<AlpsGeneticAlgorithm<TCandidate>, IOperator<Refinement, TCandidate>?> RefinerParameter { get; } =
@@ -195,7 +199,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
         base.Validate(context);
         context.Require(LayerSize > 0, LayerSizeParameter, "must be positive");
         context.Require(double.IsFinite(AgeInheritance), AgeInheritanceParameter, "must be finite");
-        if (Elites > 0)
+        if (Elites.ToCount(referenceCount: 1) > 0)
             context.RequireTotalOrder(ElitesParameter);
         if (NumberOfLayers is null or > 1)
             context.RequireTotalOrder(NumberOfLayersParameter);
@@ -229,7 +233,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
         int? numberOfLayers = NumberOfLayers is int limit ? Math.Max(limit, 1) : null;
         return new Executor(interceptor, evaluator, reevaluation, creator, crossover, mutator, selector, refiner, terminator,
             LayerSize, numberOfLayers, Math.Max(AgeGap, 1), AgingScheme, Math.Max(MatingPoolRange, 0), AgeInheritance,
-            Math.Clamp(Elites, 0, LayerSize), MaximumGenerations, MutationRate, scope.Problem.Objective);
+            Math.Clamp(Elites.ToCount(LayerSize), 0, LayerSize), MaximumGenerations, MutationRate, scope.Problem.Objective);
     }
 
     private sealed record AgedCandidateDecoder : IDecoder<AgedCandidate<TCandidate>, AgedSearchSpace<TCandidate>, TCandidate, ISearchSpace<TCandidate>>
@@ -410,7 +414,7 @@ public static class AlpsGeneticAlgorithm
     /// </summary>
     /// <remarks>
     /// The creator, crossover and mutator are selected independently. An explicit argument wins, followed by a
-    /// problem recommendation and then a search space recommendation. The selector, evaluator and aging scheme come from
+    /// problem recommendation and then a search space recommendation. The selector, evaluator, aging scheme and elites come from
     /// <see cref="AlpsGeneticAlgorithmDefaults"/> when omitted. Other omitted operators remain null.
     /// </remarks>
     /// <exception cref="InvalidOperationException">No value or recommendation is available for one or more required operators.</exception>
@@ -432,7 +436,7 @@ public static class AlpsGeneticAlgorithm
         double ageInheritance = AlpsGeneticAlgorithmDefaults.AgeInheritance,
         int? maximumGenerations = AlpsGeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = AlpsGeneticAlgorithmDefaults.MutationRate,
-        int elites = AlpsGeneticAlgorithmDefaults.Elites,
+        CountOrFraction? elites = null,
         ITrigger? reevaluation = null)
         where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
         where TSearchSpace : class, ISearchSpace<TCandidate>
@@ -455,7 +459,7 @@ public static class AlpsGeneticAlgorithm
     /// recommendations should be consulted.
     /// <para>
     /// The creator, crossover and mutator are selected independently. An explicit argument wins over the search
-    /// space recommendation. The selector, evaluator and aging scheme come from
+    /// space recommendation. The selector, evaluator, aging scheme and elites come from
     /// <see cref="AlpsGeneticAlgorithmDefaults"/> when omitted. Other omitted operators remain null.
     /// </para>
     /// </remarks>
@@ -478,7 +482,7 @@ public static class AlpsGeneticAlgorithm
         double ageInheritance = AlpsGeneticAlgorithmDefaults.AgeInheritance,
         int? maximumGenerations = AlpsGeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = AlpsGeneticAlgorithmDefaults.MutationRate,
-        int elites = AlpsGeneticAlgorithmDefaults.Elites,
+        CountOrFraction? elites = null,
         ITrigger? reevaluation = null)
     {
         var recommendations = new OperatorRecommendationResolution(problem: null, searchSpace);
@@ -516,7 +520,7 @@ public static class AlpsGeneticAlgorithm
         double ageInheritance = AlpsGeneticAlgorithmDefaults.AgeInheritance,
         int? maximumGenerations = AlpsGeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = AlpsGeneticAlgorithmDefaults.MutationRate,
-        int elites = AlpsGeneticAlgorithmDefaults.Elites,
+        CountOrFraction? elites = null,
         ITrigger? reevaluation = null)
     {
         return new()
@@ -538,7 +542,7 @@ public static class AlpsGeneticAlgorithm
             AgeInheritance = ageInheritance,
             MaximumGenerations = maximumGenerations,
             MutationRate = mutationRate,
-            Elites = elites
+            Elites = elites ?? AlpsGeneticAlgorithmDefaults.Elites
         };
     }
 }
