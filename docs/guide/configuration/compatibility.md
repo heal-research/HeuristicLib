@@ -26,7 +26,7 @@ Query a draft when a user opens a child selector. The draft needs only the owner
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#compatibility-slot{csharp}
 
-The identifier, decision and reason are what an editor displays. For a client in another language, `ToJson()` writes them for all matches, as [Integrating external applications](/guide/interop/configuration#offer-choices) shows. Three entries are not incompatible with the mutation slot:
+The identifier, decision and reason are what an editor displays. For a client in another language, `ToJson()` writes them for all matches, as [Integrating external applications](/guide/interop/configuration#offer-choices) shows. Several entries can fill the mutation slot. These three show the possible answers:
 
 | Entry                        | Sphere execution | No execution | Unbounded real vectors |
 | ---------------------------- | ---------------- | ------------ | ---------------------- |
@@ -36,7 +36,7 @@ The identifier, decision and reason are what an editor displays. For a client in
 
 Gaussian mutation clamps to the bounds of the search space. With the Sphere execution it is compatible. Without an execution its code is `execution-unknown`. Over `ISearchSpace<RealVector>`, which has no bounds, the code is `unsupported-execution`.
 
-The pipeline and the counting wrapper stay conditional with the same reason as the genetic algorithm. Their support depends on the mutators they will hold. Every other entry, such as `TournamentSelector`, is incompatible with a mutation slot.
+The pipeline and the counting wrapper stay conditional with the same reason as the genetic algorithm. Their support depends on the mutators they will hold. Entries of another role, such as `TournamentSelector`, and mutators for other candidates, such as `Permutation.SwapMutator`, are incompatible with this slot.
 
 - **Compatible** means that the declared slot and the known execution requirements fit.
 - **Conditional** means that the decision depends on something still open: an unresolved type argument, a missing execution, the children still to be selected or the instance's own support check.
@@ -50,7 +50,7 @@ If you hold the slot's description, for example `Parameters["Mutator"]` of the [
 
 ## Replace a child
 
-When the slot already holds a child, the query answers what could replace it. The current child does not constrain the answer. Querying `Mutator` in a complete document with a Gaussian mutator lists the same three mutators as the empty slot.
+When the slot already holds a child, the query answers what could replace it. The current child does not constrain the answer. Querying `Mutator` in a complete document with a Gaussian mutator lists the same mutators as the empty slot.
 
 Siblings, other list entries and other uses of a referenced definition still constrain the answer. In a cycle, the other algorithms determine the search state:
 

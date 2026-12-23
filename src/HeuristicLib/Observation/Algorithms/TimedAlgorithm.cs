@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Analysis;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib;
@@ -10,6 +11,7 @@ namespace HEAL.HeuristicLib;
 /// The time between two states belongs to whoever consumes them, so pauses and the handling of a streamed state are not
 /// measured. A terminator reading the same duration sees this time wherever the wrapper is placed.
 /// </remarks>
+[Configuration("TimedAlgorithm")]
 public sealed record TimedAlgorithm<TCandidate, TSearchState> : WrappingAlgorithm<TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {

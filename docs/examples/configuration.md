@@ -17,10 +17,10 @@ The program decides which assemblies the catalog scans. `Discover` collects the 
 <<< ../../test/HeuristicLib.Tests.Docs/Configuration/ExampleDocumentationSpecs.cs#configuration-example-discover{csharp}
 
 ```
-Algorithms: CountedAlgorithm, CycleAlgorithm, EvolutionStrategy, GeneticAlgorithm, NSGA2, SharingAlgorithm
+Algorithms: CountedAlgorithm, CycleAlgorithm, EvolutionStrategy, GeneticAlgorithm, NSGA2, NamedAlgorithm, OperatorCountBudgetAlgorithm, PipelineAlgorithm, SharingAlgorithm, StateTerminatedAlgorithm, TimedAlgorithm
 ```
 
-All of them are conditional, because each needs choices that the program has not made yet. `EvolutionStrategy`, `GeneticAlgorithm` and `NSGA2` need their operators. The other three run algorithms that are still to be chosen, and `CountedAlgorithm` also needs to know what to count. [Finding compatible components](/guide/configuration/compatibility) explains the three decisions. `CMAEvolutionStrategy` is missing, because it produces another search state than the signature names.
+All of them are conditional, because each needs choices that the program has not made yet. `EvolutionStrategy`, `GeneticAlgorithm` and `NSGA2` need their operators. The others run algorithms that are still to be chosen, and `CountedAlgorithm` also needs to know what to count. [Finding compatible components](/guide/configuration/compatibility) explains the three decisions. `CMAEvolutionStrategy` is missing, because it produces another search state than the signature names.
 
 ## Inspect the genetic algorithm
 
@@ -43,11 +43,19 @@ Start a draft that names only the algorithm. The catalog can already tell which 
 ```
 Mutators:
   Counted: Conditional
+  NamedOperator: Conditional
+  NoChangeMutator: Compatible
   PipelineMutator: Conditional
+  RealVector.BreederGeneticAlgorithmMutator: Compatible
   RealVector.GaussianMutator: Compatible
+  RealVector.NonUniformMutator: Compatible
+  RealVector.PolynomialMutator: Compatible
+  RealVector.UniformMutator: Compatible
+  RetryOperator: Conditional
+  TimedOperator: Conditional
 ```
 
-Gaussian mutation needs a bounded search space, and the Sphere problem has one. `Counted` and `PipelineMutator` wrap other mutators, so they stay conditional until those are chosen. Entries of other roles, such as `TournamentSelector`, are incompatible and the program skips them.
+The mutators for real vectors need a bounded search space, and the Sphere problem has one. `Counted` and the other conditional entries wrap mutators, so they stay conditional until those are chosen. This example continues with `RealVector.GaussianMutator`. Entries of other roles, such as `TournamentSelector`, are incompatible and the program skips them.
 
 ## Record the choices
 

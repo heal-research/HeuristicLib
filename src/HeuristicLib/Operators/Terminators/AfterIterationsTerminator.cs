@@ -1,8 +1,10 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
+[Configuration("AfterIterationsTerminator")]
 public sealed record AfterIterationsTerminator<TCandidate>
     : Terminator<TCandidate>
 {

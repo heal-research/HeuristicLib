@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -13,6 +14,7 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// Springer. The step <c>y * (1 - r^((1 - t/T)^b))</c> is defined up to <c>t = T</c>, where it is zero. Later iterations
 /// keep that end of the schedule and return the candidate.
 /// </remarks>
+[Configuration("RealVector.NonUniformMutator")]
 public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     public NonUniformMutator(int maximumIterations)

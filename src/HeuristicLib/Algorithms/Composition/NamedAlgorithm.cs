@@ -1,10 +1,12 @@
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Composition;
 
 /// <summary>Gives an algorithm configuration a name and forwards its execution unchanged.</summary>
 /// <remarks>The wrapper and its child are separate configurations; selecting by name selects the wrapper.</remarks>
+[Configuration("NamedAlgorithm")]
 public sealed record NamedAlgorithm<TCandidate, TSearchState> : WrappingAlgorithm<TCandidate, TSearchState>, INamedConfiguration
     where TSearchState : class, ISearchState
 {

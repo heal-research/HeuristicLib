@@ -54,7 +54,7 @@ For the `Mutator` slot of a draft genetic algorithm, the `matches` of the answer
 ]
 ```
 
-The Gaussian mutator is the only compatible entry. `Counted` is conditional like the pipeline. Every other entry is incompatible and carries a reason. [Finding compatible components](/guide/configuration/compatibility) explains the three decisions. A host that offers fewer entries can filter the matches before writing them.
+The Gaussian mutator is compatible. The pipeline is conditional, like `Counted` and the other wrappers. An entry that does not fit, such as a selector, is incompatible. Every entry that is not compatible carries a reason. [Finding compatible components](/guide/configuration/compatibility) explains the three decisions. A host that offers fewer entries can filter the matches before writing them.
 
 ## Describe an entry
 

@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.RealVectors;
@@ -6,6 +7,7 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// Described as simulated binary crossover (SBX) by Deb and Agrawal (1995), Simulated Binary Crossover for Continuous
 /// Search Space, Complex Systems 9(2).
 /// </remarks>
+[Configuration("RealVector.SimulatedBinaryCrossover")]
 public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>
 {
     /// <summary>
@@ -131,6 +133,7 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
 /// Search Space, Complex Systems 9(2). The bounded spread and the per-variable, exchange and swap probabilities follow
 /// the SBX implementation of pymoo.
 /// </remarks>
+[Configuration("RealVector.BoundedSimulatedBinaryCrossover")]
 public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>
 {
     // Parents at most this far apart count as equal, as in pymoo.

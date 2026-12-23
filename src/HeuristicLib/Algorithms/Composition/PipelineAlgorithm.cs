@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Composition;
@@ -8,6 +9,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// Every stage resolves its algorithm in a new child scope, so stages share no executors unless the pipeline shares
 /// them through <c>Sharing</c>.
 /// </remarks>
+[Configuration("PipelineAlgorithm")]
 public record PipelineAlgorithm<TCandidate, TSearchState>
     : Algorithm<PipelineAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState

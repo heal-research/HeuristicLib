@@ -1,4 +1,6 @@
+using HEAL.HeuristicLib.BoolVectors;
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.IntegerVectors;
 using HEAL.HeuristicLib.Permutations;
 using HEAL.HeuristicLib.RealVectors;
 
@@ -12,6 +14,9 @@ public sealed class CoreEntryTests
     private const string Mutator = """ {"type":"RealVector.GaussianMutator","parameters":{"Positions":1,"MutationStrength":0.1}} """;
     private const string Selector = """ {"type":"RandomSelector"} """;
     private const string Counter = """ {"type":"Counter"} """;
+    private const string Duration = """ {"type":"Duration"} """;
+    private const string Refiner = """ {"type":"NoChangeRefiner"} """;
+    private const string Terminator = """ {"type":"NeverTerminator"} """;
     private const string Algorithm = $$""" {"type":"GeneticAlgorithm","parameters":{"Creator":{{Creator}},"Crossover":{{Crossover}},"Mutator":{{Mutator}} } } """;
 
     private static readonly ConfigurationCatalog Catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
@@ -26,16 +31,57 @@ public sealed class CoreEntryTests
             ("CMAEvolutionStrategy", ""),
             ("CycleAlgorithm", $""" "Algorithms":[{Algorithm}] """),
             ("SharingAlgorithm", $""" "ChildAlgorithm":{Algorithm},"Shared":[{Counter}] """),
-            ("CountedAlgorithm", $""" "ChildAlgorithm":{Algorithm},"Counter":{Counter},"Observation":"Calls" """)
+            ("CountedAlgorithm", $""" "ChildAlgorithm":{Algorithm},"Counter":{Counter},"Observation":"Calls" """),
+            ("NamedAlgorithm", $""" "ChildAlgorithm":{Algorithm},"Name":"search" """),
+            ("PipelineAlgorithm", $""" "Algorithms":[{Algorithm}] """),
+            ("StateTerminatedAlgorithm", $""" "Algorithm":{Algorithm},"Terminator":{Terminator} """),
+            ("OperatorCountBudgetAlgorithm", $""" "Algorithm":{Algorithm},"Counter":{Counter},"MaximumCount":10 """),
+            ("TimedAlgorithm", $""" "ChildAlgorithm":{Algorithm},"Duration":{Duration} """)
         ]),
-        (typeof(IOperator<Creation, RealVector>), [("RealVector.UniformDistributedCreator", "")]),
-        (typeof(IOperator<Crossover, RealVector>), [("RealVector.DiscreteCrossover", "")]),
+        (typeof(IOperator<Creation, RealVector>),
+        [
+            ("RealVector.UniformDistributedCreator", ""),
+            ("RealVector.NormalDistributedCreator", """ "Means":[1.0,2.0],"Sigmas":[0.5] """),
+            ("TransformedCreator", $""" "SourceCreator":{Creator},"TransformationMutator":{Mutator} """)
+        ]),
+        (typeof(IOperator<Crossover, RealVector>),
+        [
+            ("RealVector.BlendAlphaBetaCrossover", ""), ("RealVector.BlendAlphaCrossover", ""),
+            ("RealVector.BoundedSimulatedBinaryCrossover", ""), ("RealVector.DiscreteCrossover", ""),
+            ("RealVector.HeuristicCrossover", ""), ("RealVector.LocalCrossover", ""), ("RealVector.RandomConvexCrossover", ""),
+            ("RealVector.SimulatedBinaryCrossover", ""), ("RealVector.SinglePointCrossover", ""),
+            ("RealVector.UniformArithmeticCrossover", ""),
+            ("RandomCrossover", ""), ("SelectFirstParentCrossover", ""), ("SelectSecondParentCrossover", ""),
+            ("TransformedCrossover", $""" "SourceCrossover":{Crossover},"TransformationMutator":{Mutator} """)
+        ]),
         (typeof(IOperator<Mutation, RealVector>),
         [
+            ("RealVector.BreederGeneticAlgorithmMutator", ""), ("RealVector.PolynomialMutator", ""), ("RealVector.UniformMutator", ""),
             ("RealVector.GaussianMutator", """ "Positions":1,"MutationStrength":0.1 """),
+            ("RealVector.NonUniformMutator", """ "MaximumIterations":100 """),
             ("PipelineMutator", $""" "ChildOperators":[{Mutator}] """),
-            ("Counted", $""" "ChildOperator":{Mutator},"Counter":{Counter} """)
+            ("NoChangeMutator", ""),
+            ("Counted", $""" "ChildOperator":{Mutator},"Counter":{Counter} """),
+            ("TimedOperator", $""" "ChildOperator":{Mutator},"Duration":{Duration} """),
+            ("NamedOperator", $""" "ChildOperator":{Mutator},"Name":"mutation" """),
+            ("RetryOperator", $""" "ChildOperator":{Mutator},"MaximumAttempts":3 """)
         ]),
+        (typeof(IOperator<Creation, IntegerVector>),
+        [
+            ("IntegerVector.UniformDistributedCreator", ""),
+            ("IntegerVector.NormalDistributedCreator", """ "Means":[1.0,2.0],"Sigmas":[0.5] """)
+        ]),
+        (typeof(IOperator<Crossover, IntegerVector>),
+        [
+            ("IntegerVector.DiscreteCrossover", ""), ("IntegerVector.RoundedBlendAlphaBetaCrossover", ""),
+            ("IntegerVector.RoundedBlendAlphaCrossover", ""), ("IntegerVector.RoundedHeuristicCrossover", ""),
+            ("IntegerVector.RoundedLocalCrossover", ""), ("IntegerVector.RoundedUniformArithmeticCrossover", ""),
+            ("IntegerVector.SinglePointCrossover", "")
+        ]),
+        (typeof(IOperator<Mutation, IntegerVector>), [("IntegerVector.RoundedNormalMutator", ""), ("IntegerVector.UniformMutator", "")]),
+        (typeof(IOperator<Creation, BoolVector>), [("BoolVector.RandomBoolVectorCreator", "")]),
+        (typeof(IOperator<Crossover, BoolVector>), [("BoolVector.BitUniformCrossover", ""), ("BoolVector.NPointCrossover", "")]),
+        (typeof(IOperator<Mutation, BoolVector>), [("BoolVector.BitFlipMutator", ""), ("BoolVector.BitSwapMutator", "")]),
         (typeof(IOperator<Creation, Permutation>), [("Permutation.RandomPermutationCreator", "")]),
         (typeof(IOperator<Crossover, Permutation>),
         [
@@ -69,9 +115,41 @@ public sealed class CoreEntryTests
             ("ElitismReplacer", """ "Elites":1 """),
             ("ParetoCrowdingReplacer", """ "DominateOnEqualities":true """)
         ]),
-        (typeof(IOperator<Evaluation, RealVector>), [("ProblemEvaluator", "")]),
-        (typeof(IOperator<Termination, RealVector>), [("AfterOperatorCountTerminator", $""" "Counter":{Counter},"MaximumCount":10 """)]),
-        (typeof(Counter), [("Counter", "")])
+        (typeof(IOperator<Evaluation, RealVector>),
+        [
+            ("ProblemEvaluator", ""),
+            ("RefinementEvaluator", $""" "Refiner":{Refiner} """)
+        ]),
+        (typeof(IOperator<Refinement, RealVector>),
+        [
+            ("NoChangeRefiner", ""),
+            ("IteratedRefiner", $""" "ChildOperator":{Refiner},"Iterations":2 """),
+            ("PipelineRefiner", $""" "ChildOperators":[{Refiner}] """)
+        ]),
+        (typeof(IOperator<Interception<PopulationState<RealVector>>, RealVector>),
+        [
+            ("IdentityInterceptor", ""),
+            ("PipelineInterceptor", """ "ChildOperators":[{"type":"IdentityInterceptor"}] """)
+        ]),
+        (typeof(IOperator<Termination, RealVector>),
+        [
+            ("NeverTerminator", ""), ("StagnationTerminator", ""),
+            ("AfterIterationsTerminator", """ "MaximumIterations":10 """),
+            ("AfterOperatorCountTerminator", $""" "Counter":{Counter},"MaximumCount":10 """),
+            ("AllTerminator", $""" "ChildOperators":[{Terminator}] """),
+            ("AnyTerminator", $""" "ChildOperators":[{Terminator}] """)
+        ]),
+        (typeof(ITrigger),
+        [
+            ("EveryNthIterationTrigger", """ "Interval":5 """),
+            ("OnChangeTrigger", """ "Clock":{"type":"ElapsedClock"} """)
+        ]),
+        (typeof(IClock<long>), [("CounterClock", $""" "Counter":{Counter} """)]),
+        (typeof(IClock<TimeSpan>), [("DurationClock", $""" "Duration":{Duration} """), ("ElapsedClock", "")]),
+        (typeof(ScaleAdaptation), [("ScaleAdaptation", "")]),
+        (typeof(OffsetAdaptation), [("OffsetAdaptation", "")]),
+        (typeof(Counter), [("Counter", "")]),
+        (typeof(Duration), [("Duration", "")])
     ];
 
     public static TheoryData<string, Type, string> Entries

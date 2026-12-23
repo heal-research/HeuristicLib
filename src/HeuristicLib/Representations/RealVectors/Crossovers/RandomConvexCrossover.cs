@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.RealVectors;
@@ -9,6 +10,7 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// Described as a convex combination of the parents with one random weight by Dumitrescu, Lazzerini, Jain and
 /// Dumitrescu (2000), Evolutionary Computation, CRC Press.
 /// </remarks>
+[Configuration("RealVector.RandomConvexCrossover")]
 public record RandomConvexCrossover : SingleCandidateCrossover<RealVector>, IOperatorContract<RealVector>
 {
     public ValueArray<ICandidateInvariant<RealVector>> Requires => [new RealVectorBounds([-double.MaxValue], [double.MaxValue])];

@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Operators;
 
@@ -16,6 +17,7 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// Described as BLX-α-β by Herrera, Lozano and Sánchez (2003), A Taxonomy for the Crossover Operator for Real-Coded
 /// Genetic Algorithms: An Experimental Study, International Journal of Intelligent Systems 18(3).
 /// </remarks>
+[Configuration("RealVector.BlendAlphaBetaCrossover")]
 public record BlendAlphaBetaCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     public double Alpha { get; init; } = 0.75;

@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -9,6 +10,7 @@ namespace HEAL.HeuristicLib;
 /// <see cref="AfterIterationsTerminator{TCandidate}"/>, therefore counts all of them, whatever the order of the children.
 /// <see cref="AnyTerminator{TCandidate}"/> stops at the first child that fires instead.
 /// </remarks>
+[Configuration("AllTerminator")]
 public sealed record AllTerminator<TCandidate>
     : MultiOperator<Termination, TCandidate>
 {

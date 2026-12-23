@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.RealVectors;
@@ -9,6 +10,7 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// Described as local crossover by Dumitrescu, Lazzerini, Jain and Dumitrescu (2000), Evolutionary Computation, CRC
 /// Press.
 /// </remarks>
+[Configuration("RealVector.LocalCrossover")]
 public record LocalCrossover : SingleCandidateCrossover<RealVector>, IOperatorContract<RealVector>
 {
     public ValueArray<ICandidateInvariant<RealVector>> Requires =>

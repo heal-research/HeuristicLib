@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Operators;
 
@@ -10,6 +11,7 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 /// Described as heuristic crossover by Wright (1991), Genetic Algorithms for Real Parameter Optimization, Foundations
 /// of Genetic Algorithms. This variant rounds each value to an integer within the search space bounds.
 /// </remarks>
+[Configuration("IntegerVector.RoundedHeuristicCrossover")]
 public record RoundedHeuristicCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
     public override IntegerVector CrossParents(Parents<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>

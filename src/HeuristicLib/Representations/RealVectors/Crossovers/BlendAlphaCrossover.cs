@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.RealVectors;
@@ -13,6 +14,7 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// Described as BLX-α by Eshelman and Schaffer (1993), Real-Coded Genetic Algorithms and Interval-Schemata, Foundations
 /// of Genetic Algorithms 2.
 /// </remarks>
+[Configuration("RealVector.BlendAlphaCrossover")]
 public record BlendAlphaCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     public double Alpha { get; init; } = 0.5;

@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.IntegerVectors;
@@ -11,6 +12,7 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 /// Described as BLX-α by Eshelman and Schaffer (1993), Real-Coded Genetic Algorithms and Interval-Schemata, Foundations
 /// of Genetic Algorithms 2. This variant rounds each value to an integer within the search space bounds.
 /// </remarks>
+[Configuration("IntegerVector.RoundedBlendAlphaCrossover")]
 public record RoundedBlendAlphaCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
     /// <summary>

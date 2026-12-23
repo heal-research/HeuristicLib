@@ -39,9 +39,11 @@ public sealed class PermutationEntryTests
     {
         var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm"));
 
+        // An operator for one kind of candidate has that kind as a prefix, so an operator for vectors would show up here.
         var compatible = Catalog.FindCompatible(draft, slot, typeof(IAlgorithm<Permutation>), Tours)
             .Where(match => match.Compatibility == ConfigurationCompatibility.Compatible)
-            .Select(match => match.Description.Id);
+            .Select(match => match.Description.Id)
+            .Where(id => id.Contains('.'));
 
         compatible.ShouldBe(expected, ignoreOrder: true);
     }

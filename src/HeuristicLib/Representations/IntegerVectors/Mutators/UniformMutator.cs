@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Representations;
 
@@ -11,6 +12,7 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 /// Described as uniform mutation by Michalewicz (1992), Genetic Algorithms + Data Structures = Evolution Programs,
 /// Springer.
 /// </remarks>
+[Configuration("IntegerVector.UniformMutator")]
 public record UniformMutator
     : SingleCandidateMutator<IntegerVector, IntegerVectorSearchSpace>
 {

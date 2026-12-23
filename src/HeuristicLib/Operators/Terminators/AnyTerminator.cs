@@ -1,8 +1,10 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
+[Configuration("AnyTerminator")]
 public sealed record AnyTerminator<TCandidate>
     : MultiOperator<Termination, TCandidate>
 {

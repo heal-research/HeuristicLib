@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.RealVectors;
@@ -16,6 +17,7 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 /// Genetic Algorithms: An Experimental Study, International Journal of Intelligent Systems 18(3). This variant rounds
 /// each value to an integer within the search space bounds.
 /// </remarks>
+[Configuration("IntegerVector.RoundedBlendAlphaBetaCrossover")]
 public record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
     /// <summary>

@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib;
@@ -7,6 +8,7 @@ namespace HEAL.HeuristicLib;
 /// Reads the root's accumulator whatever <see cref="ResolutionScope.Share"/> narrows in ordinary resolution.
 /// This clock places nothing. Two clocks of the same duration are equal.
 /// </remarks>
+[Configuration("DurationClock")]
 public sealed record DurationClock(Duration Duration) : IClock<TimeSpan>
 {
     public Duration Duration { get; init; } = Duration;

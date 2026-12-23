@@ -18,15 +18,27 @@ The examples of this section build one search: a genetic algorithm for `IAlgorit
 
 The core assembly exposes these entries:
 
-- **Algorithms:** `GeneticAlgorithm`, `EvolutionStrategy`, `NSGA2`, `CMAEvolutionStrategy`, `CycleAlgorithm`, `SharingAlgorithm`, `CountedAlgorithm`.
-- **Real-vector operators:** `RealVector.UniformDistributedCreator`, `RealVector.DiscreteCrossover`, `RealVector.GaussianMutator`.
+- **Algorithms:** `GeneticAlgorithm`, `EvolutionStrategy`, `NSGA2`, `CMAEvolutionStrategy`, `CycleAlgorithm`, `PipelineAlgorithm`, `SharingAlgorithm`, `StateTerminatedAlgorithm`, `OperatorCountBudgetAlgorithm`, `CountedAlgorithm`, `TimedAlgorithm`, `NamedAlgorithm`.
+- **Real-vector creators:** `RealVector.NormalDistributedCreator`, `RealVector.UniformDistributedCreator`.
+- **Real-vector crossovers:** `RealVector.BlendAlphaBetaCrossover`, `RealVector.BlendAlphaCrossover`, `RealVector.BoundedSimulatedBinaryCrossover`, `RealVector.DiscreteCrossover`, `RealVector.HeuristicCrossover`, `RealVector.LocalCrossover`, `RealVector.RandomConvexCrossover`, `RealVector.SimulatedBinaryCrossover`, `RealVector.SinglePointCrossover`, `RealVector.UniformArithmeticCrossover`.
+- **Real-vector mutators:** `RealVector.BreederGeneticAlgorithmMutator`, `RealVector.GaussianMutator`, `RealVector.NonUniformMutator`, `RealVector.PolynomialMutator`, `RealVector.UniformMutator`.
+- **Integer-vector creators:** `IntegerVector.NormalDistributedCreator`, `IntegerVector.UniformDistributedCreator`.
+- **Integer-vector crossovers:** `IntegerVector.DiscreteCrossover`, `IntegerVector.RoundedBlendAlphaBetaCrossover`, `IntegerVector.RoundedBlendAlphaCrossover`, `IntegerVector.RoundedHeuristicCrossover`, `IntegerVector.RoundedLocalCrossover`, `IntegerVector.RoundedUniformArithmeticCrossover`, `IntegerVector.SinglePointCrossover`.
+- **Integer-vector mutators:** `IntegerVector.RoundedNormalMutator`, `IntegerVector.UniformMutator`.
+- **Boolean-vector operators:** `BoolVector.RandomBoolVectorCreator`, `BoolVector.BitUniformCrossover`, `BoolVector.NPointCrossover`, `BoolVector.BitFlipMutator`, `BoolVector.BitSwapMutator`.
 - **Permutation creator:** `Permutation.RandomPermutationCreator`.
 - **Permutation crossovers:** `Permutation.CosaCrossover`, `Permutation.CyclicCrossover`, `Permutation.CyclicCrossover2`, `Permutation.EdgeRecombinationCrossover`, `Permutation.MaximalPreservativeCrossover`, `Permutation.OrderBasedCrossover`, `Permutation.OrderCrossover`, `Permutation.OrderCrossover2`, `Permutation.PartiallyMatchedCrossover`, `Permutation.PositionBasedCrossover`, `Permutation.UniformLikeCrossover`.
 - **Permutation mutators:** `Permutation.InsertionMutator`, `Permutation.InversionMutator`, `Permutation.ScrambleMutator`, `Permutation.Swap3Mutator`, `Permutation.SwapMutator`, `Permutation.TranslocationInversionMutator`, `Permutation.TranslocationMutator`.
 - **Selectors:** `BestSelector`, `WorstSelector`, `RandomSelector`, `TournamentSelector`, `ProportionalSelector`, `LinearRankSelector`, `GeneralizedRankSelector`, `ParetoCrowdingTournamentSelector`, `EliteSelector`, `GenderSpecificSelector`, `ObjectiveProjectingSelector`, `OrderedParentPairsSelector`, `DistinctParentPairsSelector`.
 - **Replacers:** `CommaSelectionReplacer`, `PlusSelectionReplacer`, `ElitismReplacer`, `ParetoCrowdingReplacer`.
-- **Other operators for any candidate:** `ProblemEvaluator`, `AfterOperatorCountTerminator`, `PipelineMutator`, `Counted`.
-- **Inspection:** `Counter`.
+- **Crossovers and mutators for any candidate:** `RandomCrossover`, `SelectFirstParentCrossover`, `SelectSecondParentCrossover`, `NoChangeMutator`, `PipelineMutator`.
+- **Evaluators and refiners:** `ProblemEvaluator`, `RefinementEvaluator`, `NoChangeRefiner`, `IteratedRefiner`, `PipelineRefiner`.
+- **Terminators:** `AfterIterationsTerminator`, `AfterOperatorCountTerminator`, `StagnationTerminator`, `NeverTerminator`, `AllTerminator`, `AnyTerminator`.
+- **Interceptors:** `IdentityInterceptor`, `PipelineInterceptor`.
+- **Wrappers for any operator:** `Counted`, `TimedOperator`, `NamedOperator`, `RetryOperator`.
+- **Variation with a following mutation:** `TransformedCreator`, `TransformedCrossover`.
+- **Measurement:** `Counter`, `Duration`, `CounterClock`, `DurationClock`, `ElapsedClock`.
+- **Triggers and adaptations:** `EveryNthIterationTrigger`, `OnChangeTrigger`, `ScaleAdaptation`, `OffsetAdaptation`.
 - **Options:** `Calls` and `Iterations`, the observations that a `CountedAlgorithm` counts.
 
 Your own components join when you pass their assembly. [Authoring discoverable configurations](/extend/configuration) shows how to declare them.
@@ -39,7 +51,7 @@ A document never names an assembly or a CLR type. It can only select identifiers
 
 ## Restrict the catalog
 
-A host often supports fewer choices than its assemblies provide. `Where` keeps the entries for which your predicate returns true. This host offers only plain mutators:
+A host often supports fewer choices than its assemblies provide. `Where` keeps the entries for which your predicate returns true. This host offers one algorithm and one operator for each of its slots:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#catalog-restrict{csharp}
 

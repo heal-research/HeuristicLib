@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -22,6 +23,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// way. Observation uses evaluator configuration identity. Share the evaluator configuration explicitly to share its cache or allowance.
 /// </para>
 /// </remarks>
+[Configuration("RefinementEvaluator")]
 public sealed record RefinementEvaluator<TCandidate>
     : Operator<Evaluation, TCandidate>
 {

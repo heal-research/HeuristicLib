@@ -1,7 +1,9 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
+[Configuration("NeverTerminator")]
 public sealed record NeverTerminator<TCandidate>
     : StatelessTerminator<TCandidate>
 {

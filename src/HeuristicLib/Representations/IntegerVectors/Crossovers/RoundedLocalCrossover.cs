@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.IntegerVectors;
@@ -6,6 +7,7 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 /// Described as local crossover by Dumitrescu, Lazzerini, Jain and Dumitrescu (2000), Evolutionary Computation, CRC
 /// Press. This variant rounds each value to an integer within the search space bounds.
 /// </remarks>
+[Configuration("IntegerVector.RoundedLocalCrossover")]
 public record RoundedLocalCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
     public override IntegerVector CrossParents(Parents<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>

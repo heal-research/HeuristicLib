@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -14,6 +15,7 @@ public sealed class RetryableOperationException : Exception
 /// <remarks>MaximumAttempts includes the first call. Attempts reuse the same arguments and child without rollback, and each attempt
 /// receives its own fork of the RNG, so a retry does not repeat the draws of the attempt that failed.
 /// Successful calls return immediately. Other failures, including cancellation and aggregate exceptions, propagate without retry.</remarks>
+[Configuration("RetryOperator")]
 public sealed record RetryOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {

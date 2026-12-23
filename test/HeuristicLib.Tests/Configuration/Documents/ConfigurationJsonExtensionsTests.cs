@@ -108,7 +108,7 @@ public sealed class ConfigurationJsonExtensionsTests
     {
         var matches = Catalog.FindCompatible(MutatorSlot, Bounded);
 
-        matches.Where(match => match.Compatibility == ConfigurationCompatibility.Compatible).ToJson()
+        matches.Where(match => match.Description.Id == "RealVector.GaussianMutator").ToJson()
             .ShouldBe("""{"version":1,"matches":[{"id":"RealVector.GaussianMutator","compatibility":"compatible"}]}""");
         Catalog.Where((_, _) => false).FindCompatible(MutatorSlot).ToJson().ShouldBe("""{"version":1,"matches":[]}""");
     }

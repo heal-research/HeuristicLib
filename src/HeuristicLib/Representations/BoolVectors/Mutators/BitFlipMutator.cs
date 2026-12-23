@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.BoolVectors;
@@ -12,6 +13,7 @@ namespace HEAL.HeuristicLib.BoolVectors;
 /// Flipping exactly one position follows Michalewicz (1992), Genetic Algorithms + Data Structures = Evolution Programs,
 /// Springer.
 /// </remarks>
+[Configuration("BoolVector.BitFlipMutator")]
 public record BitFlipMutator : SingleCandidateMutator<BoolVector, BoolVectorSearchSpace>, IOperatorContract<BoolVector>
 {
     /// <summary>

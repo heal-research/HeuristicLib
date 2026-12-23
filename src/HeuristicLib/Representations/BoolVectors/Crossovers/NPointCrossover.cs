@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.BoolVectors;
@@ -14,6 +15,7 @@ namespace HEAL.HeuristicLib.BoolVectors;
 /// Evolutionary Computing, Springer. One point is the crossover of Holland (1975), Adaptation in Natural and Artificial
 /// Systems, University of Michigan Press.
 /// </remarks>
+[Configuration("BoolVector.NPointCrossover")]
 public record NPointCrossover : SingleCandidateCrossover<BoolVector>, IOperatorContract<BoolVector>
 {
     public int NumberOfPoints { get; init; } = 2;

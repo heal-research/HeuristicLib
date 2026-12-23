@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib;
@@ -20,6 +21,7 @@ public static class Trigger
     public static OnChangeTrigger<T> OnChange<T>(IClock<T> clock) => new(clock);
 }
 
+[Configuration("EveryNthIterationTrigger")]
 public sealed record EveryNthIterationTrigger(int Interval) : ITrigger
 {
     public static Parameter<EveryNthIterationTrigger, int> IntervalParameter { get; } =
@@ -48,6 +50,7 @@ public sealed record EveryNthIterationTrigger(int Interval) : ITrigger
     }
 }
 
+[Configuration("OnChangeTrigger")]
 public sealed record OnChangeTrigger<T>(IClock<T> Clock) : ITrigger
 {
     public static Parameter<OnChangeTrigger<T>, IClock<T>> ClockParameter { get; } =

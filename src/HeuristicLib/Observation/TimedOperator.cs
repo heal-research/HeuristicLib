@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -5,6 +6,7 @@ namespace HEAL.HeuristicLib;
 
 /// <summary>Adds the time spent in each call of its child, including calls that fail, to a duration. Uses the run's time provider.</summary>
 /// <remarks>A terminator reading the same duration sees this time wherever the wrapper is placed.</remarks>
+[Configuration("TimedOperator")]
 public sealed record TimedOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {

@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib;
@@ -7,6 +8,7 @@ namespace HEAL.HeuristicLib;
 /// Reads the root's accumulator whatever <see cref="ResolutionScope.Share"/> narrows in ordinary resolution.
 /// This clock places nothing. Two clocks of the same counter are equal.
 /// </remarks>
+[Configuration("CounterClock")]
 public sealed record CounterClock(Counter Counter) : IClock<long>
 {
     public Counter Counter { get; init; } = Counter;

@@ -45,8 +45,22 @@ public sealed class CatalogGuideSpecs
         // The list of core entries on the catalogs page.
         catalog.Types.Keys.ShouldBe<string>(
         [
-            "GeneticAlgorithm", "EvolutionStrategy", "NSGA2", "CMAEvolutionStrategy", "CycleAlgorithm", "SharingAlgorithm", "CountedAlgorithm",
-            "RealVector.UniformDistributedCreator", "RealVector.DiscreteCrossover", "RealVector.GaussianMutator",
+            "GeneticAlgorithm", "EvolutionStrategy", "NSGA2", "CMAEvolutionStrategy", "CycleAlgorithm", "PipelineAlgorithm",
+            "SharingAlgorithm", "StateTerminatedAlgorithm", "OperatorCountBudgetAlgorithm", "CountedAlgorithm", "TimedAlgorithm", "NamedAlgorithm",
+            "RealVector.NormalDistributedCreator", "RealVector.UniformDistributedCreator",
+            "RealVector.BlendAlphaBetaCrossover", "RealVector.BlendAlphaCrossover",
+            "RealVector.BoundedSimulatedBinaryCrossover", "RealVector.DiscreteCrossover", "RealVector.HeuristicCrossover",
+            "RealVector.LocalCrossover", "RealVector.RandomConvexCrossover", "RealVector.SimulatedBinaryCrossover",
+            "RealVector.SinglePointCrossover", "RealVector.UniformArithmeticCrossover",
+            "RealVector.BreederGeneticAlgorithmMutator", "RealVector.GaussianMutator", "RealVector.NonUniformMutator",
+            "RealVector.PolynomialMutator", "RealVector.UniformMutator", "IntegerVector.NormalDistributedCreator",
+            "IntegerVector.UniformDistributedCreator", "IntegerVector.DiscreteCrossover",
+            "IntegerVector.RoundedBlendAlphaBetaCrossover", "IntegerVector.RoundedBlendAlphaCrossover",
+            "IntegerVector.RoundedHeuristicCrossover", "IntegerVector.RoundedLocalCrossover",
+            "IntegerVector.RoundedUniformArithmeticCrossover", "IntegerVector.SinglePointCrossover",
+            "IntegerVector.RoundedNormalMutator", "IntegerVector.UniformMutator", "BoolVector.RandomBoolVectorCreator",
+            "BoolVector.BitUniformCrossover", "BoolVector.NPointCrossover", "BoolVector.BitFlipMutator",
+            "BoolVector.BitSwapMutator",
             "Permutation.RandomPermutationCreator", "Permutation.CosaCrossover", "Permutation.CyclicCrossover",
             "Permutation.CyclicCrossover2", "Permutation.EdgeRecombinationCrossover",
             "Permutation.MaximalPreservativeCrossover", "Permutation.OrderBasedCrossover", "Permutation.OrderCrossover",
@@ -58,7 +72,13 @@ public sealed class CatalogGuideSpecs
             "GeneralizedRankSelector", "ParetoCrowdingTournamentSelector", "EliteSelector", "GenderSpecificSelector",
             "ObjectiveProjectingSelector", "OrderedParentPairsSelector", "DistinctParentPairsSelector",
             "CommaSelectionReplacer", "PlusSelectionReplacer", "ElitismReplacer", "ParetoCrowdingReplacer",
-            "PipelineMutator", "Counted", "ProblemEvaluator", "AfterOperatorCountTerminator", "Counter"
+            "RandomCrossover", "SelectFirstParentCrossover", "SelectSecondParentCrossover", "NoChangeMutator",
+            "PipelineMutator", "ProblemEvaluator", "RefinementEvaluator", "NoChangeRefiner", "IteratedRefiner",
+            "PipelineRefiner", "AfterIterationsTerminator", "AfterOperatorCountTerminator", "StagnationTerminator",
+            "NeverTerminator", "AllTerminator", "AnyTerminator", "IdentityInterceptor", "PipelineInterceptor", "Counted",
+            "TimedOperator", "NamedOperator", "RetryOperator", "TransformedCreator", "TransformedCrossover", "Counter",
+            "Duration", "CounterClock", "DurationClock", "ElapsedClock", "EveryNthIterationTrigger", "OnChangeTrigger",
+            "ScaleAdaptation", "OffsetAdaptation"
         ], ignoreOrder: true);
         catalog.Options.Values.ShouldBe<string>(["Calls", "Iterations"], ignoreOrder: true);
     }
@@ -69,16 +89,17 @@ public sealed class CatalogGuideSpecs
         var catalog = Catalog;
 
         #region catalog-restrict
-        var plain = catalog.Where((id, _) => id is not ("PipelineMutator" or "Counted"));
-        plain.Validate().ThrowIfInvalid();
+        var offered = catalog.Where((id, _) => id is "GeneticAlgorithm" or "TournamentSelector" or "ProblemEvaluator"
+            or "RealVector.UniformDistributedCreator" or "RealVector.DiscreteCrossover" or "RealVector.GaussianMutator");
+        offered.Validate().ThrowIfInvalid();
         #endregion catalog-restrict
 
         var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm"));
         Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Sphere))
-            .ShouldBe<string>(["Counted", "PipelineMutator", "RealVector.GaussianMutator"]);
-        Offered(plain.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Sphere)).ShouldBe<string>(["RealVector.GaussianMutator"]);
+            .ShouldContain("RealVector.UniformMutator");
+        Offered(offered.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Sphere)).ShouldBe<string>(["RealVector.GaussianMutator"]);
         // Filtering configurations keeps the options, and the original catalog stays unchanged.
-        plain.Options.Count.ShouldBe(catalog.Options.Count);
+        offered.Options.Count.ShouldBe(catalog.Options.Count);
         catalog.Types.ContainsKey("PipelineMutator").ShouldBeTrue();
     }
 
@@ -247,19 +268,20 @@ public sealed class CatalogGuideSpecs
         #endregion compatibility-slot
 
         // The compatibility table on the page, with and without an execution.
-        mutators.Select(match => (match.Id, match.Compatibility, match.Reason)).ShouldBe<(string, ConfigurationCompatibility, CompatibilityReason?)>(
+        mutators.Where(match => match.Id is "Counted" or "PipelineMutator" or "RealVector.GaussianMutator")
+            .Select(match => (match.Id, match.Compatibility, match.Reason)).ShouldBe<(string, ConfigurationCompatibility, CompatibilityReason?)>(
         [
             ("Counted", Conditional, ChildrenDecide),
             ("PipelineMutator", Conditional, ChildrenDecide),
             ("RealVector.GaussianMutator", Compatible, null)
         ]);
-        Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator"))
-            .ShouldBe<string>(["Counted", "PipelineMutator", "RealVector.GaussianMutator"]);
+        string[] quoted = ["Counted", "PipelineMutator", "RealVector.GaussianMutator"];
+        Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator")).Intersect(quoted).ShouldBe(quoted);
         Gaussian(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator"))
             .ShouldBe((Conditional, new CompatibilityReason(ConfigurationCodes.ExecutionUnknown, "Execution requirements remain unchecked.")));
         Gaussian(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded))
             .ShouldBe((Incompatible, new CompatibilityReason(ValidationCodes.UnsupportedExecution, "The declared search space, problem or search state rejects this execution.")));
-        Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded)).ShouldBe<string>(["Counted", "PipelineMutator"]);
+        Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded)).Intersect(quoted).ShouldBe(["Counted", "PipelineMutator"]);
 
         // The description of a slot answers the same as its path in a draft.
         var slot = catalog.Describe("GeneticAlgorithm").Bind<IAlgorithm<RealVector>>().Parameters["Mutator"];

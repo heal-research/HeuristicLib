@@ -1,9 +1,11 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Representations;
 
 namespace HEAL.HeuristicLib.RealVectors;
 
+[Configuration("RealVector.NormalDistributedCreator")]
 public record NormalDistributedCreator(RealVector Means, RealVector Sigmas)
     : SingleCandidateCreator<RealVector, BoundedRealVectorSearchSpace>
 {

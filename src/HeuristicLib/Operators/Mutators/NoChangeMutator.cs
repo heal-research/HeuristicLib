@@ -1,7 +1,9 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
+[Configuration("NoChangeMutator")]
 public record NoChangeMutator<TCandidate> : SingleCandidateMutator<TCandidate>
 {
     public static readonly NoChangeMutator<TCandidate> Instance = new();

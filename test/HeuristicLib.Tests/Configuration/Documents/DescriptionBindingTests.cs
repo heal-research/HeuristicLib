@@ -19,7 +19,8 @@ public sealed class DescriptionBindingTests
             ["TCandidate"] = typeof(RealVector),
             ["TSearchState"] = typeof(State),
             ["TOperation"] = typeof(Mutation),
-            ["TObservation"] = typeof(AlgorithmCallObservation<RealVector, State>)
+            ["TObservation"] = typeof(AlgorithmCallObservation<RealVector, State>),
+            ["T"] = typeof(long)
         };
         foreach (var (id, type) in Catalog.Types)
         {

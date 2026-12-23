@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib;
@@ -17,6 +18,7 @@ namespace HEAL.HeuristicLib;
 /// Only completed calls add time, including failed calls; concurrent or nested calls can contribute overlapping time.
 /// </para>
 /// </remarks>
+[Configuration("Duration")]
 public sealed class Duration : IConfigurationNode<DurationAccumulator>
 {
     /// <summary>Creates a duration whose time each run accumulates from zero.</summary>

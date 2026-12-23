@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -5,6 +6,7 @@ namespace HEAL.HeuristicLib.Composition;
 
 /// <summary>Refines with each child refiner in turn, each on the result of the one before.</summary>
 /// <remarks>Each child refiner draws from its own random stream, forked by its position.</remarks>
+[Configuration("PipelineRefiner")]
 public sealed record PipelineRefiner<TCandidate>
     : MultiOperator<Refinement, TCandidate>
 {
