@@ -1,15 +1,9 @@
 #region stateful-composition-imports
 using System.Collections.Immutable;
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.RealVectors;
 #endregion stateful-composition-imports
 
 namespace HEAL.HeuristicLib.Tests.Docs.Extending;

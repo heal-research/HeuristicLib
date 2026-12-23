@@ -1,6 +1,6 @@
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 using HEAL.HeuristicLib.Tests.TestSupport;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;

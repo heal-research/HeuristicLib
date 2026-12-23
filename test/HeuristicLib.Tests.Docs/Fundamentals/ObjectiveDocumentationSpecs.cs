@@ -1,8 +1,5 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.RealVectors;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Fundamentals;
 

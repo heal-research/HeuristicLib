@@ -1,4 +1,4 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.RealVectors;
 
 namespace HEAL.HeuristicLib.Configuration;
 

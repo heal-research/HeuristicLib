@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.RealVectors;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 

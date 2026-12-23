@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Experiments;
-using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Tests.Experiments.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 

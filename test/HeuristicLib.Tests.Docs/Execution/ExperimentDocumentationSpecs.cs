@@ -1,21 +1,16 @@
 #region experiment-tunable-imports
-using HEAL.HeuristicLib.Encodings.Composite;
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems.MetaOptimization;
-using IntegerCreator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformDistributedCreator;
-using IntegerMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformMutator;
-using RealCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.MetaOptimization;
+using IntegerCreator = HEAL.HeuristicLib.IntegerVectors.UniformDistributedCreator;
+using IntegerMutator = HEAL.HeuristicLib.IntegerVectors.UniformMutator;
+using RealCreator = HEAL.HeuristicLib.RealVectors.UniformDistributedCreator;
 #endregion experiment-tunable-imports
 using System.Text.Json.Nodes;
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Experiments;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.LocalSearch;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Execution;
 

@@ -28,7 +28,7 @@ public sealed class ParameterCompletenessAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.RegisterCompilationStartAction(start =>
         {
-            var contract = start.Compilation.GetTypeByMetadataName("HEAL.HeuristicLib.Execution.IConfigurationNode");
+            var contract = start.Compilation.GetTypeByMetadataName("HEAL.HeuristicLib.IConfigurationNode");
             if (contract is not null)
                 start.RegisterSymbolAction(symbol => Analyze(symbol, contract), SymbolKind.NamedType);
         });

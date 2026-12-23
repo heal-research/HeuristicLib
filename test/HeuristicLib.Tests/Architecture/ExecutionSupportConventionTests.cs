@@ -17,7 +17,7 @@ public sealed class ExecutionSupportConventionTests
 
     private static readonly CSharpCompilation MainCompilation = CreateMainCompilation(FindRepositoryRoot()).Compilation;
 
-    private static readonly IMethodSymbol Supports = Contract("HEAL.HeuristicLib.Execution.IConfigurationNode")
+    private static readonly IMethodSymbol Supports = Contract("HEAL.HeuristicLib.IConfigurationNode")
         .GetMembers("Supports").OfType<IMethodSymbol>().Single();
 
     private static readonly string[] Unconditional =

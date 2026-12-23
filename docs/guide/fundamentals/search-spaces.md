@@ -23,7 +23,7 @@ Choose a representation that makes invalid candidates difficult to express. A pe
 
 ## Define a real vector space
 
-Each space lives in the namespace of its encoding, here `HEAL.HeuristicLib.Encodings.RealVectors`:
+Each space lives in the namespace of its representation, here `HEAL.HeuristicLib.RealVectors`:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/SearchSpaceDocumentationSpecs.cs#real-vector-space{csharp}
 

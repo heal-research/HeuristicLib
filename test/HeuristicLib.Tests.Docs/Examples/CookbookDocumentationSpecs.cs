@@ -1,13 +1,9 @@
 #region cookbook-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Experiments;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 #endregion cookbook-imports
 
 namespace HEAL.HeuristicLib.Tests.Docs.Examples;

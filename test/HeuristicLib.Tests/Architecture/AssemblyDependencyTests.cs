@@ -1,4 +1,6 @@
-using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace HEAL.HeuristicLib.Tests.Architecture;
 
@@ -13,54 +15,115 @@ public sealed class AssemblyDependencyTests
             .ShouldNotContain("HEAL.HeuristicLib.Experimental");
     }
 
+    // Adding a namespace is a deliberate act, so each one is listed. Its folder is the first source folder, or "Core" for
+    // the main namespace, and only the namespaces with a dot have a second level.
+    private static readonly string[] Namespaces =
+    [
+        "",
+        "Algorithms",
+        "Analysis",
+        "BoolVectors",
+        "CompositeCandidates",
+        "Composition",
+        "Configuration",
+        "Decoding",
+        "DynamicProblems",
+        "EmptyGenotypes",
+        "Evolutionary",
+        "Execution",
+        "Experiments",
+        "IntegerVectors",
+        "Interop.RoarNet",
+        "Interop.TreeSearchLib",
+        "LocalSearch",
+        "MachineLearning",
+        "MachineLearning.Legacy",
+        "MetaOptimization",
+        "Numerics",
+        "Numerics.AutomaticDifferentiation",
+        "Numerics.LeastSquares",
+        "Operators",
+        "PartialProblems",
+        "Permutations",
+        "Problems",
+        "QuadraticAssignment",
+        "RealVectors",
+        "Representations",
+        "SymbolicRegression",
+        "SymbolicRegression.Legacy",
+        "TestFunctions",
+        "TestFunctions.BBoB",
+        "TravelingSalesman",
+    ];
+
     [Fact]
-    public void ConceptFolders_UseTheirIntendedNamespaces()
+    public void SourceFolders_MatchDeclaredNamespaces()
     {
         var repositoryRoot = FindRepositoryRoot();
         var mismatches = new List<string>();
-
-        CheckNamespace(Path.Combine(repositoryRoot, "src", "HeuristicLib", "Algorithms", "SearchStates"), "HEAL.HeuristicLib.Algorithms", mismatches);
-        CheckNamespace(Path.Combine(repositoryRoot, "src", "HeuristicLib", "MachineLearning"), "HEAL.HeuristicLib.MachineLearning", mismatches);
-        CheckNamespace(Path.Combine(repositoryRoot, "src", "HeuristicLib", "Numerics", "Statistics"), "HEAL.HeuristicLib.Numerics", mismatches);
-        CheckNamespace(Path.Combine(repositoryRoot, "src", "HeuristicLib", "Random", "Distributions"), "HEAL.HeuristicLib.Random", mismatches);
-        CheckNamespace(Path.Combine(repositoryRoot, "src", "HeuristicLib", "Random", "KeyCombiners"), "HEAL.HeuristicLib.Random", mismatches);
-        CheckNamespace(Path.Combine(repositoryRoot, "src", "HeuristicLib", "Random", "RandomEngines"), "HEAL.HeuristicLib.Random", mismatches);
-        CheckNamespace(Path.Combine(repositoryRoot, "src", "HeuristicLib", "Encodings", "SymbolicExpressions"), "HEAL.HeuristicLib.Encodings.SymbolicExpressions", mismatches);
-        CheckNamespace(Path.Combine(repositoryRoot, "src", "HeuristicLib", "Algorithms", "SearchStates"), "HEAL.HeuristicLib.Algorithms", mismatches);
-
-        // Operator defaults sit with what declares them rather than with the factories that read them, so a search
-        // space or problem states its defaults without importing the algorithms namespace to describe itself.
-        ReadNamespace(Path.Combine(repositoryRoot, "src", "HeuristicLib", "SearchSpaces", "ISearchSpace.cs")).ShouldBe("HEAL.HeuristicLib.SearchSpaces");
-        ReadNamespace(Path.Combine(repositoryRoot, "src", "HeuristicLib", "SearchSpaces", "IOperatorContract.cs")).ShouldBe("HEAL.HeuristicLib.SearchSpaces");
-        ReadNamespace(Path.Combine(repositoryRoot, "src", "HeuristicLib", "SearchSpaces", "ICandidateInvariant.cs")).ShouldBe("HEAL.HeuristicLib.SearchSpaces");
-        ReadNamespace(Path.Combine(repositoryRoot, "src", "HeuristicLib", "Problems", "IProblem.cs")).ShouldBe("HEAL.HeuristicLib.Problems");
-
-        typeof(IOperator<,>).Namespace.ShouldBe("HEAL.HeuristicLib.Operators");
-        typeof(IRecommends<>).Namespace.ShouldBe("HEAL.HeuristicLib.Operators");
-        typeof(Parents<>).Namespace.ShouldBe("HEAL.HeuristicLib.Operators");
-
-        var encodingsRoot = Path.Combine(repositoryRoot, "src", "HeuristicLib", "Encodings");
-        foreach (var encoding in Directory.EnumerateDirectories(encodingsRoot))
+        foreach (var project in new[] { "HeuristicLib", "HeuristicLib.Experimental" })
         {
-            var concept = Path.GetFileName(encoding);
-            CheckNamespacePrefix(encoding, $"HEAL.HeuristicLib.Encodings.{concept}", mismatches);
+            var sourceRoot = Path.Combine(repositoryRoot, "src", project);
+            var (_, trees) = SourceCompilation.CreateCompilation(repositoryRoot, project, includeMain: project != "HeuristicLib");
+            mismatches.AddRange(trees.SelectMany(tree => FolderMismatches(sourceRoot, tree)));
         }
 
         mismatches.ShouldBeEmpty();
     }
 
-    [Fact]
-    public void ProjectRootsAndEncodingGroupingFolder_DoNotOwnSourceFiles()
+    [Theory]
+    [InlineData("Core/Objectives/Probe.cs", "namespace HEAL.HeuristicLib; class Probe;", true)]
+    [InlineData("RealVectors/Mutators/Probe.cs", "namespace HEAL.HeuristicLib.RealVectors; class Probe;", true)]
+    [InlineData("TestFunctions/BBoB/Probe.cs", "namespace HEAL.HeuristicLib.TestFunctions.BBoB; class Probe;", true)]
+    [InlineData("Properties/AssemblyInfo.cs", "[assembly: System.CLSCompliant(false)]", true)]
+    [InlineData("Probe.cs", "namespace HEAL.HeuristicLib; class Probe;", false)]
+    [InlineData("Probe.cs", "global using System.Text;", false)]
+    [InlineData("Gadgets/Probe.cs", "global using System.Text;", false)]
+    [InlineData("Properties/Probe.cs", "namespace HEAL.HeuristicLib; class Probe;", false)]
+    [InlineData("TestFunctions/BBoB/Probe.cs", "namespace HEAL.HeuristicLib.TestFunctions; class Probe;", false)]
+    [InlineData("TestFunctions/Probe.cs", "namespace HEAL.HeuristicLib.TestFunctions.BBoB; class Probe;", false)]
+    [InlineData("Interop/Probe.cs", "namespace HEAL.HeuristicLib.Interop; class Probe;", false)]
+    [InlineData("Core/Probe.cs", "namespace HEAL.HeuristicLib.Operators; class Probe;", false)]
+    [InlineData("Operators/Probe.cs", "namespace HEAL.HeuristicLib; class Probe;", false)]
+    [InlineData("RealVectorsExtra/Probe.cs", "namespace HEAL.HeuristicLib.RealVectors; class Probe;", false)]
+    [InlineData("Gadgets/Probe.cs", "namespace HEAL.HeuristicLib.Gadgets; class Probe;", false)]
+    [InlineData("RealVectors/Mutators/Probe.cs", "namespace HEAL.HeuristicLib.RealVectors.Mutators; class Probe;", false)]
+    [InlineData("Core/Probe.cs", "class Probe;", false)]
+    [InlineData("Core/Probe.cs", "delegate void Probe();", false)]
+    public void SourceFolderCheck_ReportsAMisplacedFile(string file, string source, bool matches)
     {
-        var repositoryRoot = FindRepositoryRoot();
-        var folders = new[]
-        {
-            Path.Combine(repositoryRoot, "src", "HeuristicLib"),
-            Path.Combine(repositoryRoot, "src", "HeuristicLib", "Encodings"),
-        };
+        var sourceRoot = Path.Combine(FindRepositoryRoot(), "src", "HeuristicLib");
+        var tree = CSharpSyntaxTree.ParseText(source, SourceCompilation.SourceParseOptions, Path.Combine(sourceRoot, file),
+            cancellationToken: TestContext.Current.CancellationToken);
 
-        folders.SelectMany(folder => Directory.EnumerateFiles(folder, "*.cs", SearchOption.TopDirectoryOnly))
-            .ShouldBeEmpty();
+        FolderMismatches(sourceRoot, tree).Any().ShouldBe(!matches);
+    }
+
+    private static string? ConceptOf(string declared) =>
+        declared.StartsWith("HEAL.HeuristicLib.", StringComparison.Ordinal) ? declared["HEAL.HeuristicLib.".Length..] : null;
+
+    private static IEnumerable<string> FolderMismatches(string sourceRoot, SyntaxTree tree)
+    {
+        var path = Path.GetRelativePath(sourceRoot, tree.FilePath).Replace('\\', '/');
+        // The deepest listed folder decides, so a file in TestFunctions/BBoB must not declare TestFunctions.
+        var expected = Namespaces
+            .Where(name => path.StartsWith((name.Length == 0 ? "Core" : name.Replace('.', '/')) + "/", StringComparison.Ordinal))
+            .MaxBy(name => name.Length);
+        if (expected is null && path != "Properties/AssemblyInfo.cs")
+            yield return $"{path}: folder is not listed";
+
+        var declarations = tree.GetRoot().DescendantNodes()
+            .Where(node => node is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax && node.Parent is not TypeDeclarationSyntax);
+        foreach (var declaration in declarations)
+        {
+            var declared = string.Join('.', declaration.Ancestors().OfType<BaseNamespaceDeclarationSyntax>().Reverse()
+                .Select(ancestor => ancestor.Name.ToString()));
+            var name = declared == "HEAL.HeuristicLib" ? string.Empty : ConceptOf(declared);
+            if (name is null || !Namespaces.Contains(name))
+                yield return $"{path}: namespace '{declared}' is not listed";
+            else if (name != expected)
+                yield return $"{path}: folder does not match namespace '{declared}'";
+        }
     }
 
     [Fact]
@@ -69,13 +132,13 @@ public sealed class AssemblyDependencyTests
         // Assembly membership is a property of the compiled assembly, so look the types up by name in its metadata.
         var main = typeof(GeneticAlgorithm<>).Assembly;
 
-        main.GetType("HEAL.HeuristicLib.Problems.MachineLearning.SymbolicRegressionProblem").ShouldNotBeNull();
-        main.GetType("HEAL.HeuristicLib.Algorithms.NSGA2`1").ShouldNotBeNull();
-        main.GetType("HEAL.HeuristicLib.Problems.QuadraticAssignment.QuadraticAssignmentProblem").ShouldNotBeNull();
-        main.GetType("HEAL.HeuristicLib.Algorithms.AlpsGeneticAlgorithm`1").ShouldBeNull();
-        main.GetType("HEAL.HeuristicLib.Analysis.PopulationSimilarityExtensions").ShouldBeNull();
-        main.GetType("HEAL.HeuristicLib.SearchSpaces.ISubencodingComparable`1").ShouldBeNull();
-        main.GetType("HEAL.HeuristicLib.Algorithms.ISolutionLayout`1").ShouldBeNull();
+        main.GetType("HEAL.HeuristicLib.SymbolicRegression.SymbolicRegressionProblem").ShouldNotBeNull();
+        main.GetType("HEAL.HeuristicLib.Evolutionary.NSGA2`1").ShouldNotBeNull();
+        main.GetType("HEAL.HeuristicLib.QuadraticAssignment.QuadraticAssignmentProblem").ShouldNotBeNull();
+        main.GetType("HEAL.HeuristicLib.Evolutionary.AlpsGeneticAlgorithm`1").ShouldBeNull();
+        main.GetType("HEAL.HeuristicLib.Evolutionary.PopulationSimilarityExtensions").ShouldBeNull();
+        main.GetType("HEAL.HeuristicLib.ISubencodingComparable`1").ShouldBeNull();
+        main.GetType("HEAL.HeuristicLib.ISolutionLayout`1").ShouldBeNull();
     }
 
     [Fact]
@@ -101,32 +164,6 @@ public sealed class AssemblyDependencyTests
         files.Where(path => File.ReadAllText(path).Contains(legacyNamespace, StringComparison.Ordinal))
             .Select(path => Path.GetRelativePath(repositoryRoot, path))
             .ShouldBeEmpty();
-    }
-
-    private static void CheckNamespace(string folder, string expected, ICollection<string> mismatches)
-    {
-        foreach (var file in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
-        {
-            var actual = ReadNamespace(file);
-            if (actual != expected)
-                mismatches.Add($"{Path.GetRelativePath(folder, file)}: {actual} != {expected}");
-        }
-    }
-
-    private static void CheckNamespacePrefix(string folder, string expectedPrefix, ICollection<string> mismatches)
-    {
-        foreach (var file in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
-        {
-            var actual = ReadNamespace(file);
-            if (actual != expectedPrefix && !actual.StartsWith($"{expectedPrefix}.", StringComparison.Ordinal))
-                mismatches.Add($"{Path.GetRelativePath(folder, file)}: {actual} does not start with {expectedPrefix}");
-        }
-    }
-
-    private static string ReadNamespace(string file)
-    {
-        var match = Regex.Match(File.ReadAllText(file), @"(?m)^namespace\s+([A-Za-z0-9_.]+)");
-        return match.Success ? match.Groups[1].Value : string.Empty;
     }
 
     private static string FindRepositoryRoot()

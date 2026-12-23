@@ -1,15 +1,14 @@
 #region iterative-algorithm-imports
+using HEAL.HeuristicLib;
 using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.RealVectors;
 #endregion iterative-algorithm-imports
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators.Selectors;
-using HEAL.HeuristicLib.Problems.TravelingSalesman;
-using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.TestFunctions;
+using HEAL.HeuristicLib.TravelingSalesman;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Extending;
 

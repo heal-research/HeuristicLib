@@ -1,8 +1,5 @@
-using HEAL.HeuristicLib.Encodings.BoolVectors;
+using HEAL.HeuristicLib.BoolVectors;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Usage;
 

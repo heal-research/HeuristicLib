@@ -1,15 +1,10 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.BoolVectors;
-using HEAL.HeuristicLib.Encodings.Composite;
-using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.BoolVectors;
+using HEAL.HeuristicLib.CompositeCandidates;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Refiners;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
-using ThiefCandidate = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector>;
-using ThiefSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVectorSearchSpace>;
+using HEAL.HeuristicLib.Permutations;
+using ThiefCandidate = HEAL.HeuristicLib.CompositeCandidates.CompositeCandidate<HEAL.HeuristicLib.Permutations.Permutation, HEAL.HeuristicLib.BoolVectors.BoolVector>;
+using ThiefSpace = HEAL.HeuristicLib.CompositeCandidates.CompositeSearchSpace<HEAL.HeuristicLib.Permutations.Permutation, HEAL.HeuristicLib.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.BoolVectors.BoolVector, HEAL.HeuristicLib.BoolVectors.BoolVectorSearchSpace>;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Genotypes.RepresentationDesigns;
 

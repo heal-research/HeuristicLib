@@ -1,23 +1,9 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.LocalSearch;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Creators;
-using HEAL.HeuristicLib.Operators.Crossovers;
-using HEAL.HeuristicLib.Operators.Evaluators;
-using HEAL.HeuristicLib.Operators.Interceptors;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Operators.Refiners;
-using HEAL.HeuristicLib.Operators.Replacers;
-using HEAL.HeuristicLib.Operators.Selectors;
-using HEAL.HeuristicLib.Operators.Terminators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Operators;
 

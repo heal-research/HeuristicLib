@@ -1,19 +1,13 @@
-using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Analysis.GenealogyAnalysis;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.MachineLearning;
-using HEAL.HeuristicLib.Problems.TravelingSalesman;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
-using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+using HEAL.HeuristicLib.LocalSearch;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.SymbolicRegression;
+using HEAL.HeuristicLib.TravelingSalesman;
+using UniformDistributedCreator = HEAL.HeuristicLib.RealVectors.UniformDistributedCreator;
 
 namespace HEAL.HeuristicLib.PythonInterop;
 

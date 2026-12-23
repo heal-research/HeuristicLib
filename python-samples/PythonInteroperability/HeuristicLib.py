@@ -5,6 +5,9 @@ from pythonnet import load
 load("coreclr")
 import clr  # noqa: E402
 
+# Without this, an interactive session loads every type of a namespace on import, including types pythonnet cannot represent.
+clr.setPreload(False)
+
 _here = os.path.dirname(os.path.abspath(__file__))
 dll_dir = os.path.join(_here, "..", "..", "src", "HeuristicLib.PythonInterop", "bin", "Release", "net10.0", "publish")
 

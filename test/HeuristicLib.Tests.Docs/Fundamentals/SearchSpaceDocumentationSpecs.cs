@@ -1,11 +1,10 @@
 #region composite-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.Composite;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.CompositeCandidates;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.LocalSearch;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
 #endregion composite-imports
 
 namespace HEAL.HeuristicLib.Tests.Docs.Fundamentals;

@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib;
 using HEAL.HeuristicLib.Execution;
 
 namespace PackageConsumer;

@@ -1,13 +1,7 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.Composite;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.MetaOptimization;
-using HEAL.HeuristicLib.SearchSpaces;
-using IntegerVector = HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector;
-using PairSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace, HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace>;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
+using IntegerVector = HEAL.HeuristicLib.IntegerVectors.IntegerVector;
+using PairSpace = HEAL.HeuristicLib.CompositeCandidates.CompositeSearchSpace<HEAL.HeuristicLib.RealVectors.RealVector, HEAL.HeuristicLib.RealVectors.BoundedRealVectorSearchSpace, HEAL.HeuristicLib.RealVectors.RealVector, HEAL.HeuristicLib.RealVectors.BoundedRealVectorSearchSpace>;
 
 namespace HEAL.HeuristicLib.Tests.Experimental.Problems;
 

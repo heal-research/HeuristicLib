@@ -1,4 +1,3 @@
-using HEAL.HeuristicLib.Operators.Evaluators;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Evaluators;

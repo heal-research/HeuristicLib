@@ -34,7 +34,7 @@ data = InteractiveSymbolicRegression.CreateRegressionDataFromArrays(x, y)
 # endregion
 
 # region settings-by-path
-from HEAL.HeuristicLib.Execution import ParameterPathExtensions
+from HEAL.HeuristicLib import ParameterPathExtensions
 
 algorithm = InteractiveSymbolicRegression.CreateAlgorithm()
 for path, value in {"PopulationSize": 100, "MaximumGenerations": 30}.items():

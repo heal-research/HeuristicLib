@@ -100,7 +100,7 @@ Each grid line represents a factor of 100. Mutation keeps exploring even as the 
 
 ## Quality curves {#record-a-quality-curve}
 
-To keep a quality curve, add `using HEAL.HeuristicLib.Analysis;` to `Program.cs` and append this code.
+To keep a quality curve, append this code to `Program.cs`.
 
 <<< ../../test/HeuristicLib.Tests.Docs/GettingStarted/GettingStartedDocumentationSpecs.cs#getting-started-best-so-far{csharp}
 

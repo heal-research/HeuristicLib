@@ -1,9 +1,6 @@
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
 
-namespace HEAL.HeuristicLib.Operators.MoveCreators;
+namespace HEAL.HeuristicLib.Operators;
 
 /// <summary>A stateless move operator whose executor retains its bound problem.</summary>
 public abstract record StatelessMoveCreator<TCandidate, TSearchSpace, TProblem, TMove>

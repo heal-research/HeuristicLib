@@ -1,4 +1,3 @@
-using HEAL.HeuristicLib.Operators;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -95,12 +94,10 @@ public sealed class OperatorContractCompilationTests
     {
         var tree = CSharpSyntaxTree.ParseText($$"""
             using System;
-            using HEAL.HeuristicLib.Algorithms;
-            using HEAL.HeuristicLib.Encodings.RealVectors;
+            using HEAL.HeuristicLib;
+            using HEAL.HeuristicLib.Composition;
             using HEAL.HeuristicLib.Execution;
-            using HEAL.HeuristicLib.Operators;
-            using HEAL.HeuristicLib.Problems;
-            using HEAL.HeuristicLib.SearchSpaces;
+            using HEAL.HeuristicLib.RealVectors;
 
             {{declarations}}
             """);

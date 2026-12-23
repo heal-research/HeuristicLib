@@ -1,15 +1,12 @@
 #region two-stage-algorithm-imports
 using System.Runtime.CompilerServices;
+using HEAL.HeuristicLib;
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Random;
 #endregion two-stage-algorithm-imports
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.RealVectors;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Extending;
 

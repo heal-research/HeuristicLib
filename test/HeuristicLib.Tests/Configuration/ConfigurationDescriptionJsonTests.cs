@@ -1,13 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.Tests.Consumer;
 using HEAL.HeuristicLib.Tests.TestSupport;
-using State = HEAL.HeuristicLib.Algorithms.PopulationState<HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
+using State = HEAL.HeuristicLib.PopulationState<HEAL.HeuristicLib.RealVectors.RealVector>;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 

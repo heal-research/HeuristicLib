@@ -1,12 +1,15 @@
-# Operators by encoding
+# Operators by representation
 
 The operators of the core package, grouped by the candidate they work on. [Operators](/guide/fundamentals/operators) explains the roles, and [Operator composition](/guide/fundamentals/operator-composition) covers the operators that combine others.
 
-An operator for one encoding is in the namespace of that encoding, such as `HEAL.HeuristicLib.Encodings.Permutations`. The operators for [any candidate](#any-candidate) are in `HEAL.HeuristicLib.Operators`. The one exception is `NumericParameterFittingRefiner` in `HEAL.HeuristicLib.Problems.MachineLearning`.
+An operator for one representation is in the namespace of that representation, such as `HEAL.HeuristicLib.Permutations`. Operators for expression trees are in `HEAL.HeuristicLib.SymbolicRegression`. The operators for [any candidate](#any-candidate) are in `HEAL.HeuristicLib`, except these:
+
+- Selectors and replacers of evolutionary search are in `HEAL.HeuristicLib.Evolutionary`.
+- Operators that combine or wrap other operators are in `HEAL.HeuristicLib.Composition`.
 
 Operators with a `Positions` setting change a subset of positions. An integer is an exact count of positions, a fraction is a per-position probability, and `1.0` means all positions. [Operators](/guide/fundamentals/operators#choose-the-positions-an-operator-changes) explains the setting.
 
-<PageLookup label="Find an operator by name, role or encoding" example="Try permutation mutator" />
+<PageLookup label="Find an operator by name, role or representation" example="Try permutation mutator" />
 
 ## Real vectors
 

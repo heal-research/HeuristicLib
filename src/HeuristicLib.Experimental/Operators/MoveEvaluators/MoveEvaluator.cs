@@ -1,10 +1,6 @@
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
 
-namespace HEAL.HeuristicLib.Operators.MoveEvaluators;
+namespace HEAL.HeuristicLib.Operators;
 
 /// <remarks>
 /// Derive directly from this base when the move evaluator needs mutable execution data. Use

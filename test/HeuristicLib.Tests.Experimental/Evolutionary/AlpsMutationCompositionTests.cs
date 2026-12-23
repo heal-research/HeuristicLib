@@ -1,0 +1,106 @@
+using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
+
+namespace HEAL.HeuristicLib.Tests.Evolutionary;
+
+public sealed class AlpsMutationCompositionTests
+{
+    private static readonly IProblem<int, UnrestrictedSearchSpace<int>> Problem =
+        FuncProblem.Create(static (int candidate) => candidate, UnrestrictedSearchSpace<int>.Instance, SingleObjective.Minimize);
+
+    // Zero disables mutation and an interior rate routes only selected candidates.
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(0.5)]
+    public async Task MutationRate_MatchesExplicitAppliedAtRate_WithTheSameSeed(double rate)
+    {
+        var algorithm = CreateAlgorithm(rate) with { Mutator = new RandomStepMutator(), Evaluator = new RandomEvaluator() };
+        var baseline = algorithm with
+        {
+            Mutator = algorithm.Mutator.AppliedAtRate(rate),
+            MutationRate = 1
+        };
+        var actual = await States(ResolutionScope.Create(TestContext.Current.CancellationToken), algorithm);
+        var expected = await States(ResolutionScope.Create(TestContext.Current.CancellationToken), baseline);
+        actual.Length.ShouldBe(expected.Length);
+        for (var i = 0; i < actual.Length; i++)
+        {
+            actual[i].Layers.ShouldBe(expected[i].Layers);
+        }
+    }
+
+    [Fact]
+    public async Task BroadMutatorSelection_SeesOnlyTheConfiguredSource_AndCountsOnlyRoutedOffspring()
+    {
+        var algorithm = CreateAlgorithm(0.5) with { MaximumGenerations = 2 };
+        var offered = new List<IOperator<Mutation, int>>();
+        var counter = new Counter();
+        var counted = algorithm.Substitute(Substitution.Of<IOperator<Mutation, int>>(mutator =>
+        {
+            offered.Add(mutator);
+            return true;
+        }, mutator => mutator.Counted(counter, OperatorCountMetric.Candidates)));
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
+        var count = scope.Results.Result(counter);
+
+        var states = await States(scope, counted);
+        offered.ShouldBe([algorithm.Mutator]);
+        var mutated = states[1].Population.EvaluatedCandidates.Count(member => member.Candidate == 99);
+        mutated.ShouldBeInRange(1, 15);
+        count.CurrentCount.ShouldBe(mutated);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ZeroRate_DoesNotObserveTheConfiguredSource_EvenWhenItIsTheSharedNoChangeMutator(bool noChange)
+    {
+        var algorithm = CreateAlgorithm(0);
+        if (noChange)
+            algorithm = algorithm with { Mutator = NoChangeMutator<int>.Instance };
+        var candidates = new Counter();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
+
+        await States(scope, algorithm.Substitute(algorithm.Mutator.Invocations.CountingCandidates(candidates)));
+
+        scope.Results.Result(candidates).CurrentCount.ShouldBe(0);
+    }
+
+    private static AlpsGeneticAlgorithm<int> CreateAlgorithm(double rate) => new()
+    {
+        Creator = new ConstantCreator(),
+        Crossover = SelectFirstParentCrossover<int>.Instance,
+        Mutator = new StepMutator(),
+        Selector = new RandomSelector<AgedCandidate<int>>(),
+        LayerSize = 16,
+        MaximumGenerations = 5,
+        Elites = 0,
+        MutationRate = rate
+    };
+
+    private static ValueTask<AlpsState<int>[]> States(ResolutionScope scope, IAlgorithm<int, AlpsState<int>> algorithm) =>
+        scope.Resolve<int, UnrestrictedSearchSpace<int>, IProblem<int, UnrestrictedSearchSpace<int>>, AlpsState<int>>(algorithm, Problem)
+            .RunStreamingAsync(RandomNumberGenerator.Create(7), ct: TestContext.Current.CancellationToken)
+            .ToArrayAsync(TestContext.Current.CancellationToken);
+
+    private sealed record ConstantCreator : SingleCandidateCreator<int>
+    {
+        public override int CreateCandidate(IRandomNumberGenerator random) => 100;
+    }
+
+    private sealed record StepMutator : SingleCandidateMutator<int>
+    {
+        public override int MutateCandidate(int parent, IRandomNumberGenerator random) => parent - 1;
+    }
+
+    private sealed record RandomEvaluator : StatelessEvaluator<int>
+    {
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random) =>
+            candidates.Select(candidate => new ObjectiveVector(candidate + random.NextDouble())).ToArray();
+    }
+
+    private sealed record RandomStepMutator : StatelessMutator<int>
+    {
+        public override IReadOnlyList<int> Mutate(IReadOnlyList<int> parents, IRandomNumberGenerator random) =>
+            parents.Select(parent => parent - random.NextInt(1, 10)).ToArray();
+    }
+}

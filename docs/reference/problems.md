@@ -18,7 +18,7 @@ The problems of the core package, the candidate each one evaluates and the test 
 
 `Zdt5` takes its number of bits, which is 30 plus a positive multiple of 5. The original publication uses 80.
 
-The types are in `HEAL.HeuristicLib.Problems` and its child namespaces, such as `HEAL.HeuristicLib.Problems.TestFunctions`.
+`FuncProblem` is in `HEAL.HeuristicLib`. The other problems are in the namespace of their problem domain: `HEAL.HeuristicLib.TestFunctions` for the test functions and their problems, `HEAL.HeuristicLib.TravelingSalesman`, `HEAL.HeuristicLib.QuadraticAssignment` and `HEAL.HeuristicLib.SymbolicRegression`.
 
 ## Test functions
 

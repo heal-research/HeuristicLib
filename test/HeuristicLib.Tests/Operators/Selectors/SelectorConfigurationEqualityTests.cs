@@ -1,6 +1,3 @@
-using HEAL.HeuristicLib.Operators.Selectors;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Selectors;

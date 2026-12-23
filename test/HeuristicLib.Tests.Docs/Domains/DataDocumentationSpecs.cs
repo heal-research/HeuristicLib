@@ -1,10 +1,7 @@
 using System.Globalization;
-using HEAL.HeuristicLib.Data;
-using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 using HEAL.HeuristicLib.MachineLearning;
 using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.SymbolicRegression;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Domains;
 

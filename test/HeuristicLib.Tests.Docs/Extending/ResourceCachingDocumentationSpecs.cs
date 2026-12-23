@@ -1,13 +1,8 @@
 #region resource-cache-imports
-using HEAL.HeuristicLib.Analysis;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Evaluators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
 
 #endregion resource-cache-imports
 

@@ -1,10 +1,8 @@
-using HEAL.HeuristicLib.Encodings.BoolVectors;
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
-using IntegerUniformMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformMutator;
-using RealUniformMutator = HEAL.HeuristicLib.Encodings.RealVectors.UniformMutator;
+using HEAL.HeuristicLib.BoolVectors;
+using HEAL.HeuristicLib.IntegerVectors;
+using HEAL.HeuristicLib.RealVectors;
+using IntegerUniformMutator = HEAL.HeuristicLib.IntegerVectors.UniformMutator;
+using RealUniformMutator = HEAL.HeuristicLib.RealVectors.UniformMutator;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Mutators;
 

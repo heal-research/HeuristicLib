@@ -28,7 +28,7 @@ Related terms:
 - `Genotype`: `Alias`. Use when an evolutionary-algorithm-flavored distinction between encoded representation and phenotype/domain expression is useful.
 - `Solution`: `Alias`. Use in user-facing or domain-facing prose when the candidate is discussed as a possible answer to the problem. Avoid solution when the distinction between unevaluated and evaluated candidates matters.
 
-See [Encoding](#encoding), [Search space](#search-space), [Search state](#search-state).
+See [Representation](#representation), [Search space](#search-space), [Search state](#search-state).
 
 ### Search space
 
@@ -285,6 +285,12 @@ See [execution resolution](/contributing/architecture/execution-resolution) for 
 
 See [Configuration](#configuration), [Executor](#executor), [Run](#run), [Run result](#run-result), [Shared configuration](#shared-configuration).
 
+### Composition
+
+Composition builds an algorithm or operator from other configurations, for example by running them in sequence, choosing among them, repeating them or limiting their work. A configuration that does so declares its children.
+
+See [Child operator](#child-operator), [Configuration graph](#configuration-graph), [Meta-algorithm](#meta-algorithm).
+
 ### Meta-algorithm
 
 A meta-algorithm is an algorithm whose search process is defined by coordinating one or more child algorithms.
@@ -354,6 +360,12 @@ An adaptation is an optional link that applies a runtime value to an operator's 
 An adaptation configuration resolves to an `IAdaptation`, the execution node that applies the runtime value. The configuration uses reference equality: the same instance links readers and writers to one runtime value within a scope. Share the adaptation when its value must survive child scopes, including when sharing a mutator that reads it. Independent runs create independent values.
 
 See [Configuration](#configuration), [Parameter](#parameter), [Resolution scope](#resolution-scope).
+
+### Analysis
+
+Analysis observes a run and collects data about it without changing what the run computes. Observations, counters and timers capture what happens, and analyzers collect results from them. Other code may use observations and counters, for example to stop on a budget.
+
+See [Analyzer](#analyzer), [Clock](#clock), [Observation](#observation), [Trace](#trace).
 
 ### Analyzer
 
@@ -471,18 +483,84 @@ See [Analyzer](#analyzer), [Invocation wrapper](#invocation-wrapper), [Observati
 
 ## Domain vocabulary
 
-### Encoding
+### Representation
 
-An encoding is the representation scheme used to express domain-facing solutions as candidates.
+A representation is the scheme used to express domain-facing solutions as candidates.
 
-In HeuristicLib, encoding is usually reflected by the candidate type and the way a problem interprets candidates. It is not normally a separate object. Do not use encoding as a synonym for search space: the search space defines which candidate values are valid for a problem, while the encoding describes how candidate values represent possible solutions.
+In HeuristicLib, a representation is usually reflected by the candidate type and the way a problem interprets candidates. It is not normally a separate object. Do not use representation as a synonym for search space: the search space defines which candidate values are valid for a problem, while the representation describes how candidate values represent possible solutions. Each built-in representation, such as real vectors or permutations, has a namespace with its search spaces and operators.
 
 Related terms:
 
-- `Representation`: `Alias`. Common in optimization and evolutionary-algorithm literature.
+- `Encoding`: `Alias`. Common in evolutionary-algorithm literature.
 - `Genotype`: related evolutionary-algorithm term for the encoded candidate.
 
 See [Candidate](#candidate), [Problem](#problem), [Search space](#search-space).
+
+### Composite candidate
+
+A composite candidate is a candidate made of components, each with its own search space. An operator on a component changes that component alone.
+
+See [Candidate](#candidate), [Representation](#representation), [Search space](#search-space).
+
+### Empty genotype
+
+The empty genotype is a candidate that holds no data, for a search in which there is nothing to vary.
+
+See [Candidate](#candidate), [Representation](#representation).
+
+### Decoding
+
+Decoding maps the genotypes an algorithm searches to the candidates of a problem, so that the algorithm can search another representation than the problem's. A decoder defines the genotype search space and the mapping.
+
+See [Candidate](#candidate), [Representation](#representation), [Search space](#search-space).
+
+### Evolutionary search
+
+Evolutionary search advances a population, or a distribution it samples from, through selection, variation or adaptation, and replacement. Genetic algorithms, evolution strategies and NSGA-II belong to it.
+
+See [Algorithm](#algorithm), [Operator roles](#operator-roles).
+
+### Local search
+
+Local search improves a current candidate by moving to candidates near it, such as hill climbing.
+
+See [Algorithm](#algorithm), [Candidate](#candidate).
+
+### Dynamic problem
+
+A dynamic problem is a problem whose environment changes while a run searches it. Its epoch counts the updates applied to the environment.
+
+See [Clock](#clock), [Problem](#problem).
+
+### Partial problem
+
+A partial problem can also judge an incomplete candidate. It says whether a candidate is complete and can evaluate or bound an incomplete one, which searches that build a solution step by step use.
+
+See [Candidate](#candidate), [Evaluation](#evaluation), [Problem](#problem).
+
+### Meta-optimization
+
+Meta-optimization searches for the settings of an algorithm, operator or other configuration. Its problem scores each choice of values by running the configuration that the values describe. A [meta-algorithm](#meta-algorithm) is a different concept.
+
+See [Experiment](#experiment), [Parameter](#parameter), [Problem](#problem).
+
+### Numerics
+
+Numerics are the numerical building blocks that problems, operators and algorithms share, such as matrices, statistics, automatic differentiation and least squares. They know nothing about search.
+
+See [Problem](#problem).
+
+### Machine learning
+
+The machine learning types describe tabular data, predictors, estimators and metrics independently of the search that may fit them.
+
+See [Problem](#problem).
+
+### Interoperability
+
+Interoperability connects HeuristicLib with another library by adapting the concepts of one to those of the other.
+
+See [Algorithm](#algorithm), [Problem](#problem).
 
 ### Problem instance
 

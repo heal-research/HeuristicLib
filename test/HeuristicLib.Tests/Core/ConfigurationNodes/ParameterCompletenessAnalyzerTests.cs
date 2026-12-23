@@ -1,0 +1,145 @@
+using HEAL.HeuristicLib.Analyzers.Diagnostics;
+using HEAL.HeuristicLib.Analyzers.Generators;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+
+namespace HEAL.HeuristicLib.Tests.Core.ConfigurationNodes;
+
+public sealed class ParameterCompletenessAnalyzerTests
+{
+    [Fact]
+    public async Task UnmarkedRecordsExposeStoredSettingsAndIgnoreComputedProperties()
+    {
+        var diagnostics = await Analyze("""
+            public record Consumer(int Count) : IConfigurationNode
+            {
+                public bool Enabled { get; init; }
+                public int Total => Enabled ? Count : 0;
+            }
+            """);
+
+        diagnostics.Select(d => d.Id).ShouldBe(["HLib0004", "HLib0004"]);
+        diagnostics.ShouldContain(d => d.GetMessage().Contains("'Count'"));
+        diagnostics.ShouldContain(d => d.GetMessage().Contains("'Enabled'"));
+    }
+
+    [Fact]
+    public async Task DeclaredPropertyAccountsForItsBackingFieldOnly()
+    {
+        var diagnostics = await Analyze("""
+            public record Consumer : IConfigurationNode
+            {
+                private readonly int count;
+                public int Count { get => this.count; init => count = value; }
+                public readonly bool Hidden;
+                public static Parameter<Consumer, int> CountParameter { get; } =
+                    new(nameof(Count), node => node.Count, (node, value) => node with { Count = value });
+                public IReadOnlyList<IParameter> GetParameters() => [CountParameter];
+            }
+            """);
+
+        diagnostics.ShouldHaveSingleItem().GetMessage().ShouldContain("'Hidden'");
+    }
+
+    [Fact]
+    public async Task MissingBaseAndForgottenDescriptorAreIndependent()
+    {
+        var diagnostics = await Analyze("""
+            public record Consumer(int Count) : TournamentSelector<int>(3)
+            {
+                public static Parameter<Consumer, int> CountParameter { get; } =
+                    new(nameof(Count), node => node.Count, (node, value) => node with { Count = value });
+                public override IReadOnlyList<IParameter> GetParameters() => [];
+            }
+            """);
+
+        diagnostics.Select(d => d.Id).Order().ShouldBe(["HLib0004", "HLib0005"]);
+    }
+
+    [Fact]
+    public async Task HandwrittenAndGeneratedParametersCanCoexistInOneHierarchy()
+    {
+        var diagnostics = await Analyze("""
+            public record Manual(int Count) : IConfigurationNode
+            {
+                public static Parameter<Manual, int> CountParameter { get; } =
+                    new(nameof(Count), node => node.Count, (node, value) => node with { Count = value });
+                public static IReadOnlyList<IParameter> Parameters { get; } = [CountParameter];
+                public virtual IReadOnlyList<IParameter> GetParameters() => Parameters;
+            }
+
+            public sealed partial record Consumer : Manual
+            {
+                public Consumer(int count) : base(count) { }
+                [Parameter] public bool Enabled { get; init; }
+            }
+
+            public sealed class Clock : IConfigurationNode
+            {
+                public int RuntimeValue { get; }
+            }
+            """);
+
+        diagnostics.ShouldBeEmpty();
+    }
+
+    // Each spelling declares Count and forgets Hidden.
+    [Theory]
+    [InlineData("nameof(Count)", "Consumer.Parameters")]
+    [InlineData("CountKey", "Parameters")]
+    public async Task QualifiedListsAndConstantNamesAreFollowed(string name, string list)
+    {
+        var diagnostics = await Analyze($$"""
+            public record Consumer(int Count, int Hidden) : IConfigurationNode
+            {
+                private const string CountKey = "Count";
+                public static Parameter<Consumer, int> CountParameter { get; } =
+                    new({{name}}, node => node.Count, (node, value) => node with { Count = value });
+                public static IReadOnlyList<IParameter> Parameters { get; } = [CountParameter];
+                public IReadOnlyList<IParameter> GetParameters() => {{list}};
+            }
+            """);
+
+        diagnostics.ShouldHaveSingleItem().GetMessage().ShouldContain("'Hidden'");
+    }
+
+    [Fact]
+    public async Task AGenericOverloadIsNotTheDeclaration()
+    {
+        var diagnostics = await Analyze("""
+            public record Consumer(int Count) : IConfigurationNode
+            {
+                public IReadOnlyList<IParameter> GetParameters<T>() => [];
+                public static Parameter<Consumer, int> CountParameter { get; } =
+                    new(nameof(Count), node => node.Count, (node, value) => node with { Count = value });
+                public IReadOnlyList<IParameter> GetParameters() => [CountParameter];
+            }
+            """);
+
+        diagnostics.ShouldBeEmpty();
+    }
+
+    private static async Task<Diagnostic[]> Analyze(string source)
+    {
+        const string preamble = """
+            using System.Collections.Generic;
+            using HEAL.HeuristicLib;
+            using HEAL.HeuristicLib.Evolutionary;
+
+            """;
+        var token = TestContext.Current.CancellationToken;
+        var platform = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
+        var references = platform.Append(typeof(IConfigurationNode).Assembly.Location).Distinct()
+            .Select(path => MetadataReference.CreateFromFile(path));
+        var input = CSharpCompilation.Create("Consumer", [CSharpSyntaxTree.ParseText(preamble + source, cancellationToken: token)],
+            references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        CSharpGeneratorDriver.Create(new ParameterGenerator()).RunGeneratorsAndUpdateCompilation(input,
+            out var compilation, out var errors, token);
+        errors.ShouldBeEmpty();
+        compilation.GetDiagnostics(token).Where(d => d.Severity == DiagnosticSeverity.Error).ShouldBeEmpty();
+
+        var diagnostics = await compilation.WithAnalyzers([new ParameterCompletenessAnalyzer()]).GetAnalyzerDiagnosticsAsync(token);
+        return [.. diagnostics];
+    }
+}

@@ -117,5 +117,5 @@ A run first checks that its operators fit the search space. A static call skips 
 - [Algorithms](/guide/fundamentals/algorithms) continues the guide and shows how algorithms run operators.
 - [Use operator recommendations](/guide/fundamentals/algorithms#use-operator-recommendations)
 - [Compose several operators](/guide/fundamentals/operator-composition)
-- [Operators by encoding](/reference/operators) lists every built-in operator
+- [Operators by representation](/reference/operators) lists every built-in operator
 - [Write an operator](/extend/writing-operators)

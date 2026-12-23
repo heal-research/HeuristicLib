@@ -1,6 +1,5 @@
-using HEAL.HeuristicLib.Encodings.Composite;
-using HEAL.HeuristicLib.Encodings.Empty;
-using HEAL.HeuristicLib.Problems.QuadraticAssignment;
+using HEAL.HeuristicLib.EmptyGenotypes;
+using HEAL.HeuristicLib.QuadraticAssignment;
 
 namespace HEAL.HeuristicLib.Tests.Architecture;
 
@@ -13,8 +12,8 @@ public sealed class ExperimentalBoundaryTests
 
         typeof(OpenEndedRelevantAllelesPreservingGeneticAlgorithm<>).Assembly.ShouldBe(experimental);
         typeof(IslandPopulation<>).Assembly.ShouldBe(experimental);
-        experimental.GetType("HEAL.HeuristicLib.Analysis.PopulationSimilarityExtensions").ShouldNotBeNull();
-        experimental.GetType("HEAL.HeuristicLib.Analysis.HyperVolumeSoFar`1").ShouldNotBeNull();
+        experimental.GetType("HEAL.HeuristicLib.Evolutionary.PopulationSimilarityExtensions").ShouldNotBeNull();
+        experimental.GetType("HEAL.HeuristicLib.HyperVolumeSoFar`1").ShouldNotBeNull();
     }
 
     [Fact]
@@ -28,18 +27,18 @@ public sealed class ExperimentalBoundaryTests
     {
         var experimental = typeof(AlpsGeneticAlgorithm<>).Assembly;
 
-        typeof(ZeroObjective).Namespace.ShouldBe("HEAL.HeuristicLib.Objectives");
-        typeof(CompositeCandidate<,>).Namespace.ShouldBe("HEAL.HeuristicLib.Encodings.Composite");
-        typeof(CompositeSearchSpace<,,,>).Namespace.ShouldBe("HEAL.HeuristicLib.Encodings.Composite");
-        typeof(EmptyGenotype).Namespace.ShouldBe("HEAL.HeuristicLib.Encodings.Empty");
-        typeof(EmptySearchSpace).Namespace.ShouldBe("HEAL.HeuristicLib.Encodings.Empty");
-        experimental.GetType("HEAL.HeuristicLib.Encodings.BoolVectors.BoolVectorNeighborhood`1").ShouldNotBeNull();
-        experimental.GetType("HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVectorNeighborhood`1").ShouldNotBeNull();
-        experimental.GetType("HEAL.HeuristicLib.Encodings.Permutations.PermutationNeighborhood`1").ShouldNotBeNull();
-        experimental.GetType("HEAL.HeuristicLib.Encodings.RealVectors.RealVectorNeighborhood`1").ShouldNotBeNull();
-        experimental.GetType("HEAL.HeuristicLib.Encodings.LegacySymbolicExpressions.SymbolicExpressionTree").ShouldNotBeNull();
-        experimental.GetType("HEAL.HeuristicLib.Problems.MachineLearning.Legacy.Dataset").ShouldNotBeNull();
-        experimental.GetType("HEAL.HeuristicLib.Problems.TravelingSalesman.TravelingSalesmanMoveProblem").ShouldNotBeNull();
+        typeof(ZeroObjective).Namespace.ShouldBe("HEAL.HeuristicLib");
+        typeof(CompositeCandidate<,>).Namespace.ShouldBe("HEAL.HeuristicLib.CompositeCandidates");
+        typeof(CompositeSearchSpace<,,,>).Namespace.ShouldBe("HEAL.HeuristicLib.CompositeCandidates");
+        typeof(EmptyGenotype).Namespace.ShouldBe("HEAL.HeuristicLib.EmptyGenotypes");
+        typeof(EmptySearchSpace).Namespace.ShouldBe("HEAL.HeuristicLib.EmptyGenotypes");
+        experimental.GetType("HEAL.HeuristicLib.BoolVectors.BoolVectorNeighborhood`1").ShouldNotBeNull();
+        experimental.GetType("HEAL.HeuristicLib.IntegerVectors.IntegerVectorNeighborhood`1").ShouldNotBeNull();
+        experimental.GetType("HEAL.HeuristicLib.Permutations.PermutationNeighborhood`1").ShouldNotBeNull();
+        experimental.GetType("HEAL.HeuristicLib.RealVectors.RealVectorNeighborhood`1").ShouldNotBeNull();
+        experimental.GetType("HEAL.HeuristicLib.SymbolicRegression.Legacy.SymbolicExpressionTree").ShouldNotBeNull();
+        experimental.GetType("HEAL.HeuristicLib.MachineLearning.Legacy.Dataset").ShouldNotBeNull();
+        experimental.GetType("HEAL.HeuristicLib.TravelingSalesman.TravelingSalesmanMoveProblem").ShouldNotBeNull();
     }
 
     [Fact]

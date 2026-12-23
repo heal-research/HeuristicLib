@@ -1,5 +1,4 @@
 using HEAL.HeuristicLib.Analyzers.Diagnostics;
-using HEAL.HeuristicLib.Operators.Mutators;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -10,14 +9,10 @@ public class OperatorAuthoringAnalyzerTests
 {
     private const string Preamble = """
       using System.Collections.Generic;
+      using HEAL.HeuristicLib;
+      using HEAL.HeuristicLib.Algorithms;
       using HEAL.HeuristicLib.Execution;
       using HEAL.HeuristicLib.Operators;
-      using HEAL.HeuristicLib.Operators.Interceptors;
-      using HEAL.HeuristicLib.Operators.Mutators;
-      using HEAL.HeuristicLib.Problems;
-      using HEAL.HeuristicLib.Random;
-      using HEAL.HeuristicLib.SearchSpaces;
-      using HEAL.HeuristicLib.Algorithms;
 
       """;
 

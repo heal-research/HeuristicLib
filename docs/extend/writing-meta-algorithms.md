@@ -54,13 +54,13 @@ Five details matter:
 - **Each stage gets its own random stream** through `random.Fork(index)`. Forking by a stable index keeps the stages independent and the run reproducible.
 - **The stages are named by candidate and state only.** `IAlgorithm<TCandidate, TSearchState>` accepts any algorithm over that candidate producing that state, whatever search space or problem it was written for. The run supplies those as the method type arguments `TSearchSpace` and `TProblem` on `CreateExecutor`. The typed scope keeps both `Resolve` calls free of type arguments. The resolved children retain their problem bindings, and the nested executor derives from `AlgorithmExecutor<TSearchState>`. A wrapper can derive from `WrappingAlgorithmExecutor<TSearchState>` and use its protected `ChildAlgorithm`. Pass any problem or search space the wrapper reads to its constructor.
 
-Use it by naming the two stages. `RealVector` comes from `HEAL.HeuristicLib.Encodings.RealVectors` and `PopulationState` from `HEAL.HeuristicLib.Algorithms`:
+Use it by naming the two stages. `RealVector` comes from `HEAL.HeuristicLib.RealVectors` and `PopulationState` from `HEAL.HeuristicLib`:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/TwoStageAlgorithmDocumentationSpecs.cs#two-stage-algorithm-usage{csharp}
 
 `TwoStageAlgorithm` takes the candidate and search state types only. `CreateRun` supplies the search space and the problem, so the same `staged` value composes stages written for any real vector problem. `explore` and `exploit` are copies of one `geneticAlgorithm`, so they hold its creator, mutator and evaluator by the same references. This meta-algorithm resolves both stages in one scope, so the scope builds one executor of each for both stages. The built-in pipeline resolves each stage in a child scope instead and shares nothing unless told to. Stages of `TwoStageAlgorithm` that must not share an executor hold distinct configurations.
 
-Because the children are declared, either stage can also be observed on its own. `Iterations` comes from `HEAL.HeuristicLib.Inspection` and `TracePopulationQuality` from `HEAL.HeuristicLib.Analysis`. A trace holds data once the run has produced it, so complete the run before reading the results. Run this code from an async method, passing your host application's `cancellationToken`:
+Because the children are declared, either stage can also be observed on its own. A trace holds data once the run has produced it, so complete the run before reading the results. Run this code from an async method, passing your host application's `cancellationToken`:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/TwoStageAlgorithmDocumentationSpecs.cs#two-stage-algorithm-observation{csharp}
 

@@ -21,18 +21,18 @@ sys.path.append(str(publish_dir))
 
 library = clr.AddReference("HEAL.HeuristicLib")
 
-from HEAL.HeuristicLib.Algorithms import IAlgorithm, PopulationState
+from HEAL.HeuristicLib import IAlgorithm, PopulationState
 from HEAL.HeuristicLib.Configuration import (
     ConfigurationCatalog,
     ConfigurationJson,
     ConfigurationJsonExtensions,
 )
-from HEAL.HeuristicLib.Encodings.RealVectors import (
+from HEAL.HeuristicLib.RealVectors import (
     BoundedRealVectorSearchSpace,
     RealVector,
 )
 from HEAL.HeuristicLib.Execution import ExecutionSignature
-from HEAL.HeuristicLib.Problems.TestFunctions import TestFunctionProblem
+from HEAL.HeuristicLib.TestFunctions import TestFunctionProblem
 
 catalog = ConfigurationCatalog.Discover(library)
 search_type = clr.GetClrType(IAlgorithm[RealVector, PopulationState[RealVector]])

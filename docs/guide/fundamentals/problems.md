@@ -37,7 +37,7 @@ Keep search policy in the algorithm configuration. Population size, mutation str
 
 Use a built-in problem to learn the library, test an operator or compare algorithms. The [problem catalog](/reference/problems) lists them all, with their candidate types, test functions and sources.
 
-The problems in this example are in `HEAL.HeuristicLib.Problems.TestFunctions`, `HEAL.HeuristicLib.Problems.TravelingSalesman` and `HEAL.HeuristicLib.Problems.QuadraticAssignment`, and `RealMatrix` is in `HEAL.HeuristicLib.Numerics`. `flowValues` and `distanceValues` are `double[,]` matrices:
+The problems in this example are in `HEAL.HeuristicLib.TestFunctions`, `HEAL.HeuristicLib.TravelingSalesman` and `HEAL.HeuristicLib.QuadraticAssignment`, and `RealMatrix` is in `HEAL.HeuristicLib.Numerics`. `flowValues` and `distanceValues` are `double[,]` matrices:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ProblemDocumentationSpecs.cs#built-in-problems{csharp}
 

@@ -1,20 +1,14 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Experiments;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.IntegerVectors;
+using HEAL.HeuristicLib.LocalSearch;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Crossovers;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Operators.Terminators;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
-using NormalDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.NormalDistributedCreator;
-using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
+using NormalDistributedCreator = HEAL.HeuristicLib.RealVectors.NormalDistributedCreator;
+using UniformDistributedCreator = HEAL.HeuristicLib.RealVectors.UniformDistributedCreator;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Usage;
 
@@ -71,7 +65,7 @@ public class PractitionerUsageSpecs
         var directPermutationFromSearchSpace = RandomNumberGenerator.Create(2026).NextPermutation(new PermutationSearchSpace(5));
         directPermutationFromSearchSpace.Order().ToArray().ShouldBe([0, 1, 2, 3, 4]);
 
-        var integerVector = Encodings.IntegerVectors.UniformDistributedCreator.Create(
+        var integerVector = HEAL.HeuristicLib.IntegerVectors.UniformDistributedCreator.Create(
           RandomNumberGenerator.Create(2027),
           length: 4,
           minimum: -2,
@@ -79,7 +73,7 @@ public class PractitionerUsageSpecs
         integerVector.Count.ShouldBe(4);
         integerVector.All(x => x is >= -2 and <= 2).ShouldBeTrue();
 
-        var searchSpaceIntegerVector = Encodings.IntegerVectors.UniformDistributedCreator.Create(
+        var searchSpaceIntegerVector = HEAL.HeuristicLib.IntegerVectors.UniformDistributedCreator.Create(
           integerSearchSpace,
           RandomNumberGenerator.Create(2027));
         searchSpaceIntegerVector.Count.ShouldBe(3);
@@ -123,7 +117,7 @@ public class PractitionerUsageSpecs
           sigmas: [0.0]);
         randomNormalRealVectorFromSearchSpace.ShouldBe(RealVector.Repeat(0.25, 3));
 
-        var normalIntegerVector = Encodings.IntegerVectors.NormalDistributedCreator.Create(
+        var normalIntegerVector = HEAL.HeuristicLib.IntegerVectors.NormalDistributedCreator.Create(
           RandomNumberGenerator.Create(2029),
           length: 3,
           means: [1.6],
@@ -132,7 +126,7 @@ public class PractitionerUsageSpecs
           maximum: integerSearchSpace.Maximum);
         normalIntegerVector.ShouldBe(new IntegerVector(2, 2, 2));
 
-        var normalIntegerVectorFromSearchSpace = Encodings.IntegerVectors.NormalDistributedCreator.Create(
+        var normalIntegerVectorFromSearchSpace = HEAL.HeuristicLib.IntegerVectors.NormalDistributedCreator.Create(
           RandomNumberGenerator.Create(2029),
           integerSearchSpace,
           means: [1.6],

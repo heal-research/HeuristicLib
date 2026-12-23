@@ -1,5 +1,4 @@
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Tests.TestSupport;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 

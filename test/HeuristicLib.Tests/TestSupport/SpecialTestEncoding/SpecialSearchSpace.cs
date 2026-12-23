@@ -1,4 +1,4 @@
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Representations;
 
 namespace HEAL.HeuristicLib.Tests.TestSupport.SpecialTestEncoding;
 

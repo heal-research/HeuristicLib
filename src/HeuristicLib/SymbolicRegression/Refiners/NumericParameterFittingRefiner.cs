@@ -1,0 +1,150 @@
+using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.MachineLearning;
+using HEAL.HeuristicLib.Operators;
+
+namespace HEAL.HeuristicLib.SymbolicRegression;
+
+/// <summary>
+/// Fits the numeric parameters of an expression to the problem's training data by nonlinear least squares, and returns
+/// the expression rebuilt with the fitted values.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The parameters are the occurrences of <see cref="EvolvableConstantSymbol"/> in the expression: constants within one
+/// evaluation, free variables of the fitted model. PySR and HeuristicLab call this constant optimization.
+/// </para>
+/// <para>
+/// The fit minimizes the mean squared error against the raw training targets, which need not be the problem's
+/// configured objective. The fitted expression is therefore returned without being compared to the original. Wrap this
+/// refiner in an <see cref="HEAL.HeuristicLib.Composition.ImprovementCheckingRefiner{TCandidate}"/> to keep the result only
+/// where it improves the problem objective.
+/// </para>
+/// <para>
+/// An expression the solver cannot fit is returned unchanged, as is one with no evolvable constants. An expression
+/// using an operation that cannot be differentiated, or a variable the training data does not supply, throws instead.
+/// </para>
+/// <para>
+/// Linear scaling stays an evaluation concern. The fit runs against raw targets even where the problem applies scaling
+/// when it evaluates.
+/// </para>
+/// <para>
+/// Described as constant optimization by Kommenda, Kronberger, Winkler, Affenzeller and Wagner (2013), Effects of
+/// Constant Optimization by Nonlinear Least Squares Minimization in Symbolic Regression, Proceedings of the 15th
+/// Annual Conference Companion on Genetic and Evolutionary Computation.
+/// </para>
+/// </remarks>
+public sealed record NumericParameterFittingRefiner
+    : Refiner<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>
+{
+    /// <summary>
+    /// The maximum number of Levenberg-Marquardt iterations spent on one candidate. Zero returns every candidate
+    /// unchanged.
+    /// </summary>
+    public int MaximumIterations { get; init; } = 5;
+
+    /// <summary>
+    /// The data the parameters are fitted to. A <see langword="null"/> value fits to the problem's training data.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Set this to fit on a subset of the rows, which trades fitting accuracy for solver time. The subset is fixed for
+    /// the lifetime of the configuration, so every candidate is fitted to the same rows.
+    /// </para>
+    /// <para>
+    /// The problem still evaluates on its own training data, so fitting to a subset makes the refiner's objective
+    /// differ from the problem's more sharply than it already does. Compose an
+    /// <see cref="HEAL.HeuristicLib.Composition.ImprovementCheckingRefiner{TCandidate}"/> around it to reject a fit that
+    /// does not carry over.
+    /// </para>
+    /// <para>
+    /// Being a dataset, this setting takes part in configuration equality by reference rather than by value.
+    /// </para>
+    /// <para>
+    /// Validation rejects data without rows, and data that does not supply every variable of a search space whose
+    /// expressions can combine a variable with a constant to fit. Left unset, it rejects a problem whose training data has no rows.
+    /// </para>
+    /// </remarks>
+    public RegressionData? FittingData { get; init; }
+
+    /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
+
+    public static Parameter<NumericParameterFittingRefiner, int> MaximumIterationsParameter { get; } =
+        new(nameof(MaximumIterations), static refiner => refiner.MaximumIterations, static (refiner, value) => refiner with { MaximumIterations = value });
+
+    public static Parameter<NumericParameterFittingRefiner, RegressionData?> FittingDataParameter { get; } =
+        new(nameof(FittingData), static refiner => refiner.FittingData, static (refiner, value) => refiner with { FittingData = value });
+
+    public static Parameter<NumericParameterFittingRefiner, int> MaxDegreeOfParallelismParameter { get; } =
+        new(nameof(MaxDegreeOfParallelism), static refiner => refiner.MaxDegreeOfParallelism, static (refiner, value) => refiner with { MaxDegreeOfParallelism = value });
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [MaximumIterationsParameter, FittingDataParameter, MaxDegreeOfParallelismParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(MaximumIterations >= 0, MaximumIterationsParameter, "must not be negative");
+        context.Require(BatchExecution.IsValidMaxDegreeOfParallelism(MaxDegreeOfParallelism), MaxDegreeOfParallelismParameter, "must be positive or -1");
+        if (FittingData is null)
+        {
+            // The problem has checked its training data against the search space's variables, but not its rows.
+            if (context.Problem is SymbolicRegressionProblem problem)
+                context.Require(problem.TrainingData.RowCount > 0, FittingDataParameter, "must be set, because the problem's training data has no rows");
+            return;
+        }
+
+        context.Require(FittingData.RowCount > 0, FittingDataParameter, "must contain at least one row");
+        // Fitting reads a variable only in an expression that also holds a constant to fit.
+        if (MaximumIterations > 0 && context.SearchSpace is ExpressionTreeSearchSpace searchSpace && CombinesVariableAndConstant(searchSpace))
+        {
+            foreach (var variable in searchSpace.Symbols.OfType<VariableSymbol>().SelectMany(symbol => symbol.Variables).Distinct(StringComparer.Ordinal))
+                context.Require(FittingData.Inputs.TryGet<double>(variable, out _), FittingDataParameter, $"must supply the search space's variable '{variable}' as a double series");
+        }
+    }
+
+    // Both need an operation with at least two children that fits into the search space.
+    private static bool CombinesVariableAndConstant(ExpressionTreeSearchSpace searchSpace)
+    {
+        return searchSpace.AllowsEvolvableConstants && searchSpace.MaximumDepth >= 2 &&
+            searchSpace.Symbols.Any(symbol => symbol.Arity >= 2 && symbol.Arity < searchSpace.MaximumLength);
+    }
+
+    protected override IRefinementExecutor<ExpressionTree> CreateExecutor<TRunSearchState>(ResolutionScope<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem, TRunSearchState> scope) =>
+        new Executor(this, scope.Problem, scope.CancellationToken);
+
+    /// <summary>Fits one expression. Canceling the token ends the fit with an <see cref="OperationCanceledException"/>.</summary>
+    public ExpressionTree RefineCandidate(ExpressionTree candidate, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, SymbolicRegressionProblem problem, CancellationToken cancellationToken = default)
+    {
+        if (NumericParameterFitter.TryFit(candidate, FittingData ?? problem.TrainingData, MaximumIterations, out var fittedExpression, out var failure, cancellationToken))
+        {
+            return fittedExpression;
+        }
+
+        // A solve that does not converge failed for this candidate alone, so it is left as it was. An undifferentiable
+        // operation or an unbound variable follows from the search space and the data, so every affected candidate
+        // fails the same way and reporting it once is what keeps a misconfigured run from looking like an unlucky one.
+        return failure is NumericParameterFittingFailure.NumericalOptimization
+            ? candidate
+            : throw NumericParameterFitter.CreateException(failure, nameof(problem));
+    }
+
+    /// <summary>Fits every expression as <see cref="RefineCandidate"/> does.</summary>
+    public IReadOnlyList<ExpressionTree> Refine(IReadOnlyList<ExpressionTree> candidates, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, SymbolicRegressionProblem problem, CancellationToken cancellationToken = default)
+    {
+        return BatchExecution.Execute(
+            candidates,
+            (refiner: this, searchSpace, problem, cancellationToken),
+            static (candidate, itemRandom, state) => state.refiner.RefineCandidate(candidate, itemRandom, state.searchSpace, state.problem, state.cancellationToken),
+            random,
+            MaxDegreeOfParallelism,
+            cancellationToken);
+    }
+
+    // The single-candidate base checks the token only between candidates. This executor can cancel one fit.
+    private sealed class Executor(NumericParameterFittingRefiner configuration, SymbolicRegressionProblem problem, CancellationToken cancellationToken) : RefinementExecutor<ExpressionTree>
+    {
+        public override IReadOnlyList<ExpressionTree> Refine(IReadOnlyList<ExpressionTree> candidates, IRandomNumberGenerator random) => configuration.Refine(candidates, random, problem.SearchSpace, problem, cancellationToken);
+    }
+}

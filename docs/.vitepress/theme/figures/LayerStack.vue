@@ -17,7 +17,7 @@ const layers = [
     {
         id: "L3",
         name: "Library content",
-        does: "algorithms, operators, encodings",
+        does: "algorithms, operators, representations",
         types: ["GeneticAlgorithm", "CounterClock"],
     },
     { id: "L2", name: "Resolution", does: "run results, executor graphs", types: ["ResolutionScope", "Substitution"] },

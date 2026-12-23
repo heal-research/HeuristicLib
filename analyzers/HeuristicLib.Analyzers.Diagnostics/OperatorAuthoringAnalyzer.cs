@@ -12,7 +12,7 @@ public sealed class OperatorAuthoringAnalyzer : DiagnosticAnalyzer
 {
     public const string ConfigurationMutationDiagnosticId = "HLib0003";
 
-    private const string ConfigurationMetadataName = "HEAL.HeuristicLib.Execution.IConfigurationNode";
+    private const string ConfigurationMetadataName = "HEAL.HeuristicLib.IConfigurationNode";
 
     private static readonly DiagnosticDescriptor ConfigurationMutationRule = new(
         id: ConfigurationMutationDiagnosticId,

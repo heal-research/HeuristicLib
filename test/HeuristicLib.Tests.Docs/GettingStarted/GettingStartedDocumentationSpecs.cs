@@ -1,14 +1,11 @@
 #region getting-started-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 #endregion getting-started-imports
 using System.Globalization;
 using System.Text.Json.Nodes;
-using HEAL.HeuristicLib.Analysis;
 
 namespace HEAL.HeuristicLib.Tests.Docs.GettingStarted;
 

@@ -1,9 +1,8 @@
 using CsCheck;
-using HEAL.HeuristicLib.Encodings.BoolVectors;
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.BoolVectors;
+using HEAL.HeuristicLib.IntegerVectors;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Crossovers;
 
@@ -15,14 +14,14 @@ public sealed class RealVectorCrossoverContractTests
         {
             ["BlendAlpha"] = () => new BlendAlphaCrossover { Alpha = 0.5 },
             ["BlendAlphaBeta"] = () => new BlendAlphaBetaCrossover { Alpha = 0.75, Beta = 0.25 },
-            ["Discrete"] = () => new HEAL.HeuristicLib.Encodings.RealVectors.DiscreteCrossover(),
+            ["Discrete"] = () => new HEAL.HeuristicLib.RealVectors.DiscreteCrossover(),
             ["Heuristic"] = () => new HeuristicCrossover(),
             ["Local"] = () => new LocalCrossover(),
             ["RandomConvex"] = () => new RandomConvexCrossover(),
             ["UniformArithmetic"] = () => new UniformArithmeticCrossover { Alpha = 0.5, Positions = 0.5 },
             ["SimulatedBinary"] = () => new SimulatedBinaryCrossover { Contiguity = 3 },
             ["BoundedSimulatedBinary"] = () => new BoundedSimulatedBinaryCrossover { Eta = 15, ProbVar = 0.5, ProbExch = 0.5, ProbBin = 0.5 },
-            ["SinglePoint"] = () => new HEAL.HeuristicLib.Encodings.RealVectors.SinglePointCrossover()
+            ["SinglePoint"] = () => new HEAL.HeuristicLib.RealVectors.SinglePointCrossover()
         };
 
     public static TheoryData<string> Names => new(Crossovers.Keys);
@@ -50,8 +49,8 @@ public sealed class IntegerVectorCrossoverContractTests
     private static readonly IReadOnlyDictionary<string, Func<IOperator<Crossover, IntegerVector>>> Crossovers =
         new Dictionary<string, Func<IOperator<Crossover, IntegerVector>>>
         {
-            ["Discrete"] = () => new HEAL.HeuristicLib.Encodings.IntegerVectors.DiscreteCrossover(),
-            ["SinglePoint"] = () => new HEAL.HeuristicLib.Encodings.IntegerVectors.SinglePointCrossover(),
+            ["Discrete"] = () => new HEAL.HeuristicLib.IntegerVectors.DiscreteCrossover(),
+            ["SinglePoint"] = () => new HEAL.HeuristicLib.IntegerVectors.SinglePointCrossover(),
             ["RoundedBlendAlpha"] = () => new RoundedBlendAlphaCrossover { Alpha = 0.5 },
             ["RoundedBlendAlphaBeta"] = () => new RoundedBlendAlphaBetaCrossover { Alpha = 0.75, Beta = 0.25 },
             ["RoundedHeuristic"] = () => new RoundedHeuristicCrossover(),

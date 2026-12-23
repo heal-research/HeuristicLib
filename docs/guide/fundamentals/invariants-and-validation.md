@@ -130,7 +130,7 @@ foreach (var diagnostic in report.Diagnostics)
 
 `algorithm.ValidateAndThrow(problem)` is the same check as a guard clause. `SearchConfigurationValidation.Validate(configuration, searchSpace)` checks any configuration — a single operator, a composition — against a space directly, without a problem. It skips the checks that need the objective or the run's types.
 
-`SearchConfigurationValidation`, `ValidationContext`, `ObjectiveValidationExtensions`, `WeightedChoiceValidationExtensions`, `ValidationReport`, `ValidationDiagnostic`, `ValidationLocation`, `ValidationSegment` and `ValidationCodes` are in the `HEAL.HeuristicLib.Execution` namespace. The report exposes its diagnostics as a `ValueArray<ValidationDiagnostic>`.
+`ValidationContext` is in the `HEAL.HeuristicLib.Execution` namespace. `SearchConfigurationValidation`, `ObjectiveValidationExtensions`, `WeightedChoiceValidationExtensions`, `ValidationReport`, `ValidationDiagnostic`, `ValidationLocation`, `ValidationSegment` and `ValidationCodes` are in `HEAL.HeuristicLib`. The report exposes its diagnostics as a `ValueArray<ValidationDiagnostic>`.
 
 Every form reports **every** failure it finds rather than stopping at the first, so one pass tells you everything to fix.
 

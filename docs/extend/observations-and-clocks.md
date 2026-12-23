@@ -14,7 +14,7 @@ Compare the original graph with the graph after substitution. Solid branches sho
 
 </AnalyzerPlacement>
 
-An analyzer that combines different observation types derives from `Analyzer<TResult>` and implements `IObservationReceiver<TObservation>` once for each type. It needs three parts:
+An analyzer that combines different observation types derives from `Analyzer<TResult>` and implements `IObservationReceiver<TObservation>` once for each type. These types and the observation records are in `HEAL.HeuristicLib.Analysis`. The analyzer needs three parts:
 
 - `CreateSubstitutions` places one observation wrapper per boundary with `source.RecordingInto(this)`.
 - `CreateExecutionNode` creates an empty result for each run. The result implements `IRunResult` and synchronizes its own updates.

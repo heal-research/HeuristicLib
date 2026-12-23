@@ -1,7 +1,5 @@
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Evolutionary;
 
 namespace HEAL.HeuristicLib.Tests.Consumer;
 

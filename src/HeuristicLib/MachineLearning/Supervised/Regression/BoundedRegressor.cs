@@ -1,5 +1,4 @@
 using System.Numerics.Tensors;
-using HEAL.HeuristicLib.Data;
 
 namespace HEAL.HeuristicLib.MachineLearning;
 

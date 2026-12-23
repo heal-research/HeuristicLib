@@ -1,11 +1,11 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using Index = HEAL.HeuristicLib.Execution.ValidationSegment.Index;
-using Key = HEAL.HeuristicLib.Execution.ValidationSegment.Key;
-using Name = HEAL.HeuristicLib.Execution.ValidationSegment.Name;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
+using Index = HEAL.HeuristicLib.ValidationSegment.Index;
+using Key = HEAL.HeuristicLib.ValidationSegment.Key;
+using Name = HEAL.HeuristicLib.ValidationSegment.Name;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 

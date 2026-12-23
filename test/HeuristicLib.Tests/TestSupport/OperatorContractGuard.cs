@@ -15,6 +15,11 @@ internal static class OperatorContractGuard
         return (compilation, publicTypes);
     });
 
+    // The representations of the core package that ship operators of their own.
+    internal static bool IsRepresentation(string ns) => ns is
+        "HEAL.HeuristicLib.BoolVectors" or "HEAL.HeuristicLib.IntegerVectors" or "HEAL.HeuristicLib.Permutations" or
+        "HEAL.HeuristicLib.RealVectors" or "HEAL.HeuristicLib.SymbolicRegression";
+
     internal static void AssertListed<TOperation, TCandidate>(
         Func<string, bool> includesNamespace, IEnumerable<Type> fixtureTypes, IReadOnlyDictionary<Type, string> exemptions)
         where TOperation : IOperation<TOperation>
