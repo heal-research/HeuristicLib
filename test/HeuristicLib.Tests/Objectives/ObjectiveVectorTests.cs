@@ -19,4 +19,19 @@ public class ObjectiveVectorTests
     {
         new TargetTerminator<int>([1, 2]).Target.ShouldBe(new ObjectiveVector(1, 2));
     }
+
+    [Fact]
+    public void Add_SumsTheValuesOfEachObjective()
+    {
+        new ObjectiveVector(1, 2).Add([10, 20]).ShouldBe(new ObjectiveVector(11, 22));
+    }
+
+    [Theory]
+    [InlineData(new[] { 1.0 }, new[] { 1.0, 2.0 })]
+    [InlineData(new[] { 1.0, 2.0 }, new[] { 1.0 })]
+    [InlineData(new double[0], new[] { 1.0 })]
+    public void Add_RejectsVectorsOfDifferentLengths(double[] left, double[] right)
+    {
+        Should.Throw<ArgumentException>(() => new ObjectiveVector(left).Add(right));
+    }
 }
