@@ -82,7 +82,8 @@ public sealed class HandwrittenDeclarationTests
         var finding = catalog.CheckBuild(new ConfigurationDocument(new ConfigurationDefinition(id, [("Offset", 1)])), slot).Diagnostics.ShouldHaveSingleItem();
         (finding.Code, finding.Path).ShouldBe((ConfigurationCodes.InvalidDeclaration, "root"));
         finding.Message.ShouldStartWith("EarlyGeneric<Int32>.Parameters contains a null entry.");
-        catalog.FindCompatible(slot).ShouldHaveSingleItem().Reason.ShouldBe("The bound declaration cannot be described.");
+        catalog.FindCompatible(slot).ShouldHaveSingleItem().Reason
+            .ShouldBe(new CompatibilityReason(ConfigurationCodes.InvalidDeclaration, "The bound declaration cannot be described."));
     }
 
     [Fact]

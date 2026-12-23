@@ -4,7 +4,7 @@ Look up a component by its role in the search. For a worked example, start with 
 
 ## Configure a search
 
-- [Configuration document format](/reference/configuration-format) describes the JSON representation of settings, definitions and shared references.
+- [Configuration document format](/reference/configuration-format) describes the JSON of configuration documents, descriptions, validation reports and compatibility answers.
 
 - [Algorithm walkthroughs](/guide/fundamentals/algorithms#choose-a-starting-point) explain the decisions made by each of the six core algorithms.
 - [Algorithms and defaults](/reference/algorithms) lists the operators each algorithm needs and the settings it supplies.

@@ -6,7 +6,6 @@ strings over a transport of its own choice, such as HTTP.
 
 # region host
 from pathlib import Path
-import json
 import sys
 
 from pythonnet import load
@@ -23,7 +22,11 @@ sys.path.append(str(publish_dir))
 library = clr.AddReference("HEAL.HeuristicLib")
 
 from HEAL.HeuristicLib.Algorithms import IAlgorithm, PopulationState
-from HEAL.HeuristicLib.Configuration import ConfigurationCatalog, ConfigurationJson
+from HEAL.HeuristicLib.Configuration import (
+    ConfigurationCatalog,
+    ConfigurationJson,
+    ConfigurationJsonExtensions,
+)
 from HEAL.HeuristicLib.Encodings.RealVectors import (
     BoundedRealVectorSearchSpace,
     RealVector,
@@ -45,23 +48,12 @@ def describe(identifier):
 def choices(draft, path):
     document = ConfigurationJson.Read(draft)
     matches = catalog.FindCompatible(document, path, search_type, execution)
-    return json.dumps(
-        [
-            {
-                "id": m.Description.Id,
-                "compatibility": str(m.Compatibility),
-                "reason": m.Reason,
-            }
-            for m in matches
-        ]
-    )
+    return ConfigurationJsonExtensions.ToJson(matches)
 
 
 def check(draft):
     report = catalog.CheckBuild(ConfigurationJson.Read(draft), search_type)
-    return json.dumps(
-        [{"path": d.Path, "message": d.Message} for d in report.Diagnostics]
-    )
+    return ConfigurationJsonExtensions.ToJson(report)
 # endregion
 
 # region client-describe
@@ -86,15 +78,15 @@ selection = {
 draft = {"version": 1, "root": {"type": algorithm["id"], "parameters": {}}}
 offered = {}
 for slot in slots:
-    answer = json.loads(choices(json.dumps(draft), slot))
-    offered[slot] = [o["id"] for o in answer if o["compatibility"] != "Incompatible"]
+    matches = json.loads(choices(json.dumps(draft), slot))["matches"]
+    offered[slot] = [m["id"] for m in matches if m["compatibility"] != "incompatible"]
     print(f"{slot}: {offered[slot]}")
     # A user interface would let the user pick one of the offered entries.
     draft["root"]["parameters"][slot] = {"type": selection[slot]}
 # endregion
 
 assert all(selection[slot] in offered[slot] for slot in slots)
-assert {o["compatibility"] for o in answer} <= {"Compatible", "Conditional", "Incompatible"}
+assert {m["compatibility"] for m in matches} <= {"compatible", "conditional", "incompatible"}
 
 # region client-submit
 mutator = json.loads(describe(selection["Mutator"]))
@@ -102,15 +94,18 @@ for p in mutator["parameters"]:
     if p["required"]:
         print(p["key"], p["shape"])
 
-print("Feedback:", json.loads(check(json.dumps(draft))))
+report = json.loads(check(json.dumps(draft)))
+for finding in report["diagnostics"]:
+    print(finding["code"], finding["path"], finding["message"])
 
 draft["root"]["parameters"]["Mutator"]["parameters"] = {
     "Positions": 1,
     "MutationStrength": 0.1,
 }
 draft["root"]["parameters"]["MaximumGenerations"] = 200
-feedback = json.loads(check(json.dumps(draft)))
-print("Feedback:", feedback)
+completed = json.loads(check(json.dumps(draft)))
+print("Valid:", completed["isValid"])
 # endregion
 
-assert feedback == []
+assert [f["code"] for f in report["diagnostics"]] == ["missing-input", "missing-input"]
+assert completed["isValid"] and completed["diagnostics"] == []

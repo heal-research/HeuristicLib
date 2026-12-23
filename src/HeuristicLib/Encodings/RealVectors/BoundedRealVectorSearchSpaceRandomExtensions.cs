@@ -15,10 +15,9 @@ public static class BoundedRealVectorSearchSpaceRandomExtensions
         /// </exception>
         public RealVector NextRealVectorUniform(BoundedRealVectorSearchSpace searchSpace, RealVector? minimum = null, RealVector? maximum = null)
         {
-            var violation = searchSpace.FindSamplingBoundsViolation(minimum, maximum);
-            if (violation is not null)
+            if (searchSpace.FindSamplingBoundsViolation(minimum, maximum) is (var message, var paramName))
             {
-                throw violation;
+                throw new ArgumentException(message, paramName);
             }
 
             return random.NextRealVectorUniform(minimum ?? searchSpace.Minimum, maximum ?? searchSpace.Maximum, searchSpace.Length);

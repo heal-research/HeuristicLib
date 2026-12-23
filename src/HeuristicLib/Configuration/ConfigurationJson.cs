@@ -28,8 +28,7 @@ public static class ConfigurationJson
 
     public static string Write(ConfigurationDocument document)
     {
-        var buffer = new ArrayBufferWriter<byte>();
-        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { MaxDepth = 64 }))
+        return Format(writer =>
         {
             writer.WriteStartObject();
             writer.WriteNumber("version", document.Version);
@@ -41,6 +40,16 @@ public static class ConfigurationJson
                 WriteMap(writer, document.Definitions);
             }
             writer.WriteEndObject();
+        });
+    }
+
+    // Every JSON format of the configuration system shares these writer options.
+    internal static string Format(Action<Utf8JsonWriter> write)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { MaxDepth = 64 }))
+        {
+            write(writer);
         }
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }

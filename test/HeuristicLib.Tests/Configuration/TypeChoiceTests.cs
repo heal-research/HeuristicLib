@@ -162,6 +162,7 @@ public sealed class TypeChoiceTests
                 [(ConfigurationCodes.IncompatibleType, "root"), (ConfigurationCodes.InvalidValue, "root.Scaling")]);
         Match(catalog).Compatibility.ShouldNotBe(ConfigurationCompatibility.Incompatible);
         Match(restricted).Compatibility.ShouldBe(ConfigurationCompatibility.Incompatible);
+        Match(restricted).Reason.ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.IncompatibleType);
 
         ConfigurationMatch Match(ConfigurationCatalog host)
         {

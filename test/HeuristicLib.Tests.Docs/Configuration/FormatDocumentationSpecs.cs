@@ -1,10 +1,12 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Problems.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Configuration;
 
@@ -40,6 +42,44 @@ public sealed class FormatDocumentationSpecs
               }
             }
           }
+        }
+        """;
+
+    private const string MissingStepReport = """
+        {
+          "version": 1,
+          "isValid": false,
+          "diagnostics": [
+            {
+              "code": "missing-input",
+              "location": [
+                { "name": "definitions" },
+                { "key": "mutation.v2" },
+                { "name": "ChildOperators" },
+                { "index": 0 },
+                { "name": "Step" }
+              ],
+              "path": "definitions[\"mutation.v2\"].ChildOperators[0].Step",
+              "message": "missing required setting."
+            }
+          ]
+        }
+        """;
+
+    private const string MutationSlotAnswer = """
+        {
+          "version": 1,
+          "matches": [
+            {
+              "id": "PipelineMutator",
+              "compatibility": "conditional",
+              "reason": {
+                "code": "children-required",
+                "message": "Execution support depends on the selected children."
+              }
+            },
+            { "id": "RealVector.GaussianMutator", "compatibility": "compatible" }
+          ]
         }
         """;
 
@@ -238,6 +278,35 @@ public sealed class FormatDocumentationSpecs
         ]);
     }
 
+    [Fact]
+    public void AReportWritesEachLocationAsSegmentsAndAsText()
+    {
+        var pipeline = new ConfigurationDefinition("PipelineMutator",
+            [("ChildOperators", new ConfigurationValue.Sequence([new ConfigurationDefinition("Example.NudgeMutator")]))]);
+        var document = new ConfigurationDocument(
+            new ConfigurationDefinition("PipelineMutator",
+                [("ChildOperators", new ConfigurationValue.Sequence([new ConfigurationValue.Reference("mutation.v2")]))]),
+            [("mutation.v2", pipeline)]);
+
+        var json = Catalog.CheckBuild<IOperator<Mutation, RealVector>>(document).ToJson();
+
+        // The page quotes the report, indented.
+        json.ShouldBe(JsonNode.Parse(MissingStepReport)!.ToJsonString());
+    }
+
+    [Fact]
+    public void ACompatibilityAnswerWritesTheDecisionAndReasonOfEachMatch()
+    {
+        var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm"));
+        var bounded = ExecutionSignature.For<BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>();
+
+        var matches = Catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", bounded);
+
+        // The page quotes these two matches of the answer, indented.
+        var quoted = matches.Where(match => match.Description.Id is "PipelineMutator" or "RealVector.GaussianMutator").ToJson();
+        quoted.ShouldBe(JsonNode.Parse(MutationSlotAnswer)!.ToJsonString());
+    }
+
     // A client finds an input by the rule on the page: a name after a definition selects one of its parameters.
     [Fact]
     public void TheSegmentsLeadToTheInputInTheDocument()
@@ -266,19 +335,19 @@ public sealed class FormatDocumentationSpecs
         };
     }
 
+    // Reads the constants by reflection, so that a new code fails here until the page explains it.
     [Fact]
     public void ThePageListsEveryCode()
     {
         var codes = new[] { typeof(ConfigurationCodes), typeof(ValidationCodes) }.SelectMany(type => type.GetFields())
             .Select(field => (string)field.GetRawConstantValue()!);
+        var page = File.ReadAllText(Path.Combine(FigureData.RepositoryRoot(), "docs", "reference", "configuration-format.md"));
 
-        codes.ShouldBe<string>(
-        [
-            "unsupported-version", "missing-reference", "cyclic-reference", "excessive-depth", "unknown-configuration", "missing-input",
-            "unknown-input", "invalid-value", "value-out-of-range", "runtime-only", "unrepresentable-value", "incompatible-type",
-            "unresolved-type", "ambiguous-binding", "unrestorable-type", "invalid-declaration", "invalid-setting", "invalid-configuration",
-            "unsupported-execution", "incompatible-invariant"
-        ], ignoreOrder: true);
+        var tables = page[page.IndexOf("### Codes", StringComparison.Ordinal)..page.IndexOf("### Reports", StringComparison.Ordinal)]
+            + page[page.IndexOf("## Compatibility answers", StringComparison.Ordinal)..];
+        var listed = Regex.Matches(tables, "^\\| `(?<code>[a-z-]+)`", RegexOptions.Multiline).Select(match => match.Groups["code"].Value);
+
+        listed.Distinct().ShouldBe<string>(codes, ignoreOrder: true);
     }
 
     [Fact]

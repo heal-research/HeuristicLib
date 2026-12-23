@@ -14,6 +14,7 @@ public static class ValidationCodes
     public const string InvalidConfiguration = "invalid-configuration";
 
     /// <summary>A configuration was not written for the execution it is placed in. Reported at the configuration responsible.</summary>
+    /// <remarks>A catalog's compatibility query also gives it as the reason that a candidate's declared types reject the queried execution.</remarks>
     public const string UnsupportedExecution = "unsupported-execution";
 
     /// <summary>An operator does not keep an invariant the search space requires, or requires one the space does not guarantee.</summary>

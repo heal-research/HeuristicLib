@@ -1,6 +1,5 @@
 #region interop-host-imports
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Encodings.RealVectors;
@@ -33,13 +32,19 @@ public sealed class InteropDocumentationSpecs
 
     private const string EmptyDraft = """{"version":1,"root":{"type":"GeneticAlgorithm"}}""";
 
-    // The page quotes these three answers.
-    private const string QuotedMatch = """
-        {
-          "id": "RealVector.GaussianMutator",
-          "compatibility": "Compatible",
-          "reason": null
-        }
+    // The page quotes these parts of the answers.
+    private const string QuotedMatches = """
+        [
+          {
+            "id": "PipelineMutator",
+            "compatibility": "conditional",
+            "reason": {
+              "code": "children-required",
+              "message": "Execution support depends on the selected children."
+            }
+          },
+          { "id": "RealVector.GaussianMutator", "compatibility": "compatible" }
+        ]
         """;
 
     private const string QuotedMutatorSlot = """
@@ -52,17 +57,33 @@ public sealed class InteropDocumentationSpecs
         }
         """;
 
-    private const string QuotedFeedback = """
-        [
-          {
-            "path": "root.Mutator.Positions",
-            "message": "missing required setting."
-          },
-          {
-            "path": "root.Mutator.MutationStrength",
-            "message": "missing required setting."
-          }
-        ]
+    private const string QuotedReport = """
+        {
+          "version": 1,
+          "isValid": false,
+          "diagnostics": [
+            {
+              "code": "missing-input",
+              "location": [
+                { "name": "root" },
+                { "name": "Mutator" },
+                { "name": "Positions" }
+              ],
+              "path": "root.Mutator.Positions",
+              "message": "missing required setting."
+            },
+            {
+              "code": "missing-input",
+              "location": [
+                { "name": "root" },
+                { "name": "Mutator" },
+                { "name": "MutationStrength" }
+              ],
+              "path": "root.Mutator.MutationStrength",
+              "message": "missing required setting."
+            }
+          ]
+        }
         """;
 
     [Fact]
@@ -71,22 +92,23 @@ public sealed class InteropDocumentationSpecs
         var host = new SearchHost();
         var entries = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly).Types.Count;
 
-        var offers = JsonNode.Parse(host.Choices(EmptyDraft, "Mutator"))!.AsArray();
+        var offers = Matches(host.Choices(EmptyDraft, "Mutator"));
 
         offers.Count.ShouldBe(entries);
         Offered(offers).ShouldBe([
-            ("Counted", "Conditional"),
-            ("PipelineMutator", "Conditional"),
-            ("RealVector.GaussianMutator", "Compatible")
+            ("Counted", "conditional"),
+            ("PipelineMutator", "conditional"),
+            ("RealVector.GaussianMutator", "compatible")
         ]);
-        offers.Single(offer => Id(offer) == "RealVector.GaussianMutator")!.ToJsonString()
-            .ShouldBe(JsonNode.Parse(QuotedMatch)!.ToJsonString());
+        var quoted = JsonNode.Parse(QuotedMatches)!.AsArray();
+        offers.Where(offer => quoted.Any(match => Id(match) == Id(offer))).Select(offer => offer!.ToJsonString())
+            .ShouldBe(quoted.Select(match => match!.ToJsonString()));
         // The page states that every other entry is incompatible and gives a reason.
-        offers.Where(offer => offer!["compatibility"]!.GetValue<string>() == "Incompatible")
-            .ShouldAllBe(offer => !string.IsNullOrWhiteSpace(offer!["reason"]!.GetValue<string>()));
+        offers.Where(offer => Compatibility(offer) == "incompatible")
+            .ShouldAllBe(offer => !string.IsNullOrWhiteSpace(offer!["reason"]!["message"]!.GetValue<string>()));
 
         // The first request of the figure offers the genetic algorithm before anything is selected.
-        Offered(JsonNode.Parse(host.Algorithms())!.AsArray()).ShouldContain(("GeneticAlgorithm", "Conditional"));
+        Offered(Matches(host.Algorithms())).ShouldContain(("GeneticAlgorithm", "conditional"));
     }
 
     [Fact]
@@ -104,12 +126,12 @@ public sealed class InteropDocumentationSpecs
     }
 
     [Fact]
-    public void TheHostReportsTheQuotedFeedbackAndAcceptsTheCompletedDraft()
+    public void TheHostSendsTheQuotedReportAndAcceptsTheCompletedDraft()
     {
         var host = new SearchHost();
 
-        JsonNode.Parse(host.Check(Incomplete))!.ToJsonString().ShouldBe(JsonNode.Parse(QuotedFeedback)!.ToJsonString());
-        host.Check(Complete).ShouldBe("[]");
+        JsonNode.Parse(host.Check(Incomplete))!.ToJsonString().ShouldBe(JsonNode.Parse(QuotedReport)!.ToJsonString());
+        host.Check(Complete).ShouldBe("""{"version":1,"isValid":true,"diagnostics":[]}""");
     }
 
     [Fact]
@@ -121,16 +143,26 @@ public sealed class InteropDocumentationSpecs
         JsonNode.Parse(result)!["best"]!.GetValue<double>().ShouldBeLessThan(0.1);
     }
 
+    private static JsonArray Matches(string answer)
+    {
+        return JsonNode.Parse(answer)!["matches"]!.AsArray();
+    }
+
     private static string Id(JsonNode? offer)
     {
         return offer!["id"]!.GetValue<string>();
     }
 
+    private static string Compatibility(JsonNode? offer)
+    {
+        return offer!["compatibility"]!.GetValue<string>();
+    }
+
     private static (string Id, string Compatibility)[] Offered(JsonArray offers)
     {
         return [.. offers
-            .Select(offer => (Id(offer), offer!["compatibility"]!.GetValue<string>()))
-            .Where(offer => offer.Item2 != "Incompatible")];
+            .Where(offer => Compatibility(offer) != "incompatible")
+            .Select(offer => (Id(offer), Compatibility(offer)))];
     }
 }
 
@@ -142,9 +174,6 @@ public sealed class SearchHost
 
     private static readonly ExecutionSignature Execution =
         ExecutionSignature.For<BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>();
-
-    private static readonly JsonSerializerOptions Json =
-        new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     private readonly ConfigurationCatalog catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
 
@@ -159,18 +188,12 @@ public sealed class SearchHost
     #region interop-host-offer
     public string Algorithms()
     {
-        return Serialize(catalog.FindCompatible(SearchType, Execution));
+        return catalog.FindCompatible(SearchType, Execution).ToJson();
     }
 
     public string Choices(string draft, string path)
     {
-        return Serialize(catalog.FindCompatible(ConfigurationJson.Read(draft), path, SearchType, Execution));
-    }
-
-    private static string Serialize(IEnumerable<ConfigurationMatch> matches)
-    {
-        return JsonSerializer.Serialize(
-            matches.Select(match => new { match.Description.Id, match.Compatibility, match.Reason }), Json);
+        return catalog.FindCompatible(ConfigurationJson.Read(draft), path, SearchType, Execution).ToJson();
     }
     #endregion interop-host-offer
 
@@ -184,8 +207,7 @@ public sealed class SearchHost
     #region interop-host-check
     public string Check(string document)
     {
-        var report = catalog.CheckBuild(ConfigurationJson.Read(document), SearchType);
-        return JsonSerializer.Serialize(report.Diagnostics.Select(diagnostic => new { diagnostic.Path, diagnostic.Message }), Json);
+        return catalog.CheckBuild(ConfigurationJson.Read(document), SearchType).ToJson();
     }
     #endregion interop-host-check
 
@@ -198,7 +220,7 @@ public sealed class SearchHost
         var finalState = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed),
             cancellationToken: cancellationToken);
         var best = finalState.Population.EvaluatedCandidates.Min(candidate => candidate.ObjectiveVector[0]);
-        return JsonSerializer.Serialize(new { best }, Json);
+        return JsonSerializer.Serialize(new { best });
     }
     #endregion interop-host-run
 }

@@ -58,7 +58,27 @@ public sealed class ConfigurationDescriptionSpecs
             .Select(match => (match.Description.Id, match.Compatibility, match.Reason)).ToArray();
 
         choices.ShouldContain(("RealVector.GaussianMutator", ConfigurationCompatibility.Compatible, null));
-        choices.Single(choice => choice.Id == "PipelineMutator").Compatibility.ShouldBe(ConfigurationCompatibility.Conditional);
+        var pipeline = choices.Single(choice => choice.Id == "PipelineMutator");
+        pipeline.Compatibility.ShouldBe(ConfigurationCompatibility.Conditional);
+        pipeline.Reason.ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.ChildrenRequired);
+    }
+
+    // A service answers a client outside .NET with the findings of a draft and the candidates for one of its slots.
+    [Fact]
+    public void SendTheFindingsAndCandidatesOfADraftToAnExternalClient()
+    {
+        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+        var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm"));
+
+        var report = catalog.CheckBuild<IAlgorithm<RealVector>>(draft).ToJson();
+        var candidates = catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator")
+            .Where(match => match.Compatibility != ConfigurationCompatibility.Incompatible)
+            .ToJson();
+
+        report.ShouldContain(
+            """{"code":"missing-input","location":[{"name":"root"},{"name":"Mutator"}],"path":"root.Mutator","message":"missing required setting."}""");
+        candidates.ShouldContain(
+            """{"id":"RealVector.GaussianMutator","compatibility":"conditional","reason":{"code":"execution-unknown","message":"Execution requirements remain unchecked."}}""");
     }
 
     [Fact]

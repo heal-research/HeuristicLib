@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.SearchSpaces;
@@ -48,8 +49,8 @@ public static class SearchSpaceCompatibility
 
         var spaceInvariants = searchSpace.Invariants;
         var required = contract.Requires;
-        var operatorName = candidateOperator.GetType().Name;
-        var searchSpaceName = searchSpace.GetType().Name;
+        var operatorName = ExecutionSignature.Name(candidateOperator.GetType());
+        var searchSpaceName = ExecutionSignature.Name(searchSpace.GetType());
         var incompatibilities = new List<Incompatibility>();
 
         incompatibilities.AddRange(spaceInvariants

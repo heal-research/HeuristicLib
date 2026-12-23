@@ -62,6 +62,11 @@ public sealed class ConfigurationMatchTests
         return matches.Single(match => match.Description.Id == id).Compatibility;
     }
 
+    private static CompatibilityReason? ReasonOf(IEnumerable<ConfigurationMatch> matches, string id)
+    {
+        return matches.Single(match => match.Description.Id == id).Reason;
+    }
+
     private static Candidate[] Candidates(IEnumerable<ConfigurationMatch> matches)
     {
         return [.. matches.Where(match => match.Compatibility != Incompatible).Select(match => (match.Description.Id, match.Compatibility))];
@@ -76,21 +81,24 @@ public sealed class ConfigurationMatchTests
         var matches = Catalog.FindCompatible(MutatorSlot, Context(context));
 
         matches.Select(match => match.Description.Id).ShouldBe<string>(Catalog.Types.Keys, ignoreOrder: true);
-        matches.ShouldAllBe(match => match.Compatibility == Compatible
-            ? match.Reason == null
-            : !string.IsNullOrWhiteSpace(match.Reason));
+        matches.ShouldAllBe(match => (match.Reason == null) == (match.Compatibility == Compatible));
+        matches.Select(match => match.Reason).OfType<CompatibilityReason>()
+            .ShouldAllBe(reason => !string.IsNullOrWhiteSpace(reason.Code) && !string.IsNullOrWhiteSpace(reason.Message));
     }
 
     // An absent optional adaptation does not make the bounded answer conditional.
     [Theory]
-    [InlineData(nameof(Bounded), Compatible)]
-    [InlineData(nameof(Broad), Incompatible)]
-    [InlineData(null, Conditional)]
-    public void GaussianMutationNeedsABoundedSearchSpace(string? context, ConfigurationCompatibility expected)
+    [InlineData(nameof(Bounded), Compatible, null)]
+    [InlineData(nameof(Broad), Incompatible, ValidationCodes.UnsupportedExecution)]
+    [InlineData(null, Conditional, ConfigurationCodes.ExecutionUnknown)]
+    public void GaussianMutationNeedsABoundedSearchSpace(string? context, ConfigurationCompatibility expected, string? code)
     {
         Catalog.Describe("RealVector.GaussianMutator").Parameters["MutationStrengthAdaptation"].IsRequired.ShouldBeFalse();
 
-        CompatibilityOf(Catalog.FindCompatible(MutatorSlot, Context(context)), "RealVector.GaussianMutator").ShouldBe(expected);
+        var match = Catalog.FindCompatible(MutatorSlot, Context(context)).Single(match => match.Description.Id == "RealVector.GaussianMutator");
+
+        match.Compatibility.ShouldBe(expected);
+        (match.Reason?.Code).ShouldBe(code);
     }
 
     [Theory]
@@ -104,6 +112,9 @@ public sealed class ConfigurationMatchTests
         CompatibilityOf(matches, "PipelineMutator").ShouldBe(Conditional);
         CompatibilityOf(matches, "Counted").ShouldBe(Conditional);
         CompatibilityOf(matches, "TournamentSelector").ShouldBe(Incompatible);
+        ReasonOf(matches, "PipelineMutator").ShouldBe(new CompatibilityReason(ConfigurationCodes.ChildrenRequired, "Execution support depends on the selected children."));
+        ReasonOf(matches, "Counted").ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.ChildrenRequired);
+        ReasonOf(matches, "TournamentSelector").ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.IncompatibleType);
     }
 
     [Fact]

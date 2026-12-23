@@ -188,7 +188,7 @@ public sealed class ConsumerDeclarationTests
         catalog.CheckBuild(open.WithParameterValue("Child", new ConfigurationDefinition("Probe.Measured")), slot).Diagnostics
             .Select(diagnostic => diagnostic.Path).ShouldBe<string>(["root", "root.Child"]);
         catalog.FindCompatible(slot).Single(match => match.Description.Id == "Probe.Limited").Reason
-            .ShouldBe("The bound declaration cannot be described.");
+            .ShouldBe(new CompatibilityReason(ConfigurationCodes.IncompatibleType, "The configuration does not accept the types inferred from the slot."));
     }
 
     // An open description reads the names of the members, and a closed one the names in the static list.

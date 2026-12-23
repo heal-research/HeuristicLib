@@ -1,5 +1,3 @@
-using System.Buffers;
-using System.Text;
 using System.Text.Json;
 
 namespace HEAL.HeuristicLib.Configuration;
@@ -12,8 +10,7 @@ internal static class ConfigurationDescriptionJson
 
     public static string Write(ConfigurationDescription description, ConfigurationSettings conversions)
     {
-        var buffer = new ArrayBufferWriter<byte>();
-        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { MaxDepth = 64 }))
+        return ConfigurationJson.Format(writer =>
         {
             writer.WriteStartObject();
             writer.WriteNumber("version", Version);
@@ -24,8 +21,7 @@ internal static class ConfigurationDescriptionJson
                 WriteParameter(writer, parameter, conversions);
             writer.WriteEndArray();
             writer.WriteEndObject();
-        }
-        return Encoding.UTF8.GetString(buffer.WrittenSpan);
+        });
     }
 
     private static void WriteParameter(Utf8JsonWriter writer, ParameterDescription parameter, ConfigurationSettings conversions)

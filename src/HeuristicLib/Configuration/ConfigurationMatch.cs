@@ -15,42 +15,56 @@ public enum ConfigurationCompatibility
 
 /// <summary>A catalog entry with the bindings inferred for a slot and any remaining requirement or mismatch.</summary>
 /// <remarks>Compatibility concerns the declared slot and execution. Check the actual graph after choosing settings and children.</remarks>
-public sealed record ConfigurationMatch(ConfigurationDescription Description, ConfigurationCompatibility Compatibility, string? Reason)
+/// <param name="Description">The candidate, bound as far as the slot determines it.</param>
+/// <param name="Compatibility">What can be established before constructing the candidate.</param>
+/// <param name="Reason">Why the candidate is incompatible or what the answer still depends on. Null when it is compatible.</param>
+public sealed record ConfigurationMatch(ConfigurationDescription Description, ConfigurationCompatibility Compatibility, CompatibilityReason? Reason)
 {
     internal static ConfigurationMatch For(ConfigurationDescription candidate, Type slot, ExecutionSignature? execution)
     {
         var matches = GenericBinding.Matches(candidate.ConfigurationType, slot, candidate.TypeArguments);
         if (matches.Count == 0)
-            return new(candidate, ConfigurationCompatibility.Incompatible, slot.IsGenericParameter
+            return Incompatible(candidate, ConfigurationCodes.IncompatibleType, slot.IsGenericParameter
                 ? "The configuration does not satisfy the slot constraints."
                 : "The configuration does not implement the slot contract.");
         // With several matches, the description keeps the arguments they agree on.
         var (arguments, _) = GenericBinding.Summarize(candidate.ConfigurationType, matches);
 
         var (type, _) = GenericBinding.Close(candidate.ConfigurationType, arguments);
-        if (type is null)
-            return new(candidate, ConfigurationCompatibility.Incompatible, "The inferred arguments violate a generic constraint.");
-        var (bound, _) = ConfigurationDescription.Attempt(() => candidate.WithArguments(type, arguments));
+        var (bound, _) = type is null ? default : ConfigurationDescription.Attempt(() => candidate.WithArguments(type, arguments));
+        if (type is null || (bound is null && candidate.RejectsArguments(type)))
+            return Incompatible(candidate, ConfigurationCodes.IncompatibleType, "The configuration does not accept the types inferred from the slot.");
         if (bound is null)
-            return new(candidate, ConfigurationCompatibility.Incompatible, "The bound declaration cannot be described.");
+            return Incompatible(candidate, ConfigurationCodes.InvalidDeclaration, "The bound declaration cannot be described.");
 
+        // Refining the slot cannot make a bound type support an execution that it rejects.
+        var support = bound.IsBound ? DeclaredSupport(bound.ConfigurationType, execution) : null;
+        if (support == false)
+            return Incompatible(bound, ValidationCodes.UnsupportedExecution, "The declared search space, problem or search state rejects this execution.");
         // A configuration can fill an open slot in several ways, each binding that slot differently.
         if (matches.Count > 1)
-            return new(bound, ConfigurationCompatibility.Conditional, "Multiple contracts match. Refine the slot to select one.");
+            return Conditional(bound, ConfigurationCodes.AmbiguousBinding, "Multiple contracts match. Refine the slot to select one.");
         if (!bound.IsBound)
-            return new(bound, ConfigurationCompatibility.Conditional, "Type arguments remain unresolved.");
+            return Conditional(bound, ConfigurationCodes.UnresolvedType, "Type arguments remain unresolved.");
         if (slot.ContainsGenericParameters)
-            return new(bound, ConfigurationCompatibility.Conditional, "The slot type remains unresolved.");
-
-        var support = DeclaredSupport(bound.ConfigurationType, execution);
-        if (support == false)
-            return new(bound, ConfigurationCompatibility.Incompatible, "The declared search space, problem or search state rejects this execution.");
+            return Conditional(bound, ConfigurationCodes.UnresolvedSlot, "The slot type remains unresolved.");
         if (support is null)
-            return new(bound, ConfigurationCompatibility.Conditional, execution is null
-                ? "Execution requirements remain unchecked." : "Execution support depends on the instance.");
+            return execution is null
+                ? Conditional(bound, ConfigurationCodes.ExecutionUnknown, "Execution requirements remain unchecked.")
+                : Conditional(bound, ConfigurationCodes.InstanceRequired, "Execution support depends on the instance.");
         if (bound.Parameters.Values.Any(p => p.Participation == ParameterParticipation.Child && (p.IsRequired || !p.IsNullable)))
-            return new(bound, ConfigurationCompatibility.Conditional, "Execution support depends on the selected children.");
+            return Conditional(bound, ConfigurationCodes.ChildrenRequired, "Execution support depends on the selected children.");
         return new(bound, ConfigurationCompatibility.Compatible, null);
+    }
+
+    private static ConfigurationMatch Incompatible(ConfigurationDescription description, string code, string message)
+    {
+        return new(description, ConfigurationCompatibility.Incompatible, new CompatibilityReason(code, message));
+    }
+
+    private static ConfigurationMatch Conditional(ConfigurationDescription description, string code, string message)
+    {
+        return new(description, ConfigurationCompatibility.Conditional, new CompatibilityReason(code, message));
     }
 
     // Only infer requirements when the actual interface implementation is a known authoring base.
@@ -72,3 +86,12 @@ public sealed record ConfigurationMatch(ConfigurationDescription Description, Co
         return predicate?.CreateDelegate<Func<ExecutionSignature, bool>>()(execution.Value);
     }
 }
+
+/// <summary>The one reason that decides a conditional or incompatible <see cref="ConfigurationMatch"/>.</summary>
+/// <remarks>A candidate can fail several requirements. The reason names the first one that the query checks.</remarks>
+/// <param name="Code">
+/// A stable code for a client to act on. It is a code of <see cref="ConfigurationCodes"/>, such as
+/// <see cref="ConfigurationCodes.ChildrenRequired"/>, or <see cref="ValidationCodes.UnsupportedExecution"/>.
+/// </param>
+/// <param name="Message">The reason in words, for the person who chooses a candidate.</param>
+public sealed record CompatibilityReason(string Code, string Message);

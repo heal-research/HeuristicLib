@@ -2,10 +2,15 @@ using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Configuration;
 
-/// <summary>The codes of the findings that checking configuration documents, catalogs and exports reports.</summary>
+/// <summary>
+/// The codes of the findings that checking configuration documents, catalogs and exports reports, and of the reasons that
+/// compatibility queries give.
+/// </summary>
 /// <remarks>
 /// A code stays the same when the wording of a message changes. Each <see cref="ValidationDiagnostic"/> places its code at
-/// the <see cref="ValidationDiagnostic.Location"/> that a client can act on.
+/// the <see cref="ValidationDiagnostic.Location"/> that a client can act on. A <see cref="CompatibilityReason"/> has no
+/// location, because it concerns one candidate for the queried slot. It can also carry
+/// <see cref="ValidationCodes.UnsupportedExecution"/>.
 /// </remarks>
 public static class ConfigurationCodes
 {
@@ -56,4 +61,16 @@ public static class ConfigurationCodes
 
     /// <summary>A configuration type declares its inputs incorrectly, so the catalog cannot describe, construct or save it.</summary>
     public const string InvalidDeclaration = "invalid-declaration";
+
+    /// <summary>The queried slot is still open, so whether a candidate fits depends on how the slot is bound.</summary>
+    public const string UnresolvedSlot = "unresolved-slot";
+
+    /// <summary>The query names no execution, so a candidate's execution requirements remain unchecked.</summary>
+    public const string ExecutionUnknown = "execution-unknown";
+
+    /// <summary>Whether a candidate supports the queried execution depends on its settings, so only an instance can tell.</summary>
+    public const string InstanceRequired = "instance-required";
+
+    /// <summary>Whether a candidate supports the queried execution depends on the children it is given.</summary>
+    public const string ChildrenRequired = "children-required";
 }

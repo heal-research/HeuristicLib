@@ -1,8 +1,8 @@
 # Configuration document format
 
-Look up how a configuration document and a description are written as JSON. Use this page when you write a client, such as an editor or a script in another language, that reads or writes documents without loading HeuristicLib.
+Look up how configuration documents, descriptions, reports and compatibility answers are written as JSON. Use this page when you write a client, such as an editor or a script in another language, that works with configurations without loading HeuristicLib.
 
-`ConfigurationJson.Write` and `ConfigurationJson.Read` convert between a `ConfigurationDocument` and this JSON. `ConfigurationDescription.ToJson` writes a description. The format is experimental. Keep the library version next to saved documents, because HeuristicLib does not migrate documents between versions. [Configuration documents](/guide/configuration/documents) shows how to edit a document in C#.
+`ConfigurationJson.Write` and `ConfigurationJson.Read` convert between a `ConfigurationDocument` and this JSON. `ToJson` writes a description, a validation report or the matches of a compatibility query, and nothing reads these back. The formats are experimental. Keep the library version next to saved documents, because HeuristicLib does not migrate documents between versions. [Configuration documents](/guide/configuration/documents) shows how to edit a document in C#.
 
 ## The envelope
 
@@ -211,6 +211,35 @@ A location in a document starts at `root`, `definitions` or `version`. `CheckExp
 
 A component can report [codes of its own](/extend/writing-operators#check-your-own-settings).
 
+### Reports
+
+`ToJson` on a `ValidationReport` writes the findings in the order of the report. The JSON has its own format version, currently `1`:
+
+```json
+{
+  "version": 1,
+  "isValid": false,
+  "diagnostics": [
+    {
+      "code": "missing-input",
+      "location": [
+        { "name": "definitions" },
+        { "key": "mutation.v2" },
+        { "name": "ChildOperators" },
+        { "index": 0 },
+        { "name": "Step" }
+      ],
+      "path": "definitions[\"mutation.v2\"].ChildOperators[0].Step",
+      "message": "missing required setting."
+    }
+  ]
+}
+```
+
+Each object of `location` is one segment with a single field, `name`, `index` or `key`. The list is empty when the finding concerns the checked configuration itself. `path` is the text form of the location.
+
+Ignore fields that you do not know and show the message of a code that you do not know. HeuristicLib can add both without changing the version.
+
 ### Reading errors
 
 Reading fails with a `JsonException` whose message starts with a JSON path, such as `$.extra` for an extra envelope field, `$.root.other` for an extra definition field and `$.root.parameters.a` for a duplicate key.
@@ -304,3 +333,40 @@ Every shape has a `kind`. Some kinds add a field:
 - **A type argument chosen by name is an enumeration.** Its `choices` hold the option names. The description stays unbound, because only a document selects the type argument.
 - **A configuration shape does not name the contract that its slot requires.** To offer candidates, a host queries the slot and sends the matches, as [Finding compatible components](/guide/configuration/compatibility) shows.
 - **A list of children or references is a sequence of configurations.** `participation` tells them apart.
+
+## Compatibility answers
+
+`ToJson` on the matches of a [compatibility query](/guide/configuration/compatibility) writes one object for each match, in the order of the query. The JSON has its own format version, currently `1`. For the mutation slot of a genetic algorithm on a bounded search space, it contains these matches:
+
+```json
+{
+  "version": 1,
+  "matches": [
+    {
+      "id": "PipelineMutator",
+      "compatibility": "conditional",
+      "reason": {
+        "code": "children-required",
+        "message": "Execution support depends on the selected children."
+      }
+    },
+    { "id": "RealVector.GaussianMutator", "compatibility": "compatible" }
+  ]
+}
+```
+
+`compatibility` is `compatible`, `conditional` or `incompatible`. A compatible match has no `reason`. The answer omits the descriptions, so ask for the description of the entry that the user selects.
+
+An entry can fail several requirements. The reason names the first one that the query checks:
+
+| Code                    | Decision     | Meaning                                                                         |
+| ----------------------- | ------------ | ------------------------------------------------------------------------------- |
+| `incompatible-type`     | Incompatible | The entry does not implement the slot's contract or does not accept its types.  |
+| `invalid-declaration`   | Incompatible | The entry declares its inputs incorrectly.                                      |
+| `unsupported-execution` | Incompatible | The entry was not written for the types of this execution.                      |
+| `ambiguous-binding`     | Conditional  | The entry fits the open slot in more than one way.                              |
+| `unresolved-type`       | Conditional  | The slot does not determine a type argument of the entry.                       |
+| `unresolved-slot`       | Conditional  | The slot itself is still open.                                                  |
+| `execution-unknown`     | Conditional  | The query named no execution.                                                   |
+| `instance-required`     | Conditional  | The entry has its own support check, which only a constructed instance can run. |
+| `children-required`     | Conditional  | Support depends on the children that are still to be selected.                  |

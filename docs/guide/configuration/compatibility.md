@@ -16,9 +16,9 @@ Before a draft exists, ask which entries fit the root slot:
 
 The execution signature names the search space, problem and search state of the planned run. Here they are the bounded real-vector search space of a `TestFunctionProblem` and the `PopulationState<RealVector>` that a genetic algorithm produces. Omit the signature when the problem is still unknown.
 
-`FindCompatible` returns one `ConfigurationMatch` for each describable entry, ordered by identifier. A match holds the entry's description bound to the slot, its `Compatibility` and a `Reason` unless it is compatible.
+`FindCompatible` returns one `ConfigurationMatch` for each describable entry, ordered by identifier. A match holds the entry's description bound to the slot and its `Compatibility`. Unless it is compatible, it also holds a `Reason` with a code for the program and a message for the user.
 
-The genetic algorithm is `Conditional` with the reason `Execution support depends on the selected children.` Its creator, crossover and mutator are still to be chosen. `RealVector.GaussianMutator` is `Incompatible`, because a mutator is no algorithm. Pass a closed configuration class or interface as the root. An open type such as `IAlgorithm<>` throws an `ArgumentException`.
+The genetic algorithm is `Conditional` with the code `children-required` and the message `Execution support depends on the selected children.` Its creator, crossover and mutator are still to be chosen. `RealVector.GaussianMutator` is `Incompatible`, because a mutator is no algorithm. Pass a closed configuration class or interface as the root. An open type such as `IAlgorithm<>` throws an `ArgumentException`.
 
 ## Fill a child slot
 
@@ -26,7 +26,7 @@ Query a draft when a user opens a child selector. The draft needs only the owner
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#compatibility-slot{csharp}
 
-The identifier, decision and reason are what an editor displays or sends to a client. Three entries are not incompatible with the mutation slot:
+The identifier, decision and reason are what an editor displays. For a client in another language, `ToJson()` writes them for all matches, as [Integrating external applications](/guide/interop/configuration#offer-choices) shows. Three entries are not incompatible with the mutation slot:
 
 | Entry                        | Sphere execution | No execution | Unbounded real vectors |
 | ---------------------------- | ---------------- | ------------ | ---------------------- |
@@ -34,13 +34,15 @@ The identifier, decision and reason are what an editor displays or sends to a cl
 | `PipelineMutator`            | Conditional      | Conditional  | Conditional            |
 | `Counted`                    | Conditional      | Conditional  | Conditional            |
 
-Gaussian mutation clamps to the bounds of the search space. With the Sphere execution it is compatible. Without an execution its reason is `Execution requirements remain unchecked.` Over `ISearchSpace<RealVector>`, which has no bounds, the reason is `The declared search space, problem or search state rejects this execution.`
+Gaussian mutation clamps to the bounds of the search space. With the Sphere execution it is compatible. Without an execution its code is `execution-unknown`. Over `ISearchSpace<RealVector>`, which has no bounds, the code is `unsupported-execution`.
 
 The pipeline and the counting wrapper stay conditional with the same reason as the genetic algorithm. Their support depends on the mutators they will hold. Every other entry, such as `TournamentSelector`, is incompatible with a mutation slot.
 
 - **Compatible** means that the declared slot and the known execution requirements fit.
 - **Conditional** means that the decision depends on something still open: an unresolved type argument, a missing execution, the children still to be selected or the instance's own support check.
 - **Incompatible** means that a declared requirement fails.
+
+The code tells what the decision depends on. The [configuration format](/reference/configuration-format#compatibility-answers) lists every code.
 
 A path can cross references and list entries, such as `Mutator.ChildOperators[0]`. The owners along the path must exist, but the target can be absent. Only child slots can be queried, so a setting such as `PopulationSize` throws an `ArgumentException`. For an input that holds references, offer the definitions already in the document instead.
 

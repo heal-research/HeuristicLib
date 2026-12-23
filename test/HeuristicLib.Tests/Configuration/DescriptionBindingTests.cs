@@ -54,7 +54,8 @@ public sealed class DescriptionBindingTests
         error.Message.ShouldBe($"Generic constraints on {typeof(Sized<>)} reject {typeof(string)}.");
         error.InnerException.ShouldBeAssignableTo<ArgumentException>();
         var match = catalog.FindCompatible(slot).ShouldHaveSingleItem();
-        (match.Compatibility, match.Reason).ShouldBe((ConfigurationCompatibility.Incompatible, "The inferred arguments violate a generic constraint."));
+        match.Compatibility.ShouldBe(ConfigurationCompatibility.Incompatible);
+        match.Reason.ShouldBe(new CompatibilityReason(ConfigurationCodes.IncompatibleType, "The configuration does not accept the types inferred from the slot."));
         match.Description.IsBound.ShouldBeFalse();
         catalog.CheckBuild(new ConfigurationDocument(new ConfigurationDefinition("Inference.Sized")), slot).Diagnostics[0]
             .ShouldReport(ConfigurationCodes.IncompatibleType, "root", "'Inference.Sized' does not fit IRole<String>. Its constraints reject String.");
