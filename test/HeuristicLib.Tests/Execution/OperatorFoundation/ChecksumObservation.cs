@@ -44,7 +44,9 @@ public static class ChecksumObservations
         public InvocationSource<Checksum, TCandidate, ChecksumObservation<TCandidate>> Invocations =>
             ObservationSource.Create<Checksum, TCandidate, ChecksumObservation<TCandidate>>(checksum);
 
-        public Observed<Checksum, TCandidate, ChecksumObservation<TCandidate>> Observed(IObservationReceiver<ChecksumObservation<TCandidate>> receiver) =>
-            new(checksum, receiver);
+        public ObservedOperator<Checksum, TCandidate, ChecksumObservation<TCandidate>> Observed(IObservationReceiver<ChecksumObservation<TCandidate>> receiver)
+        {
+            return new(checksum, receiver);
+        }
     }
 }

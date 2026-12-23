@@ -96,6 +96,19 @@ public class PolynomialMutatorTests
         result.ShouldHaveSingleItem().ShouldBe(expected, tolerance: 1e-12);
     }
 
+    // At Eta = 0 a sample of 0.25 moves halfway to the lower bound and a sample of 0.75 halfway to the upper bound.
+    [Theory]
+    [InlineData(0.25, 0.25, 12.5)]
+    [InlineData(0.75, 0.75, 17.5)]
+    public void Mutate_MovesTowardsTheBoundsOfEachCoordinate(double sample, double first, double second)
+    {
+        var random = new SequenceRandomNumberGenerator(sample, sample);
+
+        var result = PolynomialMutator.Mutate([0.5, 15], random, minimum: [0, 10], maximum: [1, 20], eta: 0, positions: 1.0);
+
+        result.ShouldBe([first, second]);
+    }
+
     // Beside the singularity the exponent is huge while rounding has moved the distribution just off one, so the step is
     // ill-conditioned. Whatever it is, the child stays a finite value within the bounds.
     [Theory]

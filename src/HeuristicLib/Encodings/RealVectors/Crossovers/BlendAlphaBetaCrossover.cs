@@ -55,8 +55,8 @@ public record BlendAlphaBetaCrossover : SingleCandidateCrossover<RealVector, Bou
         var result = new double[betterParent.Count];
         for (var i = 0; i < result.Length; i++)
         {
-            var low = minimum[minimum.Count == 1 ? 0 : i];
-            var high = maximum[maximum.Count == 1 ? 0 : i];
+            var low = minimum.BroadcastAt(i);
+            var high = maximum.BroadcastAt(i);
             var (first, second) = BlendEnds(betterParent[i], worseParent[i], alpha, beta, low, high);
             // One draw per coordinate, also when the interval collapses, so later coordinates keep their draws.
             var sample = RandomExtensions.ScaleToRange(random.NextDouble(), Math.Min(first, second), Math.Max(first, second));
@@ -66,11 +66,18 @@ public record BlendAlphaBetaCrossover : SingleCandidateCrossover<RealVector, Bou
         return RealVector.FromOwnedArray(result);
     }
 
-    // The ends of a blend interval, extended by alpha beyond the better value and by beta beyond the worse value. A
-    // negative factor narrows the interval and can invert it, so the ends may come in either order. An infinite end,
-    // from an infinite factor or an overflowing extension, is cut at the bound on its side, so negative infinity flips
-    // to the opposite bound.
-    internal static (double First, double Second) BlendEnds(double better, double worse, double alpha, double beta, double low, double high)
+    /// <summary>
+    /// Computes the ends of the blend interval at one coordinate, extended by <paramref name="alpha"/> beyond the better
+    /// value and by <paramref name="beta"/> beyond the worse value.
+    /// </summary>
+    /// <remarks>
+    /// The first end is the one on the side of the lower value, whichever value is better, and the second the one on the
+    /// side of the higher value. A negative factor narrows the interval and can invert it, so the first end may exceed
+    /// the second. <c>NaN</c> adds no extension, and equal values never extend. An infinite end, from an infinite factor
+    /// or an overflowing extension, is cut at the bound on its side, so negative infinity flips to the opposite bound. A
+    /// finite end is not clamped to the bounds.
+    /// </remarks>
+    public static (double First, double Second) BlendEnds(double better, double worse, double alpha, double beta, double low, double high)
     {
         var betterIsLower = better <= worse;
         var lower = Math.Min(better, worse) - Extension(better, worse, betterIsLower ? alpha : beta);

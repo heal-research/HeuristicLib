@@ -35,12 +35,9 @@ public sealed record ProbabilisticTreeCreator
     public override ExpressionTree CreateCandidate(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
     {
         var requestedLength = RequestedLengthDistribution?.Sample(random);
-        return ProbabilisticTreeCreation.Create(random, searchSpace, requestedLength);
+        return Create(random, searchSpace, requestedLength);
     }
-}
 
-public static class ProbabilisticTreeCreation
-{
     public static ExpressionTree Create(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int? requestedLength = null)
     {
         var root = CreateSubtree(random, searchSpace, searchSpace.MaximumLength, searchSpace.MaximumDepth, requestedLength);

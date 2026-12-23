@@ -14,8 +14,8 @@ Each composition coordinates child operators. For custom policies, [write a comp
 
 | Composition                          | Coordination semantics                                                                                        | Helpers and examples                                                                                        | Applicability                                                |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Weighted alternatives per item       | Chooses a child independently for each item of a call, invokes grouped child batches and restores input order | `ChoosePerItem`                                                                                             | Creators, crossovers, mutators, evaluators and refiners      |
-| Weighted alternatives per invocation | Chooses one child for the complete operation invocation                                                       | `ChoosePerInvocation`                                                                                       | Every operation-parameterized operator                       |
+| Weighted alternatives per item       | Chooses a child independently for each item of a call, invokes grouped child batches and restores input order | `ChoosePerItemOperator`                                                                                     | Creators, crossovers, mutators, evaluators and refiners      |
+| Weighted alternatives per invocation | Chooses one child for the complete operation invocation                                                       | `ChoosePerInvocationOperator`                                                                               | Every operation-parameterized operator                       |
 | Conditional application              | Chooses between an operation and role specific unchanged behavior                                             | `mutator.AppliedAtRate(...)`, `crossover.AppliedAtRate(...)`, `refiner.AppliedAtRate(...)`                  | Mutators, crossovers and refiners                            |
 | Sequential composition               | Passes each stage result to the next stage in order                                                           | `PipelineMutator`, `PipelineRefiner`, `PipelineInterceptor`                                                 | Mutators, refiners and interceptors                          |
 | Repeated composition                 | Feeds a result back into the same child for a configured number of iterations                                 | `IteratedRefiner`                                                                                           | Refiners                                                     |
@@ -50,13 +50,13 @@ Should every item choose independently, or should the whole batch follow one pol
 
 <ChoiceGranularity>
 
-One mutation call of six candidates with two children, A and B. `ChoosePerItem` draws for each candidate and calls each chosen child once. `ChoosePerInvocation` draws once for the call.
+One mutation call of six candidates with two children, A and B. `ChoosePerItemOperator` draws for each candidate and calls each chosen child once. `ChoosePerInvocationOperator` draws once for the call.
 
 </ChoiceGranularity>
 
-**Per item.** `ChoosePerItem` groups items by child, calls each selected child once and restores input order. Each item must yield one result. Items are requested candidates, crossover parent groups or individual inputs to mutation, evaluation or refinement.
+**Per item.** `ChoosePerItemOperator` groups items by child, calls each selected child once and restores input order. Each item must yield one result. Items are requested candidates, crossover parent groups or individual inputs to mutation, evaluation or refinement.
 
-**Per invocation.** `ChoosePerInvocation` passes the entire input and generator to one child. This works for any operation, including selectors and custom operators.
+**Per invocation.** `ChoosePerInvocationOperator` passes the entire input and generator to one child. This works for any operation, including selectors and custom operators.
 
 ### Set the weights
 
@@ -72,19 +72,19 @@ Both forms reject an empty child collection. Supply one weight per child or omit
 :::
 
 ```csharp
-var creator = ChoosePerItem.Create(
+var creator = ChoosePerItemOperator.Create(
     [uniformCreator, normalCreator],
     [0.75, 0.25]);
 
-var mutator = ChoosePerItem.Create(
+var mutator = ChoosePerItemOperator.Create(
     [smallMutation, largeMutation],
     [0.8, 0.2]);
 
-var selector = ChoosePerInvocation.Create(
+var selector = ChoosePerInvocationOperator.Create(
     [tournamentSelector, proportionalSelector],
     [0.6, 0.4]);
 
-var evaluator = ChoosePerInvocation.Create(
+var evaluator = ChoosePerInvocationOperator.Create(
     [exactEvaluator, surrogateEvaluator],
     [0.1, 0.9]);
 ```
@@ -372,7 +372,7 @@ var constructed = new OperatorCountBudgetAlgorithm<RealVector, PopulationState<R
 
 ## Observation and inspection boundaries
 
-Source counters, durations, analyzers and `Observing`, placed with `Substitute`, add `Counted`, `Timed` or `Observed` wrappers around the configurations they select.
+Source counters, durations, analyzers and `Observing`, placed with `Substitute`, add `CountedOperator`, `TimedOperator` or `ObservedOperator` wrappers around the configurations they select.
 
 Measure `TransformedCrossover` to include mutation or its child crossover to exclude it. Name a child with `mutator.Named("exploration")` for easy selection.
 

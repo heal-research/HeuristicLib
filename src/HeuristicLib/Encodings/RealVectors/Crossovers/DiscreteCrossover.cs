@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Operators.Crossovers;
 using HEAL.HeuristicLib.Random;
@@ -12,6 +13,7 @@ namespace HEAL.HeuristicLib.Encodings.RealVectors;
 /// Described as discrete recombination by Beyer and Schwefel (2002), Evolution Strategies: A Comprehensive
 /// Introduction, Natural Computing 1(1).
 /// </remarks>
+[Configuration("RealVector.DiscreteCrossover")]
 public record DiscreteCrossover : SingleCandidateCrossover<RealVector>, IOperatorContract<RealVector>
 {
     public bool? Ensures(ICandidateInvariant<RealVector> invariant) => invariant switch

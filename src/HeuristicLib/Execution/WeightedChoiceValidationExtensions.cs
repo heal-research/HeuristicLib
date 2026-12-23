@@ -2,8 +2,8 @@ namespace HEAL.HeuristicLib.Execution;
 
 /// <summary>Checks of a configuration that chooses among its children by weight.</summary>
 /// <remarks>
-/// <c>ChoosePerInvocation</c> and <c>ChoosePerItem</c> check their children and weights with it, and a weighted choice of
-/// your own can do the same.
+/// <c>ChoosePerInvocationOperator</c> and <c>ChoosePerItemOperator</c> check their children and weights with it, and a
+/// weighted choice of your own can do the same.
 /// </remarks>
 public static class WeightedChoiceValidationExtensions
 {

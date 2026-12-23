@@ -385,7 +385,7 @@ See [Algorithm](#algorithm), [Clock](#clock), [Iteration](#iteration).
 
 ### Observation source
 
-An observation source names a boundary of one configuration at which observations are captured: `Invocations` on an operator for its successful invocations, or `Iterations` and `Calls` on an algorithm for its yielded states and for call starts and outcomes. `ObservationSource<TObservation>` represents it, and `ObservationSource.Create` supports a consumer-defined role.
+An observation source names a boundary of one configuration at which observations are captured: `Invocations` on an operator for its successful invocations, or `Iterations` and `Calls` on an algorithm for its yielded states and for call starts and outcomes. `ObservationSource<TObservation>` represents it. `ObservationSource.Create` creates the source of an operation of your own, of an algorithm boundary that your own observation record names, and of a consumer-defined role.
 
 Creating a source installs nothing. An analyzer places the wrapper that captures its observations, and `Observing` forwards them to a callback without collecting a result.
 

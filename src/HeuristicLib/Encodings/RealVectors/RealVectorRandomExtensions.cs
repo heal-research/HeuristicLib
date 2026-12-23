@@ -15,8 +15,8 @@ public static class RealVectorRandomExtensions
             var result = new double[length];
             for (var i = 0; i < length; i++)
             {
-                var low = minimum.Count == 1 ? minimum[0] : minimum[i];
-                var high = maximum.Count == 1 ? maximum[0] : maximum[i];
+                var low = minimum.BroadcastAt(i);
+                var high = maximum.BroadcastAt(i);
                 result[i] = random.NextDouble(low, high);
             }
 
@@ -31,8 +31,8 @@ public static class RealVectorRandomExtensions
             var result = new double[length];
             for (var i = 0; i < length; i++)
             {
-                var mu = mean.Count == 1 ? mean[0] : mean[i];
-                var sigma = std.Count == 1 ? std[0] : std[i];
+                var mu = mean.BroadcastAt(i);
+                var sigma = std.BroadcastAt(i);
                 result[i] = random.NextNormal(mu, sigma);
             }
 

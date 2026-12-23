@@ -9,6 +9,8 @@ namespace HEAL.HeuristicLib.Encodings.IntegerVectors;
 [CollectionBuilder(typeof(IntegerVectorBuilder), nameof(IntegerVectorBuilder.Create))]
 public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
 {
+    private const double IntegerBoundaryTolerance = 1e-12;
+
     public IntegerVector(params ImmutableArray<int> elements)
         : base(elements)
     { }
@@ -67,7 +69,52 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
         return input[dimension];
     }
 
-    private int BroadcastAt(int dimension) => this[Count == 1 ? 0 : dimension];
+    /// <summary>Converts a value to the largest integer not above it, within the bounds.</summary>
+    /// <remarks>
+    /// A value at most 1e-12 below an integer counts as that integer, so that rounding errors do not lose a step.
+    /// <c>NaN</c> becomes zero, which is then clamped, and a value outside the bounds becomes the nearer bound.
+    /// </remarks>
+    public static int FloorToInteger(double value, int minimum, int maximum)
+    {
+        return ToInteger(value, minimum, maximum, MidpointRounding.ToNegativeInfinity);
+    }
+
+    /// <summary>Converts a value to the smallest integer not below it, within the bounds.</summary>
+    /// <remarks>
+    /// A value at most 1e-12 above an integer counts as that integer, so that rounding errors do not add a step.
+    /// <c>NaN</c> becomes zero, which is then clamped, and a value outside the bounds becomes the nearer bound.
+    /// </remarks>
+    public static int CeilToInteger(double value, int minimum, int maximum)
+    {
+        return ToInteger(value, minimum, maximum, MidpointRounding.ToPositiveInfinity);
+    }
+
+    /// <summary>Converts a value to the nearest integer within the bounds, rounding a midpoint away from zero.</summary>
+    /// <remarks>
+    /// <c>NaN</c> becomes zero, which is then clamped, and a value outside the bounds becomes the nearer bound.
+    /// </remarks>
+    public static int RoundToInteger(double value, int minimum, int maximum)
+    {
+        return ToInteger(value, minimum, maximum, MidpointRounding.AwayFromZero);
+    }
+
+    internal static int ToInteger(double value, int minimum, int maximum, MidpointRounding rounding)
+    {
+        if (double.IsNaN(value))
+            return Math.Clamp(0, minimum, maximum);
+        if (value <= minimum)
+            return minimum;
+        if (value >= maximum)
+            return maximum;
+
+        var rounded = rounding switch
+        {
+            MidpointRounding.ToNegativeInfinity => Math.Floor(value + IntegerBoundaryTolerance),
+            MidpointRounding.ToPositiveInfinity => Math.Ceiling(value - IntegerBoundaryTolerance),
+            _ => Math.Round(value, rounding)
+        };
+        return (int)Math.Clamp(rounded, minimum, maximum);
+    }
 
     public static IntegerVector Add(IntegerVector a, IntegerVector b)
     {

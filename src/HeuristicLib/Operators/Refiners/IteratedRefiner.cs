@@ -32,8 +32,8 @@ public sealed record IteratedRefiner<TCandidate>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    public IteratedRefiner(IOperator<Refinement, TCandidate> childRefiner, int iterations)
-        : base(childRefiner)
+    public IteratedRefiner(IOperator<Refinement, TCandidate> childOperator, int iterations)
+        : base(childOperator)
     {
         Iterations = iterations;
     }

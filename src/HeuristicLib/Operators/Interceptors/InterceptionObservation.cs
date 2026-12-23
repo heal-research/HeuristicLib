@@ -54,7 +54,9 @@ public static class InterceptionObservations
             ObservationSource.Create<Interception<TSearchState>, TCandidate, InterceptionObservation<TCandidate, TSearchState>>(interceptor);
 
         /// <summary>Records this interceptor's successful calls into the receiver, wherever this configuration is placed.</summary>
-        public Observed<Interception<TSearchState>, TCandidate, InterceptionObservation<TCandidate, TSearchState>> Observed(IObservationReceiver<InterceptionObservation<TCandidate, TSearchState>> receiver) =>
-            new(interceptor, receiver);
+        public ObservedOperator<Interception<TSearchState>, TCandidate, InterceptionObservation<TCandidate, TSearchState>> Observed(IObservationReceiver<InterceptionObservation<TCandidate, TSearchState>> receiver)
+        {
+            return new(interceptor, receiver);
+        }
     }
 }

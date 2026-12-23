@@ -35,8 +35,8 @@ public interface IOperation<TSelf> where TSelf : IOperation<TSelf>
 /// <summary>An operation whose calls split into items that each yield one result, such as mutated parents or evaluated candidates.</summary>
 /// <remarks>
 /// Routing is what an item operation adds: <see cref="Route{TCandidate, TSearchState}"/> runs
-/// each item of a call on another executor, which lets <see cref="ChoosePerItem{TOperation, TCandidate}"/> choose a
-/// child per item.
+/// each item of a call on another executor, which lets
+/// <see cref="ChoosePerItemOperator{TOperation, TCandidate}"/> choose a child per item.
 /// </remarks>
 public interface IItemOperation<TSelf> : IOperation<TSelf> where TSelf : IItemOperation<TSelf>
 {

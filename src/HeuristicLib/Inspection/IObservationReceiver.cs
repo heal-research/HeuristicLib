@@ -5,8 +5,8 @@ namespace HEAL.HeuristicLib.Inspection;
 /// <summary>The part of a configuration node that takes observations of one type.</summary>
 /// <remarks>
 /// An analyzer implements this interface for every observation type it accepts, and so does any other configuration
-/// node that an <c>Observed</c> wrapper places, such as a clock that observes. Observed wrappers bind its recorder
-/// during construction. Implementations must coordinate concurrent observations into the same result; a callback-only
+/// node that an <c>ObservedOperator</c> or <c>ObservedAlgorithm</c> wrapper places, such as a clock that observes. Both
+/// wrappers bind its recorder during construction. Implementations must coordinate concurrent observations into the same result; a callback-only
 /// receiver may publish no result.
 /// </remarks>
 public interface IObservationReceiver<in TObservation>

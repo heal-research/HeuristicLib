@@ -43,11 +43,11 @@ public sealed class OperatorRandomStreamTests
         ["AnyTerminator"] = (2, (recorder, scope, random) => scope.Resolve(AnyTerminator.Create(recorder.Record(Terminator), recorder.Record(Terminator))).IsTerminalState(State, random)),
         ["AllTerminator"] = (2, (recorder, scope, random) => scope.Resolve(AllTerminator.Create(recorder.Record(new AlwaysTerminator()), recorder.Record(Terminator))).IsTerminalState(State, random)),
         ["PipelineInterceptor"] = (2, (recorder, scope, random) => scope.Resolve(PipelineInterceptor.Create(recorder.Record(Interceptor), recorder.Record(Interceptor))).Transform(State, null, random)),
-        ["ChoosePerItem creation"] = (2, (recorder, scope, random) => scope.Resolve(ChoosePerItem.Create(recorder.Record(new OneCreator()), recorder.Record(new OneCreator()))).Create(8, random)),
-        ["ChoosePerItem crossover"] = (2, (recorder, scope, random) => scope.Resolve(ChoosePerItem.Create(recorder.Record(Crossover), recorder.Record(Crossover))).Cross(ParentPairs, random)),
-        ["ChoosePerItem mutation"] = (2, (recorder, scope, random) => scope.Resolve(ChoosePerItem.Create(recorder.Record(Mutator), recorder.Record(Mutator))).Mutate(Candidates, random)),
-        ["ChoosePerItem refinement"] = (2, (recorder, scope, random) => scope.Resolve(ChoosePerItem.Create(recorder.Record(Refiner), recorder.Record(Refiner))).Refine(Candidates, random)),
-        ["ChoosePerItem evaluation"] = (2, (recorder, scope, random) => scope.Resolve(ChoosePerItem.Create(recorder.Record(Evaluator), recorder.Record(Evaluator))).Evaluate(Candidates, random)),
+        ["ChoosePerItemOperator creation"] = (2, (recorder, scope, random) => scope.Resolve(ChoosePerItemOperator.Create(recorder.Record(new OneCreator()), recorder.Record(new OneCreator()))).Create(8, random)),
+        ["ChoosePerItemOperator crossover"] = (2, (recorder, scope, random) => scope.Resolve(ChoosePerItemOperator.Create(recorder.Record(Crossover), recorder.Record(Crossover))).Cross(ParentPairs, random)),
+        ["ChoosePerItemOperator mutation"] = (2, (recorder, scope, random) => scope.Resolve(ChoosePerItemOperator.Create(recorder.Record(Mutator), recorder.Record(Mutator))).Mutate(Candidates, random)),
+        ["ChoosePerItemOperator refinement"] = (2, (recorder, scope, random) => scope.Resolve(ChoosePerItemOperator.Create(recorder.Record(Refiner), recorder.Record(Refiner))).Refine(Candidates, random)),
+        ["ChoosePerItemOperator evaluation"] = (2, (recorder, scope, random) => scope.Resolve(ChoosePerItemOperator.Create(recorder.Record(Evaluator), recorder.Record(Evaluator))).Evaluate(Candidates, random)),
         ["Retry"] = (3, (recorder, scope, random) => scope.Resolve(recorder.Record(new FailingMutator(failures: 2)).Retry(3)).Mutate(Candidates, random))
     };
 
@@ -60,7 +60,7 @@ public sealed class OperatorRandomStreamTests
     public void Composition_GivesEveryChildCallItsOwnStream(string name)
     {
         var recorder = new StreamRecorder();
-        var scope = ResolutionScope.Create().For<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(MetaAlgorithmTestHelpers.CreateIntegerProblem());
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>(MetaAlgorithmTestHelpers.CreateIntegerProblem());
 
         Compositions[name].Call(recorder, scope, RandomNumberGenerator.Create(42));
 

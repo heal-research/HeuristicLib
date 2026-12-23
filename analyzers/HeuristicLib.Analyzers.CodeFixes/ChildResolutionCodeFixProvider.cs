@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Composition;
+using HEAL.HeuristicLib.Analyzers.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
@@ -46,9 +47,10 @@ public sealed class ChildResolutionCodeFixProvider : CodeFixProvider
 
         // A leaf hook names its role. A run-generic operator hook returns its executor untyped, as ResolveOperator does; a
         // run-generic algorithm hook returns the executor its typed scope's Resolve infers.
-        replacement = !scopeType.IsGenericType
-            ? CreateResolve(model, member.Expression, scope, hook.ReturnType)
-            : CreateInvocation(scope, SyntaxFactory.IdentifierName(ExecutionTypes.Is(hook.ReturnType, "IExecutor") ? "ResolveOperator" : "Resolve"), member.Expression);
+        var runGenericResolve = ExecutionTypes.Is(hook.ReturnType, "IExecutor") ? "ResolveOperator" : "Resolve";
+        replacement = scopeType.IsGenericType
+            ? CreateInvocation(scope, SyntaxFactory.IdentifierName(runGenericResolve), member.Expression)
+            : CreateResolve(model, member.Expression, scope, hook.ReturnType);
         return true;
     }
 

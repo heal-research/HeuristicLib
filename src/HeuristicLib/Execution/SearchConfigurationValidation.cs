@@ -106,6 +106,14 @@ public static class SearchConfigurationValidation
         return new ValidationReport(diagnostics.ToValueArray());
     }
 
+    /// <summary>Reports execution signature mismatches in the graph without checking settings or requiring a problem instance.</summary>
+    public static ValidationReport Validate(IConfigurationNode configuration, ExecutionSignature execution)
+    {
+        var diagnostics = new List<ValidationDiagnostic>();
+        ReportMismatch(configuration, "", execution, diagnostics);
+        return new ValidationReport(diagnostics.ToValueArray());
+    }
+
     /// <summary>Throws when <paramref name="configuration"/> cannot run with its own settings, leaving its children to their own construction.</summary>
     internal static void RequireValid(IConfigurationNode configuration, IProblem? problem, ISearchSpace? searchSpace)
     {

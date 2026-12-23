@@ -1,0 +1,71 @@
+# Finding compatible components
+
+Offer users only the components that fit. A compatibility query checks every catalog entry against a slot and reports whether it is compatible, conditional or incompatible. It constructs nothing, so it also works on an incomplete draft.
+
+The examples build a genetic algorithm for `IAlgorithm<RealVector>` that mutates one position with Gaussian noise of strength 0.1, for the four-dimensional Sphere problem.
+
+::: details Namespaces for the examples
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#imports{csharp}
+:::
+
+## Choose a root algorithm
+
+Before a draft exists, ask which entries fit the root slot:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#compatibility-root{csharp}
+
+The execution signature names the search space, problem and search state of the planned run. Here they are the bounded real-vector search space of a `TestFunctionProblem` and the `PopulationState<RealVector>` that a genetic algorithm produces. Omit the signature when the problem is still unknown.
+
+`FindCompatible` returns one `ConfigurationMatch` for each describable entry, ordered by identifier. A match holds the entry's description bound to the slot, its `Compatibility` and a `Reason` unless it is compatible.
+
+The genetic algorithm is `Conditional` with the reason `Execution support depends on the selected children.` Its creator, crossover and mutator are still to be chosen. `RealVector.GaussianMutator` is `Incompatible`, because a mutator is no algorithm. Pass a closed configuration class or interface as the root. An open type such as `IAlgorithm<>` throws an `ArgumentException`.
+
+## Fill a child slot
+
+Query a draft when a user opens a child selector. The draft needs only the owners along the path. Continue with the catalog and execution from above:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#compatibility-slot{csharp}
+
+The identifier, decision and reason are what an editor displays or sends to a client. Three entries are not incompatible with the mutation slot:
+
+| Entry                        | Sphere execution | No execution | Unbounded real vectors |
+| ---------------------------- | ---------------- | ------------ | ---------------------- |
+| `RealVector.GaussianMutator` | Compatible       | Conditional  | Incompatible           |
+| `PipelineMutator`            | Conditional      | Conditional  | Conditional            |
+| `Counted`                    | Conditional      | Conditional  | Conditional            |
+
+Gaussian mutation clamps to the bounds of the search space. With the Sphere execution it is compatible. Without an execution its reason is `Execution requirements remain unchecked.` Over `ISearchSpace<RealVector>`, which has no bounds, the reason is `The declared search space, problem or search state rejects this execution.`
+
+The pipeline and the counting wrapper stay conditional with the same reason as the genetic algorithm. Their support depends on the mutators they will hold. Every other entry, such as `TournamentSelector`, is incompatible with a mutation slot.
+
+- **Compatible** means that the declared slot and the known execution requirements fit.
+- **Conditional** means that the decision depends on something still open: an unresolved type argument, a missing execution, the children still to be selected or the instance's own support check.
+- **Incompatible** means that a declared requirement fails.
+
+A path can cross references and list entries, such as `Mutator.ChildOperators[0]`. The owners along the path must exist, but the target can be absent. Only child slots can be queried, so a setting such as `PopulationSize` throws an `ArgumentException`. For an input that holds references, offer the definitions already in the document instead.
+
+If you hold the slot's description, for example `Parameters["Mutator"]` of the [bound genetic algorithm](./descriptions#describe-an-entry-for-a-slot), `catalog.FindCompatible(slot, execution)` gives the same answer.
+
+## Replace a child
+
+When the slot already holds a child, the query answers what could replace it. The current child does not constrain the answer. Querying `Mutator` in a complete document with a Gaussian mutator lists the same three mutators as the empty slot.
+
+Siblings, other list entries and other uses of a referenced definition still constrain the answer. In a cycle, the other algorithms determine the search state:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#compatibility-replace{csharp}
+
+`Algorithms[0]` asks what could replace the only algorithm. Nothing else in the cycle names a search state, so `SharingAlgorithm`, which takes its search state from the algorithm it wraps, stays unbound and conditional. `Algorithms[1]` asks what could follow the genetic algorithm. The genetic algorithm fixes the search state, so `SharingAlgorithm` binds to `SharingAlgorithm<RealVector, PopulationState<RealVector>>`. Neither query changes the draft.
+
+## Limits of the answer
+
+A compatibility query reads declarations only. Check the completed document with `CheckBuild` and validate the built algorithm before you run it, as [Constructing configurations](./construction) shows.
+
+- **Execution at the slot.** Pass the execution that the slot receives. A parent can map its children to a different execution, and the query never constructs the parent to learn that mapping. Omit the execution when you do not know it.
+- **Own support checks.** The query applies the static execution checks of the HeuristicLib base classes. A component that implements or overrides `Supports` itself stays conditional, even when you pass an execution.
+- **Generic matching.** Fully specified types match by CLR assignability, including covariance. Inference for open types matches type arguments exactly. It does not search for a common base type through variance and does not infer an argument from an array element type such as `T[]`. Constraints such as `class`, `struct`, `new()` or constraints between type parameters can remain unchecked.
+- **Several contracts.** An entry that can fill an open slot in more than one way stays conditional until the slot is refined.
+- **Skipped entries.** The query leaves out entries that cannot be described. `catalog.Validate()` reports why.
+
+## Next step
+
+[Write a configuration document](./documents) that records the chosen algorithm, mutator and settings.

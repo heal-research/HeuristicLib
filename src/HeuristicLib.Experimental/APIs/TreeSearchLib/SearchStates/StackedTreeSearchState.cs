@@ -21,26 +21,26 @@ public class StackedTreeSearchState<T, TS, TP, TM> : GenotypeAwareTreeSearchStat
     public StackedTreeSearchState(T genotype, TreeSearchContext context) : base(context)
     {
         candidate = genotype;
-        bound = BoundsEvaluator.Evaluate(candidate, RandomHelpers.NoRandom);
-        var t = isTerminal = Problem.IsTerminal(genotype, RandomHelpers.NoRandom);
+        bound = BoundsEvaluator.Evaluate(candidate, RandomNumberGenerator.NoRandom);
+        var t = isTerminal = Problem.IsTerminal(genotype, RandomNumberGenerator.NoRandom);
         if (!t)
             return;
 
-        quality = Problem.Evaluate([genotype], RandomHelpers.NoRandom)[0];
+        quality = Problem.Evaluate([genotype], RandomNumberGenerator.NoRandom)[0];
     }
 
     public StackedTreeSearchState(StackedTreeSearchState<T, TS, TP, TM> parent, TM move) : base(parent.Context)
     {
-        var g = candidate = Applier.Apply(parent.Genotype, move, RandomHelpers.NoRandom);
-        bound = BoundsEvaluator.Evaluate(parent.Bound, parent.Genotype, move, RandomHelpers.NoRandom);
-        var t = isTerminal = Problem.IsTerminal(g, RandomHelpers.NoRandom);
+        var g = candidate = Applier.Apply(parent.Genotype, move, RandomNumberGenerator.NoRandom);
+        bound = BoundsEvaluator.Evaluate(parent.Bound, parent.Genotype, move, RandomNumberGenerator.NoRandom);
+        var t = isTerminal = Problem.IsTerminal(g, RandomNumberGenerator.NoRandom);
         if (!t)
             return;
 
         if (parent.Quality != null)
-            quality = Evaluator.Evaluate(parent.Quality, parent.Genotype, move, RandomHelpers.NoRandom);
+            quality = Evaluator.Evaluate(parent.Quality, parent.Genotype, move, RandomNumberGenerator.NoRandom);
         else
-            quality = Problem.Evaluate([g], RandomHelpers.NoRandom)[0];
+            quality = Problem.Evaluate([g], RandomNumberGenerator.NoRandom)[0];
     }
 
     protected StackedTreeSearchState(StackedTreeSearchState<T, TS, TP, TM> other) : base(other)
@@ -59,7 +59,7 @@ public class StackedTreeSearchState<T, TS, TP, TM> : GenotypeAwareTreeSearchStat
     protected override StackedTreeSearchState<T, TS, TP, TM> Copy() => new(this);
 
     protected override IEnumerable<TM> Branches() =>
-        Creator.Moves(Genotype, RandomHelpers.NoRandom);
+        Creator.Moves(Genotype, RandomNumberGenerator.NoRandom);
 
     protected override StackedTreeSearchState<T, TS, TP, TM> Branch(TM move) => new(this, move);
 

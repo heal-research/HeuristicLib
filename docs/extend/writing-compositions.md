@@ -16,7 +16,7 @@ First check the [built-in compositions](/guide/fundamentals/operator-composition
 
 ### Decide what an empty list means
 
-`MultiOperator` accepts an empty `ChildOperators`, and your hook reads it from that property like any other. Decide what no children mean. `ChoosePerItem` and `ChoosePerInvocation` reject an empty collection in `Validate`, together with weights that are neither empty nor one per child, through `context.RequireWeightedChoice(ChildOperators, ChildOperatorsParameter, Weights, WeightsParameter)`. A weighted choice of your own can make the same check. `AnyTerminator` and `AllTerminator` return a fixed result.
+`MultiOperator` accepts an empty `ChildOperators`, and your hook reads it from that property like any other. Decide what no children mean. `ChoosePerItemOperator` and `ChoosePerInvocationOperator` reject an empty collection in `Validate`, together with weights that are neither empty nor one per child, through `context.RequireWeightedChoice(ChildOperators, ChildOperatorsParameter, Weights, WeightsParameter)`. A weighted choice of your own can make the same check. `AnyTerminator` and `AllTerminator` return a fixed result.
 
 ### Bind the children and split randomness
 

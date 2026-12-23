@@ -83,8 +83,8 @@ public record BreederGeneticAlgorithmMutator : SingleCandidateMutator<RealVector
             }
 
             var sign = random.NextBool() ? 1 : -1;
-            var lower = minimum[minimum.Count == 1 ? 0 : index];
-            var upper = maximum[maximum.Count == 1 ? 0 : index];
+            var lower = minimum.BroadcastAt(index);
+            var upper = maximum.BroadcastAt(index);
             var range = upper - lower;
             if (delta == 0 || range == 0)
                 continue;

@@ -6,7 +6,8 @@ namespace HEAL.HeuristicLib.Inspection;
 /// <summary>The observations of one algorithm's executor calls, such as <c>algorithm.Iterations</c> or <c>algorithm.Calls</c>.</summary>
 /// <remarks>
 /// The source creates a substitution placing a counting wrapper for a supplied counter. An iteration source also
-/// offers <c>Timing</c> for a supplied duration. Creating a source installs nothing.
+/// offers <c>Timing</c> for a supplied duration. Creating a source installs nothing. A boundary of your own gets its
+/// source from <c>ObservationSource.Create</c>.
 /// </remarks>
 public sealed class AlgorithmSource<TCandidate, TSearchState, TObservation> : ObservationSource<TObservation>
     where TSearchState : class, ISearchState

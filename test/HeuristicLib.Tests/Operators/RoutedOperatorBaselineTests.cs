@@ -49,27 +49,27 @@ public sealed class RoutedOperatorBaselineTests
             var random = RandomNumberGenerator.Create(seed);
             void Save(string role, IEnumerable<int> values) => snapshots.Add(role + seed,
                 string.Join(",", values) + ";next=" + random.NextInt(int.MaxValue) + ";calls=" + string.Join("/", log));
-            Save("creation", scope.Resolve(ChoosePerItem.Create([new Creator(100, log.Add), new Creator(200, log.Add)], [1.0, 3.0]))
+            Save("creation", scope.Resolve(ChoosePerItemOperator.Create([new Creator(100, log.Add), new Creator(200, log.Add)], [1.0, 3.0]))
                 .Create(12, random));
             random = RandomNumberGenerator.Create(seed);
             log.Clear();
-            Save("crossover", scope.Resolve(ChoosePerItem.Create([new DrawingCross(100, log.Add), new DrawingCross(200, log.Add)], [1.0, 3.0]))
+            Save("crossover", scope.Resolve(ChoosePerItemOperator.Create([new DrawingCross(100, log.Add), new DrawingCross(200, log.Add)], [1.0, 3.0]))
                 .Cross(parents, random));
             random = RandomNumberGenerator.Create(seed);
             log.Clear();
-            Save("mutation", scope.Resolve(ChoosePerItem.Create([new DrawingMutate(100, log.Add), new DrawingMutate(200, log.Add)], [1.0, 3.0]))
+            Save("mutation", scope.Resolve(ChoosePerItemOperator.Create([new DrawingMutate(100, log.Add), new DrawingMutate(200, log.Add)], [1.0, 3.0]))
                 .Mutate(inputs, random));
             random = RandomNumberGenerator.Create(seed);
             log.Clear();
-            Save("refinement", scope.Resolve(ChoosePerItem.Create([new DrawingRefine(100, log.Add), new DrawingRefine(200, log.Add)], [1.0, 3.0]))
+            Save("refinement", scope.Resolve(ChoosePerItemOperator.Create([new DrawingRefine(100, log.Add), new DrawingRefine(200, log.Add)], [1.0, 3.0]))
                 .Refine(inputs, random));
             random = RandomNumberGenerator.Create(seed);
             log.Clear();
-            Save("selection", scope.Resolve(ChoosePerInvocation.Create<Selection, int>([new DrawingSelect(100, log.Add), new DrawingSelect(200, log.Add)], [1.0, 3.0]))
+            Save("selection", scope.Resolve(ChoosePerInvocationOperator.Create<Selection, int>([new DrawingSelect(100, log.Add), new DrawingSelect(200, log.Add)], [1.0, 3.0]))
                 .Select(population, 12, random).Select(x => x.Candidate));
             random = RandomNumberGenerator.Create(seed);
             log.Clear();
-            Save("replacement", scope.Resolve(ChoosePerInvocation.Create<Replacement, int>([new DrawingReplace(100, log.Add), new DrawingReplace(200, log.Add)], [1.0, 3.0]))
+            Save("replacement", scope.Resolve(ChoosePerInvocationOperator.Create<Replacement, int>([new DrawingReplace(100, log.Add), new DrawingReplace(200, log.Add)], [1.0, 3.0]))
                 .Replace(population, population, 12, random).Select(x => x.Candidate));
         }
         return snapshots;

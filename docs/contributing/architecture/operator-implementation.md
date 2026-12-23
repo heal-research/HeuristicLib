@@ -49,7 +49,7 @@ An operator that reads a value adjusted during the run resolves an `IConfigurati
 
 `WrappingOperator<TOperation, TCandidate>` and `MultiOperator<TOperation, TCandidate>` serve every operation. They store one child or an ordered child collection, with `ChildOperator` and `ChildOperators` configuration properties. They declare their children, so `ExecutionSignature.Supports` asks them too, and they forward candidate contracts. Their protected `CreateExecutor<TSearchSpace, TProblem, TSearchState>(scope)` constructs an executor for the run's search-space, problem and state types on every build. Their executors hold the resolved children themselves: resolve current children through the typed scope inside `CreateExecutor`, keep private data in executor fields and read run results through their configurations, such as counters or durations. Existing executors keep their original children when a new context is resolved. [Writing compositions](/extend/writing-compositions) shows the authoring pattern.
 
-`ChoosePerItem` routes through `WeightedRouter<TChoice>`. It passes a router over the resolved children to its operation's `Route`, whose routed executor assigns every item of a call with the call's random number generator. Algorithm code uses the router directly. Create it with `WeightedRouter.Create(choices)` for uniform routing or `WeightedRouter.Create(choices, weights)`, using `WeightedIndexSampler` semantics. Weights are compiled once per router. Its `Route` overloads accept either inputs or an item count, an RNG and a handler that receives one choice, its batch of inputs or item positions and the RNG for that batch. It assigns every input before handling any batch, handles the batches in choice order, skips empty batches and restores results to their original positions. Each batch gets its own fork of the RNG, keyed by the choice's position. When every input goes to the same choice, that choice receives the original inputs and the RNG itself. Each handler must return exactly the batch size. A mismatch throws `InvalidOperationException`. `ChoosePerInvocation` chooses once for the whole invocation and samples its child from a `WeightedItemSampler<T>`, using the call's random number generator for the choice and the child.
+`ChoosePerItemOperator` routes through `WeightedRouter<TChoice>`. It passes a router over the resolved children to its operation's `Route`, whose routed executor assigns every item of a call with the call's random number generator. Algorithm code uses the router directly. Create it with `WeightedRouter.Create(choices)` for uniform routing or `WeightedRouter.Create(choices, weights)`, using `WeightedIndexSampler` semantics. Weights are compiled once per router. Its `Route` overloads accept either inputs or an item count, an RNG and a handler that receives one choice, its batch of inputs or item positions and the RNG for that batch. It assigns every input before handling any batch, handles the batches in choice order, skips empty batches and restores results to their original positions. Each batch gets its own fork of the RNG, keyed by the choice's position. When every input goes to the same choice, that choice receives the original inputs and the RNG itself. Each handler must return exactly the batch size. A mismatch throws `InvalidOperationException`. `ChoosePerInvocationOperator` chooses once for the whole invocation and samples its child from a `WeightedItemSampler<T>`, using the call's random number generator for the choice and the child.
 
 Algorithms use the router to apply parameter-derived behavior in their execution code. GA, OSGA, NSGA2 and ALPS create `WeightedRouter.AtRate(mutator, mutationRate)` in their executor constructor. The router owns the resolved mutator and a null pass-through choice, so the executor retains only the router for mutation. It routes each offspring to the mutator with the rate's probability, and the algorithm mutates only that batch. Rates at most zero, negative infinity and NaN route every offspring to null. Rates at least one and positive infinity route every offspring to the mutator, which receives the original offspring. Neither extreme draws from the RNG. The algorithms pass the router the mutation fork of the step's RNG and mutate with the RNG the handler receives. Observers count only offspring routed to the configured mutator. `WeightedRouter.AtRate(rate)` supplies boolean choices for callers that need a decision, and `AppliedAtRate` remains a configuration helper for explicitly configured compositions using the same rate weights.
 
@@ -81,6 +81,38 @@ The repository's Roslyn analyzers assist with common mistakes in every construct
 - `HLib0003` (`OperatorAuthoringAnalyzer`) reports direct mutation of configuration members outside construction, in operators, algorithms and consumer-defined roles alike. It has no code fix.
 
 Both rules are errors in the `Architecture` category. These diagnostics are guardrails, not a proof that every invariant is satisfied. They cannot reliably identify every indirect mutation through a referenced collection, helper object or delegate.
+
+## Optional parameter generation
+
+Add the optional `HEAL.HeuristicLib.Analyzers` package to the project that declares the record. Use the same version as `HEAL.HeuristicLib` and set `PrivateAssets="all"` to keep the tooling local. The core package works independently, including [configuration documents](/guide/configuration/documents).
+
+Import `HEAL.HeuristicLib.Execution` for the assembly-local `[Parameter]` attribute. A property annotation selects generation for the record. Use `[property: Parameter]` on a positional record parameter.
+
+```csharp
+public sealed partial record LocalOffset([property: Parameter] double Offset)
+    : IConfigurationNode<IAdaptation>
+{
+    public IAdaptation CreateExecutionNode(ResolutionScope scope) =>
+        new AdaptedOffset { Offset = Offset };
+}
+```
+
+The generated partial declaration adds `LocalOffset.OffsetParameter`, the static `Parameters` list and `GetParameters()`. A derived record includes the base parameters first. The typed descriptor supports `LocalOffset.OffsetParameter.With(offset, 0.75)`. Generation leaves discovery unchanged. Only a separate `[Configuration("stable-id")]` declaration from `HEAL.HeuristicLib.Configuration` opts a concrete type into discovery.
+
+Use a public or internal top-level partial record implementing `IConfigurationNode`. Mark each public init property. The generator decides each declaration by the property's declared type:
+
+- `Parameter` for a single child configuration, also when an interface or an abstract configuration type declares the slot.
+- `SettingParameter` for plain data: a concrete type that is no configuration and whose type arguments and collection elements are plain data. Numbers, strings, enums, `CountOrFraction`, `RealVector`, `TimeSpan` and a consumer's `Waypoint` record qualify, as do their nullable forms.
+
+Generation never looks for converters. Whether a host can save and rebuild a generated setting depends on the converters of its catalog, as [advanced configuration authoring](/extend/configuration-advanced) describes.
+
+Keep a record's declarations handwritten when a property's type could hold a configuration that a setting would hide from walks: a list or another collection of configurations, a reference list, a delegate, a type parameter, an interface or abstract type that is no configuration, `object`, or a collection without an element type. Also keep them handwritten for custom child execution or search space mappings. The generator does not inspect a type's members, so a concrete type that stores configurations in its members becomes a setting, as it would for a handwritten `Parameter`. Make such a value a configuration of its own instead.
+
+- `HLib0009` is a generation error. It reports unsupported marked records, omitted public init annotations, property types that could hold configurations, conflicts with handwritten declarations, hidden base properties and a base that implements `IConfigurationNode.GetParameters` explicitly, which would hide the generated override.
+- `HLib0004` warns when a stored member is absent from the returned parameters. It checks configuration records, structs and classes with parameter declarations, including inherited ones. Classes without declarations can represent identity-based leaves such as counters.
+- `HLib0005` warns when a `GetParameters()` override omits the call to `base.GetParameters()`.
+
+The two warnings apply independently of generation. They follow simple return expressions, collection expressions, static lists and descriptors named with `nameof`, string literals or constants of the same type. A helper that assembles a list or a method with complex control flow needs review. A computed property without storage needs no declaration. Explain any intentional omission when suppressing a warning.
 
 ## Algorithms use the explicit path
 

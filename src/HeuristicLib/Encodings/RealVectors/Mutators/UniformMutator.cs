@@ -52,8 +52,8 @@ public record UniformMutator : SingleCandidateMutator<RealVector, BoundedRealVec
         double[] result = [.. candidate];
         foreach (var index in random.NextPositions(positions, candidate.Count))
         {
-            var low = minimum[minimum.Count == 1 ? 0 : index];
-            var high = maximum[maximum.Count == 1 ? 0 : index];
+            var low = minimum.BroadcastAt(index);
+            var high = maximum.BroadcastAt(index);
             result[index] = random.NextDouble(low, high);
         }
 

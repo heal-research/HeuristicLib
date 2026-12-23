@@ -53,7 +53,7 @@ public sealed class BalancedTreeCreatorTests
         const double nextDraw = 0.625;
         var random = new SequenceRandomNumberGenerator(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, nextDraw);
 
-        var expression = BalancedTreeCreation.Create(
+        var expression = BalancedTreeCreator.Create(
             random,
             searchSpace,
             requestedLength: 7);
@@ -80,7 +80,7 @@ public sealed class BalancedTreeCreatorTests
             0.0, 0.99,  // When deeper growth is possible, allow and select a terminal.
             0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
 
-        var expression = BalancedTreeCreation.Create(random, space, requestedLength: 7, irregularity: 0.5);
+        var expression = BalancedTreeCreator.Create(random, space, requestedLength: 7, irregularity: 0.5);
 
         expression.Length.ShouldBe(7);
         expression.Root.GetChild(0).Arity.ShouldBe(2);
@@ -93,7 +93,7 @@ public sealed class BalancedTreeCreatorTests
     {
         var searchSpace = CreateBinarySearchSpace(maximumLength: 5, maximumDepth: 4);
 
-        var expression = BalancedTreeCreation.Create(
+        var expression = BalancedTreeCreator.Create(
             RandomNumberGenerator.Create(123),
             searchSpace,
             requestedLength: 5);
@@ -113,7 +113,7 @@ public sealed class BalancedTreeCreatorTests
     {
         var searchSpace = CreateBinarySearchSpace(maximumLength: 4, maximumDepth: 3);
 
-        var expression = BalancedTreeCreation.Create(
+        var expression = BalancedTreeCreator.Create(
             RandomNumberGenerator.Create(123),
             searchSpace,
             requestedLength: 4);
@@ -127,7 +127,7 @@ public sealed class BalancedTreeCreatorTests
     {
         var searchSpace = CreateBinarySearchSpace(maximumLength: 15, maximumDepth: 2);
 
-        var expression = BalancedTreeCreation.Create(
+        var expression = BalancedTreeCreator.Create(
             RandomNumberGenerator.Create(123),
             searchSpace,
             requestedLength: 15);
@@ -147,7 +147,7 @@ public sealed class BalancedTreeCreatorTests
             variables: ["x0"],
             constants: []);
 
-        var expression = BalancedTreeCreation.Create(
+        var expression = BalancedTreeCreator.Create(
             RandomNumberGenerator.Create(123),
             searchSpace,
             requestedLength: 15);
@@ -166,7 +166,7 @@ public sealed class BalancedTreeCreatorTests
             variables: ["x0"],
             constants: []);
 
-        var expression = BalancedTreeCreation.Create(
+        var expression = BalancedTreeCreator.Create(
             RandomNumberGenerator.Create(123),
             searchSpace,
             requestedLength: 4);
@@ -221,7 +221,7 @@ public sealed class BalancedTreeCreatorTests
         var searchSpace = CreateBinarySearchSpace(maximumLength: 7, maximumDepth: 3);
 
         var error = Should.Throw<ArgumentOutOfRangeException>(() =>
-            BalancedTreeCreation.CreateSubtree(
+            BalancedTreeCreator.CreateSubtree(
                 new SequenceRandomNumberGenerator(),
                 searchSpace,
                 maximumLength,
@@ -236,7 +236,7 @@ public sealed class BalancedTreeCreatorTests
         var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation], ["x0"], constants: []);
 
         var error = Should.Throw<ArgumentOutOfRangeException>(() =>
-            BalancedTreeCreation.CreateSubtree(new SequenceRandomNumberGenerator(), space, maximumLength: 3,
+            BalancedTreeCreator.CreateSubtree(new SequenceRandomNumberGenerator(), space, maximumLength: 3,
                 maximumDepth: 3, requestedLength: 4));
 
         error.ParamName.ShouldBe("requestedLength");

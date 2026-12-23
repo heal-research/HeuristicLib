@@ -62,7 +62,7 @@ public sealed class ProbabilisticTreeCreatorTests
             0.0,
             0.0);
 
-        var expression = ProbabilisticTreeCreation.Create(random, searchSpace, requestedLength: 5);
+        var expression = ProbabilisticTreeCreator.Create(random, searchSpace, requestedLength: 5);
 
         expression.ToInfixString().ShouldBe("(x0 + (x0 + x0))");
         expression.Length.ShouldBe(5);
@@ -80,7 +80,7 @@ public sealed class ProbabilisticTreeCreatorTests
             variables: ["x0"],
             constants: []);
 
-        var expression = ProbabilisticTreeCreation.Create(
+        var expression = ProbabilisticTreeCreator.Create(
             RandomNumberGenerator.Create(123),
             searchSpace,
             requestedLength: 4);
@@ -99,7 +99,7 @@ public sealed class ProbabilisticTreeCreatorTests
             variables: ["x0"],
             constants: []);
 
-        var expression = ProbabilisticTreeCreation.Create(
+        var expression = ProbabilisticTreeCreator.Create(
             RandomNumberGenerator.Create(123),
             searchSpace,
             requestedLength: 4);
@@ -120,7 +120,7 @@ public sealed class ProbabilisticTreeCreatorTests
             variables: ["x0"],
             constants: []);
 
-        var expression = ProbabilisticTreeCreation.Create(
+        var expression = ProbabilisticTreeCreator.Create(
             RandomNumberGenerator.Create(123),
             searchSpace,
             requestedLength: 15);
@@ -139,7 +139,7 @@ public sealed class ProbabilisticTreeCreatorTests
         var space = new ExpressionTreeSearchSpace(2, 3, operations, ["x0"], constants: []);
         var random = new SequenceRandomNumberGenerator(0.0, 0.0, 0.0);
 
-        var expression = ProbabilisticTreeCreation.Create(random, space, requestedLength: 2);
+        var expression = ProbabilisticTreeCreator.Create(random, space, requestedLength: 2);
 
         expression.Root.Arity.ShouldBe(expectedArity);
         expression.Length.ShouldBe(expectedLength);
@@ -164,7 +164,7 @@ public sealed class ProbabilisticTreeCreatorTests
             constants: []);
 
         var error = Should.Throw<ArgumentOutOfRangeException>(() =>
-            ProbabilisticTreeCreation.CreateSubtree(
+            ProbabilisticTreeCreator.CreateSubtree(
                 new SequenceRandomNumberGenerator(),
                 searchSpace,
                 maximumLength,
@@ -179,7 +179,7 @@ public sealed class ProbabilisticTreeCreatorTests
         var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation], ["x0"], constants: []);
 
         var error = Should.Throw<ArgumentOutOfRangeException>(() =>
-            ProbabilisticTreeCreation.CreateSubtree(new SequenceRandomNumberGenerator(), space, maximumLength: 3,
+            ProbabilisticTreeCreator.CreateSubtree(new SequenceRandomNumberGenerator(), space, maximumLength: 3,
                 maximumDepth: 3, requestedLength: 4));
 
         error.ParamName.ShouldBe("requestedLength");

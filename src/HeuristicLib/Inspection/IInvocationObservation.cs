@@ -10,7 +10,7 @@ namespace HEAL.HeuristicLib.Inspection;
 /// <remarks>
 /// Declare it on the record of an operation of your own, as built-in operations do: <c>Wrap</c> returns an executor of the
 /// operation that passes each successful call of <c>executor</c> to <c>record</c>. Everything that collects observations,
-/// such as <c>Observed</c> and traces, then works for that operation.
+/// such as <c>ObservedOperator</c> and traces, then works for that operation.
 /// </remarks>
 public interface IInvocationObservation<TOperation, TCandidate, TSelf>
     where TSelf : IInvocationObservation<TOperation, TCandidate, TSelf>

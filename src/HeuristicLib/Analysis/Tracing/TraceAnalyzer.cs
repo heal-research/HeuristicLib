@@ -10,8 +10,8 @@ namespace HEAL.HeuristicLib.Analysis;
 /// The analyzer holds immutable settings only: its sources, clocks, retention and value function.
 /// Each run creates its own <see cref="Trace{TValue}"/>, read with <c>run.Result(trace)</c>, so reusing one
 /// analyzer for several runs gives each run an independent trace. Attach it with <c>CreateRun</c>, which wraps its
-/// sources wherever the configuration holds them, or place it explicitly with an <c>Observed</c> wrapper, which records
-/// into the same result. Value functions are delegates, so a configuration holding the analyzer is not persistable.
+/// sources wherever the configuration holds them, or place it explicitly with <c>Observed</c>, which records into
+/// the same result. Value functions are delegates, so a configuration holding the analyzer is not persistable.
 /// </para>
 /// <para>
 /// A trace observes each boundary once, by its configuration and observation type, so a source given twice counts

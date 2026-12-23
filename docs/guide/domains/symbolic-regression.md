@@ -92,11 +92,11 @@ Setting `0.9` gives the conventional bias toward internal nodes (Koza, 1992).
 
 Node replacement and shrinking are the point and shrink mutations of Poli et al. (2008).
 
-Combine them with the general `ChoosePerItem` rather than a symbolic-expression
+Combine them with the general `ChoosePerItemOperator` rather than a symbolic-expression
 specific multi-mutator:
 
 ```csharp
-Mutator = new ChoosePerItem<Mutation, ExpressionTree>(
+Mutator = new ChoosePerItemOperator<Mutation, ExpressionTree>(
     [new NodeReplacementMutator(), new SubtreeMutator(), new LocalPerturbationMutator()])
 {
     Weights = [1.0, 1.0, 1.0]
@@ -159,7 +159,7 @@ identity, length, containment, mutation, or crossover. See [data and machine lea
 var algorithm = GeneticAlgorithm.Create(
     new RampedHalfAndHalfTreeCreator(),
     new SubtreeCrossover(),
-    ChoosePerItem.Create(
+    ChoosePerItemOperator.Create(
         new NodeReplacementMutator(),
         new SubtreeMutator(),
         new LocalPerturbationMutator()),

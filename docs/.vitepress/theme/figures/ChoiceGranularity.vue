@@ -8,9 +8,9 @@ const id = useId();
 const arrow = `url(#${id}-arrow)`;
 
 const cell = 30;
-const cellX = (index: number) => 196.5 + index * (cell + 4);
+const cellX = (index: number) => 216.5 + index * (cell + 4);
 const perItem = ["A", "A", "B", "A", "B", "A"];
-const groupX = 448.5;
+const groupX = 468.5;
 const groupWidth = 196;
 </script>
 
@@ -20,10 +20,10 @@ const groupWidth = 196;
             class="hl-dg"
             viewBox="-14 -30 708 238"
             role="img"
-            aria-label="With ChoosePerItem, each of six candidates draws its own child: four go to child A and two to child B, as one call for each child, and the results return in input order. With ChoosePerInvocation, the call draws once and all six candidates go to child B."
+            aria-label="With ChoosePerItemOperator, each of six candidates draws its own child: four go to child A and two to child B, as one call for each child, and the results return in input order. With ChoosePerInvocationOperator, the call draws once and all six candidates go to child B."
         >
             <ArrowMarkers :id="id" />
-            <text class="mt" x="0" y="20">ChoosePerItem</text>
+            <text class="mt" x="0" y="20">ChoosePerItemOperator</text>
             <text class="s" x="0" y="38">one draw per candidate</text>
             <g v-for="(child, index) in perItem" :key="`item${index}`">
                 <rect
@@ -45,8 +45,8 @@ const groupWidth = 196;
                     {{ child }}
                 </text>
             </g>
-            <path class="edge" :d="`M${cellX(6) + 4} 15 C 420 15, 420 -2, ${groupX - 2} -2`" :marker-end="arrow" />
-            <path class="edge" :d="`M${cellX(6) + 4} 15 C 420 15, 420 40, ${groupX - 2} 40`" :marker-end="arrow" />
+            <path class="edge" :d="`M${cellX(6) + 4} 15 C 440 15, 440 -2, ${groupX - 2} -2`" :marker-end="arrow" />
+            <path class="edge" :d="`M${cellX(6) + 4} 15 C 440 15, 440 40, ${groupX - 2} 40`" :marker-end="arrow" />
             <g class="shadow">
                 <rect class="node" :x="groupX" y="-14.5" :width="groupWidth" height="26" rx="7" />
                 <rect class="node" :x="groupX" y="27.5" :width="groupWidth" height="26" rx="7" />
@@ -59,7 +59,7 @@ const groupWidth = 196;
 
             <line class="divider" x1="0" x2="680" y1="96" y2="96" />
 
-            <text class="mt" x="0" y="136">ChoosePerInvocation</text>
+            <text class="mt" x="0" y="136">ChoosePerInvocationOperator</text>
             <text class="s" x="0" y="154">one draw per call</text>
             <g v-for="index in 6" :key="`call${index}`">
                 <rect class="cell mute" :x="cellX(index - 1)" y="116.5" :width="cell" height="30" rx="5" />

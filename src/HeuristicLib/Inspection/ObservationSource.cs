@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -83,7 +84,7 @@ public sealed class InvocationSource<TOperation, TCandidate, TObservation> : Obs
 
     /// <inheritdoc/>
     public override Substitution RecordingInto(IObservationReceiver<TObservation> receiver) =>
-        Substitution.Of(Operator, node => new Observed<TOperation, TCandidate, TObservation>(node, receiver));
+        Substitution.Of(Operator, node => new ObservedOperator<TOperation, TCandidate, TObservation>(node, receiver));
 }
 
 public static class ObservationSource
@@ -94,6 +95,20 @@ public static class ObservationSource
         where TOperation : IOperation<TOperation>
         where TObservation : IInvocationObservation<TOperation, TCandidate, TObservation> =>
         new(configuration);
+
+    /// <summary>Creates the source of an algorithm's observations at one boundary, as <c>Iterations</c> and <c>Calls</c> do.</summary>
+    /// <remarks>
+    /// The observation record selects the boundary: it reports through its <c>Wrap</c> what each call of the algorithm's
+    /// executor does. Declare a record of your own to observe another boundary. Its source records and counts like the
+    /// built-in ones, and a trace reads it through a function.
+    /// </remarks>
+    /// <param name="configuration">The observed algorithm, matched by reference.</param>
+    public static AlgorithmSource<TCandidate, TSearchState, TObservation> Create<TCandidate, TSearchState, TObservation>(IAlgorithm<TCandidate, TSearchState> configuration)
+        where TSearchState : class, ISearchState
+        where TObservation : IAlgorithmObservation<TCandidate, TSearchState, TObservation>
+    {
+        return new(configuration);
+    }
 
     /// <summary>Creates the source of the observations of a role of your own, such as a cooling schedule.</summary>
     /// <remarks>

@@ -24,7 +24,13 @@ public abstract record Interceptor<TCandidate, TSearchSpace, TProblem, TSearchSt
     where TProblem : class, IProblem<TCandidate, TSearchSpace>
 {
     /// <summary>An interceptor returns the search state, so that one must match exactly rather than convert.</summary>
-    public override bool Supports(ExecutionSignature execution) => base.Supports(execution) && execution.SearchState == typeof(TSearchState);
+    public override bool Supports(ExecutionSignature execution) => SupportsExecution(execution);
+
+    internal new static bool SupportsExecution(ExecutionSignature execution)
+    {
+        return execution.SearchState == typeof(TSearchState)
+            && Operator<Interception<TSearchState>, TCandidate, TSearchSpace, TProblem, TSearchState, IInterceptionExecutor<TSearchState>>.SupportsExecution(execution);
+    }
 }
 
 public abstract record Interceptor<TCandidate, TSearchSpace, TSearchState>

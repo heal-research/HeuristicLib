@@ -33,7 +33,7 @@ public sealed class ShrinkSubtreeMutatorTests
         var parent = (Variable("x0") + Variable("x1") * Variable("x2")).Build(searchSpace);
         var parentRoot = parent.Root.ShouldBeOfType<BinaryExpressionNode>();
 
-        var offspring = ShrinkSubtreeMutation.Mutate(
+        var offspring = ShrinkSubtreeMutator.Mutate(
             parent,
             new SequenceRandomNumberGenerator(
                 0.75, // Select the multiplication from the two operation points.
@@ -54,7 +54,7 @@ public sealed class ShrinkSubtreeMutatorTests
         var searchSpace = CreateSearchSpace();
         var parent = Variable("x0").Build(searchSpace);
 
-        var offspring = ShrinkSubtreeMutation.Mutate(
+        var offspring = ShrinkSubtreeMutator.Mutate(
             parent,
             new SequenceRandomNumberGenerator(),
             searchSpace);

@@ -10,6 +10,8 @@ public sealed class LayerDependencyTests
     private const string MainRoot = "src/HeuristicLib/";
     private const string ExperimentalRoot = "src/HeuristicLib.Experimental/";
 
+    private static readonly Lazy<IAssemblySymbol> MainSource = new(() => CreateMainCompilation(FindRepositoryRoot()).Compilation.Assembly);
+
     [Fact]
     public void SourceDependencies_RespectLayerBoundaries()
     {
@@ -84,10 +86,15 @@ public sealed class LayerDependencyTests
             ("Inspection.Clock", "Inspection/"),
             ("Inspection.Counter", "Inspection/"),
             ("Inspection.Duration", "Inspection/"),
-            ("Inspection.Counted`2", "Inspection/"),
-            ("Inspection.Timed`2", "Inspection/"),
-            ("Inspection.Observed`3", "Inspection/"),
+            ("Inspection.CountedOperator`2", "Inspection/"),
+            ("Inspection.TimedOperator`2", "Inspection/"),
+            ("Inspection.ObservedOperator`3", "Inspection/"),
             ("Experiments.ExperimentRun`5", "Experiments/"),
+            ("Configuration.ConfigurationAttribute", "Configuration/Declarations/"),
+            ("Configuration.ConfigurationOptionAttribute", "Configuration/Declarations/"),
+            ("Configuration.ConfigurationChoiceAttribute", "Configuration/Declarations/"),
+            ("Configuration.ConfigurationArgumentAttribute", "Configuration/Declarations/"),
+            ("Configuration.ConfigurationConverterAttribute", "Configuration/"),
         ]);
     }
 
@@ -130,17 +137,27 @@ public sealed class LayerDependencyTests
         var repositoryRoot = FindRepositoryRoot();
         var (compilation, _) = CreateMainCompilation(repositoryRoot);
         var probe = CSharpSyntaxTree.ParseText(
-            "namespace HEAL.HeuristicLib.Operators; internal class LayerProbe { private HEAL.HeuristicLib.Analysis.TraceAnalyzer<int, int>? analyzer; }",
+            """
+            namespace HEAL.HeuristicLib.Operators;
+            internal class LayerProbe
+            {
+                private HEAL.HeuristicLib.Analysis.TraceAnalyzer<int, int>? analyzer;
+                private HEAL.HeuristicLib.Configuration.ConfigurationCatalog? catalog;
+            }
+            """,
             SourceParseOptions,
             Path.Combine(repositoryRoot, MainRoot, "Operators", "LayerProbe.cs"),
             cancellationToken: TestContext.Current.CancellationToken);
         compilation = compilation.AddSyntaxTrees(probe);
 
-        ScanTree(compilation, probe, repositoryRoot).ShouldContain("src/HeuristicLib/Operators/LayerProbe.cs | Operators -> Analysis");
+        var violations = ScanTree(compilation, probe, repositoryRoot);
+        violations.ShouldContain("src/HeuristicLib/Operators/LayerProbe.cs | Operators -> Analysis");
+        violations.ShouldContain("src/HeuristicLib/Operators/LayerProbe.cs | Operators -> Configuration");
     }
 
     [Theory]
     [InlineData("Inspection", "Inspection")]
+    [InlineData("Configuration", "Configuration")]
     [InlineData("Encodings/Permutations", "Encodings.Permutations")]
     [InlineData("Execution", "Execution")]
     public void SemanticCheck_KeepsInspectionEncodingsAndResolutionFreeOfAnalysis(string folder, string concept)
@@ -193,7 +210,7 @@ public sealed class LayerDependencyTests
         compilation = compilation.AddSyntaxTrees(hostProbe, objectiveProbe);
 
         ScanTree(compilation, hostProbe, repositoryRoot)
-            .ShouldContain("src/HeuristicLib/Execution/Runs/HostProbe.cs | Hosting -> ConcreteAlgorithm");
+            .ShouldContain("src/HeuristicLib/Execution/Runs/HostProbe.cs | RunHosting -> ConcreteAlgorithm");
         ScanTree(compilation, hostProbe, repositoryRoot)
             .ShouldNotContain("src/HeuristicLib/Execution/Runs/HostProbe.cs | OutsideExecution -> ResolutionInternal");
         ScanTree(compilation, objectiveProbe, repositoryRoot)
@@ -248,6 +265,115 @@ public sealed class LayerDependencyTests
         compilation = compilation.AddSyntaxTrees(probe);
 
         ScanTree(compilation, probe, repositoryRoot).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void SemanticCheck_KeepsConfigurationAndRunHostingIndependent()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var (compilation, _) = CreateMainCompilation(repositoryRoot);
+        var configurationProbe = CSharpSyntaxTree.ParseText(
+            "namespace HEAL.HeuristicLib.Configuration; internal class HostProbe { private HEAL.HeuristicLib.Execution.RunLifecycleState state; private HEAL.HeuristicLib.Experiments.ExperimentTrialException? failure; }",
+            SourceParseOptions,
+            Path.Combine(repositoryRoot, MainRoot, "Configuration", "HostProbe.cs"),
+            cancellationToken: TestContext.Current.CancellationToken);
+        var runProbe = CSharpSyntaxTree.ParseText(
+            "namespace HEAL.HeuristicLib.Execution; internal class HostProbe { private HEAL.HeuristicLib.Configuration.ConfigurationCatalog? catalog; }",
+            SourceParseOptions,
+            Path.Combine(repositoryRoot, MainRoot, "Execution", "Runs", "HostProbe.cs"),
+            cancellationToken: TestContext.Current.CancellationToken);
+        var experimentProbe = CSharpSyntaxTree.ParseText(
+            "namespace HEAL.HeuristicLib.Experiments; internal class ExperimentProbe { private HEAL.HeuristicLib.Configuration.ConfigurationDocument? document; }",
+            SourceParseOptions,
+            Path.Combine(repositoryRoot, MainRoot, "Experiments", "ExperimentProbe.cs"),
+            cancellationToken: TestContext.Current.CancellationToken);
+        compilation = compilation.AddSyntaxTrees(configurationProbe, runProbe, experimentProbe);
+
+        ScanTree(compilation, configurationProbe, repositoryRoot)
+            .ShouldBe(["src/HeuristicLib/Configuration/HostProbe.cs | Configuration -> RunHosting"]);
+        ScanTree(compilation, runProbe, repositoryRoot)
+            .ShouldBe(["src/HeuristicLib/Execution/Runs/HostProbe.cs | RunHosting -> Configuration"]);
+        ScanTree(compilation, experimentProbe, repositoryRoot)
+            .ShouldBe(["src/HeuristicLib/Experiments/ExperimentProbe.cs | RunHosting -> Configuration"]);
+    }
+
+    [Fact]
+    public void SemanticCheck_AllowsConfigurationDeclarationsBelowHosting()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var (compilation, _) = CreateMainCompilation(repositoryRoot);
+        var contentProbe = CSharpSyntaxTree.ParseText(
+            """
+            using HEAL.HeuristicLib.Configuration;
+            namespace HEAL.HeuristicLib.Operators;
+            [Configuration("Probe.Declared")]
+            internal sealed class DeclarationProbe<[ConfigurationChoice("Mode")] TMode>([ConfigurationArgument("Size")] int size);
+            """,
+            SourceParseOptions,
+            Path.Combine(repositoryRoot, MainRoot, "Operators", "DeclarationProbe.cs"),
+            cancellationToken: TestContext.Current.CancellationToken);
+        var declarationProbe = CSharpSyntaxTree.ParseText(
+            "namespace HEAL.HeuristicLib.Configuration; internal class DeclarationProbe { private ConfigurationAttribute? declaration; private ConfigurationCatalog? catalog; }",
+            SourceParseOptions,
+            Path.Combine(repositoryRoot, MainRoot, "Configuration", "Declarations", "DeclarationProbe.cs"),
+            cancellationToken: TestContext.Current.CancellationToken);
+        compilation = compilation.AddSyntaxTrees(contentProbe, declarationProbe);
+
+        ScanTree(compilation, contentProbe, repositoryRoot).ShouldBeEmpty();
+        ScanTree(compilation, declarationProbe, repositoryRoot)
+            .ShouldBe(["src/HeuristicLib/Configuration/Declarations/DeclarationProbe.cs | Declarations -> Configuration"]);
+    }
+
+    // Hosting types share the namespace of the declarations that content imports, so each use has to be caught by its type.
+    [Fact]
+    public void SemanticCheck_CatchesHostingTypesBesideImportedDeclarations()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var (compilation, _) = CreateMainCompilation(repositoryRoot);
+        string[] uses =
+        [
+            "internal class HostingProbe0 { private ConfigurationCatalog? catalog; }",
+            "internal class HostingProbe1 { private object shape = new ParameterShape.Real(); }",
+            "internal class HostingProbe2 { private string? json = ConfigurationJson.Write(null!); }",
+            "[ConfigurationConverter] internal class HostingProbe3;"
+        ];
+        var probes = uses.Select((use, i) => CSharpSyntaxTree.ParseText(
+            $"using HEAL.HeuristicLib.Configuration; namespace HEAL.HeuristicLib.Operators; {use}",
+            SourceParseOptions,
+            Path.Combine(repositoryRoot, MainRoot, "Operators", $"HostingProbe{i}.cs"),
+            cancellationToken: TestContext.Current.CancellationToken)).ToArray();
+        compilation = compilation.AddSyntaxTrees(probes);
+
+        probes.SelectMany(probe => ScanTree(compilation, probe, repositoryRoot))
+            .ShouldBe(uses.Select((_, i) => $"src/HeuristicLib/Operators/HostingProbe{i}.cs | Operators -> Configuration"));
+    }
+
+    // Experimental references the main library as metadata, which has no folders of its own.
+    [Fact]
+    public void SemanticCheck_DistinguishesDeclarationsFromHostingInExperimentalContent()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var (compilation, _) = CreateCompilation(repositoryRoot, "HeuristicLib.Experimental", includeMain: true);
+        var declaredProbe = CSharpSyntaxTree.ParseText(
+            """
+            using HEAL.HeuristicLib.Configuration;
+            namespace HEAL.HeuristicLib.Operators;
+            [Configuration("Probe.Declared")]
+            internal sealed class DeclaredProbe<[ConfigurationChoice("Mode")] TMode>([ConfigurationArgument("Size")] int size);
+            """,
+            SourceParseOptions,
+            Path.Combine(repositoryRoot, ExperimentalRoot, "Operators", "DeclaredProbe.cs"),
+            cancellationToken: TestContext.Current.CancellationToken);
+        var hostingProbe = CSharpSyntaxTree.ParseText(
+            "using HEAL.HeuristicLib.Configuration; namespace HEAL.HeuristicLib.Operators; internal class HostingProbe { private ConfigurationCatalog? catalog; }",
+            SourceParseOptions,
+            Path.Combine(repositoryRoot, ExperimentalRoot, "Operators", "HostingProbe.cs"),
+            cancellationToken: TestContext.Current.CancellationToken);
+        compilation = compilation.AddSyntaxTrees(declaredProbe, hostingProbe);
+
+        ScanTree(compilation, declaredProbe, repositoryRoot).ShouldBeEmpty();
+        ScanTree(compilation, hostingProbe, repositoryRoot)
+            .ShouldBe(["src/HeuristicLib.Experimental/Operators/HostingProbe.cs | Operators -> Configuration"]);
     }
 
     [Fact]
@@ -310,17 +436,25 @@ public sealed class LayerDependencyTests
             var targetNamespace = (symbol as INamespaceSymbol)?.ToDisplayString() ??
                                   targetType?.ContainingNamespace.ToDisplayString() ?? string.Empty;
 
-            if (sourceKind is "Operators" or "Algorithms" or "Problems" or "Encodings" or "Inspection" or "Execution" or "Hosting" &&
+            if (sourceKind is "Operators" or "Algorithms" or "Problems" or "Encodings" or "Inspection" or "Execution" or "Declarations" or "RunHosting" or "Configuration" &&
                 targetNamespace.StartsWith("HEAL.HeuristicLib.Analysis", StringComparison.Ordinal))
                 found.Add($"{path} | {sourceKind} -> Analysis");
+
+            // Configuration hosting and run hosting are independent modules of L4, so run hosting is checked like a lower layer.
+            if (sourceKind is "Operators" or "Algorithms" or "Problems" or "Encodings" or "Inspection" or "Execution" or "Declarations" or "RunHosting" &&
+                targetType is not null && IsConfigurationHosting(targetType))
+                found.Add($"{path} | {sourceKind} -> Configuration");
+
+            if (sourceKind == "Configuration" && targetType is not null && IsRunHosting(targetType))
+                found.Add($"{path} | Configuration -> RunHosting");
 
             if (targetType is not null && IsDomainReference(node, model, targetType))
                 found.Add($"{path} | Domain -> {Concept(targetType)}");
 
-            if (sourceKind == "Hosting" && targetType is { TypeKind: TypeKind.Class, IsAbstract: false } &&
+            if (sourceKind == "RunHosting" && targetType is { TypeKind: TypeKind.Class, IsAbstract: false } &&
                 targetNamespace.StartsWith("HEAL.HeuristicLib.Algorithms", StringComparison.Ordinal) &&
                 targetType.AllInterfaces.Any(@interface => @interface.Name == "IAlgorithm"))
-                found.Add($"{path} | Hosting -> ConcreteAlgorithm");
+                found.Add($"{path} | RunHosting -> ConcreteAlgorithm");
 
             if (path.StartsWith(MainRoot, StringComparison.Ordinal) && targetType is not null &&
                 targetType.Locations.Any(location => location.IsInSource &&
@@ -328,7 +462,7 @@ public sealed class LayerDependencyTests
                 found.Add($"{path} | Main -> Experimental");
 
             if (IsResolutionInternal(symbol, targetType) &&
-                sourceKind != "Hosting" &&
+                sourceKind != "RunHosting" &&
                 (!path.StartsWith(MainRoot + "Execution/", StringComparison.Ordinal) ||
                  path.StartsWith(MainRoot + "Execution/Runs/", StringComparison.Ordinal) ||
                  path.StartsWith(MainRoot + "Execution/Concurrency/", StringComparison.Ordinal)))
@@ -370,6 +504,40 @@ public sealed class LayerDependencyTests
 
     private static bool InNamespace(string ns, string concept) =>
         ns == "HEAL.HeuristicLib." + concept || ns.StartsWith("HEAL.HeuristicLib." + concept + ".", StringComparison.Ordinal);
+
+    // The composition-model attributes share the Configuration namespace with hosting, so its types are classified by their folders.
+    private static bool IsConfigurationHosting(INamedTypeSymbol type)
+    {
+        type = Outermost(type);
+        return InNamespace(type.ContainingNamespace.ToDisplayString(), "Configuration") && !IsConfigurationDeclaration(type);
+    }
+
+    private static bool IsConfigurationDeclaration(INamedTypeSymbol type)
+    {
+        var files = SourceFiles(type);
+        if (files.Length == 0)
+        {
+            // Experimental references the main library as metadata, so look up the folder in the main source.
+            var source = MainSource.Value.GetTypeByMetadataName($"{type.ContainingNamespace.ToDisplayString()}.{type.MetadataName}");
+            files = source is null ? [] : SourceFiles(source);
+        }
+        return files.Length > 0 && files.All(file => file.Contains(MainRoot + "Configuration/Declarations/", StringComparison.Ordinal));
+    }
+
+    private static string[] SourceFiles(INamedTypeSymbol type)
+    {
+        return [.. type.Locations.Select(location => location.SourceTree?.FilePath.Replace('\\', '/')).OfType<string>()];
+    }
+
+    // Run hosting shares the Execution namespace with lower layers, so its types are classified by their folders.
+    private static bool IsRunHosting(INamedTypeSymbol type)
+    {
+        type = Outermost(type);
+        if (InNamespace(type.ContainingNamespace.ToDisplayString(), "Analysis"))
+            return false;
+        return SourceFiles(type).Any(file => file.Contains(MainRoot + "Execution/Runs/", StringComparison.Ordinal)
+            || file.Contains(MainRoot + "Experiments/", StringComparison.Ordinal));
+    }
 
     private static bool IsLibrary(INamedTypeSymbol type) =>
         Outermost(type).ContainingNamespace.ToDisplayString().StartsWith("HEAL.HeuristicLib.", StringComparison.Ordinal);
@@ -415,15 +583,19 @@ public sealed class LayerDependencyTests
             return "Encodings";
         if (path.StartsWith(MainRoot + "Inspection/", StringComparison.Ordinal))
             return "Inspection";
+        if (path.StartsWith(MainRoot + "Configuration/Declarations/", StringComparison.Ordinal))
+            return "Declarations";
+        if (path.StartsWith(MainRoot + "Configuration/", StringComparison.Ordinal))
+            return "Configuration";
         if (path.StartsWith(MainRoot + "Execution/Runs/", StringComparison.Ordinal))
-            return "Hosting";
-        // Resolution, substitution and composition contracts; hosting is classified above.
+            return "RunHosting";
+        // Resolution, substitution and composition contracts; run hosting is classified above.
         if (path.StartsWith(MainRoot + "Execution/", StringComparison.Ordinal))
             return "Execution";
         if (path.StartsWith(MainRoot + "Experiments/", StringComparison.Ordinal) &&
             !root.DescendantNodes().OfType<BaseNamespaceDeclarationSyntax>()
                 .Any(declaration => declaration.Name.ToString() == "HEAL.HeuristicLib.Analysis"))
-            return "Hosting";
+            return "RunHosting";
         return "Other";
     }
 }

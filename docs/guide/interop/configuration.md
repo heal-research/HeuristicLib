@@ -1,0 +1,148 @@
+# Integrating external applications
+
+Let a program outside .NET choose and configure HeuristicLib searches, such as a Python script, a browser editor or the client of a web service. The program exchanges JSON with a .NET host that holds the catalog and runs the searches.
+
+The [guide to configuration discovery and persistence](/guide/configuration/) shows catalogs, descriptions and documents inside one C# program. This page divides the same steps between a host and a client.
+
+## Who does what
+
+| Party        | Responsibilities                                                                                                                                                                                                                    |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HeuristicLib | Describes catalog entries without CLR types, answers compatibility queries, reads and writes documents, checks and builds them, and validates and runs the search.                                                                  |
+| Host         | Chooses the trusted assemblies and the entries that clients may use. Knows the problem and the execution signature. Defines the transport and the encoding of its answers. Supplies the problem and starts, limits and stores runs. |
+| Client       | Shows the offered entries, collects the user's selections, edits the draft document, shows the host's feedback and requests runs.                                                                                                   |
+
+The client never loads HeuristicLib. It handles catalog identifiers and JSON only. A document cannot name a CLR type, so only the entries of the host's catalog can be built.
+
+<ConfigurationExchange />
+
+::: info Illustrative transport
+HeuristicLib provides no server, endpoint or client library. The messages on this page are strings, and the host decides how they travel, for example over HTTP or a message queue. The [Python script](#write-a-client) runs the host and the client in one process and passes the strings directly.
+:::
+
+## Set up the host
+
+The host in this guide runs population-based searches on the four-dimensional Sphere problem. Each public method answers one request with a JSON string.
+
+::: details Namespaces for the host
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-imports{csharp}
+:::
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-setup{csharp}
+
+The root type and the execution signature describe the runs this host performs. `Validate` checks the catalog's declarations once at startup. Restrict the catalog with `Where` to the entries that clients may choose, as [Configuration catalogs](/guide/configuration/catalogs) shows.
+
+HeuristicLib writes descriptions and documents as JSON. The host encodes its other answers itself. These serializer options write camel-case names and enumeration values as text.
+
+## Offer choices
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-offer{csharp}
+
+`Algorithms` answers which root entries fit the host's runs. `Choices` answers the first request of the figure. It reads the client's draft and checks every catalog entry against the slot at `path`. HeuristicLib has no JSON format for these decisions, so the host selects the identifier, decision and reason of each match and writes them with `System.Text.Json`.
+
+For the `Mutator` slot of a draft genetic algorithm, the answer lists every catalog entry. The Gaussian mutator is the only compatible one:
+
+```json
+{
+  "id": "RealVector.GaussianMutator",
+  "compatibility": "Compatible",
+  "reason": null
+}
+```
+
+`Counted` and `PipelineMutator` are conditional. Every other entry is incompatible and carries a reason. [Finding compatible components](/guide/configuration/compatibility) explains the three decisions.
+
+## Describe an entry
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-describe{csharp}
+
+A description lists the inputs of one catalog entry, with its own format version. The mutation slot of the genetic algorithm reads:
+
+```json
+{
+  "key": "Mutator",
+  "required": true,
+  "nullable": false,
+  "participation": "child",
+  "shape": { "kind": "configuration" }
+}
+```
+
+A `configuration` shape does not name the contract that its slot requires. The client asks the host for candidates instead, with the request above. This host describes entries without binding them. Binding a generic entry to its slot can refine its inputs, as [Inspecting configurations](/guide/configuration/descriptions) shows. The [configuration format](/reference/configuration-format) lists every shape.
+
+## Check a draft
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-check{csharp}
+
+`CheckBuild` checks a document against the host's root type and constructs nothing. For a draft whose Gaussian mutator has no settings yet, the host answers:
+
+```json
+[
+  {
+    "path": "root.Mutator.Positions",
+    "message": "missing required setting."
+  },
+  {
+    "path": "root.Mutator.MutationStrength",
+    "message": "missing required setting."
+  }
+]
+```
+
+Once the draft supplies both settings, the answer is the empty list `[]`. Each path starts at the root of the document, so an editor can mark the input that needs attention.
+
+A request can also fail before any check. `ConfigurationJson.Read` throws a `JsonException` that names the location of malformed input, such as a definition without a `type`. `Describe` and `FindCompatible` throw for an unknown identifier or a path that names no child slot. Return these errors to the client as rejected requests.
+
+## Run the search
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-run{csharp}
+
+`Build` constructs the configuration graph. A passed check does not guarantee a run. The run first validates the graph against the host's problem, as [Constructing configurations](/guide/configuration/construction) explains.
+
+The host decides what a result contains. This one returns the best objective. Progress reports, pausing and cancellation are host features built on the [run API](/guide/execution/running-algorithms).
+
+Treat every document as untrusted input. It can only select entries of the host's catalog, but it can still request a large population or a long run. Enforce your own limits before starting, such as a maximum generation count or a time limit, and pass a cancellation token to the run.
+
+## Write a client
+
+The client below uses only Python's standard library. It reads the description of the genetic algorithm and collects its required child slots:
+
+<<< ../../../python-samples/Documentation/configuration_exchange.py#client-describe{python}
+
+For each slot, it asks the host which entries fit the current draft. A user interface would show the offered entries and let the user pick one. Here `selection` stands for those picks:
+
+<<< ../../../python-samples/Documentation/configuration_exchange.py#client-choose{python}
+
+The chosen mutator has required settings. The client reads their shapes from the mutator's description and lets the host check the draft. Then it supplies the settings and checks again:
+
+<<< ../../../python-samples/Documentation/configuration_exchange.py#client-submit{python}
+
+`Positions` accepts an integer count or a real fraction. Python writes `1` and `1.0` differently, and the host reads them as a count and a fraction. A JavaScript client writes both as `1`, so send `{"$real":"1"}` from such a client to select the fraction. The [configuration format](/reference/configuration-format) describes these tags.
+
+With an empty feedback list, a client would ask the host to run the draft. The script stops after the check.
+
+::: details The host side of the script
+The script plays the host through pythonnet. Its functions call the same catalog methods as the C# host and return JSON of the same form.
+
+<<< ../../../python-samples/Documentation/configuration_exchange.py#host{python}
+
+:::
+
+To run the script, publish the interop assembly and install pythonnet as [Python interop](/guide/interop/python) describes. Then run it from the repository root:
+
+```console
+python python-samples/Documentation/configuration_exchange.py
+```
+
+## Current limits
+
+- HeuristicLib provides no server, transport or client package. Python reaches it through pythonnet, with assemblies built from source.
+- Only descriptions and documents have a JSON writer. The host encodes compatibility decisions, diagnostics and results itself.
+- The description and document formats are experimental and at version `1`. HeuristicLib does not migrate documents, so store the library version with saved documents.
+- A document describes configurations only. The host supplies the problem and its data. A description marks inputs such as callbacks and cancellation tokens with the `runtime` shape, so a client can tell that only the host can supply them.
+- Compatibility decisions concern declared types. A conditional entry is confirmed only when the built search passes validation against the problem.
+- Runs, progress and results have no portable format.
+
+## Next step
+
+[Configure a search at runtime](/examples/configuration) performs the same steps in one C# program and saves the search to a file. To make your own components appear in the host's answers, [expose your configuration](/extend/configuration).

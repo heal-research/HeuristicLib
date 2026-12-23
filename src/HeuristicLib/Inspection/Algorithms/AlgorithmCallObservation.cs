@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.SearchSpaces;
@@ -31,6 +31,7 @@ public enum AlgorithmCallEvent
 /// <see cref="State"/> is the last of them, or null while it has yielded none. The search space and problem are read at
 /// the candidate's interfaces, so an observation fits every run of the algorithm.
 /// </remarks>
+[ConfigurationOption("Calls")]
 public sealed record AlgorithmCallObservation<TCandidate, TSearchState>(
     IAlgorithm<TCandidate, TSearchState> Algorithm,
     AlgorithmCallEvent Event,
@@ -129,7 +130,7 @@ public static class AlgorithmCalls
     {
         /// <summary>The start and end of each call of this algorithm's executor, such as each turn of a cycle.</summary>
         public AlgorithmSource<TCandidate, TSearchState, AlgorithmCallObservation<TCandidate, TSearchState>> Calls =>
-            new(algorithm);
+            ObservationSource.Create<TCandidate, TSearchState, AlgorithmCallObservation<TCandidate, TSearchState>>(algorithm);
 
         /// <summary>Records the start and end of each call of this algorithm into the receiver, wherever this configuration is placed.</summary>
         public ObservedAlgorithm<TCandidate, TSearchState, AlgorithmCallObservation<TCandidate, TSearchState>> Observed(

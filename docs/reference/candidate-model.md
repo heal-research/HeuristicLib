@@ -69,7 +69,7 @@ A mutator or crossover may work on some components only. Then state where the ot
 | `OthersFromRandomParent()` | all come from one parent, chosen at random          |
 | `Others(op)`               | come from the result of `op` on the whole candidate |
 
-`new SwapMutator().On(tour).KeepOthers()` changes the tour of a thief candidate and leaves the packing alone. To mutate one randomly chosen component per candidate, choose among such mutators with `ChoosePerItem`.
+`new SwapMutator().On(tour).KeepOthers()` changes the tour of a thief candidate and leaves the packing alone. To mutate one randomly chosen component per candidate, choose among such mutators with `ChoosePerItemOperator`.
 
 The search space of a plain vector lists no components. A mutator or crossover on some of its positions therefore always needs one of these calls, which validation checks.
 

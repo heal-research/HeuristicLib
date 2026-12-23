@@ -48,7 +48,7 @@ public sealed class SymbolicRegressionExampleDocumentationSpecs
         var algorithm = GeneticAlgorithm.Create(
             new RampedHalfAndHalfTreeCreator(),
             new SubtreeCrossover(),
-            ChoosePerItem.Create(
+            ChoosePerItemOperator.Create(
                 new NodeReplacementMutator(),
                 new LocalPerturbationMutator(),
                 new SubtreeMutator()),

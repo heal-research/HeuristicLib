@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Selectors;
@@ -19,6 +20,7 @@ namespace HEAL.HeuristicLib.Operators;
 /// <see cref="ParetoCrowdingTournamentSelector{TCandidate}"/> still tells participants apart.
 /// </para>
 /// </remarks>
+[Configuration("TournamentSelector")]
 public record TournamentSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {
