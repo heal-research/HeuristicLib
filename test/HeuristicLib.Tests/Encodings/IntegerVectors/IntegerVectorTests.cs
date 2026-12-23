@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Encodings.IntegerVectors;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Genotypes.Vectors;
@@ -177,5 +178,51 @@ public sealed class IntegerVectorTests
     public void CreateUniform_RejectsMismatchedBoundsBeforeDrawing(int[] low, int[] high)
     {
         Should.Throw<ArgumentException>(() => IntegerVector.CreateUniform(3, IntegerVector.Create(low), IntegerVector.Create(high), new SequenceRandomNumberGenerator()));
+    }
+
+    // Clamp to [-1, 1]. Floor and ceiling tolerate deviations of 1e-12 from an integer.
+    // Rounding breaks ties away from zero. NaN maps to zero before clamping.
+    public static TheoryData<double, int, int, int> IntegerConversions => new()
+    {
+        { double.NegativeInfinity, -1, -1, -1 },
+        { Math.BitDecrement(-1.0), -1, -1, -1 },
+        { -1.0, -1, -1, -1 },
+        { Math.BitIncrement(-1.0), -1, -1, -1 },
+        { Math.BitDecrement(-0.5), -1, 0, -1 },
+        { -0.5, -1, 0, -1 },
+        { Math.BitIncrement(-0.5), -1, 0, 0 },
+        { Math.BitDecrement(-1e-12), -1, 0, 0 },
+        { -1e-12, 0, 0, 0 },
+        { 0.0, 0, 0, 0 },
+        { 1e-12, 0, 0, 0 },
+        { Math.BitIncrement(1e-12), 0, 1, 0 },
+        { Math.BitDecrement(0.5), 0, 1, 0 },
+        { 0.5, 0, 1, 1 },
+        { Math.BitIncrement(0.5), 0, 1, 1 },
+        { Boundaries.JustBelowOne, 1, 1, 1 },
+        { 1.0, 1, 1, 1 },
+        { Boundaries.JustAboveOne, 1, 1, 1 },
+        { double.PositiveInfinity, 1, 1, 1 },
+        { double.NaN, 0, 0, 0 }
+    };
+
+    [Theory]
+    [MemberData(nameof(IntegerConversions))]
+    public void ScalarToIntegerConversions_ClampAndRound(double value, int floor, int ceiling, int rounded)
+    {
+        IntegerVector.FloorToInteger(value, -1, 1).ShouldBe(floor);
+        IntegerVector.CeilToInteger(value, -1, 1).ShouldBe(ceiling);
+        IntegerVector.RoundToInteger(value, -1, 1).ShouldBe(rounded);
+    }
+
+    // When zero is outside the bounds, NaN maps to the nearer endpoint.
+    [Theory]
+    [InlineData(1, 2, 1)]
+    [InlineData(-2, -1, -1)]
+    public void ScalarToIntegerConversions_ClampNaNReplacement(int minimum, int maximum, int expected)
+    {
+        IntegerVector.FloorToInteger(double.NaN, minimum, maximum).ShouldBe(expected);
+        IntegerVector.CeilToInteger(double.NaN, minimum, maximum).ShouldBe(expected);
+        IntegerVector.RoundToInteger(double.NaN, minimum, maximum).ShouldBe(expected);
     }
 }

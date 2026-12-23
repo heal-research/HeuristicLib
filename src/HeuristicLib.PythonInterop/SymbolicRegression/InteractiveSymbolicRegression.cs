@@ -66,15 +66,24 @@ public static class InteractiveSymbolicRegression
             new Series<double>("y", yValues));
     }
 
+    /// <summary>Creates the search space for the named symbols, see <see cref="GetAvailableSymbols"/>.</summary>
+    /// <remarks>Expressions contain constants only if <c>constant</c> is among the symbols. They can always use the variables.</remarks>
     public static ExpressionTreeSearchSpace BuildSearchSpace(string[] allowedSymbols, string[] variableNames, bool useLinearScaling, int treeLength, int treeDepth)
     {
         var operations = new List<OperationSymbol>();
+        ConstantSymbol[] constants = [];
         foreach (var symbolName in allowedSymbols)
         {
             var name = symbolName.Trim();
             if (OperationSymbols.TryGetValue(name, out var operation))
             {
                 operations.Add(operation);
+                continue;
+            }
+
+            if (name.Equals("constant", StringComparison.OrdinalIgnoreCase))
+            {
+                constants = [new EvolvableConstantSymbol()];
                 continue;
             }
 
@@ -85,7 +94,7 @@ public static class InteractiveSymbolicRegression
             }
         }
 
-        return new ExpressionTreeSearchSpace(treeLength, treeDepth, operations, variableNames, [new EvolvableConstantSymbol()]);
+        return new ExpressionTreeSearchSpace(treeLength, treeDepth, operations, variableNames, constants);
     }
 
     public static string FormatTree(ExpressionTree tree)

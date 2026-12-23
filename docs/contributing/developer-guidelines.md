@@ -325,7 +325,7 @@ A wrapping executor derives from `WrappingExecutor<TExecutor, TWrapper>`. A rout
 Never pass one RNG to two calls that may fork it. This covers operator calls, child algorithm runs and problem evaluations. Single-candidate bases fork the RNG they receive by batch position, so two calls with the same RNG draw the same numbers.
 
 - Fork once per call by the operator's property name, such as `random.Fork(nameof(Crossover))`. Fork again by the call's index when an operator is called several times.
-- Do not draw a value to derive the fork key. Drawing changes the parent's state and fails with `RandomHelpers.NoRandom`.
+- Do not draw a value to derive the fork key. Drawing changes the parent's state and fails with `RandomNumberGenerator.NoRandom`.
 - A call that is the only one may receive the RNG itself.
 - Code that only draws may keep using one RNG.
 
@@ -574,6 +574,8 @@ Expose a direct static implementation when the candidate or genotype does not al
 - Use search space overloads as thin adapters unless the search space is the true dependency.
 - Order adapters before the core overload and delegate inward.
 - Validate at the public boundary. Use a trusted private implementation to avoid repeated checks.
+- Put the static method on the operator, not in a separate class beside it. Do not collect shared logic in a class named `Helper` or `Utils`.
+- An operator may call another operator's public static methods, but not its internal ones (§ 3.3). `RoundedBlendAlphaBetaCrossover`, for example, uses `BlendAlphaBetaCrossover.BlendEnds`.
 
 ### § 8.9 Group extensions by user facing concern
 

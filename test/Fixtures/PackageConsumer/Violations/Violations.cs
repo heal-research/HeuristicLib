@@ -12,6 +12,8 @@ public sealed class Leaf : IConfigurationNode<Node>
 /// <summary>Each line that ends with a rule ID must report that rule, and no other line may report anything.</summary>
 public sealed class Wrapper(Leaf child) : IConfigurationNode<Node>
 {
+    private int calls;
+
     public int Builds { get; set; }
     public int Shift { get; set; }
 
@@ -29,6 +31,8 @@ public sealed class Wrapper(Leaf child) : IConfigurationNode<Node>
         Shift >>>= 1; // HLib0003
         this!.Builds++; // HLib0003
         ((Wrapper)this).Shift = 2; // HLib0003
+        Interlocked.Increment(ref calls); // HLib0003
+        _ = Volatile.Read(ref calls);
 
         _ = new Wrapper(Child) { Builds = 1, Shift = 2 };
         _ = ((Leaf)this).CreateExecutionNode(scope); // HLib0001

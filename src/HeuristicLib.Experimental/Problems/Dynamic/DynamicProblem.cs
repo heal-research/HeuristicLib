@@ -38,7 +38,12 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
     }
 
     /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    /// <remarks>
+    /// Any value but 1 needs an update policy other than <see cref="UpdatePolicy.AfterEachEvaluation"/>. Updates between the
+    /// evaluations of a parallel batch would let the timing of the threads decide which environment scores a candidate.
+    /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">The value is 0 or less than -1.</exception>
+    /// <exception cref="ArgumentException">The value is not 1 and updates are applied after each evaluation.</exception>
     public int MaxDegreeOfParallelism
     {
         get;
@@ -46,6 +51,8 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
         {
             if (value is 0 or < -1)
                 throw new ArgumentOutOfRangeException(nameof(value), value, "The maximum degree of parallelism must be positive or -1.");
+            if (value != 1 && updatePolicy == UpdatePolicy.AfterEachEvaluation)
+                throw new ArgumentException($"A dynamic problem that applies updates after each evaluation cannot evaluate in parallel, but the maximum degree of parallelism is {value}. Use UpdatePolicy.AfterEachBatchEvaluation or a maximum degree of parallelism of 1.", nameof(value));
             field = value;
         }
     } = 1;

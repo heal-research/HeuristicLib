@@ -83,6 +83,16 @@ public abstract class Vector<T> : Vector, IReadOnlyList<T>
 
     public T this[Index index] => Elements[index];
 
+    /// <summary>
+    /// The element at a coordinate, where a vector of length 1 supplies its only element for every coordinate.
+    /// </summary>
+    /// <remarks>
+    /// Lengths are not checked, and a vector of length 1 does not check the coordinate either. Use
+    /// <see cref="Vector.AreBroadcastableTo"/> once before reading the coordinates.
+    /// </remarks>
+    // Selecting the element is measurably faster in tight loops than selecting its index.
+    public T BroadcastAt(int dimension) => Elements.Length == 1 ? Elements[0] : Elements[dimension];
+
     public bool Contains(T value) => Elements.Contains(value);
 
     public bool All(Predicate<T> predicate)

@@ -77,8 +77,8 @@ public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedReal
         foreach (var i in selectedPositions)
         {
             var value = candidate[i];
-            var lowerBound = minimum[i % minimum.Count];
-            var upperBound = maximum[i % maximum.Count];
+            var lowerBound = minimum.BroadcastAt(i);
+            var upperBound = maximum.BroadcastAt(i);
             var range = upperBound - lowerBound;
             if (range == 0)
                 continue;

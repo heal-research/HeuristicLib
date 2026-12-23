@@ -30,17 +30,16 @@ public sealed record FullTreeCreator
         context.Require(Depth is null or > 0, DepthParameter, "must be positive");
         if (Depth > 0 && context.SearchSpace is ExpressionTreeSearchSpace searchSpace)
         {
-            var feasible = FullTreeCreation.GetMaximumFeasibleDepth(searchSpace);
+            var feasible = GetMaximumFeasibleDepth(searchSpace);
             context.Require(Depth <= feasible, DepthParameter, $"must not exceed {feasible}, the depth of the deepest full tree in the search space");
         }
     }
 
-    public override ExpressionTree CreateCandidate(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace) =>
-        FullTreeCreation.Create(random, searchSpace, Depth);
-}
+    public override ExpressionTree CreateCandidate(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
+    {
+        return Create(random, searchSpace, Depth);
+    }
 
-public static class FullTreeCreation
-{
     public static ExpressionTree Create(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int? depth = null)
     {
         if (depth is <= 0)
@@ -66,7 +65,11 @@ public static class FullTreeCreation
         return CreateNode(random, searchSpace, maximumLength, depth);
     }
 
-    internal static int GetMaximumFeasibleDepth(ExpressionTreeSearchSpace searchSpace)
+    /// <summary>
+    /// The depth of the deepest full tree that fits the depth and length limits of the search space. It is at least 1,
+    /// also when the symbols allow only terminals.
+    /// </summary>
+    public static int GetMaximumFeasibleDepth(ExpressionTreeSearchSpace searchSpace)
     {
         var depth = 1;
         while (depth < searchSpace.MaximumDepth && GetMinimumLength(searchSpace, depth + 1) <= searchSpace.MaximumLength)

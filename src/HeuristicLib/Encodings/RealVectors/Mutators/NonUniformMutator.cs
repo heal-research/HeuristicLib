@@ -150,7 +150,7 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
         {
             var fraction = 1 - Math.Pow(random.NextDouble(), exponent);
             var bounds = random.NextBool() ? maximum : minimum;
-            var bound = bounds[bounds.Count == 1 ? 0 : index];
+            var bound = bounds.BroadcastAt(index);
             var value = candidate[index];
             result[index] = Math.Clamp((1 - fraction) * value + fraction * bound, Math.Min(value, bound), Math.Max(value, bound));
         }

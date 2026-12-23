@@ -54,6 +54,10 @@ public sealed class OperatorAuthoringAnalyzer : DiagnosticAnalyzer
                 SyntaxKind.PreDecrementExpression,
                 SyntaxKind.PostIncrementExpression,
                 SyntaxKind.PostDecrementExpression);
+
+            startContext.RegisterSyntaxNodeAction(
+                syntaxContext => AnalyzeArgument(syntaxContext, configurationContract),
+                SyntaxKind.Argument);
         });
     }
 
@@ -107,6 +111,20 @@ public sealed class OperatorAuthoringAnalyzer : DiagnosticAnalyzer
         if (operand is not null)
         {
             AnalyzeMutationTarget(context, operand, configurationContract);
+        }
+    }
+
+    // The called method can write a ref or out argument. A readonly reference parameter also accepts ref, but only reads.
+    private static void AnalyzeArgument(SyntaxNodeAnalysisContext context, INamedTypeSymbol? configurationContract)
+    {
+        if (context.Node is not ArgumentSyntax { RefKindKeyword.RawKind: (int)SyntaxKind.RefKeyword or (int)SyntaxKind.OutKeyword } argument)
+        {
+            return;
+        }
+
+        if (context.SemanticModel.GetOperation(argument, context.CancellationToken) is not IArgumentOperation { Parameter.RefKind: RefKind.In or RefKind.RefReadOnlyParameter })
+        {
+            AnalyzeMutationTarget(context, argument.Expression, configurationContract);
         }
     }
 

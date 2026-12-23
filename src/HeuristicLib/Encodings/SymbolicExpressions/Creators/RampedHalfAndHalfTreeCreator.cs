@@ -39,7 +39,7 @@ public sealed record RampedHalfAndHalfTreeCreator
         if (context.SearchSpace is not ExpressionTreeSearchSpace searchSpace)
             return;
 
-        var feasible = FullTreeCreation.GetMaximumFeasibleDepth(searchSpace);
+        var feasible = FullTreeCreator.GetMaximumFeasibleDepth(searchSpace);
         if (MaximumDepth is not null)
             context.Require(MaximumDepth <= feasible, MaximumDepthParameter, $"must not exceed {feasible}, the depth of the deepest full tree in the search space");
         // The default minimum gives way to a search space that only holds single nodes.
@@ -58,7 +58,7 @@ public sealed record RampedHalfAndHalfTreeCreator
         if (MaximumDepth is int configuredMaximumDepth && configuredMaximumDepth < MinimumDepth)
             throw new InvalidOperationException("The configured maximum depth must be greater than or equal to the minimum depth.");
 
-        var maximumFeasibleDepth = FullTreeCreation.GetMaximumFeasibleDepth(searchSpace);
+        var maximumFeasibleDepth = FullTreeCreator.GetMaximumFeasibleDepth(searchSpace);
         var maximumDepth = MaximumDepth ?? maximumFeasibleDepth;
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumDepth, maximumFeasibleDepth);
 
@@ -84,8 +84,8 @@ public sealed record RampedHalfAndHalfTreeCreator
     {
         var depth = minimumDepth + index / 2 % depthCount;
         var root = index % 2 == 0
-            ? FullTreeCreation.CreateSubtreeAtDepth(random, searchSpace, searchSpace.MaximumLength, depth)
-            : GrowTreeCreation.CreateSubtree(random, searchSpace, searchSpace.MaximumLength, depth);
+            ? FullTreeCreator.CreateSubtreeAtDepth(random, searchSpace, searchSpace.MaximumLength, depth)
+            : GrowTreeCreator.CreateSubtree(random, searchSpace, searchSpace.MaximumLength, depth);
 
         return new ExpressionTree(root);
     }

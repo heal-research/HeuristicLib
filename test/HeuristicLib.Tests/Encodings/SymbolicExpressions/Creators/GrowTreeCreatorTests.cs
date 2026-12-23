@@ -40,7 +40,7 @@ public sealed class GrowTreeCreatorTests
             0.0,  // Second terminal.
             0.0); // Root's second terminal.
 
-        var expression = GrowTreeCreation.Create(random, searchSpace);
+        var expression = GrowTreeCreator.Create(random, searchSpace);
 
         expression.ToInfixString().ShouldBe("((x0 + x0) + x0)");
         expression.Length.ShouldBe(5);
@@ -60,7 +60,7 @@ public sealed class GrowTreeCreatorTests
             0.0, 0.0,   // Choose a one-node budget for each of its leaves.
             nextDraw);
 
-        var root = GrowTreeCreation.CreateSubtree(random, space, maximumLength: 7, maximumDepth: 3);
+        var root = GrowTreeCreator.CreateSubtree(random, space, maximumLength: 7, maximumDepth: 3);
 
         root.Arity.ShouldBe(2);
         root.GetChild(0).Length.ShouldBe(1);
@@ -78,7 +78,7 @@ public sealed class GrowTreeCreatorTests
         var space = new ExpressionTreeSearchSpace(7, 3, [Symbols.Addition], ["x0"], constants: []);
         var random = new SequenceRandomNumberGenerator(0.0, 0.0, 0.0);
 
-        var root = GrowTreeCreation.CreateSubtree(random, space, lengthBudget, maximumDepth: 3);
+        var root = GrowTreeCreator.CreateSubtree(random, space, lengthBudget, maximumDepth: 3);
 
         root.Length.ShouldBe(expectedLength);
     }
@@ -122,7 +122,7 @@ public sealed class GrowTreeCreatorTests
         var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"]);
 
         var error = Should.Throw<ArgumentOutOfRangeException>(() =>
-            GrowTreeCreation.CreateSubtree(
+            GrowTreeCreator.CreateSubtree(
                 new SequenceRandomNumberGenerator(),
                 searchSpace,
                 maximumLength,

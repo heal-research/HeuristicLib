@@ -56,17 +56,54 @@ public class TspData
     public double? BestKnownQuality { get; set; }
 
     /// <summary>
-    ///   If only the coordinates are given, can calculate the distance matrix.
+    ///   Returns <see cref="Distances" /> when given, and otherwise calculates the distances from the coordinates.
     /// </summary>
     /// <returns>A full distance matrix between all cities.</returns>
-    public double[,] GetDistanceMatrix() => DistanceHelper.GetDistanceMatrix(DistanceMeasure, Coordinates, Distances, Dimension);
+    /// <exception cref="InvalidOperationException">
+    ///   The distances do not hold one row and one column for each of the <see cref="Dimension" /> cities. Or there are
+    ///   no distances, and the distance measure is <see cref="DistanceMeasure.Direct" /> or
+    ///   <see cref="ToCoordinatesData" /> rejects the coordinates.
+    /// </exception>
+    public double[,] GetDistanceMatrix()
+    {
+        if (Distances is not null)
+        {
+            var (rows, columns) = (Distances.GetLength(0), Distances.GetLength(1));
+            if (rows < 1 || rows != Dimension || columns != Dimension)
+                throw new InvalidOperationException($"The distances must have one row and one column for each of the {Dimension} cities, and at least one city, but are {rows} by {columns}.");
 
+            return Distances;
+        }
+
+        if (DistanceMeasure == DistanceMeasure.Direct)
+            throw new InvalidOperationException("Direct distance measure requires a distance matrix.");
+
+        var coordinates = ToCoordinatesData();
+        var distances = new double[Dimension, Dimension];
+        for (var i = 0; i < Dimension - 1; i++)
+        {
+            for (var j = i + 1; j < Dimension; j++)
+            {
+                distances[i, j] = coordinates.GetDistance(i, j);
+                distances[j, i] = distances[i, j];
+            }
+        }
+
+        return distances;
+    }
+
+    /// <exception cref="InvalidOperationException">
+    ///   The coordinates are missing, or do not hold two columns and one row for each of the <see cref="Dimension" />
+    ///   cities, or there is no city.
+    /// </exception>
     public TravelingSalesmanCoordinatesData ToCoordinatesData()
     {
-        if (Coordinates == null)
-        {
-            throw new InvalidOperationException("Cannot convert to TravelingSalesmanCoordinatesData because no coordinates are given.");
-        }
+        if (Coordinates is null)
+            throw new InvalidOperationException("The data holds no coordinates.");
+        if (Coordinates.GetLength(0) < 1 || Coordinates.GetLength(1) != 2)
+            throw new InvalidOperationException("The coordinates must have two columns and at least one row.");
+        if (Coordinates.GetLength(0) != Dimension)
+            throw new InvalidOperationException($"The data describes {Dimension} cities, but holds the coordinates of {Coordinates.GetLength(0)}.");
 
         return new TravelingSalesmanCoordinatesData(Coordinates, DistanceMeasure);
     }
