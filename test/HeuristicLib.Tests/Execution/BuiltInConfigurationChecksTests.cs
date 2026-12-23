@@ -146,7 +146,17 @@ public class BuiltInConfigurationChecksTests
     public void ASettingThatNeedsATotalOrder_IsReportedWithItsValue()
     {
         Validate(Genetic with { Elites = 2 }, MultiObjective.Minimize(2)).Diagnostics.ShouldHaveSingleItem().Message
-            .ShouldBe("must not require a total order of objective vectors, which the problem's objective does not define, but is 2");
+            .ShouldBe("must not require a total order of objective vectors, which the problem's objective does not define (use an objective with one, such as MultiObjective.WeightedSum, or an algorithm that works without one, such as NSGA2), but is 2");
+    }
+
+    [Fact]
+    public void AConfigurationForOneObjectiveOrATotalOrder_IsReportedWithWhatToUseInstead()
+    {
+        Validate(new LinearRankSelector<RealVector>(), MultiObjective.Minimize(2)).Diagnostics.ShouldHaveSingleItem().Message
+            .ShouldEndWith("compares objective vectors by a total order, which the problem's objective does not define. Use an objective with one, such as MultiObjective.WeightedSum, or an algorithm that works without one, such as NSGA2");
+        // A weighted total order does not help here, because the problem still has two objectives.
+        Validate(new ProportionalSelector<RealVector>(), MultiObjective.WeightedSum([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize], null)).Diagnostics.ShouldHaveSingleItem().Message
+            .ShouldEndWith("needs a single-objective problem. Use an algorithm for several objectives, such as NSGA2, or a problem that returns their weighted sum as its only objective value");
     }
 
     [Fact]
