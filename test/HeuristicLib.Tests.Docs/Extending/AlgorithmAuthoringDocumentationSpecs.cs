@@ -17,8 +17,10 @@ namespace HEAL.HeuristicLib.Tests.Docs.Extending;
 public sealed partial record SingleCreateAlgorithm
     : IterativeAlgorithm<SingleCreateAlgorithm, RealVector, SingleSolutionState<RealVector>>
 {
+    [Parameter]
     public required IOperator<Creation, RealVector> Creator { get; init; }
 
+    [Parameter]
     public IOperator<Evaluation, RealVector> Evaluator { get; init; } = new ProblemEvaluator<RealVector>();
 
     #region create-executor-hook
@@ -50,21 +52,6 @@ public sealed partial record SingleCreateAlgorithm
     }
 }
 #endregion iterative-algorithm-type
-
-#region iterative-algorithm-parameters
-public sealed partial record SingleCreateAlgorithm
-{
-    public static Parameter<SingleCreateAlgorithm, IOperator<Creation, RealVector>> CreatorParameter { get; } =
-        new(nameof(Creator), static algorithm => algorithm.Creator, static (algorithm, value) => algorithm with { Creator = value });
-
-    public static Parameter<SingleCreateAlgorithm, IOperator<Evaluation, RealVector>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [CreatorParameter, EvaluatorParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-}
-#endregion iterative-algorithm-parameters
 
 #region problem-specific-algorithm
 public sealed record NearestNeighborAlgorithm

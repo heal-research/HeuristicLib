@@ -30,7 +30,7 @@ A generic wrapper of your own returns `TOperation.Wrap<TCandidate, TSearchState,
 
 Derive from `Operator<TOperation, TCandidate>` when a composition coordinates different operations or declares children with specific domain responsibilities. `TransformedCreator` and `TransformedCrossover` follow this path because each coordinates both a source operator and a mutator.
 
-A composition deriving from `Operator<TOperation, TCandidate>` declares its own children, because pre-run validation and substitution reach a child only through its declaration. `EliteSelector` declares the selector that fills the remaining places as a parameter and adds it to `GetParameters`. This configuration excerpt omits the executor body:
+A composition deriving from `Operator<TOperation, TCandidate>` declares its own children, because pre-run validation and substitution reach a child only through its declaration. `EliteSelector` declares the selector that fills the remaining places as a parameter and adds it to `GetParameters`. The library writes these declarations by hand. In a composition of your own, [`[Parameter]`](/extend/declaring-parameters) generates the same members. This configuration excerpt omits the executor body:
 
 ```csharp
 public record EliteSelector<TCandidate> : Operator<Selection, TCandidate>

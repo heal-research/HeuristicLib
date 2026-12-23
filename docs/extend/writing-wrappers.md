@@ -8,7 +8,7 @@ Library wrappers such as `CountedOperator`, `TimedOperator` and the observations
 
 ## Wrap one operation's executors
 
-This example logs each successful mutation batch with the mutator it wraps, a call number and the offspring count. Derive from `WrappingOperator<Mutation, TCandidate>` because the wrapper wraps mutation executors. `WrappingOperator<Evaluation, TCandidate>` is the evaluation counterpart. The record holds a callback, so it cannot be serialized and its equality depends on the callback. [Configurations](/guide/fundamentals/configurations#configurations-that-hold-delegates) explains what that costs.
+This example logs each successful mutation batch with the mutator it wraps, a call number and the offspring count. Derive from `WrappingOperator<Mutation, TCandidate>` because the wrapper wraps mutation executors. `WrappingOperator<Evaluation, TCandidate>` is the evaluation counterpart. The record holds a callback, so it cannot be serialized and its equality depends on the callback. [Configurations](/guide/fundamentals/configurations#configurations-that-hold-delegates) explains what that costs. The callback also rules out `[Parameter]`, so both wrappers on this page [declare their parameters by hand](/extend/declaring-parameters#write-the-declarations-by-hand).
 
 Use these imports in a C# project with implicit system usings enabled:
 

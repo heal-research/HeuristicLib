@@ -78,13 +78,7 @@ An operator with an explicit executor overrides `CreateExecutor`. The hook recei
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/EvaluatorAuthoringDocumentationSpecs.cs#forwarding-evaluator{csharp}
 
-::: details Parameter declarations
-
-<<< ../../test/HeuristicLib.Tests.Docs/Extending/EvaluatorAuthoringDocumentationSpecs.cs#forwarding-evaluator-parameters{csharp}
-
-:::
-
-The child is declared as a parameter, so validation and substitution reach it. Each construction starts with fresh fields. Resolving the same configuration and problem again in one scope reuses the executor. To share fields such as a cache, users share the configuration with `Sharing`, see [Sharing executors](/guide/fundamentals/configurations#sharing-executors). Make data that is shared on its own a separate node. Executors are never disposed, so the caller owns any dependency that needs cleanup.
+`[property: Parameter]` [declares the child](/extend/declaring-parameters), so validation and substitution reach it. Each construction starts with fresh fields. Resolving the same configuration and problem again in one scope reuses the executor. To share fields such as a cache, users share the configuration with `Sharing`, see [Sharing executors](/guide/fundamentals/configurations#sharing-executors). Make data that is shared on its own a separate node. Executors are never disposed, so the caller owns any dependency that needs cleanup.
 
 Your operator is observed through `Invocations`, such as `mutator.Invocations`, like a built-in one. See [Analysis of algorithm runs](/guide/execution/observability-and-analysis).
 
@@ -139,13 +133,7 @@ Override `Validate` when some values of a setting leave the operator nothing mea
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/OperatorAuthoringDocumentationSpecs.cs#operator-validation{csharp}
 
-The check names a declared parameter. Declare one for each setting. A single-candidate base has a parameter of its own, so `Parameters` needs `new`:
-
-::: details Parameter declarations
-
-<<< ../../test/HeuristicLib.Tests.Docs/Extending/OperatorAuthoringDocumentationSpecs.cs#operator-validation-parameters{csharp}
-
-:::
+`[Parameter]` generates `CenterParameter` and `AttemptsParameter`, which the checks use to name the setting at fault. [Declaring parameters](/extend/declaring-parameters) shows the generated code and how to write it without the generator.
 
 The first argument states what must hold. The parameter tells the user which setting to change, so the report reads `Creator.Attempts: must be positive, but is 0`. Use the overload without a parameter when no single setting is at fault. `ObjectiveValidationExtensions` builds checks against the problem's objective on these two overloads: `RequireTotalOrder()` when the operator compares any two objective vectors, `RequireSingleObjective()` when it serves one objective only, and `RequireOneValuePerObjective(Target, TargetParameter)` for a setting that holds one value per objective. If the operator compares by a total order only for some values of a setting, such as a positive number of elites, pass that parameter as in `RequireTotalOrder(ElitesParameter)`. A check of your own can be an extension over `Require` in the same way.
 

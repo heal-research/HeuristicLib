@@ -6,8 +6,8 @@ using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Configuration.Handwritten;
 
-// The authoring page's nudge mutator without the generator. The page shows only its declarations.
-// AuthoringDocumentationSpecs checks that both forms describe the same inputs.
+// The nudge mutator without the generator. A page shows its declarations as the generator's output with short type names.
+// ParameterGeneratorTests compares the two, and AuthoringDocumentationSpecs checks that both describe the same inputs.
 [Configuration("Example.HandwrittenNudgeMutator")]
 public sealed partial record NudgeMutator : SingleCandidateMutator<RealVector>
 {
@@ -34,19 +34,13 @@ public sealed partial record NudgeMutator : SingleCandidateMutator<RealVector>
 }
 
 #region nudge-handwritten-declarations
-public sealed partial record NudgeMutator
+partial record NudgeMutator
 {
-    public static Parameter<NudgeMutator, double> StepParameter { get; } =
-        new(nameof(Step), static mutator => mutator.Step, static (mutator, value) => mutator with { Step = value });
-
-    public static Parameter<NudgeMutator, int> MovesParameter { get; } =
-        new(nameof(Moves), static mutator => mutator.Moves, static (mutator, value) => mutator with { Moves = value });
-
+    public static SettingParameter<NudgeMutator, double> StepParameter { get; } =
+        new(nameof(Step), static owner => owner.Step, static (owner, value) => owner with { Step = value });
+    public static SettingParameter<NudgeMutator, int> MovesParameter { get; } =
+        new(nameof(Moves), static owner => owner.Moves, static (owner, value) => owner with { Moves = value });
     public new static IReadOnlyList<IParameter> Parameters { get; } = [StepParameter, MovesParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters()
-    {
-        return [.. base.GetParameters(), .. Parameters];
-    }
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 }
 #endregion nudge-handwritten-declarations

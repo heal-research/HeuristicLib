@@ -10,74 +10,55 @@ using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
-using static HEAL.HeuristicLib.Tests.Docs.Extending.TwoStageAlgorithmExample;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Extending;
 
-// Test discovery fails to read the generic CreateExecutor override of a public algorithm type, so the documented
-// type is nested in an internal class that discovery skips.
-internal static partial class TwoStageAlgorithmExample
+// Test discovery fails to read the generic CreateExecutor override of a public algorithm type, so the type is internal.
+#region two-stage-algorithm-type
+internal sealed partial record TwoStageAlgorithm<TCandidate, TSearchState>
+    : Algorithm<TwoStageAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
+    where TSearchState : class, ISearchState
 {
-    #region two-stage-algorithm-type
-    public sealed partial record TwoStageAlgorithm<TCandidate, TSearchState>
-        : Algorithm<TwoStageAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
-        where TSearchState : class, ISearchState
+    [Parameter]
+    public required IAlgorithm<TCandidate, TSearchState> First { get; init; }
+
+    [Parameter]
+    public required IAlgorithm<TCandidate, TSearchState> Second { get; init; }
+
+    protected override IAlgorithmExecutor<TSearchState> CreateExecutor<TSearchSpace, TProblem>(
+        ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {
-        public required IAlgorithm<TCandidate, TSearchState> First { get; init; }
+        var first = scope.Resolve(First);
+        var second = scope.Resolve(Second);
+        return new Executor(first, second);
+    }
 
-        public required IAlgorithm<TCandidate, TSearchState> Second { get; init; }
-
-        protected override IAlgorithmExecutor<TSearchState> CreateExecutor<TSearchSpace, TProblem>(
-            ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
+    private sealed class Executor(
+        IAlgorithmExecutor<TSearchState> first,
+        IAlgorithmExecutor<TSearchState> second)
+        : AlgorithmExecutor<TSearchState>
+    {
+        public override async IAsyncEnumerable<TSearchState> RunStreamingAsync(
+            IRandomNumberGenerator random,
+            TSearchState? initialState = null,
+            [EnumeratorCancellation] CancellationToken ct = default)
         {
-            var first = scope.Resolve(First);
-            var second = scope.Resolve(Second);
-            return new Executor(first, second);
-        }
+            var state = initialState;
 
-        private sealed class Executor(
-            IAlgorithmExecutor<TSearchState> first,
-            IAlgorithmExecutor<TSearchState> second)
-            : AlgorithmExecutor<TSearchState>
-        {
-            public override async IAsyncEnumerable<TSearchState> RunStreamingAsync(
-                IRandomNumberGenerator random,
-                TSearchState? initialState = null,
-                [EnumeratorCancellation] CancellationToken ct = default)
+            await foreach (var nextState in first.RunStreamingAsync(random.Fork(0), state, ct))
             {
-                var state = initialState;
+                state = nextState;
+                yield return nextState;
+            }
 
-                await foreach (var nextState in first.RunStreamingAsync(random.Fork(0), state, ct))
-                {
-                    state = nextState;
-                    yield return nextState;
-                }
-
-                await foreach (var nextState in second.RunStreamingAsync(random.Fork(1), state, ct))
-                {
-                    yield return nextState;
-                }
+            await foreach (var nextState in second.RunStreamingAsync(random.Fork(1), state, ct))
+            {
+                yield return nextState;
             }
         }
     }
-    #endregion two-stage-algorithm-type
-
-    #region two-stage-algorithm-parameters
-    public sealed partial record TwoStageAlgorithm<TCandidate, TSearchState>
-    {
-        public static Parameter<TwoStageAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> FirstParameter { get; } =
-            new(nameof(First), static algorithm => algorithm.First, static (algorithm, value) => algorithm with { First = value });
-
-        public static Parameter<TwoStageAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> SecondParameter { get; } =
-            new(nameof(Second), static algorithm => algorithm.Second, static (algorithm, value) => algorithm with { Second = value });
-
-        public override IReadOnlyList<IParameter> GetParameters()
-        {
-            return [.. base.GetParameters(), FirstParameter, SecondParameter];
-        }
-    }
-    #endregion two-stage-algorithm-parameters
 }
+#endregion two-stage-algorithm-type
 
 public sealed class TwoStageAlgorithmDocumentationSpecs
 {

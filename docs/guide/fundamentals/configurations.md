@@ -16,7 +16,7 @@ Graph identity follows references. Two `GaussianMutator` records with identical 
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ConfigurationDocumentationSpecs.cs#configuration-graph{csharp}
 
-[Declared parameters](/extend/writing-algorithms#why-the-configuration-declares-its-properties) define the graph. Each parameter’s `GetChildren` reports the nodes it holds. A configuration without parameters is a leaf.
+[Declared parameters](/extend/declaring-parameters) define the graph. Each parameter’s `GetChildren` reports the nodes it holds. A configuration without parameters is a leaf.
 
 ## Declared parameters
 
