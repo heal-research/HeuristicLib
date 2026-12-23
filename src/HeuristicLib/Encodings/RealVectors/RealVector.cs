@@ -88,8 +88,10 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     public double CeilAt(int dimension) => CeilAt(this, dimension);
 
+    /// <inheritdoc cref="Round(RealVector)" />
     public RealVector Round() => Round(this);
 
+    /// <inheritdoc cref="RoundAt(RealVector, int)" />
     public double RoundAt(int dimension) => RoundAt(this, dimension);
 
     /// <inheritdoc cref="Truncate(RealVector)" />
@@ -104,6 +106,7 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
     public IntegerVector CeilToIntegerVector(IntegerVector minimum, IntegerVector maximum) =>
         CeilToIntegerVector(this, minimum, maximum);
 
+    /// <inheritdoc cref="RoundToIntegerVector(RealVector, IntegerVector, IntegerVector)" />
     public IntegerVector RoundToIntegerVector(IntegerVector minimum, IntegerVector maximum) =>
         RoundToIntegerVector(this, minimum, maximum);
 
@@ -119,18 +122,24 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         return IntegerVector.CeilToInteger(Elements[dimension], lower, upper);
     }
 
+    /// <inheritdoc cref="IntegerVector.RoundToInteger(double, int, int)" />
     public int RoundToIntegerAt(IntegerVector minimum, IntegerVector maximum, int dimension)
     {
         var (lower, upper) = GetIntegerBounds(minimum, maximum, Count, dimension);
         return IntegerVector.RoundToInteger(Elements[dimension], lower, upper);
     }
 
+    /// <summary>Converts every element to an integer by cutting off its decimals, so 2.7 becomes 2 and -1.5 becomes -1.</summary>
+    /// <remarks>
+    /// This matches a cast to <see cref="int"/>. Call <see cref="Round()"/> first to get the nearest integers, or
+    /// <see cref="RoundToIntegerVector(IntegerVector, IntegerVector)"/> to also keep them within bounds.
+    /// </remarks>
     public IntegerVector AsIntegerVector()
     {
         var iElements = new int[Elements.Length];
         for (int i = 0; i < Elements.Length; i++)
         {
-            iElements[i] = (int)Math.Round(Elements[i]);
+            iElements[i] = (int)Elements[i];
         }
 
         return IntegerVector.FromOwnedArray(iElements);
@@ -379,13 +388,17 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         return Math.Ceiling(input[dimension]);
     }
 
-    public static RealVector Round(RealVector input) => new(input.Select(v => Math.Round(v, MidpointRounding.AwayFromZero)));
+    /// <summary>Rounds every element to the nearest integer and halves to the nearest even one, so 0.5 becomes 0 and 1.5 becomes 2.</summary>
+    /// <remarks>Infinite and NaN elements stay unchanged.</remarks>
+    public static RealVector Round(RealVector input) => new(input.Select(value => Math.Round(value)));
 
+    /// <summary>Rounds one element to the nearest integer and a half to the nearest even one, so 0.5 becomes 0 and 1.5 becomes 2.</summary>
+    /// <remarks>An infinite or NaN element stays unchanged.</remarks>
     public static double RoundAt(RealVector input, int dimension)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(dimension);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(dimension, input.Count);
-        return Math.Round(input[dimension], MidpointRounding.AwayFromZero);
+        return Math.Round(input[dimension]);
     }
 
     /// <summary>Cuts off the decimals of every element, so 2.7 becomes 2 and -2.7 becomes -2.</summary>
@@ -411,9 +424,16 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         return ToIntegerVector(input, minimum, maximum, MidpointRounding.ToPositiveInfinity);
     }
 
+    /// <summary>
+    /// Converts every element to the nearest integer within the bounds and halves to the nearest even one, so 0.5 becomes 0
+    /// and 1.5 becomes 2.
+    /// </summary>
+    /// <remarks>
+    /// <c>NaN</c> becomes zero, which is then clamped, and an element outside the bounds becomes the nearer bound.
+    /// </remarks>
     public static IntegerVector RoundToIntegerVector(RealVector input, IntegerVector minimum, IntegerVector maximum)
     {
-        return ToIntegerVector(input, minimum, maximum, MidpointRounding.AwayFromZero);
+        return ToIntegerVector(input, minimum, maximum, MidpointRounding.ToEven);
     }
 
     private static IntegerVector ToIntegerVector(

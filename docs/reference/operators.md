@@ -34,7 +34,7 @@ Candidate `RealVector`, search space `BoundedRealVectorSearchSpace`.
 
 ## Integer vectors
 
-Candidate `IntegerVector`, search space `IntegerVectorSearchSpace`. The rounded operators compute a real value and round it into the bounds.
+Candidate `IntegerVector`, search space `IntegerVectorSearchSpace`. The rounded operators compute a real value, round it to the nearest integer and keep it within the bounds. A value halfway between two integers rounds to the even one.
 
 | Operator                            | Role      | Does                                                             | Source                             |
 | ----------------------------------- | --------- | ---------------------------------------------------------------- | ---------------------------------- |

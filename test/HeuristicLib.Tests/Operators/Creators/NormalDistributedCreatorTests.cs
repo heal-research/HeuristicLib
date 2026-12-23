@@ -34,7 +34,7 @@ public sealed class NormalDistributedCreatorTests
     [Fact]
     public void Create_BroadcastsAScalarDeviationAndUsesTheCorrespondingMean()
     {
-        // Zero deviation isolates the means. Integer midpoint ties round away from zero.
+        // Zero deviation isolates the means. Integer midpoints round to the even integer.
         var means = new RealVector(-5.5, -2.5, 2.5, 12.5);
         var sigmas = new RealVector(0.0);
 
@@ -42,7 +42,7 @@ public sealed class NormalDistributedCreatorTests
         var integer = IntegerNormalCreator.Create(CreateRandom(4), 4, means, sigmas, minimum: -4, maximum: 10);
 
         real.ShouldBe([-4.0, -2.5, 2.5, 10.0]);
-        integer.ShouldBe([-4, -3, 3, 10]);
+        integer.ShouldBe([-4, -2, 2, 10]);
     }
 
     [Theory]

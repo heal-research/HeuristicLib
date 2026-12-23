@@ -152,13 +152,24 @@ public class IntegerVectorOperatorTests
             .ShouldBe(new IntegerVector(0, 7));
     }
 
+    // The first parent runs over 0 to 9 and the second is one larger, so every midpoint is a half and their mean is 5.
+    [Fact]
+    public void RoundedUniformArithmetic_DoesNotShiftTheMidpointsOfIntegerParents()
+    {
+        var first = IntegerVector.Create([.. Enumerable.Range(0, 10)]);
+        var second = IntegerVector.Create([.. Enumerable.Range(1, 10)]);
+
+        RoundedUniformArithmeticCrossover.Cross(new SequenceRandomNumberGenerator(), first, second, [-100], [100], 0.5, 1.0)
+            .Average().ShouldBe(5.0, 1e-12);
+    }
+
     [Fact]
     public void RoundedOperators_RespectMidpointRoundingAndParentOrder()
     {
         RoundedUniformArithmeticCrossover.Cross(new SequenceRandomNumberGenerator(), [0, 1, -1, -2], [1, 2, 0, -1], [-10], [10], 0.5, 1.0)
-            .ShouldBe(new IntegerVector(1, 2, -1, -2));
+            .ShouldBe(new IntegerVector(0, 2, 0, -2));
         RoundedLocalCrossover.Cross(new SequenceRandomNumberGenerator(0.5, 0.5), [0, 1], [1, 2], [-10], [10])
-            .ShouldBe(new IntegerVector(1, 2));
+            .ShouldBe(new IntegerVector(0, 2));
         RoundedHeuristicCrossover.Cross(new SequenceRandomNumberGenerator(0.5), [2, 8], [8, 2], [-10], [20])
             .ShouldBe(new IntegerVector(-1, 11));
         RoundedBlendAlphaBetaCrossover.Cross(new SequenceRandomNumberGenerator(0, 0.99), [2, 8], [8, 2], [-20], [20], 0.75, 0.25)
