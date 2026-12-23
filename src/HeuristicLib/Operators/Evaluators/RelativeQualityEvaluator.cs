@@ -7,6 +7,8 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <summary>What the relative quality of a nonzero value is when the best-known value is zero.</summary>
+/// <remarks>An observed <see cref="double.NaN"/> stays <see cref="double.NaN"/> under every policy.</remarks>
 public enum RelativeQualityZeroBestKnownPolicy
 {
     SignedInfinity,
@@ -97,6 +99,10 @@ public static class RelativeQuality
 
         if (Math.Abs(observed) <= ZeroTolerance)
             return 0.0;
+
+        // CopySign would read the sign bit of NaN and make it an infinity.
+        if (double.IsNaN(observed))
+            return double.NaN;
 
         return zeroBestKnownPolicy switch
         {

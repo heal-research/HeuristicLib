@@ -18,6 +18,17 @@ public class RelativeQualityTests
         result[0].ShouldBe(expected);
     }
 
+    // Double.NaN carries a sign bit, which must not turn a failed evaluation into the best value.
+    [Theory]
+    [InlineData(RelativeQualityZeroBestKnownPolicy.SignedInfinity, 0.0)]
+    [InlineData(RelativeQualityZeroBestKnownPolicy.Difference, 0.0)]
+    [InlineData(RelativeQualityZeroBestKnownPolicy.NaN, 0.0)]
+    [InlineData(RelativeQualityZeroBestKnownPolicy.SignedInfinity, 2.0)]
+    public void Normalize_KeepsNaN(RelativeQualityZeroBestKnownPolicy policy, double bestKnown)
+    {
+        RelativeQuality.Normalize(new ObjectiveVector(double.NaN), new ObjectiveVector(bestKnown), policy)[0].ShouldBe(double.NaN);
+    }
+
     [Theory]
     [InlineData(RelativeQualityZeroBestKnownPolicy.SignedInfinity)]
     [InlineData(RelativeQualityZeroBestKnownPolicy.Difference)]
