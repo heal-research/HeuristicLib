@@ -40,7 +40,10 @@ public class TsplibParser
     public double[,] DisplayVertices { get; private set; } = null!;
     public double[,]? Distances { get; private set; }
     public int[,] FixedEdges { get; private set; } = null!;
+
+    /// <summary>The zero-based indices of the depots.</summary>
     public int[] Depots { get; private set; } = null!;
+
     public double[] Demands { get; private set; } = null!;
     public int[][] Tour { get; private set; } = null!;
 
@@ -269,15 +272,17 @@ public class TsplibParser
 
     private void ReadDepotSection()
     {
+        RequireDimension();
         var depots = new List<int>();
         while (true)
         {
-            if (!int.TryParse(NextLine(), out var node))
-                throw new InvalidDataException($"Input file contains an unknown depot entry at line {currentLineNumber}.");
-            if (node == -1)
+            var tokens = NextItems();
+            if (tokens.Length != 1)
+                throw new InvalidDataException($"Input file contains an error in line {currentLineNumber}, exactly one depot needs to be given in each line.");
+            if (tokens[0] == "-1")
                 break;
 
-            depots.Add(node);
+            depots.Add(NodeIndex(tokens[0]));
         }
 
         Depots = depots.ToArray();

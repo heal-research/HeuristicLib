@@ -265,6 +265,29 @@ public class TsplibParserTests
         parser.FixedEdges.ShouldBe(new[,] { { 0, 2 }, { 2, 1 } });
     }
 
+    [Fact]
+    public void Parse_ShouldReadDepots_AsZeroBasedNodes()
+    {
+        var parser = ParserFor("NAME : depots\nTYPE : CVRP\nDIMENSION : 3\nDEPOT_SECTION\n 1\n3 \n-1\nEOF\n");
+
+        parser.Parse();
+
+        parser.Depots.ShouldBe([0, 2]);
+    }
+
+    // Nodes run from 1 to DIMENSION, one per line, and need the DIMENSION before them. A -1 ends the section.
+    [Theory]
+    [InlineData("DIMENSION : 3\nDEPOT_SECTION\n0\n-1\nEOF\n")]
+    [InlineData("DIMENSION : 3\nDEPOT_SECTION\n4\n-1\nEOF\n")]
+    [InlineData("DIMENSION : 3\nDEPOT_SECTION\none\n-1\nEOF\n")]
+    [InlineData("DIMENSION : 3\nDEPOT_SECTION\n1 2\n-1\nEOF\n")]
+    [InlineData("DIMENSION : 3\nDEPOT_SECTION\n1\n")]
+    [InlineData("DEPOT_SECTION\n1\n-1\nEOF\n")]
+    public void Parse_ShouldRejectInvalidDepots(string content)
+    {
+        Should.Throw<InvalidDataException>(ParserFor(content).Parse);
+    }
+
     // TSPLIB 95 ends each tour and then the section with -1. TSPLIB's own tour files use a single -1 before EOF.
     [Theory]
     [InlineData("1\n2\n3\n-1\n-1\nEOF\n")]
