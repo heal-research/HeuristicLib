@@ -42,11 +42,18 @@ public sealed class CatalogGuideSpecs
 
         mutator.ShouldBe(typeof(GaussianMutator));
         catalog.Types["GeneticAlgorithm"].ShouldBe(typeof(GeneticAlgorithm<>));
-        // The table of core entries on the catalogs page.
+        // The list of core entries on the catalogs page.
         catalog.Types.Keys.ShouldBe<string>(
         [
             "GeneticAlgorithm", "CycleAlgorithm", "SharingAlgorithm", "CountedAlgorithm",
             "RealVector.UniformDistributedCreator", "RealVector.DiscreteCrossover", "RealVector.GaussianMutator",
+            "Permutation.RandomPermutationCreator", "Permutation.CosaCrossover", "Permutation.CyclicCrossover",
+            "Permutation.CyclicCrossover2", "Permutation.EdgeRecombinationCrossover",
+            "Permutation.MaximalPreservativeCrossover", "Permutation.OrderBasedCrossover", "Permutation.OrderCrossover",
+            "Permutation.OrderCrossover2", "Permutation.PartiallyMatchedCrossover", "Permutation.PositionBasedCrossover",
+            "Permutation.UniformLikeCrossover", "Permutation.InsertionMutator", "Permutation.InversionMutator",
+            "Permutation.ScrambleMutator", "Permutation.Swap3Mutator", "Permutation.SwapMutator",
+            "Permutation.TranslocationInversionMutator", "Permutation.TranslocationMutator",
             "PipelineMutator", "Counted", "TournamentSelector", "ProblemEvaluator", "AfterOperatorCountTerminator", "Counter"
         ], ignoreOrder: true);
         catalog.Options.Values.ShouldBe<string>(["Calls", "Iterations"], ignoreOrder: true);

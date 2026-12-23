@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
@@ -10,6 +11,7 @@ namespace HEAL.HeuristicLib.Permutations;
 /// Described as maximal preservative crossover by Mühlenbein (1991), Evolution in Time and Space: The Parallel Genetic
 /// Algorithm, Foundations of Genetic Algorithms.
 /// </remarks>
+[Configuration("Permutation.MaximalPreservativeCrossover")]
 public record MaximalPreservativeCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>

@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
@@ -9,6 +10,7 @@ namespace HEAL.HeuristicLib.Permutations;
 /// Described as scramble mutation by Syswerda (1991), Schedule Optimization Using Genetic Algorithms, in Davis (ed.),
 /// Handbook of Genetic Algorithms, Van Nostrand Reinhold.
 /// </remarks>
+[Configuration("Permutation.ScrambleMutator")]
 public record ScrambleMutator : SingleCandidateMutator<Permutation>
 {
     public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) => Mutate(parent, random);

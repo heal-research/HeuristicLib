@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
@@ -11,6 +12,7 @@ namespace HEAL.HeuristicLib.Permutations;
 /// durch Einsatz naturanaloger Verfahren: Integration von Genetischen Algorithmen und Simulated Annealing, Deutscher
 /// Universitätsverlag.
 /// </remarks>
+[Configuration("Permutation.CosaCrossover")]
 public record CosaCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>

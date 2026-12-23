@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
@@ -10,6 +11,7 @@ namespace HEAL.HeuristicLib.Permutations;
 /// Described as insertion mutation by Fogel (1988), An Evolutionary Approach to the Traveling Salesman Problem,
 /// Biological Cybernetics 60(2).
 /// </remarks>
+[Configuration("Permutation.InsertionMutator")]
 public record InsertionMutator : SingleCandidateMutator<Permutation>
 {
     public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) => Mutate(parent, random);

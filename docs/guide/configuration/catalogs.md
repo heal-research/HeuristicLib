@@ -18,13 +18,14 @@ The examples of this section build one search: a genetic algorithm for `IAlgorit
 
 The core assembly exposes these entries:
 
-| Role                        | Identifiers                                                                                            |
-| --------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Algorithms                  | `GeneticAlgorithm`, `CycleAlgorithm`, `SharingAlgorithm`, `CountedAlgorithm`                           |
-| Real-vector operators       | `RealVector.UniformDistributedCreator`, `RealVector.DiscreteCrossover`, `RealVector.GaussianMutator`   |
-| Operators for any candidate | `TournamentSelector`, `ProblemEvaluator`, `AfterOperatorCountTerminator`, `PipelineMutator`, `Counted` |
-| Inspection                  | `Counter`                                                                                              |
-| Options                     | `Calls` and `Iterations`, the observations that a `CountedAlgorithm` counts                            |
+- **Algorithms:** `GeneticAlgorithm`, `CycleAlgorithm`, `SharingAlgorithm`, `CountedAlgorithm`.
+- **Real-vector operators:** `RealVector.UniformDistributedCreator`, `RealVector.DiscreteCrossover`, `RealVector.GaussianMutator`.
+- **Permutation creator:** `Permutation.RandomPermutationCreator`.
+- **Permutation crossovers:** `Permutation.CosaCrossover`, `Permutation.CyclicCrossover`, `Permutation.CyclicCrossover2`, `Permutation.EdgeRecombinationCrossover`, `Permutation.MaximalPreservativeCrossover`, `Permutation.OrderBasedCrossover`, `Permutation.OrderCrossover`, `Permutation.OrderCrossover2`, `Permutation.PartiallyMatchedCrossover`, `Permutation.PositionBasedCrossover`, `Permutation.UniformLikeCrossover`.
+- **Permutation mutators:** `Permutation.InsertionMutator`, `Permutation.InversionMutator`, `Permutation.ScrambleMutator`, `Permutation.Swap3Mutator`, `Permutation.SwapMutator`, `Permutation.TranslocationInversionMutator`, `Permutation.TranslocationMutator`.
+- **Operators for any candidate:** `TournamentSelector`, `ProblemEvaluator`, `AfterOperatorCountTerminator`, `PipelineMutator`, `Counted`.
+- **Inspection:** `Counter`.
+- **Options:** `Calls` and `Iterations`, the observations that a `CountedAlgorithm` counts.
 
 Your own components join when you pass their assembly. [Authoring discoverable configurations](/extend/configuration) shows how to declare them.
 

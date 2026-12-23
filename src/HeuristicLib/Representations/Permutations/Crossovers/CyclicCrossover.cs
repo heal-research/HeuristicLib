@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
@@ -12,6 +13,7 @@ namespace HEAL.HeuristicLib.Permutations;
 /// Traveling Salesman Problem, Genetic Algorithms and Their Applications: Proceedings of the Second International
 /// Conference on Genetic Algorithms, which chooses the parent of each cycle at random.
 /// </remarks>
+[Configuration("Permutation.CyclicCrossover")]
 public record CyclicCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>

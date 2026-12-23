@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
@@ -6,6 +7,7 @@ namespace HEAL.HeuristicLib.Permutations;
 /// Rotates three distinct sampled positions. Sampling uses three bounded draws without rejection.
 /// Inputs shorter than three are returned unchanged.
 /// </summary>
+[Configuration("Permutation.Swap3Mutator")]
 public record Swap3Mutator : SingleCandidateMutator<Permutation>
 {
     public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) => Mutate(parent, random);

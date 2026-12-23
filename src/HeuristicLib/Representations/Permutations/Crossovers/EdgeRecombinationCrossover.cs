@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
@@ -14,6 +15,7 @@ namespace HEAL.HeuristicLib.Permutations;
 /// Salesmen: The Genetic Edge Recombination Operator, Proceedings of the Third International Conference on Genetic
 /// Algorithms.
 /// </remarks>
+[Configuration("Permutation.EdgeRecombinationCrossover")]
 public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>
