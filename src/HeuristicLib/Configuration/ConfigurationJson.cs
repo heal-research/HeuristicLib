@@ -3,44 +3,33 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using HEAL.HeuristicLib.Execution;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>Reads and writes configuration documents without resolving types or references.</summary>
+/// <remarks><see cref="JsonSerializer"/> uses the same format for a <see cref="ConfigurationDocument"/>, also inside a message of the host.</remarks>
 public static class ConfigurationJson
 {
-    // Utf8JsonWriter replaces isolated surrogates with U+FFFD, which can even merge distinct keys.
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
-
-    internal static string RequireUnicode(string text)
-    {
-        try
-        {
-            StrictUtf8.GetByteCount(text);
-            return text;
-        }
-        catch (EncoderFallbackException error)
-        {
-            throw new JsonException("Configuration text contains an unpaired surrogate.", error);
-        }
-    }
-
     public static string Write(ConfigurationDocument document)
     {
-        return Format(writer =>
+        return Format(writer => WriteDocument(writer, document));
+    }
+
+    internal static void WriteDocument(Utf8JsonWriter writer, ConfigurationDocument document)
+    {
+        writer.WriteStartObject();
+        writer.WriteNumber("version", document.Version);
+        writer.WritePropertyName("root");
+        WriteValue(writer, document.Root);
+        if (document.Definitions.Count > 0)
         {
-            writer.WriteStartObject();
-            writer.WriteNumber("version", document.Version);
-            writer.WritePropertyName("root");
-            WriteValue(writer, document.Root);
-            if (document.Definitions.Count > 0)
-            {
-                writer.WritePropertyName("definitions");
-                WriteMap(writer, document.Definitions);
-            }
-            writer.WriteEndObject();
-        });
+            writer.WritePropertyName("definitions");
+            WriteMap(writer, document.Definitions);
+        }
+        writer.WriteEndObject();
     }
 
     // Every JSON format of the configuration system shares these writer options.
@@ -59,7 +48,7 @@ public static class ConfigurationJson
         writer.WriteStartObject();
         foreach (var (key, value) in map.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
-            writer.WritePropertyName(RequireUnicode(key));
+            writer.WritePropertyName(JsonOutput.RequireUnicode(key));
             WriteValue(writer, value);
         }
         writer.WriteEndObject();
@@ -71,7 +60,7 @@ public static class ConfigurationJson
         {
             case ConfigurationDefinition definition:
                 writer.WriteStartObject();
-                writer.WriteString("type", RequireUnicode(definition.Type));
+                writer.WriteString("type", JsonOutput.RequireUnicode(definition.Type));
                 if (definition.Parameters.Count > 0)
                 {
                     writer.WritePropertyName("parameters");
@@ -97,13 +86,13 @@ public static class ConfigurationJson
                 writer.WriteEndArray();
                 break;
             case Value.Reference reference:
-                WriteTag(writer, "$ref", RequireUnicode(reference.Id));
+                WriteTag(writer, "$ref", JsonOutput.RequireUnicode(reference.Id));
                 break;
             case Value.Boolean boolean:
                 writer.WriteBooleanValue(boolean.Value);
                 break;
             case Value.Text text:
-                writer.WriteStringValue(RequireUnicode(text.Value));
+                writer.WriteStringValue(JsonOutput.RequireUnicode(text.Value));
                 break;
             case Value.Integer integer:
                 // JSON clients using binary64 numbers cannot distinguish all integers above this boundary.
@@ -139,8 +128,13 @@ public static class ConfigurationJson
 
     public static ConfigurationDocument Read(string json)
     {
-        using var document = JsonDocument.Parse(RequireUnicode(json));
-        var fields = Fields(document.RootElement, "$", "version", "root", "definitions");
+        using var document = JsonDocument.Parse(JsonOutput.RequireUnicode(json));
+        return ReadDocument(document.RootElement);
+    }
+
+    internal static ConfigurationDocument ReadDocument(JsonElement json)
+    {
+        var fields = Fields(json, "$", "version", "root", "definitions");
         if (!fields.TryGetValue("version", out var version) || version.ValueKind != JsonValueKind.Number
             || !version.TryGetInt32(out var number) || number < 1)
         {
@@ -335,5 +329,19 @@ public static class ConfigurationJson
     private static JsonException Error(string path, string message)
     {
         return new JsonException($"{path}: {message}", path, null, null);
+    }
+}
+
+internal sealed class ConfigurationDocumentConverter : JsonConverter<ConfigurationDocument>
+{
+    public override ConfigurationDocument Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        using var document = JsonDocument.ParseValue(ref reader);
+        return ConfigurationJson.ReadDocument(document.RootElement);
+    }
+
+    public override void Write(Utf8JsonWriter writer, ConfigurationDocument value, JsonSerializerOptions options)
+    {
+        ConfigurationJson.WriteDocument(writer, value);
     }
 }

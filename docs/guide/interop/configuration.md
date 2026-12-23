@@ -17,7 +17,7 @@ The client never loads HeuristicLib. It handles catalog identifiers and JSON onl
 <ConfigurationExchange />
 
 ::: info Illustrative transport
-HeuristicLib provides no server, endpoint or client library. The messages on this page are strings, and the host decides how they travel, for example over HTTP or a message queue. The [Python script](#write-a-client) runs the host and the client in one process and passes the strings directly.
+HeuristicLib provides no server, endpoint or client library. The messages on this page are strings, and the host decides how they travel. [Send the messages](#send-the-messages) covers common transports. The [Python script](#write-a-client) runs the host and the client in one process and passes the strings directly.
 :::
 
 ## Set up the host
@@ -114,6 +114,37 @@ A request can also fail before any check. `ConfigurationJson.Read` throws a `Jso
 The host decides what a result contains. This one returns the best objective. Progress reports, pausing and cancellation are host features built on the [run API](/guide/execution/running-algorithms).
 
 Treat every document as untrusted input. It can only select entries of the host's catalog, but it can still request a large population or a long run. Enforce your own limits before starting, such as a maximum generation count or a time limit, and pass a cancellation token to the run.
+
+## Send the messages
+
+Each answer is one JSON object. Send it as it is, for example as the `application/json` body of an HTTP response.
+
+To put a document or an answer inside a message of your own, use the types themselves. `JsonSerializer` reads and writes a `ConfigurationDocument` in the document format. It writes a `ValidationReport`, a `ConfigurationDescription` and each `ConfigurationMatch` as their `ToJson` does, whatever naming policy the host selects:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-message{csharp}
+
+The host answers such a request with the same check as above:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-message-check{csharp}
+
+With the web defaults of `JsonSerializer`, the answer to a valid draft reads:
+
+```json
+{ "revision": 7, "report": { "version": 1, "isValid": true, "diagnostics": [] } }
+```
+
+ASP.NET Core uses this serializer, so an endpoint can take and return these records. A malformed document fails with a `JsonException`, which a minimal API answers with status 400.
+
+| Transport                     | Recommendation                                                                                                               |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| HTTP                          | Send the JSON as the body. An invalid draft is a successful answer to a check, so return its report with status 200.         |
+| WebSocket, SignalR or a queue | Send the same JSON as text. Add the draft's revision, so that a client can drop an answer to an older draft.                 |
+| gRPC                          | Put documents and descriptions into a `string` field. A report also maps to messages, with a `oneof` for each segment.       |
+| Model Context Protocol (MCP)  | Offer finding components, checking and running as tools. Return an invalid draft's report, so that the model can correct it. |
+
+::: warning Keep integers and real numbers apart
+`1` is a count and `1.0` a share for a setting such as `Elites`. Do not pass a document through a type that stores every number as a double, such as `google.protobuf.Struct`. It can turn `1` into `1.0`, which selects 100 percent instead of one.
+:::
 
 ## Write a client
 

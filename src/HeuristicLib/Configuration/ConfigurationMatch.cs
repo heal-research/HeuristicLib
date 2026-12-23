@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json.Serialization;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
@@ -18,6 +19,7 @@ public enum ConfigurationCompatibility
 /// <param name="Description">The candidate, bound as far as the slot determines it.</param>
 /// <param name="Compatibility">What can be established before constructing the candidate.</param>
 /// <param name="Reason">Why the candidate is incompatible or what the answer still depends on. Null when it is compatible.</param>
+[JsonConverter(typeof(ConfigurationMatchConverter))]
 public sealed record ConfigurationMatch(ConfigurationDescription Description, ConfigurationCompatibility Compatibility, CompatibilityReason? Reason)
 {
     internal static ConfigurationMatch For(ConfigurationDescription candidate, Type slot, ExecutionSignature? execution)

@@ -238,6 +238,8 @@ A component can report [codes of its own](/extend/writing-operators#check-your-o
 
 Each object of `location` is one segment with a single field, `name`, `index` or `key`. The list is empty when the finding concerns the checked configuration itself. `path` is the text form of the location.
 
+`JsonSerializer` writes a report in the same format, also [inside a message of the host](/guide/interop/configuration#send-the-messages).
+
 Ignore fields that you do not know and show the message of a code that you do not know. HeuristicLib can add both without changing the version.
 
 ### Reading errors

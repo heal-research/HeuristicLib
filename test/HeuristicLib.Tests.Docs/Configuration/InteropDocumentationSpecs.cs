@@ -143,6 +143,17 @@ public sealed class InteropDocumentationSpecs
         JsonNode.Parse(result)!["best"]!.GetValue<double>().ShouldBeLessThan(0.1);
     }
 
+    [Fact]
+    public void AMessageOfTheHostKeepsTheFormats()
+    {
+        var request = JsonSerializer.Deserialize<CheckRequest>($$"""{"revision":7,"draft":{{Complete}}}""", JsonSerializerOptions.Web)!;
+
+        var answer = JsonSerializer.Serialize(new SearchHost().Check(request), JsonSerializerOptions.Web);
+
+        // The page quotes this answer.
+        answer.ShouldBe("""{"revision":7,"report":{"version":1,"isValid":true,"diagnostics":[]}}""");
+    }
+
     private static JsonArray Matches(string answer)
     {
         return JsonNode.Parse(answer)!["matches"]!.AsArray();
@@ -165,6 +176,12 @@ public sealed class InteropDocumentationSpecs
             .Select(offer => (Id(offer), Compatibility(offer)))];
     }
 }
+
+#region interop-host-message
+public sealed record CheckRequest(int Revision, ConfigurationDocument Draft);
+
+public sealed record CheckAnswer(int Revision, ValidationReport Report);
+#endregion interop-host-message
 
 // The host of the external applications guide. Each public method answers one client request with a JSON string.
 public sealed class SearchHost
@@ -210,6 +227,13 @@ public sealed class SearchHost
         return catalog.CheckBuild(ConfigurationJson.Read(document), SearchType).ToJson();
     }
     #endregion interop-host-check
+
+    #region interop-host-message-check
+    public CheckAnswer Check(CheckRequest request)
+    {
+        return new CheckAnswer(request.Revision, catalog.CheckBuild(request.Draft, SearchType));
+    }
+    #endregion interop-host-message-check
 
     #region interop-host-run
     public async Task<string> RunAsync(string document, int seed, CancellationToken cancellationToken)

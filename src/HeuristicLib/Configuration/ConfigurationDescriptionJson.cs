@@ -1,4 +1,5 @@
 using System.Text.Json;
+using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Configuration;
 
@@ -8,26 +9,23 @@ internal static class ConfigurationDescriptionJson
     // Descriptions have a format version of their own, independent of the document format.
     private const int Version = 1;
 
-    public static string Write(ConfigurationDescription description, ConfigurationSettings conversions)
+    public static void Write(Utf8JsonWriter writer, ConfigurationDescription description, ConfigurationSettings conversions)
     {
-        return ConfigurationJson.Format(writer =>
-        {
-            writer.WriteStartObject();
-            writer.WriteNumber("version", Version);
-            writer.WriteString("id", ConfigurationJson.RequireUnicode(description.Id));
-            writer.WriteBoolean("isBound", description.IsBound);
-            writer.WriteStartArray("parameters");
-            foreach (var parameter in description.Parameters.Values)
-                WriteParameter(writer, parameter, conversions);
-            writer.WriteEndArray();
-            writer.WriteEndObject();
-        });
+        writer.WriteStartObject();
+        writer.WriteNumber("version", Version);
+        writer.WriteString("id", JsonOutput.RequireUnicode(description.Id));
+        writer.WriteBoolean("isBound", description.IsBound);
+        writer.WriteStartArray("parameters");
+        foreach (var parameter in description.Parameters.Values)
+            WriteParameter(writer, parameter, conversions);
+        writer.WriteEndArray();
+        writer.WriteEndObject();
     }
 
     private static void WriteParameter(Utf8JsonWriter writer, ParameterDescription parameter, ConfigurationSettings conversions)
     {
         writer.WriteStartObject();
-        writer.WriteString("key", ConfigurationJson.RequireUnicode(parameter.Name));
+        writer.WriteString("key", JsonOutput.RequireUnicode(parameter.Name));
         writer.WriteBoolean("required", parameter.IsRequired);
         writer.WriteBoolean("nullable", parameter.IsNullable);
         writer.WriteString("participation", parameter.Participation switch
@@ -93,7 +91,7 @@ internal static class ConfigurationDescriptionJson
             case ParameterShape.Enumeration enumeration:
                 writer.WriteStartArray("choices");
                 foreach (var name in enumeration.Choices)
-                    writer.WriteStringValue(ConfigurationJson.RequireUnicode(name));
+                    writer.WriteStringValue(JsonOutput.RequireUnicode(name));
                 writer.WriteEndArray();
                 break;
             case ParameterShape.Sequence sequence:
@@ -112,9 +110,11 @@ internal static class ConfigurationDescriptionJson
         writer.WriteStartObject(name);
         foreach (var (key, shape) in shapes.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
-            writer.WritePropertyName(ConfigurationJson.RequireUnicode(key));
+            writer.WritePropertyName(JsonOutput.RequireUnicode(key));
             WriteShape(writer, shape);
         }
         writer.WriteEndObject();
     }
 }
+
+internal sealed class ConfigurationDescriptionConverter() : JsonOutputConverter<ConfigurationDescription>(static (writer, description) => description.Write(writer));

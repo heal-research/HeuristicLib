@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json.Serialization;
 
 namespace HEAL.HeuristicLib.Execution;
 
@@ -17,6 +18,7 @@ namespace HEAL.HeuristicLib.Execution;
 /// characters in its segment, whatever punctuation it contains.
 /// </para>
 /// </remarks>
+[JsonConverter(typeof(ValidationLocationConverter))]
 public sealed record ValidationLocation(ValueArray<ValidationSegment> Segments)
 {
     internal static ValidationLocation Empty { get; } = new([]);

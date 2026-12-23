@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
@@ -17,6 +18,7 @@ namespace HEAL.HeuristicLib.Execution;
 /// <c>Mutator.ChildOperators[1].Rate</c>, and the empty location is the validated configuration itself.
 /// </param>
 /// <param name="Message">What is wrong, written for the person editing the configuration.</param>
+[JsonConverter(typeof(ValidationDiagnosticConverter))]
 public sealed record ValidationDiagnostic(string Code, ValidationLocation Location, string Message)
 {
     /// <summary>The location as text for display, such as <c>root.Mutator.ChildOperators[0]</c>. Empty for the validated configuration itself.</summary>
@@ -28,6 +30,7 @@ public sealed record ValidationDiagnostic(string Code, ValidationLocation Locati
 /// <summary>
 /// Everything a validation found. An empty report means that nothing it checked stops the configuration from running.
 /// </summary>
+[JsonConverter(typeof(ValidationReportConverter))]
 public sealed record ValidationReport(ValueArray<ValidationDiagnostic> Diagnostics)
 {
     public static ValidationReport Valid { get; } = new([]);

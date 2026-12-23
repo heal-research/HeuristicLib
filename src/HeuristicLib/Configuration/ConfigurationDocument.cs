@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json.Serialization;
 using HEAL.HeuristicLib.Execution;
 using static HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
@@ -6,6 +7,7 @@ namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>One immutable draft or complete configuration with document-local references.</summary>
 /// <remarks>Each inline occurrence is independent. Only a reference establishes shared identity.</remarks>
+[JsonConverter(typeof(ConfigurationDocumentConverter))]
 public sealed record ConfigurationDocument
 {
     internal const int CurrentVersion = 1;

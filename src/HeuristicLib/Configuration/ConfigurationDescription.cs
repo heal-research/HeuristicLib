@@ -1,10 +1,13 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>Construction metadata for a catalog entry. Binding a slot refines the description without creating an instance.</summary>
+[JsonConverter(typeof(ConfigurationDescriptionConverter))]
 public sealed class ConfigurationDescription
 {
     /// <summary>The stable identifier used in documents.</summary>
@@ -31,7 +34,9 @@ public sealed class ConfigurationDescription
     /// <summary>Exports the current bindings as JSON without CLR types, for an editor or a client in another language.</summary>
     /// <remarks>The host's conversions encode the known defaults. The JSON omits an unknown default and writes a known null.</remarks>
     /// <exception cref="InvalidOperationException">A known default cannot be encoded.</exception>
-    public string ToJson() => ConfigurationDescriptionJson.Write(this, settings);
+    public string ToJson() => ConfigurationJson.Format(Write);
+
+    internal void Write(Utf8JsonWriter writer) => ConfigurationDescriptionJson.Write(writer, this, settings);
 
     internal ConfigurationDescription(string id, Type type, ConfigurationSettings settings)
         : this(id, type, settings, [.. type.GetGenericArguments()])
