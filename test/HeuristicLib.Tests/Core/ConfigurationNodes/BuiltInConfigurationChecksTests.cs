@@ -103,6 +103,7 @@ public class BuiltInConfigurationChecksTests
         ["Plus strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Plus }, ""),
         ["CMA-ES"] = (Cma, ""),
         ["Hill climber"] = (Climber, null),
+        ["Random search"] = (new RandomSearch<RealVector> { Creator = new UniformRealCreator() }, null),
         ["Tournament of two"] = (new TournamentSelector<RealVector>(2), null),
         ["Tournament of an undefined share"] = (new TournamentSelector<RealVector>(double.NaN), null),
         ["Elite selector without elites"] = (Selector.CombinedWithElites(0), null),
@@ -272,7 +273,7 @@ public class BuiltInConfigurationChecksTests
         var problem = FuncProblem.Create(static (RealVector vector) => vector[0], RealSpace, objective);
         var execution = configuration switch
         {
-            HillClimber<RealVector> => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, SingleSolutionState<RealVector>>(),
+            HillClimber<RealVector> or RandomSearch<RealVector> => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, SingleSolutionState<RealVector>>(),
             OffspringSelectionGeneticAlgorithm<RealVector> => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, OffspringSelectionState<RealVector>>(),
             CMAEvolutionStrategy => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, CMAEvolutionStrategyState>(),
             _ => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>()
