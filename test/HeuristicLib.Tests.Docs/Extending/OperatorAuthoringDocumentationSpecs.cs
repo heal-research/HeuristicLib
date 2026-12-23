@@ -44,7 +44,8 @@ public sealed partial record BestOfSeveralCreator : SingleCandidateCreator<RealV
         context.Require(Attempts > 0, AttemptsParameter, "must be positive");
         if (context.SearchSpace is BoundedRealVectorSearchSpace searchSpace)
         {
-            context.Require(Center.Count == searchSpace.Length, CenterParameter, $"must have the search space's length {searchSpace.Length}");
+            context.Require(Center.Count == searchSpace.Length, CenterParameter,
+                $"must have the search space's length {searchSpace.Length}", code: "sampling.center-length");
         }
     }
     #endregion operator-validation
@@ -87,6 +88,8 @@ public sealed class OperatorAuthoringDocumentationSpecs
 
         MessageFor(new BestOfSeveralCreator { Center = [0, 0], Attempts = 0 }).ShouldContain("Creator.Attempts: must be positive, but is 0");
         MessageFor(new BestOfSeveralCreator { Center = [0, 0, 0] }).ShouldContain("Creator.Center: must have the search space's length 2");
+        (valid with { Creator = new BestOfSeveralCreator { Center = [0, 0, 0] } }).Validate(problem).Diagnostics
+            .ShouldHaveSingleItem().Code.ShouldBe("sampling.center-length");
         Should.NotThrow(() => valid.CreateRun(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: TestContext.Current.CancellationToken));
 
         string MessageFor(BestOfSeveralCreator creator) =>

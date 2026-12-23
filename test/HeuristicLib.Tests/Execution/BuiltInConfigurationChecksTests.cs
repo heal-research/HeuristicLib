@@ -227,10 +227,10 @@ public class BuiltInConfigurationChecksTests
     {
         var creator = new UniformRealCreator { Minimum = -2.0, Maximum = double.PositiveInfinity };
 
-        SearchConfigurationValidation.Validate(creator, RealSpace).Diagnostics.Select(diagnostic => $"{diagnostic.Path}: {diagnostic.Message}").ShouldBe([
-            "Minimum: The minimum must not be below the search space minimum.",
-            "Maximum: The maximum must be finite.",
-            ": UniformDistributedCreator does not ensure Bounds([-1], [1]), which BoundedRealVectorSearchSpace requires of its members, so its output may leave the search space."
+        SearchConfigurationValidation.Validate(creator, RealSpace).Diagnostics.Select(diagnostic => $"{diagnostic.Code} {diagnostic.Path}: {diagnostic.Message}").ShouldBe([
+            "invalid-setting Minimum: The minimum must not be below the search space minimum.",
+            "invalid-setting Maximum: The maximum must be finite.",
+            "incompatible-invariant : UniformDistributedCreator does not ensure Bounds([-1], [1]), which BoundedRealVectorSearchSpace requires of its members, so its output may leave the search space."
         ]);
     }
 

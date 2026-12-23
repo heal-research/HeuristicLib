@@ -1,6 +1,7 @@
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.Tests.TestSupport;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
@@ -22,7 +23,9 @@ public sealed class ExportReportTests
         var report = Catalog.CheckExport(algorithm);
 
         // The token exists only in this process, and the terminator stays out of the shipped catalog.
-        Paths(report).ShouldBe<string>(["Terminator.CancellationToken", "Terminator"], ignoreOrder: true);
+        report.Diagnostics.Select(diagnostic => (diagnostic.Code, diagnostic.Path)).ShouldBe(
+            [(ConfigurationCodes.RuntimeOnly, "Terminator.CancellationToken"), (ConfigurationCodes.UnknownConfiguration, "Terminator")],
+            ignoreOrder: true);
     }
 
     [Fact]
@@ -54,6 +57,16 @@ public sealed class ExportReportTests
     }
 
     [Fact]
+    public void AConfigurationThatContainsItselfIsACycle()
+    {
+        var node = new SelfReferringNode();
+        node.Child = node;
+
+        Consumer.CheckExport(node).Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.CyclicReference, "Child", "cyclic configuration dependency.");
+    }
+
+    [Fact]
     public void AnAlgorithmThatCannotRunCanStillBeSavedForRepair()
     {
         var algorithm = Algorithm() with { PopulationSize = 0 };
@@ -71,10 +84,12 @@ public sealed class ExportReportTests
         var mutator = new GaussianMutator(1, 0.5) { MutationStrengthAdaptation = new CoolingOffset(new Temperature(300)) };
 
         // The diagnostic holds the path, so the reason does not repeat it.
-        catalog.CheckExport(mutator).Diagnostics.ShouldHaveSingleItem().ShouldBe(
-            new ValidationDiagnostic("MutationStrengthAdaptation.Start", $"no portable representation for {typeof(Temperature)}."));
-        Paths(catalog.Where((_, type) => type != typeof(CoolingOffset)).CheckExport(mutator))
-            .ShouldBe<string>(["MutationStrengthAdaptation", "MutationStrengthAdaptation.Start"], ignoreOrder: true);
+        catalog.CheckExport(mutator).Diagnostics.ShouldHaveSingleItem().ShouldReport(ConfigurationCodes.UnrepresentableValue,
+            "MutationStrengthAdaptation.Start", "no portable representation for Temperature.");
+        catalog.Where((_, type) => type != typeof(CoolingOffset)).CheckExport(mutator).Diagnostics
+            .Select(diagnostic => (diagnostic.Code, diagnostic.Path))
+            .ShouldBe([(ConfigurationCodes.UnknownConfiguration, "MutationStrengthAdaptation"),
+                (ConfigurationCodes.UnrepresentableValue, "MutationStrengthAdaptation.Start")], ignoreOrder: true);
         catalog.WithConverter(new KelvinConverter()).CheckExport(mutator).Diagnostics.ShouldBeEmpty();
     }
 
@@ -85,7 +100,7 @@ public sealed class ExportReportTests
         var labeled = new LabeledNode();
 
         Consumer.CheckExport(labeled with { Label = null }).Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("Label", "null is not permitted."));
+            .ShouldReport(ConfigurationCodes.InvalidValue, "Label", "null is not permitted.");
         Consumer.CheckExport(labeled).Diagnostics.ShouldBeEmpty();
     }
 
@@ -115,7 +130,7 @@ public sealed class ExportReportTests
     {
         var finding = Consumer.CheckExport(root).Diagnostics.ShouldHaveSingleItem(reason);
 
-        finding.ShouldBe(new ValidationDiagnostic(path, message));
+        finding.ShouldReport(ConfigurationCodes.UnrestorableType, path, message);
         Should.Throw<InvalidOperationException>(() => Consumer.Export(root)).Message.ShouldBe($"root.{path}: {message}");
     }
 
@@ -183,6 +198,20 @@ public sealed record WidthOwner(IVariant<object>? Wide = null, IVariant<string>?
         new(nameof(Exact), static owner => owner.Exact, static (owner, value) => owner with { Exact = value });
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [WideParameter, ExactParameter];
+
+    public IReadOnlyList<IParameter> GetParameters() => Parameters;
+}
+
+// Only a mutable configuration can contain itself.
+[Configuration("Export.SelfReferringNode")]
+public sealed class SelfReferringNode : IConfigurationNode
+{
+    public IConfigurationNode? Child { get; set; }
+
+    public static Parameter<SelfReferringNode, IConfigurationNode?> ChildParameter { get; } =
+        new(nameof(Child), static node => node.Child, static (_, value) => new SelfReferringNode { Child = value });
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [ChildParameter];
 
     public IReadOnlyList<IParameter> GetParameters() => Parameters;
 }

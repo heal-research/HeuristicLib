@@ -42,6 +42,7 @@ public class PreflightValidationSpecs
 
         report.IsValid.ShouldBeFalse();
         var diagnostic = report.Diagnostics.ShouldHaveSingleItem();
+        diagnostic.Code.ShouldBe(ValidationCodes.IncompatibleInvariant);
         diagnostic.Path.ShouldBe("ChildOperators[1]");
         diagnostic.Message.ShouldContain(nameof(FlipOneBitMutator));
         diagnostic.Message.ShouldContain("Cardinality(2)");

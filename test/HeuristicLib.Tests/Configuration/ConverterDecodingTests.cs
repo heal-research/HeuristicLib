@@ -1,6 +1,7 @@
 using System.Numerics;
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using Shape = HEAL.HeuristicLib.Configuration.ParameterShape;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
@@ -74,7 +75,19 @@ public sealed class ConverterDecodingTests
 
         catalog.Build<CoolingOffset>(Start(300)).ShouldBe(new CoolingOffset(new Temperature(300)));
         catalog.CheckBuild<CoolingOffset>(Start(LargestExactInteger + 1)).Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("root.Start", "Expected kelvin."));
+            .ShouldReport(ConfigurationCodes.InvalidValue, "root.Start", "Expected kelvin.");
+    }
+
+    [Fact]
+    public void ANumberOutOfRangeForEveryAlternativeOfAnItemIsNoWrongKindOfValue()
+    {
+        var catalog = Catalog.WithConverter(new RecordingConverter(new Shape.Sequence(SecondsOrName)));
+
+        var diagnostics = catalog.CheckBuild<CoolingOffset>(Start(List(LargestExactInteger + 1, true))).Diagnostics;
+
+        diagnostics.Count.ShouldBe(2);
+        diagnostics[0].ShouldReport(ConfigurationCodes.ValueOutOfRange, "root.Start[0]", "cannot be represented by this setting.");
+        diagnostics[1].ShouldReport(ConfigurationCodes.InvalidValue, "root.Start[1]", "expected text or a real number.");
     }
 
     private static Shape Either(Shape first, Shape second) => new Shape.Choice([("First", first), ("Second", second)]);

@@ -64,8 +64,11 @@ public sealed class ConfigurationCatalog
         return new(Types.Select(pair => (pair.Key, pair.Value)), settings.WhereOption(include));
     }
 
-    /// <summary>Checks the declarations retained by this host. Paths identify catalog entries.</summary>
-    /// <remarks>Open declarations may need further checks after binding a concrete slot.</remarks>
+    /// <summary>Checks the declarations retained by this host.</summary>
+    /// <remarks>
+    /// Each finding has the code <see cref="ConfigurationCodes.InvalidDeclaration"/> and is located at the identifier of its
+    /// entry. Open declarations may need further checks after binding a concrete slot.
+    /// </remarks>
     public ValidationReport Validate()
     {
         var diagnostics = new List<ValidationDiagnostic>();
@@ -78,7 +81,7 @@ public sealed class ConfigurationCatalog
     {
         var (description, error) = ConfigurationDescription.Attempt(() => Describe(id));
         if (error is not null)
-            diagnostics?.Add(new ValidationDiagnostic(id, error));
+            diagnostics?.Add(new ValidationDiagnostic(ConfigurationCodes.InvalidDeclaration, ValidationLocation.Empty.AtKey(id), error));
         return description;
     }
 
@@ -148,7 +151,8 @@ public sealed class ConfigurationCatalog
 
     /// <summary>Checks a document against a root slot without invoking configuration constructors.</summary>
     /// <remarks>
-    /// Uses the host's converters. A document can nest at most 64 configurations, counting the root and following references.
+    /// Uses the host's converters. The findings have codes of <see cref="ConfigurationCodes"/>. A document can nest at most
+    /// 64 configurations, counting the root and following references.
     /// Constructors, property defaults and execution validation can still fail separately.
     /// </remarks>
     public ValidationReport CheckBuild<T>(ConfigurationDocument document) where T : class, IConfigurationNode
@@ -167,7 +171,10 @@ public sealed class ConfigurationCatalog
     private static ValidationReport CheckDocument(ConfigurationDocument document)
     {
         if (document.Version != ConfigurationDocument.CurrentVersion)
-            return new ValidationReport([new ValidationDiagnostic("version", $"Unsupported configuration document version {document.Version}.")]);
+        {
+            return new ValidationReport([new ValidationDiagnostic(ConfigurationCodes.UnsupportedVersion, ValidationLocation.Empty.Then("version"),
+                $"Unsupported configuration document version {document.Version}.")]);
+        }
         var references = document.ValidateReferences();
         return references.IsValid ? document.ValidateDepth() : references;
     }
@@ -198,7 +205,7 @@ public sealed class ConfigurationCatalog
             return;
         var type = node.GetType();
         if (!identifiers.ContainsKey(type.IsGenericType ? type.GetGenericTypeDefinition() : type))
-            throw new InvalidOperationException($"{path}: {type} is not exposed by this catalog.");
+            throw new InvalidOperationException($"{path}: {ExecutionSignature.Name(type)} is not exposed by this catalog.");
         foreach (var (name, parameter) in TypeChoice.Declared(type))
             settings.RequireOption(type.GetGenericArguments()[parameter.GenericParameterPosition], ParameterPathResolution.Combine(path, name));
         foreach (var parameter in node.GetParameters().Where(parameter => !ParameterDescription.IsSetting(parameter)))

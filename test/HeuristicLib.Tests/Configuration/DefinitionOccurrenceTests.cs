@@ -38,6 +38,25 @@ public sealed class DefinitionOccurrenceTests
             .Message.ShouldContain($"root.{path}:");
     }
 
+    // The finding belongs to the definition, so two uses report it once. The identifier stays one key, whatever it contains.
+    [Theory]
+    [InlineData("mutation.v2", "definitions[\"mutation.v2\"].MutationStrength")]
+    [InlineData("x\"].Algorithms[0", "definitions[\"x\\\"].Algorithms[0\"].MutationStrength")]
+    public void AFindingInASharedDefinitionIsReportedOnceAtTheDefinition(string id, string path)
+    {
+        var cycle = new ConfigurationDocument(new ConfigurationDefinition("CycleAlgorithm", [("Algorithms", new Value.Sequence([Algorithm, Algorithm]))]))
+            .WithDefinition(id, new ConfigurationDefinition("RealVector.GaussianMutator", [("Positions", 1), ("MutationStrength", "strong")]))
+            .WithParameterValue("Algorithms[0].Mutator", new Value.Reference(id))
+            .WithParameterValue("Algorithms[1].Mutator", new Value.Reference(id));
+
+        var diagnostic = Catalog.CheckBuild<IAlgorithm<RealVector>>(cycle).Diagnostics.ShouldHaveSingleItem();
+
+        diagnostic.Code.ShouldBe(ConfigurationCodes.InvalidValue);
+        diagnostic.Location.Segments.ShouldBe([
+            new ValidationSegment.Name("definitions"), new ValidationSegment.Key(id), new ValidationSegment.Name("MutationStrength")]);
+        diagnostic.Path.ShouldBe(path);
+    }
+
     // fit: CLR assignability of a closed child to a closed slot. Out widens reference-type arguments only.
     [Theory]
     [InlineData("Adaptation", typeof(CovariantScale), false)] // library contract, as in the Gaussian mutator's adaptation slot
@@ -81,6 +100,7 @@ public sealed class DefinitionOccurrenceTests
         Should.Throw<InvalidOperationException>(() => Catalog.Describe(id).Bind(parameter.ValueType));
         var document = Owning(slot, id, referenced);
         var diagnostic = Catalog.CheckBuild<VarianceOwner>(document).Diagnostics.ShouldHaveSingleItem();
+        diagnostic.Code.ShouldBe(ConfigurationCodes.IncompatibleType);
         diagnostic.Path.ShouldBe($"root.{slot}");
         diagnostic.Message.ShouldContain("does not fit");
         Should.Throw<InvalidOperationException>(() => Catalog.Build<VarianceOwner>(document));

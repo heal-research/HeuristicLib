@@ -14,7 +14,7 @@ public sealed class CatalogValidationTests
     public void OneMalformedDeclarationDoesNotHideTheOtherCandidates()
     {
         var report = Catalog.Validate();
-        report.Diagnostics.Single().Path.ShouldBe("Review.Ambiguous");
+        report.Diagnostics.Single().Location.Segments.ShouldBe([new ValidationSegment.Key("Review.Ambiguous")]);
         Catalog.Where((_, type) => type != typeof(Ambiguous)).Validate().IsValid.ShouldBeTrue();
 
         var slot = Catalog.Describe("GeneticAlgorithm").Bind<IAlgorithm<RealVector>>().Parameters["Mutator"];

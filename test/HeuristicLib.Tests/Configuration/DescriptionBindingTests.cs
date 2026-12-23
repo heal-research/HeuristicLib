@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Inspection;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Tests.Consumer;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using State = HEAL.HeuristicLib.Algorithms.PopulationState<HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
@@ -56,7 +57,7 @@ public sealed class DescriptionBindingTests
         (match.Compatibility, match.Reason).ShouldBe((ConfigurationCompatibility.Incompatible, "The inferred arguments violate a generic constraint."));
         match.Description.IsBound.ShouldBeFalse();
         catalog.CheckBuild(new ConfigurationDocument(new ConfigurationDefinition("Inference.Sized")), slot).Diagnostics[0]
-            .ShouldBe(new ValidationDiagnostic("root", "'Inference.Sized' does not fit IRole<String>. Its constraints reject String."));
+            .ShouldReport(ConfigurationCodes.IncompatibleType, "root", "'Inference.Sized' does not fit IRole<String>. Its constraints reject String.");
     }
 
     [Fact]

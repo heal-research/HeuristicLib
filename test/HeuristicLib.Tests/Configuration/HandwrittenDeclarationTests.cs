@@ -1,6 +1,7 @@
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
@@ -47,9 +48,9 @@ public sealed class HandwrittenDeclarationTests
         var type = Catalog.Types[id];
 
         Catalog.Where((entry, _) => entry == id).Validate().Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic(id, reason));
+            .ShouldReport(ConfigurationCodes.InvalidDeclaration, $"[\"{id}\"]", reason);
         Catalog.CheckBuild(draft, type).Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("root", reason));
+            .ShouldReport(ConfigurationCodes.InvalidDeclaration, "root", reason);
         Should.Throw<InvalidOperationException>(() => Catalog.Build(draft, type)).Message.ShouldContain(reason);
     }
 
@@ -62,11 +63,34 @@ public sealed class HandwrittenDeclarationTests
         var catalog = Catalog.Where((entry, _) => entry == id);
 
         var invalid = catalog.Validate().Diagnostics.ShouldHaveSingleItem();
-        invalid.Path.ShouldBe(id);
+        invalid.Path.ShouldBe($"[\"{id}\"]");
         invalid.Message.ShouldStartWith(reason);
         var unsaved = catalog.CheckExport(new EarlyList(1)).Diagnostics.ShouldHaveSingleItem();
         unsaved.Path.ShouldBe("");
         unsaved.Message.ShouldStartWith(reason);
+    }
+
+    // The open declaration names its members, so only binding the entry runs the static initializers.
+    [Fact]
+    public void AGenericListDeclaredBeforeItsDescriptorIsReportedOnceTheEntryIsBound()
+    {
+        const string id = "Handwritten.EarlyGeneric";
+        var catalog = Catalog.Where((entry, _) => entry == id);
+        var slot = typeof(EarlyGeneric<int>);
+
+        catalog.Validate().Diagnostics.ShouldBeEmpty();
+        var finding = catalog.CheckBuild(new ConfigurationDocument(new ConfigurationDefinition(id, [("Offset", 1)])), slot).Diagnostics.ShouldHaveSingleItem();
+        (finding.Code, finding.Path).ShouldBe((ConfigurationCodes.InvalidDeclaration, "root"));
+        finding.Message.ShouldStartWith("EarlyGeneric<Int32>.Parameters contains a null entry.");
+        catalog.FindCompatible(slot).ShouldHaveSingleItem().Reason.ShouldBe("The bound declaration cannot be described.");
+    }
+
+    [Fact]
+    public void AnArgumentThatMatchesTwoParametersIsReportedWithTheirNames()
+    {
+        Catalog.Where((entry, _) => entry == "Handwritten.TwoCases").Validate().Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.InvalidDeclaration, "[\"Handwritten.TwoCases\"]",
+                "Offset: matches 'Offset' and 'OFFSET'. Select one with [ConfigurationArgument].");
     }
 
     // Export reads GetParameters(), while construction reads the static declarations and the constructor.
@@ -74,32 +98,33 @@ public sealed class HandwrittenDeclarationTests
     public void ExportReportsDeclarationsThatConstructionCannotRestore()
     {
         ExportFindings(new Unlisted { Offset = 1 }).ShouldBe(
-            [("Leads[0].Offset", "no static Parameters list declares this parameter, so a document cannot restore it.")]);
+            [(ConfigurationCodes.InvalidDeclaration, "Leads[0].Offset", "no static Parameters list declares this parameter, so a document cannot restore it.")]);
         ExportFindings(new Omitted { Offset = 1 }).ShouldBe(
-            [("Leads[0].Offset", "GetParameters() omits this declared parameter, so its value cannot be saved.")]);
+            [(ConfigurationCodes.InvalidDeclaration, "Leads[0].Offset", "GetParameters() omits this declared parameter, so its value cannot be saved.")]);
         ExportFindings(new Unmatched(1)).ShouldBe(
-            [("Leads[0]", "'Handwritten.Unmatched' needs one unambiguous constructor, found 0.")]);
-        ExportFindings(new Throwing()).ShouldBe([("Leads[0]", "no declaration")]);
+            [(ConfigurationCodes.InvalidDeclaration, "Leads[0]", "'Handwritten.Unmatched' needs one unambiguous constructor, found 0.")]);
+        ExportFindings(new Throwing()).ShouldBe([(ConfigurationCodes.InvalidDeclaration, "Leads[0]", "no declaration")]);
     }
 
     [Fact]
     public void AnUndeclaredRuntimeValueIsReportedOnlyAsARuntimeValue()
     {
         ExportFindings(new RuntimeOnly { Callback = () => { } }).ShouldBe(
-            [("Leads[0].Callback", "runtime-only value. Supply it when starting the run.")]);
+            [(ConfigurationCodes.RuntimeOnly, "Leads[0].Callback", "runtime-only value. Supply it when starting the run.")]);
     }
 
     [Fact]
     public void AnUnexposedTypeIsReportedWithoutItsDeclarations()
     {
         Catalog.Where((id, _) => id != "Handwritten.Unmatched").CheckExport(new Unmatched(1)).Diagnostics.ShouldHaveSingleItem()
-            .Message.ShouldEndWith("is not exposed by this catalog.");
+            .ShouldReport(ConfigurationCodes.UnknownConfiguration, "", "Unmatched is not exposed by this catalog.");
     }
 
-    private static IEnumerable<(string Path, string Message)> ExportFindings(IConfigurationNode<IAdaptation> node)
+    private static IEnumerable<(string Code, string Path, string Message)> ExportFindings(IConfigurationNode<IAdaptation> node)
     {
         var roster = new Roster([node]);
-        var findings = Catalog.CheckExport(roster).Diagnostics.Select(finding => (finding.Path, finding.Message)).ToArray();
+        var findings = Catalog.CheckExport(roster).Diagnostics
+            .Select(finding => (finding.Code, finding.Path, finding.Message)).ToArray();
         Should.Throw<InvalidOperationException>(() => Catalog.Export(roster)).Message.ShouldBe($"root.{findings[0].Path}: {findings[0].Message}");
         return findings;
     }
@@ -147,6 +172,32 @@ public sealed class HandwrittenDeclarationTests
 
         public static Parameter<EarlyList, double> OffsetParameter { get; } =
             new(nameof(Offset), static node => node.Offset, static (node, value) => node with { Offset = value });
+
+        public override IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    [Configuration("Handwritten.EarlyGeneric")]
+    public sealed record EarlyGeneric<T>(T Offset) : Adapting
+    {
+        // The list is deliberately initialized before its descriptor.
+        public static IReadOnlyList<IParameter> Parameters { get; } = CreateParameters();
+
+        private static IReadOnlyList<IParameter> CreateParameters() => [OffsetParameter];
+
+        public static Parameter<EarlyGeneric<T>, T> OffsetParameter { get; } =
+            new(nameof(Offset), static node => node.Offset, static (node, value) => node with { Offset = value });
+
+        public override IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    [Configuration("Handwritten.TwoCases")]
+    public sealed record TwoCases(double Offset) : Adapting
+    {
+        public static IReadOnlyList<IParameter> Parameters { get; } =
+        [
+            new Parameter<TwoCases, double>("Offset", static node => node.Offset, static (node, value) => node with { Offset = value }),
+            new Parameter<TwoCases, double>("OFFSET", static node => node.Offset, static (node, value) => node with { Offset = value })
+        ];
 
         public override IReadOnlyList<IParameter> GetParameters() => Parameters;
     }

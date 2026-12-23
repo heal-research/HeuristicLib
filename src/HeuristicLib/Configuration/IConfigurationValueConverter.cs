@@ -7,7 +7,10 @@ namespace HEAL.HeuristicLib.Configuration;
 /// The catalog handles null separately. Decode must validate the supplied value.
 /// Signal invalid data in Encode or Decode with <see cref="ArgumentException"/>, <see cref="InvalidOperationException"/>,
 /// <see cref="FormatException"/>, <see cref="OverflowException"/> or <see cref="KeyNotFoundException"/>.
-/// Checks report these errors at the setting path. Other exceptions propagate, including cancellation.
+/// Checks report the message of such an error at the setting, so write it for the person who edits the document. From
+/// Decode, an <see cref="OverflowException"/> has the code <see cref="ConfigurationCodes.ValueOutOfRange"/> and the others
+/// have <see cref="ConfigurationCodes.InvalidValue"/>. From Encode, all have
+/// <see cref="ConfigurationCodes.UnrepresentableValue"/>. Other exceptions propagate, including cancellation.
 /// When <see cref="Describe"/> returns a sequence, checks first compare each item with the element shape and report a
 /// misfit at the item's index, such as <c>Minimum[2]</c>.
 /// Before a catalog calls Decode, it converts an integer to the kind that the shape names: to a

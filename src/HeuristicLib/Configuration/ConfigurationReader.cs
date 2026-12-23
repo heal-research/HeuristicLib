@@ -6,9 +6,9 @@ namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>Checks one document for a root slot and constructs it from the plan that the check leaves.</summary>
 /// <remarks>
-/// Construction creates one instance for a referenced definition. Paths start at <c>root</c>. Findings inside a referenced
-/// definition use <c>definitions[id]</c>. The references of the document must all resolve without a cycle, and its depth
-/// must be within the limit. Use one reader per check or construction.
+/// Construction creates one instance for a referenced definition. Locations start at <c>root</c>, and inside a referenced
+/// definition at <c>definitions</c> and its identifier. The references of the document must all resolve without a cycle,
+/// and its depth must be within the limit. Use one reader per check or construction.
 /// </remarks>
 internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> types, ConfigurationDocument document, ConfigurationSettings settings)
 {
@@ -18,10 +18,10 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
 
     /// <summary>A checked definition with its supplied inputs: decoded settings, plans of children and arrays of plans.</summary>
     /// <remarks>All references to one definition share its plan, and with it the constructed instance.</remarks>
-    private sealed class Plan(ConfigurationDescription description, string path)
+    private sealed class Plan(ConfigurationDescription description, ValidationLocation location)
     {
         public ConfigurationDescription Description { get; } = description;
-        public string Path { get; } = path;
+        public ValidationLocation Location { get; } = location;
         public Dictionary<string, object?> Inputs { get; } = new(StringComparer.Ordinal);
         public IConfigurationNode? Instance { get; set; }
     }
@@ -47,25 +47,25 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
     private Plan? PlanRoot(Type slot)
     {
         binder.ResolveReferences(slot);
-        return PlanDefinition(document.Root, slot, "root", diagnostics.Count);
+        return PlanDefinition(document.Root, slot, ConfigurationDocument.RootLocation, diagnostics.Count);
     }
 
     // A plan without findings holds everything that construction needs. With findings, only the findings matter.
-    private Plan? PlanChild(Value value, Type slot, string path)
+    private Plan? PlanChild(Value value, Type slot, ValidationLocation location)
     {
         switch (value)
         {
             case ConfigurationDefinition definition:
-                return PlanDefinition(definition, slot, path, diagnostics.Count);
+                return PlanDefinition(definition, slot, location, diagnostics.Count);
             case Value.Reference link:
-                return PlanReference(link.Id, slot, path);
+                return PlanReference(link.Id, slot, location);
             default:
-                Report(path, "expected a configuration.");
+                Report(location, ConfigurationCodes.InvalidValue, "expected a configuration.");
                 return null;
         }
     }
 
-    private Plan? PlanReference(string id, Type slot, string path)
+    private Plan? PlanReference(string id, Type slot, ValidationLocation location)
     {
         // A use that the definition cannot fill explains why the definition stays unresolved.
         var start = diagnostics.Count;
@@ -73,25 +73,28 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         var type = binder.ReferencedType(id);
         var actual = type ?? types.GetValueOrDefault(definition.Type);
         if (actual is not null && !GenericBinding.Fits(actual, slot))
-            Report(path, $"'{id}' does not fit {ExecutionSignature.Name(slot)}.");
+            Report(location, ConfigurationCodes.IncompatibleType, $"'{id}' does not fit {ExecutionSignature.Name(slot)}.");
         if (named.TryGetValue(id, out var plan))
             return plan;
 
-        var at = $"definitions[{id}]";
+        var at = ConfigurationDocument.DefinitionLocation(id);
         var alternatives = binder.ConflictingTypes(id);
         if (alternatives.Count > 0)
-            Report(at, $"Its uses require different types: {string.Join(", ", alternatives.Select(ExecutionSignature.Name))}.");
+        {
+            Report(at, ConfigurationCodes.IncompatibleType,
+                $"Its uses require different types: {string.Join(", ", alternatives.Select(ExecutionSignature.Name))}.");
+        }
         plan = PlanDefinition(definition, type ?? typeof(IConfigurationNode), at, start);
         named.Add(id, plan);
         return plan;
     }
 
     // Findings since the start make an unresolved argument a consequence, so it is reported only without them.
-    private Plan? PlanDefinition(ConfigurationDefinition definition, Type slot, string path, int start)
+    private Plan? PlanDefinition(ConfigurationDefinition definition, Type slot, ValidationLocation location, int start)
     {
         var binding = binder.Bind(definition, slot);
         if (binding.Error is not null)
-            Report(path, binding.Error);
+            Report(binding.Error.Input is null ? location : location.Then(binding.Error.Input), binding.Error.Code, binding.Error.Message);
         var description = binding.Description;
         if (description is null)
             return null;
@@ -99,57 +102,58 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         var supplied = definition.Parameters;
         // A map enumerates in an order that differs between processes. The order of findings must not.
         foreach (var name in supplied.Select(pair => pair.Key).Where(name => !description.Parameters.ContainsKey(name)).Order(StringComparer.Ordinal))
-        {
-            // A key that no parameter can have, such as one with a dot, would read as a path to another setting.
-            if (ParameterNames.IsValid(name))
-                Report($"{path}.{name}", $"unknown setting on '{definition.Type}'.");
-            else
-                Report(path, $"unknown setting '{name}' on '{definition.Type}'.");
-        }
+            Report(location.Then(name), ConfigurationCodes.UnknownInput, $"unknown setting on '{definition.Type}'.");
 
-        var plan = new Plan(description, path);
+        var plan = new Plan(description, location);
         foreach (var parameter in description.Parameters.Values)
         {
-            var at = $"{path}.{parameter.Name}";
+            var at = location.Then(parameter.Name);
             if (supplied.TryGetValue(parameter.Name, out var value))
                 plan.Inputs.Add(parameter.Name, PlanInput(value, parameter, at));
             else if (parameter.IsRequired)
-                Report(at, "missing required setting.");
+                ReportAbsent(parameter, at, ConfigurationCodes.MissingInput, "missing required setting.");
         }
         if (binding.Unresolved is not null && diagnostics.Count == start)
-            Report(path, binding.Unresolved);
+            Report(location, binding.Unresolved.Code, binding.Unresolved.Message);
         return plan;
     }
 
-    private object? PlanInput(Value value, ParameterDescription parameter, string path)
+    private object? PlanInput(Value value, ParameterDescription parameter, ValidationLocation location)
     {
         if (value == Value.Null)
         {
             if (!parameter.IsNullable)
-                Report(path, "null is not permitted.");
+                ReportAbsent(parameter, location, ConfigurationCodes.InvalidValue, "null is not permitted.");
             return null;
         }
         if (parameter.Participation == ParameterParticipation.Setting)
-            return DecodeSetting(value, parameter, path);
+            return DecodeSetting(value, parameter, location);
         if (!parameter.IsList)
-            return PlanChild(value, parameter.ValueType, path);
+            return PlanChild(value, parameter.ValueType, location);
         if (value is Value.Sequence list)
-            return list.Items.Select((item, i) => PlanChild(item, parameter.ValueType, $"{path}[{i}]")).ToArray();
-        Report(path, "expected a configuration list.");
+            return list.Items.Select((item, i) => PlanChild(item, parameter.ValueType, location.At(i))).ToArray();
+        Report(location, ConfigurationCodes.InvalidValue, "expected a configuration list.");
         return null;
     }
 
-    private object? DecodeSetting(Value value, ParameterDescription parameter, string path)
+    // Asking for a value does not help where no document can hold one, so that reason takes precedence.
+    private void ReportAbsent(ParameterDescription parameter, ValidationLocation location, string code, string message)
+    {
+        var unavailable = parameter.Participation == ParameterParticipation.Setting ? settings.Unavailable(parameter.ValueType) : null;
+        Report(location, unavailable?.Code ?? code, unavailable?.Message ?? message);
+    }
+
+    private object? DecodeSetting(Value value, ParameterDescription parameter, ValidationLocation location)
     {
         // A semantic choice selects a type argument, which binding consumes. The constructor does not receive it.
         if (parameter.Choices.Count > 0)
         {
             if (value is not Value.Text text || !parameter.Choices.Contains(text.Value))
-                Report(path, $"expected {string.Join(" or ", parameter.Choices)}.");
+                Report(location, ConfigurationCodes.InvalidValue, $"expected {string.Join(" or ", parameter.Choices)}.");
             return null;
         }
         // An open setting type is reported as an unresolved argument of its owner.
-        return parameter.ValueType.ContainsGenericParameters ? null : settings.Decode(value, parameter.ValueType, path, diagnostics);
+        return parameter.ValueType.ContainsGenericParameters ? null : settings.Decode(value, parameter.ValueType, location, diagnostics);
     }
 
     private static IConfigurationNode Construct(Plan plan)
@@ -171,13 +175,13 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             else if (parameter.Parameter is not null)
                 properties.Add((parameter.Name, value));
         }
-        var path = plan.Path;
+        var location = plan.Location;
         try
         {
             var node = (IConfigurationNode)constructor.Invoke(BindingFlags.DoNotWrapExceptions, null, arguments, null);
             foreach (var (name, value) in properties)
             {
-                path = $"{plan.Path}.{name}";
+                location = plan.Location.Then(name);
                 node = node.WithParameterValue(name, value);
             }
             plan.Instance = node;
@@ -185,7 +189,8 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         }
         catch (Exception error) when (IsRejection(ConfigurationDescription.Unwrap(error)))
         {
-            throw ValidationReport.Failure(Summary, [new ValidationDiagnostic(path, ConfigurationDescription.Unwrap(error).Message)]);
+            var rejection = ConfigurationDescription.Unwrap(error);
+            throw new InvalidOperationException($"{Summary}:{Environment.NewLine}  - {location}: {rejection.Message}", rejection);
         }
     }
 
@@ -208,5 +213,8 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         return parameter.ConstructorArgument is null ? OwnedValueArray.MakeGenericMethod(parameter.ValueType).Invoke(null, [items]) : items;
     }
 
-    private void Report(string path, string message) => diagnostics.Add(new ValidationDiagnostic(path, message));
+    private void Report(ValidationLocation location, string code, string message)
+    {
+        diagnostics.Add(new ValidationDiagnostic(code, location, message));
+    }
 }

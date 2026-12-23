@@ -124,13 +124,13 @@ var report = algorithm.Validate(problem);
 
 foreach (var diagnostic in report.Diagnostics)
 {
-    Console.WriteLine($"{diagnostic.Path}: {diagnostic.Message}");
+    Console.WriteLine($"[{diagnostic.Code}] {diagnostic}");
 }
 ```
 
 `algorithm.ValidateAndThrow(problem)` is the same check as a guard clause. `SearchConfigurationValidation.Validate(configuration, searchSpace)` checks any configuration — a single operator, a composition — against a space directly, without a problem. It skips the checks that need the objective or the run's types.
 
-`SearchConfigurationValidation`, `ValidationContext`, `ObjectiveValidationExtensions`, `WeightedChoiceValidationExtensions`, `ValidationReport` and `ValidationDiagnostic` are in the `HEAL.HeuristicLib.Execution` namespace. The report exposes its diagnostics as a `ValueArray<ValidationDiagnostic>`.
+`SearchConfigurationValidation`, `ValidationContext`, `ObjectiveValidationExtensions`, `WeightedChoiceValidationExtensions`, `ValidationReport`, `ValidationDiagnostic`, `ValidationLocation`, `ValidationSegment` and `ValidationCodes` are in the `HEAL.HeuristicLib.Execution` namespace. The report exposes its diagnostics as a `ValueArray<ValidationDiagnostic>`.
 
 Every form reports **every** failure it finds rather than stopping at the first, so one pass tells you everything to fix.
 
@@ -146,7 +146,7 @@ Validation follows declared parameters, including nested operators and stages th
 
 For a child running on another problem, `ChildExecution` declares its types. `ChildSearchSpace` enables invariant checks when the space is known, as for a component of a composite candidate. Checks requiring the new problem wait until construction.
 
-Diagnostics carry the [parameter path](/guide/fundamentals/configurations#settings-by-path) that leads from the validated configuration to the operator or setting. The path is empty for the validated configuration itself:
+Each diagnostic has a location that leads from the validated configuration to the operator or setting. `Path` shows it as text, which is empty for the validated configuration itself:
 
 ```csharp
 var pipeline = PipelineMutator.Create(new BitSwapMutator(), new BitFlipMutator());
@@ -154,6 +154,8 @@ var report = SearchConfigurationValidation.Validate(pipeline, constrained);
 
 Console.WriteLine(report.Diagnostics.Single().Path); // ChildOperators[1]
 ```
+
+An editor can follow `Location.Segments` instead of parsing the path. Use the `Code` to decide how to respond, such as `invalid-setting` for a setting that must change. `ValidationCodes` defines the [codes](/reference/configuration-format#codes). Their meaning does not change when the wording of a message does.
 
 Resolution checks type compatibility even with `validate: false`. Errors identify incompatible slots by path or report the types required by the operator.
 

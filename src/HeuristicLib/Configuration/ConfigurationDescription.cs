@@ -41,7 +41,7 @@ public sealed class ConfigurationDescription
     private ConfigurationDescription(string id, Type type, ConfigurationSettings settings, ValueArray<Type> arguments)
     {
         if (type.IsAbstract || !typeof(IConfigurationNode).IsAssignableFrom(type))
-            throw new InvalidOperationException($"'{id}' must identify a concrete configuration, found {type}.");
+            throw new InvalidOperationException($"'{id}' must identify a concrete configuration, found {ExecutionSignature.Name(type)}.");
         this.settings = settings;
         Id = id;
         ConfigurationType = type;
@@ -139,6 +139,17 @@ public sealed class ConfigurationDescription
         return TypeArguments.SequenceEqual(arguments) ? this : new ConfigurationDescription(Id, type, settings, [.. arguments]);
     }
 
+    /// <summary>Whether a failure to describe this entry for refined arguments is due to the arguments, not to its declaration.</summary>
+    /// <remarks>
+    /// This description read the same declaration, so an open type can only fail for its arguments. A closed type also reads
+    /// its static list, so its arguments are at fault only when the host does not offer one of them as an option.
+    /// </remarks>
+    internal bool RejectsArguments(Type type)
+    {
+        return type.ContainsGenericParameters || TypeChoice.Declared(type)
+            .Any(choice => !settings.IsOption(type.GetGenericArguments()[choice.Parameter.GenericParameterPosition]));
+    }
+
     /// <summary>Describes an entry, or states in the words of its author why its declaration cannot be described.</summary>
     internal static (ConfigurationDescription? Description, string? Error) Attempt(Func<ConfigurationDescription> describe)
     {
@@ -224,7 +235,11 @@ public sealed class ConfigurationDescription
 
         var mapping = argument.GetCustomAttribute<ConfigurationArgumentAttribute>();
         if (mapping is null)
-            return declarations.Where(Accepts).SingleOrDefault(p => p.Name.Equals(argument.Name, StringComparison.OrdinalIgnoreCase));
+        {
+            var candidates = declarations.Where(Accepts).Where(p => p.Name.Equals(argument.Name, StringComparison.OrdinalIgnoreCase)).ToArray();
+            return candidates.Length <= 1 ? candidates.SingleOrDefault() : throw new InvalidOperationException(
+                $"{argument.Name}: matches {string.Join(" and ", candidates.Select(p => $"'{p.Name}'"))}. Select one with [ConfigurationArgument].");
+        }
 
         var named = declarations.FirstOrDefault(p => p.Name.Equals(mapping.ParameterName, StringComparison.Ordinal)) ?? throw new InvalidOperationException(
             $"{argument.Name}: [ConfigurationArgument] names '{mapping.ParameterName}', which {ExecutionSignature.Name(argument.Member.DeclaringType!)} does not declare.");

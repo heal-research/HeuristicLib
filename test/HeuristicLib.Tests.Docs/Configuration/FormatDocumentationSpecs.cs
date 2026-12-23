@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Encodings.RealVectors;
@@ -112,7 +113,7 @@ public sealed class FormatDocumentationSpecs
         var opened = ConfigurationJson.Read(ConfigurationJson.Write(document));
 
         Catalog.CheckBuild<IOperator<Mutation, RealVector>>(opened).Diagnostics.ShouldHaveSingleItem().ToString().ShouldBe(
-            "definitions[level65]: exceeds the maximum depth of 64 nested configurations. Flatten the composition, for example by listing its steps in one pipeline.");
+            "definitions[\"level65\"]: exceeds the maximum depth of 64 nested configurations. Flatten the composition, for example by listing its steps in one pipeline.");
     }
 
     [Fact]
@@ -182,18 +183,20 @@ public sealed class FormatDocumentationSpecs
             """{"version":1,"root":{"type":"T","parameters":{"a":9007199254740991,"b":{"$integer":"9007199254740992"},"c":{"$integer":"-9007199254740992"}}}}""");
     }
 
-    // The page quotes each diagnostic. Moves is an int and Step a double.
+    // The page quotes each diagnostic with its code. Moves is an int and Step a double.
     [Theory]
-    [InlineData("""{"Moves":{"$integer":"2147483648"},"Step":0.25}""", "root.Moves", "value does not fit System.Int32.")]
-    [InlineData("""{"Step":{"$decimal":"0.25"}}""", "root.Step", "value does not fit System.Double.")]
-    [InlineData("""{"Step":9007199254740993}""", "root.Step", "value does not fit System.Double.")]
-    [InlineData("""{"Step":null}""", "root.Step", "null is not permitted.")]
-    public void AValueThatDoesNotFitItsSettingIsReportedAtItsPath(string parameters, string path, string message)
+    [InlineData("""{"Moves":{"$integer":"2147483648"},"Step":0.25}""", "value-out-of-range", "root.Moves: cannot be represented by this setting.")]
+    [InlineData("""{"Step":{"$decimal":"0.25"}}""", "invalid-value", "root.Step: expected a real number.")]
+    [InlineData("""{"Step":9007199254740993}""", "value-out-of-range", "root.Step: cannot be represented by this setting.")]
+    [InlineData("""{"Step":null}""", "invalid-value", "root.Step: null is not permitted.")]
+    public void AValueThatDoesNotFitItsSettingIsReportedAtItsPath(string parameters, string code, string text)
     {
         var document = ConfigurationJson.Read("""{"version":1,"root":{"type":"Example.NudgeMutator","parameters":""" + parameters + "}}");
 
-        Catalog.CheckBuild<IOperator<Mutation, RealVector>>(document).Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic(path, message));
+        var diagnostic = Catalog.CheckBuild<IOperator<Mutation, RealVector>>(document).Diagnostics.ShouldHaveSingleItem();
+
+        diagnostic.Code.ShouldBe(code);
+        diagnostic.ToString().ShouldBe(text);
     }
 
     [Fact]
@@ -214,9 +217,68 @@ public sealed class FormatDocumentationSpecs
         var separate = Catalog.Export(nudge.Then(nudge with { })).WithParameterValue("ChildOperators[1].Moves", tooMany);
 
         Catalog.CheckBuild<IOperator<Mutation, RealVector>>(shared).Diagnostics.ShouldHaveSingleItem().Path
-            .ShouldBe("definitions[node1].Moves");
+            .ShouldBe("definitions[\"node1\"].Moves");
         Catalog.CheckBuild<IOperator<Mutation, RealVector>>(separate).Diagnostics.ShouldHaveSingleItem().Path
             .ShouldBe("root.ChildOperators[1].Moves");
+    }
+
+    // The page's table of locations.
+    [Fact]
+    public void ALocationKeepsNamesIndicesAndKeysApart()
+    {
+        var missing = new ConfigurationValue.Reference("missing");
+        var document = new ConfigurationDocument(new ConfigurationDefinition("T",
+            [("Children", new ConfigurationValue.Sequence([1, missing])), ("Area", new ConfigurationValue.Data([("center.x", missing)]))]),
+            [("mutation.v2", new ConfigurationDefinition("T", [("Child", missing), ("Mutator.Rate", missing)]))]);
+
+        document.ValidateReferences().Diagnostics.Select(diagnostic => diagnostic.Path).ShouldBe<string>(
+        [
+            "root.Area[\"center.x\"]", "root.Children[1]",
+            "definitions[\"mutation.v2\"].Child", "definitions[\"mutation.v2\"].\"Mutator.Rate\""
+        ]);
+    }
+
+    // A client finds an input by the rule on the page: a name after a definition selects one of its parameters.
+    [Fact]
+    public void TheSegmentsLeadToTheInputInTheDocument()
+    {
+        const string json = """
+            {"version":1,"root":{"type":"PipelineMutator","parameters":{"ChildOperators":[{"$ref":"mutation.v2"}]}},
+             "definitions":{"mutation.v2":{"type":"PipelineMutator","parameters":{"ChildOperators":[
+               {"type":"Example.RangeNudgeMutator","parameters":{"Steps":{"Minimum":0,"Maximum":"far"}}}]}}}}
+            """;
+
+        var finding = Catalog.CheckBuild<IOperator<Mutation, RealVector>>(ConfigurationJson.Read(json)).Diagnostics.ShouldHaveSingleItem();
+
+        finding.Path.ShouldBe("definitions[\"mutation.v2\"].ChildOperators[0].Steps");
+        finding.Location.Segments.Aggregate(JsonNode.Parse(json)!, Follow)["Maximum"]!.GetValue<string>().ShouldBe("far");
+    }
+
+    private static JsonNode Follow(JsonNode node, ValidationSegment segment)
+    {
+        return segment switch
+        {
+            ValidationSegment.Name name when node["type"] is not null => node["parameters"]![name.Value]!,
+            ValidationSegment.Name name => node[name.Value]!,
+            ValidationSegment.Index index => node[index.Value]!,
+            ValidationSegment.Key key => (node["$data"] ?? node)[key.Value]!,
+            _ => throw new NotSupportedException()
+        };
+    }
+
+    [Fact]
+    public void ThePageListsEveryCode()
+    {
+        var codes = new[] { typeof(ConfigurationCodes), typeof(ValidationCodes) }.SelectMany(type => type.GetFields())
+            .Select(field => (string)field.GetRawConstantValue()!);
+
+        codes.ShouldBe<string>(
+        [
+            "unsupported-version", "missing-reference", "cyclic-reference", "excessive-depth", "unknown-configuration", "missing-input",
+            "unknown-input", "invalid-value", "value-out-of-range", "runtime-only", "unrepresentable-value", "incompatible-type",
+            "unresolved-type", "ambiguous-binding", "unrestorable-type", "invalid-declaration", "invalid-setting", "invalid-configuration",
+            "unsupported-execution", "incompatible-invariant"
+        ], ignoreOrder: true);
     }
 
     [Fact]
@@ -260,8 +322,7 @@ public sealed class FormatDocumentationSpecs
         var document = ConfigurationJson.Read(json);
 
         ConfigurationJson.Write(document).ShouldBe(json);
-        document.ValidateReferences().Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("root.Child", "Missing definition 'missing'."));
+        document.ValidateReferences().Diagnostics.ShouldHaveSingleItem().ToString().ShouldBe("root.Child: Missing definition 'missing'.");
     }
 
     [Fact]
@@ -274,8 +335,8 @@ public sealed class FormatDocumentationSpecs
         document.Version.ShouldBe(2);
         ConfigurationJson.Write(document).ShouldBe(json);
         // The page quotes this diagnostic.
-        Catalog.CheckBuild<IOperator<Mutation, RealVector>>(document).Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("version", "Unsupported configuration document version 2."));
+        Catalog.CheckBuild<IOperator<Mutation, RealVector>>(document).Diagnostics.ShouldHaveSingleItem().ToString()
+            .ShouldBe("version: Unsupported configuration document version 2.");
     }
 
     [Fact]

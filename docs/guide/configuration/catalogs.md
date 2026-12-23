@@ -44,7 +44,7 @@ The restricted catalog applies to everything you do with it: descriptions, compa
 
 `Where` keeps the options and converters. Use `WhereOption` to remove an option by name or type, for example to stop offering `Iterations`.
 
-Call `Validate()` after filtering. It describes every remaining entry and reports each declaration error at the entry's identifier, including a choice that has no option left. Duplicate identifiers already fail `Discover`, because the catalog could not tell the types apart.
+Call `Validate()` after filtering. It describes every remaining entry and reports each declaration error with the entry's identifier, including a choice that has no option left. Duplicate identifiers already fail `Discover`, because the catalog could not tell the types apart.
 
 ## Keep the defaults in the catalog
 

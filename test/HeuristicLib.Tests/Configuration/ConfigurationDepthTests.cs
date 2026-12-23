@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
@@ -14,8 +15,7 @@ public sealed class ConfigurationDepthTests
 
     private static readonly ConfigurationDefinition Leaf = new("RealVector.GaussianMutator", [("Positions", 1), ("MutationStrength", 0.1)]);
 
-    private static readonly ValidationDiagnostic TooDeepBelowTheRoot = new(
-        "root" + string.Concat(Enumerable.Repeat(".ChildOperators[0]", Maximum)), ConfigurationDocument.DepthMessage);
+    private static readonly string TooDeepPath = "root" + string.Concat(Enumerable.Repeat(".ChildOperators[0]", Maximum));
 
     [Theory]
     [InlineData(true)]
@@ -34,11 +34,12 @@ public sealed class ConfigurationDepthTests
     [Fact]
     public void OneLevelMoreIsReportedForInlineAndReferencedChildren()
     {
-        Check(Chain(Maximum + 1, inline: true)).Diagnostics.ShouldHaveSingleItem().ShouldBe(TooDeepBelowTheRoot);
+        Check(Chain(Maximum + 1, inline: true)).Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.ExcessiveDepth, TooDeepPath, ConfigurationDocument.DepthMessage);
 
         var referenced = Chain(Maximum + 1, inline: false);
         var finding = Check(referenced).Diagnostics.ShouldHaveSingleItem();
-        finding.ShouldBe(new ValidationDiagnostic($"definitions[level{Maximum + 1}]", ConfigurationDocument.DepthMessage));
+        finding.ShouldReport(ConfigurationCodes.ExcessiveDepth, $"definitions[\"level{Maximum + 1}\"]", ConfigurationDocument.DepthMessage);
         finding.Message.ShouldContain("64");
         Should.Throw<InvalidOperationException>(() => Catalog.Build<IOperator<Mutation, RealVector>>(referenced)).Message.ShouldContain(finding.Path);
     }
@@ -51,7 +52,7 @@ public sealed class ConfigurationDepthTests
         var deep = Chain(Maximum + 1, inline: false);
         var shared = new ConfigurationDocument(Pipeline(last, new Value.Reference("level2"), last), deep.Definitions);
 
-        Check(shared).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe($"definitions[{last.Id}]");
+        Check(shared).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe($"definitions[\"{last.Id}\"]");
     }
 
     [Fact]
@@ -73,7 +74,7 @@ public sealed class ConfigurationDepthTests
     {
         var unused = new ConfigurationDocument(Leaf).WithDefinition("unused", Chain(Maximum + 1, inline: true).Root);
 
-        Check(unused).Diagnostics.ShouldHaveSingleItem().Path.ShouldStartWith("definitions[unused].");
+        Check(unused).Diagnostics.ShouldHaveSingleItem().Path.ShouldStartWith("definitions[\"unused\"].");
     }
 
     [Fact]
@@ -81,8 +82,8 @@ public sealed class ConfigurationDepthTests
     {
         // The data adds no level, so a chain in it starts at level 2. Both fields are too deep, and the first key is reported.
         InData(Chain(Maximum - 1, inline: true).Root).ValidateDepth().Diagnostics.ShouldBeEmpty();
-        InData(Chain(Maximum, inline: true).Root).ValidateDepth().Diagnostics.ShouldHaveSingleItem().ShouldBe(new ValidationDiagnostic(
-            "root.Field[B][0]" + string.Concat(Enumerable.Repeat(".ChildOperators[0]", Maximum - 1)), ConfigurationDocument.DepthMessage));
+        InData(Chain(Maximum, inline: true).Root).ValidateDepth().Diagnostics.ShouldHaveSingleItem().Path
+            .ShouldBe("root.Field[\"B\"][0]" + string.Concat(Enumerable.Repeat(".ChildOperators[0]", Maximum - 1)));
 
         static ConfigurationDocument InData(ConfigurationDefinition child)
         {
@@ -129,9 +130,8 @@ public sealed class ConfigurationDepthTests
 
         var finding = Catalog.CheckExport(mutator).Diagnostics.ShouldHaveSingleItem();
 
-        $"root.{finding.Path}".ShouldBe(TooDeepBelowTheRoot.Path);
-        finding.Message.ShouldBe(ConfigurationDocument.DepthMessage);
-        Should.Throw<InvalidOperationException>(() => Catalog.Export(mutator)).Message.ShouldStartWith($"{TooDeepBelowTheRoot.Path}: ");
+        finding.ShouldReport(ConfigurationCodes.ExcessiveDepth, TooDeepPath["root.".Length..], ConfigurationDocument.DepthMessage);
+        Should.Throw<InvalidOperationException>(() => Catalog.Export(mutator)).Message.ShouldStartWith($"{TooDeepPath}: ");
     }
 
     [Fact]

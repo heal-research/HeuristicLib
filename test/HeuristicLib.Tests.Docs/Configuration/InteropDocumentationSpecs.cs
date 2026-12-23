@@ -185,7 +185,7 @@ public sealed class SearchHost
     public string Check(string document)
     {
         var report = catalog.CheckBuild(ConfigurationJson.Read(document), SearchType);
-        return JsonSerializer.Serialize(report.Diagnostics.ToArray(), Json);
+        return JsonSerializer.Serialize(report.Diagnostics.Select(diagnostic => new { diagnostic.Path, diagnostic.Message }), Json);
     }
     #endregion interop-host-check
 

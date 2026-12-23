@@ -6,6 +6,7 @@ using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Tests.Consumer;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using State = HEAL.HeuristicLib.Algorithms.PopulationState<HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
@@ -181,6 +182,8 @@ public sealed class ConfigurationDescriptionJsonTests
 
         document.GetParameterValue("Start").ShouldBe(new ConfigurationValue.Real(300.5));
         converted.Build<CoolingOffset>(document).ShouldBe(offset);
+        plain.CheckBuild<CoolingOffset>(document).Diagnostics.ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.UnrepresentableValue, "root.Start", "no portable representation for Temperature.");
         Should.Throw<InvalidOperationException>(() => plain.Build<CoolingOffset>(document)).Message.ShouldContain("Start");
     }
 
@@ -192,6 +195,28 @@ public sealed class ConfigurationDescriptionJsonTests
 
         Input(description, "CancellationToken").Shape.ShouldBe(new ParameterShape.Runtime());
         Parameter(description.ToJson(), "CancellationToken")["shape"]!["kind"]!.GetValue<string>().ShouldBe("runtime");
+    }
+
+    // No document can hold a cancellation token or a value without a conversion, so asking a client for one would not help.
+    [Fact]
+    public void AnInputThatNoDocumentCanSupplyIsReportedWhateverTheDocumentHolds()
+    {
+        var types = new Dictionary<string, Type> { ["Test.Cancellation"] = typeof(CancellationTokenTerminator<>), ["Test.Cooling"] = typeof(CoolingOffset) };
+
+        foreach (var value in new[] { null, ConfigurationValue.Null, new ConfigurationValue.Text("now") })
+        {
+            Finding("Test.Cancellation", "CancellationToken", value, typeof(CancellationTokenTerminator<RealVector>)).ShouldReport(
+                ConfigurationCodes.RuntimeOnly, "root.CancellationToken", "runtime-only value. Supply it when starting the run.");
+            Finding("Test.Cooling", "Start", value, typeof(CoolingOffset)).ShouldReport(
+                ConfigurationCodes.UnrepresentableValue, "root.Start", "no portable representation for Temperature.");
+        }
+
+        ValidationDiagnostic Finding(string id, string key, ConfigurationValue? value, Type slot)
+        {
+            var definition = value is null ? new ConfigurationDefinition(id) : new ConfigurationDefinition(id, [(key, value)]);
+            return new ConfigurationReader(types, new ConfigurationDocument(definition), new ConfigurationSettings()).Check(slot)
+                .Diagnostics.ShouldHaveSingleItem();
+        }
     }
 
     [Fact]
@@ -228,8 +253,9 @@ public sealed class ConfigurationDescriptionJsonTests
             [("Start", new ConfigurationValue.Data([]))]));
         var invalid = catalog.WithConverter(new RejectingConverter(new KeyNotFoundException("Missing kelvin.")));
 
-        invalid.CheckBuild<CoolingOffset>(draft).Diagnostics.Single().ShouldBe(new ValidationDiagnostic("root.Start", "Missing kelvin."));
-        invalid.CheckExport(new CoolingOffset(new Temperature(1))).Diagnostics.Single().Path.ShouldBe("Start");
+        invalid.CheckBuild<CoolingOffset>(draft).Diagnostics.Single().ShouldReport(ConfigurationCodes.InvalidValue, "root.Start", "Missing kelvin.");
+        invalid.CheckExport(new CoolingOffset(new Temperature(1))).Diagnostics.Single()
+            .ShouldReport(ConfigurationCodes.UnrepresentableValue, "Start", "Missing kelvin.");
         var cancelled = catalog.WithConverter(new RejectingConverter(new OperationCanceledException()));
         Should.Throw<OperationCanceledException>(() => cancelled.CheckBuild<CoolingOffset>(draft));
     }

@@ -45,7 +45,8 @@ public sealed class ConstructorMappingTests
     {
         var diagnostic = Catalog.Where((entry, _) => entry == id).Validate().Diagnostics.ShouldHaveSingleItem();
 
-        diagnostic.Path.ShouldBe(id);
+        diagnostic.Code.ShouldBe(ConfigurationCodes.InvalidDeclaration);
+        diagnostic.Location.Segments.ShouldBe([new ValidationSegment.Key(id)]);
         diagnostic.Message.ShouldContain(reason);
     }
 
@@ -56,7 +57,7 @@ public sealed class ConstructorMappingTests
     public void AListAndASingleValueDoNotInitializeEachOther(string id)
     {
         Catalog.Where((entry, _) => entry == id).Validate().Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic(id, $"'{id}' needs one unambiguous constructor, found 0."));
+            .Message.ShouldBe($"'{id}' needs one unambiguous constructor, found 0.");
     }
 
     [Fact]

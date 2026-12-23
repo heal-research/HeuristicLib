@@ -317,7 +317,7 @@ public sealed class CatalogGuideSpecs
         edited.ValidateReferences().IsValid.ShouldBeTrue();
         // A named definition is reported at its own path.
         Catalog.CheckBuild<IAlgorithm<RealVector>>(draft).Diagnostics.Select(diagnostic => diagnostic.Path)
-            .ShouldBe<string>(["root.Creator", "root.Crossover", "definitions[mutation].MutationStrength"], ignoreOrder: true);
+            .ShouldBe<string>(["root.Creator", "root.Crossover", "definitions[\"mutation\"].MutationStrength"], ignoreOrder: true);
 
         // A leaf needs its owner, and an unknown type stays editable without a catalog.
         Should.Throw<KeyNotFoundException>(() => edited.WithParameterValue("Creator.MaxDegreeOfParallelism", 2));

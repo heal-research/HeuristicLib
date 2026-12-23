@@ -174,42 +174,45 @@ public sealed record ConfigurationDocument
     }
 
     /// <summary>Check all references, including unused definitions. No catalog or execution context is needed.</summary>
+    /// <remarks>
+    /// A finding is located at the reference, with the code <see cref="ConfigurationCodes.MissingReference"/> or
+    /// <see cref="ConfigurationCodes.CyclicReference"/>.
+    /// </remarks>
     public ValidationReport ValidateReferences()
     {
         var findings = new List<ValidationDiagnostic>();
         var active = new HashSet<string>(StringComparer.Ordinal);
         var visited = new HashSet<string>(StringComparer.Ordinal);
-        var pending = new Stack<(ConfigurationValue? Value, string Path)>();
+        // An entry with an identifier leaves that definition after its descendants, including forward references.
+        var pending = new Stack<(ConfigurationValue Value, ValidationLocation Location, string? Leaving)>();
         // The stack visits the last entry first, so entries are pushed in reverse.
         foreach (var (id, _) in Ordered(Definitions).Reverse())
-            pending.Push((new Reference(id), $"definitions[{id}]"));
-        pending.Push((Root, "root"));
+            pending.Push((new Reference(id), DefinitionLocation(id), null));
+        pending.Push((Root, RootLocation, null));
 
         while (pending.TryPop(out var entry))
         {
-            var (value, path) = entry;
-            switch (value)
+            var (value, location, leaving) = entry;
+            if (leaving is not null)
             {
-                case Reference link:
-                    if (!Definitions.TryGetValue(link.Id, out var definition))
-                        findings.Add(new(path, $"Missing definition '{link.Id}'."));
-                    else if (active.Contains(link.Id))
-                        findings.Add(new(path, $"Cyclic reference to '{link.Id}'."));
-                    else if (visited.Add(link.Id))
-                    {
-                        active.Add(link.Id);
-                        // Exit the definition after visiting its descendants, including forward references.
-                        pending.Push((null, link.Id));
-                        pending.Push((definition, $"definitions[{link.Id}]"));
-                    }
-                    break;
-                case null:
-                    active.Remove(path);
-                    break;
-                default:
-                    foreach (var child in Children(value, path).Reverse())
-                        pending.Push(child);
-                    break;
+                active.Remove(leaving);
+                continue;
+            }
+            if (value is not Reference link)
+            {
+                foreach (var child in Children(value, location).Reverse())
+                    pending.Push((child.Value, child.Location, null));
+                continue;
+            }
+            if (!Definitions.TryGetValue(link.Id, out var definition))
+                findings.Add(new(ConfigurationCodes.MissingReference, location, $"Missing definition '{link.Id}'."));
+            else if (active.Contains(link.Id))
+                findings.Add(new(ConfigurationCodes.CyclicReference, location, $"Cyclic reference to '{link.Id}'."));
+            else if (visited.Add(link.Id))
+            {
+                active.Add(link.Id);
+                pending.Push((link, location, link.Id));
+                pending.Push((definition, DefinitionLocation(link.Id), null));
             }
         }
         return new ValidationReport(findings.ToValueArray());
@@ -224,33 +227,36 @@ public sealed record ConfigurationDocument
     internal ValidationReport ValidateDepth(bool follow = true)
     {
         // Each round holds the distinct definitions that some chain reaches at this depth, so sharing cannot multiply the work.
-        List<(ConfigurationDefinition Definition, string Path)> level =
-            [(Root, "root"), .. Ordered(Definitions).Select(pair => (pair.Value, $"definitions[{pair.Key}]"))];
+        List<(ConfigurationDefinition Definition, ValidationLocation Location)> level =
+            [(Root, RootLocation), .. Ordered(Definitions).Select(pair => (pair.Value, DefinitionLocation(pair.Key)))];
         for (var depth = 1; level.Count > 0 && depth <= MaximumDepth; depth++)
             level = NextLevel(level, follow);
-        return new ValidationReport(level.Count == 0 ? [] : [new ValidationDiagnostic(level[0].Path, DepthMessage)]);
+        return new ValidationReport(level.Count == 0
+            ? []
+            : [new ValidationDiagnostic(ConfigurationCodes.ExcessiveDepth, level[0].Location, DepthMessage)]);
     }
 
-    private List<(ConfigurationDefinition Definition, string Path)> NextLevel(
-        List<(ConfigurationDefinition Definition, string Path)> level, bool follow)
+    private List<(ConfigurationDefinition Definition, ValidationLocation Location)> NextLevel(
+        List<(ConfigurationDefinition Definition, ValidationLocation Location)> level, bool follow)
     {
-        var next = new List<(ConfigurationDefinition, string)>();
+        var next = new List<(ConfigurationDefinition, ValidationLocation)>();
         var seen = new HashSet<ConfigurationDefinition>(ReferenceEqualityComparer.Instance);
-        var pending = new Queue<(ConfigurationValue Value, string Path)>(level.SelectMany(owner => Children(owner.Definition, owner.Path)));
+        var pending = new Queue<(ConfigurationValue Value, ValidationLocation Location)>(
+            level.SelectMany(owner => Children(owner.Definition, owner.Location)));
         while (pending.TryDequeue(out var entry))
         {
             switch (entry.Value)
             {
                 case ConfigurationDefinition child:
                     if (seen.Add(child))
-                        next.Add((child, entry.Path));
+                        next.Add((child, entry.Location));
                     break;
                 case Reference link:
                     if (follow && Definitions.TryGetValue(link.Id, out var target) && seen.Add(target))
-                        next.Add((target, $"definitions[{link.Id}]"));
+                        next.Add((target, DefinitionLocation(link.Id)));
                     break;
                 default:
-                    foreach (var nested in Children(entry.Value, entry.Path))
+                    foreach (var nested in Children(entry.Value, entry.Location))
                         pending.Enqueue(nested);
                     break;
             }
@@ -258,17 +264,23 @@ public sealed record ConfigurationDocument
         return next;
     }
 
-    /// <summary>The values directly inside a value with their paths, by ordinal key or ascending index. References are not followed.</summary>
-    private static IEnumerable<(ConfigurationValue Value, string Path)> Children(ConfigurationValue value, string path)
+    /// <summary>The values directly inside a value with their locations, by ordinal key or ascending index. References are not followed.</summary>
+    private static IEnumerable<(ConfigurationValue Value, ValidationLocation Location)> Children(ConfigurationValue value, ValidationLocation location)
     {
         return value switch
         {
-            ConfigurationDefinition definition => Ordered(definition.Parameters).Select(pair => (pair.Value, $"{path}.{pair.Key}")),
-            ConfigurationValue.Data data => Ordered(data.Fields).Select(pair => (pair.Value, $"{path}[{pair.Key}]")),
-            Sequence sequence => sequence.Items.Select((item, i) => (item, $"{path}[{i}]")),
+            ConfigurationDefinition definition => Ordered(definition.Parameters).Select(pair => (pair.Value, location.Then(pair.Key))),
+            ConfigurationValue.Data data => Ordered(data.Fields).Select(pair => (pair.Value, location.AtKey(pair.Key))),
+            Sequence sequence => sequence.Items.Select((item, i) => (item, location.At(i))),
             _ => []
         };
     }
+
+    /// <summary>Where findings inside the root start.</summary>
+    internal static ValidationLocation RootLocation { get; } = ValidationLocation.Empty.Then("root");
+
+    /// <summary>Where findings inside a named definition start.</summary>
+    internal static ValidationLocation DefinitionLocation(string id) => ValidationLocation.Empty.Then("definitions").AtKey(id);
 
     // A map enumerates in an order that differs between processes. The order of findings must not.
     private static IEnumerable<(string Key, T Value)> Ordered<T>(ValueMap<string, T> map)

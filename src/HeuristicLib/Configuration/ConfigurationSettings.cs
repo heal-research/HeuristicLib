@@ -13,14 +13,18 @@ namespace HEAL.HeuristicLib.Configuration;
 /// </remarks>
 internal sealed class ConfigurationSettings
 {
+    /// <summary>The message for a value that no document can store, such as a delegate or a cancellation token.</summary>
+    internal const string RuntimeOnly = "runtime-only value. Supply it when starting the run.";
+
     private sealed record Conversion(object Converter, ParameterShape Shape, Func<object, Value> Encode, Func<Value, object?> Decode);
 
-    // A built-in setting type. Decode returns null for a value that does not fit.
-    private sealed record Scalar(Type Type, ParameterShape Shape, Func<object, Value> Encode, Func<Value, object?> Decode)
+    // A built-in setting type. Decode returns null for a value that does not fit. Fitting describes the values that fit where
+    // the shape accepts more.
+    private sealed record Scalar(Type Type, ParameterShape Shape, Func<object, Value> Encode, Func<Value, object?> Decode, string? Fitting)
     {
-        public static Scalar Of<T>(ParameterShape shape, Func<T, Value> encode, Func<Value, object?> decode)
+        public static Scalar Of<T>(ParameterShape shape, Func<T, Value> encode, Func<Value, object?> decode, string? fitting = null)
         {
-            return new(typeof(T), shape, value => encode((T)value), decode);
+            return new(typeof(T), shape, value => encode((T)value), decode, fitting);
         }
 
         public static Scalar Integral<T>() where T : INumber<T>
@@ -41,7 +45,7 @@ internal sealed class ConfigurationSettings
         Scalar.Of<bool>(new ParameterShape.Boolean(), value => value, value => value is Value.Boolean flag ? flag.Value : null),
         Scalar.Of<string>(new ParameterShape.Text(), value => value, value => value is Value.Text text ? text.Value : null),
         Scalar.Of<char>(new ParameterShape.Text(), value => value,
-            value => value is Value.Text { Value: [var character] } && !char.IsSurrogate(character) ? character : null),
+            value => value is Value.Text { Value: [var character] } && !char.IsSurrogate(character) ? character : null, "a single character"),
         Scalar.Integral<sbyte>(), Scalar.Integral<byte>(), Scalar.Integral<short>(), Scalar.Integral<ushort>(),
         Scalar.Integral<int>(), Scalar.Integral<uint>(), Scalar.Integral<long>(), Scalar.Integral<ulong>(),
         Scalar.Integral<Int128>(), Scalar.Integral<UInt128>(), Scalar.Integral<BigInteger>(),
@@ -192,6 +196,9 @@ internal sealed class ConfigurationSettings
             throw new InvalidOperationException($"{choice}: {MissingOption(argument)}");
     }
 
+    /// <summary>Whether a document of this host can select the type argument by name.</summary>
+    internal bool IsOption(Type argument) => FindOption(argument) is not null;
+
     private string? FindOption(Type argument)
     {
         return options.GetValueOrDefault(argument.IsGenericType ? argument.GetGenericTypeDefinition() : argument);
@@ -217,44 +224,89 @@ internal sealed class ConfigurationSettings
             return encoded;
         }
         if (type != value.GetType())
-            throw new InvalidOperationException($"no portable representation for {target}.");
+            throw new InvalidOperationException(Unrepresentable(type));
         if (Scalars.TryGetValue(type, out var scalar))
             return scalar.Encode(value);
-        var name = value is Enum ? Enum.GetName(type, value) : null;
-        return name ?? throw new InvalidOperationException($"no portable representation for {type}.");
+        if (value is not Enum)
+            throw new InvalidOperationException(Unrepresentable(type));
+        return Enum.GetName(type, value) ?? throw new InvalidOperationException($"'{value}' is not a named value of {ExecutionSignature.Name(type)}.");
     }
 
-    internal object? Decode(Value value, Type target, string path, List<ValidationDiagnostic> diagnostics)
+    private static string Unrepresentable(Type type) => $"no portable representation for {ExecutionSignature.Name(type)}.";
+
+    /// <summary>Decodes a non-null setting, or reports at its location why the value does not fit and returns null.</summary>
+    internal object? Decode(Value value, Type target, ValidationLocation location, List<ValidationDiagnostic> diagnostics)
     {
+        var type = Nullable.GetUnderlyingType(target) ?? target;
+        if (!conversions.TryGetValue(type, out var conversion))
+            return DecodeBuiltIn(value, type, location, diagnostics);
+        // Decode can report one error for the whole value. The items of a sequence are checked against the described
+        // shape first, so that each misfit is reported at its own index.
+        var before = diagnostics.Count;
+        if (conversion.Shape is ParameterShape.Sequence shape && value is Value.Sequence sequence)
+            CheckItems(sequence, shape.Element, location, diagnostics);
+        if (diagnostics.Count > before)
+            return null;
         try
         {
-            var type = Nullable.GetUnderlyingType(target) ?? target;
-            if (!conversions.TryGetValue(type, out var conversion))
-                return DecodeBuiltIn(value, type, target);
-            // Decode can report one error for the whole value. The items of a sequence are checked against the described
-            // shape first, so that each misfit is reported at its own index.
-            var before = diagnostics.Count;
-            if (conversion.Shape is ParameterShape.Sequence shape && value is Value.Sequence sequence)
-                CheckItems(sequence, shape.Element, path, diagnostics);
-            if (diagnostics.Count > before)
-                return null;
             return conversion.Decode(Conform(value, conversion.Shape)) ?? throw new InvalidOperationException("The converter returned null.");
         }
         catch (Exception error) when (IsConversionError(error))
         {
-            diagnostics.Add(new ValidationDiagnostic(path, error.Message));
+            var code = error is OverflowException ? ConfigurationCodes.ValueOutOfRange : ConfigurationCodes.InvalidValue;
+            diagnostics.Add(new ValidationDiagnostic(code, location, error.Message));
             return null;
         }
     }
 
-    private static object DecodeBuiltIn(Value value, Type type, Type target)
+    /// <summary>Why no document value can fill a setting of this type, or null when one can.</summary>
+    internal (string Code, string Message)? Unavailable(Type target)
+    {
+        var type = Nullable.GetUnderlyingType(target) ?? target;
+        if (conversions.ContainsKey(type) || type.ContainsGenericParameters)
+            return null;
+        return BuiltInShape(type) switch
+        {
+            ParameterShape.Runtime => (ConfigurationCodes.RuntimeOnly, RuntimeOnly),
+            ParameterShape.Unknown => (ConfigurationCodes.UnrepresentableValue, Unrepresentable(type)),
+            _ => null
+        };
+    }
+
+    private object? DecodeBuiltIn(Value value, Type type, ValidationLocation location, List<ValidationDiagnostic> diagnostics)
     {
         object? decoded = null;
-        if (Scalars.TryGetValue(type, out var scalar))
+        var scalar = Scalars.GetValueOrDefault(type);
+        if (scalar is not null)
             decoded = scalar.Decode(value);
         else if (value is Value.Text text && type.IsEnum && Enum.IsDefined(type, text.Value))
             decoded = Enum.Parse(type, text.Value);
-        return decoded ?? throw new InvalidOperationException($"value does not fit {target}.");
+        if (decoded is not null)
+            return decoded;
+        diagnostics.Add(Unavailable(type) is (var code, var message)
+            ? new ValidationDiagnostic(code, location, message)
+            : Misfit(value, BuiltInShape(type), location, scalar?.Fitting));
+        return null;
+    }
+
+    // A number of the shape's kind that the setting cannot represent is out of range. Every other misfit has the wrong kind or form.
+    private static ValidationDiagnostic Misfit(Value value, ParameterShape shape, ValidationLocation location, string? fitting = null)
+    {
+        return IsNumberOfKind(value, shape)
+            ? new ValidationDiagnostic(ConfigurationCodes.ValueOutOfRange, location, "cannot be represented by this setting.")
+            : new ValidationDiagnostic(ConfigurationCodes.InvalidValue, location, $"expected {fitting ?? Expected(shape)}.");
+    }
+
+    private static bool IsNumberOfKind(Value value, ParameterShape shape)
+    {
+        return shape switch
+        {
+            ParameterShape.Integer => value is Value.Integer,
+            ParameterShape.Real => value is Value.Real or Value.Integer,
+            ParameterShape.Decimal => value is Value.DecimalNumber or Value.Integer,
+            ParameterShape.Choice choice => choice.Alternatives.Any(alternative => IsNumberOfKind(value, alternative.Value)),
+            _ => false
+        };
     }
 
     /// <summary>Reads an integer that <typeparamref name="T"/> represents exactly.</summary>
@@ -297,16 +349,16 @@ internal sealed class ConfigurationSettings
         return true;
     }
 
-    private static void CheckItems(Value.Sequence sequence, ParameterShape element, string path, List<ValidationDiagnostic> diagnostics)
+    private static void CheckItems(Value.Sequence sequence, ParameterShape element, ValidationLocation location, List<ValidationDiagnostic> diagnostics)
     {
         for (var i = 0; i < sequence.Items.Count; i++)
         {
             var item = sequence.Items[i];
-            var at = $"{path}[{i}]";
+            var at = location.At(i);
             if (element is ParameterShape.Sequence nested && item is Value.Sequence items)
                 CheckItems(items, nested.Element, at, diagnostics);
             else if (!Fits(item, element))
-                diagnostics.Add(new ValidationDiagnostic(at, $"expected {Expected(element)}."));
+                diagnostics.Add(Misfit(item, element, at));
         }
     }
 

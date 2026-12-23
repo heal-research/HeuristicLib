@@ -6,8 +6,8 @@ namespace HEAL.HeuristicLib.Execution;
 /// <summary>Checks of a configuration against the objective of the problem it runs on.</summary>
 /// <remarks>
 /// Each check passes while the problem is not known, as <see cref="ValidationContext.Problem"/> describes. The checks
-/// report through <see cref="ValidationContext.Require(bool, IParameter, string)"/> and
-/// <see cref="ValidationContext.Require(bool, string)"/>, so a check of your own can be written the same way.
+/// report through <see cref="ValidationContext.Require(bool, IParameter, string, string)"/> and
+/// <see cref="ValidationContext.Require(bool, string, string)"/>, so a check of your own can be written the same way.
 /// </remarks>
 public static class ObjectiveValidationExtensions
 {

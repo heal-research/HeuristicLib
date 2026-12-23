@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
@@ -129,7 +130,7 @@ public sealed class ConsumerDeclarationTests
         catalog.Describe("Probe.Tagged").Bind(root.MakeGenericType(typeof(int))).Parameters["Tag"].Choices
             .ShouldBe<string>(["Numbered", "Plain", "Spare"]);
         catalog.CheckBuild(Tagged("Numbered"), root.MakeGenericType(typeof(string))).Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("root.Tag", "expected Plain."));
+            .ShouldReport(ConfigurationCodes.InvalidValue, "root.Tag", "expected Plain.");
     }
 
     [Fact]
@@ -140,8 +141,8 @@ public sealed class ConsumerDeclarationTests
 
         var diagnostic = catalog.CheckBuild(Tagged("Spare"), root).Diagnostics.ShouldHaveSingleItem();
 
-        diagnostic.ShouldBe(new ValidationDiagnostic("root",
-            "Tag 'Spare' of 'Probe.Tagged' leaves TExtra undetermined by the constraints of TTag."));
+        diagnostic.ShouldReport(ConfigurationCodes.IncompatibleType, "root.Tag",
+            "Tag 'Spare' of 'Probe.Tagged' leaves TExtra undetermined by the constraints of TTag.");
     }
 
     [Fact]
@@ -164,10 +165,10 @@ public sealed class ConsumerDeclarationTests
 
         // The child supplies TOther, so only the choice stays unresolved.
         catalog.CheckBuild(Paired("Numbered", "Probe.Texts"), slot).Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("root", "Cannot infer TTag for 'Probe.Paired'."));
+            .ShouldReport(ConfigurationCodes.UnresolvedType, "root", "Cannot infer TTag for 'Probe.Paired'.");
         // The owner is described without its known argument, which would leave it without an option.
         catalog.CheckBuild(Paired("Numbered", "Probe.Measured"), slot).Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("root.Child", "Cannot infer T for 'Probe.Measured'."));
+            .ShouldReport(ConfigurationCodes.UnresolvedType, "root.Child", "Cannot infer T for 'Probe.Measured'.");
         catalog.FindCompatible(Paired("Numbered", "Probe.Texts"), "Child", slot)
             .Single(match => match.Description.Id == "Probe.Texts").Compatibility.ShouldBe(ConfigurationCompatibility.Conditional);
     }
@@ -180,9 +181,9 @@ public sealed class ConsumerDeclarationTests
         var open = new ConfigurationDocument(new ConfigurationDefinition("Probe.Limited", [("Width", new ConfigurationDefinition("Probe.Wide"))]));
 
         catalog.CheckBuild(open, slot).Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("root", "Cannot infer TOther for 'Probe.Limited'."));
+            .ShouldReport(ConfigurationCodes.UnresolvedType, "root", "Cannot infer TOther for 'Probe.Limited'.");
         catalog.CheckBuild(open.WithParameterValue("Child", new ConfigurationDefinition("Probe.Texts")), slot).Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("root", "'Probe.Limited' does not fit IProbe<String>. Its constraints reject String, Double."));
+            .ShouldReport(ConfigurationCodes.IncompatibleType, "root", "'Probe.Limited' does not fit IProbe<String>. Its constraints reject String, Double.");
         // The child binds TOther through the known text argument, so the rejected owner is reported as well.
         catalog.CheckBuild(open.WithParameterValue("Child", new ConfigurationDefinition("Probe.Measured")), slot).Diagnostics
             .Select(diagnostic => diagnostic.Path).ShouldBe<string>(["root", "root.Child"]);
@@ -203,7 +204,7 @@ public sealed class ConsumerDeclarationTests
         catalog.CheckBuild(document, slot).Diagnostics.ShouldBeEmpty();
         catalog.Export(catalog.Build(document, slot)).ShouldBe(document);
         catalog.CheckBuild(document, numbered).Diagnostics.ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("root", "Tag 'Plain' of 'Probe.Renamed' does not fit Renamed<Int32, Numbered>."));
+            .ShouldReport(ConfigurationCodes.IncompatibleType, "root.Tag", "Tag 'Plain' of 'Probe.Renamed' does not fit Renamed<Int32, Numbered>.");
     }
 
     [Fact]
@@ -213,12 +214,13 @@ public sealed class ConsumerDeclarationTests
 
         var report = catalog.Validate();
 
+        report.Diagnostics.ShouldAllBe(diagnostic => diagnostic.Code == ConfigurationCodes.InvalidDeclaration);
         report.Diagnostics.Select(diagnostic => diagnostic.ToString()).ShouldBe<string>(
         [
-            "Probe.Echo: Mode: 'Probe.Echo' also determines TMode through 'Sample'.",
-            "Probe.Labeled: Label: option Loose<T, TExtra> of 'Probe.Labeled' leaves TExtra undetermined by the constraints of TLabel.",
-            "Probe.Moded: Mode: options Fast and Quick of 'Probe.Moded' are both called 'Fast'.",
-            "Probe.Named: Label: duplicate parameter on 'Probe.Named'."
+            "[\"Probe.Echo\"]: Mode: 'Probe.Echo' also determines TMode through 'Sample'.",
+            "[\"Probe.Labeled\"]: Label: option Loose<T, TExtra> of 'Probe.Labeled' leaves TExtra undetermined by the constraints of TLabel.",
+            "[\"Probe.Moded\"]: Mode: options Fast and Quick of 'Probe.Moded' are both called 'Fast'.",
+            "[\"Probe.Named\"]: Label: duplicate parameter on 'Probe.Named'."
         ]);
         // The host resolves a collision by excluding one of the options.
         var quick = Invalid.Value.GetType("Probe.Quick")!;

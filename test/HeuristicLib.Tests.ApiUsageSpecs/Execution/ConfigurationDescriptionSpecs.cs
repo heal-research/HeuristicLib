@@ -73,6 +73,30 @@ public sealed class ConfigurationDescriptionSpecs
         report.Diagnostics.Select(d => d.Path).ShouldContain("root.Mutator");
     }
 
+    // An editor acts on each finding by its code and follows its segments to the input, also inside a shared definition
+    // whose identifier contains a dot.
+    [Fact]
+    public void LocateAndClassifyTheFindingsOfADraftInAnEditor()
+    {
+        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+        var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm",
+            [("Mutator", new ConfigurationValue.Reference("mutation.v2"))]))
+            .WithDefinition("mutation.v2", new ConfigurationDefinition("RealVector.GaussianMutator",
+                [("Positions", 1), ("MutationStrength", "strong")]));
+
+        var report = catalog.CheckBuild<IAlgorithm<RealVector>>(draft);
+
+        var missing = report.Diagnostics.Where(diagnostic => diagnostic.Code == ConfigurationCodes.MissingInput)
+            .Select(diagnostic => diagnostic.Location.Segments[^1]).ToArray();
+        missing.ShouldContain(new ValidationSegment.Name("Creator"));
+        missing.ShouldContain(new ValidationSegment.Name("Crossover"));
+        var invalid = report.Diagnostics.Single(diagnostic => diagnostic.Code == ConfigurationCodes.InvalidValue);
+        invalid.Location.Segments.ShouldBe([
+            new ValidationSegment.Name("definitions"), new ValidationSegment.Key("mutation.v2"), new ValidationSegment.Name("MutationStrength")]);
+        invalid.Path.ShouldBe("definitions[\"mutation.v2\"].MutationStrength");
+        invalid.Message.ShouldBe("expected a real number.");
+    }
+
     [Fact]
     public void UseAHostSelectedRootContract()
     {

@@ -88,7 +88,7 @@ Indented, `json` reads:
 
 - **`Describe` returns the shape** that descriptions show, here an object with two real fields. [Descriptions](/reference/configuration-format#descriptions) lists the shapes.
 - **`Encode` writes a non-null value.** The catalog handles null itself, so an encoder must not return `ConfigurationValue.Null`.
-- **`Decode` validates the representation.** For invalid data, throw `ArgumentException`, `InvalidOperationException`, `FormatException`, `OverflowException` or `KeyNotFoundException`. Checks report the message at the setting's path, such as `root.Steps: expected a real number.` Other exceptions propagate, including cancellation.
+- **`Decode` validates the representation.** For invalid data, throw `ArgumentException`, `InvalidOperationException`, `FormatException`, `OverflowException` or `KeyNotFoundException`. Checks report the message at the setting's path, such as `root.Steps: expected a real number.`, so write it for the person who edits the document. Leave out the parameter name of an `ArgumentException`, because .NET appends it to the message. An `OverflowException` has the code `value-out-of-range` and the others have `invalid-value`. Other exceptions propagate, including cancellation.
 - **Read numbers in the kind you describe.** A JavaScript client can write `2.0` as `2`. Where the shape is real, the catalog passes that integer to `Decode` as a `ConfigurationValue.Real`, so the example needs no case for integers.
 - **Check only the representation.** A rule about the meaning, such as a minimum no larger than the maximum, belongs in the configuration's [own validation](/extend/writing-operators#check-your-own-settings).
 

@@ -245,6 +245,12 @@ A parameter path names a parameter from a root configuration through the paramet
 
 See Configuration node, [Parameter](#parameter), [Parameter grid](#parameter-grid).
 
+### Validation location
+
+A validation location says where a finding was made, such as `root.Mutator` in a configuration document or `ChildOperators[1].Moves` in a configuration graph. It is a list of names, indices and keys. It can name an input that does not exist, so it is not a parameter path.
+
+See [Parameter path](#parameter-path).
+
 ### Substitution
 
 A substitution is a rewrite applied while building a configuration, such as placing an analyzer or a wrapper around selected nodes. It is never stored or serialized: persist the ordinary configuration it produced, which contains the nodes it placed.

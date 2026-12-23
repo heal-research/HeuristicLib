@@ -20,6 +20,9 @@ public class ConfigurationValidationTests
 
         var diagnostic = SearchConfigurationValidation.Validate(configuration, Problem, Execution).Diagnostics.ShouldHaveSingleItem();
 
+        diagnostic.Code.ShouldBe(ValidationCodes.InvalidSetting);
+        diagnostic.Location.Segments.ShouldBe([
+            new ValidationSegment.Name("ChildOperators"), new ValidationSegment.Index(1), new ValidationSegment.Name("Limit")]);
         diagnostic.Path.ShouldBe("ChildOperators[1].Limit");
         diagnostic.Message.ShouldBe("must not be negative, but is -1");
         // The path addresses the setting, so it can be used to correct it.
@@ -31,8 +34,24 @@ public class ConfigurationValidationTests
     {
         var diagnostic = SearchConfigurationValidation.Validate(new NeedsTotalOrder(), WithoutTotalOrder, Execution).Diagnostics.ShouldHaveSingleItem();
 
+        diagnostic.Code.ShouldBe(ValidationCodes.InvalidConfiguration);
+        diagnostic.Location.Segments.ShouldBeEmpty();
         diagnostic.Path.ShouldBeEmpty();
         diagnostic.ToString().ShouldStartWith(nameof(NeedsTotalOrder));
+    }
+
+    // A client can act on a code a check supplies. The finding keeps its location below the validated configuration.
+    [Fact]
+    public void ACheckOfYourOwn_ReportsItsCodesWhereTheConfigurationIsHeld()
+    {
+        var configuration = new FirstOf(new Limited(5), new Bounded(-1));
+
+        SearchConfigurationValidation.Validate(configuration, Problem, Execution).Diagnostics
+            .Select(diagnostic => (diagnostic.Code, diagnostic.Path, diagnostic.Message))
+            .ShouldBe([
+                ("bounded.negative-limit", "ChildOperators[1].Limit", "must not be negative, but is -1"),
+                ("bounded.no-room", "ChildOperators[1]", "Bounded needs room below its limit")
+            ]);
     }
 
     [Fact]
@@ -217,6 +236,20 @@ public class ConfigurationValidationTests
         {
             Constructions.Count++;
             return base.CreateExecutor(scope);
+        }
+    }
+
+    private sealed record Bounded(int Limit) : Forwarding
+    {
+        public static Parameter<Bounded, int> LimitParameter { get; } =
+            new(nameof(Limit), static bounded => bounded.Limit, static (bounded, value) => bounded with { Limit = value });
+
+        public override IReadOnlyList<IParameter> GetParameters() => [LimitParameter];
+
+        protected override void Validate(ValidationContext context)
+        {
+            context.Require(Limit >= 0, LimitParameter, "must not be negative", code: "bounded.negative-limit");
+            context.Require(Limit > 0, "needs room below its limit", code: "bounded.no-room");
         }
     }
 

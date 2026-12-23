@@ -2,6 +2,7 @@ using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using static HEAL.HeuristicLib.Tests.Configuration.DraftSlotTests;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
@@ -62,8 +63,8 @@ public sealed class ReferenceInferenceTests
 
         var diagnostic = Check<Shelf>(document).ShouldHaveSingleItem();
 
-        diagnostic.Path.ShouldBe("definitions[x]");
-        diagnostic.Message.ShouldBe("Its uses require different types: GenericRole<Int32>, GenericRole<String>.");
+        diagnostic.ShouldReport(ConfigurationCodes.IncompatibleType, "definitions[\"x\"]",
+            "Its uses require different types: GenericRole<Int32>, GenericRole<String>.");
     }
 
     // The slot of the constrained owner is its type argument, so a counter could bind it although it is no mutator.
@@ -87,7 +88,18 @@ public sealed class ReferenceInferenceTests
         Check<IRole<int>>(Document(Holder(X), ("x", selector))).ShouldHaveSingleItem().Path.ShouldBe("root.Main");
         // Without a misfit, the unresolved argument is the finding.
         Check<Shelf>(Document(Shelf(X), ("x", selector))).ShouldHaveSingleItem()
-            .ShouldBe(new ValidationDiagnostic("definitions[x]", "Cannot infer TCandidate for 'TournamentSelector'."));
+            .ShouldReport(ConfigurationCodes.UnresolvedType, "definitions[\"x\"]", "Cannot infer TCandidate for 'TournamentSelector'.");
+    }
+
+    [Fact]
+    public void AnArgumentThatSeveralBindingsWouldFillIsAmbiguous()
+    {
+        // A nested role of lists has the contract that the slot names, and so has one of integers.
+        Check<IRole<List<int>>>(Document(new ConfigurationDefinition("Inference.NestedRole"))).ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.AmbiguousBinding, "root", "Cannot infer T for 'Inference.NestedRole'. Multiple bindings match the slot.");
+        // Its child would let the holder be one of integers or one of texts.
+        Check<Shelf>(Document(Shelf(Holder(new ConfigurationDefinition("Inference.DualRole"))))).ShouldHaveSingleItem()
+            .ShouldReport(ConfigurationCodes.AmbiguousBinding, "root.Items[0]", "Cannot infer T for 'Draft.Holder'. Its Main fits in more than one way.");
     }
 
     private static ValueArray<ValidationDiagnostic> Check<T>(ConfigurationDocument document) where T : class, IConfigurationNode
@@ -127,6 +139,12 @@ public sealed record Shelf : IConfigurationNode
 
     public IReadOnlyList<IParameter> GetParameters() => Parameters;
 }
+
+[Configuration("Inference.NestedRole")]
+public sealed record NestedRole<T> : IRole<T>, IRole<List<T>>;
+
+[Configuration("Inference.DualRole")]
+public sealed record DualRole : IRole<int>, IRole<string>;
 
 [Configuration("Inference.Sized")]
 public sealed record Sized<T>(IRole<T> Main) : IRole<T> where T : struct

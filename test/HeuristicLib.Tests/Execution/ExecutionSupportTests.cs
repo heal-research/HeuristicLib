@@ -83,9 +83,9 @@ public class ExecutionSupportTests
         var report = SearchConfigurationValidation.Validate(new Adapting(ForRun), RunProblem, Run);
 
         var diagnostic = report.Diagnostics.ShouldHaveSingleItem();
+        diagnostic.Code.ShouldBe(ValidationCodes.UnsupportedExecution);
         diagnostic.Path.ShouldBe(nameof(Adapting.Child));
-        diagnostic.Message.ShouldContain(nameof(InnerSpace));
-        diagnostic.Message.ShouldNotContain(nameof(RunSpace));
+        diagnostic.Message.ShouldEndWith($"an execution over {Inner}.");
     }
 
     [Fact]
@@ -174,8 +174,7 @@ public class ExecutionSupportTests
             ExecutionSignature.For<RunSpace, SubProblem, ISearchState>());
         var diagnostic = report.Diagnostics.ShouldHaveSingleItem();
         diagnostic.Path.ShouldBe(nameof(FixedParent<BaseProblem>.Child));
-        diagnostic.Message.ShouldContain(nameof(BaseProblem));
-        diagnostic.Message.ShouldNotContain(nameof(SubProblem));
+        diagnostic.Message.ShouldEndWith($"an execution over {ExecutionSignature.For<RunSpace, BaseProblem, ISearchState>()}.");
 
         scope.Resolve(child).Evaluate([7], RandomNumberGenerator.Create(1)).ShouldBe([new ObjectiveVector(7)]);
         probe.Constructions.ShouldBe(1);

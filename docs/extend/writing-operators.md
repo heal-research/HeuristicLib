@@ -149,6 +149,8 @@ The check names a declared parameter. Declare one for each setting. A single-can
 
 The first argument states what must hold. The parameter tells the user which setting to change, so the report reads `Creator.Attempts: must be positive, but is 0`. Use the overload without a parameter when no single setting is at fault. `ObjectiveValidationExtensions` builds checks against the problem's objective on these two overloads: `RequireTotalOrder()` when the operator compares any two objective vectors, `RequireSingleObjective()` when it serves one objective only, and `RequireOneValuePerObjective(Target, TargetParameter)` for a setting that holds one value per objective. If the operator compares by a total order only for some values of a setting, such as a positive number of elites, pass that parameter as in `RequireTotalOrder(ElitesParameter)`. A check of your own can be an extension over `Require` in the same way.
 
+The parameter overload reports the code `invalid-setting`, and the overload for the whole configuration reports `invalid-configuration`. Supply a code of your own when a client can respond to one particular failure. With the code `sampling.center-length` from the example, an editor can offer to resize the center. Keep a published code stable, because clients compare it. Write the requirement for the person who edits the configuration.
+
 Creating a run calls `Validate` for every configuration in the graph before it builds anything. Resolution calls it again right before it builds the configuration, so `CreateExecutor` needs no checks of its own. Four rules apply:
 
 - **Reject only what cannot run.** An unusual value with an obvious behavior, such as a negative rate that never applies, stays accepted.

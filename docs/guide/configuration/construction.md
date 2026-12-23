@@ -45,14 +45,16 @@ root.Mutator.Strength: unknown setting on 'RealVector.GaussianMutator'.
 root.Mutator.MutationStrength: missing required setting.
 ```
 
-A path starts at `root` for the root definition and at `definitions[id]` for a named definition, such as `definitions[mutation].MutationStrength`. A key that cannot be a parameter name, such as one with a dot, is reported on the definition that holds it. `Build` throws an `InvalidOperationException` with the same diagnostics. Show the report to the user before you build.
+A path starts at `root` for the root definition and at `definitions` for a named definition, such as `definitions["mutation"].MutationStrength`. Each diagnostic also has a stable `Code`, such as `missing-input` for the crossover, and a `Location` whose segments lead to the input. An editor can use both to mark the input and offer a correction. [Diagnostics](/reference/configuration-format#diagnostics) lists the codes and the forms of a location.
+
+`Build` throws an `InvalidOperationException` with the same diagnostics. Show the report to the user before you build.
 
 ## What the check cannot see
 
 `CheckBuild` runs no constructors or property initializers, so some failures appear only in `Build`:
 
-- A constructor can reject a combination of values. The diagnostic points to the configuration and includes the constructor's own message.
-- A property setter can reject an individual setting. The diagnostic points to that setting within the configuration.
+- A constructor can reject a combination of values. The exception names the configuration and includes the constructor's own message.
+- A property setter can reject an individual setting. The exception names that setting within the configuration.
 - A property initializer can supply a child that the catalog excludes, such as the default tournament selector in [a restricted catalog](./catalogs#keep-the-defaults-in-the-catalog).
 
 Reading the static parameter declarations can run type initializers. Use catalogs of trusted assemblies only.

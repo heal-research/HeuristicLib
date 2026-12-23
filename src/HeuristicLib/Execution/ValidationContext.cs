@@ -38,8 +38,12 @@ public sealed class ValidationContext
     /// <summary>Reports <paramref name="parameter"/> when the condition does not hold.</summary>
     /// <param name="condition">What the configuration needs in order to run.</param>
     /// <param name="parameter">The declared parameter whose value has to change.</param>
-    /// <param name="requirement">What the value has to fulfill, such as <c>must be positive</c>. The report adds the current value of a number.</param>
-    public void Require(bool condition, IParameter parameter, string requirement)
+    /// <param name="requirement">
+    /// What the value has to fulfill, such as <c>must be positive</c>, written for the person editing the configuration. The
+    /// report adds the current value of a number.
+    /// </param>
+    /// <param name="code">A stable code for a client to act on, <see cref="ValidationCodes.InvalidSetting"/> unless a check supplies its own.</param>
+    public void Require(bool condition, IParameter parameter, string requirement, string code = ValidationCodes.InvalidSetting)
     {
         if (condition)
             return;
@@ -49,13 +53,16 @@ public sealed class ValidationContext
             IFormattable formattable => $", but is {formattable.ToString(null, CultureInfo.InvariantCulture)}",
             _ => ""
         };
-        diagnostics.Add(new(parameter.Name, $"{requirement}{value}"));
+        diagnostics.Add(new(code, ValidationLocation.Empty.Then(parameter.Name), $"{requirement}{value}"));
     }
 
     /// <summary>Reports the configuration itself when the condition does not hold, for a requirement no single parameter breaks.</summary>
-    public void Require(bool condition, string requirement)
+    /// <param name="condition">What the configuration needs in order to run.</param>
+    /// <param name="requirement">What the configuration has to fulfill, written for the person editing it. The report names the configuration first.</param>
+    /// <param name="code">A stable code for a client to act on, <see cref="ValidationCodes.InvalidConfiguration"/> unless a check supplies its own.</param>
+    public void Require(bool condition, string requirement, string code = ValidationCodes.InvalidConfiguration)
     {
         if (!condition)
-            diagnostics.Add(new("", $"{ExecutionSignature.Name(configuration.GetType())} {requirement}"));
+            diagnostics.Add(new(code, ValidationLocation.Empty, $"{ExecutionSignature.Name(configuration.GetType())} {requirement}"));
     }
 }

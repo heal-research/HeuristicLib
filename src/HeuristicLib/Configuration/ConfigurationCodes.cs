@@ -1,0 +1,59 @@
+using HEAL.HeuristicLib.Execution;
+
+namespace HEAL.HeuristicLib.Configuration;
+
+/// <summary>The codes of the findings that checking configuration documents, catalogs and exports reports.</summary>
+/// <remarks>
+/// A code stays the same when the wording of a message changes. Each <see cref="ValidationDiagnostic"/> places its code at
+/// the <see cref="ValidationDiagnostic.Location"/> that a client can act on.
+/// </remarks>
+public static class ConfigurationCodes
+{
+    /// <summary>The document's format version is not one that this library reads. Reported at <c>version</c>.</summary>
+    public const string UnsupportedVersion = "unsupported-version";
+
+    /// <summary>A required setting or child is not supplied. Reported where the input belongs.</summary>
+    public const string MissingInput = "missing-input";
+
+    /// <summary>A definition supplies an input that its configuration does not declare.</summary>
+    public const string UnknownInput = "unknown-input";
+
+    /// <summary>A value is null or has the wrong kind or form for its input, such as text for a number, or its converter rejects it.</summary>
+    public const string InvalidValue = "invalid-value";
+
+    /// <summary>A number has the right kind, but its setting cannot represent it.</summary>
+    public const string ValueOutOfRange = "value-out-of-range";
+
+    /// <summary>The catalog exposes no configuration of this identifier or, on export, of this type.</summary>
+    public const string UnknownConfiguration = "unknown-configuration";
+
+    /// <summary>A reference names a definition that the document does not contain.</summary>
+    public const string MissingReference = "missing-reference";
+
+    /// <summary>A definition depends on itself through references or, on export, a configuration contains itself.</summary>
+    public const string CyclicReference = "cyclic-reference";
+
+    /// <summary>Configurations are nested more deeply than a document permits. Reported at the first one beyond the limit.</summary>
+    public const string ExcessiveDepth = "excessive-depth";
+
+    /// <summary>The slot and the supplied children leave a type argument of a configuration undetermined.</summary>
+    public const string UnresolvedType = "unresolved-type";
+
+    /// <summary>A configuration or a chosen option does not fit its slot, its other inputs or all of its uses.</summary>
+    public const string IncompatibleType = "incompatible-type";
+
+    /// <summary>A configuration fits its slot in more than one way, so its type arguments are not determined.</summary>
+    public const string AmbiguousBinding = "ambiguous-binding";
+
+    /// <summary>On export, construction would not infer the configuration's type again from the document.</summary>
+    public const string UnrestorableType = "unrestorable-type";
+
+    /// <summary>An input takes a runtime value, such as a delegate or a cancellation token, that only the host can supply.</summary>
+    public const string RuntimeOnly = "runtime-only";
+
+    /// <summary>The catalog has no portable representation for a setting's type or, on export, for its value or a chosen option.</summary>
+    public const string UnrepresentableValue = "unrepresentable-value";
+
+    /// <summary>A configuration type declares its inputs incorrectly, so the catalog cannot describe, construct or save it.</summary>
+    public const string InvalidDeclaration = "invalid-declaration";
+}

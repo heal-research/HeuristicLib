@@ -13,7 +13,10 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
 {
     /// <summary>A definition's description for a slot. Without a type, the description is the open or partially bound one.</summary>
     /// <remarks>Report an unresolved argument only when no child finding explains it.</remarks>
-    internal sealed record Binding(ConfigurationDescription? Description, Type? Type, string? Error = null, string? Unresolved = null);
+    internal sealed record Binding(ConfigurationDescription? Description, Type? Type, Finding? Error = null, Finding? Unresolved = null);
+
+    /// <summary>What to report about a definition or one of its inputs. The caller knows where the definition is.</summary>
+    internal sealed record Finding(string Code, string Message, string? Input = null);
 
     private readonly Dictionary<string, (ConfigurationDescription? Description, string? Error)> descriptions = new(StringComparer.Ordinal);
     private readonly Dictionary<Type, ConfigurationDescription> closed = [];
@@ -50,7 +53,7 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
             if (step.Definition is not null && referenced.TryGetValue(step.Definition, out var type))
                 slot = type;
             var binding = Bind(step.Owner, slot);
-            var owner = binding.Description ?? throw new InvalidOperationException(binding.Error);
+            var owner = binding.Description ?? throw new InvalidOperationException(binding.Error!.Message);
             if (!owner.Parameters.TryGetValue(step.Name, out parameter) || (step.Index is not null && !parameter.IsList))
                 throw new ArgumentException($"Unknown slot '{step.Name}' in '{path}'.", nameof(path));
             slot = parameter.ValueType;
@@ -142,14 +145,14 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
     private Binding Infer(ConfigurationDefinition definition, Type slot)
     {
         if (!types.TryGetValue(definition.Type, out var open))
-            return new Binding(null, null, $"Unknown configuration '{definition.Type}'.");
+            return new Binding(null, null, new Finding(ConfigurationCodes.UnknownConfiguration, $"Unknown configuration '{definition.Type}'."));
         var (description, error) = Describe(definition.Type, open);
         if (description is null)
-            return new Binding(null, null, error);
+            return new Binding(null, null, new Finding(ConfigurationCodes.InvalidDeclaration, error!));
 
         var matches = GenericBinding.Matches(open, slot);
         if (matches.Count == 0)
-            return new Binding(description, null, $"'{definition.Type}' does not fit {ExecutionSignature.Name(slot)}.");
+            return new Binding(description, null, Misfit($"'{definition.Type}' does not fit {ExecutionSignature.Name(slot)}."));
 
         var (arguments, ambiguous) = GenericBinding.Summarize(open, matches);
         // The child that made an unambiguous binding ambiguous. Without one, the slot leaves the choice.
@@ -200,11 +203,11 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
                 if (actual is null && reason is null)
                     continue;
                 if (actual is null)
-                    return new Binding(Partial(description, arguments), null, $"{choice.Name} '{name}' of '{definition.Type}' {reason}.");
+                    return new Binding(Partial(description, arguments), null, Misfit($"{choice.Name} '{name}' of '{definition.Type}' {reason}.", choice.Name));
                 var refined = GenericBinding.Refine(open, matches, choice.Parameter, actual);
                 if (refined.Count == 0)
                     return new Binding(Partial(description, arguments), null,
-                        $"{choice.Name} '{name}' of '{definition.Type}' does not fit {ExecutionSignature.Name(slot)}.");
+                        Misfit($"{choice.Name} '{name}' of '{definition.Type}' does not fit {ExecutionSignature.Name(slot)}.", choice.Name));
                 matches = refined;
                 (arguments, ambiguous) = GenericBinding.Summarize(open, matches);
             }
@@ -216,22 +219,29 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
             var reason = $"Cannot infer {missing} for '{definition.Type}'.";
             if (ambiguous)
                 reason += cause is null ? " Multiple bindings match the slot." : $" Its {cause} fits in more than one way.";
-            return new Binding(Partial(description, arguments), null, Unresolved: reason);
+            return new Binding(Partial(description, arguments), null,
+                Unresolved: new Finding(ambiguous ? ConfigurationCodes.AmbiguousBinding : ConfigurationCodes.UnresolvedType, reason));
         }
 
         var (type, _) = GenericBinding.Close(open, arguments);
         if (type is null)
-            return new Binding(description, null, $"'{definition.Type}' does not fit {ExecutionSignature.Name(slot)}. "
-                + $"Its constraints reject {string.Join(", ", arguments.Select(ExecutionSignature.Name))}.");
+            return new Binding(description, null, Misfit($"'{definition.Type}' does not fit {ExecutionSignature.Name(slot)}. "
+                + $"Its constraints reject {string.Join(", ", arguments.Select(ExecutionSignature.Name))}."));
         if (!closed.TryGetValue(type, out var bound))
         {
             (bound, var failure) = ConfigurationDescription.Attempt(() => description.WithArguments(type, arguments));
             if (bound is null)
-                return new Binding(description, null, failure);
+            {
+                return new Binding(description, null, description.RejectsArguments(type)
+                    ? Misfit(failure!)
+                    : new Finding(ConfigurationCodes.InvalidDeclaration, failure!));
+            }
             closed.Add(type, bound);
         }
         return new Binding(bound, type);
     }
+
+    private static Finding Misfit(string message, string? input = null) => new(ConfigurationCodes.IncompatibleType, message, input);
 
     // Each child of a known type supplies the arguments in its declared slot. A list supplies one input per item.
     private IEnumerable<(string Name, Type Pattern, Type Actual)> Inputs(ConfigurationDefinition definition,
