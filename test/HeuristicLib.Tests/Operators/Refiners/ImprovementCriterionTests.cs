@@ -130,6 +130,24 @@ public class ImprovementCriterionTests
         criterion.IsImprovement(Vector(1.0), Vector(0.0), SingleObjective.Minimize).ShouldBeFalse();
     }
 
+    // An infinite original value: a finite better value clears any fraction, and NaN or a step to the infinity itself none.
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(-0.0)]
+    [InlineData(0.1)]
+    public void MinimumRelativeImprovement_AcceptsTheStepFromAnInfiniteToAFiniteBetterValue(double fraction)
+    {
+        var criterion = ImprovementChecking.MinimumRelativeImprovement(fraction);
+        var positive = Vector(double.PositiveInfinity);
+        var negative = Vector(double.NegativeInfinity);
+
+        criterion.IsImprovement(Vector(1.0), positive, SingleObjective.Minimize).ShouldBeTrue();
+        criterion.IsImprovement(Vector(1.0), negative, SingleObjective.Maximize).ShouldBeTrue();
+        criterion.IsImprovement(Vector(1.0), negative, SingleObjective.Minimize).ShouldBeFalse();
+        criterion.IsImprovement(Vector(double.NaN), positive, SingleObjective.Minimize).ShouldBeFalse();
+        criterion.IsImprovement(Vector(1.0), Vector(double.NaN), SingleObjective.Minimize).ShouldBeFalse();
+    }
+
     [Fact]
     public void Default_OnASingleObjectiveProblem_RequiresAStrictlyBetterObjectiveVector()
     {

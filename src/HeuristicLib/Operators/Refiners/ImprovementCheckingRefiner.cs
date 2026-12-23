@@ -278,10 +278,10 @@ public sealed record MinimumImprovementCriterion(double Delta) : IImprovementCri
 /// direction-correct in the same way as <see cref="MinimumImprovementCriterion"/>.
 /// </para>
 /// <para>
-/// <see cref="Fraction"/> is retained exactly as configured and is never clamped. Where an original value is zero the
-/// required margin is zero, so any refinement that is not worse on that objective clears it. Where an original value is
-/// infinite the required margin is infinite and no finite improvement clears it. A non-finite margin, which arises when
-/// either objective value is <see cref="double.NaN"/>, is never an improvement.
+/// <see cref="Fraction"/> is retained exactly as configured and is never clamped. Where an original value or the fraction
+/// is zero the required margin is zero, so any refinement that is not worse on that objective clears it. A step from an
+/// infinite value to a finite better one is an infinite improvement and clears any finite fraction. A NaN margin, which
+/// arises when either objective value is <see cref="double.NaN"/> or both are the same infinity, is never an improvement.
 /// </para>
 /// </remarks>
 public sealed record MinimumRelativeImprovementCriterion(double Fraction) : IImprovementCriterion
@@ -292,7 +292,8 @@ public sealed record MinimumRelativeImprovementCriterion(double Fraction) : IImp
 
         for (var index = 0; index < refined.Count; index++)
         {
-            var required = Math.Abs(original[index]) * Fraction;
+            // Zero times an infinite original value would be NaN, which no improvement clears.
+            var required = Fraction == 0.0 ? 0.0 : Math.Abs(original[index]) * Fraction;
 
             // As in MinimumImprovementCriterion, the negation is what rejects a NaN margin. See the note there before
             // rewriting this to the opposite operator.

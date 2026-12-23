@@ -181,7 +181,7 @@ The first three use the problem’s total order or [dominance](./objectives#with
 parameterFitting.CheckedForImprovement(ImprovementChecking.MinimumImprovement(0.01))
 ```
 
-Set a positive margin to filter out noise. The threshold follows each objective’s direction. Zero allows ties and negative values allow bounded worsening.
+Set a positive margin to filter out noise. The threshold follows each objective’s direction. Zero allows ties and negative values allow bounded worsening. A step from an infinite value to a better finite one satisfies `MinimumRelativeImprovement` at any fraction. `NaN` never counts as an improvement under a margin.
 
 Implement `IImprovementCriterion` for a custom rule. Here only the first objective must improve by a margin, while selection still ranks the full vector.
 
