@@ -62,11 +62,14 @@ public sealed class RegressionMetricTests
         Metrics.NMSE.Direction.ShouldBe(ObjectiveDirection.Minimize);
     }
 
-    [Fact]
-    public void NormalizedMeanSquaredError_ReturnsZeroForConstantTargets()
+    // The predictions are wrong, right, and right for a single row, whose target cannot vary.
+    [Theory]
+    [InlineData(new[] { 1.0, 2.0 }, new[] { 1.0, 1.0 })]
+    [InlineData(new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 })]
+    [InlineData(new[] { 1.0 }, new[] { 1.0 })]
+    public void NormalizedMeanSquaredError_IsUndefinedForConstantTargets(double[] predictions, double[] targets)
     {
-        Metrics.NMSE.Evaluate([1.0, 2.0], [1.0, 1.0])
-            .ShouldBe(0.0);
+        Should.Throw<ArgumentException>(() => Metrics.NMSE.Evaluate(predictions, targets));
     }
 
     [Fact]

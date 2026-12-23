@@ -15,7 +15,7 @@ public sealed class NormalizedMeanSquaredErrorMetric : IRegressionMetric
         var centeredTargetSumOfSquares = DescriptiveStatistics.AccumulateMeanVariance(targetValues).SecondCentralMomentSum;
 
         if (centeredTargetSumOfSquares <= 0.0)
-            return 0.0;
+            throw new ArgumentException("Normalized mean squared error is undefined for a constant target series.", nameof(targetValues));
 
         var residualDistance = TensorPrimitives.Distance(predictedValues, targetValues);
         return residualDistance * residualDistance / centeredTargetSumOfSquares;

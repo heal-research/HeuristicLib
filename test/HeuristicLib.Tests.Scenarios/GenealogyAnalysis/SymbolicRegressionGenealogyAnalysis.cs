@@ -191,7 +191,6 @@ public class GenealogyGraphTests
                 new MeanLogErrorEvaluator(),
                 new MeanRelativeErrorEvaluator(),
                 new MeanSquaredErrorCalculator(),
-                new NormalizedMeanSquaredErrorEvaluator(),
                 new NumberOfVariablesEvaluator(),
                 new PearsonR2Evaluator(),
                 new RootMeanSquaredErrorEvaluator(),

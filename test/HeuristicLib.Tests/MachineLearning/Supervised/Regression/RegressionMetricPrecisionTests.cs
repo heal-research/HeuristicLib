@@ -14,10 +14,10 @@ public sealed class RegressionMetricPrecisionTests
         double[] targets = [.. Enumerable.Repeat(value, count)];
         double[] predictions = [.. Enumerable.Range(0, count).Select(index => (double)index)];
 
-        Metrics.NMSE.Evaluate(predictions, targets).ShouldBe(0.0);
         Metrics.PearsonR2.Evaluate(predictions, targets).ShouldBe(0.0);
         Metrics.PearsonR2.Evaluate(targets, predictions).ShouldBe(0.0);
         Should.Throw<ArgumentException>(() => Metrics.R2.Evaluate(predictions, targets));
+        Should.Throw<ArgumentException>(() => Metrics.NMSE.Evaluate(predictions, targets));
     }
 
     // The squared deviations sum to double.Epsilon, which dividing by the count would round to zero.
