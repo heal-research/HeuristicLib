@@ -64,12 +64,24 @@ public sealed class ExpressionComplexityMetric : IExpressionMetric
             BinaryExpressionNode { Symbol: MultiplicationSymbol or DivisionSymbol or AnalyticQuotientSymbol } binary =>
                 (1.0 + Evaluate(binary.Left)) * (1.0 + Evaluate(binary.Right)),
             BinaryExpressionNode { Symbol: PowerSymbol or RootSymbol } binary =>
-                Math.Pow(Evaluate(binary.Left), EvaluateExponent(binary.Right)),
+                EvaluatePowerOrRoot(binary),
             OperationExpressionNode operation =>
                 EvaluateGenericOperation(operation),
             _ => throw new NotSupportedException(
                 $"Expression complexity is not defined for node type '{node.GetType().Name}'.")
         };
+    }
+
+    private static double EvaluatePowerOrRoot(BinaryExpressionNode binary)
+    {
+        var baseComplexity = Evaluate(binary.Left);
+        var exponentComplexity = EvaluateExponent(binary.Right);
+
+        // Math.Pow(1.0, PositiveInfinity) is NaN in IEEE 754, so a constant base with a zero exponent must return infinity directly.
+        if (double.IsPositiveInfinity(exponentComplexity) && !double.IsNaN(baseComplexity))
+            return double.PositiveInfinity;
+
+        return Math.Pow(baseComplexity, exponentComplexity);
     }
 
     // A constant exponent or degree counts by its magnitude, and by its reciprocal below one. Zero counts as infinite.

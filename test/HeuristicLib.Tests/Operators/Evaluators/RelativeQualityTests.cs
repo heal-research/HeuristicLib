@@ -30,6 +30,16 @@ public class RelativeQualityTests
     }
 
     [Theory]
+    [InlineData(RelativeQualityZeroBestKnownPolicy.SignedInfinity, 0.0)]
+    [InlineData(RelativeQualityZeroBestKnownPolicy.SignedInfinity, 5.0)]
+    [InlineData(RelativeQualityZeroBestKnownPolicy.Difference, 5.0)]
+    [InlineData(RelativeQualityZeroBestKnownPolicy.NaN, 5.0)]
+    public void Normalize_ReturnsNaNWhenBestKnownIsNaN(RelativeQualityZeroBestKnownPolicy policy, double observed)
+    {
+        RelativeQuality.Normalize(new ObjectiveVector(observed), new ObjectiveVector(double.NaN), policy)[0].ShouldBe(double.NaN);
+    }
+
+    [Theory]
     [InlineData(RelativeQualityZeroBestKnownPolicy.SignedInfinity)]
     [InlineData(RelativeQualityZeroBestKnownPolicy.Difference)]
     [InlineData(RelativeQualityZeroBestKnownPolicy.NaN)]

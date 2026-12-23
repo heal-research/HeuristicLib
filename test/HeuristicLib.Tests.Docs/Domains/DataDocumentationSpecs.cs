@@ -109,11 +109,19 @@ public sealed class DataDocumentationSpecs
         Metrics.PearsonR2.Evaluate([10, 20, 30, 40], [1, 2, 3, 4]).ShouldBe(1, tolerance: 1e-12);
 
         Metrics.PearsonR2.Evaluate([1, 2, 3], [2, 2, 2]).ShouldBe(0);
-        Should.Throw<ArgumentException>(() => Metrics.R2.Evaluate([1, 2, 3], [2, 2, 2]));
-        Should.Throw<ArgumentException>(() => Metrics.NMSE.Evaluate([1, 2, 3], [2, 2, 2]));
+        Metrics.R2.Evaluate([1, 2, 3], [2, 2, 2]).ShouldBe(0);
+        Metrics.R2.Evaluate([2, 2, 2], [2, 2, 2]).ShouldBe(1);
+        Metrics.NMSE.Evaluate([1, 2, 3], [2, 2, 2]).ShouldBe(1);
+        Metrics.NMSE.Evaluate([2, 2, 2], [2, 2, 2]).ShouldBe(0);
         // A single row is a constant target.
-        Should.Throw<ArgumentException>(() => Metrics.R2.Evaluate([1], [2]));
-        Should.Throw<ArgumentException>(() => Metrics.NMSE.Evaluate([1], [2]));
+        Metrics.R2.Evaluate([1], [2]).ShouldBe(0);
+        Metrics.R2.Evaluate([2], [2]).ShouldBe(1);
+        Metrics.NMSE.Evaluate([1], [2]).ShouldBe(1);
+        Metrics.NMSE.Evaluate([2], [2]).ShouldBe(0);
+        new R2ScoreMetric(forceFinite: false).Evaluate([1, 2, 3], [2, 2, 2]).ShouldBe(double.NegativeInfinity);
+        new R2ScoreMetric(forceFinite: false).Evaluate([2, 2, 2], [2, 2, 2]).ShouldBe(double.NaN);
+        new NormalizedMeanSquaredErrorMetric(forceFinite: false).Evaluate([1, 2, 3], [2, 2, 2]).ShouldBe(double.PositiveInfinity);
+        new NormalizedMeanSquaredErrorMetric(forceFinite: false).Evaluate([2, 2, 2], [2, 2, 2]).ShouldBe(double.NaN);
     }
 
     [Fact]

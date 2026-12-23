@@ -94,15 +94,15 @@ public static class RelativeQuality
 
     private static double Normalize(double observed, double bestKnown, RelativeQualityZeroBestKnownPolicy zeroBestKnownPolicy)
     {
+        // Guard both inputs first: NaN bestKnown would fail the tolerance check below, and CopySign reads the sign bit of NaN.
+        if (double.IsNaN(observed) || double.IsNaN(bestKnown))
+            return double.NaN;
+
         if (Math.Abs(bestKnown) > ZeroTolerance)
             return (observed - bestKnown) / Math.Abs(bestKnown);
 
         if (Math.Abs(observed) <= ZeroTolerance)
             return 0.0;
-
-        // CopySign would read the sign bit of NaN and make it an infinity.
-        if (double.IsNaN(observed))
-            return double.NaN;
 
         return zeroBestKnownPolicy switch
         {

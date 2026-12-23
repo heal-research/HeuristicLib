@@ -156,8 +156,8 @@ public class IntegerVectorOperatorTests
     [Fact]
     public void RoundedUniformArithmetic_DoesNotShiftTheMidpointsOfIntegerParents()
     {
-        var first = IntegerVector.Create([.. Enumerable.Range(0, 10)]);
-        var second = IntegerVector.Create([.. Enumerable.Range(1, 10)]);
+        var first = IntegerVector.Create(Enumerable.Range(0, 10));
+        var second = IntegerVector.Create(Enumerable.Range(1, 10));
 
         RoundedUniformArithmeticCrossover.Cross(new SequenceRandomNumberGenerator(), first, second, [-100], [100], 0.5, 1.0)
             .Average().ShouldBe(5.0, 1e-12);

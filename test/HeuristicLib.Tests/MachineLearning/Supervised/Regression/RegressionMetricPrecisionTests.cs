@@ -16,8 +16,12 @@ public sealed class RegressionMetricPrecisionTests
 
         Metrics.PearsonR2.Evaluate(predictions, targets).ShouldBe(0.0);
         Metrics.PearsonR2.Evaluate(targets, predictions).ShouldBe(0.0);
-        Should.Throw<ArgumentException>(() => Metrics.R2.Evaluate(predictions, targets));
-        Should.Throw<ArgumentException>(() => Metrics.NMSE.Evaluate(predictions, targets));
+        Metrics.R2.Evaluate(predictions, targets).ShouldBe(0.0);
+        Metrics.R2.Evaluate(targets, targets).ShouldBe(1.0);
+        Metrics.NMSE.Evaluate(predictions, targets).ShouldBe(1.0);
+        Metrics.NMSE.Evaluate(targets, targets).ShouldBe(0.0);
+        new R2ScoreMetric(forceFinite: false).Evaluate(predictions, targets).ShouldBe(double.NegativeInfinity);
+        new NormalizedMeanSquaredErrorMetric(forceFinite: false).Evaluate(predictions, targets).ShouldBe(double.PositiveInfinity);
     }
 
     // The squared deviations sum to double.Epsilon, which dividing by the count would round to zero.

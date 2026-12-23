@@ -67,6 +67,14 @@ public sealed class ExpressionComplexityTests
         ComplexityOf(Root(operand, Constant(exponent))).ShouldBe(expected);
     }
 
+    // A constant base scores 1, and Math.Pow(1, +Inf) is NaN in IEEE 754, so zero exponents must still score +Infinity.
+    [Fact]
+    public void Complexity_OfConstantBaseWithZeroExponent_IsPositiveInfinity()
+    {
+        ComplexityOf(Power(Constant(2.0), Constant(0.0))).ShouldBe(double.PositiveInfinity);
+        ComplexityOf(Root(Constant(2.0), Constant(0.0))).ShouldBe(double.PositiveInfinity);
+    }
+
     // Any other exponent of score E gives C^(2E): here 3^(2 * 2).
     [Fact]
     public void Complexity_OfPowersAndRoots_UsesTheScoreOfAVariableExponent()

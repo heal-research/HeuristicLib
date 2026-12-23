@@ -9,7 +9,7 @@ namespace HEAL.HeuristicLib.Tests.Docs.Reference;
 
 /// <summary>
 /// Keeps the reference catalogs complete: every public algorithm, operator, problem and test function of the core
-/// package has a row, and every row of the operator catalog names a type that exists.
+/// package has a row, and every row of the operator and problem catalogs names a type that exists.
 /// </summary>
 /// <remarks>
 /// Operators that wrap another operator of any operation, such as <c>NamedOperator</c> or <c>CountedOperator</c>, belong
@@ -43,24 +43,17 @@ public sealed partial class ReferenceCatalogDocumentationSpecs
     }
 
     [Fact]
-    public void TheProblemCatalogListsEveryProblem()
+    public void TheProblemCatalogListsEveryProblemAndTestFunction()
     {
         var problems = Core.GetExportedTypes()
             .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IProblem).IsAssignableFrom(type))
             .Select(Name);
-
-        ShouldListExactly("problems.md", problems, rejectUnknownRows: false);
-    }
-
-    [Fact]
-    public void TheProblemCatalogListsEveryTestFunction()
-    {
         var functions = Core.GetExportedTypes()
             .Where(type => type is { IsClass: true, IsAbstract: false })
             .Where(type => typeof(ITestFunction).IsAssignableFrom(type) || typeof(IMultiObjectiveTestFunction).IsAssignableFrom(type))
             .Select(Name);
 
-        ShouldListExactly("problems.md", functions, rejectUnknownRows: false);
+        ShouldListExactly("problems.md", problems.Concat(functions));
     }
 
     private static void ShouldListExactly(string page, IEnumerable<string> types, bool rejectUnknownRows = true)

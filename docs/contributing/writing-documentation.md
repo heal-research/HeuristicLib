@@ -81,7 +81,7 @@ Use `hl-choices` for groups of buttons and expose the selection with `aria-press
 
 ## Keep the catalogs complete
 
-The [operator](/reference/operators), [algorithm](/reference/algorithms) and [problem](/reference/problems) catalogs list every public type of the core package. `ReferenceCatalogDocumentationSpecs` fails when a type is missing or a row of the operator catalog names a type that does not exist. Add a row when you add an operator, an algorithm, a problem or a test function.
+The [operator](/reference/operators), [algorithm](/reference/algorithms) and [problem](/reference/problems) catalogs list every public type of the core package. `ReferenceCatalogDocumentationSpecs` fails when a type is missing or a row of the operator or problem catalog names a type that does not exist. Add a row when you add an operator, an algorithm, a problem or a test function.
 
 ## Check the change
 

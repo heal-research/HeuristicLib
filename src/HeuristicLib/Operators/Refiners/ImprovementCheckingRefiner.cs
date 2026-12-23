@@ -292,8 +292,10 @@ public sealed record MinimumRelativeImprovementCriterion(double Fraction) : IImp
 
         for (var index = 0; index < refined.Count; index++)
         {
-            // Zero times an infinite original value would be NaN, which no improvement clears.
-            var required = Fraction == 0.0 ? 0.0 : Math.Abs(original[index]) * Fraction;
+            // Avoid 0 * Infinity producing NaN while still letting a NaN fraction or NaN objective fail the check.
+            var required = !double.IsNaN(Fraction) && (Fraction == 0.0 || original[index] == 0.0)
+                ? 0.0
+                : Math.Abs(original[index]) * Fraction;
 
             // As in MinimumImprovementCriterion, the negation is what rejects a NaN margin. See the note there before
             // rewriting this to the opposite operator.

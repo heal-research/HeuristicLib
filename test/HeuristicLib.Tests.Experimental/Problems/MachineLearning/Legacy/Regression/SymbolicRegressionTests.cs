@@ -33,6 +33,7 @@ public class SymbolicRegressionTests
                 new MeanLogErrorEvaluator(),
                 new MeanRelativeErrorEvaluator(),
                 new MeanSquaredErrorCalculator(),
+                new NormalizedMeanSquaredErrorEvaluator(),
                 new NumberOfVariablesEvaluator(),
                 new PearsonR2Evaluator(),
                 new RootMeanSquaredErrorEvaluator(),
@@ -74,11 +75,11 @@ public class SymbolicRegressionTests
         var numberNode = new Number().CreateTreeNode(10);
         tree.Root[0].AddSubtree(numberNode);
         var res = problem.Evaluate(tree);
-        Assert.Equal(new ObjectiveVector(0.0, 0, 0, 0, 0, 0, 0, 0, 1, 3), res);
-        res.ShouldBe(new[] { 0.0, 0, 0, 0, 0, 0, 0, 0, 1, 3 });
+        Assert.Equal(new ObjectiveVector(0.0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3), res);
+        res.ShouldBe(new[] { 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3 });
         const ObjectiveDirection min = ObjectiveDirection.Minimize;
         const ObjectiveDirection max = ObjectiveDirection.Maximize;
-        problem.Objective.Directions.ShouldBe([min, min, min, min, min, min, max, min, min, min]);
+        problem.Objective.Directions.ShouldBe([min, min, min, min, min, min, min, max, min, min, min]);
     }
 
     [Theory]
