@@ -1,4 +1,3 @@
-using System.Globalization;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
@@ -63,7 +62,10 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
     /// Gets the share of the population that successful offspring have to fill, rounded up to whole candidates. The
     /// expected value is in <c>[0, 1]</c>.
     /// </summary>
-    /// <remarks>A value below zero and <c>NaN</c> require no successes. A value above one acts as one.</remarks>
+    /// <remarks>
+    /// <see cref="CountOrFraction.ToCount"/> describes the rounding, by which a positive ratio requires at least one success.
+    /// A value at most zero and <c>NaN</c> require none. A value above one acts as one.
+    /// </remarks>
     public double SuccessRatio { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.SuccessRatio;
 
     /// <summary>
@@ -182,22 +184,11 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
         var selector = scope.Resolve(Selector);
         var terminator = scope.ResolveOptional(Terminator);
         var refiner = scope.ResolveOptional(Refiner);
+        var requiredSuccesses = Math.Min(CountOrFraction.FromFraction(SuccessRatio).ToCount(PopulationSize), PopulationSize);
 
         return new Executor(interceptor, evaluator, reevaluation, creator, crossover, mutator, selector, terminator, refiner,
-            PopulationSize, MaximumGenerations, Elites.ToCount(PopulationSize), MutationRate, GetRequiredSuccesses(), ComparisonFactor, MaximumSelectionPressure,
+            PopulationSize, MaximumGenerations, Elites.ToCount(PopulationSize), MutationRate, requiredSuccesses, ComparisonFactor, MaximumSelectionPressure,
             Math.Clamp(OffspringBatchSize, 1, int.MaxValue / 2), CompareBeforeMutation, scope.Problem.Objective.Directions[0], scope.CancellationToken);
-    }
-
-    private int GetRequiredSuccesses()
-    {
-        // The comparison is false for NaN, which then requires no successes.
-        if (!(SuccessRatio > 0))
-            return 0;
-
-        // In binary, 0.07 * 100 lies above 7, so the ratio is rounded up as the shortest decimal that names it. A ratio too
-        // small for a decimal still requires one success.
-        var ratio = decimal.Parse(Math.Min(SuccessRatio, 1).ToString(CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
-        return Math.Max(1, (int)Math.Ceiling(ratio * PopulationSize));
     }
 
     private sealed class Executor(

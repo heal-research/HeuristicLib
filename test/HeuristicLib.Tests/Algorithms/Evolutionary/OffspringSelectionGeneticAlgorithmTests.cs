@@ -635,8 +635,8 @@ public class OffspringSelectionGeneticAlgorithmTests
         run.Result(count).CurrentCount.ShouldBe(4);
     }
 
-    // ratio: no successes required for NaN or ratio <= 0; ceil(ratio * size) of the written decimal ratio for
-    // 0 < ratio < 1, at least one; all members for ratio >= 1. In binary, 0.07 * 100 and 0.55 * 100 lie above 7 and 55.
+    // ratio: no successes required for NaN or ratio <= 0; the share rounded up for 0 < ratio < 1, at least one; all members
+    // for ratio >= 1. CountOrFractionTests covers the rounding.
     [Theory]
     [InlineData(double.NaN, 4, 0)]
     [InlineData(double.NegativeInfinity, 4, 0)]
@@ -646,7 +646,8 @@ public class OffspringSelectionGeneticAlgorithmTests
     [InlineData(0.6, 4, 3)]
     [InlineData(0.07, 100, 7)]
     [InlineData(0.55, 100, 55)]
-    [InlineData(0.5000000000000001, 2, 2)]
+    [InlineData(5.0 / 6, 6, 5)]
+    [InlineData(0.5000000000000001, 2, 1)]
     [InlineData(Boundaries.JustBelowOne, 4, 4)]
     [InlineData(1, 4, 4)]
     [InlineData(Boundaries.JustAboveOne, 4, 4)]
