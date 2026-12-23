@@ -23,7 +23,7 @@ public sealed class DraftSlotTests
 
         Catalog.Describe("RealVector.GaussianMutator").Bind(inner).ConfigurationType
             .ShouldBe(typeof(GaussianMutator));
-        Catalog.Describe("Counted").Bind(inner).ConfigurationType.ShouldBe(typeof(CountedOperator<Mutation, RealVector>));
+        Catalog.Describe("CountedOperator").Bind(inner).ConfigurationType.ShouldBe(typeof(CountedOperator<Mutation, RealVector>));
         Should.Throw<InvalidOperationException>(() => Catalog.Describe("TournamentSelector").Bind(inner));
     }
 
@@ -32,13 +32,13 @@ public sealed class DraftSlotTests
     {
         var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm",
         [
-            ("Mutator", new ConfigurationDefinition("Review.Constrained", [("Inner", new ConfigurationDefinition("Counted"))]))
+            ("Mutator", new ConfigurationDefinition("Review.Constrained", [("Inner", new ConfigurationDefinition("CountedOperator"))]))
         ]));
 
         var matches = Catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator.Inner.ChildOperator");
 
         Decisions(matches).ShouldBe(Decisions(Catalog.FindCompatible(
-            Catalog.Describe("Counted").Bind<IOperator<Mutation, RealVector>>().Parameters["ChildOperator"])));
+            Catalog.Describe("CountedOperator").Bind<IOperator<Mutation, RealVector>>().Parameters["ChildOperator"])));
     }
 
     [Fact]
@@ -48,10 +48,10 @@ public sealed class DraftSlotTests
         var open = algorithm.Parameters["Interceptor"].ValueType;
         var closed = algorithm.Bind<IAlgorithm<RealVector>>().Parameters["Interceptor"].ValueType;
 
-        var counted = Catalog.Describe("Counted").Bind(open).Bind(closed);
+        var counted = Catalog.Describe("CountedOperator").Bind(open).Bind(closed);
 
         counted.ConfigurationType.ShouldBe(typeof(CountedOperator<Interception<PopulationState<RealVector>>, RealVector>));
-        Should.Throw<InvalidOperationException>(() => Catalog.Describe("Counted").Bind(open).Bind<IOperator<Mutation, RealVector>>());
+        Should.Throw<InvalidOperationException>(() => Catalog.Describe("CountedOperator").Bind(open).Bind<IOperator<Mutation, RealVector>>());
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class DraftSlotTests
 
         var matches = Catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Shared[0].ChildOperators[0]");
 
-        matches.Single(match => match.Description.Id == "Counted").Description.ConfigurationType
+        matches.Single(match => match.Description.Id == "CountedOperator").Description.ConfigurationType
             .ShouldBe(typeof(CountedOperator<Mutation, RealVector>));
     }
 
@@ -74,7 +74,7 @@ public sealed class DraftSlotTests
     public void AnOwnerWithSeveralMatchingContractsStillExposesItsOwnSlots()
     {
         // Under an open root, the dual mutator and crossover fits the counted child slot in two roles.
-        var draft = new ConfigurationDocument(new ConfigurationDefinition("Counted",
+        var draft = new ConfigurationDocument(new ConfigurationDefinition("CountedOperator",
         [
             ("ChildOperator", new ConfigurationDefinition("Review.Dual"))
         ]));
@@ -119,12 +119,12 @@ public sealed class DraftSlotTests
     public void ACyclicDraftStillAnswersForAReachableSlot()
     {
         // The open root leaves the arguments to the children, and the referenced definition counts itself.
-        var counted = new ConfigurationDefinition("Counted", [("ChildOperator", new Value.Reference("loop"))]);
+        var counted = new ConfigurationDefinition("CountedOperator", [("ChildOperator", new Value.Reference("loop"))]);
         var draft = new ConfigurationDocument(counted, [("loop", counted)]);
 
         var matches = Catalog.FindCompatible<IConfigurationNode>(draft, "ChildOperator.Counter");
 
-        Decisions(matches).ShouldBe(Decisions(Catalog.FindCompatible(Catalog.Describe("Counted").Parameters["Counter"])));
+        Decisions(matches).ShouldBe(Decisions(Catalog.FindCompatible(Catalog.Describe("CountedOperator").Parameters["Counter"])));
     }
 
     // The open root leaves the argument to the children, so only the current child closes the queried slot.
@@ -180,7 +180,7 @@ public sealed class DraftSlotTests
     [Fact]
     public void ACountedOperatorUnderAnOpenRootCanCountAnotherOperation()
     {
-        var draft = Draft(new ConfigurationDefinition("Counted",
+        var draft = Draft(new ConfigurationDefinition("CountedOperator",
         [
             ("ChildOperator", new ConfigurationDefinition("RealVector.GaussianMutator", [("Positions", 1), ("MutationStrength", 0.1)])),
             ("Counter", new ConfigurationDefinition("Counter"))

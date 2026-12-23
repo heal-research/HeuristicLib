@@ -120,7 +120,7 @@ public sealed class DocumentWorkflowTests
             [("calls", new ConfigurationDefinition("Counter")), ("other", new ConfigurationDefinition("Counter"))])
             .WithParameterValue("MaximumGenerations", 8)
             .WithParameterValue("MutationRate", 1.0)
-            .WithParameterValue("Mutator", new ConfigurationDefinition("Counted",
+            .WithParameterValue("Mutator", new ConfigurationDefinition("CountedOperator",
             [
                 ("ChildOperator", Algorithm.Parameters["Mutator"]),
                 ("Counter", new Value.Reference("calls"))

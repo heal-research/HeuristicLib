@@ -75,7 +75,7 @@ public sealed class CatalogGuideSpecs
             "RandomCrossover", "SelectFirstParentCrossover", "SelectSecondParentCrossover", "NoChangeMutator",
             "PipelineMutator", "ProblemEvaluator", "RefinementEvaluator", "NoChangeRefiner", "IteratedRefiner",
             "PipelineRefiner", "AfterIterationsTerminator", "AfterOperatorCountTerminator", "StagnationTerminator",
-            "NeverTerminator", "AllTerminator", "AnyTerminator", "IdentityInterceptor", "PipelineInterceptor", "Counted",
+            "NeverTerminator", "AllTerminator", "AnyTerminator", "IdentityInterceptor", "PipelineInterceptor", "CountedOperator",
             "TimedOperator", "NamedOperator", "RetryOperator", "TransformedCreator", "TransformedCrossover", "Counter",
             "Duration", "CounterClock", "DurationClock", "ElapsedClock", "EveryNthIterationTrigger", "OnChangeTrigger",
             "ScaleAdaptation", "OffsetAdaptation"
@@ -171,7 +171,7 @@ public sealed class CatalogGuideSpecs
         gaussian.Parameters["MutationStrengthAdaptation"].Parameter.ShouldNotBeNull();
 
         // A constructor default is known without construction.
-        var metric = catalog.Describe("Counted").Bind(mutator.ValueType).Parameters["Metric"];
+        var metric = catalog.Describe("CountedOperator").Bind(mutator.ValueType).Parameters["Metric"];
         metric.HasKnownDefault.ShouldBeTrue();
         metric.DefaultValue.ShouldBe(OperatorCountMetric.Invocations);
     }
@@ -268,20 +268,20 @@ public sealed class CatalogGuideSpecs
         #endregion compatibility-slot
 
         // The compatibility table on the page, with and without an execution.
-        mutators.Where(match => match.Id is "Counted" or "PipelineMutator" or "RealVector.GaussianMutator")
+        mutators.Where(match => match.Id is "CountedOperator" or "PipelineMutator" or "RealVector.GaussianMutator")
             .Select(match => (match.Id, match.Compatibility, match.Reason)).ShouldBe<(string, ConfigurationCompatibility, CompatibilityReason?)>(
         [
-            ("Counted", Conditional, ChildrenDecide),
+            ("CountedOperator", Conditional, ChildrenDecide),
             ("PipelineMutator", Conditional, ChildrenDecide),
             ("RealVector.GaussianMutator", Compatible, null)
         ]);
-        string[] quoted = ["Counted", "PipelineMutator", "RealVector.GaussianMutator"];
+        string[] quoted = ["CountedOperator", "PipelineMutator", "RealVector.GaussianMutator"];
         Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator")).Intersect(quoted).ShouldBe(quoted);
         Gaussian(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator"))
             .ShouldBe((Conditional, new CompatibilityReason(ConfigurationCodes.ExecutionUnknown, "Execution requirements remain unchecked.")));
         Gaussian(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded))
             .ShouldBe((Incompatible, new CompatibilityReason(ValidationCodes.UnsupportedExecution, "The declared search space, problem or search state rejects this execution.")));
-        Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded)).Intersect(quoted).ShouldBe(["Counted", "PipelineMutator"]);
+        Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded)).Intersect(quoted).ShouldBe(["CountedOperator", "PipelineMutator"]);
 
         // The description of a slot answers the same as its path in a draft.
         var slot = catalog.Describe("GeneticAlgorithm").Bind<IAlgorithm<RealVector>>().Parameters["Mutator"];

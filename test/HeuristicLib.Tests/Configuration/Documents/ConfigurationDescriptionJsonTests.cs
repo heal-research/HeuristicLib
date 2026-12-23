@@ -39,7 +39,7 @@ public sealed class ConfigurationDescriptionJsonTests
     public void ASettingDescribesTheValuesItsEncodingAccepts()
     {
         var mutator = Catalog.Describe("RealVector.GaussianMutator");
-        var counted = Catalog.Describe("Counted").Bind<IOperator<Mutation, RealVector>>();
+        var counted = Catalog.Describe("CountedOperator").Bind<IOperator<Mutation, RealVector>>();
 
         // An integer counts positions and a real is a fraction of them.
         Input(mutator, "Positions").ShouldBe(new Facts(true, false, false, ParameterParticipation.Setting,

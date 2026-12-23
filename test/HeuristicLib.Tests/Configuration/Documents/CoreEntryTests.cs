@@ -61,7 +61,7 @@ public sealed class CoreEntryTests
             ("RealVector.NonUniformMutator", """ "MaximumIterations":100 """),
             ("PipelineMutator", $""" "ChildOperators":[{Mutator}] """),
             ("NoChangeMutator", ""),
-            ("Counted", $""" "ChildOperator":{Mutator},"Counter":{Counter} """),
+            ("CountedOperator", $""" "ChildOperator":{Mutator},"Counter":{Counter} """),
             ("TimedOperator", $""" "ChildOperator":{Mutator},"Duration":{Duration} """),
             ("NamedOperator", $""" "ChildOperator":{Mutator},"Name":"mutation" """),
             ("RetryOperator", $""" "ChildOperator":{Mutator},"MaximumAttempts":3 """)

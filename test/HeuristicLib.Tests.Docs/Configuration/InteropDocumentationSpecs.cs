@@ -95,7 +95,7 @@ public sealed class InteropDocumentationSpecs
         var offers = Matches(host.Choices(EmptyDraft, "Mutator"));
 
         offers.Count.ShouldBe(entries);
-        Offered(offers).ShouldContain(("Counted", "conditional"));
+        Offered(offers).ShouldContain(("CountedOperator", "conditional"));
         var quoted = JsonNode.Parse(QuotedMatches)!.AsArray();
         offers.Where(offer => quoted.Any(match => Id(match) == Id(offer))).Select(offer => offer!.ToJsonString())
             .ShouldBe(quoted.Select(match => match!.ToJsonString()));

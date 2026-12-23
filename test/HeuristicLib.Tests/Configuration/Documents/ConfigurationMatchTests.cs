@@ -43,10 +43,10 @@ public sealed class ConfigurationMatchTests
 
     // One entry of each kind that matters for a real-vector mutation slot, where only the last three fit.
     private static readonly ConfigurationCatalog Small = Catalog.Where((id, _) => id is "GeneticAlgorithm" or "TournamentSelector"
-        or "Permutation.SwapMutator" or "RealVector.GaussianMutator" or "PipelineMutator" or "Counted");
+        or "Permutation.SwapMutator" or "RealVector.GaussianMutator" or "PipelineMutator" or "CountedOperator");
 
     private static readonly Candidate[] BoundedMutators =
-        [("RealVector.GaussianMutator", Compatible), ("PipelineMutator", Conditional), ("Counted", Conditional)];
+        [("RealVector.GaussianMutator", Compatible), ("PipelineMutator", Conditional), ("CountedOperator", Conditional)];
 
     private static ExecutionSignature? Context(string? name)
     {
@@ -111,10 +111,10 @@ public sealed class ConfigurationMatchTests
         var matches = Catalog.FindCompatible(MutatorSlot, Context(context));
 
         CompatibilityOf(matches, "PipelineMutator").ShouldBe(Conditional);
-        CompatibilityOf(matches, "Counted").ShouldBe(Conditional);
+        CompatibilityOf(matches, "CountedOperator").ShouldBe(Conditional);
         CompatibilityOf(matches, "TournamentSelector").ShouldBe(Incompatible);
         ReasonOf(matches, "PipelineMutator").ShouldBe(new CompatibilityReason(ConfigurationCodes.ChildrenRequired, "Execution support depends on the selected children."));
-        ReasonOf(matches, "Counted").ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.ChildrenRequired);
+        ReasonOf(matches, "CountedOperator").ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.ChildrenRequired);
         ReasonOf(matches, "TournamentSelector").ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.IncompatibleType);
     }
 
@@ -126,7 +126,7 @@ public sealed class ConfigurationMatchTests
         var restricted = Small.Where((_, type) => type != typeof(GaussianMutator));
         var matches = restricted.FindCompatible(MutatorSlot, Bounded);
         matches.Select(match => match.Description.Id).ShouldBe<string>(restricted.Types.Keys, ignoreOrder: true);
-        Candidates(matches).ShouldBe<Candidate>([("PipelineMutator", Conditional), ("Counted", Conditional)], ignoreOrder: true);
+        Candidates(matches).ShouldBe<Candidate>([("PipelineMutator", Conditional), ("CountedOperator", Conditional)], ignoreOrder: true);
     }
 
     [Fact]

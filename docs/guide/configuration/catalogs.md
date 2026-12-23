@@ -35,7 +35,7 @@ The core assembly exposes these entries:
 - **Evaluators and refiners:** `ProblemEvaluator`, `RefinementEvaluator`, `NoChangeRefiner`, `IteratedRefiner`, `PipelineRefiner`.
 - **Terminators:** `AfterIterationsTerminator`, `AfterOperatorCountTerminator`, `StagnationTerminator`, `NeverTerminator`, `AllTerminator`, `AnyTerminator`.
 - **Interceptors:** `IdentityInterceptor`, `PipelineInterceptor`.
-- **Wrappers for any operator:** `Counted`, `TimedOperator`, `NamedOperator`, `RetryOperator`.
+- **Wrappers for any operator:** `CountedOperator`, `TimedOperator`, `NamedOperator`, `RetryOperator`.
 - **Variation with a following mutation:** `TransformedCreator`, `TransformedCrossover`.
 - **Measurement:** `Counter`, `Duration`, `CounterClock`, `DurationClock`, `ElapsedClock`.
 - **Triggers and adaptations:** `EveryNthIterationTrigger`, `OnChangeTrigger`, `ScaleAdaptation`, `OffsetAdaptation`.

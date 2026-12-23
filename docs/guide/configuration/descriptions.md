@@ -37,7 +37,7 @@ The others are `Evaluator`, `Reevaluation`, `Refiner`, `Elites`, `NumberOfOffspr
 - `IsRequired` means that a document must supply the key. `IsNullable` says whether it accepts an explicit null. A required input can still accept null.
 - `ValueType` is the declared type, such as `IOperator<Mutation, RealVector>` for `Mutator`.
 - `Shape` is the structure of the accepted value, which the last column shows. It follows the conversions of the catalog, so a setting type without a converter has the shape `Unknown`.
-- `HasKnownDefault` says whether `DefaultValue` holds the default. None of these inputs has a known default. `PopulationSize` gets its default of 100 from a property initializer, which runs only during construction. A constructor default is known. `Counted` declares its `metric` argument with a default, so its `Metric` input reports `Invocations`.
+- `HasKnownDefault` says whether `DefaultValue` holds the default. None of these inputs has a known default. `PopulationSize` gets its default of 100 from a property initializer, which runs only during construction. A constructor default is known. `CountedOperator` declares its `metric` argument with a default, so its `Metric` input reports `Invocations`.
 
 The Gaussian mutator for the `Mutator` slot has three inputs:
 

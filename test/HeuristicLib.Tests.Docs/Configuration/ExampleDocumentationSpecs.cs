@@ -100,7 +100,7 @@ public sealed class ExampleDocumentationSpecs
                 + "OperatorCountBudgetAlgorithm, PipelineAlgorithm, SharingAlgorithm, StateTerminatedAlgorithm, TimedAlgorithm",
             "Required inputs: Creator, Crossover, Mutator",
             "Mutators:",
-            "  Counted: Conditional",
+            "  CountedOperator: Conditional",
             "  NamedOperator: Conditional",
             "  NoChangeMutator: Compatible",
             "  PipelineMutator: Conditional",

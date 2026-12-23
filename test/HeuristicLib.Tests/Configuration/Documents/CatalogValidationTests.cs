@@ -26,7 +26,7 @@ public sealed class CatalogValidationTests
     [Fact]
     public void ASecondContractRemainsAnOptionUntilTheSlotIsRefined()
     {
-        var counted = Catalog.Describe("Counted");
+        var counted = Catalog.Describe("CountedOperator");
         var open = Catalog.FindCompatible(counted.Parameters["ChildOperator"]);
         var bound = Catalog.FindCompatible(counted.Bind<IOperator<Mutation, RealVector>>().Parameters["ChildOperator"]);
 

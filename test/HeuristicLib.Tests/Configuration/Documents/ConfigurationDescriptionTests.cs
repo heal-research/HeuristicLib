@@ -63,7 +63,7 @@ public sealed class ConfigurationDescriptionTests
     [Fact]
     public void AWrapperDescribesItsInheritedChildAndItsDeclaredDefault()
     {
-        var counted = Catalog.Describe("Counted").Bind(MutatorSlot);
+        var counted = Catalog.Describe("CountedOperator").Bind(MutatorSlot);
         var child = counted.Parameters["ChildOperator"];
         var metric = counted.Parameters["Metric"];
 
@@ -75,7 +75,7 @@ public sealed class ConfigurationDescriptionTests
         metric.DefaultValue.ShouldBe(OperatorCountMetric.Invocations);
 
         // A document without the metric builds with the described default.
-        var draft = new ConfigurationDefinition("Counted",
+        var draft = new ConfigurationDefinition("CountedOperator",
             [("ChildOperator", Algorithm.Parameters["Mutator"]), ("Counter", new ConfigurationDefinition("Counter"))]);
         var built = Catalog.Build<IOperator<Mutation, RealVector>>(new ConfigurationDocument(draft));
         built.ShouldBeOfType<CountedOperator<Mutation, RealVector>>().Metric.ShouldBe(metric.DefaultValue);
@@ -135,10 +135,10 @@ public sealed class ConfigurationDescriptionTests
     [Fact]
     public void DescribeKnowsOnlyTheSelectedIdentifiers()
     {
-        var restricted = Catalog.Where((id, _) => id != "Counted");
+        var restricted = Catalog.Where((id, _) => id != "CountedOperator");
 
-        Catalog.Describe("Counted").Id.ShouldBe("Counted");
-        Should.Throw<InvalidOperationException>(() => restricted.Describe("Counted"));
+        Catalog.Describe("CountedOperator").Id.ShouldBe("CountedOperator");
+        Should.Throw<InvalidOperationException>(() => restricted.Describe("CountedOperator"));
         // Identifiers are case-sensitive.
         Should.Throw<InvalidOperationException>(() => Catalog.Describe("counted"));
     }

@@ -42,7 +42,7 @@ Start a draft that names only the algorithm. The catalog can already tell which 
 
 ```
 Mutators:
-  Counted: Conditional
+  CountedOperator: Conditional
   NamedOperator: Conditional
   NoChangeMutator: Compatible
   PipelineMutator: Conditional
@@ -55,7 +55,7 @@ Mutators:
   TimedOperator: Conditional
 ```
 
-The mutators for real vectors need a bounded search space, and the Sphere problem has one. `Counted` and the other conditional entries wrap mutators, so they stay conditional until those are chosen. This example continues with `RealVector.GaussianMutator`. Entries of other roles, such as `TournamentSelector`, are incompatible and the program skips them.
+The mutators for real vectors need a bounded search space, and the Sphere problem has one. `CountedOperator` and the other conditional entries wrap mutators, so they stay conditional until those are chosen. This example continues with `RealVector.GaussianMutator`. Entries of other roles, such as `TournamentSelector`, are incompatible and the program skips them.
 
 ## Record the choices
 
