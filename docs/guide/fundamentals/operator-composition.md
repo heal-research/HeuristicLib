@@ -222,6 +222,8 @@ To isolate refinement costs, give the check its own evaluator and count only tha
 
 All callers of the same `LimitEvaluator` executor draw from one allowance. Concurrent calls may exceed it because checking and incrementing are separate steps.
 
+Candidates beyond the limit receive the worst value of every objective. A weighted sum ranks these values best when all of its nonzero weights are negative. Set `FallbackObjectiveVector` in that case.
+
 ```csharp
 problemEvaluator.Cached(keySelector).LimitEvaluations(100_000) // cache hits consume budget
 problemEvaluator.LimitEvaluations(100_000).Cached(keySelector) // cache hits do not consume budget
