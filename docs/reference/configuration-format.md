@@ -1,6 +1,6 @@
 # Configuration document format
 
-Look up how configuration documents, descriptions, reports and compatibility answers are written as JSON. Use this page when you write a client, such as an editor or a script in another language, that works with configurations without loading HeuristicLib.
+Look up how configuration documents, descriptions, reports and compatibility answers are written as JSON, and what the JSON Schema of documents covers. Use this page when you write a client, such as an editor or a script in another language, that works with configurations without loading HeuristicLib.
 
 `ConfigurationJson.Write` and `ConfigurationJson.Read` convert between a `ConfigurationDocument` and this JSON. `ToJson` writes a description, a validation report or the matches of a compatibility query, and nothing reads these back. The formats are experimental. Keep the library version next to saved documents, because HeuristicLib does not migrate documents between versions. [Configuration documents](/guide/configuration/documents) shows how to edit a document in C#.
 
@@ -372,3 +372,43 @@ An entry can fail several requirements. The reason names the first one that the 
 | `execution-unknown`     | Conditional  | The query named no execution.                                                   |
 | `instance-required`     | Conditional  | The entry has its own support check, which only a constructed instance can run. |
 | `children-required`     | Conditional  | Support depends on the children that are still to be selected.                  |
+
+## JSON Schema
+
+`catalog.ToJsonSchema<TRoot>(execution)` writes a schema of the [2020-12 draft](https://json-schema.org/draft/2020-12) for the documents that build a `TRoot`. The [interop guide](/guide/interop/configuration#give-the-client-a-schema) shows its use. The entry for the nudge mutator reads:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "type": { "const": "Example.NudgeMutator" },
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "Step": { "$ref": "#/$defs/real" },
+        "Moves": { "$ref": "#/$defs/integer" },
+        "MaxDegreeOfParallelism": { "$ref": "#/$defs/integer" }
+      },
+      "required": ["Step"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["type", "parameters"],
+  "additionalProperties": false
+}
+```
+
+`$defs` holds one such entry for each slot and for each component in the types that its slot gives it. The names of the entries can change with the catalog, so do not store links to them. All links start at the root of the schema. To use the schema inside another one, move its `$defs` to the root of the outer schema.
+
+The schema accepts every document that `CheckBuild` accepts. It relies on the shapes that the catalog's converters describe. With an execution signature, it also rejects components that do not support the execution. Only `CheckBuild` or the validation of a run finds the following problems:
+
+| Problem                                                           | Found by       |
+| ----------------------------------------------------------------- | -------------- |
+| A number that the setting's type cannot represent                 | `CheckBuild`   |
+| A reference without a definition or to a definition that misfits  | `CheckBuild`   |
+| An unknown component, setting or value inside a named definition  | `CheckBuild`   |
+| Children that require different types from each other             | `CheckBuild`   |
+| More than 64 nested configurations                                | `CheckBuild`   |
+| A setting outside its meaningful range, such as a negative number | Run validation |
+
+The schema treats `1.0` as an integer, as the draft prescribes. The reader treats it as a real number, which an integer setting does not accept.

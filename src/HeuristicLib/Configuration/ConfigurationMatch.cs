@@ -73,10 +73,7 @@ public sealed record ConfigurationMatch(ConfigurationDescription Description, Co
     // In particular, a consumer can override Supports or implement it explicitly.
     private static bool? DeclaredSupport(Type type, ExecutionSignature? execution)
     {
-        var map = type.GetInterfaceMap(typeof(IConfigurationNode));
-        var index = Array.FindIndex(map.InterfaceMethods, method => method.Name == nameof(IConfigurationNode.Supports));
-        var owner = map.TargetMethods[index].DeclaringType!;
-        var definition = owner.IsGenericType ? owner.GetGenericTypeDefinition() : owner;
+        var (owner, definition) = Implementer(type, nameof(IConfigurationNode.Supports));
         if (definition == typeof(IConfigurationNode) || definition == typeof(Operator<,>))
             return true;
         if (execution is null || owner.Assembly != typeof(IConfigurationNode).Assembly)
@@ -86,6 +83,25 @@ public sealed record ConfigurationMatch(ConfigurationDescription Description, Co
         // An inherited predicate would bypass a more specific override.
         var predicate = owner.GetTypeInfo().GetDeclaredMethod(nameof(Algorithm<,,>.SupportsExecution));
         return predicate?.CreateDelegate<Func<ExecutionSignature, bool>>()(execution.Value);
+    }
+
+    /// <summary>The execution that the owner passes on to a child slot, or null when only an instance knows it.</summary>
+    internal static ExecutionSignature? ChildExecution(ConfigurationDescription owner, ParameterDescription slot, ExecutionSignature? execution)
+    {
+        if (execution is null || !owner.IsBound || slot.Parameter is null || slot.Parameter.HasOtherProblem)
+            return null;
+        var (_, definition) = Implementer(owner.ConfigurationType, nameof(IConfigurationNode.ChildExecution));
+        // These implementations return the execution unchanged.
+        return definition == typeof(IConfigurationNode) || definition == typeof(Operator<,>) || definition == typeof(Algorithm<,,>) ? execution : null;
+    }
+
+    // The type that implements a member of the node contract for a closed configuration type, and its generic definition.
+    private static (Type Type, Type Definition) Implementer(Type type, string member)
+    {
+        var map = type.GetInterfaceMap(typeof(IConfigurationNode));
+        var index = Array.FindIndex(map.InterfaceMethods, method => method.Name == member);
+        var owner = map.TargetMethods[index].DeclaringType!;
+        return (owner, owner.IsGenericType ? owner.GetGenericTypeDefinition() : owner);
     }
 }
 

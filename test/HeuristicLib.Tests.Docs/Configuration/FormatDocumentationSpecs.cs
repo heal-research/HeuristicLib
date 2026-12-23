@@ -45,6 +45,27 @@ public sealed class FormatDocumentationSpecs
         }
         """;
 
+    private const string NudgeSchema = """
+        {
+          "type": "object",
+          "properties": {
+            "type": { "const": "Example.NudgeMutator" },
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "Step": { "$ref": "#/$defs/real" },
+                "Moves": { "$ref": "#/$defs/integer" },
+                "MaxDegreeOfParallelism": { "$ref": "#/$defs/integer" }
+              },
+              "required": ["Step"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["type", "parameters"],
+          "additionalProperties": false
+        }
+        """;
+
     private const string MissingStepReport = """
         {
           "version": 1,
@@ -415,6 +436,16 @@ public sealed class FormatDocumentationSpecs
 
         // The page quotes the description, indented.
         FormattedJson.Indented(json).ShouldBe(FormattedJson.Page(NudgeDescription));
+    }
+
+    [Fact]
+    public void TheSchemaListsTheSettingsOfAComponent()
+    {
+        var schema = JsonNode.Parse(Catalog.ToJsonSchema<IOperator<Mutation, RealVector>>())!;
+
+        // The page quotes this entry.
+        schema["$defs"]!["Example.NudgeMutator"]!.ToJsonString().ShouldBe(JsonNode.Parse(NudgeSchema)!.ToJsonString());
+        schema["$schema"]!.GetValue<string>().ShouldBe("https://json-schema.org/draft/2020-12/schema");
     }
 
     [Fact]

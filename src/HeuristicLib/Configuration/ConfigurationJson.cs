@@ -212,10 +212,10 @@ public static class ConfigurationJson
         return value == 0 && number.AsSpan(0, exponent < 0 ? number.Length : exponent).IndexOfAnyInRange('1', '9') >= 0;
     }
 
-    private static bool IsReserved(string key)
-    {
-        return key is "type" or "$ref" or "$real" or "$integer" or "$decimal" or "$data";
-    }
+    /// <summary>The keys that make an object a definition or a tagged value.</summary>
+    internal static readonly ImmutableArray<string> ReservedKeys = ["type", "$ref", "$real", "$integer", "$decimal", "$data"];
+
+    private static bool IsReserved(string key) => ReservedKeys.Contains(key);
 
     private static Value ReadObject(Dictionary<string, JsonElement> fields, string path)
     {

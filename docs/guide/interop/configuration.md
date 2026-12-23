@@ -105,6 +105,16 @@ Once the draft supplies both settings, `isValid` is true and `diagnostics` is em
 
 A request can also fail before any check. `ConfigurationJson.Read` throws a `JsonException` that names the location of malformed input, such as a definition without a `type`. `Describe` and `FindCompatible` throw for an unknown identifier or a path that names no child slot. Return these errors to the client as rejected requests.
 
+## Give the client a schema
+
+An editor or a language model can use a JSON Schema to propose and check documents without asking the host at each step:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-schema{csharp}
+
+`ToJsonSchema` describes the documents for a root type in one answer. The schema lists the entries that fit each slot, with their settings. The execution signature is optional. It removes entries that reject the host's runs.
+
+A generic validator for JSON Schema finds a misspelled setting, a missing one, a value of the wrong kind and a component in the wrong slot. The schema accepts every document that `CheckBuild` accepts for these runs, but not the other way round. The host still checks each document that it receives. The [configuration format](/reference/configuration-format#json-schema) lists what only the check finds.
+
 ## Run the search
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-run{csharp}
@@ -135,12 +145,12 @@ With the web defaults of `JsonSerializer`, the answer to a valid draft reads:
 
 ASP.NET Core uses this serializer, so an endpoint can take and return these records. A malformed document fails with a `JsonException`, which a minimal API answers with status 400.
 
-| Transport                     | Recommendation                                                                                                               |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| HTTP                          | Send the JSON as the body. An invalid draft is a successful answer to a check, so return its report with status 200.         |
-| WebSocket, SignalR or a queue | Send the same JSON as text. Add the draft's revision, so that a client can drop an answer to an older draft.                 |
-| gRPC                          | Put documents and descriptions into a `string` field. A report also maps to messages, with a `oneof` for each segment.       |
-| Model Context Protocol (MCP)  | Offer finding components, checking and running as tools. Return an invalid draft's report, so that the model can correct it. |
+| Transport                     | Recommendation                                                                                                                                                                                             |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HTTP                          | Send the JSON as the body. An invalid draft is a successful answer to a check, so return its report with status 200.                                                                                       |
+| WebSocket, SignalR or a queue | Send the same JSON as text. Add the draft's revision, so that a client can drop an answer to an older draft.                                                                                               |
+| gRPC                          | Put documents and descriptions into a `string` field. A report also maps to messages, with a `oneof` for each segment.                                                                                     |
+| Model Context Protocol (MCP)  | Offer finding components, checking and running as tools. Return an invalid draft's report, so that the model can correct it. A tool whose arguments are a document can use the schema as its input schema. |
 
 ::: warning Keep integers and real numbers apart
 `1` is a count and `1.0` a share for a setting such as `Elites`. Do not pass a document through a type that stores every number as a double, such as `google.protobuf.Struct`. It can turn `1` into `1.0`, which selects 100 percent instead of one.
@@ -180,7 +190,7 @@ python python-samples/Documentation/configuration_exchange.py
 ## Current limits
 
 - HeuristicLib provides no server, transport or client package. Python reaches it through pythonnet, with assemblies built from source.
-- The JSON formats of documents, descriptions, matches and reports are experimental and at version `1`. HeuristicLib does not migrate documents, so store the library version with saved documents.
+- The JSON formats of documents, descriptions, matches and reports are experimental and at version `1`, and so is the schema of documents. HeuristicLib does not migrate documents, so store the library version with saved documents.
 - A document describes configurations only. The host supplies the problem and its data. A description marks inputs such as callbacks and cancellation tokens with the `runtime` shape, so a client can tell that only the host can supply them.
 - Compatibility decisions concern declared types. A conditional entry is confirmed only when the built search passes validation against the problem.
 - Runs, progress and results have no portable format.

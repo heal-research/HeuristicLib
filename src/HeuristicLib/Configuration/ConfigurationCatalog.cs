@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Configuration;
@@ -147,6 +148,34 @@ public sealed class ConfigurationCatalog
     {
         if (rootType.ContainsGenericParameters || rootType.IsValueType || !typeof(IConfigurationNode).IsAssignableFrom(rootType))
             throw new ArgumentException("Expected a closed configuration class or interface.", nameof(rootType));
+    }
+
+    /// <summary>Writes a JSON Schema for the documents that build a <typeparamref name="T"/>, for an editor or a client in another language.</summary>
+    /// <remarks>
+    /// <para>
+    /// The schema follows the 2020-12 draft. For each slot it lists the configurations that <see cref="FindCompatible(Type, ExecutionSignature?)"/>
+    /// does not rule out, with their settings. It relies on the shapes that the host's converters describe and, where a type
+    /// argument is open, on descriptors named after their parameters, as <see cref="Describe"/> does.
+    /// </para>
+    /// <para>
+    /// Every document that <see cref="CheckBuild{T}"/> accepts satisfies the schema, unless a component rejects the given
+    /// execution. A document that satisfies the schema can still fail the check, for example with a number outside the range
+    /// of its setting. The schema checks only the form of the named definitions.
+    /// </para>
+    /// </remarks>
+    /// <param name="execution">The execution of the root, if known. It narrows the slots whose owners pass it on.</param>
+    /// <exception cref="JsonException">An identifier, a document key or an option name contains an unpaired surrogate.</exception>
+    public string ToJsonSchema<T>(ExecutionSignature? execution = null) where T : class, IConfigurationNode
+    {
+        return ToJsonSchema(typeof(T), execution);
+    }
+
+    /// <summary>Writes a JSON Schema for the documents of a root contract selected by the host at runtime.</summary>
+    /// <inheritdoc cref="ToJsonSchema{T}" path="/remarks|/param|/exception"/>
+    public string ToJsonSchema(Type rootType, ExecutionSignature? execution = null)
+    {
+        RequireRootType(rootType);
+        return new ConfigurationSchema(this, settings).Create(rootType, execution).ToJsonString();
     }
 
     /// <summary>Checks a document against a root slot without invoking configuration constructors.</summary>

@@ -135,6 +135,20 @@ public sealed class InteropDocumentationSpecs
     }
 
     [Fact]
+    public void TheSchemaListsTheEntriesThatFitTheMutationSlot()
+    {
+        var schema = JsonNode.Parse(new SearchHost().Schema())!;
+        var entries = schema["$defs"]!;
+        JsonNode Follow(JsonNode link) => entries[link["$ref"]!.GetValue<string>()["#/$defs/".Length..]]!;
+
+        var slot = Follow(entries["GeneticAlgorithm"]!["properties"]!["parameters"]!["properties"]!["Mutator"]!);
+
+        // The first alternative is a reference. The others are the entries that the host offers for the slot.
+        slot["anyOf"]!.AsArray().Skip(1).Select(link => Follow(link!)["properties"]!["type"]!["const"]!.GetValue<string>())
+            .ShouldBe(Offered(Matches(new SearchHost().Choices(EmptyDraft, "Mutator"))).Select(offer => offer.Id));
+    }
+
+    [Fact]
     public async Task TheHostRunsTheCheckedDocument()
     {
         var result = await new SearchHost().RunAsync(Complete, seed: 1, TestContext.Current.CancellationToken);
@@ -227,6 +241,13 @@ public sealed class SearchHost
         return catalog.CheckBuild(ConfigurationJson.Read(document), SearchType).ToJson();
     }
     #endregion interop-host-check
+
+    #region interop-host-schema
+    public string Schema()
+    {
+        return catalog.ToJsonSchema(SearchType, Execution);
+    }
+    #endregion interop-host-schema
 
     #region interop-host-message-check
     public CheckAnswer Check(CheckRequest request)
