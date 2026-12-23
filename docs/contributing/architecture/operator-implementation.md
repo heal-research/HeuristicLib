@@ -75,12 +75,32 @@ Developer guidelines § 4 states the ownership rules for configurations, executo
 
 ## Roslyn analyzer guardrails
 
-The repository's Roslyn analyzers assist with common mistakes in every construction hook:
+The repository's Roslyn analyzers assist with common mistakes in construction hooks and configuration records:
 
 - `HLib0001` (`ChildResolutionAnalyzer`) reports a direct call of a child configuration's `CreateExecutor` or `CreateExecutionNode` hook in construction hooks, custom resolvers and deferred execution methods. Resolve the child through the scope instead. Its code fix replaces the call with the matching `Resolve` or `ResolveOperator` call of the scope and is offered only when the result compiles.
 - `HLib0003` (`OperatorAuthoringAnalyzer`) reports direct mutation of configuration members outside construction, in operators, algorithms and consumer-defined roles alike. Passing a member as a `ref` or `out` argument counts as mutation, unless the called method only reads it. It has no code fix.
+- `HLib0007` (`RetainedCollectionAnalyzer`) reports a configuration record that implements `IEnumerable` or stores a collection without value equality ([developer guidelines § 5.4](/contributing/developer-guidelines#§-5-4-choose-collection-types-by-ownership-and-meaning)). It has no code fix.
 
-Both rules are errors in the `Architecture` category. These diagnostics are guardrails, not a proof that every invariant is satisfied. They cannot reliably identify every indirect mutation through a referenced collection, helper object or delegate.
+All rules belong to the `Architecture` category. `HLib0001` and `HLib0003` are errors. `HLib0007` is a warning for package consumers and an error in `src`. These diagnostics are guardrails, not a proof that every invariant is satisfied. They cannot reliably identify every indirect mutation through a referenced collection, helper object or delegate.
+
+### Retained collections
+
+`HLib0007` checks the properties and fields that a configuration record stores, whatever their visibility. A collection is an array or a type that implements `IEnumerable`, except `string`. It is allowed when it is a concrete type outside the `System` namespaces and implements `IEquatable<T>` of itself or of a base class:
+
+- `ValueArray<T>`, `ValueMap<TKey, TValue>`, `ObjectiveVector` and the domain vectors such as `RealVector` and `Permutation` are allowed. `RealMatrix` is not enumerable and is not checked.
+- Collection interfaces, abstract collection classes, arrays and all .NET collections are reported, including sets and dictionaries. `ImmutableArray<T>` is reported because its equality compares array references.
+- A concrete collection defined by a consumer is allowed once it implements `IEquatable<T>` of itself.
+
+The rule also checks the type arguments of nullable values, value tuples and allowed collections, so it reports `ValueArray<int[]>`. It ignores collections in delegate signatures, such as `Func<IReadOnlyList<int>>`.
+
+The rule has these limits:
+
+- It trusts an `IEquatable<T>` implementation and does not check that it compares the elements.
+- It does not look inside other types that hold a collection, such as `System.Tuple`, or check the element type that a collection fixes itself, as in `class Samples : Series<int[]>`.
+- It does not check collections stored by a base record that is no configuration.
+- It does not check members typed as `object`, a type parameter or an interface that is no collection.
+- It does not check computed members, configuration classes, or records that are no configurations, such as search spaces. Developer guidelines § 5.4 also covers computed members and other records, so review those manually.
+- It does not run on Experimental and PythonInterop, whose projects do not reference the analyzers. It applies once code moves to the main package.
 
 ## Optional parameter generation
 
