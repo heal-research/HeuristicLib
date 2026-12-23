@@ -89,13 +89,16 @@ public sealed class IntegerVector : Vector<int>, IEquatable<IntegerVector>
         return ToInteger(value, minimum, maximum, MidpointRounding.ToPositiveInfinity);
     }
 
-    /// <summary>Converts a value to the nearest integer within the bounds, rounding a midpoint away from zero.</summary>
+    /// <summary>
+    /// Converts a value to the nearest integer within the bounds and a half to the nearest even one, so 0.5 becomes 0 and
+    /// 1.5 becomes 2.
+    /// </summary>
     /// <remarks>
     /// <c>NaN</c> becomes zero, which is then clamped, and a value outside the bounds becomes the nearer bound.
     /// </remarks>
     public static int RoundToInteger(double value, int minimum, int maximum)
     {
-        return ToInteger(value, minimum, maximum, MidpointRounding.AwayFromZero);
+        return ToInteger(value, minimum, maximum, MidpointRounding.ToEven);
     }
 
     internal static int ToInteger(double value, int minimum, int maximum, MidpointRounding rounding)

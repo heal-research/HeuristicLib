@@ -52,6 +52,8 @@ Use points from the tree you are editing. `Replace` checks that a point belongs 
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#numeric-literals{csharp}
 
+Operators bind as in Python. A power binds tighter than the sign before it, so `-x^2` is `-(x^2)`. The exponent takes a sign of its own and groups to the right, so `2^-x^2` is `2^(-(x^2))`.
+
 Use `TryParse` for expected user-input failures. `Parse` throws `FormatException`. Syntax failures include a one-based line and column without exposing the underlying parser library.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#try-parse{csharp}

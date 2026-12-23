@@ -113,8 +113,12 @@ public sealed class ObjectiveVector : IReadOnlyList<double>, IEquatable<Objectiv
     public override string ToString() =>
         $"[{string.Join(", ", values.Select(v => v.ToString(CultureInfo.InvariantCulture)))}]";
 
+    /// <exception cref="ArgumentException">The vectors have different lengths.</exception>
     public ObjectiveVector Add(ObjectiveVector apply)
     {
+        if (Count != apply.Count)
+            throw new ArgumentException("Objective vectors must have the same length.", nameof(apply));
+
         return this.Zip(apply, (a, b) => a + b).ToArray();
     }
 }

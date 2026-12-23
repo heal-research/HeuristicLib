@@ -37,7 +37,9 @@ public record CycleAlgorithm<TCandidate, TSearchState>
     /// <summary>
     /// Gets the cycle limit, or <see langword="null"/> for unlimited cycling. The expected value is positive.
     /// </summary>
-    /// <remarks>A nonpositive limit runs no cycles.</remarks>
+    /// <remarks>
+    /// A nonpositive limit runs no cycles. Without a limit, algorithms that yield no states cycle until the run is canceled.
+    /// </remarks>
     public int? MaximumCycles { get; init; }
 
     public CycleAlgorithm(IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> algorithms)
@@ -80,7 +82,6 @@ public record CycleAlgorithm<TCandidate, TSearchState>
             foreach (var cycleCount in cycleCountGenerator)
             {
                 ct.ThrowIfCancellationRequested();
-                var producedState = false;
                 var cycleRng = random.Fork(cycleCount);
                 foreach (var (algorithm, algorithmIndex) in Algorithms.Select((a, i) => (a, i)))
                 {
@@ -90,15 +91,9 @@ public record CycleAlgorithm<TCandidate, TSearchState>
 
                     await foreach (var newState in algorithmExecutor.RunStreamingAsync(algorithmRng, state, ct))
                     {
-                        producedState = true;
                         state = newState;
                         yield return newState;
                     }
-                }
-
-                if (!producedState)
-                {
-                    await Task.Yield();
                 }
             }
         }

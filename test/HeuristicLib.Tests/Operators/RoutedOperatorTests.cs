@@ -540,7 +540,7 @@ public class RoutedOperatorTests
     }
 
     [Fact]
-    public void LogicalTerminators_ShouldShortCircuit()
+    public void AnyTerminator_StopsAtTheFirstMetChild_AndAllTerminatorChecksEveryChild()
     {
         var problem = FuncProblem.Create((int x) => x, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
         var state = new TestAlgorithmState { Value = 1 };
@@ -549,7 +549,7 @@ public class RoutedOperatorTests
         var all = scope.Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, TestAlgorithmState>(new ConstantTerminator(false).And(new ThrowingTerminator()), problem);
 
         any.IsTerminalState(state, RandomNumberGenerator.Create(0)).ShouldBeTrue();
-        all.IsTerminalState(state, RandomNumberGenerator.Create(0)).ShouldBeFalse();
+        Should.Throw<InvalidOperationException>(() => all.IsTerminalState(state, RandomNumberGenerator.Create(0)));
     }
 
     [Fact]
