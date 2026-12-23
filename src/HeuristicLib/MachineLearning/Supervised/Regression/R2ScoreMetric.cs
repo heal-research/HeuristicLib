@@ -4,8 +4,18 @@ using HEAL.HeuristicLib.Objectives;
 
 namespace HEAL.HeuristicLib.MachineLearning;
 
+/// <summary>
+/// Coefficient of determination (<c>R²</c>), where 1 indicates a perfect fit and 0 matches predicting the target mean.
+/// </summary>
+/// <remarks>
+/// When the target series is constant (zero variance), <see cref="ForceFinite"/> controls the result following
+/// scikit-learn's <c>r2_score</c>: when <see langword="true"/> (the default), exact predictions score <c>1.0</c> and
+/// imperfect predictions score <c>0.0</c>; when <see langword="false"/>, exact predictions score
+/// <see cref="double.NaN"/> and imperfect predictions score <see cref="double.NegativeInfinity"/>.
+/// </remarks>
 public sealed class R2ScoreMetric : IRegressionMetric
 {
+    public bool ForceFinite { get; init; } = true;
     public ObjectiveDirection Direction => ObjectiveDirection.Maximize;
 
     public double Evaluate(ReadOnlySpan<double> predictedValues, ReadOnlySpan<double> targetValues)
@@ -17,7 +27,15 @@ public sealed class R2ScoreMetric : IRegressionMetric
         var totalSumOfSquares = DescriptiveStatistics.AccumulateMeanVariance(targetValues).SecondCentralMomentSum;
 
         if (totalSumOfSquares <= 0.0)
-            throw new ArgumentException("R2 score is undefined for a constant target series.", nameof(targetValues));
+        {
+            if (double.IsNaN(residualSumOfSquares))
+                return double.NaN;
+
+            if (!ForceFinite)
+                return residualSumOfSquares == 0.0 ? double.NaN : double.NegativeInfinity;
+
+            return residualSumOfSquares == 0.0 ? 1.0 : 0.0;
+        }
 
         return 1.0 - (residualSumOfSquares / totalSumOfSquares);
     }

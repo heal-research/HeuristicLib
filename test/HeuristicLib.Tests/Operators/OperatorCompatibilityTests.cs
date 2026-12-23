@@ -30,7 +30,7 @@ public class OperatorCompatibilityTests
         var code = $@"
       using HEAL.HeuristicLib.Algorithms;
       var algorithm = new {GetCompilableName(algorithmType)}();
-      var problem = new {GetCompilableName(problemType)}();
+      {GetCompilableName(problemType)} problem = null;
       var rng = HEAL.HeuristicLib.Random.RandomNumberGenerator.Create(0);
       algorithm.RunStreaming(problem, rng);
     ";

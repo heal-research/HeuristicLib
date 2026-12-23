@@ -128,6 +128,36 @@ public class ImprovementCriterionTests
         criterion.IsImprovement(Vector(0.0), Vector(0.0), SingleObjective.Minimize).ShouldBeTrue();
         criterion.IsImprovement(Vector(-1.0), Vector(0.0), SingleObjective.Minimize).ShouldBeTrue();
         criterion.IsImprovement(Vector(1.0), Vector(0.0), SingleObjective.Minimize).ShouldBeFalse();
+
+        // An infinite fraction still yields a zero required margin on a zero original value; NaN never counts as improvement.
+        var infiniteFraction = ImprovementChecking.MinimumRelativeImprovement(double.PositiveInfinity);
+        infiniteFraction.IsImprovement(Vector(0.0), Vector(0.0), SingleObjective.Minimize).ShouldBeTrue();
+        infiniteFraction.IsImprovement(Vector(1.0), Vector(0.0), SingleObjective.Minimize).ShouldBeFalse();
+        ImprovementChecking.MinimumRelativeImprovement(double.NaN).IsImprovement(Vector(-1.0), Vector(0.0), SingleObjective.Minimize).ShouldBeFalse();
+    }
+
+    public static IEnumerable<TheoryDataRow<double>> InfiniteStepFractions =>
+    [
+        new(0.0) { TestDisplayName = "0.0" },
+        new(-0.0) { TestDisplayName = "-0.0" },
+        new(0.1) { TestDisplayName = "0.1" }
+    ];
+
+    // An infinite original value: a finite better value clears any fraction, and NaN or a step to the infinity itself none.
+    [Theory]
+    [MemberData(nameof(InfiniteStepFractions))]
+    public void MinimumRelativeImprovement_AcceptsTheStepFromAnInfiniteToAFiniteBetterValue(double fraction)
+    {
+        var criterion = ImprovementChecking.MinimumRelativeImprovement(fraction);
+        var positive = Vector(double.PositiveInfinity);
+        var negative = Vector(double.NegativeInfinity);
+
+        criterion.IsImprovement(Vector(1.0), positive, SingleObjective.Minimize).ShouldBeTrue();
+        criterion.IsImprovement(Vector(1.0), negative, SingleObjective.Maximize).ShouldBeTrue();
+        criterion.IsImprovement(Vector(1.0), negative, SingleObjective.Minimize).ShouldBeFalse();
+        criterion.IsImprovement(positive, positive, SingleObjective.Minimize).ShouldBeFalse();
+        criterion.IsImprovement(Vector(double.NaN), positive, SingleObjective.Minimize).ShouldBeFalse();
+        criterion.IsImprovement(Vector(1.0), Vector(double.NaN), SingleObjective.Minimize).ShouldBeFalse();
     }
 
     [Fact]

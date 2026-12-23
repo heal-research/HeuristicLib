@@ -32,10 +32,19 @@ public sealed class RegressionMetricTests
         Metrics.R2.Direction.ShouldBe(ObjectiveDirection.Maximize);
     }
 
-    [Fact]
-    public void R2Score_RejectsConstantTargets()
+    // Constant targets: forceFinite=true (default) returns 1.0 for exact and 0.0 for imperfect predictions;
+    // forceFinite=false returns NaN for exact and -Infinity for imperfect predictions. NaN predictions always yield NaN.
+    [Theory]
+    [InlineData(new[] { 1.0, 2.0 }, new[] { 1.0, 1.0 }, 0.0, double.NegativeInfinity)]
+    [InlineData(new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, 1.0, double.NaN)]
+    [InlineData(new[] { 2.0 }, new[] { 1.0 }, 0.0, double.NegativeInfinity)]
+    [InlineData(new[] { 1.0 }, new[] { 1.0 }, 1.0, double.NaN)]
+    [InlineData(new[] { double.NaN, 1.0 }, new[] { 1.0, 1.0 }, double.NaN, double.NaN)]
+    public void R2Score_HandlesConstantTargetsAccordingToForceFinite(double[] predictions, double[] targets, double expectedFinite, double expectedNonFinite)
     {
-        Should.Throw<ArgumentException>(() => Metrics.R2.Evaluate([1.0, 2.0], [1.0, 1.0]));
+        Metrics.R2.Evaluate(predictions, targets).ShouldBe(expectedFinite);
+        new R2ScoreMetric { ForceFinite = true }.Evaluate(predictions, targets).ShouldBe(expectedFinite);
+        new R2ScoreMetric { ForceFinite = false }.Evaluate(predictions, targets).ShouldBe(expectedNonFinite);
     }
 
     [Fact]
@@ -62,11 +71,19 @@ public sealed class RegressionMetricTests
         Metrics.NMSE.Direction.ShouldBe(ObjectiveDirection.Minimize);
     }
 
-    [Fact]
-    public void NormalizedMeanSquaredError_ReturnsZeroForConstantTargets()
+    // Constant targets: forceFinite=true (default) returns 0.0 for exact and 1.0 for imperfect predictions (matching 1 - R2);
+    // forceFinite=false returns NaN for exact and +Infinity for imperfect predictions. NaN predictions always yield NaN.
+    [Theory]
+    [InlineData(new[] { 1.0, 2.0 }, new[] { 1.0, 1.0 }, 1.0, double.PositiveInfinity)]
+    [InlineData(new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, 0.0, double.NaN)]
+    [InlineData(new[] { 2.0 }, new[] { 1.0 }, 1.0, double.PositiveInfinity)]
+    [InlineData(new[] { 1.0 }, new[] { 1.0 }, 0.0, double.NaN)]
+    [InlineData(new[] { double.NaN, 1.0 }, new[] { 1.0, 1.0 }, double.NaN, double.NaN)]
+    public void NormalizedMeanSquaredError_HandlesConstantTargetsAccordingToForceFinite(double[] predictions, double[] targets, double expectedFinite, double expectedNonFinite)
     {
-        Metrics.NMSE.Evaluate([1.0, 2.0], [1.0, 1.0])
-            .ShouldBe(0.0);
+        Metrics.NMSE.Evaluate(predictions, targets).ShouldBe(expectedFinite);
+        new NormalizedMeanSquaredErrorMetric { ForceFinite = true }.Evaluate(predictions, targets).ShouldBe(expectedFinite);
+        new NormalizedMeanSquaredErrorMetric { ForceFinite = false }.Evaluate(predictions, targets).ShouldBe(expectedNonFinite);
     }
 
     [Fact]

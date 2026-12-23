@@ -7,6 +7,12 @@ using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Operators;
 
+/// <summary>Terminates on a state for which every child terminator fires.</summary>
+/// <remarks>
+/// Every child checks every state, also after another child did not fire. A child that counts states, such as
+/// <see cref="AfterIterationsTerminator{TCandidate}"/>, therefore counts all of them, whatever the order of the children.
+/// <see cref="AnyTerminator{TCandidate}"/> stops at the first child that fires instead.
+/// </remarks>
 public sealed record AllTerminator<TCandidate>
     : MultiOperator<Termination, TCandidate>
 {
@@ -26,8 +32,17 @@ public sealed record AllTerminator<TCandidate>
         : TerminationExecutor<TSearchState>
         where TSearchState : class, ISearchState
     {
-        public override bool IsTerminalState(TSearchState state, IRandomNumberGenerator random) =>
-            childTerminators.Index().All(child => child.Item.IsTerminalState(state, random.Fork(child.Index)));
+        public override bool IsTerminalState(TSearchState state, IRandomNumberGenerator random)
+        {
+            var isTerminal = true;
+            foreach (var (index, terminator) in childTerminators.Index())
+            {
+                // This operator does not short-circuit, so every child sees the state.
+                isTerminal &= terminator.IsTerminalState(state, random.Fork(index));
+            }
+
+            return isTerminal;
+        }
     }
 }
 

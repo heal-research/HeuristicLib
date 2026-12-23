@@ -125,6 +125,7 @@ public sealed class RealVectorTests
         Should.Throw<ArgumentOutOfRangeException>(() => input.FloorAt(dimension));
         Should.Throw<ArgumentOutOfRangeException>(() => input.CeilAt(dimension));
         Should.Throw<ArgumentOutOfRangeException>(() => input.RoundAt(dimension));
+        Should.Throw<ArgumentOutOfRangeException>(() => input.TruncateAt(dimension));
         Should.Throw<ArgumentOutOfRangeException>(() => input.FloorToIntegerAt(0, 10, dimension));
         Should.Throw<ArgumentOutOfRangeException>(() => input.CeilToIntegerAt(0, 10, dimension));
         Should.Throw<ArgumentOutOfRangeException>(() => input.RoundToIntegerAt(0, 10, dimension));
@@ -269,11 +270,29 @@ public sealed class RealVectorTests
         Should.Throw<ArgumentException>(() => RealVector.Clamp(input, RealVector.Create(), 3.0));
     }
 
-    // At 0.5, rounding away from zero gives 1 while rounding to even gives 0.
+    // Truncation moves toward zero up to the next integer; integers, infinities and NaN stay unchanged.
+    [Theory]
+    [InlineData(2.7, 2.0)]
+    [InlineData(-2.7, -2.0)]
+    [InlineData(Boundaries.JustBelowOne, 0.0)]
+    [InlineData(1.0, 1.0)]
+    [InlineData(-1.0, -1.0)]
+    [InlineData(double.PositiveInfinity, double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity, double.NegativeInfinity)]
+    [InlineData(double.NaN, double.NaN)]
+    public void Truncate_CutsOffTheDecimals(double value, double expected)
+    {
+        RealVector input = [0.0, value];
+
+        input.Truncate().ToArray().ShouldBe([0.0, expected]);
+        input.TruncateAt(1).ShouldBe(expected);
+    }
+
+    // Halves round to the even neighbor, so -1.5 becomes -2 and 0.5 becomes 0.
     [Theory]
     [InlineData(0, 1, 2, 1)]
     [InlineData(1, -2, -1, -2)]
-    [InlineData(2, 0, 1, 1)]
+    [InlineData(2, 0, 1, 0)]
     public void AtMethods_RoundTheSelectedElement(int index, int floor, int ceiling, int rounded)
     {
         RealVector input = [1.2, -1.5, 0.5];
@@ -293,7 +312,17 @@ public sealed class RealVectorTests
 
         input.Floor().ToArray().ShouldBe([1.0, -2.0, 0.0]);
         input.Ceil().ToArray().ShouldBe([2.0, -1.0, 1.0]);
-        input.Round().ToArray().ShouldBe([1.0, -2.0, 1.0]);
+        input.Round().ToArray().ShouldBe([1.0, -2.0, 0.0]);
+    }
+
+    // Halves round to the even neighbor on both sides of zero. Infinities and NaN stay.
+    [Fact]
+    public void Round_BreaksTiesToTheNearestEvenNumber()
+    {
+        RealVector input = [0.5, 1.5, 2.5, -0.5, -1.5, -2.5, Math.BitIncrement(0.5), double.PositiveInfinity, double.NaN];
+
+        input.Round().ToArray().ShouldBe([0.0, 2.0, 2.0, 0.0, -2.0, -2.0, 1.0, double.PositiveInfinity, double.NaN]);
+        RealVector.RoundToIntegerVector([0.5, 1.5, 2.5, -0.5, -1.5, -2.5], -10, 10).ShouldBe(new IntegerVector(0, 2, 2, 0, -2, -2));
     }
 
     [Fact]
@@ -459,13 +488,20 @@ public sealed class RealVectorTests
     }
 
     [Fact]
-    public void AsIntegerVector_RoundsElements()
+    public void AsIntegerVector_CutsOffTheDecimals()
     {
-        RealVector v = RealVector.Create(1.2, 1.5, 2.6, -1.5);
+        RealVector input = [1.2, 1.5, 2.7, -1.5, Boundaries.JustBelowOne, int.MaxValue + 0.5, int.MinValue - 0.5];
 
-        var result = v.AsIntegerVector();
+        input.AsIntegerVector().ShouldBe(new IntegerVector(1, 1, 2, -1, 0, int.MaxValue, int.MinValue));
+        input.AsIntegerVector().ToRealVector().ShouldBe(input.Truncate());
+    }
 
-        result.ToArray().ShouldBe(new[] { 1, 2, 3, -2 });
+    [Fact]
+    public void AsIntegerVector_AfterRound_GivesTheRoundedElements()
+    {
+        RealVector input = [0.5, 1.5, 2.5, -1.5, 2.7];
+
+        input.Round().AsIntegerVector().ShouldBe(new IntegerVector(0, 2, 2, -2, 3));
     }
 
     [Fact]

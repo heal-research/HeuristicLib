@@ -22,7 +22,7 @@ Each composition coordinates child operators. For custom policies, [write a comp
 | Objective-aware retention            | Measures a child's result and keeps it only when a criterion counts it as an improvement                      | `ImprovementCheckingRefiner`                                                                                | Refiners                                                     |
 | Transient refinement evaluation      | Refines candidates temporarily, measures the refined copies and discards them                                 | `RefinementEvaluator`                                                                                       | Evaluators composed with a refiner                           |
 | Unconditional postprocessing         | Invokes a source operation and always transforms its complete result                                          | `TransformedCreator`, `TransformedCrossover`                                                                | Creators and crossovers with a mutator transformation        |
-| Logical composition                  | Combines child conditions with short circuit Boolean logic                                                    | `AnyTerminator`, `AllTerminator`                                                                            | Terminators                                                  |
+| Logical composition                  | Combines child conditions with Boolean logic                                                                  | `AnyTerminator`, `AllTerminator`                                                                            | Terminators                                                  |
 | Fallback composition                 | Handles part of a request directly and delegates the remainder                                                | `PredefinedCandidatesCreator`                                                                               | Creators                                                     |
 | Specialized coordination             | Applies a policy whose meaning depends on one operator contract                                               | Caching, repetition and evaluation limits, elite inclusion, mate restrictions and gender specific selection | Evaluators and selectors                                     |
 | Operator work budgets                | Stops an algorithm when the counted or timed work of selected operators reaches a limit                       | `LimitedToInvocations`, `LimitedToCandidates`, `LimitedToCount`, `LimitedToDuration`                        | Algorithms                                                   |
@@ -181,7 +181,7 @@ The first three use the problem’s total order or [dominance](./objectives#with
 parameterFitting.CheckedForImprovement(ImprovementChecking.MinimumImprovement(0.01))
 ```
 
-Set a positive margin to filter out noise. The threshold follows each objective’s direction. Zero allows ties and negative values allow bounded worsening.
+Set a positive margin to filter out noise. The threshold follows each objective’s direction. Zero allows ties and negative values allow bounded worsening. A step from an infinite value to a better finite one satisfies `MinimumRelativeImprovement` at any fraction. `NaN` never counts as an improvement under a margin.
 
 Implement `IImprovementCriterion` for a custom rule. Here only the first objective must improve by a margin, while selection still ranks the full vector.
 
@@ -221,6 +221,8 @@ Four distinct inputs generate **12 requests** (four before refinement, four afte
 To isolate refinement costs, give the check its own evaluator and count only that instance.
 
 All callers of the same `LimitEvaluator` executor draw from one allowance. Concurrent calls may exceed it because checking and incrementing are separate steps.
+
+Candidates beyond the limit receive the worst value of every objective. A weighted sum ranks these values best when all of its nonzero weights are negative. Set `FallbackObjectiveVector` in that case.
 
 ```csharp
 problemEvaluator.Cached(keySelector).LimitEvaluations(100_000) // cache hits consume budget
@@ -281,7 +283,7 @@ var all = AllTerminator.Create(iterationTerminator, targetTerminator);
 var fluentAll = iterationTerminator.And(targetTerminator);
 ```
 
-Terminator checks may update execution data. Each composition invokes its child terminators according to ordinary `Any` and `All` short circuit behavior. Child order can therefore matter when terminators have effectful checks.
+Terminator checks may update execution data, such as the best quality seen so far. `AllTerminator` therefore checks every child on each state, even after one of them declines to stop. `AnyTerminator` checks its children in order and ends at the first one that stops.
 
 For an empty child collection, `AnyTerminator` returns false and `AllTerminator` returns true.
 

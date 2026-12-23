@@ -71,7 +71,7 @@ R2  0.5349
 | `R2`                | Coefficient of determination, 1 for a perfect fit                | Higher |
 | `PearsonR2`         | Squared correlation, which ignores a wrong scale or offset       | Higher |
 
-`NMSE`, `R2` and `PearsonR2` are not meaningful for a constant target, which includes a single row. `R2` then throws an `ArgumentException`, `PearsonR2` returns 0, and `NMSE` returns 0 and looks perfect although the predictions are wrong, so check first that the target varies.
+`NMSE`, `R2` and `PearsonR2` are not meaningful for a constant target, which includes a single row. By default (`ForceFinite = true`, following scikit-learn), exact predictions score `1` for `R2` and `0` for `NMSE`, while imperfect predictions score `0` for `R2` and `1` for `NMSE`. Set `ForceFinite = false` on `R2ScoreMetric` or `NormalizedMeanSquaredErrorMetric` to get `NaN` for exact predictions and `-Infinity` (`R2`) or `+Infinity` (`NMSE`) for imperfect ones. `PearsonR2` returns `0`.
 
 ## Descriptive statistics
 

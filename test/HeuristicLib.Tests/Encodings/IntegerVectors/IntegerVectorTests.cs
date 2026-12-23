@@ -181,7 +181,7 @@ public sealed class IntegerVectorTests
     }
 
     // Clamp to [-1, 1]. Floor and ceiling tolerate deviations of 1e-12 from an integer.
-    // Rounding breaks ties away from zero. NaN maps to zero before clamping.
+    // Rounding breaks ties to the nearest even number. NaN maps to zero before clamping.
     public static TheoryData<double, int, int, int> IntegerConversions => new()
     {
         { double.NegativeInfinity, -1, -1, -1 },
@@ -189,7 +189,7 @@ public sealed class IntegerVectorTests
         { -1.0, -1, -1, -1 },
         { Math.BitIncrement(-1.0), -1, -1, -1 },
         { Math.BitDecrement(-0.5), -1, 0, -1 },
-        { -0.5, -1, 0, -1 },
+        { -0.5, -1, 0, 0 },
         { Math.BitIncrement(-0.5), -1, 0, 0 },
         { Math.BitDecrement(-1e-12), -1, 0, 0 },
         { -1e-12, 0, 0, 0 },
@@ -197,7 +197,7 @@ public sealed class IntegerVectorTests
         { 1e-12, 0, 0, 0 },
         { Math.BitIncrement(1e-12), 0, 1, 0 },
         { Math.BitDecrement(0.5), 0, 1, 0 },
-        { 0.5, 0, 1, 1 },
+        { 0.5, 0, 1, 0 },
         { Math.BitIncrement(0.5), 0, 1, 1 },
         { Boundaries.JustBelowOne, 1, 1, 1 },
         { 1.0, 1, 1, 1 },

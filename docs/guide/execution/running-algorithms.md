@@ -43,7 +43,7 @@ The calling thread does the work, also with `RunToCompletionAsync` and `RunStrea
 
 `Progress<T>` calls back on the user interface thread that created it. [Experiments](./experiments#control-concurrency) run their trials on the thread pool for you.
 
-Do not call the blocking `RunToCompletion` or `Complete` on a user interface thread, and do not read an algorithm's stream there with a synchronous `foreach`. Any algorithm that awaits, such as a `CycleAlgorithm` after a cycle without any state, would wait forever for the thread you block.
+Do not call the blocking `RunToCompletion` or `Complete` on a user interface thread, and do not read an algorithm's stream there with a synchronous `foreach`. An algorithm of your own that awaits something, such as a request to a simulation server, would wait forever for the thread you block.
 
 ## Stopping budgets
 

@@ -20,6 +20,10 @@ public sealed record LimitEvaluator<TCandidate>
     /// Gets the objective vector returned for candidates that are not evaluated because the limit has been reached.
     /// A <see langword="null"/> value uses <see cref="ObjectiveDirections.Worst"/> from the problem.
     /// </summary>
+    /// <remarks>
+    /// <see cref="ObjectiveDirections.Worst"/> holds the worst value of each objective direction. Under a weighted sum whose
+    /// nonzero weights are all negative these values rank best, so the skipped candidates do too. Supply a vector here then.
+    /// </remarks>
     public ObjectiveVector? FallbackObjectiveVector { get; init; }
 
     /// <summary>

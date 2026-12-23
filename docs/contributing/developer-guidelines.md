@@ -495,6 +495,7 @@ Make intended use easy and misuse difficult.
 - Add capability interfaces only for concrete use cases.
 - Do not add marker interfaces without behavior or a concrete static typing requirement.
 - Do not preserve unclear overloads or bases for symmetry.
+- Prefer `init` properties with defaults for optional settings, especially booleans or multiple independent options, consistent with § 4.6. Where a non-configuration type validates an optional argument in its constructor, use a single constructor with default parameters rather than adding constructor overloads. Reserve constructor overloads for distinct input types.
 - Add a self type parameter only when a consumer needs the exact derived type, as fluent experiment composition does. Do not add one for symmetry.
 - Seal completed composition policies. Keep topology and authoring bases open.
 

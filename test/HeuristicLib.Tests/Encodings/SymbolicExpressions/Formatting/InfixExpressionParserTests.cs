@@ -20,6 +20,33 @@ public sealed class InfixExpressionParserTests
         expression.ToInfixString().ShouldBe("(negate(pow(x, 2)) + sqrt(abs(y)))");
     }
 
+    // Precedence of Python's ** operator: an exponent may carry signs, which cover the power that follows them.
+    [Theory]
+    [InlineData("2^-x", "pow(2, negate(x))")]
+    [InlineData("2^+x", "pow(2, x)")]
+    [InlineData("2^--x", "pow(2, negate(negate(x)))")]
+    [InlineData("2^-x^2", "pow(2, negate(pow(x, 2)))")]
+    [InlineData("2^-2^x", "pow(2, negate(pow(2, x)))")]
+    [InlineData("2^-x*y", "(pow(2, negate(x)) * y)")]
+    [InlineData("2^(-x)", "pow(2, negate(x))")]
+    [InlineData("x^-2", "pow(x, -2)")]
+    [InlineData("-x^2", "negate(pow(x, 2))")]
+    [InlineData("-x^-y", "negate(pow(x, negate(y)))")]
+    [InlineData("x-2^-1", "(x - pow(2, -1))")]
+    public void Parse_AcceptsASignedExponent(string text, string expected)
+    {
+        InfixExpressionParser.Parse(text).ToInfixString().ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("x^")]
+    [InlineData("x^-")]
+    [InlineData("x^*y")]
+    public void Parse_RejectsAMissingExponent(string text)
+    {
+        Should.Throw<FormatException>(() => InfixExpressionParser.Parse(text));
+    }
+
     [Fact]
     public void Parse_DistinguishesFixedAndEvolvableConstants()
     {
