@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
@@ -11,6 +12,7 @@ public enum EvolutionStrategyType
     Plus
 }
 
+[Configuration("EvolutionStrategy")]
 public record EvolutionStrategy<TCandidate>
     : IterativeAlgorithm<EvolutionStrategy<TCandidate>, TCandidate, PopulationState<TCandidate>>
 {

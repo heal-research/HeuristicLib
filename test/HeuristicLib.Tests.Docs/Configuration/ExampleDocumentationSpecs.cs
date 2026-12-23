@@ -96,7 +96,7 @@ public sealed class ExampleDocumentationSpecs
 
         // The page quotes the first eight lines. It describes the two runs without quoting their value.
         PrintedOutput.Lines().ShouldBe([
-            "Algorithms: CountedAlgorithm, CycleAlgorithm, GeneticAlgorithm, SharingAlgorithm",
+            "Algorithms: CountedAlgorithm, CycleAlgorithm, EvolutionStrategy, GeneticAlgorithm, NSGA2, SharingAlgorithm",
             "Required inputs: Creator, Crossover, Mutator",
             "Mutators:",
             "  Counted: Conditional",

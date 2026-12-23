@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -6,6 +7,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// <remarks>
 /// Described as (μ, λ) selection by Schwefel (1981), Numerical Optimization of Computer Models, Wiley.
 /// </remarks>
+[Configuration("CommaSelectionReplacer")]
 public sealed record CommaSelectionReplacer<TCandidate>
     : StatelessReplacer<TCandidate>
 {

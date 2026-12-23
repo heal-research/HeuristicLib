@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
@@ -6,6 +7,7 @@ using HEAL.HeuristicLib.Problems;
 namespace HEAL.HeuristicLib.Evolutionary;
 
 #pragma warning disable S101
+[Configuration("NSGA2")]
 public record NSGA2<TCandidate>
 #pragma warning restore S101
     : IterativeAlgorithm<NSGA2<TCandidate>, TCandidate, PopulationState<TCandidate>>

@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -16,6 +17,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// Genetic Algorithms, Proceedings of the 9th World Multi-Conference on Systemics, Cybernetics and Informatics.
 /// </para>
 /// </remarks>
+[Configuration("GenderSpecificSelector")]
 public record GenderSpecificSelector<TCandidate>
     : Operator<Selection, TCandidate>
 {

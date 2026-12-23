@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -7,6 +8,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// Described as proportionate reproduction by Goldberg and Deb (1991), A Comparative Analysis of Selection Schemes Used
 /// in Genetic Algorithms, Foundations of Genetic Algorithms.
 /// </remarks>
+[Configuration("ProportionalSelector")]
 public record ProportionalSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {

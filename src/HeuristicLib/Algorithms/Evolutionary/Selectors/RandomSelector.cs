@@ -1,7 +1,9 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Evolutionary;
 
+[Configuration("RandomSelector")]
 public record RandomSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {

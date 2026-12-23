@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -11,6 +12,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// Described as the elitist model by De Jong (1975), An Analysis of the Behavior of a Class of Genetic Adaptive
 /// Systems, PhD thesis, University of Michigan.
 /// </remarks>
+[Configuration("ElitismReplacer")]
 public sealed record ElitismReplacer<TCandidate>
     : StatelessReplacer<TCandidate>
 {

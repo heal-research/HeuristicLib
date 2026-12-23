@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -8,6 +9,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// Meyarivan (2002), A Fast and Elitist Multiobjective Genetic Algorithm: NSGA-II, IEEE Transactions on Evolutionary
 /// Computation 6(2).
 /// </remarks>
+[Configuration("ParetoCrowdingTournamentSelector")]
 public record ParetoCrowdingTournamentSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {

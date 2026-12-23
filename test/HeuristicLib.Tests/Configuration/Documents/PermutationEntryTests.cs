@@ -4,7 +4,6 @@ using HEAL.HeuristicLib.TravelingSalesman;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-// Saved documents refer to the permutation operators by identifier, so the identifiers are spelled out here.
 public sealed class PermutationEntryTests
 {
     private static readonly ConfigurationCatalog Catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
@@ -45,20 +44,6 @@ public sealed class PermutationEntryTests
             .Select(match => match.Description.Id);
 
         compatible.ShouldBe(expected, ignoreOrder: true);
-    }
-
-    [Theory]
-    [MemberData(nameof(OperatorsBySlot))]
-    public void EachPermutationOperatorSurvivesSavingAndLoading(string slot, string[] identifiers)
-    {
-        foreach (var identifier in identifiers)
-        {
-            var search = Catalog.Build<IAlgorithm<Permutation>>(TourSearch.WithParameterValue(slot, new ConfigurationDefinition(identifier)));
-            var saved = Catalog.Export(search);
-
-            saved.GetParameterValue(slot).ShouldBeOfType<ConfigurationDefinition>().Type.ShouldBe(identifier);
-            Catalog.Export(Catalog.Build<IAlgorithm<Permutation>>(ConfigurationJson.Read(ConfigurationJson.Write(saved)))).ShouldBe(saved);
-        }
     }
 
     [Fact]

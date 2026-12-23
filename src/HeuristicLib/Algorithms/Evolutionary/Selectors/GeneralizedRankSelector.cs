@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -19,6 +20,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// between one and two, and note that one selects uniformly. Here the pressure takes any value, and the scale uses the
 /// population size plus one so that a pressure of one selects uniformly with ranks counted from zero for the best.
 /// </remarks>
+[Configuration("GeneralizedRankSelector")]
 public record GeneralizedRankSelector<TCandidate>(double Pressure) : StatelessSelector<TCandidate>
 {
     public static Parameter<GeneralizedRankSelector<TCandidate>, double> PressureParameter { get; } =

@@ -1,0 +1,109 @@
+using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
+
+namespace HEAL.HeuristicLib.Tests.Configuration;
+
+// Every core entry with its required inputs only, so saving also covers the defaults that the entry supplies itself.
+public sealed class CoreEntryTests
+{
+    private const string Creator = """ {"type":"RealVector.UniformDistributedCreator"} """;
+    private const string Crossover = """ {"type":"RealVector.DiscreteCrossover"} """;
+    private const string Mutator = """ {"type":"RealVector.GaussianMutator","parameters":{"Positions":1,"MutationStrength":0.1}} """;
+    private const string Selector = """ {"type":"RandomSelector"} """;
+    private const string Counter = """ {"type":"Counter"} """;
+    private const string Algorithm = $$""" {"type":"GeneticAlgorithm","parameters":{"Creator":{{Creator}},"Crossover":{{Crossover}},"Mutator":{{Mutator}} } } """;
+
+    private static readonly ConfigurationCatalog Catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+
+    private static readonly (Type Slot, (string Id, string Parameters)[] Entries)[] Cases =
+    [
+        (typeof(IAlgorithm<RealVector>),
+        [
+            ("GeneticAlgorithm", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
+            ("EvolutionStrategy", $""" "Creator":{Creator},"Mutator":{Mutator} """),
+            ("NSGA2", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
+            ("CMAEvolutionStrategy", ""),
+            ("CycleAlgorithm", $""" "Algorithms":[{Algorithm}] """),
+            ("SharingAlgorithm", $""" "ChildAlgorithm":{Algorithm},"Shared":[{Counter}] """),
+            ("CountedAlgorithm", $""" "ChildAlgorithm":{Algorithm},"Counter":{Counter},"Observation":"Calls" """)
+        ]),
+        (typeof(IOperator<Creation, RealVector>), [("RealVector.UniformDistributedCreator", "")]),
+        (typeof(IOperator<Crossover, RealVector>), [("RealVector.DiscreteCrossover", "")]),
+        (typeof(IOperator<Mutation, RealVector>),
+        [
+            ("RealVector.GaussianMutator", """ "Positions":1,"MutationStrength":0.1 """),
+            ("PipelineMutator", $""" "ChildOperators":[{Mutator}] """),
+            ("Counted", $""" "ChildOperator":{Mutator},"Counter":{Counter} """)
+        ]),
+        (typeof(IOperator<Creation, Permutation>), [("Permutation.RandomPermutationCreator", "")]),
+        (typeof(IOperator<Crossover, Permutation>),
+        [
+            ("Permutation.CosaCrossover", ""), ("Permutation.CyclicCrossover", ""), ("Permutation.CyclicCrossover2", ""),
+            ("Permutation.EdgeRecombinationCrossover", ""), ("Permutation.MaximalPreservativeCrossover", ""),
+            ("Permutation.OrderBasedCrossover", ""), ("Permutation.OrderCrossover", ""), ("Permutation.OrderCrossover2", ""),
+            ("Permutation.PartiallyMatchedCrossover", ""), ("Permutation.PositionBasedCrossover", ""),
+            ("Permutation.UniformLikeCrossover", "")
+        ]),
+        (typeof(IOperator<Mutation, Permutation>),
+        [
+            ("Permutation.InsertionMutator", ""), ("Permutation.InversionMutator", ""), ("Permutation.ScrambleMutator", ""),
+            ("Permutation.Swap3Mutator", ""), ("Permutation.SwapMutator", ""), ("Permutation.TranslocationInversionMutator", ""),
+            ("Permutation.TranslocationMutator", "")
+        ]),
+        (typeof(IOperator<Selection, RealVector>),
+        [
+            ("BestSelector", ""), ("WorstSelector", ""), ("RandomSelector", ""), ("LinearRankSelector", ""), ("ProportionalSelector", ""),
+            ("GeneralizedRankSelector", """ "Pressure":1.5 """),
+            ("TournamentSelector", """ "TournamentSize":2 """),
+            ("ParetoCrowdingTournamentSelector", """ "DominateOnEqualities":true """),
+            ("EliteSelector", $""" "SelectorForRemaining":{Selector} """),
+            ("GenderSpecificSelector", $""" "FemaleSelector":{Selector},"MaleSelector":{Selector} """),
+            ("ObjectiveProjectingSelector", $""" "Selector":{Selector},"Objective":0 """),
+            ("OrderedParentPairsSelector", $""" "ChildOperator":{Selector} """),
+            ("DistinctParentPairsSelector", $""" "ChildOperator":{Selector},"MaxAttempts":10 """)
+        ]),
+        (typeof(IOperator<Replacement, RealVector>),
+        [
+            ("CommaSelectionReplacer", ""), ("PlusSelectionReplacer", ""),
+            ("ElitismReplacer", """ "Elites":1 """),
+            ("ParetoCrowdingReplacer", """ "DominateOnEqualities":true """)
+        ]),
+        (typeof(IOperator<Evaluation, RealVector>), [("ProblemEvaluator", "")]),
+        (typeof(IOperator<Termination, RealVector>), [("AfterOperatorCountTerminator", $""" "Counter":{Counter},"MaximumCount":10 """)]),
+        (typeof(Counter), [("Counter", "")])
+    ];
+
+    public static TheoryData<string, Type, string> Entries
+    {
+        get
+        {
+            var rows = new TheoryData<string, Type, string>();
+            foreach (var (slot, entries) in Cases)
+            {
+                foreach (var (id, parameters) in entries)
+                    rows.Add(id, slot, parameters);
+            }
+            return rows;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Entries), DisableDiscoveryEnumeration = true)]
+    public void AnEntrySurvivesSavingAndLoading(string id, Type slot, string parameters)
+    {
+        var document = ConfigurationJson.Read($$"""{"version":1,"root":{"type":"{{id}}","parameters":{ {{parameters}} } } }""");
+
+        var saved = Catalog.Export(Catalog.Build(document, slot));
+        var loaded = Catalog.Build(ConfigurationJson.Read(ConfigurationJson.Write(saved)), slot);
+
+        saved.Root.ShouldBeOfType<ConfigurationDefinition>().Type.ShouldBe(id);
+        Catalog.Export(loaded).ShouldBe(saved);
+    }
+
+    [Fact]
+    public void EveryCoreEntryHasACase()
+    {
+        Cases.SelectMany(slot => slot.Entries).Select(entry => entry.Id).ShouldBe(Catalog.Types.Keys, ignoreOrder: true);
+    }
+}

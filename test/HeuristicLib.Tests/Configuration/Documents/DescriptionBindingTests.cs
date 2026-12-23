@@ -13,18 +13,20 @@ public sealed class DescriptionBindingTests
     [Fact]
     public void OpenDeclarationsAgreeWithTheBoundStaticLists()
     {
-        Type[] closed =
-        [
-            typeof(GeneticAlgorithm<RealVector>), typeof(CycleAlgorithm<RealVector, State>),
-            typeof(SharingAlgorithm<RealVector, State>), typeof(CountedOperator<Mutation, RealVector>),
-            typeof(CountedAlgorithm<RealVector, State, AlgorithmCallObservation<RealVector, State>>),
-            typeof(AfterOperatorCountTerminator<RealVector>), typeof(TournamentSelector<RealVector>),
-            typeof(ProblemEvaluator<RealVector>), typeof(PipelineMutator<RealVector>)
-        ];
+        // Closes each entry by the name of its type arguments, so that a new entry needs no row here.
+        var arguments = new Dictionary<string, Type>
+        {
+            ["TCandidate"] = typeof(RealVector),
+            ["TSearchState"] = typeof(State),
+            ["TOperation"] = typeof(Mutation),
+            ["TObservation"] = typeof(AlgorithmCallObservation<RealVector, State>)
+        };
         foreach (var (id, type) in Catalog.Types)
         {
             var open = Catalog.Describe(id);
-            var slot = type.IsGenericTypeDefinition ? closed.Single(t => t.GetGenericTypeDefinition() == type) : type;
+            var slot = type.IsGenericTypeDefinition
+                ? type.MakeGenericType([.. type.GetGenericArguments().Select(argument => arguments[argument.Name])])
+                : type;
             var bound = open.Bind(slot);
 
             bound.ConfigurationType.ShouldBe(slot);

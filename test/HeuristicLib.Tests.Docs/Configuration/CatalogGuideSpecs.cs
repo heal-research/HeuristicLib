@@ -45,7 +45,7 @@ public sealed class CatalogGuideSpecs
         // The list of core entries on the catalogs page.
         catalog.Types.Keys.ShouldBe<string>(
         [
-            "GeneticAlgorithm", "CycleAlgorithm", "SharingAlgorithm", "CountedAlgorithm",
+            "GeneticAlgorithm", "EvolutionStrategy", "NSGA2", "CMAEvolutionStrategy", "CycleAlgorithm", "SharingAlgorithm", "CountedAlgorithm",
             "RealVector.UniformDistributedCreator", "RealVector.DiscreteCrossover", "RealVector.GaussianMutator",
             "Permutation.RandomPermutationCreator", "Permutation.CosaCrossover", "Permutation.CyclicCrossover",
             "Permutation.CyclicCrossover2", "Permutation.EdgeRecombinationCrossover",
@@ -54,7 +54,11 @@ public sealed class CatalogGuideSpecs
             "Permutation.UniformLikeCrossover", "Permutation.InsertionMutator", "Permutation.InversionMutator",
             "Permutation.ScrambleMutator", "Permutation.Swap3Mutator", "Permutation.SwapMutator",
             "Permutation.TranslocationInversionMutator", "Permutation.TranslocationMutator",
-            "PipelineMutator", "Counted", "TournamentSelector", "ProblemEvaluator", "AfterOperatorCountTerminator", "Counter"
+            "BestSelector", "WorstSelector", "RandomSelector", "TournamentSelector", "ProportionalSelector", "LinearRankSelector",
+            "GeneralizedRankSelector", "ParetoCrowdingTournamentSelector", "EliteSelector", "GenderSpecificSelector",
+            "ObjectiveProjectingSelector", "OrderedParentPairsSelector", "DistinctParentPairsSelector",
+            "CommaSelectionReplacer", "PlusSelectionReplacer", "ElitismReplacer", "ParetoCrowdingReplacer",
+            "PipelineMutator", "Counted", "ProblemEvaluator", "AfterOperatorCountTerminator", "Counter"
         ], ignoreOrder: true);
         catalog.Options.Values.ShouldBe<string>(["Calls", "Iterations"], ignoreOrder: true);
     }

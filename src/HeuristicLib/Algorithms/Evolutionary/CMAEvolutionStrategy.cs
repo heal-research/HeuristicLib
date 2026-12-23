@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.Representations;
@@ -28,6 +29,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// </para>
 /// </remarks>
 #pragma warning disable S101
+[Configuration("CMAEvolutionStrategy")]
 public record CMAEvolutionStrategy
 #pragma warning restore S101
     : IterativeAlgorithm<CMAEvolutionStrategy, RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, CMAEvolutionStrategyState>

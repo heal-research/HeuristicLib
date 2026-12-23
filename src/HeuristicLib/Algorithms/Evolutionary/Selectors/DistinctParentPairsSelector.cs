@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -11,6 +12,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// Genetic Programming for Symbolic Regression, IEEE Congress on Evolutionary Computation. The bounded retries and the
 /// fallback to equal pairs are specific to this implementation.
 /// </remarks>
+[Configuration("DistinctParentPairsSelector")]
 public record DistinctParentPairsSelector<TCandidate>
     : WrappingOperator<Selection, TCandidate>
 {

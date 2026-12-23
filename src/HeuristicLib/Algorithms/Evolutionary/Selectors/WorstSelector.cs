@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -9,6 +10,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// <remarks>
 /// A count above the population size returns the whole population, ordered from the worst.
 /// </remarks>
+[Configuration("WorstSelector")]
 public record WorstSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {
