@@ -60,6 +60,40 @@ public class CycleAlgorithmTests
         algorithm.ExecutionCount.ShouldBe(3);
     }
 
+    // A blocked user interface thread runs no posted work, so an await that posts to it would wait forever.
+    [Fact]
+    public void CycleAlgorithm_WithoutProgress_CompletesOnABlockedSynchronizationContext()
+    {
+        var cycle = new NoProgressAlgorithm().CycleWith(new NoProgressAlgorithm(), maximumCycles: 3);
+        var run = cycle.CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new BlockedSynchronizationContext());
+            failure = Record.Exception(() => { _ = run.Complete(); });
+        })
+        { IsBackground = true };
+
+        thread.Start();
+
+        thread.Join(TimeSpan.FromSeconds(10)).ShouldBeTrue("Complete did not return.");
+        failure.ShouldBeOfType<InvalidOperationException>();
+        run.LifecycleState.ShouldBe(RunLifecycleState.Completed);
+    }
+
+    [Fact]
+    public void CycleAlgorithm_EndlessWithoutProgress_RunsUntilCanceled()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var algorithm = new NoProgressAlgorithm { Executing = count => { if (count == 5) cancellation.Cancel(); } };
+        var run = CycleAlgorithm.Create(algorithm).CreateRun(MetaAlgorithmTestHelpers.CreateIntegerProblem(), RandomNumberGenerator.Create(42), cancellationToken: cancellation.Token);
+
+        Should.Throw<OperationCanceledException>(() => { _ = run.Complete(); });
+
+        algorithm.ExecutionCount.ShouldBe(5);
+        run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+    }
+
     [Fact]
     public void CycleAlgorithm_ContinuesWhenALaterChildProducesProgress()
     {
@@ -188,23 +222,32 @@ public class CycleAlgorithmTests
         : Algorithm<NoProgressAlgorithm, int, PopulationState<int>>
     {
         public int ExecutionCount { get; private set; }
+        public Action<int>? Executing { get; init; }
 
         // Counts the executors it builds, one per activation.
         protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(
             ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope)
         {
             ExecutionCount++;
+            Executing?.Invoke(ExecutionCount);
             return new Executor();
         }
 
         private sealed class Executor : AlgorithmExecutor<PopulationState<int>>
         {
-
             public override async IAsyncEnumerable<PopulationState<int>> RunStreamingAsync(IRandomNumberGenerator random, PopulationState<int>? initialState = null, [EnumeratorCancellation] CancellationToken ct = default)
             {
                 await Task.CompletedTask;
                 yield break;
             }
+        }
+    }
+
+    // Drops posted work, like a thread that is blocked and never pumps its queue.
+    private sealed class BlockedSynchronizationContext : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state)
+        {
         }
     }
 
