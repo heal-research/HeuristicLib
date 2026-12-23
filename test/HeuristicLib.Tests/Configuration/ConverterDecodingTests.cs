@@ -1,6 +1,5 @@
 using System.Numerics;
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Tests.TestSupport;
 using Shape = HEAL.HeuristicLib.Configuration.ParameterShape;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;

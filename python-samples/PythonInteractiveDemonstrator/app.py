@@ -134,10 +134,9 @@ def _run_regression(points_json: str, params_json: str, result_queue: mp.Queue, 
         _sys.path.append(PUBLISH_DIR)
         clr.AddReference("HEAL.HeuristicLib.PythonInterop")
 
-        from HEAL.HeuristicLib.Execution import ParameterPathExtensions
+        from HEAL.HeuristicLib import ObjectiveVector, ParameterPathExtensions
         from HEAL.HeuristicLib.PythonInterop import InteractiveSymbolicRegression
-        from HEAL.HeuristicLib.Encodings.SymbolicExpressions import ExpressionTree
-        from HEAL.HeuristicLib.Objectives import ObjectiveVector
+        from HEAL.HeuristicLib.SymbolicRegression import ExpressionTree
         from System import Func, Array, Double
 
         # --- parse points & bin by x --------------------------------------

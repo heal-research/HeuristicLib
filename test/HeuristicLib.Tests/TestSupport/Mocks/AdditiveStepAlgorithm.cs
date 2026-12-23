@@ -1,6 +1,4 @@
 using System.Runtime.CompilerServices;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 

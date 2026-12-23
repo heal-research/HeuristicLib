@@ -1,11 +1,8 @@
 #region traveling-salesperson-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems.TravelingSalesman;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.TravelingSalesman;
 #endregion traveling-salesperson-imports
 using System.Globalization;
 using System.Text.Json.Nodes;

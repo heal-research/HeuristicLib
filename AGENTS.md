@@ -49,7 +49,7 @@ A requested public rename, move or removal is an authorized breaking change: mig
 ## Repository map
 
 - `src/HeuristicLib`: core public contracts and library implementations.
-- `src/HeuristicLib.Experimental`: experimental problems, workflows and features. Its `LegacySymbolicExpressions` and `MachineLearning/Legacy` folders and their tests are scheduled for removal: change them only when the task requires it, and otherwise only report findings there.
+- `src/HeuristicLib.Experimental`: experimental problems, workflows and features. Its `SymbolicRegression/Legacy` and `MachineLearning/Legacy` folders and their tests are scheduled for removal: change them only when the task requires it, and otherwise only report findings there.
 - `src/HeuristicLib.PythonInterop`: Python integration and adapters.
 - `test`: core, Experimental, scenario, API usage and documentation suites.
 - `analyzers`: Roslyn analyzers and code fixes for repository-specific API usage rules.

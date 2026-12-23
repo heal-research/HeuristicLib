@@ -1,8 +1,6 @@
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 using static HEAL.HeuristicLib.Configuration.ConfigurationCompatibility;
 using Candidate = (string Id, HEAL.HeuristicLib.Configuration.ConfigurationCompatibility Compatibility);
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;

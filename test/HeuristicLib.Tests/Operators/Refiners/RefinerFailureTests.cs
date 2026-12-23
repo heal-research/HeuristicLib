@@ -1,10 +1,8 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Operators.Refiners;
-using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
-using SinglePointCrossover = HEAL.HeuristicLib.Encodings.RealVectors.SinglePointCrossover;
-using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+using SinglePointCrossover = HEAL.HeuristicLib.RealVectors.SinglePointCrossover;
+using UniformDistributedCreator = HEAL.HeuristicLib.RealVectors.UniformDistributedCreator;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Refiners;
 

@@ -1,5 +1,3 @@
-using HEAL.HeuristicLib.Numerics;
-
 namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>Stores a <see cref="CountOrFraction"/> as an integer count or a real fraction.</summary>

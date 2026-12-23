@@ -1,5 +1,3 @@
-using HEAL.HeuristicLib.SearchSpaces;
-
 namespace HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 /// <summary>Records the random streams that the calls of wrapped operators receive.</summary>

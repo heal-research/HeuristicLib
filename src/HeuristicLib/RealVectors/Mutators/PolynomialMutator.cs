@@ -1,0 +1,121 @@
+using HEAL.HeuristicLib.Operators;
+
+namespace HEAL.HeuristicLib.RealVectors;
+
+/// <summary>
+/// Applies bounded polynomial mutation with distribution index <see cref="Eta"/>.
+/// </summary>
+/// <remarks>
+/// Described as polynomial mutation by Deb and Goyal (1996), A Combined Genetic Adaptive Search (GeneAS) for
+/// Engineering Design, Computer Science and Informatics 26(4). This operator follows the bounded variant of the NSGA-II
+/// reference implementation published by the Kanpur Genetic Algorithms Laboratory, which pymoo and jMetal also use.
+/// </remarks>
+public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
+{
+    public ValueArray<ICandidateInvariant<RealVector>> Requires => [new RealVectorBounds([-double.MaxValue], [double.MaxValue])];
+
+    /// <summary>
+    /// The result is clamped to the search space bounds, so length and bounds both survive at any distribution index.
+    /// </summary>
+    public bool? Ensures(ICandidateInvariant<RealVector> invariant) => invariant switch
+    {
+        RealVectorLength or RealVectorBounds => true,
+        _ => null
+    };
+
+    /// <summary>The distribution index. Larger values keep the mutant closer to its parent.</summary>
+    /// <remarks>
+    /// Values at or below <c>-1</c> follow the same arithmetic, and the result is clamped to the bounds. Positive
+    /// infinity and <c>NaN</c> leave the selected positions unchanged.
+    /// </remarks>
+    public double Eta { get; init; } = 20;
+
+    public static Parameter<PolynomialMutator, double> EtaParameter { get; } =
+        new(nameof(Eta), static mutator => mutator.Eta, static (mutator, value) => mutator with { Eta = value });
+
+    /// <summary>
+    /// An integer is an exact count of positions to change, and a count above the vector length changes all of them. A
+    /// fraction is a per-position probability, and <c>1.0</c> means all positions.
+    /// <see langword="null"/> uses the per-position probability <c>min(0.5, 1 / length)</c>.
+    /// </summary>
+    public CountOrFraction? Positions { get; init; }
+
+    public static Parameter<PolynomialMutator, CountOrFraction?> PositionsParameter { get; } =
+        new(nameof(Positions), static mutator => mutator.Positions, static (mutator, value) => mutator with { Positions = value });
+
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [EtaParameter, PositionsParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    public override RealVector MutateCandidate(RealVector parent, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) =>
+        Mutate(parent, random, searchSpace, Eta, Positions);
+
+    public static RealVector Mutate(RealVector candidate, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace, double eta, CountOrFraction? positions = null)
+    {
+        return Mutate(candidate, random, searchSpace.Minimum, searchSpace.Maximum, eta, positions);
+    }
+
+    public static RealVector Mutate(RealVector candidate, IRandomNumberGenerator random, RealVector minimum, RealVector maximum, double eta, CountOrFraction? positions = null)
+    {
+        BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(candidate.Count, minimum, maximum);
+
+        var length = candidate.Count;
+        var selectedPositions = random.NextPositions(positions ?? CountOrFraction.FromFraction(Math.Min(0.5, 1.0 / length)), length);
+        if (length == 0)
+            return candidate;
+
+        double[] result = [.. candidate];
+        var mutationExponent = 1.0 / (eta + 1.0);
+
+        foreach (var i in selectedPositions)
+        {
+            var value = candidate[i];
+            var lowerBound = minimum.BroadcastAt(i);
+            var upperBound = maximum.BroadcastAt(i);
+            var range = upperBound - lowerBound;
+            if (range == 0)
+                continue;
+
+            // Work in half units when the width of finite bounds overflows.
+            var scale = double.IsFinite(range) ? 1.0 : 0.5;
+            var scaledRange = double.IsFinite(range) ? range : (upperBound * 0.5) - (lowerBound * 0.5);
+            var distanceFromLowerBound = ((value * scale) - (lowerBound * scale)) / scaledRange;
+            var distanceFromUpperBound = ((upperBound * scale) - (value * scale)) / scaledRange;
+
+            var sample = random.NextDouble();
+            double mutationOffset;
+
+            if (sample <= 0.5)
+            {
+                var distanceToBoundary = 1.0 - distanceFromLowerBound;
+                var distribution = (2.0 * sample) + ((1.0 - (2.0 * sample)) * Math.Pow(distanceToBoundary, eta + 1.0));
+                mutationOffset = Math.Pow(distribution, mutationExponent) - 1.0;
+            }
+            else
+            {
+                var distanceToBoundary = 1.0 - distanceFromUpperBound;
+                var distribution = (2.0 * (1.0 - sample)) + (2.0 * (sample - 0.5) * Math.Pow(distanceToBoundary, eta + 1.0));
+                mutationOffset = 1.0 - Math.Pow(distribution, mutationExponent);
+            }
+
+            // An undefined offset, as from a NaN Eta, or a zero offset leaves the position unchanged.
+            if (double.IsNaN(mutationOffset) || mutationOffset == 0.0)
+                continue;
+
+            // Halving the value would lose a subnormal coordinate, so only an overflowing range takes the half-unit path.
+#pragma warning disable S1244 // exact comparison is the intended semantics here
+            var mutatedValue = scale == 1.0
+                ? value + (mutationOffset * scaledRange)
+                : 2 * ((value * 0.5) + (mutationOffset * scaledRange));
+#pragma warning restore S1244
+            if (mutatedValue < lowerBound)
+                mutatedValue = lowerBound;
+            else if (mutatedValue > upperBound)
+                mutatedValue = upperBound;
+
+            result[i] = mutatedValue;
+        }
+
+        return RealVector.Clamp(RealVector.FromOwnedArray(result), minimum, maximum);
+    }
+}

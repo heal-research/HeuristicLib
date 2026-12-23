@@ -1,5 +1,5 @@
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.IntegerVectors;
+using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 

@@ -1,16 +1,15 @@
 #region problem-function-imports
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib;
 using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.RealVectors;
 #endregion problem-function-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Problems.QuadraticAssignment;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Problems.TravelingSalesman;
-using HEAL.HeuristicLib.Random;
-using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.QuadraticAssignment;
+using HEAL.HeuristicLib.TestFunctions;
+using HEAL.HeuristicLib.TravelingSalesman;
+using UniformDistributedCreator = HEAL.HeuristicLib.RealVectors.UniformDistributedCreator;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Fundamentals;
 
@@ -119,7 +118,7 @@ public sealed class ProblemDocumentationSpecs
 
     private static double Evaluate<TSelf, TCandidate, TSearchSpace>(SingleSolutionProblem<TSelf, TCandidate, TSearchSpace> problem, TCandidate candidate)
         where TSelf : Problem<TSelf, TCandidate, TSearchSpace>
-        where TSearchSpace : class, HEAL.HeuristicLib.SearchSpaces.ISearchSpace<TCandidate>
+        where TSearchSpace : class, HEAL.HeuristicLib.ISearchSpace<TCandidate>
     {
         return problem.Evaluate(candidate, RandomNumberGenerator.Create(seed: 0), TestContext.Current.CancellationToken)[0];
     }

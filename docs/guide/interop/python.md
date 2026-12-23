@@ -42,13 +42,16 @@ Run this script from the repository root:
 
 Call `load("coreclr")` before importing `clr`. Add the publish directory to `sys.path` before calling `clr.AddReference`.
 
+In a notebook or the interactive Python prompt, also call `clr.setPreload(False)` before the first import from `HEAL.HeuristicLib`. Otherwise pythonnet loads every type of a namespace on import and stops at a generic type it cannot represent.
+
 ### If loading fails
 
-| Where it fails               | What to check                                                                                  |
-| ---------------------------- | ---------------------------------------------------------------------------------------------- |
-| `from pythonnet import load` | Use the environment where you installed pythonnet.                                             |
-| `load("coreclr")`            | Check that the .NET runtime is available and that you load it before importing `clr`.          |
-| `clr.AddReference(...)`      | Inspect `publish_dir`. Run from the repository root and check that the published DLL is there. |
+| Where it fails                      | What to check                                                                                                                                        |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `from pythonnet import load`        | Use the environment where you installed pythonnet.                                                                                                   |
+| `load("coreclr")`                   | Check that the .NET runtime is available and that you load it before importing `clr`.                                                                |
+| `clr.AddReference(...)`             | Inspect `publish_dir`. Run from the repository root and check that the published DLL is there.                                                       |
+| `from HEAL.HeuristicLib import ...` | If a notebook or the interactive prompt reports `Failed to create Python type`, restart it and call `clr.setPreload(False)` before the first import. |
 
 Once the symbol list prints, continue in the same process or prepend the setup above to your script.
 

@@ -2,7 +2,7 @@
 
 Fit a predictor on training rows, then measure its predictions on held-out rows. Keep the target column separate from the inputs so the predictor sees only the features it will have when you use it.
 
-The types on this page live in `HEAL.HeuristicLib.Data` for tabular values, `HEAL.HeuristicLib.MachineLearning` for predictors, metrics and scaling, and `HEAL.HeuristicLib.Numerics` for descriptive and running statistics.
+The types on this page live in `HEAL.HeuristicLib.MachineLearning` for tabular values, predictors, metrics and scaling, and `HEAL.HeuristicLib.Numerics` for descriptive and running statistics.
 
 ## Represent regression data
 

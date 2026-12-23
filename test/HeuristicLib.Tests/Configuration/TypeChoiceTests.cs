@@ -1,14 +1,9 @@
-using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 using HEAL.HeuristicLib.Tests.Consumer;
 using HEAL.HeuristicLib.Tests.TestSupport;
-using State = HEAL.HeuristicLib.Algorithms.PopulationState<HEAL.HeuristicLib.Encodings.RealVectors.RealVector>;
+using State = HEAL.HeuristicLib.PopulationState<HEAL.HeuristicLib.RealVectors.RealVector>;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;

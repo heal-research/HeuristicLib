@@ -1,5 +1,3 @@
-using HEAL.HeuristicLib.Operators;
-
 namespace HEAL.HeuristicLib.Execution;
 
 /// <summary>Adds behavior, such as timing, counting or retry, around calls to an executor's operation method.</summary>

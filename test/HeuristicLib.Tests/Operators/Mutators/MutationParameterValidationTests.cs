@@ -1,9 +1,8 @@
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.IntegerVectors;
+using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
-using IntegerUniformMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformMutator;
+using IntegerUniformMutator = HEAL.HeuristicLib.IntegerVectors.UniformMutator;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Mutators;
 

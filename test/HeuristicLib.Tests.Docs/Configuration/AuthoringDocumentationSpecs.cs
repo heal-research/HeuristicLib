@@ -1,16 +1,15 @@
 #region nudge-imports
+using HEAL.HeuristicLib;
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.RealVectors;
 #endregion nudge-imports
 #region nudge-host-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Evolutionary;
 #endregion nudge-host-imports
 using System.Text.Json.Nodes;
-using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Configuration;
 

@@ -34,7 +34,7 @@ public sealed class ChildResolutionAnalyzer : DiagnosticAnalyzer
         if (context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol is not IMethodSymbol target
             || target.IsStatic
             || !IsConstructionHook(target)
-            || !HasContract(target.ContainingType, "IConfigurationNode"))
+            || !HasContract(target.ContainingType, ExecutionTypes.ConfigurationNode))
             return;
 
         // A bridge delegates to its own hook. A child of the same type is still a different receiver.
@@ -47,12 +47,12 @@ public sealed class ChildResolutionAnalyzer : DiagnosticAnalyzer
     // Configurations build through CreateExecutionNode or an operation-specific CreateExecutor hook, using the supplied scope.
     private static bool IsConstructionHook(IMethodSymbol target) =>
         target is { Name: "CreateExecutor" or "CreateExecutionNode", Parameters.Length: 1 }
-        && ExecutionTypes.Is(target.Parameters[0].Type, "ResolutionScope")
+        && ExecutionTypes.Is(target.Parameters[0].Type, ExecutionTypes.ResolutionScope)
         && IsExecutionNodeType(target.ReturnType);
 
     private static bool IsExecutionNodeType(ITypeSymbol type) => type switch
     {
-        INamedTypeSymbol named => HasContract(named, "IExecutionNode"),
+        INamedTypeSymbol named => HasContract(named, ExecutionTypes.ExecutionNode),
         ITypeParameterSymbol parameter => parameter.ConstraintTypes.Any(IsExecutionNodeType),
         _ => false
     };
@@ -62,9 +62,9 @@ public sealed class ChildResolutionAnalyzer : DiagnosticAnalyzer
         for (var symbol = context.SemanticModel.GetEnclosingSymbol(invocation.SpanStart, context.CancellationToken);
              symbol is not null; symbol = symbol.ContainingSymbol)
         {
-            if (symbol is IMethodSymbol method && method.Parameters.Any(static parameter => ExecutionTypes.Is(parameter.Type, "ResolutionScope")))
+            if (symbol is IMethodSymbol method && method.Parameters.Any(static parameter => ExecutionTypes.Is(parameter.Type, ExecutionTypes.ResolutionScope)))
                 return true;
-            if (symbol is INamedTypeSymbol type && HasContract(type, "IExecutionNode"))
+            if (symbol is INamedTypeSymbol type && HasContract(type, ExecutionTypes.ExecutionNode))
                 return true;
         }
         return false;

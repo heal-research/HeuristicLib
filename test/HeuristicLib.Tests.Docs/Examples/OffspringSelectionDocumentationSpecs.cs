@@ -1,13 +1,9 @@
 #region osga-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Problems.TravelingSalesman;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.TravelingSalesman;
 #endregion osga-imports
 using System.Text.Json.Nodes;
 

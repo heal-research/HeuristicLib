@@ -254,7 +254,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     text: "Catalogs",
                     items: [
                         { text: "Algorithms and defaults", link: "/reference/algorithms" },
-                        { text: "Operators by encoding", link: "/reference/operators" },
+                        { text: "Operators by representation", link: "/reference/operators" },
                         { text: "Problems and test functions", link: "/reference/problems" },
                         { text: "Analyzers and traces", link: "/reference/analyzers" },
                     ],

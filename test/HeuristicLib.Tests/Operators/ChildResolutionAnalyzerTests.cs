@@ -1,5 +1,4 @@
 using HEAL.HeuristicLib.Analyzers.Diagnostics;
-using HEAL.HeuristicLib.Operators.Crossovers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -11,15 +10,12 @@ public class ChildResolutionAnalyzerTests
 {
     private const string Preamble = """
         using System.Collections.Generic;
+        using HEAL.HeuristicLib;
         using HEAL.HeuristicLib.Algorithms;
         using HEAL.HeuristicLib.Execution;
         using HEAL.HeuristicLib.Operators;
-        using HEAL.HeuristicLib.Operators.Crossovers;
-        using HEAL.HeuristicLib.Problems;
-        using HEAL.HeuristicLib.Random;
-        using HEAL.HeuristicLib.SearchSpaces;
-        using SS = HEAL.HeuristicLib.SearchSpaces.ISearchSpace<int>;
-        using P = HEAL.HeuristicLib.Problems.IProblem<int, HEAL.HeuristicLib.SearchSpaces.ISearchSpace<int>>;
+        using SS = HEAL.HeuristicLib.ISearchSpace<int>;
+        using P = HEAL.HeuristicLib.IProblem<int, HEAL.HeuristicLib.ISearchSpace<int>>;
 
         file record ChildCrossover : Crossover<int>
         {
@@ -310,7 +306,7 @@ public class ChildResolutionAnalyzerTests
     public async Task Reports_WhenASameTypeChildBypassesResolutionThroughTheProtectedHook()
     {
         var diagnostics = await AnalyzeAsync(Preamble + """
-            file sealed record RecursiveLeaf : HEAL.HeuristicLib.Operators.Mutators.Mutator<int>
+            file sealed record RecursiveLeaf : HEAL.HeuristicLib.Operators.Mutator<int>
             {
                 public RecursiveLeaf? Child { get; init; }
                 protected override IMutationExecutor<int> CreateExecutor<TRunSearchState>(ResolutionScope<int, SS, P, TRunSearchState> scope) =>

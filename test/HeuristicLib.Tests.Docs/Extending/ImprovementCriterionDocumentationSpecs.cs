@@ -1,7 +1,7 @@
 #region improvement-criterion-imports
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.RealVectors;
 #endregion improvement-criterion-imports
 
 namespace HEAL.HeuristicLib.Tests.Docs.Extending;

@@ -33,7 +33,7 @@ Creators such as `UniformDistributedCreator` and `RandomPermutationCreator` use 
 
 ## Choose an engine
 
-An engine produces the raw 64-bit draws, and the generator derives every value from them the same way. `RandomNumberGenerator.Create(seed)` uses the PCG64-DXSM engine, a member of the PCG family (O'Neill, 2014). Pass `RandomProfile.Philox` or `RandomProfile.System` as a second argument to select a different engine. Philox is the counter-based engine of Salmon et al. (2011).
+An engine produces the raw 64-bit draws, and the generator derives every value from them the same way. `RandomNumberGenerator.Create(seed)` uses the PCG64-DXSM engine, a member of the PCG family (O'Neill, 2014). Pass `RandomProfile.Philox` or `RandomProfile.System` as a second argument to select a different engine. Philox is the counter-based engine of Salmon et al. (2011). The engines and the interfaces for a profile of your own are in `HEAL.HeuristicLib.Random`.
 
 `RandomProfile.System` derives a 32-bit seed from the seed and fork keys. `System.Random` treats opposite seeds alike, so streams can collide. HeuristicLib takes the top 53 bits of eight `NextBytes` bytes, producing different doubles from `System.Random.NextDouble()`.
 

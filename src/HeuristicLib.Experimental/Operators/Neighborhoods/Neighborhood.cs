@@ -1,10 +1,6 @@
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
 
-namespace HEAL.HeuristicLib.Operators.Neighborhoods;
+namespace HEAL.HeuristicLib.Operators;
 
 /// <summary>
 /// A neighborhood's moves, their application and their evaluation, configured as one operator that performs all three

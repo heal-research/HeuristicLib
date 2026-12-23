@@ -1,13 +1,11 @@
 #region fixed-cardinality-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.BoolVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators.Creators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.BoolVectors;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.LocalSearch;
+using HEAL.HeuristicLib.Operators;
 #endregion fixed-cardinality-imports
 using System.Globalization;
-using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Fundamentals;
 

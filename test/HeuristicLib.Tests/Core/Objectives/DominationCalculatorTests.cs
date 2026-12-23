@@ -1,0 +1,47 @@
+namespace HEAL.HeuristicLib.Tests.Core.Objectives;
+
+public class DominationCalculatorTests
+{
+    [Fact]
+    public void Singleton_IsTheEntireFirstFront()
+    {
+        var only = EvaluatedCandidate.From(1, new ObjectiveVector(1.0));
+        var population = new[] { only };
+
+        DominationCalculator.CalculateBestParetoFront(population, SingleObjective.Minimize)
+            .ShouldHaveSingleItem().ShouldBeSameAs(only);
+        var fronts = DominationCalculator.CalculateAllParetoFronts(population, SingleObjective.Minimize, out var ranks);
+        fronts.ShouldHaveSingleItem().ShouldHaveSingleItem().ShouldBeSameAs(only);
+        ranks.ShouldBe([0]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RepeatedReference_RanksEachOccurrenceIndependently(bool dominateOnEquals)
+    {
+        var better = EvaluatedCandidate.From(1, new ObjectiveVector(1.0));
+        var worse = EvaluatedCandidate.From(2, new ObjectiveVector(2.0));
+        var population = new[] { better, better, worse };
+
+        var fronts = DominationCalculator.CalculateAllParetoFronts(population, SingleObjective.Minimize, out var ranks, dominateOnEquals);
+
+        ranks.ShouldBe(dominateOnEquals ? new[] { 0, 1, 2 } : new[] { 0, 0, 1 });
+        fronts.SelectMany(front => front).ShouldBe(population);
+        fronts[^1].ShouldHaveSingleItem().ShouldBeSameAs(worse);
+    }
+
+    [Fact]
+    public void IncomparableCandidates_KeepTheExistingTraversalOrder()
+    {
+        var objective = MultiObjective.Minimize(2);
+        var population = Enumerable.Range(0, 3).Select(i => EvaluatedCandidate.From(i, new ObjectiveVector(i, 2 - i))).ToArray();
+
+        var best = DominationCalculator.CalculateBestParetoFront(population, objective);
+        var fronts = DominationCalculator.CalculateAllParetoFronts(population, objective, out var ranks);
+
+        best.Select(item => item.Candidate).ShouldBe([0, 2, 1]);
+        fronts.ShouldHaveSingleItem().ShouldBe(best);
+        ranks.ShouldBe([0, 0, 0]);
+    }
+}

@@ -1,5 +1,3 @@
-using HEAL.HeuristicLib.Execution;
-
 namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>Lets a configuration document select a generic argument by name.</summary>

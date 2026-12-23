@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Random;
 using HEAL.HeuristicLib.Tests.TestSupport;
 
 namespace HEAL.HeuristicLib.Tests.Random;

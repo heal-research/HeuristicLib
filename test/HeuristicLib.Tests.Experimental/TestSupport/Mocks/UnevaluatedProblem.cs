@@ -1,6 +1,3 @@
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
-
 namespace HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 // A problem whose candidates a test only creates or varies, never evaluates.

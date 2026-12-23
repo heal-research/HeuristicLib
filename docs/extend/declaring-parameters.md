@@ -19,7 +19,7 @@ Make the record `partial` and mark every public init property. This mutator move
 
 <<< ../../test/HeuristicLib.Tests.Docs/Configuration/AuthoringDocumentationSpecs.cs#nudge-mutator{csharp}
 
-`[Parameter]` is in the `HEAL.HeuristicLib.Execution` namespace. `[Configuration]` is independent of it. It lists the type in [catalogs](/extend/configuration) and can be left out.
+`[Parameter]` is in the `HEAL.HeuristicLib` namespace. `[Configuration]` is independent of it. It lists the type in [catalogs](/extend/configuration) and can be left out.
 
 On a positional record, mark the property of the record parameter with `[property: Parameter]`:
 

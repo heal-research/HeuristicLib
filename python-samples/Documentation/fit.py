@@ -15,10 +15,9 @@ sys.path.append(str(publish_dir))
 clr.AddReference("HEAL.HeuristicLib.PythonInterop")
 
 from System import Array, Double, Func
-from HEAL.HeuristicLib.Encodings.SymbolicExpressions import ExpressionTree
-from HEAL.HeuristicLib.Execution import ParameterPathExtensions
-from HEAL.HeuristicLib.Objectives import ObjectiveVector
+from HEAL.HeuristicLib import ObjectiveVector, ParameterPathExtensions
 from HEAL.HeuristicLib.PythonInterop import InteractiveSymbolicRegression
+from HEAL.HeuristicLib.SymbolicRegression import ExpressionTree
 
 x = Array[Double]([-2.0, -1.0, 0.0, 1.0, 2.0])
 y = Array[Double]([5.0, 2.0, 1.0, 2.0, 5.0])

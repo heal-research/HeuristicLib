@@ -1,0 +1,55 @@
+using HEAL.HeuristicLib.PartialProblems;
+
+namespace HEAL.HeuristicLib.Interop.TreeSearchLib;
+
+public class CandidateTreeSearchState<T, TS, TP, TM> : GenotypeAwareTreeSearchState<T, TS, TP, TM>
+    where TP : class, IPartialSolutionProblem<T, TS>
+    where TS : class, ISearchSpace<T>
+{
+    public CandidateTreeSearchState(T genotype, TreeSearchContext context) : base(context)
+    {
+        Genotype = genotype;
+        Bound = BoundsEvaluator.Evaluate(genotype, RandomNumberGenerator.NoRandom);
+        var t = IsTerminal = Problem.IsTerminal(genotype, RandomNumberGenerator.NoRandom);
+        if (!t)
+            return;
+
+        Quality = Problem.Evaluate([genotype], RandomNumberGenerator.NoRandom)[0];
+    }
+
+    public CandidateTreeSearchState(CandidateTreeSearchState<T, TS, TP, TM> parent, TM move) : base(parent.Context)
+    {
+        var g = Genotype = Applier.Apply(parent.Genotype, move, RandomNumberGenerator.NoRandom);
+        Bound = BoundsEvaluator.Evaluate(parent.Bound, parent.Genotype, move, RandomNumberGenerator.NoRandom);
+        var t = IsTerminal = Problem.IsTerminal(g, RandomNumberGenerator.NoRandom);
+        if (!t)
+            return;
+
+        if (parent.Quality != null)
+            Quality = Evaluator.Evaluate(parent.Quality, parent.Genotype, move, RandomNumberGenerator.NoRandom);
+        else
+            Quality = Problem.Evaluate([g], RandomNumberGenerator.NoRandom)[0];
+    }
+
+    protected CandidateTreeSearchState(CandidateTreeSearchState<T, TS, TP, TM> other) : base(other)
+    {
+        Genotype = other.Genotype;
+        Bound = other.Bound;
+        IsTerminal = other.IsTerminal;
+        Quality = other.Quality;
+    }
+
+    protected override ObjectiveVector? Quality { get; }
+    protected override ObjectiveVector Bound { get; }
+    protected override bool IsTerminal { get; }
+    protected override T Genotype { get; }
+
+    protected override CandidateTreeSearchState<T, TS, TP, TM> Copy() => new(this);
+
+    protected override IEnumerable<TM> Branches() =>
+        Creator.Moves(Genotype, RandomNumberGenerator.NoRandom);
+
+    protected override CandidateTreeSearchState<T, TS, TP, TM> Branch(TM move) => new(this, move);
+
+    protected override ObjectiveDirections Objective => Problem.Objective;
+}

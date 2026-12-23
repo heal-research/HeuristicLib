@@ -1,7 +1,4 @@
-using HEAL.HeuristicLib.Encodings.BoolVectors;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.BoolVectors;
 
 namespace HEAL.HeuristicLib.Tests.Execution;
 

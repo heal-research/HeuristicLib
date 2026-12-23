@@ -23,7 +23,7 @@ Choose a representation that makes invalid candidates difficult to express. A pe
 
 ## Define a real vector space
 
-Each space lives in the namespace of its encoding, here `HEAL.HeuristicLib.Encodings.RealVectors`:
+Each space lives in the namespace of its representation, here `HEAL.HeuristicLib.RealVectors`:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/SearchSpaceDocumentationSpecs.cs#real-vector-space{csharp}
 
@@ -77,7 +77,7 @@ number of set elements, is accepted.
 
 The check compares declarations and does not run operators. An operator that declares nothing about an invariant is
 not reported, so the warning above still applies to custom operators. Test what an operator declares with
-`OperatorContractVerification.Verify`.
+`OperatorContractVerification.Verify` from `HEAL.HeuristicLib.Operators`.
 
 See [Validation and invariants](/guide/fundamentals/invariants-and-validation) for the contracts, the two checks, how
 to opt out with `validate: false`, and how to test that a declared contract actually holds.

@@ -1,10 +1,8 @@
 using System.Reflection;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Problems.TravelingSalesman;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
+using HEAL.HeuristicLib.TravelingSalesman;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -28,10 +26,10 @@ public class OperatorCompatibilityTests
     private static bool AlgorithmUsingProblemDoesCompile(Type algorithmType, Type problemType)
     {
         var code = $@"
-      using HEAL.HeuristicLib.Algorithms;
+      using HEAL.HeuristicLib;
       var algorithm = new {GetCompilableName(algorithmType)}();
       {GetCompilableName(problemType)} problem = null;
-      var rng = HEAL.HeuristicLib.Random.RandomNumberGenerator.Create(0);
+      var rng = HEAL.HeuristicLib.RandomNumberGenerator.Create(0);
       algorithm.RunStreaming(problem, rng);
     ";
 

@@ -1,48 +1,31 @@
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Operators;
 
-/// <summary>Identifies combining parent groups into offspring when declaring an operator slot.</summary>
-public sealed class Crossover : IItemOperation<Crossover>
+/// <remarks>
+/// Derive directly from this base when the crossover needs direct control over its execution structure.
+/// Use <see cref="StatelessCrossover{TCandidate,TSearchSpace,TProblem}"/> when no mutable execution data is needed.
+/// <para>
+/// The type arguments are the search space and problem this crossover is written for. The base bridges to whatever a
+/// run requests, and a request the crossover was not written for is reported when the execution graph is built. A
+/// crossover that owns children stays agnostic and derives from <see cref="WrappingOperator{Crossover, TCandidate}"/> or
+/// <see cref="MultiOperator{Crossover, TCandidate}"/> instead.
+/// </para>
+/// </remarks>
+public abstract record Crossover<TCandidate, TSearchSpace, TProblem>
+    : Operator<Crossover, TCandidate, TSearchSpace, TProblem, ICrossoverExecutor<TCandidate>>
+    where TSearchSpace : class, ISearchSpace<TCandidate>
+    where TProblem : class, IProblem<TCandidate, TSearchSpace>;
+
+public abstract record Crossover<TCandidate, TSearchSpace>
+    : Crossover<TCandidate, TSearchSpace, IProblem<TCandidate, TSearchSpace>>
+    where TSearchSpace : class, ISearchSpace<TCandidate>;
+
+public abstract record Crossover<TCandidate>
+    : Crossover<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>>;
+
+public abstract class CrossoverExecutor<TCandidate>
+    : ICrossoverExecutor<TCandidate>
 {
-    static bool IOperation<Crossover>.IsExecutor<TCandidate, TSearchState>(IExecutor executor) =>
-        executor is ICrossoverExecutor<TCandidate>;
-
-    static IExecutor IOperation<Crossover>.Wrap<TCandidate, TSearchState, TWrapper>(IExecutor executor, TWrapper wrapper) =>
-        new WrappedExecutor<TCandidate, TWrapper>(executor, wrapper);
-
-    static IExecutor IItemOperation<Crossover>.Route<TCandidate, TSearchState>(WeightedRouter<IExecutor> children) =>
-        new RoutedExecutor<TCandidate>(children);
-
-    static bool IOperation<Crossover>.SupportsCandidateWork => true;
-
-    private readonly struct Invocation<TCandidate>(ICrossoverExecutor<TCandidate> executor,
-        IReadOnlyList<Parents<TCandidate>> parents, IRandomNumberGenerator random) : IInvocation<IReadOnlyList<TCandidate>>
-    {
-        private readonly ICrossoverExecutor<TCandidate> executor = executor;
-        private readonly IRandomNumberGenerator random = random;
-
-        public IRandomNumberGenerator Random => random;
-
-        public IReadOnlyList<TCandidate> Proceed(IExecutor? executor = null, IRandomNumberGenerator? random = null) =>
-            ((ICrossoverExecutor<TCandidate>?)executor ?? this.executor).Cross(parents, random ?? this.random);
-
-        public int CountCandidateWork(IReadOnlyList<TCandidate> result) => result.Count;
-    }
-
-    private sealed class WrappedExecutor<TCandidate, TWrapper>(IExecutor executor, TWrapper wrapper)
-        : WrappingExecutor<ICrossoverExecutor<TCandidate>, TWrapper>(executor, wrapper), ICrossoverExecutor<TCandidate>
-        where TWrapper : struct, IInvocationWrapper
-    {
-        public IReadOnlyList<TCandidate> Cross(IReadOnlyList<Parents<TCandidate>> parents, IRandomNumberGenerator random) =>
-            Wrapper.Invoke<Invocation<TCandidate>, IReadOnlyList<TCandidate>>(new(Executor, parents, random));
-    }
-
-    private sealed class RoutedExecutor<TCandidate>(WeightedRouter<IExecutor> children)
-        : RoutingExecutor<ICrossoverExecutor<TCandidate>>(children), ICrossoverExecutor<TCandidate>
-    {
-        public IReadOnlyList<TCandidate> Cross(IReadOnlyList<Parents<TCandidate>> parents, IRandomNumberGenerator random) =>
-            Children.Route(parents, random, (child, batch, batchRandom) => child.Cross(batch, batchRandom));
-    }
+    public abstract IReadOnlyList<TCandidate> Cross(IReadOnlyList<Parents<TCandidate>> parents, IRandomNumberGenerator random);
 }

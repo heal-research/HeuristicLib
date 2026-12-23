@@ -1,7 +1,5 @@
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.Tests.Consumer;
 using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 

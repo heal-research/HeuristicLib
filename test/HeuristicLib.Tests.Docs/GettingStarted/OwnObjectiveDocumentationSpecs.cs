@@ -1,9 +1,7 @@
 #region getting-started-own-objective-imports
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.RealVectors;
 #endregion getting-started-own-objective-imports
-using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib.Tests.Docs.GettingStarted;
 

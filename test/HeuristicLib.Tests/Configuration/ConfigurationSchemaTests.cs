@@ -1,11 +1,7 @@
 using System.Text.Json.Nodes;
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 using Shape = HEAL.HeuristicLib.Configuration.ParameterShape;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;

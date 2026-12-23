@@ -1,7 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using CsCheck;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Creators;
@@ -60,7 +58,7 @@ public abstract class CreatorContractTests<TCandidate, TSearchSpace, TProblem>
     public void EveryEncodingCreator_IsListedOrExempted()
     {
         OperatorContractGuard.AssertListed<Creation, TCandidate>(
-            static name => name.StartsWith("HEAL.HeuristicLib.Encodings.", StringComparison.Ordinal),
+            OperatorContractGuard.IsRepresentation,
             Implementations.Values.Select(create => create().GetType()), GuardExemptions);
     }
 

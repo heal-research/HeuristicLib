@@ -1,27 +1,9 @@
 using System.Reflection;
-using HEAL.HeuristicLib.Operators.Mutators;
 
 namespace HEAL.HeuristicLib.Tests.Operators;
 
 public class OperatorTopologyTests
 {
-    /// <summary>
-    /// Every operator role namespace. Adding a role means adding it here, which is what keeps the conformance
-    /// checks below a complete matrix rather than a sample.
-    /// </summary>
-    public static TheoryData<string> RoleNamespaces =>
-    [
-        "HEAL.HeuristicLib.Operators.Creators",
-        "HEAL.HeuristicLib.Operators.Crossovers",
-        "HEAL.HeuristicLib.Operators.Evaluators",
-        "HEAL.HeuristicLib.Operators.Interceptors",
-        "HEAL.HeuristicLib.Operators.Mutators",
-        "HEAL.HeuristicLib.Operators.Refiners",
-        "HEAL.HeuristicLib.Operators.Replacers",
-        "HEAL.HeuristicLib.Operators.Selectors",
-        "HEAL.HeuristicLib.Operators.Terminators"
-    ];
-
     /// <summary>
     /// The configuration contract names the operation and the candidate alone. The search space, problem and search
     /// state the run supplies arrive as method type arguments when the executor is created, so they are not part of
@@ -51,11 +33,10 @@ public class OperatorTopologyTests
         Variance(searchState).ShouldBe(expectedVariance);
     }
 
-    [Theory]
-    [MemberData(nameof(RoleNamespaces))]
-    public void OperatorConfigurations_RetainedChildOperatorsArePubliclyInspectable(string roleNamespace)
+    [Fact]
+    public void OperatorConfigurations_RetainedChildOperatorsArePubliclyInspectable()
     {
-        var hiddenChildProperties = OperatorTypesIn(roleNamespace)
+        var hiddenChildProperties = CoreTypes
             .Where(type => typeof(IOperator).IsAssignableFrom(type))
             .SelectMany(type => type.GetProperties(
                 BindingFlags.Instance |
@@ -70,11 +51,10 @@ public class OperatorTopologyTests
         hiddenChildProperties.ShouldBeEmpty();
     }
 
-    [Theory]
-    [MemberData(nameof(RoleNamespaces))]
-    public void OperatorExecutions_DoNotPubliclyExposeChildMachinery(string roleNamespace)
+    [Fact]
+    public void OperatorExecutions_DoNotPubliclyExposeChildMachinery()
     {
-        var publicChildProperties = OperatorTypesIn(roleNamespace)
+        var publicChildProperties = CoreTypes
             .Where(type => typeof(IOperatorExecutor).IsAssignableFrom(type))
             .SelectMany(type => type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
             .Where(property => property.Name.StartsWith("Child", StringComparison.Ordinal))
@@ -88,11 +68,10 @@ public class OperatorTopologyTests
     /// Configuration collections carry structural equality through their member type, so an operator configuration
     /// must not retain an ordered collection as <see cref="ImmutableArray{T}"/>, which compares by array reference.
     /// </summary>
-    [Theory]
-    [MemberData(nameof(RoleNamespaces))]
-    public void OperatorConfigurations_RetainCollectionsAsValueArray(string roleNamespace)
+    [Fact]
+    public void OperatorConfigurations_RetainCollectionsAsValueArray()
     {
-        var referenceEqualCollections = OperatorTypesIn(roleNamespace)
+        var referenceEqualCollections = CoreTypes
             .Where(type => typeof(IOperator).IsAssignableFrom(type))
             .SelectMany(type => type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
             .Where(property => property.PropertyType.IsGenericType &&
@@ -107,9 +86,6 @@ public class OperatorTopologyTests
     private static GenericParameterAttributes Variance(Type typeParameter) =>
         typeParameter.GenericParameterAttributes & GenericParameterAttributes.VarianceMask;
 
-    // Walk the compiled types and their properties so the checks also cover new and nonpublic operators.
-    private static IEnumerable<Type> OperatorTypesIn(string roleNamespace) =>
-        typeof(Mutator<,,>).Assembly
-            .GetTypes()
-            .Where(type => type.Namespace?.StartsWith(roleNamespace, StringComparison.Ordinal) == true);
+    // Walk every compiled type and its properties so the checks also cover new and nonpublic operators.
+    private static Type[] CoreTypes => typeof(Mutator<,,>).Assembly.GetTypes();
 }

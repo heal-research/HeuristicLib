@@ -10,26 +10,26 @@ namespace HEAL.HeuristicLib.Tests.Architecture;
 /// This split is what the arity reduction bought, and nothing else in the suite fails if it is lost: a role that
 /// reintroduced <c>TSearchSpace</c> on its configuration contract would compile, pass every existing test, and
 /// surface only as arity in a user's field and parameter declarations. The roles are discovered from the public
-/// Operators namespace rather than listed, so a new role added there at the wrong arity is caught on the same terms
+/// types of the main assembly rather than listed, so a new role added at the wrong arity is caught on the same terms
 /// as a regression in an existing one.
 /// </remarks>
 public sealed class RoleContractArityTests
 {
-    private const string OperatorsNamespace = "HEAL.HeuristicLib.Operators";
+    private const string MainNamespace = "HEAL.HeuristicLib";
 
     private static readonly IAssemblySymbol Main = CreateMainCompilation(FindRepositoryRoot()).Compilation.Assembly;
 
     private static readonly INamedTypeSymbol[] PublicTypes = [.. PublicTypesIn(Main.GlobalNamespace)];
 
-    private static readonly INamedTypeSymbol[] RoleExecutions = RolesDerivedFrom(Contract($"{OperatorsNamespace}.IOperatorExecutor"));
+    private static readonly INamedTypeSymbol[] RoleExecutions = RolesDerivedFrom(Contract($"{MainNamespace}.Execution.IOperatorExecutor"));
 
     public static TheoryData<string> ExecutionContracts => [.. RoleExecutions.Select(type => type.ToDisplayString())];
 
     [Fact]
     public void EveryRole_SharesTheConfigurationContractAndDeclaresItsExecution()
     {
-        INamedTypeSymbol[] expected = [Contract($"{OperatorsNamespace}.IOperator`1"), Contract($"{OperatorsNamespace}.IOperator`2")];
-        RolesDerivedFrom(Contract($"{OperatorsNamespace}.IOperator"))
+        INamedTypeSymbol[] expected = [Contract($"{MainNamespace}.IOperator`1"), Contract($"{MainNamespace}.IOperator`2")];
+        RolesDerivedFrom(Contract($"{MainNamespace}.IOperator"))
             .SequenceEqual(expected, SymbolEqualityComparer.Default).ShouldBeTrue();
         RoleExecutions.Length.ShouldBe(9);
     }
@@ -37,12 +37,12 @@ public sealed class RoleContractArityTests
     [Fact]
     public void TheSharedConsumingContractNamesOperationThenCandidateAndBuildsInOneHook()
     {
-        var contract = Contract($"{OperatorsNamespace}.IOperator`2");
+        var contract = Contract($"{MainNamespace}.IOperator`2");
         contract.TypeParameters.Select(argument => argument.Name).ShouldBe(["TOperation", "TCandidate"]);
-        contract.AllInterfaces.Contains(Contract($"{OperatorsNamespace}.IOperator"), SymbolEqualityComparer.Default).ShouldBeTrue();
+        contract.AllInterfaces.Contains(Contract($"{MainNamespace}.IOperator"), SymbolEqualityComparer.Default).ShouldBeTrue();
         PublicMethods(contract).ShouldNotContain(method => method.Name == "CreateExecutor");
 
-        var hook = PublicMethods(Contract($"{OperatorsNamespace}.IOperator`1"))
+        var hook = PublicMethods(Contract($"{MainNamespace}.IOperator`1"))
             .Where(method => method.Name == "CreateExecutor").ShouldHaveSingleItem();
         hook.TypeParameters.Select(argument => argument.Name).ShouldBe(["TSearchSpace", "TProblem", "TSearchState"]);
         SymbolEqualityComparer.Default.Equals(hook.Parameters.ShouldHaveSingleItem().Type.OriginalDefinition,
@@ -54,7 +54,7 @@ public sealed class RoleContractArityTests
     [Fact]
     public void PublicOperationParametersComeFirstInTypesAndMethods()
     {
-        var operationContract = Contract($"{OperatorsNamespace}.IOperation`1");
+        var operationContract = Contract($"{MainNamespace}.IOperation`1");
         var signatures = PublicTypes.Select(type => (Name: type.ToDisplayString(), Parameters: TypeParameters(type)))
             .Concat(PublicTypes.SelectMany(PublicMethods)
                 .SelectMany(method => DeclaredParameterLists(method)

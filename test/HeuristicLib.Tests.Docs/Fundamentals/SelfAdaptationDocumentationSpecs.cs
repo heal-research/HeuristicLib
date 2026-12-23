@@ -1,11 +1,9 @@
 #region self-adaptation-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.Composite;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.CompositeCandidates;
+using HEAL.HeuristicLib.Decoding;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.RealVectors;
 #endregion self-adaptation-imports
 
 namespace HEAL.HeuristicLib.Tests.Docs.Fundamentals;

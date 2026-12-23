@@ -1,5 +1,4 @@
 using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Objectives;
 
 namespace HEAL.HeuristicLib.MachineLearning;
 

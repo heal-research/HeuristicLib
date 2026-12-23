@@ -130,7 +130,7 @@ foreach (var diagnostic in report.Diagnostics)
 
 `algorithm.ValidateAndThrow(problem)` is the same check as a guard clause. `SearchConfigurationValidation.Validate(configuration, searchSpace)` checks any configuration — a single operator, a composition — against a space directly, without a problem. It skips the checks that need the objective or the run's types.
 
-`SearchConfigurationValidation`, `ValidationContext`, `ObjectiveValidationExtensions`, `WeightedChoiceValidationExtensions`, `ValidationReport`, `ValidationDiagnostic`, `ValidationLocation`, `ValidationSegment` and `ValidationCodes` are in the `HEAL.HeuristicLib.Execution` namespace. The report exposes its diagnostics as a `ValueArray<ValidationDiagnostic>`.
+`ValidationContext`, `ObjectiveValidationExtensions` and `WeightedChoiceValidationExtensions` are in the `HEAL.HeuristicLib.Execution` namespace. `SearchConfigurationValidation`, `ValidationReport`, `ValidationDiagnostic`, `ValidationLocation`, `ValidationSegment` and `ValidationCodes` are in `HEAL.HeuristicLib`. The report exposes its diagnostics as a `ValueArray<ValidationDiagnostic>`.
 
 Every form reports **every** failure it finds rather than stopping at the first, so one pass tells you everything to fix.
 
@@ -165,11 +165,11 @@ The walk runs once per validation and never during a run, so it costs nothing pe
 
 ## Choose the right check
 
-| Question                                                  | Use                                                                   |
-| --------------------------------------------------------- | --------------------------------------------------------------------- |
-| Can this configuration be used for this problem at all?   | `CreateRun` by default, or `Validate` and `ValidateAndThrow` up front |
-| Does this one candidate belong to the search space?       | `ISearchSpace.Contains`                                               |
-| Does my operator's output actually keep what it declares? | `OperatorContractVerification.Verify` in a test of the operator       |
+| Question                                                  | Use                                                                                                  |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Can this configuration be used for this problem at all?   | `CreateRun` by default, or `Validate` and `ValidateAndThrow` up front                                |
+| Does this one candidate belong to the search space?       | `ISearchSpace.Contains`                                                                              |
+| Does my operator's output actually keep what it declares? | `OperatorContractVerification.Verify`, from `HEAL.HeuristicLib.Operators`, in a test of the operator |
 
 Validation refuses an incompatible configuration and never repairs a candidate. An operator that can leave its space
 repairs or rejects the candidate itself. A search space that states no invariants gives the output check nothing to

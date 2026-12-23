@@ -204,7 +204,7 @@ Name a configured operator through `.Named(name)` and select that boundary expli
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-named-selection{csharp}
 
-`.Named(name)` works for algorithms and operators. The receiver’s type selects the operation. Alternatives include `NamedOperator.Create(child, name)`, `NamedAlgorithm.Create(child, name)` and implementing `INamedConfiguration`.
+`.Named(name)` is in `HEAL.HeuristicLib.Composition` and works for algorithms and operators. The receiver’s type selects the operation. Alternatives include `NamedOperator.Create(child, name)`, `NamedAlgorithm.Create(child, name)` and implementing `INamedConfiguration`.
 
 Names match all exact, case-sensitive occurrences, even across separately built configurations. A name selects the wrapper. Role selection may match both wrapper and child. Naming changes neither sharing nor caller paths. Access concrete properties on the child.
 

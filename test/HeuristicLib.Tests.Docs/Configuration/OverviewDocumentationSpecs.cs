@@ -1,6 +1,6 @@
 #region overview-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.RealVectors;
 #endregion overview-imports
 using HEAL.HeuristicLib.Configuration;
 

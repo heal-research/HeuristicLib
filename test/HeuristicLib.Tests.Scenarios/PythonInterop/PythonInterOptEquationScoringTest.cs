@@ -1,7 +1,6 @@
-using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 using HEAL.HeuristicLib.MachineLearning;
-using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.PythonInterop;
+using HEAL.HeuristicLib.SymbolicRegression;
 
 namespace HEAL.HeuristicLib.Tests.Scenarios.PythonInterop;
 

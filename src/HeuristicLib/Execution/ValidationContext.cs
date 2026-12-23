@@ -1,7 +1,4 @@
 using System.Globalization;
-using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Execution;
 

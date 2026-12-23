@@ -73,7 +73,7 @@ Use the pinned Stryker tool to check that a test consolidation preserves mutatio
 ```powershell
 dotnet tool restore
 Set-Location test/HeuristicLib.Tests
-dotnet stryker --disable-bail --mutate "**/Encodings/RealVectors/RealVector.cs"
+dotnet stryker --disable-bail --mutate "**/RealVectors/RealVector.cs"
 ```
 
 Use the `killedBy` entries in the ignored `StrykerOutput` report to see which cases caught each mutation. Preserve a case or add a replacement when it alone catches a mutation. Then run the focused tests on the final version and use the validation order below.

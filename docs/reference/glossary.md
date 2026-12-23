@@ -1,5 +1,7 @@
 # Glossary
 
+The glossary defines the concepts HeuristicLib is built on. The [guide](/guide/using) and the [reference](/reference/) cover the algorithms, representations and problems built with them.
+
 Each heading below names a **canonical term**. Related terms may be aliases or have a narrower meaning. Follow the links between definitions or [see how the concepts fit together](/guide/).
 
 <PageLookup label="Find a term" example="Try resolution scope or mutator" />
@@ -28,7 +30,7 @@ Related terms:
 - `Genotype`: `Alias`. Use when an evolutionary-algorithm-flavored distinction between encoded representation and phenotype/domain expression is useful.
 - `Solution`: `Alias`. Use in user-facing or domain-facing prose when the candidate is discussed as a possible answer to the problem. Avoid solution when the distinction between unevaluated and evaluated candidates matters.
 
-See [Encoding](#encoding), [Search space](#search-space), [Search state](#search-state).
+See [Representation](#representation), [Search space](#search-space), [Search state](#search-state).
 
 ### Search space
 
@@ -285,6 +287,12 @@ See [execution resolution](/contributing/architecture/execution-resolution) for 
 
 See [Configuration](#configuration), [Executor](#executor), [Run](#run), [Run result](#run-result), [Shared configuration](#shared-configuration).
 
+### Composition
+
+Composition builds an algorithm or operator from other configurations, for example by running them in sequence, choosing among them, repeating them or limiting their work. A configuration that does so declares its children.
+
+See [Child operator](#child-operator), [Configuration graph](#configuration-graph), [Meta-algorithm](#meta-algorithm).
+
 ### Meta-algorithm
 
 A meta-algorithm is an algorithm whose search process is defined by coordinating one or more child algorithms.
@@ -354,6 +362,12 @@ An adaptation is an optional link that applies a runtime value to an operator's 
 An adaptation configuration resolves to an `IAdaptation`, the execution node that applies the runtime value. The configuration uses reference equality: the same instance links readers and writers to one runtime value within a scope. Share the adaptation when its value must survive child scopes, including when sharing a mutator that reads it. Independent runs create independent values.
 
 See [Configuration](#configuration), [Parameter](#parameter), [Resolution scope](#resolution-scope).
+
+### Analysis
+
+Analysis observes a run and collects data about it without changing what the run computes. Observations, counters and timers capture what happens, and analyzers collect results from them. Other code may use observations and counters, for example to stop on a budget.
+
+See [Analyzer](#analyzer), [Clock](#clock), [Observation](#observation), [Trace](#trace).
 
 ### Analyzer
 
@@ -471,15 +485,15 @@ See [Analyzer](#analyzer), [Invocation wrapper](#invocation-wrapper), [Observati
 
 ## Domain vocabulary
 
-### Encoding
+### Representation
 
-An encoding is the representation scheme used to express domain-facing solutions as candidates.
+A representation is the scheme used to express domain-facing solutions as candidates.
 
-In HeuristicLib, encoding is usually reflected by the candidate type and the way a problem interprets candidates. It is not normally a separate object. Do not use encoding as a synonym for search space: the search space defines which candidate values are valid for a problem, while the encoding describes how candidate values represent possible solutions.
+In HeuristicLib, a representation is usually reflected by the candidate type and the way a problem interprets candidates. It is not normally a separate object. Do not use representation as a synonym for search space: the search space defines which candidate values are valid for a problem, while the representation describes how candidate values represent possible solutions.
 
 Related terms:
 
-- `Representation`: `Alias`. Common in optimization and evolutionary-algorithm literature.
+- `Encoding`: `Alias`. Common in evolutionary-algorithm literature.
 - `Genotype`: related evolutionary-algorithm term for the encoded candidate.
 
 See [Candidate](#candidate), [Problem](#problem), [Search space](#search-space).

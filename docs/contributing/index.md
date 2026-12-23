@@ -22,16 +22,16 @@ dotnet build --configuration Release --no-restore
 
 ## Find your way
 
-| Folder                           | Holds                                                            |
-| -------------------------------- | ---------------------------------------------------------------- |
-| `src/HeuristicLib`               | The core package: contracts, algorithms, operators and encodings |
-| `src/HeuristicLib.Experimental`  | Experimental problems, workflows and features                    |
-| `src/HeuristicLib.PythonInterop` | The Python integration                                           |
-| `test`                           | Unit, scenario, API usage, documentation and packaging suites    |
-| `analyzers`                      | Roslyn analyzers for the repository's API rules                  |
-| `docs`                           | This site                                                        |
-| `python-samples`                 | Python demonstrations with their own environment and validation  |
-| `samples`                        | Runnable C# applications                                         |
+| Folder                           | Holds                                                                  |
+| -------------------------------- | ---------------------------------------------------------------------- |
+| `src/HeuristicLib`               | The core package: contracts, algorithms, operators and representations |
+| `src/HeuristicLib.Experimental`  | Experimental problems, workflows and features                          |
+| `src/HeuristicLib.PythonInterop` | The Python integration                                                 |
+| `test`                           | Unit, scenario, API usage, documentation and packaging suites          |
+| `analyzers`                      | Roslyn analyzers for the repository's API rules                        |
+| `docs`                           | This site                                                              |
+| `python-samples`                 | Python demonstrations with their own environment and validation        |
+| `samples`                        | Runnable C# applications                                               |
 
 ## Plan the change
 

@@ -1,6 +1,6 @@
-using HEAL.HeuristicLib.Data;
-using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
-using static HEAL.HeuristicLib.Encodings.SymbolicExpressions.ExpressionDraft;
+using HEAL.HeuristicLib.MachineLearning;
+using HEAL.HeuristicLib.SymbolicRegression;
+using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Genotypes;
 

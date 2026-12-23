@@ -1,9 +1,4 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.RealVectors;
 using static HEAL.HeuristicLib.Configuration.GenericBinding;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;

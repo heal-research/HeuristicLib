@@ -1,9 +1,7 @@
 using System.Reflection;
 using System.Runtime.Loader;
-using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.Tests.TestSupport;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -17,9 +15,9 @@ public sealed class ConsumerDeclarationTests
     private const string Usings = """
         using System;
         using System.Collections.Generic;
+        using HEAL.HeuristicLib;
         using HEAL.HeuristicLib.Configuration;
-        using HEAL.HeuristicLib.Encodings.RealVectors;
-        using HEAL.HeuristicLib.Execution;
+        using HEAL.HeuristicLib.RealVectors;
         namespace Probe;
         """;
 

@@ -38,7 +38,6 @@ internal static class SourceCompilation
         global using System.Net.Http;
         global using System.Threading;
         global using System.Threading.Tasks;
-        global using HEAL.HeuristicLib.Collections;
         """, SourceParseOptions);
 
     private static readonly SyntaxTree MainOnlyGlobalUsings = CSharpSyntaxTree.ParseText(

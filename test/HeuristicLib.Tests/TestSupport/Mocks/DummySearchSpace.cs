@@ -1,5 +1,3 @@
-using HEAL.HeuristicLib.SearchSpaces;
-
 namespace HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 public sealed class DummySearchSpace<TCandidate> : ISearchSpace<TCandidate>

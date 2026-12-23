@@ -1,17 +1,13 @@
 using System.Collections.Concurrent;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
 using HEAL.HeuristicLib.MachineLearning;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.MachineLearning;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Problems.TestFunctions.BBoB;
-using HEAL.HeuristicLib.Problems.TravelingSalesman;
-using HEAL.HeuristicLib.Random;
-using RastriginFunction = HEAL.HeuristicLib.Problems.TestFunctions.RastriginFunction;
-using SphereFunction = HEAL.HeuristicLib.Problems.TestFunctions.SphereFunction;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.SymbolicRegression;
+using HEAL.HeuristicLib.TestFunctions;
+using HEAL.HeuristicLib.TestFunctions.BBoB;
+using HEAL.HeuristicLib.TravelingSalesman;
+using RastriginFunction = HEAL.HeuristicLib.TestFunctions.RastriginFunction;
+using SphereFunction = HEAL.HeuristicLib.TestFunctions.SphereFunction;
 
 namespace HEAL.HeuristicLib.PythonInterop;
 

@@ -1,6 +1,3 @@
-using HEAL.HeuristicLib.Data;
-using HEAL.HeuristicLib.Objectives;
-
 namespace HEAL.HeuristicLib.MachineLearning;
 
 public interface IPredictionMetric

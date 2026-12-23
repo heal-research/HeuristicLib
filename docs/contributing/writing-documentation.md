@@ -17,7 +17,7 @@ A page belongs to one section. Link to a page in another section rather than rep
 ## Write the text
 
 - Describe how the library works today. Do not write that it "now" works some way, and leave design history to the issues.
-- Use the terms of the [glossary](/reference/glossary).
+- Use the terms of the [glossary](/reference/glossary). Add a term only for a concept HeuristicLib is built on, not for a namespace or for a particular algorithm, representation or problem.
 - Keep sentences short. Use no semicolons except between the sources of one citation. Split the sentence instead.
 - Start a page with what the reader can do with it, in one or two sentences.
 - Cite the literature a page describes, as [developer guidelines](/contributing/developer-guidelines) § 9.10 states.

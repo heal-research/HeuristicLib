@@ -1,6 +1,3 @@
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Objectives;
-
 namespace HEAL.HeuristicLib.PythonInterop;
 
 /// <summary>A completed run's analysis values exported to Python, retaining candidate references.</summary>

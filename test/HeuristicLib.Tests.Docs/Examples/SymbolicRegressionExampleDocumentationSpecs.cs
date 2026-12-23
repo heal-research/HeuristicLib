@@ -1,11 +1,9 @@
 #region symbolic-regression-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Data;
-using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.MachineLearning;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems.MachineLearning;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.SymbolicRegression;
 #endregion symbolic-regression-imports
 using System.Globalization;
 

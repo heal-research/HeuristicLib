@@ -1,6 +1,5 @@
 using HEAL.HeuristicLib.Analyzers.CodeFixes;
 using HEAL.HeuristicLib.Analyzers.Diagnostics;
-using HEAL.HeuristicLib.Operators.Crossovers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
@@ -15,15 +14,12 @@ public class ChildResolutionCodeFixTests
 {
     private const string Preamble = """
         using System.Collections.Generic;
+        using HEAL.HeuristicLib;
         using HEAL.HeuristicLib.Algorithms;
         using HEAL.HeuristicLib.Execution;
         using HEAL.HeuristicLib.Operators;
-        using HEAL.HeuristicLib.Operators.Crossovers;
-        using HEAL.HeuristicLib.Problems;
-        using HEAL.HeuristicLib.Random;
-        using HEAL.HeuristicLib.SearchSpaces;
-        using SS = HEAL.HeuristicLib.SearchSpaces.ISearchSpace<int>;
-        using P = HEAL.HeuristicLib.Problems.IProblem<int, HEAL.HeuristicLib.SearchSpaces.ISearchSpace<int>>;
+        using SS = HEAL.HeuristicLib.ISearchSpace<int>;
+        using P = HEAL.HeuristicLib.IProblem<int, HEAL.HeuristicLib.ISearchSpace<int>>;
 
         file interface ICustomExecutor : IExecutor;
 
@@ -81,7 +77,7 @@ public class ChildResolutionCodeFixTests
     public async Task FixedCode_Compiles_ForTheProtectedLeafHook()
     {
         var fixedSource = await ApplyFixAsync(Preamble + """
-            file sealed record RecursiveLeaf : HEAL.HeuristicLib.Operators.Mutators.Mutator<int>
+            file sealed record RecursiveLeaf : HEAL.HeuristicLib.Operators.Mutator<int>
             {
                 public required RecursiveLeaf Child { get; init; }
                 protected override IMutationExecutor<int> CreateExecutor<TRunSearchState>(ResolutionScope<int, SS, P, TRunSearchState> scope) =>
@@ -96,7 +92,7 @@ public class ChildResolutionCodeFixTests
     public async Task FixedCode_Compiles_ForAFourArgumentRole()
     {
         var fixedSource = await ApplyFixAsync(Preamble + """
-            file sealed record BypassingTerminator : HEAL.HeuristicLib.Operators.Terminators.Terminator<int, SS, P, PopulationState<int>>
+            file sealed record BypassingTerminator : HEAL.HeuristicLib.Operators.Terminator<int, SS, P, PopulationState<int>>
             {
                 public required BypassingTerminator Child { get; init; }
                 protected override ITerminationExecutor<PopulationState<int>> CreateExecutor(ResolutionScope<int, SS, P, PopulationState<int>> scope) =>

@@ -1,8 +1,6 @@
-using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Analysis;
 using HEAL.HeuristicLib.Configuration;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Tests.Consumer;
 
