@@ -20,6 +20,8 @@ Minimize a score with two parents and four children. The outlined scores survive
 
 `PopulationSize` is the number of survivors. `NumberOfChildren` controls how many new candidates compete. The [defaults](/reference/algorithms#evolutionstrategydefaults) keep 15 survivors and produce 100 children using plus selection.
 
+`NumberOfChildren` takes a count or a ratio. The integer `100` creates 100 children. The real number `7.0` creates seven children per survivor, so the ratio holds when you vary `PopulationSize`. A result between two whole numbers is rounded up.
+
 For comma selection, create more children than there are places (Beyer and Schwefel, 2002). With equal sizes every child survives, so the scores cannot influence survival. Try doubling the child count while holding the evaluation budget fixed. Each generation will cost more, leaving fewer opportunities to update the population.
 
 ## Choose the next experiment
