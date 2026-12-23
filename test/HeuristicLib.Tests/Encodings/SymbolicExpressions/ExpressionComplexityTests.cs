@@ -25,6 +25,58 @@ public sealed class ExpressionComplexityTests
         ComplexityOf(Sqrt(Variable("x") + Constant(1.0))).ShouldBe(27.0);
     }
 
+    // x * x scores (1 + 2) * (1 + 2) = 9, which tells the operations apart.
+    [Fact]
+    public void Complexity_OfUnaryOperations_FollowsTheirFamily()
+    {
+        var product = Variable("x") * Variable("x");
+
+        ComplexityOf(product).ShouldBe(9.0);
+        ComplexityOf(Sin(product)).ShouldBe(512.0);
+        ComplexityOf(Cos(product)).ShouldBe(512.0);
+        ComplexityOf(Tan(product)).ShouldBe(512.0);
+        ComplexityOf(Tanh(product)).ShouldBe(512.0);
+        ComplexityOf(Sigmoid(product)).ShouldBe(512.0);
+        ComplexityOf(Square(product)).ShouldBe(81.0);
+        ComplexityOf(Cube(product)).ShouldBe(729.0);
+        ComplexityOf(CubeRoot(product)).ShouldBe(729.0);
+        ComplexityOf(Abs(product)).ShouldBe(10.0);
+    }
+
+    [Fact]
+    public void Complexity_OfTheAnalyticQuotient_IsThatOfADivision()
+    {
+        ComplexityOf(AnalyticQuotient(Variable("x"), Constant(1.0))).ShouldBe(6.0);
+    }
+
+    // x + 1 scores 3. A constant exponent uses its magnitude, a fraction its reciprocal, and both round to the nearest
+    // integer, halves to even: 3, |-3|, 1 / 0.5 and 2.5.
+    [Theory]
+    [InlineData(3.0, 27.0)]
+    [InlineData(-3.0, 27.0)]
+    [InlineData(0.5, 9.0)]
+    [InlineData(2.5, 9.0)]
+    [InlineData(1.0, 3.0)]
+    [InlineData(0.0, double.PositiveInfinity)]
+    public void Complexity_OfPowersAndRoots_UsesAConstantExponent(double exponent, double expected)
+    {
+        var operand = Variable("x") + Constant(1.0);
+
+        ComplexityOf(Power(operand, Constant(exponent))).ShouldBe(expected);
+        ComplexityOf(Power(operand, FixedConstant(exponent))).ShouldBe(expected);
+        ComplexityOf(Root(operand, Constant(exponent))).ShouldBe(expected);
+    }
+
+    // Any other exponent of score E gives C^(2E): here 3^(2 * 2).
+    [Fact]
+    public void Complexity_OfPowersAndRoots_UsesTheScoreOfAVariableExponent()
+    {
+        var operand = Variable("x") + Constant(1.0);
+
+        ComplexityOf(Power(operand, Variable("y"))).ShouldBe(81.0);
+        ComplexityOf(Root(operand, Variable("y"))).ShouldBe(81.0);
+    }
+
     private static double ComplexityOf(ExpressionDraft expression)
     {
         return ExpressionMetrics.Complexity.Evaluate(expression.Build());
