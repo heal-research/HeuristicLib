@@ -242,19 +242,19 @@ public sealed class SearchHost
     }
     #endregion interop-host-check
 
-    #region interop-host-schema
-    public string Schema()
-    {
-        return catalog.ToJsonSchema(SearchType, Execution);
-    }
-    #endregion interop-host-schema
-
     #region interop-host-message-check
     public CheckAnswer Check(CheckRequest request)
     {
         return new CheckAnswer(request.Revision, catalog.CheckBuild(request.Draft, SearchType));
     }
     #endregion interop-host-message-check
+
+    #region interop-host-schema
+    public string Schema()
+    {
+        return catalog.ToJsonSchema(SearchType, Execution);
+    }
+    #endregion interop-host-schema
 
     #region interop-host-run
     public async Task<string> RunAsync(string document, int seed, CancellationToken cancellationToken)

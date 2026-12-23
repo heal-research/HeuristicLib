@@ -35,11 +35,11 @@ internal static class ValidationJson
     {
         writer.WriteStartArray();
         foreach (var segment in location.Segments)
-            WriteSegment(writer, segment);
+            Write(writer, segment);
         writer.WriteEndArray();
     }
 
-    private static void WriteSegment(Utf8JsonWriter writer, ValidationSegment segment)
+    public static void Write(Utf8JsonWriter writer, ValidationSegment segment)
     {
         writer.WriteStartObject();
         switch (segment)
@@ -65,3 +65,5 @@ internal sealed class ValidationReportConverter() : JsonOutputConverter<Validati
 internal sealed class ValidationDiagnosticConverter() : JsonOutputConverter<ValidationDiagnostic>(ValidationJson.Write);
 
 internal sealed class ValidationLocationConverter() : JsonOutputConverter<ValidationLocation>(ValidationJson.Write);
+
+internal sealed class ValidationSegmentConverter() : JsonOutputConverter<ValidationSegment>(ValidationJson.Write);

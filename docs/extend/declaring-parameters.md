@@ -27,7 +27,7 @@ On a positional record, mark the property of the record parameter with `[propert
 public sealed partial record ForwardingEvaluator([property: Parameter] IOperator<Evaluation, RealVector> Inner)
 ```
 
-The generator accepts a top-level public or internal partial record that implements `IConfigurationNode`. Its base must offer an overridable `GetParameters()`, as every library base does. `HLib0009` reports a record or property that the generator cannot handle and states the reason.
+The generator accepts a top-level public or internal partial record that implements `IConfigurationNode`. A base record must offer an overridable `GetParameters()`, as every library base does. `HLib0009` reports a record or property that the generator cannot handle and states the reason.
 
 ## What the generator adds
 

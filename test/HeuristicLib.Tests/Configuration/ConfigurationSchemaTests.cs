@@ -214,6 +214,20 @@ public sealed class ConfigurationSchemaTests
         Checks(Consumer, document, typeof(INest<int>)).ShouldBeTrue();
     }
 
+    // The seed settles the owner's type argument, so only the whole document shows that the second child fits.
+    [Theory]
+    [InlineData("Schema.Batched", "Batch", "Schema.IntegerBatch")]
+    [InlineData("Schema.Read", "Reader", "Schema.IntegerReader")]
+    public void AChildThatASiblingMakesFitIsAccepted(string owner, string slot, string child)
+    {
+        var document = Document($$"""
+            {"type":"{{owner}}","parameters":{"Seed":{"type":"Schema.IntegerSeed"},"{{slot}}":{"type":"{{child}}"} } }
+            """);
+
+        Checks(Consumer, document, typeof(IConfigurationNode)).ShouldBeTrue();
+        Accepts(Consumer.ToJsonSchema<IConfigurationNode>(), document).ShouldBeTrue();
+    }
+
     // The entries are linked by name, and identifiers can hold any character or equal a name that the schema uses itself.
     [Fact]
     public void EveryLinkOfTheSchemaNamesOneCompleteEntry()
@@ -375,6 +389,63 @@ public sealed class ConfigurationSchemaTests
             new(nameof(Inner), static nest => nest.Inner, static (nest, value) => nest with { Inner = value });
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [InnerParameter];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    public interface ISeed<T> : IConfigurationNode
+    {
+        Type ItemType => typeof(T);
+    }
+
+    public interface IBatch<T> : IConfigurationNode
+    {
+        Type ItemType => typeof(T);
+    }
+
+    public interface IReading<T> : IExecutionNode
+    {
+        Type ItemType => typeof(T);
+    }
+
+    public sealed class IntegerReading : IReading<int>;
+
+    [Configuration("Schema.IntegerSeed")]
+    public sealed record IntegerSeed : ISeed<int>;
+
+    [Configuration("Schema.IntegerBatch")]
+    public sealed record IntegerBatch : IBatch<int[]>;
+
+    [Configuration("Schema.IntegerReader")]
+    public sealed record IntegerReader : IConfigurationNode<IntegerReading>
+    {
+        public IntegerReading CreateExecutionNode(ResolutionScope scope) => new();
+    }
+
+    [Configuration("Schema.Batched")]
+    public sealed record BatchedOwner<T>(ISeed<T> Seed, IBatch<T[]> Batch) : IConfigurationNode
+    {
+        public static Parameter<BatchedOwner<T>, ISeed<T>> SeedParameter { get; } =
+            new(nameof(Seed), static owner => owner.Seed, static (owner, value) => owner with { Seed = value });
+
+        public static Parameter<BatchedOwner<T>, IBatch<T[]>> BatchParameter { get; } =
+            new(nameof(Batch), static owner => owner.Batch, static (owner, value) => owner with { Batch = value });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [SeedParameter, BatchParameter];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    [Configuration("Schema.Read")]
+    public sealed record ReadOwner<T>(ISeed<T> Seed, IConfigurationNode<IReading<T>> Reader) : IConfigurationNode
+    {
+        public static Parameter<ReadOwner<T>, ISeed<T>> SeedParameter { get; } =
+            new(nameof(Seed), static owner => owner.Seed, static (owner, value) => owner with { Seed = value });
+
+        public static Parameter<ReadOwner<T>, IConfigurationNode<IReading<T>>> ReaderParameter { get; } =
+            new(nameof(Reader), static owner => owner.Reader, static (owner, value) => owner with { Reader = value });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [SeedParameter, ReaderParameter];
 
         public IReadOnlyList<IParameter> GetParameters() => Parameters;
     }

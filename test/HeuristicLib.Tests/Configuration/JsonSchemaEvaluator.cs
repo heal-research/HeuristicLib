@@ -32,7 +32,7 @@ internal static class JsonSchemaEvaluator
             "not" => !Accepts(rule, value, root),
             "items" => value is not JsonArray list || list.All(item => Accepts(rule, item, root)),
             "required" => data is null || rule.AsArray().All(name => data.ContainsKey(name!.GetValue<string>())),
-            "properties" => data is null || data.All(field => rule[field.Key] is not { } known || Accepts(known, field.Value, root)),
+            "properties" => data is null || data.All(field => rule[field.Key] is not JsonNode known || Accepts(known, field.Value, root)),
             "additionalProperties" => data is null
                 || data.All(field => rules["properties"]?.AsObject().ContainsKey(field.Key) == true || Accepts(rule, field.Value, root)),
             "propertyNames" => data is null || data.All(field => Accepts(rule, JsonValue.Create(field.Key), root)),

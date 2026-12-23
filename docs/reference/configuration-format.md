@@ -400,14 +400,16 @@ An entry can fail several requirements. The reason names the first one that the 
 
 `$defs` holds one such entry for each slot and for each component in the types that its slot gives it. The names of the entries can change with the catalog, so do not store links to them. All links start at the root of the schema. To use the schema inside another one, move its `$defs` to the root of the outer schema.
 
-The schema accepts every document that `CheckBuild` accepts. It relies on the shapes that the catalog's converters describe. With an execution signature, it also rejects components that do not support the execution. Only `CheckBuild` or the validation of a run finds the following problems:
+The schema accepts every document that `CheckBuild` accepts. It relies on the shapes that the catalog's converters describe, so a value that a converter reads without describing it is rejected. With an execution signature, it also rejects components that do not support the execution. Only `CheckBuild` or the validation of a run finds the following problems:
 
 | Problem                                                           | Found by       |
 | ----------------------------------------------------------------- | -------------- |
 | A number that the setting's type cannot represent                 | `CheckBuild`   |
 | A reference without a definition or to a definition that misfits  | `CheckBuild`   |
 | An unknown component, setting or value inside a named definition  | `CheckBuild`   |
+| A value of the described shape that its converter rejects         | `CheckBuild`   |
 | Children that require different types from each other             | `CheckBuild`   |
+| A type that neither the slot nor the children determine           | `CheckBuild`   |
 | More than 64 nested configurations                                | `CheckBuild`   |
 | A setting outside its meaningful range, such as a negative number | Run validation |
 

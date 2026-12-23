@@ -94,6 +94,7 @@ public sealed record ValidationLocation(ValueArray<ValidationSegment> Segments)
 }
 
 /// <summary>One step of a <see cref="ValidationLocation"/>: a name, a list index or a key.</summary>
+[JsonConverter(typeof(ValidationSegmentConverter))]
 public abstract record ValidationSegment
 {
     private protected ValidationSegment() { }

@@ -8,7 +8,7 @@ using static HEAL.HeuristicLib.Configuration.GenericBinding;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-// Open generic types match exactly, and closed types by CLR assignability.
+// Open generic types match exactly, and closed types by CLR assignability as far as the slot is known.
 // Reflection here inspects the open CLR signatures that a generator would see in source.
 // No assembly scanning, configuration construction or implicit choice between alternatives.
 public sealed class GenericBindingTests
@@ -35,6 +35,61 @@ public sealed class GenericBindingTests
         rejection.ShouldNotBeNull();
         Should.Throw<InvalidOperationException>(() => Bind(typeof(TournamentSelector<>), mutation));
     }
+
+    // A closed type must fit an open slot whenever one closing argument makes it assignable, and only then. The last column
+    // is that argument, or one that shows the misfit.
+    public static TheoryData<Type, Type, bool, Type> OpenSlots
+    {
+        get
+        {
+            var open = typeof(List<>).GetGenericArguments()[0];
+            var sequence = typeof(IEnumerable<>).MakeGenericType(open);
+            return new()
+            {
+                { typeof(List<int[]>), typeof(IList<>).MakeGenericType(open.MakeArrayType()), true, typeof(int) },
+                { typeof(List<int[]>), typeof(IList<>).MakeGenericType(open.MakeArrayType(2)), false, typeof(int) },
+                { typeof(List<int[,]>), typeof(IList<>).MakeGenericType(open.MakeArrayType(2)), true, typeof(int) },
+                { typeof(List<string>), typeof(IEnumerable<>).MakeGenericType(sequence), true, typeof(char) },
+                { typeof(List<string>), typeof(IList<>).MakeGenericType(sequence), false, typeof(char) },
+                { typeof(List<string>), typeof(IEnumerable<>).MakeGenericType(typeof(List<>).MakeGenericType(open)), false, typeof(char) },
+                { typeof(List<string[]>), typeof(IEnumerable<>).MakeGenericType(sequence.MakeArrayType()), true, typeof(char) },
+                // A value type does not vary.
+                { typeof(List<int>), typeof(IEnumerable<>).MakeGenericType(typeof(IComparable<>).MakeGenericType(open)), false, typeof(int) },
+                { typeof(Comparer<object>), typeof(IComparer<>).MakeGenericType(sequence), true, typeof(int) },
+                { typeof(Comparer<IEnumerable<int>>), typeof(IComparer<>).MakeGenericType(typeof(List<>).MakeGenericType(open)), true, typeof(int) },
+                { typeof(Comparer<string>), typeof(IComparer<>).MakeGenericType(sequence), false, typeof(char) },
+                // The slot already knows the arguments that vary.
+                { typeof(Func<object, int, string>), typeof(Func<,,>).MakeGenericType(typeof(string), open, typeof(object)), true, typeof(int) },
+                { typeof(Func<string, int, object>), typeof(Func<,,>).MakeGenericType(typeof(object), open, typeof(string)), false, typeof(int) }
+            };
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(OpenSlots), DisableDiscoveryEnumeration = true)]
+    public void AClosedTypeFitsAnOpenSlotThatOneArgumentMakesAssignable(Type type, Type slot, bool fits, Type argument)
+    {
+        Substitute(slot, typeof(List<>), [argument]).IsAssignableFrom(type).ShouldBe(fits);
+
+        Fits(type, slot).ShouldBe(fits);
+    }
+
+    [Fact]
+    public void TwoPartialArrayBindingsCompleteEachOther()
+    {
+        var open = typeof(List<>).GetGenericArguments()[0];
+        var slot = typeof(IPairOf<,>).MakeGenericType(open.MakeArrayType(), typeof(int[]));
+
+        Matches(typeof(Twin<>), slot).ShouldHaveSingleItem().ShouldBe([typeof(int[])]);
+        Matches(typeof(Twin<>), typeof(IPairOf<,>).MakeGenericType(open.MakeArrayType(2), typeof(int[]))).ShouldBeEmpty();
+    }
+
+    private interface IPairOf<TFirst, TSecond>
+    {
+        (Type, Type) Types => (typeof(TFirst), typeof(TSecond));
+    }
+
+    private sealed class Twin<T> : IPairOf<T, T>;
 
     [Fact]
     public void TheCacheStaysOpenUntilTheSelectedStrategyDeterminesItsKeyType()

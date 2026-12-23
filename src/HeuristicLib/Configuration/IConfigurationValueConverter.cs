@@ -13,6 +13,7 @@ namespace HEAL.HeuristicLib.Configuration;
 /// <see cref="ConfigurationCodes.UnrepresentableValue"/>. Other exceptions propagate, including cancellation.
 /// When <see cref="Describe"/> returns a sequence, checks first compare each item with the element shape and report a
 /// misfit at the item's index, such as <c>Minimum[2]</c>.
+/// A JSON Schema of the catalog accepts only values of the described shape, so describe every form that Decode accepts.
 /// Before a catalog calls Decode, it converts an integer to the kind that the shape names: to a
 /// <see cref="ConfigurationValue.Real"/> where the shape is real and a <see cref="double"/> represents the integer exactly,
 /// and to a <see cref="ConfigurationValue.DecimalNumber"/> where the shape is decimal and the integer is in range.

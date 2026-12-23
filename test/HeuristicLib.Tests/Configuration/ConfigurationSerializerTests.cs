@@ -34,6 +34,7 @@ public sealed class ConfigurationSerializerTests
             report,
             diagnostic = report.Diagnostics[0],
             location = report.Diagnostics[0].Location,
+            segments = report.Diagnostics[0].Location.Segments,
             description,
             matches
         }, Options(host))!;
@@ -43,6 +44,7 @@ public sealed class ConfigurationSerializerTests
         ShouldBeJson(message["report"], written);
         ShouldBeJson(message["diagnostic"], written["diagnostics"]![0]);
         ShouldBeJson(message["location"], written["diagnostics"]![0]!["location"]);
+        ShouldBeJson(message["segments"], written["diagnostics"]![0]!["location"]);
         ShouldBeJson(message["description"], JsonNode.Parse(description.ToJson()));
         ShouldBeJson(message["matches"], JsonNode.Parse(matches.ToJson())!["matches"]);
     }
