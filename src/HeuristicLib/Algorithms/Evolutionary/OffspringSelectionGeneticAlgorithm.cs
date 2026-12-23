@@ -1,5 +1,6 @@
 using System.Globalization;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
@@ -41,15 +42,17 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
     public int? MaximumGenerations { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.MaximumGenerations;
 
     /// <summary>
-    /// Gets the number of candidates of the previous population that replace the worst offspring. The expected value is
-    /// nonnegative and below <see cref="PopulationSize"/>.
+    /// Gets the best candidates of the previous population that replace the worst offspring. An integer is an exact count,
+    /// which is expected to be nonnegative and below <see cref="PopulationSize"/>. A fraction is a share of
+    /// <see cref="PopulationSize"/>, rounded up and expected in <c>[0, 1]</c>, so <c>0.05</c> keeps five percent.
     /// </summary>
     /// <remarks>
     /// Elites replace offspring after the generation is complete, so they lower neither the required successes nor the
-    /// selection pressure. A nonpositive value keeps none. A larger value keeps at most <see cref="PopulationSize"/>
-    /// members, which is the whole previous population unless a run starts from a larger one.
+    /// selection pressure. <see cref="CountOrFraction.ToCount"/> describes the rounding, by which a positive share keeps at
+    /// least one candidate. A value at most zero and <c>NaN</c> keep none. A larger value keeps at most
+    /// <see cref="PopulationSize"/> members, which is the whole previous population unless a run starts from a larger one.
     /// </remarks>
-    public int Elites { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.Elites;
+    public CountOrFraction Elites { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.Elites;
 
     /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.MutationRate"/>
     public double MutationRate { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.MutationRate;
@@ -130,7 +133,7 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
     public static Parameter<OffspringSelectionGeneticAlgorithm<TCandidate>, int?> MaximumGenerationsParameter { get; } =
         new(nameof(MaximumGenerations), static algorithm => algorithm.MaximumGenerations, static (algorithm, value) => algorithm with { MaximumGenerations = value });
 
-    public static Parameter<OffspringSelectionGeneticAlgorithm<TCandidate>, int> ElitesParameter { get; } =
+    public static Parameter<OffspringSelectionGeneticAlgorithm<TCandidate>, CountOrFraction> ElitesParameter { get; } =
         new(nameof(Elites), static algorithm => algorithm.Elites, static (algorithm, value) => algorithm with { Elites = value });
 
     public static Parameter<OffspringSelectionGeneticAlgorithm<TCandidate>, double> MutationRateParameter { get; } =
@@ -181,7 +184,7 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
         var refiner = scope.ResolveOptional(Refiner);
 
         return new Executor(interceptor, evaluator, reevaluation, creator, crossover, mutator, selector, terminator, refiner,
-            PopulationSize, MaximumGenerations, Elites, MutationRate, GetRequiredSuccesses(), ComparisonFactor, MaximumSelectionPressure,
+            PopulationSize, MaximumGenerations, Elites.ToCount(PopulationSize), MutationRate, GetRequiredSuccesses(), ComparisonFactor, MaximumSelectionPressure,
             Math.Clamp(OffspringBatchSize, 1, int.MaxValue / 2), CompareBeforeMutation, scope.Problem.Objective.Directions[0], scope.CancellationToken);
     }
 
@@ -412,7 +415,7 @@ public static class OffspringSelectionGeneticAlgorithm
     /// </summary>
     /// <remarks>
     /// The creator, crossover and mutator are selected independently. An explicit argument wins, followed by a
-    /// problem recommendation and then a search space recommendation. The selector and evaluator come from
+    /// problem recommendation and then a search space recommendation. The selector, evaluator and elites come from
     /// <see cref="OffspringSelectionGeneticAlgorithmDefaults"/> when omitted. Other omitted operators remain null.
     /// </remarks>
     /// <exception cref="InvalidOperationException">No value or recommendation is available for one or more required operators.</exception>
@@ -429,7 +432,7 @@ public static class OffspringSelectionGeneticAlgorithm
         int populationSize = OffspringSelectionGeneticAlgorithmDefaults.PopulationSize,
         int? maximumGenerations = OffspringSelectionGeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = OffspringSelectionGeneticAlgorithmDefaults.MutationRate,
-        int elites = OffspringSelectionGeneticAlgorithmDefaults.Elites,
+        CountOrFraction? elites = null,
         double successRatio = OffspringSelectionGeneticAlgorithmDefaults.SuccessRatio,
         ComparisonFactor? comparisonFactor = null,
         double? maximumSelectionPressure = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure,
@@ -467,7 +470,7 @@ public static class OffspringSelectionGeneticAlgorithm
     /// recommendations should be consulted.
     /// <para>
     /// The creator, crossover and mutator are selected independently. An explicit argument wins over the search
-    /// space recommendation. The selector and evaluator come from <see cref="OffspringSelectionGeneticAlgorithmDefaults"/> when
+    /// space recommendation. The selector, evaluator and elites come from <see cref="OffspringSelectionGeneticAlgorithmDefaults"/> when
     /// omitted. Other omitted operators remain null.
     /// </para>
     /// </remarks>
@@ -485,7 +488,7 @@ public static class OffspringSelectionGeneticAlgorithm
         int populationSize = OffspringSelectionGeneticAlgorithmDefaults.PopulationSize,
         int? maximumGenerations = OffspringSelectionGeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = OffspringSelectionGeneticAlgorithmDefaults.MutationRate,
-        int elites = OffspringSelectionGeneticAlgorithmDefaults.Elites,
+        CountOrFraction? elites = null,
         double successRatio = OffspringSelectionGeneticAlgorithmDefaults.SuccessRatio,
         ComparisonFactor? comparisonFactor = null,
         double? maximumSelectionPressure = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure,
@@ -532,7 +535,7 @@ public static class OffspringSelectionGeneticAlgorithm
         int populationSize = OffspringSelectionGeneticAlgorithmDefaults.PopulationSize,
         int? maximumGenerations = OffspringSelectionGeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = OffspringSelectionGeneticAlgorithmDefaults.MutationRate,
-        int elites = OffspringSelectionGeneticAlgorithmDefaults.Elites,
+        CountOrFraction? elites = null,
         double successRatio = OffspringSelectionGeneticAlgorithmDefaults.SuccessRatio,
         ComparisonFactor? comparisonFactor = null,
         double? maximumSelectionPressure = OffspringSelectionGeneticAlgorithmDefaults.MaximumSelectionPressure,
@@ -554,7 +557,7 @@ public static class OffspringSelectionGeneticAlgorithm
             PopulationSize = populationSize,
             MaximumGenerations = maximumGenerations,
             MutationRate = mutationRate,
-            Elites = elites,
+            Elites = elites ?? OffspringSelectionGeneticAlgorithmDefaults.Elites,
             SuccessRatio = successRatio,
             ComparisonFactor = comparisonFactor ?? OffspringSelectionGeneticAlgorithmDefaults.ComparisonFactor,
             MaximumSelectionPressure = maximumSelectionPressure,

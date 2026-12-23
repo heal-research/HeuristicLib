@@ -77,7 +77,7 @@ In the [documented run](/guide/execution/experiments#repeat-a-configuration), 11
 
 ## Compare settings
 
-Cross three population sizes with two mutation rates. Derive the number of elites from the population size, then run each combination five times.
+Cross three population sizes with two mutation rates. Keep five percent of each population as elites, and run each combination five times.
 
 <ExampleFile name="Program.cs" setup-id="recipe-setup" title="Compare settings (Program.cs)">
 

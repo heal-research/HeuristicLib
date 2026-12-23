@@ -297,6 +297,45 @@ public class ExperimentMaterializationTests
     }
 
     [Fact]
+    public void ACountAndAShareOfElites_AreDifferentSettings()
+    {
+        var ga = ExperimentTestSupport.CreateGeneticAlgorithm();
+        var byDescriptor = ga.AsParameterGrid().VaryBy(GeneticAlgorithm<RealVector>.ElitesParameter, [1, 1.0]);
+        var countsByName = ga.AsParameterGrid().VaryBy("Elites", [1]);
+        var sharesByName = ga.AsParameterGrid().VaryBy("Elites", [1.0]);
+
+        var run = Experiment.Create([byDescriptor, countsByName, sharesByName]).CreateRun(new TestFunctionProblem(new SphereFunction(2)), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+
+        CountOrFraction[] expected = [CountOrFraction.FromCount(1), CountOrFraction.FromFraction(1.0), CountOrFraction.FromCount(1), CountOrFraction.FromFraction(1.0)];
+        run.Trials.Select(trial => trial.Algorithm.Elites).ShouldBe(expected);
+        run.Trials.Select(trial => trial.Settings.Single().Value).ShouldBe(expected.Cast<object?>());
+    }
+
+    // Five percent of 50, 100 and 200 are 2.5, 5 and 10 elites.
+    [Fact]
+    public void AShareOfElites_ScalesWithThePopulationSizesOfAGrid()
+    {
+        var ga = ExperimentTestSupport.CreateGeneticAlgorithm();
+        var shares = ga.AsParameterGrid().VaryBy("PopulationSize", [50, 100, 200]).VaryBy("Elites", [0.05]);
+
+        var populations = FinalPopulations(shares);
+
+        populations.ShouldBe(FinalPopulations(Counted(50, 3), Counted(100, 5), Counted(200, 10)));
+        populations[0].ShouldNotBe(FinalPopulations(Counted(50, 2))[0]);
+
+        ParameterGrid<RealVector, GeneticAlgorithm<RealVector>, PopulationState<RealVector>> Counted(int populationSize, int elites)
+        {
+            return (ga with { PopulationSize = populationSize, Elites = elites }).AsParameterGrid();
+        }
+
+        static Population<RealVector>[] FinalPopulations(params ParameterGrid<RealVector, GeneticAlgorithm<RealVector>, PopulationState<RealVector>>[] grids)
+        {
+            var results = Experiment.Create([.. grids]).RunToCompletion(new TestFunctionProblem(new SphereFunction(2)), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+            return [.. results.Select(result => result.State.Population)];
+        }
+    }
+
+    [Fact]
     public void NameVariationRejectsUnknownAmbiguousAndIncompatibleParametersImmediately()
     {
         var ga = ExperimentTestSupport.CreateGeneticAlgorithm();

@@ -49,6 +49,19 @@ public sealed class ConfigurationCatalogTests
         run.Result(counter).CurrentCount.ShouldBe(3);
     }
 
+    // One elite and a population of elites differ only in the kind of the stored number.
+    [Fact]
+    public void ACountAndAShareOfElitesStayDistinctInADocument()
+    {
+        var oneElite = Configure(new Counter()) with { Mutator = new GaussianMutator(1, 0.1), Terminator = null, Elites = 1 };
+        var onlyElites = oneElite with { Elites = 1.0 };
+
+        RoundTrip(Catalog, oneElite).GetParameterValue("Elites").ShouldBe(new Value.Integer(1));
+        RoundTrip(Catalog, onlyElites).GetParameterValue("Elites").ShouldBe(new Value.Real(1.0));
+        Catalog.Build<GeneticAlgorithm<RealVector>>(RoundTrip(Catalog, oneElite)).ShouldBe(oneElite);
+        Catalog.Build<GeneticAlgorithm<RealVector>>(RoundTrip(Catalog, onlyElites)).ShouldBe(onlyElites);
+    }
+
     [Fact]
     public void ConsumerConfigurationOptsInDirectlyFromASelectedAssembly()
     {

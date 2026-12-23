@@ -12,6 +12,8 @@ For a population of 50, selection supplies 100 parent slots for 50 children. A g
 
 The selector influences which routes become parents. Crossover decides what their children inherit. The replacer keeps the configured number of elites from the old population, as in the elitist model of De Jong (1975). With the [default single elite](/reference/algorithms#geneticalgorithmdefaults), a successful route can survive even if every child is worse.
 
+`Elites` takes a count or a share. The integer `3` keeps three candidates. The real number `0.05` keeps five percent of `PopulationSize`, rounded up, so it always keeps at least one. A share stays the same when you [vary the population size in a grid](../execution/experiments#explore-a-parameter-grid). `1` keeps one candidate, while `1.0` keeps the whole population and leaves no places for children.
+
 ## Separate two mutation decisions
 
 For a **real vector** with ten coordinates, suppose `MutationRate` and the Gaussian mutator’s `positions` are both 0.2. Of 50 children, expect about ten to reach the mutator. Each selected child has two coordinates chosen on average. Individual children can have none.

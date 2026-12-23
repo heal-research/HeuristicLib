@@ -724,6 +724,19 @@ public class OffspringSelectionGeneticAlgorithmTests
         Run(Algorithm([10, 20], [1, 2]) with { Elites = elites })[^1].Population.Candidates.ShouldBe(expected);
     }
 
+    // elites as a share of the two members: none for NaN or share <= 0; rounded up for share > 0; all for share >= 1
+    [Theory]
+    [InlineData(double.NaN, new[] { 1.0, 2.0 })]
+    [InlineData(-0.5, new[] { 1.0, 2.0 })]
+    [InlineData(0, new[] { 1.0, 2.0 })]
+    [InlineData(0.05, new[] { 10.0, 1.0 })]
+    [InlineData(1, new[] { 10.0, 20.0 })]
+    [InlineData(double.PositiveInfinity, new[] { 10.0, 20.0 })]
+    public void AShareOfElitesRefersToThePopulationSize(double share, double[] expected)
+    {
+        Run(Algorithm([10, 20], [1, 2]) with { Elites = share })[^1].Population.Candidates.ShouldBe(expected);
+    }
+
     [Fact]
     public void ElitesOfASmallerInitialPopulationLeaveAFullPopulation()
     {

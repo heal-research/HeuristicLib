@@ -1,4 +1,7 @@
 using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Numerics;
+using HEAL.HeuristicLib.Operators.Creators;
+using HEAL.HeuristicLib.Operators.Mutators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.TestFunctions;
 using HEAL.HeuristicLib.Tests.Algorithms;
@@ -79,5 +82,57 @@ public class GeneticAlgorithmTests
         algorithm.Validate(problem).IsValid.ShouldBeTrue();
         algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken)
             .Population.EvaluatedCandidates.Count.ShouldBe(4);
+    }
+
+    // elites as a share of the 10 members: none for NaN or share <= 0; rounded up for share > 0, capped at the population
+    [Theory]
+    [InlineData(double.NaN, 0)]
+    [InlineData(-0.5, 0)]
+    [InlineData(0.0, 0)]
+    [InlineData(0.01, 1)]
+    [InlineData(0.2, 2)]
+    [InlineData(0.25, 3)]
+    [InlineData(1.0, 10)]
+    [InlineData(double.PositiveInfinity, 10)]
+    public void AShareOfElites_KeepsThatShareOfThePopulation(double share, int kept)
+    {
+        KeptMembers(share).ShouldBe(Enumerable.Range(0, kept));
+    }
+
+    [Fact]
+    public void AnIntegerNumberOfElites_IsACount()
+    {
+        KeptMembers(1).ShouldBe([0]);
+        KeptMembers(3).ShouldBe([0, 1, 2]);
+    }
+
+    // The first population holds the qualities 0 to 9, and every offspring is worse than all of them.
+    private static IEnumerable<int> KeptMembers(CountOrFraction elites)
+    {
+        const int worst = 100;
+        var problem = FuncProblem.Create(static (int candidate) => candidate, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
+        var algorithm = GeneticAlgorithm.Create(new PredefinedCandidatesCreator<int>([.. Enumerable.Range(0, 10)], new ConstantCreator(worst)),
+            SelectFirstParentCrossover<int>.Instance, new ConstantMutator(worst), populationSize: 10, maximumGenerations: 2, mutationRate: 1.0, elites: elites);
+
+        var population = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Population;
+
+        population.EvaluatedCandidates.Count.ShouldBe(10);
+        return population.Candidates.Where(candidate => candidate < worst);
+    }
+
+    private sealed record ConstantCreator(int Value) : StatelessCreator<int>
+    {
+        public override IReadOnlyList<int> Create(int count, IRandomNumberGenerator random)
+        {
+            return [.. Enumerable.Repeat(Value, count)];
+        }
+    }
+
+    private sealed record ConstantMutator(int Value) : StatelessMutator<int>
+    {
+        public override IReadOnlyList<int> Mutate(IReadOnlyList<int> parents, IRandomNumberGenerator random)
+        {
+            return [.. Enumerable.Repeat(Value, parents.Count)];
+        }
     }
 }

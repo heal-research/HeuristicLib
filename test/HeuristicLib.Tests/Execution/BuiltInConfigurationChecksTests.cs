@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Operators.Evaluators;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Problems.MachineLearning;
 using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using NormalIntegerCreator = HEAL.HeuristicLib.Encodings.IntegerVectors.NormalDistributedCreator;
 using NormalRealCreator = HEAL.HeuristicLib.Encodings.RealVectors.NormalDistributedCreator;
 using UniformRealCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
@@ -93,6 +94,9 @@ public class BuiltInConfigurationChecksTests
     {
         ["GA without elites"] = (Genetic with { Elites = 0 }, null),
         ["GA with an elite"] = (Genetic with { Elites = 1 }, "Elites"),
+        ["GA with a share of elites"] = (Genetic with { Elites = Boundaries.JustAboveZero }, "Elites"),
+        ["GA with an empty share of elites"] = (Genetic with { Elites = 0.0 }, null),
+        ["GA with an undefined share of elites"] = (Genetic with { Elites = double.NaN }, null),
         ["NSGA-II"] = (Nsga, null),
         ["Comma strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Comma }, ""),
         ["Plus strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Plus }, ""),
@@ -101,8 +105,12 @@ public class BuiltInConfigurationChecksTests
         ["Tournament of two"] = (new TournamentSelector<RealVector>(2), null),
         ["Elite selector without elites"] = (Selector.CombinedWithElites(0), null),
         ["Elite selector with an elite"] = (Selector.CombinedWithElites(1), "Elites"),
+        ["Elite selector with a share of elites"] = (Selector.CombinedWithElites(Boundaries.JustAboveZero), "Elites"),
+        ["Elite selector with an empty share of elites"] = (Selector.CombinedWithElites(0.0), null),
         ["Elitism replacer without elites"] = (new ElitismReplacer<RealVector>(0), null),
         ["Elitism replacer with an elite"] = (new ElitismReplacer<RealVector>(1), "Elites"),
+        ["Elitism replacer with a share of elites"] = (new ElitismReplacer<RealVector>(Boundaries.JustAboveZero), "Elites"),
+        ["Elitism replacer with an empty share of elites"] = (new ElitismReplacer<RealVector>(0.0), null),
         ["Random selector"] = (Selector, null),
         ["Best selector"] = (new BestSelector<RealVector>(), ""),
         ["Worst selector"] = (new WorstSelector<RealVector>(), ""),
@@ -147,6 +155,7 @@ public class BuiltInConfigurationChecksTests
     {
         Validate(Genetic with { Elites = 2 }, MultiObjective.Minimize(2)).Diagnostics.ShouldHaveSingleItem().Message
             .ShouldBe("must not require a total order of objective vectors, which the problem's objective does not define, but is 2");
+        Validate(Genetic with { Elites = 1.0 }, MultiObjective.Minimize(2)).Diagnostics.ShouldHaveSingleItem().Message.ShouldEndWith(", but is 1.0");
     }
 
     [Fact]

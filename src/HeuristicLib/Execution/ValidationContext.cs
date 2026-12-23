@@ -1,4 +1,5 @@
 using System.Globalization;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.SearchSpaces;
 
@@ -42,9 +43,12 @@ public sealed class ValidationContext
     {
         if (condition)
             return;
-        var value = parameter.GetValue(configuration) is IFormattable formattable
-            ? $", but is {formattable.ToString(null, CultureInfo.InvariantCulture)}"
-            : "";
+        var value = parameter.GetValue(configuration) switch
+        {
+            CountOrFraction number => $", but is {number}",
+            IFormattable formattable => $", but is {formattable.ToString(null, CultureInfo.InvariantCulture)}",
+            _ => ""
+        };
         diagnostics.Add(new(parameter.Name, $"{requirement}{value}"));
     }
 

@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators.Replacers;
 using HEAL.HeuristicLib.Problems;
@@ -15,15 +16,18 @@ public sealed record ElitismReplacer<TCandidate>
     : StatelessReplacer<TCandidate>
 {
     /// <summary>
-    /// Gets the number of candidates requested from the previous population. The expected value is nonnegative.
+    /// Gets the best candidates retained from the previous population. An integer is an exact count, which is expected to be
+    /// nonnegative. A fraction is a share of the requested count, rounded up and expected in <c>[0, 1]</c>.
     /// </summary>
     /// <remarks>
-    /// A nonpositive value retains no previous candidates. The replacement never returns more than the requested
-    /// count, so a value above that count is capped and leaves no places for offspring.
+    /// The requested count is the size of the next population, so the share depends on the size of neither the previous
+    /// population nor the offspring. <see cref="CountOrFraction.ToCount"/> describes the rounding, by which a positive share
+    /// retains at least one candidate. A value at most zero and <c>NaN</c> retain no previous candidates. The replacement
+    /// never returns more than the requested count, so a larger value is capped and leaves no places for offspring.
     /// </remarks>
-    public int Elites { get; init; }
+    public CountOrFraction Elites { get; init; }
 
-    public static Parameter<ElitismReplacer<TCandidate>, int> ElitesParameter { get; } =
+    public static Parameter<ElitismReplacer<TCandidate>, CountOrFraction> ElitesParameter { get; } =
         new(nameof(Elites), static replacer => replacer.Elites, static (replacer, value) => replacer with { Elites = value });
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [ElitesParameter];
@@ -33,11 +37,11 @@ public sealed record ElitismReplacer<TCandidate>
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);
-        if (Elites > 0)
+        if (Elites.ToCount(referenceCount: 1) > 0)
             context.RequireTotalOrder(ElitesParameter);
     }
 
-    public ElitismReplacer(int elites)
+    public ElitismReplacer(CountOrFraction elites)
     {
         Elites = elites;
     }
@@ -48,11 +52,11 @@ public sealed record ElitismReplacer<TCandidate>
 
 public static class ElitismReplacer
 {
-    public static ElitismReplacer<TCandidate> For<TCandidate>(IProblem<TCandidate, ISearchSpace<TCandidate>> problem, int elites) => new(elites);
+    public static ElitismReplacer<TCandidate> For<TCandidate>(IProblem<TCandidate, ISearchSpace<TCandidate>> problem, CountOrFraction elites) => new(elites);
 
-    public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Replace<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> previousPopulation, IReadOnlyList<EvaluatedCandidate<TCandidate>> offspringPopulation, ObjectiveDirections objective, int count, int elites)
+    public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Replace<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> previousPopulation, IReadOnlyList<EvaluatedCandidate<TCandidate>> offspringPopulation, ObjectiveDirections objective, int count, CountOrFraction elites)
     {
-        var eliteCount = Math.Clamp(elites, 0, count);
+        var eliteCount = Math.Clamp(elites.ToCount(count), 0, count);
         // Without elites nothing is ranked, so an objective without a total order serves too.
         if (eliteCount == 0)
             return offspringPopulation.Take(count).ToArray();

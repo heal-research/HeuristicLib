@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Numerics;
+
 namespace HEAL.HeuristicLib.Tests.Operators.Replacers;
 
 public class ElitismReplacerTests
@@ -16,9 +18,37 @@ public class ElitismReplacerTests
         { 1, 0, [] },
     };
 
+    // elites as a share of the requested count, not of the 3 previous candidates or the 2 offspring: none for NaN or
+    // share <= 0; rounded up for share > 0, capped by the request and by the previous population
+    public static TheoryData<double, int, string[]> EliteShares => new()
+    {
+        { double.NaN, 2, ["offspring-1", "offspring-2"] },
+        { -0.5, 2, ["offspring-1", "offspring-2"] },
+        { 0.0, 2, ["offspring-1", "offspring-2"] },
+        { 0.05, 1, ["previous-1"] },
+        { 0.5, 2, ["previous-1", "offspring-1"] },
+        { 0.5, 4, ["previous-1", "previous-2", "offspring-1", "offspring-2"] },
+        { 1.0, 2, ["previous-1", "previous-2"] },
+        { 1.0, 4, ["previous-1", "previous-2", "previous-3", "offspring-1"] },
+        { double.PositiveInfinity, 2, ["previous-1", "previous-2"] },
+        { 0.5, 0, [] },
+    };
+
     [Theory]
     [MemberData(nameof(EliteCounts))]
     public void Replace_TakesTheBestAvailablePreviousCandidatesAndFillsFromOffspring(int elites, int count, string[] expected)
+    {
+        ShouldReplace(elites, count, expected);
+    }
+
+    [Theory]
+    [MemberData(nameof(EliteShares))]
+    public void Replace_TakesAShareOfTheRequestedCount(double share, int count, string[] expected)
+    {
+        ShouldReplace(share, count, expected);
+    }
+
+    private static void ShouldReplace(CountOrFraction elites, int count, string[] expected)
     {
         var previous = new[]
         {

@@ -48,6 +48,8 @@ public class EvolutionaryConfigurationChecksTests
     {
         (OpenEnded with { Elites = 0 }).Validate(MultiObjectiveProblem).IsValid.ShouldBeTrue();
 
+        (OpenEnded with { Elites = 0.0 }).Validate(MultiObjectiveProblem).IsValid.ShouldBeTrue();
+        (OpenEnded with { Elites = double.Epsilon }).Validate(MultiObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Elites");
         (OpenEnded with { Elites = 1 }).Validate(MultiObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Elites");
     }
 
@@ -57,6 +59,8 @@ public class EvolutionaryConfigurationChecksTests
     {
         (Alps with { Elites = 0, NumberOfLayers = 1 }).Validate(MultiObjectiveProblem).IsValid.ShouldBeTrue();
 
+        (Alps with { Elites = 0.0, NumberOfLayers = 1 }).Validate(MultiObjectiveProblem).IsValid.ShouldBeTrue();
+        (Alps with { Elites = double.Epsilon, NumberOfLayers = 1 }).Validate(MultiObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Elites");
         (Alps with { Elites = 1, NumberOfLayers = 1 }).Validate(MultiObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("Elites");
         (Alps with { Elites = 0, NumberOfLayers = 2 }).Validate(MultiObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("NumberOfLayers");
         (Alps with { Elites = 0, NumberOfLayers = null }).Validate(MultiObjectiveProblem).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("NumberOfLayers");
