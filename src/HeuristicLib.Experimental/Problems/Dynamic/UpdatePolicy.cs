@@ -11,7 +11,8 @@ namespace HEAL.HeuristicLib.Problems.Dynamic;
 public enum UpdatePolicy
 {
     /// <summary>
-    /// After one candidate, so a population ends up scored by several environments.
+    /// After one candidate, so a population ends up scored by several environments. The problem then evaluates its
+    /// candidates in order and rejects parallel evaluation.
     /// </summary>
     AfterEachEvaluation,
 

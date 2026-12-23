@@ -196,8 +196,30 @@ public class DynamicProblemTests
             .ActualValue.ShouldBe(maxDegreeOfParallelism);
     }
 
-    private sealed class CancelableProblem(Action evaluating) : DynamicProblem<CancelableProblem, int, UnrestrictedSearchSpace<int>>(
-        SingleObjective.Minimize, UnrestrictedSearchSpace<int>.Instance, RandomNumberGenerator.Create(0), new EvaluationCountSchedule(10))
+    [Theory]
+    [InlineData(2)]
+    [InlineData(-1)]
+    public void ParallelEvaluation_IsRejectedWhenUpdatesApplyAfterEachEvaluation(int maxDegreeOfParallelism)
+    {
+        Should.Throw<ArgumentException>(() => new CancelableProblem(() => { }, UpdatePolicy.AfterEachEvaluation) { MaxDegreeOfParallelism = maxDegreeOfParallelism })
+            .Message.ShouldContain("UpdatePolicy.AfterEachBatchEvaluation");
+    }
+
+    [Theory]
+    [InlineData(UpdatePolicy.AfterEachEvaluation, 1)]
+    [InlineData(UpdatePolicy.AfterEachBatchEvaluation, 2)]
+    [InlineData(UpdatePolicy.AfterEachBatchEvaluation, -1)]
+    [InlineData(UpdatePolicy.AfterEachIteration, 2)]
+    public void ParallelEvaluation_IsAcceptedWhenOneEnvironmentScoresEachBatch(UpdatePolicy updatePolicy, int maxDegreeOfParallelism)
+    {
+        using var problem = new CancelableProblem(() => { }, updatePolicy) { MaxDegreeOfParallelism = maxDegreeOfParallelism };
+
+        problem.Evaluate([1, 2, 3], RandomNumberGenerator.Create(42), TestContext.Current.CancellationToken)
+            .Select(objectiveVector => objectiveVector[0]).ShouldBe([1.0, 2.0, 3.0]);
+    }
+
+    private sealed class CancelableProblem(Action evaluating, UpdatePolicy updatePolicy = UpdatePolicy.AfterEachEvaluation) : DynamicProblem<CancelableProblem, int, UnrestrictedSearchSpace<int>>(
+        SingleObjective.Minimize, UnrestrictedSearchSpace<int>.Instance, RandomNumberGenerator.Create(0), new EvaluationCountSchedule(10), updatePolicy)
     {
         protected override ObjectiveVector Evaluate(int candidate, IRandomNumberGenerator random, int epoch) => throw new InvalidOperationException("The batch did not pass its token.");
 
