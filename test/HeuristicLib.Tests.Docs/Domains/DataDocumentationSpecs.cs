@@ -118,10 +118,10 @@ public sealed class DataDocumentationSpecs
         Metrics.R2.Evaluate([2], [2]).ShouldBe(1);
         Metrics.NMSE.Evaluate([1], [2]).ShouldBe(1);
         Metrics.NMSE.Evaluate([2], [2]).ShouldBe(0);
-        new R2ScoreMetric(forceFinite: false).Evaluate([1, 2, 3], [2, 2, 2]).ShouldBe(double.NegativeInfinity);
-        new R2ScoreMetric(forceFinite: false).Evaluate([2, 2, 2], [2, 2, 2]).ShouldBe(double.NaN);
-        new NormalizedMeanSquaredErrorMetric(forceFinite: false).Evaluate([1, 2, 3], [2, 2, 2]).ShouldBe(double.PositiveInfinity);
-        new NormalizedMeanSquaredErrorMetric(forceFinite: false).Evaluate([2, 2, 2], [2, 2, 2]).ShouldBe(double.NaN);
+        new R2ScoreMetric { ForceFinite = false }.Evaluate([1, 2, 3], [2, 2, 2]).ShouldBe(double.NegativeInfinity);
+        new R2ScoreMetric { ForceFinite = false }.Evaluate([2, 2, 2], [2, 2, 2]).ShouldBe(double.NaN);
+        new NormalizedMeanSquaredErrorMetric { ForceFinite = false }.Evaluate([1, 2, 3], [2, 2, 2]).ShouldBe(double.PositiveInfinity);
+        new NormalizedMeanSquaredErrorMetric { ForceFinite = false }.Evaluate([2, 2, 2], [2, 2, 2]).ShouldBe(double.NaN);
     }
 
     [Fact]

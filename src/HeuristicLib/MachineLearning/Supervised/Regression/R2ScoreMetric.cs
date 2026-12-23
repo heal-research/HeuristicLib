@@ -15,17 +15,7 @@ namespace HEAL.HeuristicLib.MachineLearning;
 /// </remarks>
 public sealed class R2ScoreMetric : IRegressionMetric
 {
-    public R2ScoreMetric()
-        : this(forceFinite: true)
-    {
-    }
-
-    public R2ScoreMetric(bool forceFinite)
-    {
-        ForceFinite = forceFinite;
-    }
-
-    public bool ForceFinite { get; }
+    public bool ForceFinite { get; init; } = true;
     public ObjectiveDirection Direction => ObjectiveDirection.Maximize;
 
     public double Evaluate(ReadOnlySpan<double> predictedValues, ReadOnlySpan<double> targetValues)

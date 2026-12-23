@@ -15,17 +15,7 @@ namespace HEAL.HeuristicLib.MachineLearning;
 /// </remarks>
 public sealed class NormalizedMeanSquaredErrorMetric : IRegressionMetric
 {
-    public NormalizedMeanSquaredErrorMetric()
-        : this(forceFinite: true)
-    {
-    }
-
-    public NormalizedMeanSquaredErrorMetric(bool forceFinite)
-    {
-        ForceFinite = forceFinite;
-    }
-
-    public bool ForceFinite { get; }
+    public bool ForceFinite { get; init; } = true;
     public ObjectiveDirection Direction => ObjectiveDirection.Minimize;
 
     public double Evaluate(ReadOnlySpan<double> predictedValues, ReadOnlySpan<double> targetValues)

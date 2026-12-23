@@ -43,8 +43,8 @@ public sealed class RegressionMetricTests
     public void R2Score_HandlesConstantTargetsAccordingToForceFinite(double[] predictions, double[] targets, double expectedFinite, double expectedNonFinite)
     {
         Metrics.R2.Evaluate(predictions, targets).ShouldBe(expectedFinite);
-        new R2ScoreMetric(forceFinite: true).Evaluate(predictions, targets).ShouldBe(expectedFinite);
-        new R2ScoreMetric(forceFinite: false).Evaluate(predictions, targets).ShouldBe(expectedNonFinite);
+        new R2ScoreMetric { ForceFinite = true }.Evaluate(predictions, targets).ShouldBe(expectedFinite);
+        new R2ScoreMetric { ForceFinite = false }.Evaluate(predictions, targets).ShouldBe(expectedNonFinite);
     }
 
     [Fact]
@@ -82,8 +82,8 @@ public sealed class RegressionMetricTests
     public void NormalizedMeanSquaredError_HandlesConstantTargetsAccordingToForceFinite(double[] predictions, double[] targets, double expectedFinite, double expectedNonFinite)
     {
         Metrics.NMSE.Evaluate(predictions, targets).ShouldBe(expectedFinite);
-        new NormalizedMeanSquaredErrorMetric(forceFinite: true).Evaluate(predictions, targets).ShouldBe(expectedFinite);
-        new NormalizedMeanSquaredErrorMetric(forceFinite: false).Evaluate(predictions, targets).ShouldBe(expectedNonFinite);
+        new NormalizedMeanSquaredErrorMetric { ForceFinite = true }.Evaluate(predictions, targets).ShouldBe(expectedFinite);
+        new NormalizedMeanSquaredErrorMetric { ForceFinite = false }.Evaluate(predictions, targets).ShouldBe(expectedNonFinite);
     }
 
     [Fact]

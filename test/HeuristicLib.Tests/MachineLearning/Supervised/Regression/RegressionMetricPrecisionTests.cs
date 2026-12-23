@@ -20,8 +20,8 @@ public sealed class RegressionMetricPrecisionTests
         Metrics.R2.Evaluate(targets, targets).ShouldBe(1.0);
         Metrics.NMSE.Evaluate(predictions, targets).ShouldBe(1.0);
         Metrics.NMSE.Evaluate(targets, targets).ShouldBe(0.0);
-        new R2ScoreMetric(forceFinite: false).Evaluate(predictions, targets).ShouldBe(double.NegativeInfinity);
-        new NormalizedMeanSquaredErrorMetric(forceFinite: false).Evaluate(predictions, targets).ShouldBe(double.PositiveInfinity);
+        new R2ScoreMetric { ForceFinite = false }.Evaluate(predictions, targets).ShouldBe(double.NegativeInfinity);
+        new NormalizedMeanSquaredErrorMetric { ForceFinite = false }.Evaluate(predictions, targets).ShouldBe(double.PositiveInfinity);
     }
 
     // The squared deviations sum to double.Epsilon, which dividing by the count would round to zero.
