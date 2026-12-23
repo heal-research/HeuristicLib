@@ -46,6 +46,8 @@ Start with the candidate representation:
 
 Then consider how useful solutions differ from nearby solutions. Small Gaussian changes suit local refinement in continuous spaces. Swap or inversion mutation can preserve useful subsequences in routes. Tournament pressure affects how quickly a population concentrates around good candidates.
 
+`TournamentSize` takes a count or a share. The integer `3` draws three participants. The real number `0.1` draws ten percent of the population, rounded up. A share raises the pressure as the population grows: `0.1` draws 5 participants from 50 candidates and 100 from 1000. Use a count to keep the pressure when you vary the population size.
+
 Change one policy at a time when comparing configurations and repeat each configuration across seeds.
 
 ## Choose the positions an operator changes

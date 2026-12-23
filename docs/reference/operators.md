@@ -114,7 +114,7 @@ These operators work for every candidate type.
 
 | Operator                           | Does                                                                                 | Source                                                   |
 | ---------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| `TournamentSelector`               | Picks the best of `TournamentSize` random candidates                                 | Goldberg and Deb (1991)                                  |
+| `TournamentSelector`               | Picks the best of `TournamentSize` random candidates, a count or a share             | Goldberg and Deb (1991)                                  |
 | `ProportionalSelector`             | Picks in proportion to quality                                                       | Goldberg and Deb (1991)                                  |
 | `LinearRankSelector`               | Picks in proportion to rank                                                          | Baker (1985)                                             |
 | `GeneralizedRankSelector`          | Picks by rank with a configurable `Pressure`                                         | Tate and Smith (1995); Misevičius and Rubliauskas (2009) |

@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Tests.Consumer;
@@ -8,7 +9,7 @@ namespace HEAL.HeuristicLib.Tests.Consumer;
 [Configuration("Consumer.TaggedTournament")]
 public sealed partial record TaggedTournament<TCandidate> : TournamentSelector<TCandidate>
 {
-    public TaggedTournament(int tournamentSize)
+    public TaggedTournament(CountOrFraction tournamentSize)
         : base(tournamentSize)
     {
     }

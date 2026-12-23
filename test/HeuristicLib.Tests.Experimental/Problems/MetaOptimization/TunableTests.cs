@@ -298,8 +298,9 @@ public class TunableTests
         Should.Throw<ArgumentException>(() => Ga().AsTunable().VaryBy("MaximumGenerations", ParameterRange.Between(0.5, 1.5))).Message.ShouldContain("'MaximumGenerations' is declared as Int32; state bounds of that type");
         Should.Throw<ArgumentException>(() => Ga().AsTunable().VaryBy("Mutator", ParameterRange.Between(1, 2))).Message.ShouldContain("list its values with ParameterRange.OneOf");
         Should.Throw<ArgumentException>(() => Ga().AsTunable().VaryBy("Mutator", ParameterRange.OneOf("gaussian"))).Message.ShouldContain("Mutator");
-        Should.Throw<ArgumentException>(() => Ga().AsTunable().VaryBy(GeneticAlgorithm<RealVector>.SelectorParameter.Then(TournamentSelector<RealVector>.TournamentSizeParameter), ParameterRange.Between(0.5, 1.5)))
-            .Message.ShouldContain("'Selector.TournamentSize' is declared as Int32; state bounds of that type");
+        var repeated = Ga() with { Evaluator = Ga().Evaluator.AsRepeated(2) };
+        Should.Throw<ArgumentException>(() => repeated.AsTunable().VaryBy(GeneticAlgorithm<RealVector>.EvaluatorParameter.Then(RepeatingEvaluator<RealVector>.RepetitionsParameter), ParameterRange.Between(0.5, 1.5)))
+            .Message.ShouldContain("'Evaluator.Repetitions' is declared as Int32; state bounds of that type");
     }
 
     // A descriptor of the same name is still another parameter, as it is for a composed path.

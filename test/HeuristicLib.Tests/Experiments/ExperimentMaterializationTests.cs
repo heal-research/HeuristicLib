@@ -154,7 +154,7 @@ public class ExperimentMaterializationTests
         var run = Experiment.Create(grid).CreateRun(new TestFunctionProblem(new RastriginFunction(2)), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         run.Trials.Select(trial => ((GaussianMutator)trial.Algorithm.Mutator).MutationStrength).ShouldBe([0.1, 0.3]);
-        run.Trials[1].Settings.Select(setting => (setting.Path, setting.Value)).ShouldBe([("Mutator.MutationStrength", (object?)0.3), ("Selector.TournamentSize", 2)]);
+        run.Trials[1].Settings.Select(setting => (setting.Path, setting.Value)).ShouldBe([("Mutator.MutationStrength", (object?)0.3), ("Selector.TournamentSize", CountOrFraction.FromCount(2))]);
         run.Trials[1].Settings[0].Parameter.ShouldBeSameAs(GaussianMutator.MutationStrengthParameter);
         grid.Dimensions[0].Path.ShouldBe("Mutator.MutationStrength");
     }
@@ -185,7 +185,7 @@ public class ExperimentMaterializationTests
         var (algorithm, settings) = Experiment.Create(grid).Decode(0);
 
         algorithm.Selector.ShouldBe(pareto with { TournamentSize = 4 });
-        settings[1].ShouldBe(new ParameterValue("Selector.TournamentSize", ParetoCrowdingTournamentSelector<RealVector>.TournamentSizeParameter, 4));
+        settings[1].ShouldBe(new ParameterValue("Selector.TournamentSize", ParetoCrowdingTournamentSelector<RealVector>.TournamentSizeParameter, CountOrFraction.FromCount(4)));
         grid.Dimensions[1].Parameter.ShouldBeSameAs(TournamentSelector<RealVector>.TournamentSizeParameter);
     }
 
@@ -309,6 +309,19 @@ public class ExperimentMaterializationTests
         CountOrFraction[] expected = [CountOrFraction.FromCount(1), CountOrFraction.FromFraction(1.0), CountOrFraction.FromCount(1), CountOrFraction.FromFraction(1.0)];
         run.Trials.Select(trial => trial.Algorithm.Elites).ShouldBe(expected);
         run.Trials.Select(trial => trial.Settings.Single().Value).ShouldBe(expected.Cast<object?>());
+    }
+
+    [Fact]
+    public void ATournamentSizeKeepsCountsAndSharesDistinct()
+    {
+        var ga = ExperimentTestSupport.CreateGeneticAlgorithm();
+        var counts = ga.AsParameterGrid().VaryBy("Selector.TournamentSize", [1]);
+        var shares = ga.AsParameterGrid().VaryBy("Selector.TournamentSize", [1.0]);
+
+        var experiment = Experiment.Create([counts, shares]);
+
+        experiment.Decode(0).Algorithm.Selector.ShouldBe(new TournamentSelector<RealVector>(CountOrFraction.FromCount(1)));
+        experiment.Decode(1).Algorithm.Selector.ShouldBe(new TournamentSelector<RealVector>(CountOrFraction.FromFraction(1.0)));
     }
 
     // Five percent of 50, 100 and 200 are 2.5, 5 and 10 elites.

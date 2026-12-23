@@ -60,7 +60,7 @@ pythonnet can convert many Python values automatically. Create explicit .NET arr
 
 ## Change settings by path
 
-Python changes an algorithm's settings by [parameter path](/guide/fundamentals/configurations#settings-by-path), such as `PopulationSize` or `Selector.TournamentSize`. `WithParameterValue` returns a changed copy and converts a Python number to the declared numeric type when nothing is lost:
+Python changes an algorithm's settings by [parameter path](/guide/fundamentals/configurations#settings-by-path), such as `PopulationSize` or `Selector.TournamentSize`. `WithParameterValue` returns a changed copy and converts a Python number to the declared numeric type when nothing is lost. For a setting that takes a count or a share, such as `Elites`, a Python `int` is a count and a `float` is a share:
 
 <<< ../../../python-samples/Documentation/python_interop.py#settings-by-path{python}
 

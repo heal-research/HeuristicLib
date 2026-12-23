@@ -49,17 +49,20 @@ public sealed class ConfigurationCatalogTests
         run.Result(counter).CurrentCount.ShouldBe(3);
     }
 
-    // One elite and a population of elites differ only in the kind of the stored number.
+    // One member and the whole population differ only in the kind of the stored number.
     [Fact]
-    public void ACountAndAShareOfElitesStayDistinctInADocument()
+    public void CountsAndSharesOfThePopulationStayDistinctInADocument()
     {
-        var oneElite = Configure(new Counter()) with { Mutator = new GaussianMutator(1, 0.1), Terminator = null, Elites = 1 };
-        var onlyElites = oneElite with { Elites = 1.0 };
+        var counts = Configure(new Counter()) with { Mutator = new GaussianMutator(1, 0.1), Terminator = null, Elites = 1, Selector = new TournamentSelector<RealVector>(1) };
+        var shares = counts with { Elites = 1.0, Selector = new TournamentSelector<RealVector>(1.0) };
 
-        RoundTrip(Catalog, oneElite).GetParameterValue("Elites").ShouldBe(new Value.Integer(1));
-        RoundTrip(Catalog, onlyElites).GetParameterValue("Elites").ShouldBe(new Value.Real(1.0));
-        Catalog.Build<GeneticAlgorithm<RealVector>>(RoundTrip(Catalog, oneElite)).ShouldBe(oneElite);
-        Catalog.Build<GeneticAlgorithm<RealVector>>(RoundTrip(Catalog, onlyElites)).ShouldBe(onlyElites);
+        foreach (var path in new[] { "Elites", "Selector.TournamentSize" })
+        {
+            RoundTrip(Catalog, counts).GetParameterValue(path).ShouldBe(new Value.Integer(1));
+            RoundTrip(Catalog, shares).GetParameterValue(path).ShouldBe(new Value.Real(1.0));
+        }
+        Catalog.Build<GeneticAlgorithm<RealVector>>(RoundTrip(Catalog, counts)).ShouldBe(counts);
+        Catalog.Build<GeneticAlgorithm<RealVector>>(RoundTrip(Catalog, shares)).ShouldBe(shares);
     }
 
     [Fact]
