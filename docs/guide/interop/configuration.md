@@ -145,6 +145,8 @@ With the web defaults of `JsonSerializer`, the answer to a valid draft reads:
 
 ASP.NET Core uses this serializer, so an endpoint can take and return these records. A malformed document fails with a `JsonException`, which a minimal API answers with status 400.
 
+The [REST API sample](https://github.com/heal-research/HeuristicLib/tree/main/samples/RestApi) is a complete ASP.NET Core host. It also queues, pauses and cancels runs and streams their progress.
+
 | Transport                     | Recommendation                                                                                                                                                                                             |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | HTTP                          | Send the JSON as the body. An invalid draft is a successful answer to a check, so return its report with status 200.                                                                                       |

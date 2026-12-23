@@ -13,6 +13,7 @@ dotnet run --project samples/TravelingSalesman
 - Write the `using` directives out; samples inherit no global usings.
 - Choose a task with enough substance to show why a component exists.
 
-| Sample              | Shows                                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------------ |
-| `TravelingSalesman` | A problem that supplies its own operators, a run with quality tracking, and reading the best candidate |
+| Sample              | Shows                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------- |
+| `TravelingSalesman` | A problem that supplies its own operators, a run with quality tracking, and reading the best candidate    |
+| `RestApi`           | A web server that configures searches from JSON, runs them for several clients and streams their progress |

@@ -11,6 +11,7 @@
     <Project Path="analyzers/HeuristicLib.Analyzers/HeuristicLib.Analyzers.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/RestApi/RestApi.csproj" />
     <Project Path="samples/TravelingSalesman/TravelingSalesman.csproj" />
   </Folder>
   <Folder Name="/src/">

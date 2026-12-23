@@ -8,6 +8,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\samples\RestApi\RestApi.csproj" />
         <ProjectReference Include="..\..\src\HeuristicLib\HeuristicLib.csproj" />
         <ProjectReference Include="..\..\src\HeuristicLib.Experimental\HeuristicLib.Experimental.csproj" />
         <ProjectReference Include="..\..\src\HeuristicLib.PythonInterop\HeuristicLib.PythonInterop.csproj" />
