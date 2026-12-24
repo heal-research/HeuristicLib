@@ -86,4 +86,33 @@ public class QuadraticAssignmentProblemTests
         problem.UpdateOnce();
         problem.Evaluate([solution], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0].ShouldBe(expected);
     }
+
+    // Equal environment streams draw the same noise, so the two costs lie on opposite sides of the base cost.
+    [Fact]
+    public void NegativeSigma_MirrorsTheNoise()
+    {
+        var baseData = QuadraticAssignmentProblemHelper.CreateDefaultA();
+        var solution = Permutation.Range(baseData.Size);
+        var baseCost = new QuadraticAssignmentProblem(baseData)
+            .Evaluate(solution, TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0];
+
+        var above = CostWithNoise(2.0) - baseCost;
+        var below = CostWithNoise(-2.0) - baseCost;
+
+        Math.Abs(above).ShouldBeGreaterThan(1e-3);
+        below.ShouldBe(-above, 1e-9);
+
+        double CostWithNoise(double sigma)
+        {
+            using var problem = new NoisyFlowQuadraticAssignmentProblem(baseData, TestRandoms.SystemRandomGenerator(123), sigma);
+            return problem.Evaluate([solution], TestRandoms.NoRandom, TestContext.Current.CancellationToken)[0][0];
+        }
+    }
+
+    [Fact]
+    public void NaNSigma_IsRejected()
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => new NoisyFlowQuadraticAssignmentProblem(
+            QuadraticAssignmentProblemHelper.CreateDefaultA(), TestRandoms.SystemRandomGenerator(123), double.NaN));
+    }
 }

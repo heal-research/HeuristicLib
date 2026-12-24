@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -33,10 +34,11 @@ public record PredefinedCandidatesCreator<TCandidate>
         ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)
     {
         var creatorForRemainingCandidates = scope.Resolve(CreatorForRemainingCandidates);
-        return new Executor(creatorForRemainingCandidates, PredefinedCandidates);
+        return new Executor(creatorForRemainingCandidates, PredefinedCandidates.AsImmutableArray());
     }
 
-    private sealed class Executor(ICreationExecutor<TCandidate> creatorForRemainingCandidates, ValueArray<TCandidate> predefinedCandidates)
+    private sealed class Executor(
+        ICreationExecutor<TCandidate> creatorForRemainingCandidates, ImmutableArray<TCandidate> predefinedCandidates)
         : CreationExecutor<TCandidate>
     {
         private int currentCandidateIndex;
@@ -44,7 +46,7 @@ public record PredefinedCandidatesCreator<TCandidate>
         public override IReadOnlyList<TCandidate> Create(int count, IRandomNumberGenerator random)
         {
             var candidates = new TCandidate[count];
-            var countPredefined = Math.Min(predefinedCandidates.Count - currentCandidateIndex, count);
+            var countPredefined = Math.Min(predefinedCandidates.Length - currentCandidateIndex, count);
             if (countPredefined > 0)
             {
                 for (var i = 0; i < countPredefined; i++)

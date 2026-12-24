@@ -6,8 +6,6 @@ namespace HEAL.HeuristicLib.Evolutionary;
 public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
     : IterativeAlgorithm<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, TCandidate, PopulationState<TCandidate>>
 {
-    private double Strictness { get; } = 1.0;
-
     /// <summary>Gets the number of candidates in the initial population. The expected value is positive.</summary>
     /// <remarks>Validation rejects zero or less, which leaves no population to evolve.</remarks>
     public required int PopulationSize { get; init; }
@@ -100,7 +98,7 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
         var selector = scope.Resolve(Selector);
         var refiner = scope.ResolveOptional(Refiner);
         return new Executor(interceptor, evaluator, reevaluation, creator, crossover, mutator, selector, refiner,
-            PopulationSize, Elites.ToCount(PopulationSize), MaxEffort, MaximumGenerations, Strictness, scope.Problem);
+            PopulationSize, Elites.ToCount(PopulationSize), MaxEffort, MaximumGenerations, scope.Problem);
     }
 
     private sealed class Executor(
@@ -116,9 +114,12 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
         int elites,
         int maxEffort,
         int? maximumGenerations,
-        double strictness, IProblem problem)
+        IProblem problem)
         : IterativeAlgorithmExecutor<PopulationState<TCandidate>>(interceptor)
     {
+        // The share of the better parent's objective vector in the one an offspring has to dominate.
+        private const double Strictness = 1.0;
+
         protected override bool HasCompleted(int yieldedStateCount, PopulationState<TCandidate>? previousState) =>
             maximumGenerations is not null && yieldedStateCount >= maximumGenerations.Value;
 
@@ -165,8 +166,10 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
                     population = refiner.Refine(population, random.Fork(nameof(Refiner)));
                 }
 
-                newPop = population.ToEvaluated(evaluator.Evaluate(population, random.Fork(nameof(Evaluator)))).Zip(selected.ToEvaluatedCandidatesPairs())
-                    .Where(pair => pair.Item1.ObjectiveVector.Dominates(Combine(pair.Item2, problem.Objective, strictness), problem.Objective))
+                newPop = population.ToEvaluated(evaluator.Evaluate(population, random.Fork(nameof(Evaluator))))
+                    .Zip(selected.ToEvaluatedCandidatesPairs())
+                    .Where(pair => pair.Item1.ObjectiveVector
+                        .Dominates(Combine(pair.Item2, problem.Objective, Strictness), problem.Objective))
                     .Select(pair => pair.Item1).ToArray();
             }
 

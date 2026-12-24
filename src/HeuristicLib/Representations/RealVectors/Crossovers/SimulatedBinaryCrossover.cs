@@ -204,16 +204,17 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
     }
 
     /// <summary>
-    /// Crosses two parents into two children within the bounds of a search space.
+    /// Crosses two parents of equal length into two children within the bounds of a search space.
     /// </summary>
-    public static (RealVector Child1, RealVector Child2) Cross(RealVector parent1, RealVector parent2, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace,
+    public static (RealVector Child1, RealVector Child2) Cross(
+        RealVector parent1, RealVector parent2, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace,
         double eta, double variableProbability, double exchangeProbability, double swapProbability)
     {
         return Cross(parent1, parent2, random, searchSpace.Minimum, searchSpace.Maximum, eta, variableProbability, exchangeProbability, swapProbability);
     }
 
     /// <summary>
-    /// Crosses two parents into two children, both clamped to the bounds.
+    /// Crosses two parents of equal length into two children, both clamped to the bounds.
     /// </summary>
     /// <remarks>
     /// The call takes one draw for the exchange. Then each variable takes a draw for the decision to cross it and, when it
@@ -230,14 +231,13 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
     /// <param name="exchangeProbability">The probability of the offspring exchange. See <see cref="ExchangeProbability"/>.</param>
     /// <param name="swapProbability">The probability of swapping the offspring of a crossed variable. See <see cref="SwapProbability"/>.</param>
     /// <exception cref="ArgumentException">
-    /// The parents differ in length, or the bounds are invalid for that length. See
+    /// The bounds are invalid for the length of the parents. See
     /// <see cref="BoundedRealVectorSearchSpace.ThrowIfInvalidBounds"/>.
     /// </exception>
-    public static (RealVector Child1, RealVector Child2) Cross(RealVector parent1, RealVector parent2, IRandomNumberGenerator random, RealVector minimum, RealVector maximum,
+    public static (RealVector Child1, RealVector Child2) Cross(
+        RealVector parent1, RealVector parent2, IRandomNumberGenerator random, RealVector minimum, RealVector maximum,
         double eta, double variableProbability, double exchangeProbability, double swapProbability)
     {
-        if (parent1.Count != parent2.Count)
-            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         BoundedRealVectorSearchSpace.ThrowIfInvalidBounds(parent1.Count, minimum, maximum);
 
         var variableSwapProbability = random.NextBool(exchangeProbability) ? swapProbability : 0.0;

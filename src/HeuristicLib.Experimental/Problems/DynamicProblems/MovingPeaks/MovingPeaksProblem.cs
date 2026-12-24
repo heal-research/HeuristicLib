@@ -12,14 +12,14 @@ namespace HEAL.HeuristicLib.DynamicProblems;
 /// The change model is the moving peaks benchmark of Branke (1999), Memory Enhanced Evolutionary Algorithms for
 /// Changing Optimization Problems, Proceedings of the 1999 Congress on Evolutionary Computation: each change moves
 /// every peak by a shift of length <see cref="MovingPeaksParameters.ShiftSeverity"/> and adds the respective severity
-/// times a standard normal value to its height and width. The shift is (1 - λ) r + λ v rescaled to the shift severity,
-/// where r is a random vector of that length, v the previous shift of the peak and λ the
-/// <see cref="MovingPeaksParameters.Correlation"/>. The cone-shaped peaks follow scenario 2 of Branke (2002),
-/// Evolutionary Optimization in Dynamic Environments, Kluwer Academic Publishers. A position, height or width that
-/// leaves its range is reflected at the bounds until it lies within them, so an overshoot of at most the range width is
-/// reflected once at the violated bound. A shift component whose position is reflected an odd number of times is
-/// negated in the previous shift, as in Branke's implementation. With a correlation above zero, every peak starts with
-/// a random previous shift.
+/// times a standard normal value to its height and width, so a negative height or width severity mirrors the change.
+/// The shift is (1 - λ) r + λ v rescaled to the shift severity, where r is a random vector of that length, v the
+/// previous shift of the peak and λ the <see cref="MovingPeaksParameters.Correlation"/>. The cone-shaped peaks follow
+/// scenario 2 of Branke (2002), Evolutionary Optimization in Dynamic Environments, Kluwer Academic Publishers. A
+/// position, height or width that leaves its range is reflected at the bounds until it lies within them, so an
+/// overshoot of at most the range width is reflected once at the violated bound. A shift component whose position is
+/// reflected an odd number of times is negated in the previous shift, as in Branke's implementation. With a correlation
+/// above zero, every peak starts with a random previous shift.
 /// </remarks>
 public sealed class MovingPeaksProblem
     : DynamicProblem<MovingPeaksProblem, RealVector, BoundedRealVectorSearchSpace>
@@ -85,8 +85,9 @@ public sealed class MovingPeaksProblem
         ArgumentOutOfRangeException.ThrowIfGreaterThan(p.MinHeight, p.MaxHeight);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(p.MinWidth, p.MaxWidth);
         ArgumentOutOfRangeException.ThrowIfNegative(p.ShiftSeverity);
-        ArgumentOutOfRangeException.ThrowIfNegative(p.HeightSeverity);
-        ArgumentOutOfRangeException.ThrowIfNegative(p.WidthSeverity);
+        ArgumentOutOfRangeException.ThrowIfEqual(p.ShiftSeverity, double.NaN);
+        ArgumentOutOfRangeException.ThrowIfEqual(p.HeightSeverity, double.NaN);
+        ArgumentOutOfRangeException.ThrowIfEqual(p.WidthSeverity, double.NaN);
         ArgumentOutOfRangeException.ThrowIfLessThan(p.Correlation, 0.0);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(p.Correlation, 1.0);
         if (p.InitialHeight is double initialHeight)

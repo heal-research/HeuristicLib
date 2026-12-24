@@ -6,7 +6,7 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 
 /// <summary>
 /// Computes a fixed weighted average of both parents at selected positions, then rounds and clamps it to the search space bounds.
-/// Unselected positions keep the first parent's value.
+/// Unselected positions keep the first parent's value. Parents must have equal lengths.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -65,8 +65,6 @@ public record RoundedUniformArithmeticCrossover : SingleCandidateCrossover<Integ
     public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector parent1, IntegerVector parent2, IntegerVector minimum,
         IntegerVector maximum, double alpha, CountOrFraction positions)
     {
-        if (parent1.Count != parent2.Count)
-            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         IntegerVectorSearchSpace.ThrowIfInvalidBounds(parent1.Count, minimum, maximum);
         int[] result = [.. parent1];
         foreach (var index in random.NextPositions(positions, result.Length))

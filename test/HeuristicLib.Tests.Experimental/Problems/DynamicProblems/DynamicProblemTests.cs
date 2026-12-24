@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.TestFunctions;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
@@ -185,6 +186,19 @@ public class DynamicProblemTests
         problem.CurrentEpoch.ShouldBe(1);
     }
 
+    [Fact]
+    public void CancelingTheToken_EndsTheEvaluationOfTheInnerTestFunctionProblem()
+    {
+        using var cancellation = new CancellationTokenSource();
+        using var problem = new DynamicTestFunctionProblem(TestRandoms.NoRandom, new CancelableTestFunctionProblem(cancellation.Cancel))
+        {
+            DeviationSigma = new(0, 0, 0, 0)
+        };
+
+        Should.Throw<OperationCanceledException>(
+            () => problem.Evaluate([[1.0, 2.0]], RandomNumberGenerator.Create(42), cancellation.Token));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-2)]
@@ -229,5 +243,16 @@ public class DynamicProblemTests
         }
 
         protected override void Update() { }
+    }
+
+    private sealed class CancelableTestFunctionProblem(Action evaluating) : TestFunctionProblem(new SphereFunction(2))
+    {
+        public override ObjectiveVector Evaluate(
+            RealVector solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
+        {
+            evaluating();
+            cancellationToken.ThrowIfCancellationRequested();
+            return base.Evaluate(solution, random, cancellationToken);
+        }
     }
 }

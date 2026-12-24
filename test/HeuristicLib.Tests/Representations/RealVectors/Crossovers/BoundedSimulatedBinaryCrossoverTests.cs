@@ -66,26 +66,15 @@ public class BoundedSimulatedBinaryCrossoverTests
     // The search space holds one bound for each of its two variables. The generator holds no draw, so a draw before the
     // check fails with another exception.
     [Theory]
-    [InlineData(1, 2)]
-    [InlineData(2, 1)]
-    [InlineData(2, 3)]
-    [InlineData(1, 1)]
-    [InlineData(3, 3)]
-    public void Cross_RejectsParentsOfAnotherLengthBeforeRandomness(int length1, int length2)
+    [InlineData(1)]
+    [InlineData(3)]
+    public void Cross_RejectsParentsOfAnotherLengthThanTheBoundsBeforeRandomness(int length)
     {
         var searchSpace = new BoundedRealVectorSearchSpace(2, [0, 0], [10, 10]);
-        var parent1 = RealVector.Create(Enumerable.Repeat(2.0, length1));
-        var parent2 = RealVector.Create(Enumerable.Repeat(8.0, length2));
+        var parent1 = RealVector.Create(Enumerable.Repeat(2.0, length));
+        var parent2 = RealVector.Create(Enumerable.Repeat(8.0, length));
 
         Should.Throw<ArgumentException>(() => CrossWithoutSpread(parent1, parent2, new SequenceRandomNumberGenerator(), searchSpace));
-    }
-
-    [Fact]
-    public void Cross_RejectsParentsOfDifferentLengthsWithinScalarBounds()
-    {
-        var searchSpace = new BoundedRealVectorSearchSpace(1, 0, 10);
-
-        Should.Throw<ArgumentException>(() => CrossWithoutSpread([2], [8, 8], new SequenceRandomNumberGenerator(), searchSpace));
     }
 
     // A search space cannot hold these bounds, so only the overload that takes them directly has to reject them.

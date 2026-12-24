@@ -65,8 +65,14 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
     /// <summary>Gets the number of contenders in each race. The expected value is at least two.</summary>
     /// <remarks>One or less races the incumbent alone, and early termination, where it applies, ends such a race after one state.</remarks>
     public required int NoRacers { get; init; } = 2;
-    /// <summary>Gets the probability that a challenger is an earlier winner instead of a mutated incumbent. The expected value is in <c>[0, 1]</c>.</summary>
-    /// <remarks>A value at most zero never revives a winner. A value of at least one and <c>NaN</c> do so whenever another winner is known.</remarks>
+    /// <summary>
+    /// Gets the probability that a challenger is an earlier winner instead of a mutated incumbent. The expected value
+    /// is in <c>[0, 1]</c>.
+    /// </summary>
+    /// <remarks>
+    /// A value at most zero or <c>NaN</c> never revives a winner. A value of at least one does so whenever another
+    /// winner is known.
+    /// </remarks>
     public double HallOfFameStrength { get; init; } = 0.1;
     /// <summary>
     /// Gets the share of an epoch's evaluations the contenders must have used before a clear leader ends the race early.
@@ -297,7 +303,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
         private bool CanTerminateRace(IReadOnlyList<Entry> entries)
         {
-            if (earlyTerminationStrength <= 0)
+            if (earlyTerminationStrength is not > 0)
                 return false;
 
             // Early termination projects a contender forward to the end of the epoch, so it needs a schedule that
@@ -347,7 +353,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
         private MetaOptimizationGenotype? TryReviveFromHallOfFame(MetaOptimizationGenotype currentIncumbent, IRandomNumberGenerator random)
         {
-            if (hallOfFame.Count < 2 || hallOfFameStrength <= 0 || random.NextDouble() >= hallOfFameStrength)
+            if (hallOfFame.Count < 2 || hallOfFameStrength <= 0 || !random.NextBool(hallOfFameStrength))
                 return null;
 
             var incumbentKey = CreateKey(currentIncumbent);

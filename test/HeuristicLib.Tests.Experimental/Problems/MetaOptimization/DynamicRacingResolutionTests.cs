@@ -260,6 +260,64 @@ public sealed class DynamicRacingResolutionTests
         sources[2].ShouldBeSameAs(incumbent);
     }
 
+    // Every challenger beats the incumbent, so two winners are known before the third race picks its challenger.
+    // rate: never for NaN or rate <= 0; Bernoulli(rate) for 0 < rate < 1; always for rate >= 1
+    [Theory]
+    [InlineData(double.NaN, 3)]
+    [InlineData(0.0, 3)]
+    [InlineData(1.0, 2)]
+    public async Task HallOfFameStrength_IsAThresholdRate(double strength, int expectedMutations)
+    {
+        using var problem = new EpochProblem(epochLength: 2);
+        var mutator = new CountingUpMutator();
+        var racing = new DynamicRacingAlgorithm<
+            int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>, LifetimeProbeAlgorithm>(
+            new MetaSpace(new BoundedRealVectorSearchSpace(1, 0, 1), new IntegerVectorSearchSpace(1, [0], [10])),
+            new MetaCreator(), mutator, new BestPopulationStateMerger<int>(),
+            (candidate, _) => new() { Candidate = () => -candidate.Part2[0], Started = static () => { }, Disposed = static () => { } },
+            algorithm => algorithm.Evaluator)
+        {
+            NoRacers = 2,
+            BurnInEpochs = 0,
+            EarlyTerminationStrength = 0,
+            HallOfFameStrength = strength
+        };
+        await using var stream = Run(ResolutionScope.Create(TestContext.Current.CancellationToken), racing, problem)
+            .GetAsyncEnumerator(TestContext.Current.CancellationToken);
+
+        for (var race = 0; race < 3; race++)
+            (await stream.MoveNextAsync()).ShouldBeTrue();
+
+        mutator.Mutations.ShouldBe(expectedMutations);
+    }
+
+    // A race that cannot end early runs until the epoch changes, also with a single contender, which has nobody to beat.
+    [Theory]
+    [InlineData(1, double.NaN)]
+    [InlineData(1, 0.0)]
+    [InlineData(2, double.NaN)]
+    public async Task EarlyTerminationStrength_NeverEndsARaceForNaNOrZero(int racers, double strength)
+    {
+        using var problem = new EpochProblem(epochLength: 4);
+        problem.UpdateOnce();
+        var racing = new DynamicRacingAlgorithm<
+            int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>, LifetimeProbeAlgorithm>(
+            new MetaSpace(new BoundedRealVectorSearchSpace(1, 0, 1), new IntegerVectorSearchSpace(1, [0], [1])),
+            new MetaCreator(), new MetaMutator(), new BestPopulationStateMerger<int>(),
+            _ => new() { Started = static () => { }, Disposed = static () => { } }, algorithm => algorithm.Evaluator)
+        {
+            NoRacers = racers,
+            EarlyTerminationStrength = strength,
+            HallOfFameStrength = 0
+        };
+        await using var stream = Run(ResolutionScope.Create(TestContext.Current.CancellationToken), racing, problem)
+            .GetAsyncEnumerator(TestContext.Current.CancellationToken);
+
+        (await stream.MoveNextAsync()).ShouldBeTrue();
+
+        problem.CurrentEpoch.ShouldBe(2);
+    }
+
     // A contender restarts after every move here, so each race evaluates in two runs of each of its three contenders.
     [Fact]
     public async Task ChallengersContendersAndRestarts_HaveSeparateRandomStreams()
@@ -616,6 +674,14 @@ public sealed class DynamicRacingResolutionTests
     {
         public override IReadOnlyList<MetaCandidate> Create(int count, IRandomNumberGenerator random) =>
             Enumerable.Range(0, count).Select(_ => new MetaCandidate([0.0], [0])).ToArray();
+    }
+
+    private sealed record CountingUpMutator : SingleCandidateMutator<MetaCandidate>
+    {
+        public int Mutations { get; private set; }
+
+        public override MetaCandidate MutateCandidate(MetaCandidate parent, IRandomNumberGenerator random) =>
+            new(parent.Part1, [++Mutations]);
     }
 
     private sealed record MetaMutator : SingleCandidateMutator<MetaCandidate>

@@ -29,11 +29,15 @@ public class DynamicTestFunctionProblem : DynamicProblem<DynamicTestFunctionProb
     public State CurrentState { get; private set; }
     public required DeviationSigmas DeviationSigma { get; init; }
 
-    protected override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random, int epoch)
+    protected override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random, int epoch) =>
+        Evaluate(solution, random, epoch, CancellationToken.None);
+
+    protected override ObjectiveVector Evaluate(
+        RealVector solution, IRandomNumberGenerator random, int epoch, CancellationToken cancellationToken)
     {
         var state = CurrentState;
         var transformed = (state.Rotation * solution * state.InputScaling) + state.Shift;
-        var res = problem.Evaluate(transformed, random);
+        var res = problem.Evaluate(transformed, random, cancellationToken);
         var outputScaling = state.OutputScaling;
 
         return new ObjectiveVector(res.Select(x => x * outputScaling));

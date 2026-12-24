@@ -41,9 +41,6 @@ public record UniformMutator
 
     public static IntegerVector Mutate(IntegerVector candidate, IRandomNumberGenerator random, IntegerVector minimum, IntegerVector maximum, CountOrFraction positions)
     {
-        if (!Vector.AreBroadcastableTo(candidate.Count, minimum, maximum))
-            throw new ArgumentException("Minimum and maximum must each have length 1 or match the candidate length.");
-
         IntegerVectorSearchSpace.ThrowIfInvalidBounds(candidate.Count, minimum, maximum);
         int[] result = [.. candidate];
         foreach (var index in random.NextPositions(positions, candidate.Count))

@@ -65,10 +65,9 @@ public record RoundedNormalMutator
 
     public static IntegerVector Mutate(IntegerVector candidate, IRandomNumberGenerator random, IntegerVector minimum, IntegerVector maximum, RealVector sigma, CountOrFraction positions)
     {
-        if (!Vector.AreBroadcastableTo(candidate.Count, minimum, maximum, sigma))
-            throw new ArgumentException("Minimum, maximum, and sigma must each have length 1 or match the candidate length.");
-
         IntegerVectorSearchSpace.ThrowIfInvalidBounds(candidate.Count, minimum, maximum);
+        if (!Vector.AreBroadcastableTo(candidate.Count, sigma))
+            throw new ArgumentException("Sigma must have length 1 or match the candidate length.", nameof(sigma));
 
         var length = candidate.Count;
         int[] result = [.. candidate];
