@@ -7,7 +7,8 @@ namespace HEAL.HeuristicLib.Configuration;
 /// <remarks>
 /// Each slot and each configuration bound to a slot becomes one entry of <c>$defs</c>, because configurations nest without a
 /// limit. A slot lists what a compatibility query does not rule out. The schema must accept every valid document, so it
-/// accepts any value where only the whole document decides. Use one instance per schema.
+/// accepts any value where only the whole document decides. Help texts and defaults are annotations, which restrict nothing.
+/// Use one instance per schema.
 /// </remarks>
 internal sealed class ConfigurationSchema
 {
@@ -112,9 +113,38 @@ internal sealed class ConfigurationSchema
     {
         var inputs = description.Parameters.Values.Where(input => input.IsNullable || !IsUnavailable(input)).ToArray();
         var required = inputs.Where(input => input.IsRequired).Select(input => input.Name).ToArray();
-        var parameters = Closed(inputs.Select(input => (input.Name, Input(description, input, execution))), required);
-        return Closed([("type", new JsonObject { ["const"] = JsonOutput.RequireUnicode(description.Id) }), ("parameters", parameters)],
+        var parameters = Closed(inputs.Select(input => (input.Name, Annotated(description, input, execution))), required);
+        var schema = Closed([("type", new JsonObject { ["const"] = JsonOutput.RequireUnicode(description.Id) }), ("parameters", parameters)],
             required.Length == 0 ? ["type"] : ["type", "parameters"]);
+        return Explained(schema, description.Description);
+    }
+
+    private JsonObject Annotated(ConfigurationDescription owner, ParameterDescription input, ExecutionSignature? execution)
+    {
+        var schema = Explained(Input(owner, input, execution), input.Description);
+        if (EncodeDefault(owner, input) is ConfigurationValue known)
+            schema.Add("default", JsonNode.Parse(ConfigurationJson.Format(writer => ConfigurationJson.WriteValue(writer, known))));
+        return schema;
+    }
+
+    private ConfigurationValue? EncodeDefault(ConfigurationDescription owner, ParameterDescription input)
+    {
+        try
+        {
+            return ConfigurationDescriptionJson.EncodeDefault(input, settings, catalog.Types);
+        }
+        catch (InvalidOperationException error)
+        {
+            // A schema covers many configurations, and the message only names the input.
+            throw new InvalidOperationException($"'{owner.Id}' {error.Message}", error);
+        }
+    }
+
+    private static JsonObject Explained(JsonObject schema, string? text)
+    {
+        if (text is not null)
+            schema.Insert(0, "description", JsonOutput.RequireUnicode(text));
+        return schema;
     }
 
     private JsonObject Input(ConfigurationDescription owner, ParameterDescription input, ExecutionSignature? execution)
@@ -149,12 +179,22 @@ internal sealed class ConfigurationSchema
             ParameterShape.Decimal => Link(Decimal),
             ParameterShape.Text => OfType("string"),
             ParameterShape.Enumeration enumeration => OneOfNames(enumeration.Choices),
-            ParameterShape.Choice { Alternatives.Count: > 0 } choice => AnyOf(Ordered(choice.Alternatives).Select(pair => Value(pair.Value))),
+            ParameterShape.Choice { Alternatives.Count: > 0 } choice => AnyOf(Alternatives(choice)),
             ParameterShape.Sequence sequence => ListOf(Value(sequence.Element)),
             ParameterShape.Object data => Data(data),
             // The metadata does not determine the value, so any value fits.
             _ => []
         };
+    }
+
+    // The reader tells an integer from a real number by its notation, which some clients cannot control. JavaScript writes 1.0 as 1.
+    private static IEnumerable<JsonObject> Alternatives(ParameterShape.Choice choice)
+    {
+        var alternatives = Ordered(choice.Alternatives).ToArray();
+        var integer = alternatives.FirstOrDefault(alternative => alternative.Value is ParameterShape.Integer).Key;
+        return alternatives.Select(alternative => Explained(Value(alternative.Value), integer is not null && alternative.Value is ParameterShape.Real
+            ? $"`{alternative.Key}`. Write a whole number with a tag, such as `{{\"$real\":\"1\"}}`, because a plain `1` means `{integer}`."
+            : null));
     }
 
     // Data with a reserved key must be wrapped, and other data can be.

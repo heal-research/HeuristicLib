@@ -47,15 +47,24 @@ public sealed class FormatDocumentationSpecs
 
     private const string NudgeSchema = """
         {
+          "description": "Moves random coordinates up or down by `Step`.",
           "type": "object",
           "properties": {
             "type": { "const": "Example.NudgeMutator" },
             "parameters": {
               "type": "object",
               "properties": {
-                "Step": { "$ref": "#/$defs/real" },
-                "Moves": { "$ref": "#/$defs/integer" },
-                "MaxDegreeOfParallelism": { "$ref": "#/$defs/integer" }
+                "Step": { "description": "The distance of one move.", "$ref": "#/$defs/real" },
+                "Moves": {
+                  "description": "The number of moves. Each one draws its coordinate anew.",
+                  "$ref": "#/$defs/integer",
+                  "default": 1
+                },
+                "MaxDegreeOfParallelism": {
+                  "description": "The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for `ParallelOptions.MaxDegreeOfParallelism`.",
+                  "$ref": "#/$defs/integer",
+                  "default": 1
+                }
               },
               "required": ["Step"],
               "additionalProperties": false

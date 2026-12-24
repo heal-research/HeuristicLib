@@ -13,7 +13,7 @@ internal static class JsonSchemaEvaluator
         return Accepts(root, JsonNode.Parse(json), root);
     }
 
-    private static bool Accepts(JsonNode schema, JsonNode? value, JsonNode root)
+    public static bool Accepts(JsonNode schema, JsonNode? value, JsonNode root)
     {
         return schema is JsonObject rules ? rules.All(rule => Holds(rule.Key, rule.Value!, rules, value, root)) : schema.GetValue<bool>();
     }
@@ -23,7 +23,7 @@ internal static class JsonSchemaEvaluator
         var data = value as JsonObject;
         return keyword switch
         {
-            "$schema" or "$defs" => true,
+            "$schema" or "$defs" or "description" or "default" => true,
             "$ref" => Accepts(root["$defs"]![rule.GetValue<string>()["#/$defs/".Length..]]!, value, root),
             "type" => IsOfType(value, rule.GetValue<string>()),
             "const" => JsonNode.DeepEquals(rule, value),

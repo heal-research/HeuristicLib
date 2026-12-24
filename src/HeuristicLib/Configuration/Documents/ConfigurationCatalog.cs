@@ -162,9 +162,14 @@ public sealed class ConfigurationCatalog
     /// execution. A document that satisfies the schema can still fail the check, for example with a number outside the range
     /// of its setting. The schema checks only the form of the named definitions.
     /// </para>
+    /// <para>
+    /// The keyword <c>description</c> holds the help text of each configuration and input, and <c>default</c> the value that an
+    /// omitted input takes, as in <see cref="ConfigurationDescription.ToJson"/>.
+    /// </para>
     /// </remarks>
     /// <param name="execution">The execution of the root, if known. It narrows the slots whose owners pass it on.</param>
-    /// <exception cref="JsonException">An identifier, a document key or an option name contains an unpaired surrogate.</exception>
+    /// <exception cref="InvalidOperationException">A known default cannot be encoded.</exception>
+    /// <exception cref="JsonException">An identifier, a document key, an option name, a help text or a default contains an unpaired surrogate.</exception>
     public string ToJsonSchema<T>(ExecutionSignature? execution = null) where T : class, IConfigurationNode
     {
         return ToJsonSchema(typeof(T), execution);

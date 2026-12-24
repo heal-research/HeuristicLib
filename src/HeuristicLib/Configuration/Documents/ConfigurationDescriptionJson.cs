@@ -53,8 +53,9 @@ internal static class ConfigurationDescriptionJson
             writer.WriteString("description", JsonOutput.RequireUnicode(text));
     }
 
-    // Null when the default is unknown, a runtime value, of a type without a conversion or a child that a document cannot restore. A known null default is ConfigurationValue.Null.
-    private static ConfigurationValue? EncodeDefault(ParameterDescription parameter, ConfigurationSettings conversions, IReadOnlyDictionary<string, Type> types)
+    /// <summary>Encodes the default of an input, or returns null when it is unknown or a document cannot hold it.</summary>
+    /// <remarks>A document cannot hold a runtime value, a type without a conversion or a child that it cannot restore. A known null default is <see cref="ConfigurationValue.Null"/>.</remarks>
+    internal static ConfigurationValue? EncodeDefault(ParameterDescription parameter, ConfigurationSettings conversions, IReadOnlyDictionary<string, Type> types)
     {
         if (!parameter.HasKnownDefault || parameter.Shape is ParameterShape.Runtime)
             return null;

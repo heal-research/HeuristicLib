@@ -400,15 +400,24 @@ An entry can fail several requirements. The reason names the first one that the 
 
 ```json
 {
+  "description": "Moves random coordinates up or down by `Step`.",
   "type": "object",
   "properties": {
     "type": { "const": "Example.NudgeMutator" },
     "parameters": {
       "type": "object",
       "properties": {
-        "Step": { "$ref": "#/$defs/real" },
-        "Moves": { "$ref": "#/$defs/integer" },
-        "MaxDegreeOfParallelism": { "$ref": "#/$defs/integer" }
+        "Step": { "description": "The distance of one move.", "$ref": "#/$defs/real" },
+        "Moves": {
+          "description": "The number of moves. Each one draws its coordinate anew.",
+          "$ref": "#/$defs/integer",
+          "default": 1
+        },
+        "MaxDegreeOfParallelism": {
+          "description": "The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for `ParallelOptions.MaxDegreeOfParallelism`.",
+          "$ref": "#/$defs/integer",
+          "default": 1
+        }
       },
       "required": ["Step"],
       "additionalProperties": false
@@ -419,7 +428,12 @@ An entry can fail several requirements. The reason names the first one that the 
 }
 ```
 
-`$defs` holds one such entry for each slot and for each component in the types that its slot gives it. The names of the entries can change with the catalog, so do not store links to them. All links start at the root of the schema. To use the schema inside another one, move its `$defs` to the root of the outer schema.
+`$defs` holds one such entry for each slot and for each component in the types that its slot gives it. The names of the entries can change with the catalog, so do not store links to them. All links start at the root of the schema. To use the schema inside another one, move its `$defs` to the root of the outer schema. A deeply nested default can take the schema beyond 64 levels, the most that `System.Text.Json` reads unless its `MaxDepth` is raised.
+
+Two keywords explain the documents and restrict nothing:
+
+- `description` holds the [help text](#help-texts) of a component or an input. Where a setting accepts an integer or a real number, it also tells how to write a whole real number.
+- `default` is the value that an omitted input takes, in the form that a document uses. It is absent in the same cases as `defaultValue` in a [description](#descriptions).
 
 The schema accepts every document that `CheckBuild` accepts. It relies on the shapes that the catalog's converters describe, so a value that a converter reads without describing it is rejected. With an execution signature, it also rejects components that do not support the execution. Only `CheckBuild` or the validation of a run finds the following problems:
 
