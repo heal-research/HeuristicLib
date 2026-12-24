@@ -15,10 +15,11 @@ The problems of the core package, the candidate each one evaluates and the test 
 | `TravelingSalesmanProblem`              | `Permutation`    | Minimize the length of a round trip                                                         |                              |
 | `QuadraticAssignmentProblem`            | `Permutation`    | Minimize flow times distance when placing facilities at locations                           | Koopmans and Beckmann (1957) |
 | `SymbolicRegressionProblem`             | `ExpressionTree` | Fit a formula to data, see [symbolic regression](/guide/domains/symbolic-regression)        |                              |
+| `DecodedProblem`                        | Any              | Evaluate the candidates that a [decoder](/reference/glossary#decoder) maps genotypes to     |                              |
 
 `Zdt5` takes its number of bits, which is 30 plus a positive multiple of 5. The original publication uses 80.
 
-`FuncProblem` is in `HEAL.HeuristicLib`. The other problems are in the namespace of their problem domain: `HEAL.HeuristicLib.TestFunctions` for the test functions and their problems, `HEAL.HeuristicLib.TravelingSalesman`, `HEAL.HeuristicLib.QuadraticAssignment` and `HEAL.HeuristicLib.SymbolicRegression`.
+`FuncProblem` is in `HEAL.HeuristicLib` and `DecodedProblem` in `HEAL.HeuristicLib.Decoding`. The other problems are in the namespace of their problem domain: `HEAL.HeuristicLib.TestFunctions` for the test functions and their problems, `HEAL.HeuristicLib.TravelingSalesman`, `HEAL.HeuristicLib.QuadraticAssignment` and `HEAL.HeuristicLib.SymbolicRegression`.
 
 ## Test functions
 

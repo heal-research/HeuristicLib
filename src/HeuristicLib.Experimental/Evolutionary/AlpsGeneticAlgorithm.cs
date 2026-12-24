@@ -217,7 +217,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
     protected override IterativeAlgorithmExecutor<AlpsState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, AlpsState<TCandidate>> scope)
     {
-        var agedProblem = new DecodedProblem<AgedCandidate<TCandidate>, AgedSearchSpace<TCandidate>, TCandidate, TSearchSpace>(scope.Problem, AgedCandidateDecoder.Instance);
+        var agedProblem = new DecodedProblem<AgedCandidate<TCandidate>, AgedSearchSpace<TCandidate>, TCandidate, TSearchSpace, TProblem>(scope.Problem, AgedCandidateDecoder.Instance);
         var agedScope = scope.For<AgedCandidate<TCandidate>, AgedSearchSpace<TCandidate>, IProblem<AgedCandidate<TCandidate>, AgedSearchSpace<TCandidate>>, AlpsState<TCandidate>>(agedProblem);
         var interceptor = scope.ResolveOptional(Interceptor);
         var evaluator = scope.Resolve(Evaluator);

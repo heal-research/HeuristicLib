@@ -5,7 +5,7 @@ namespace HEAL.HeuristicLib.Permutations;
 
 /// <summary>Random keys: a real vector in <c>[0, 1]ⁿ</c> represents the permutation that sorts it.</summary>
 /// <remarks>
-/// Lets real-vector algorithms search permutation problems (Bean, 1994, Genetic Algorithms and Random Keys for
+/// Equal keys keep the order of their positions. Lets real-vector algorithms search permutation problems (Bean, 1994, Genetic Algorithms and Random Keys for
 /// Sequencing and Optimization, ORSA Journal on Computing 6(2)). Many key vectors represent one permutation, so caching
 /// the decoded candidates saves evaluations.
 /// </remarks>

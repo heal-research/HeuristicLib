@@ -6,6 +6,7 @@ An operator for one representation is in the namespace of that representation, s
 
 - Selectors and replacers of evolutionary search are in `HEAL.HeuristicLib.Evolutionary`.
 - Operators that combine or wrap other operators are in `HEAL.HeuristicLib.Composition`, apart from the [terminators](#terminators) and the operators that count or time calls.
+- `DecodingEvaluator` is in `HEAL.HeuristicLib.Decoding`.
 
 Operators with a `Positions` setting change a subset of positions. An integer is an exact count of positions, a fraction is a per-position probability, and `1.0` means all positions. [Operators](/guide/fundamentals/operators#choose-the-positions-an-operator-changes) explains the setting.
 
@@ -150,6 +151,7 @@ These operators work for every candidate type.
 | `RepeatingEvaluator`         | Evaluator | Evaluates repeatedly and aggregates the results                    |
 | `RelativeQualityEvaluator`   | Evaluator | Normalizes against a best-known objective vector                   |
 | `RefinementEvaluator`        | Evaluator | Evaluates refined copies and discards them                         |
+| `DecodingEvaluator`          | Evaluator | Decodes genotypes and evaluates the decoded candidates             |
 | `NoChangeRefiner`            | Refiner   | Returns the candidates unchanged                                   |
 | `IteratedRefiner`            | Refiner   | Applies a refiner to its own output                                |
 | `ImprovementCheckingRefiner` | Refiner   | Keeps a refinement only if a criterion counts it as an improvement |
