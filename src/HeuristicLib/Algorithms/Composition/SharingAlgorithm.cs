@@ -21,8 +21,6 @@ public sealed record SharingAlgorithm<TCandidate, TSearchState> : WrappingAlgori
     public SharingAlgorithm(IAlgorithm<TCandidate, TSearchState> childAlgorithm, IReadOnlyList<IConfigurationNode> shared)
         : base(childAlgorithm)
     {
-        if (shared.Count == 0)
-            throw new ArgumentException("At least one configuration must be shared.", nameof(shared));
         Shared = shared.ToValueArray();
     }
 
@@ -35,6 +33,12 @@ public sealed record SharingAlgorithm<TCandidate, TSearchState> : WrappingAlgori
     public new static IReadOnlyList<IParameter> Parameters { get; } = [SharedParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(Shared.Count > 0, SharedParameter, "must not be empty");
+    }
 
     protected override IAlgorithmExecutor<TSearchState> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)

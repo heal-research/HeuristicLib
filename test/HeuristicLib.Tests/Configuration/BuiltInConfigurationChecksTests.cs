@@ -65,6 +65,8 @@ public class BuiltInConfigurationChecksTests
         ["CMA-ES step size without two bounds"] = Over(Cma, "InitialStepSizes", Cma with { InitialStepSizes = 1.0 }, HalfBoundedSpace),
         ["Cycle stages"] = Over(new CycleAlgorithm<RealVector, PopulationState<RealVector>>([]), "Algorithms", CycleAlgorithm.Create(Genetic)),
         ["Pipeline stages"] = Over(new PipelineAlgorithm<RealVector, PopulationState<RealVector>>([]), "Algorithms", PipelineAlgorithm.Create(Genetic)),
+        ["Shared configurations"] =
+            Over(new SharingAlgorithm<RealVector, PopulationState<RealVector>>(Genetic, []), "Shared", Genetic.Sharing(Mutator)),
         ["Repetitions"] = Over(Evaluator.AsRepeated(0), "Repetitions", Evaluator.AsRepeated(1)),
         ["Choice per call without children"] = Over(new ChoosePerInvocationOperator<Mutation, RealVector>([]), "ChildOperators", new ChoosePerInvocationOperator<Mutation, RealVector>([Mutator])),
         ["Choice per item without children"] = Over(new ChoosePerItemOperator<Mutation, RealVector>([]), "ChildOperators", new ChoosePerItemOperator<Mutation, RealVector>([Mutator])),
@@ -194,6 +196,10 @@ public class BuiltInConfigurationChecksTests
         Validate(new TargetTerminator<RealVector>(1.0), SingleObjective.Minimize).Diagnostics.ShouldBeEmpty();
         Validate(Evaluator.ScaledToBestKnown(1.0), MultiObjective.Minimize(2)).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("BestKnown");
         Validate(Evaluator.ScaledToBestKnown(1.0), SingleObjective.Minimize).Diagnostics.ShouldBeEmpty();
+        Validate(Evaluator.LimitEvaluations(1, 1.0), MultiObjective.Minimize(2))
+            .Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("FallbackObjectiveVector");
+        Validate(Evaluator.LimitEvaluations(1, 1.0), SingleObjective.Minimize).Diagnostics.ShouldBeEmpty();
+        Validate(Evaluator.LimitEvaluations(1), MultiObjective.Minimize(2)).Diagnostics.ShouldBeEmpty();
     }
 
     // Building a configuration without validating the whole graph first applies the same check.

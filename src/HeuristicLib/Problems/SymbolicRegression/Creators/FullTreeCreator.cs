@@ -41,9 +41,6 @@ public sealed record FullTreeCreator
 
     public static ExpressionTree Create(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int? depth = null)
     {
-        if (depth is <= 0)
-            throw new InvalidOperationException("The configured depth must be positive.");
-
         var effectiveDepth = depth ?? GetMaximumFeasibleDepth(searchSpace);
         var root = CreateSubtreeAtDepth(random, searchSpace, searchSpace.MaximumLength, effectiveDepth);
 

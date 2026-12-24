@@ -69,17 +69,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
     public int ModelObservationInterval { get; init; } = 100;
     public Func<ObjectiveVector, double> ObjectiveValueSelector { get; init; } = static objectiveVector => objectiveVector[0];
 
-    private readonly int burnInEpochs;
-
-    public int BurnInEpochs
-    {
-        get => burnInEpochs;
-        init
-        {
-            ArgumentOutOfRangeException.ThrowIfNegative(value);
-            burnInEpochs = value;
-        }
-    }
+    public int BurnInEpochs { get; init; }
 
     public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, IRacingStateMerger<TCandidate, TSearchState>> StateMergerParameter { get; } =
         new(nameof(StateMerger), static algorithm => algorithm.StateMerger, static (algorithm, value) => algorithm with { StateMerger = value });
@@ -129,10 +119,14 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    /// <summary>Requires the problem's total order, by which the racers' best objective vectors are compared.</summary>
+    /// <summary>
+    /// Requires a positive observation interval and the problem's total order, by which the racers' best objective
+    /// vectors are compared.
+    /// </summary>
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);
+        context.Require(ModelObservationInterval > 0, ModelObservationIntervalParameter, "must be positive");
         context.RequireTotalOrder();
     }
 
@@ -181,7 +175,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             if (completedEpochs < burnInEpochs)
                 return ExecuteBurnInStep(previousState, random);
 
-            var entries = new List<Entry>(noRacers);
+            var entries = new List<Entry>(Math.Max(noRacers, 1));
             Exception? failure = null;
             TSearchState? nextState = null;
             try
@@ -467,7 +461,6 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
         public PerformanceTrackingEvaluatorObserver(int modelObservationInterval, Func<ObjectiveVector, double> objectiveValueSelector)
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(modelObservationInterval);
             this.modelObservationInterval = modelObservationInterval;
             this.objectiveValueSelector = objectiveValueSelector;
             nextModelObservationAt = modelObservationInterval;

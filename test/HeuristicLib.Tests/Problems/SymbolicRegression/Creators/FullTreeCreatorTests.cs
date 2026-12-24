@@ -69,7 +69,7 @@ public sealed class FullTreeCreatorTests
     {
         var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"], constants: []);
 
-        Should.Throw<InvalidOperationException>(() =>
+        Should.Throw<ArgumentOutOfRangeException>(() =>
             new FullTreeCreator { Depth = depth }.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace));
     }
 

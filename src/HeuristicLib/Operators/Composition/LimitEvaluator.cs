@@ -50,6 +50,13 @@ public sealed record LimitEvaluator<TCandidate>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        if (FallbackObjectiveVector is not null)
+            context.RequireOneValuePerObjective(FallbackObjectiveVector, FallbackObjectiveVectorParameter);
+    }
+
     public LimitEvaluator(IOperator<Evaluation, TCandidate> childOperator, int maximumEvaluations)
         : base(childOperator)
     {

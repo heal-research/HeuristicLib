@@ -379,7 +379,7 @@ public sealed class DynamicRacingResolutionTests
 
     // Racers are compared by the problem's total order, with no lexicographic stand-in for an objective without one.
     [Fact]
-    public void Racing_NeedsATotalOrder()
+    public void Racing_NeedsATotalOrderAndAPositiveObservationInterval()
     {
         using var singleObjective = new EpochProblem();
         using var multiObjective = new EpochProblem(MultiObjective.Minimize(2));
@@ -393,6 +393,10 @@ public sealed class DynamicRacingResolutionTests
 
         racing.Validate(singleObjective).Diagnostics.ShouldBeEmpty();
         racing.Validate(multiObjective).Diagnostics.ShouldHaveSingleItem().Path.ShouldBeEmpty();
+        // Advancing the next observation by zero would never pass the current evaluation.
+        (racing with { ModelObservationInterval = 0 }).Validate(singleObjective)
+            .Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("ModelObservationInterval");
+        (racing with { ModelObservationInterval = 1 }).Validate(singleObjective).Diagnostics.ShouldBeEmpty();
     }
 
     private static IAsyncEnumerable<PopulationState<int>> Run(ResolutionScope scope, IAlgorithm<int> algorithm, EpochProblem problem) =>
