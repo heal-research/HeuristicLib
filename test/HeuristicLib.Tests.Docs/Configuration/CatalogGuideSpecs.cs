@@ -145,13 +145,19 @@ public sealed class CatalogGuideSpecs
         (mutator.Participation, mutator.IsRequired, mutator.IsNullable, mutator.IsList, mutator.HasKnownDefault)
             .ShouldBe((ParameterParticipation.Child, true, false, false, false));
 
-        // The genetic algorithm table on the descriptions page. No input has a default known without construction.
+        // The genetic algorithm table on the descriptions page.
         algorithm.Parameters.Keys.ShouldBe<string>(
         [
             "PopulationSize", "Creator", "Crossover", "Mutator", "Terminator", "Evaluator", "Reevaluation", "Refiner",
             "MaximumGenerations", "Elites", "NumberOfOffspring", "MutationRate", "Selector", "Interceptor"
         ], ignoreOrder: true);
-        algorithm.Parameters.Values.ShouldAllBe(parameter => !parameter.HasKnownDefault);
+        open.Parameters.Values.ShouldAllBe(parameter => !parameter.HasKnownDefault);
+        algorithm.Parameters.Values.ShouldAllBe(parameter => parameter.HasKnownDefault != parameter.IsRequired);
+        algorithm.Parameters["PopulationSize"].DefaultValue.ShouldBe(100);
+        algorithm.Parameters["MaximumGenerations"].DefaultValue.ShouldBe(1000);
+        algorithm.Parameters["MutationRate"].DefaultValue.ShouldBe(0.1);
+        algorithm.Parameters["Selector"].DefaultValue.ShouldBe(new TournamentSelector<RealVector>(2));
+        algorithm.Parameters["Terminator"].DefaultValue.ShouldBeNull();
         Input(algorithm, "Creator").ShouldBe(Child(required: true, nullable: false));
         Input(algorithm, "Crossover").ShouldBe(Child(required: true, nullable: false));
         Input(algorithm, "Mutator").ShouldBe(Child(required: true, nullable: false));
@@ -169,7 +175,7 @@ public sealed class CatalogGuideSpecs
         // The Gaussian mutator table on the descriptions page.
         gaussian.IsBound.ShouldBeTrue();
         gaussian.Parameters.Keys.ShouldBe<string>(["Positions", "MutationStrength", "MutationStrengthAdaptation"], ignoreOrder: true);
-        gaussian.Parameters.Values.ShouldAllBe(parameter => !parameter.HasKnownDefault);
+        gaussian.Parameters.Values.ShouldAllBe(parameter => parameter.DefaultValue == null);
         positions.ValueType.ShouldBe(typeof(CountOrFraction));
         Input(gaussian, "Positions").ShouldBe(Setting(required: true, nullable: false,
             new ParameterShape.Choice([("Count", new ParameterShape.Integer()), ("Fraction", new ParameterShape.Real())])));
@@ -177,7 +183,8 @@ public sealed class CatalogGuideSpecs
         Input(gaussian, "MutationStrengthAdaptation").ShouldBe(Child(required: false, nullable: true));
         gaussian.Parameters["MutationStrengthAdaptation"].Parameter.ShouldNotBeNull();
 
-        // A constructor default is known without construction.
+        // A constructor default is known before binding.
+        catalog.Describe("CountedOperator").Parameters["Metric"].HasKnownDefault.ShouldBeTrue();
         var metric = catalog.Describe("CountedOperator").Bind(mutator.ValueType).Parameters["Metric"];
         metric.HasKnownDefault.ShouldBeTrue();
         metric.DefaultValue.ShouldBe(OperatorCountMetric.Invocations);
@@ -237,7 +244,7 @@ public sealed class CatalogGuideSpecs
             }
             """));
         InputJson(json, "MutationStrengthAdaptation").ShouldBe(
-            """{"key":"MutationStrengthAdaptation","required":false,"nullable":true,"participation":"child","shape":{"kind":"configuration"}}""");
+            """{"key":"MutationStrengthAdaptation","required":false,"nullable":true,"participation":"child","shape":{"kind":"configuration"},"defaultValue":null}""");
     }
 
     [Fact]

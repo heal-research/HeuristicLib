@@ -86,11 +86,11 @@ public sealed class ConfigurationCatalog
         return description;
     }
 
-    /// <summary>Describes a selected configuration without constructing it. Bind a slot to refine generic inputs.</summary>
+    /// <summary>Describes a selected configuration. Bind a slot to refine generic inputs.</summary>
     public ConfigurationDescription Describe(string id)
     {
         return Types.TryGetValue(id, out var type)
-            ? new ConfigurationDescription(id, type, settings)
+            ? new ConfigurationDescription(id, type, settings, Types)
             : throw new InvalidOperationException($"Unknown configuration '{id}'.");
     }
 

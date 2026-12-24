@@ -136,7 +136,8 @@ public sealed class FormatDocumentationSpecs
               "participation": "setting",
               "shape": {
                 "kind": "integer"
-              }
+              },
+              "defaultValue": 1
             }
           ]
         }
@@ -458,7 +459,7 @@ public sealed class FormatDocumentationSpecs
 
         // The page's shape table quotes these fragments.
         gaussian.ShouldContain("""{"key":"Positions","required":true,"nullable":false,"participation":"setting","shape":{"kind":"choice","alternatives":{"Count":{"kind":"integer"},"Fraction":{"kind":"real"}}}}""");
-        gaussian.ShouldContain("""{"key":"MutationStrengthAdaptation","required":false,"nullable":true,"participation":"child","shape":{"kind":"configuration"}}""");
+        gaussian.ShouldContain("""{"key":"MutationStrengthAdaptation","required":false,"nullable":true,"participation":"child","shape":{"kind":"configuration"},"defaultValue":null}""");
         directed.ShouldContain("""{"key":"Direction","required":true,"nullable":false,"participation":"setting","shape":{"kind":"enumeration","choices":["Either","Increase"]}}""");
         directed.ShouldContain("\"isBound\":false");
         range.ShouldContain("""{"key":"Steps","required":true,"nullable":false,"participation":"setting","shape":{"kind":"object","fields":{"Maximum":{"kind":"real"},"Minimum":{"kind":"real"}}}}""");

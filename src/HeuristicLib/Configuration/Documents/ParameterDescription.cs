@@ -1,13 +1,17 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>A named input to a configuration, including settings that select a generic argument.</summary>
 public sealed class ParameterDescription
 {
+    private readonly Lazy<IConfigurationNode?> prototype;
+
     internal ParameterDescription(string name, Type valueType, IParameter? parameter, ParameterInfo? argument,
-        bool required, bool nullable, Type? descriptor, ConfigurationSettings settings, ValueArray<string> choices = default)
+        bool required, bool nullable, Type? descriptor, ConfigurationSettings settings, Lazy<IConfigurationNode?> prototype, ValueArray<string> choices = default)
     {
+        this.prototype = prototype;
         Name = name;
         ValueType = valueType;
         Parameter = parameter;
@@ -51,28 +55,53 @@ public sealed class ParameterDescription
     /// <summary>Whether the reader accepts explicit null.</summary>
     public bool IsNullable { get; }
 
-    /// <summary>Whether a default can be read without constructing the configuration.</summary>
-    public bool HasKnownDefault
-    {
-        get
-        {
-            return !IsRequired && ConstructorArgument is { HasDefaultValue: true }
-                && (IsNullable || ConstructorArgument.DefaultValue is not null);
-        }
-    }
+    /// <summary>Whether the value that an omitted input takes is known.</summary>
+    /// <remarks>
+    /// <para>
+    /// The default of a constructor argument is known, unless it is a structure whose type is still open. It is null for an
+    /// argument that the constructor replaces when it is null, because a document that states null builds the same
+    /// configuration. Any other default is read from an instance that the description constructs on first use, with an empty
+    /// list, a zero value or null for each required argument. It is unknown while the description is unbound and when the
+    /// constructor or the input's property fails on these placeholders.
+    /// </para>
+    /// <para>
+    /// A default that the constructor derives from a required argument is derived from its placeholder here, so declare such
+    /// an input as nullable and derive its value during execution instead.
+    /// </para>
+    /// </remarks>
+    public bool HasKnownDefault => ReadDefault().IsKnown;
 
-    /// <summary>The declared constructor default. Check <see cref="HasKnownDefault"/> to distinguish a known null from an unknown default.</summary>
-    public object? DefaultValue
+    /// <summary>The value that an omitted input takes. Check <see cref="HasKnownDefault"/> to distinguish a known null from an unknown default.</summary>
+    /// <remarks>Use a default child to show what an omitted input means. Building a document creates the children it needs.</remarks>
+    public object? DefaultValue => ReadDefault().Value;
+
+    private (bool IsKnown, object? Value) ReadDefault()
     {
-        get
+        if (IsRequired)
+            return (false, null);
+        if (ConstructorArgument is { HasDefaultValue: true })
         {
-            if (!HasKnownDefault)
-                return null;
-            var value = ConstructorArgument!.DefaultValue;
-            // Reflection can return the underlying integral constant for a nullable enum.
-            if (value is not null && Nullable.GetUnderlyingType(ValueType) is { IsEnum: true } type && value.GetType() != type)
-                return Enum.ToObject(type, value);
-            return value;
+            // Reflection returns the integral constant for a nullable enumeration, and null for the default of any other structure.
+            var type = Nullable.GetUnderlyingType(ConstructorArgument.ParameterType) ?? ConstructorArgument.ParameterType;
+            var declared = ConstructorArgument.DefaultValue;
+            if (declared is not null)
+                return (true, type.IsEnum ? Enum.ToObject(type, declared) : declared);
+            if (IsNullable)
+                return (true, null);
+            if (type is { IsValueType: true, ContainsGenericParameters: false })
+                return (true, RuntimeHelpers.GetUninitializedObject(type));
+        }
+        if (Parameter is null || prototype.Value is not IConfigurationNode instance)
+            return (false, null);
+        try
+        {
+            var value = Parameter.GetValue(instance);
+            return (value is not null || IsNullable, value);
+        }
+        catch (Exception error) when (ConfigurationReader.IsRejection(error))
+        {
+            // A computed property can fail on the placeholders that the constructor accepted.
+            return (false, null);
         }
     }
 

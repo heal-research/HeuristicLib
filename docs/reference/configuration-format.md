@@ -295,23 +295,24 @@ The nudge mutator has the following description.
       "participation": "setting",
       "shape": {
         "kind": "integer"
-      }
+      },
+      "defaultValue": 1
     }
   ]
 }
 ```
 
-| Field           | Holds                                                                                                    |
-| --------------- | -------------------------------------------------------------------------------------------------------- |
-| `id`            | The catalog identifier, which a definition's `type` names                                                |
-| `isBound`       | Whether all type arguments are known. It says nothing about missing settings.                            |
-| `parameters`    | The inputs in presentation order: the type's own, then the inherited ones                                |
-| `key`           | The case-sensitive document key                                                                          |
-| `required`      | Whether a document must supply the key. A required input can still accept null.                          |
-| `nullable`      | Whether the input accepts an explicit null                                                               |
-| `participation` | `setting` for a value, `child` for a child configuration and `reference` for a link to an existing node  |
-| `shape`         | The structure of the accepted value                                                                      |
-| `defaultValue`  | The default, written like a document value. Absent when unknown, and JSON null for a known null default. |
+| Field           | Holds                                                                                                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`            | The catalog identifier, which a definition's `type` names                                                                                                                              |
+| `isBound`       | Whether all type arguments are known. It says nothing about missing settings.                                                                                                          |
+| `parameters`    | The inputs in presentation order: the type's own, then the inherited ones                                                                                                              |
+| `key`           | The case-sensitive document key                                                                                                                                                        |
+| `required`      | Whether a document must supply the key. A required input can still accept null.                                                                                                        |
+| `nullable`      | Whether the input accepts an explicit null                                                                                                                                             |
+| `participation` | `setting` for a value, `child` for a child configuration and `reference` for a link to an existing node                                                                                |
+| `shape`         | The structure of the accepted value                                                                                                                                                    |
+| `defaultValue`  | The value that an omitted input takes, written like a document value, also for a child. Absent when unknown or when a document cannot hold it, and JSON null for a known null default. |
 
 ### Shapes
 

@@ -1,6 +1,6 @@
 # Inspecting configurations
 
-Ask the catalog what an entry needs before you choose it. A description lists the settings and children of one configuration and binds its type arguments to the slot it would fill. It creates no instance.
+Ask the catalog what an entry needs before you choose it. A description lists the settings and children of one configuration, shows their defaults and binds its type arguments to the slot it would fill.
 
 The examples build a genetic algorithm for `IAlgorithm<RealVector>` that mutates one position with Gaussian noise of strength 0.1, for the four-dimensional Sphere problem.
 
@@ -37,7 +37,9 @@ The others are `Evaluator`, `Reevaluation`, `Refiner`, `Elites`, `NumberOfOffspr
 - `IsRequired` means that a document must supply the key. `IsNullable` says whether it accepts an explicit null. A required input can still accept null.
 - `ValueType` is the declared type, such as `IOperator<Mutation, RealVector>` for `Mutator`.
 - `Shape` is the structure of the accepted value, which the last column shows. It follows the conversions of the catalog, so a setting type without a converter has the shape `Unknown`.
-- `HasKnownDefault` says whether `DefaultValue` holds the default. None of these inputs has a known default. `PopulationSize` gets its default of 100 from a property initializer, which runs only during construction. A constructor default is known. `CountedOperator` declares its `metric` argument with a default, so its `Metric` input reports `Invocations`.
+- `HasKnownDefault` says whether `DefaultValue` holds the value that an omitted input takes. Here `PopulationSize` defaults to 100, `MutationRate` to 0.1 and `Selector` to a `TournamentSelector` of size 2. The unbound description knows none of them, because reading them needs an instance.
+
+The catalog reads such defaults from an instance that it constructs with placeholders for the required inputs. A constructor that rejects the placeholders leaves them unknown, and a property that fails on them leaves its own default unknown. The default of a constructor argument needs no instance. `CountedOperator` declares its `metric` argument with a default, so its `Metric` input reports `Invocations` even before binding.
 
 The Gaussian mutator for the `Mutator` slot has three inputs:
 
@@ -97,7 +99,7 @@ The writer emits compact JSON. Indented for reading, the entry for `Positions` i
 - `shape.kind` describes the value: `boolean`, `integer`, `real`, `decimal`, `text`, `enumeration` with its `choices`, `choice` with named `alternatives`, `sequence` with an `element`, `object` with `fields`, or `configuration`. A list of children or references is a `sequence` of `configuration`.
 - A `configuration` shape does not name the contract its slot requires. The host answers that with a [compatibility query](./compatibility).
 - `runtime` marks a value that only the host can supply, such as a callback or a cancellation token. `unknown` means that the catalog has no conversion for the setting type.
-- An absent `defaultValue` means the default is unknown. A known null default appears as JSON null. Defaults use the value encoding of [configuration documents](/reference/configuration-format).
+- An absent `defaultValue` means that the default is unknown or that a document of this catalog cannot hold it, such as a default child that the catalog does not expose. A known null default appears as JSON null. Defaults use the value encoding of [configuration documents](/reference/configuration-format).
 
 [Integrating external applications](/guide/interop/configuration) shows how a client reads these descriptions.
 

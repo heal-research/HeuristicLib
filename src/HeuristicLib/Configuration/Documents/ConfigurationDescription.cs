@@ -6,7 +6,8 @@ using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Configuration;
 
-/// <summary>Construction metadata for a catalog entry. Binding a slot refines the description without creating an instance.</summary>
+/// <summary>Construction metadata for a catalog entry. Binding a slot refines the description.</summary>
+/// <remarks>Only reading a default that no constructor argument declares creates an instance, as <see cref="ParameterDescription.HasKnownDefault"/> describes.</remarks>
 [JsonConverter(typeof(ConfigurationDescriptionConverter))]
 public sealed class ConfigurationDescription
 {
@@ -30,24 +31,30 @@ public sealed class ConfigurationDescription
     internal ConstructorInfo Constructor { get; }
 
     private readonly ConfigurationSettings settings;
+    private readonly IReadOnlyDictionary<string, Type> types;
 
     /// <summary>Exports the current bindings as JSON without CLR types, for an editor or a client in another language.</summary>
-    /// <remarks>The host's conversions encode the known defaults. The JSON omits an unknown default and writes a known null.</remarks>
+    /// <remarks>
+    /// The host's conversions encode the known defaults. The JSON omits an unknown default and one that a document of this
+    /// catalog cannot hold, such as a child of a type that the catalog does not expose. It writes a known null.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">A known default cannot be encoded.</exception>
     public string ToJson() => ConfigurationJson.Format(Write);
 
-    internal void Write(Utf8JsonWriter writer) => ConfigurationDescriptionJson.Write(writer, this, settings);
+    internal void Write(Utf8JsonWriter writer) => ConfigurationDescriptionJson.Write(writer, this, settings, types);
 
-    internal ConfigurationDescription(string id, Type type, ConfigurationSettings settings)
-        : this(id, type, settings, [.. type.GetGenericArguments()])
+    // The types are the catalog's entries, which decide the default children that the JSON can name.
+    internal ConfigurationDescription(string id, Type type, ConfigurationSettings settings, IReadOnlyDictionary<string, Type> types)
+        : this(id, type, settings, types, [.. type.GetGenericArguments()])
     {
     }
 
-    private ConfigurationDescription(string id, Type type, ConfigurationSettings settings, ValueArray<Type> arguments)
+    private ConfigurationDescription(string id, Type type, ConfigurationSettings settings, IReadOnlyDictionary<string, Type> types, ValueArray<Type> arguments)
     {
         if (type.IsAbstract || !typeof(IConfigurationNode).IsAssignableFrom(type))
             throw new InvalidOperationException($"'{id}' must identify a concrete configuration, found {ExecutionSignature.Name(type)}.");
         this.settings = settings;
+        this.types = types;
         Id = id;
         ConfigurationType = type;
         TypeArguments = arguments;
@@ -60,6 +67,7 @@ public sealed class ConfigurationDescription
 
         var (constructor, slots) = matches[0];
         Constructor = constructor;
+        var prototype = new Lazy<IConfigurationNode?>(ConstructPrototype);
         var inputs = new Dictionary<string, ParameterDescription>(StringComparer.Ordinal);
         var nullability = new NullabilityInfoContext();
         var args = constructor.GetParameters();
@@ -78,7 +86,7 @@ public sealed class ConfigurationDescription
             else if (property is not null)
                 state = nullability.Create(property).WriteState;
             var nullable = Nullable.GetUnderlyingType(inputType) is not null || (!inputType.IsValueType && state == NullabilityState.Nullable);
-            if (!inputs.TryAdd(name, new ParameterDescription(name, valueType, declaration.Parameter, argument, required, nullable, declaration.Descriptor, settings)))
+            if (!inputs.TryAdd(name, new ParameterDescription(name, valueType, declaration.Parameter, argument, required, nullable, declaration.Descriptor, settings, prototype)))
                 throw new InvalidOperationException($"{name}: duplicate parameter on '{id}'.");
         }
         // Construction sets only declared inputs, and only a property makes one required, so these members could build unset.
@@ -102,12 +110,36 @@ public sealed class ConfigurationDescription
             if (!argument.IsGenericParameter)
                 settings.RequireOption(argument, name);
             var choice = TypeChoice.For(id, name, parameter, TypeArguments, settings.Options);
-            inputs.Add(name, new ParameterDescription(name, typeof(string), null, null, true, false, null, settings,
+            inputs.Add(name, new ParameterDescription(name, typeof(string), null, null, true, false, null, settings, prototype,
                 [.. choice.Options.Select(option => option.Key).Order(StringComparer.Ordinal)]));
             choices.Add(choice);
         }
         TypeChoices = choices.ToImmutable();
         Parameters = inputs.AsReadOnly();
+    }
+
+    // Creates an instance to read the defaults of property initializers and constructors from. Null when the type is still open
+    // or its constructor rejects a placeholder.
+    private IConfigurationNode? ConstructPrototype()
+    {
+        if (!IsBound)
+            return null;
+        var arguments = Constructor.GetParameters().Select(argument => argument.HasDefaultValue ? Type.Missing : Placeholder(argument.ParameterType));
+        try
+        {
+            return (IConfigurationNode)Constructor.Invoke(BindingFlags.DoNotWrapExceptions, null, [.. arguments], null);
+        }
+        catch (Exception error) when (ConfigurationReader.IsRejection(Unwrap(error)))
+        {
+            return null;
+        }
+    }
+
+    private static object? Placeholder(Type type)
+    {
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>))
+            return Array.CreateInstance(type.GetGenericArguments()[0], 0);
+        return type.IsValueType ? Activator.CreateInstance(type) : null;
     }
 
     /// <summary>The generic arguments that documents select by name, with the options that can still satisfy them.</summary>
@@ -141,7 +173,7 @@ public sealed class ConfigurationDescription
     /// <summary>Describes this entry for refined arguments and the type that <see cref="GenericBinding.Close"/> returns for them.</summary>
     internal ConfigurationDescription WithArguments(Type type, Type[] arguments)
     {
-        return TypeArguments.SequenceEqual(arguments) ? this : new ConfigurationDescription(Id, type, settings, [.. arguments]);
+        return TypeArguments.SequenceEqual(arguments) ? this : new ConfigurationDescription(Id, type, settings, types, [.. arguments]);
     }
 
     /// <summary>Whether a failure to describe this entry for refined arguments is due to the arguments, not to its declaration.</summary>

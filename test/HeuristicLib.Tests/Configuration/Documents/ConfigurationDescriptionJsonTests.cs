@@ -16,7 +16,7 @@ public sealed class ConfigurationDescriptionJsonTests
     [Fact]
     public void ExportDoesNotSubstituteCharactersInACatalogIdentifier()
     {
-        var description = new ConfigurationDescription("consumer.\ud800", typeof(GaussianMutator), new ConfigurationSettings());
+        var description = new ConfigurationDescription("consumer.\ud800", typeof(GaussianMutator), new ConfigurationSettings(), new Dictionary<string, Type>());
 
         Should.Throw<JsonException>(() => description.ToJson());
     }
@@ -29,10 +29,11 @@ public sealed class ConfigurationDescriptionJsonTests
 
         (open.Id, open.IsBound, bound.IsBound).ShouldBe(("GeneticAlgorithm", false, true));
         // A child slot names no contract. The catalog's slot queries decide which candidates fit it.
-        Inputs(bound.ToJson()).ShouldBe<string>(Inputs(open.ToJson()), ignoreOrder: true);
+        Inputs(bound.ToJson(), withoutDefaults: true).ShouldBe<string>(Inputs(open.ToJson()), ignoreOrder: true);
         Input(bound, "Mutator").ShouldBe(new Facts(true, false, false, ParameterParticipation.Child, new ParameterShape.Configuration()));
-        // A property initializer is only known by constructing the algorithm.
-        Input(bound, "MaximumGenerations").ShouldBe(new Facts(false, true, false, ParameterParticipation.Setting, new ParameterShape.Integer()));
+        // An open algorithm cannot be constructed, so only the bound one knows the defaults of its property initializers.
+        Input(open, "MaximumGenerations").HasKnownDefault.ShouldBeFalse();
+        Input(bound, "MaximumGenerations").ShouldBe(new Facts(false, true, true, ParameterParticipation.Setting, new ParameterShape.Integer()));
     }
 
     [Fact]
@@ -140,7 +141,7 @@ public sealed class ConfigurationDescriptionJsonTests
     [Fact]
     public void JsonOmitsAKnownDefaultThatADocumentCannotHold()
     {
-        var json = new ConfigurationDescription("Test.Defaults", typeof(UnconvertedDefaults), new ConfigurationSettings()).ToJson();
+        var json = new ConfigurationDescription("Test.Defaults", typeof(UnconvertedDefaults), new ConfigurationSettings(), new Dictionary<string, Type>()).ToJson();
 
         Inputs(json).ShouldBe<string>(
         [
@@ -153,7 +154,7 @@ public sealed class ConfigurationDescriptionJsonTests
     [Fact]
     public void ADefaultIsOnlyEncodedForTheJson()
     {
-        var description = new ConfigurationDescription("Test.Separator", typeof(SurrogateDefault), new ConfigurationSettings());
+        var description = new ConfigurationDescription("Test.Separator", typeof(SurrogateDefault), new ConfigurationSettings(), new Dictionary<string, Type>());
 
         Input(description, "Separator").ShouldBe(new Facts(false, false, true, ParameterParticipation.Setting, new ParameterShape.Text()));
         description.Parameters["Separator"].DefaultValue.ShouldBe('\ud800');
@@ -188,7 +189,7 @@ public sealed class ConfigurationDescriptionJsonTests
     public void CancellationIsARuntimeInputEvenBeforeBinding()
     {
         // This terminator deliberately stays out of the shipped catalog.
-        var description = new ConfigurationDescription("Test.Cancellation", typeof(CancellationTokenTerminator<>), new ConfigurationSettings());
+        var description = new ConfigurationDescription("Test.Cancellation", typeof(CancellationTokenTerminator<>), new ConfigurationSettings(), new Dictionary<string, Type>());
 
         Input(description, "CancellationToken").Shape.ShouldBe(new ParameterShape.Runtime());
         Parameter(description.ToJson(), "CancellationToken")["shape"]!["kind"]!.GetValue<string>().ShouldBe("runtime");
@@ -318,9 +319,15 @@ public sealed class ConfigurationDescriptionJsonTests
         return new Facts(input.IsRequired, input.IsNullable, input.HasKnownDefault, input.Participation, input.Shape);
     }
 
-    private static string[] Inputs(string json)
+    private static string[] Inputs(string json, bool withoutDefaults = false)
     {
-        return [.. JsonNode.Parse(json)!["parameters"]!.AsArray().Select(parameter => parameter!.ToJsonString())];
+        var inputs = JsonNode.Parse(json)!["parameters"]!.AsArray().Select(parameter => parameter!.AsObject()).ToArray();
+        if (withoutDefaults)
+        {
+            foreach (var input in inputs)
+                input.Remove("defaultValue");
+        }
+        return [.. inputs.Select(input => input.ToJsonString())];
     }
 
     private static JsonNode Parameter(string json, string key)

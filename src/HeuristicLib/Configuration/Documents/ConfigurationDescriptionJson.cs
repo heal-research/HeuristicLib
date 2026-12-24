@@ -8,7 +8,7 @@ internal static class ConfigurationDescriptionJson
     // Descriptions have a format version of their own, independent of the document format.
     private const int Version = 1;
 
-    public static void Write(Utf8JsonWriter writer, ConfigurationDescription description, ConfigurationSettings conversions)
+    public static void Write(Utf8JsonWriter writer, ConfigurationDescription description, ConfigurationSettings conversions, IReadOnlyDictionary<string, Type> types)
     {
         writer.WriteStartObject();
         writer.WriteNumber("version", Version);
@@ -16,12 +16,12 @@ internal static class ConfigurationDescriptionJson
         writer.WriteBoolean("isBound", description.IsBound);
         writer.WriteStartArray("parameters");
         foreach (var parameter in description.Parameters.Values)
-            WriteParameter(writer, parameter, conversions);
+            WriteParameter(writer, parameter, conversions, types);
         writer.WriteEndArray();
         writer.WriteEndObject();
     }
 
-    private static void WriteParameter(Utf8JsonWriter writer, ParameterDescription parameter, ConfigurationSettings conversions)
+    private static void WriteParameter(Utf8JsonWriter writer, ParameterDescription parameter, ConfigurationSettings conversions, IReadOnlyDictionary<string, Type> types)
     {
         writer.WriteStartObject();
         writer.WriteString("key", JsonOutput.RequireUnicode(parameter.Name));
@@ -36,7 +36,7 @@ internal static class ConfigurationDescriptionJson
         });
         writer.WritePropertyName("shape");
         WriteShape(writer, parameter.Shape);
-        var known = EncodeDefault(parameter, conversions);
+        var known = EncodeDefault(parameter, conversions, types);
         if (known is not null)
         {
             writer.WritePropertyName("defaultValue");
@@ -45,12 +45,16 @@ internal static class ConfigurationDescriptionJson
         writer.WriteEndObject();
     }
 
-    // Null when the default is unknown, a runtime value or of a type without a conversion. A known null default is ConfigurationValue.Null.
-    private static ConfigurationValue? EncodeDefault(ParameterDescription parameter, ConfigurationSettings conversions)
+    // Null when the default is unknown, a runtime value, of a type without a conversion or a child that a document cannot restore. A known null default is ConfigurationValue.Null.
+    private static ConfigurationValue? EncodeDefault(ParameterDescription parameter, ConfigurationSettings conversions, IReadOnlyDictionary<string, Type> types)
     {
         if (!parameter.HasKnownDefault || parameter.Shape is ParameterShape.Runtime)
             return null;
         var value = parameter.DefaultValue;
+        if (parameter.Participation == ParameterParticipation.Reference)
+            return EncodeReferences(value);
+        if (parameter.Participation == ParameterParticipation.Child)
+            return EncodeChildren(value, parameter.ValueType, conversions, types);
         if (value is not null && parameter.Shape is ParameterShape.Unknown)
             return null;
         try
@@ -61,6 +65,29 @@ internal static class ConfigurationDescriptionJson
         {
             throw new InvalidOperationException($"{parameter.Name}: {error.Message}", error);
         }
+    }
+
+    private static ConfigurationValue? EncodeChildren(object? value, Type slot, ConfigurationSettings conversions, IReadOnlyDictionary<string, Type> types)
+    {
+        if (value is null)
+            return ConfigurationValue.Null;
+        var list = value as IReadOnlyList<IConfigurationNode>;
+        var identifiers = types.ToDictionary(pair => pair.Value, pair => pair.Key);
+        var definitions = new ConfigurationWriter(types, identifiers, conversions).WriteStandalone(list ?? [(IConfigurationNode)value], slot);
+        if (definitions is null)
+            return null;
+        return list is null ? definitions[0] : new ConfigurationValue.Sequence([.. definitions]);
+    }
+
+    // A reference names a definition of a document, and a description has none.
+    private static ConfigurationValue? EncodeReferences(object? value)
+    {
+        return value switch
+        {
+            null => ConfigurationValue.Null,
+            IReadOnlyList<IConfigurationNode> { Count: 0 } => new ConfigurationValue.Sequence([]),
+            _ => null
+        };
     }
 
     private static void WriteShape(Utf8JsonWriter writer, ParameterShape shape)

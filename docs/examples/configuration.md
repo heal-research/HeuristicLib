@@ -24,7 +24,7 @@ All of them are conditional, because each needs choices that the program has not
 
 ## Inspect the genetic algorithm
 
-A description lists the inputs of a catalog entry without constructing it. Binding it to the requested algorithm type fixes its candidate type to `RealVector`.
+A description lists the inputs of a catalog entry. Binding it to the requested algorithm type fixes its candidate type to `RealVector`.
 
 <<< ../../test/HeuristicLib.Tests.Docs/Configuration/ExampleDocumentationSpecs.cs#configuration-example-describe{csharp}
 

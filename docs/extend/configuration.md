@@ -23,7 +23,7 @@ This mutator moves a random coordinate up or down by `Step`, `Moves` times. It i
 
 ## Check what a catalog sees
 
-A host discovers the library and your assembly. `Validate` checks every declaration the catalog holds. `Describe` shows the inputs of one entry without constructing it:
+A host discovers the library and your assembly. `Validate` checks every declaration the catalog holds. `Describe` shows the inputs of one entry:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Configuration/AuthoringDocumentationSpecs.cs#nudge-host-imports{csharp}
 
@@ -31,15 +31,15 @@ A host discovers the library and your assembly. `Validate` checks every declarat
 
 The description lists the type's own inputs first, then the inherited ones:
 
-| Input                    | Required | Default the description knows                                |
-| ------------------------ | -------- | ------------------------------------------------------------ |
-| `Step`                   | Yes      | None                                                         |
-| `Moves`                  | No       | `1`, from the constructor                                    |
-| `MaxDegreeOfParallelism` | No       | Unknown. The inherited initializer runs only on construction |
+| Input                    | Required | Default the description knows       |
+| ------------------------ | -------- | ----------------------------------- |
+| `Step`                   | Yes      | None                                |
+| `Moves`                  | No       | `1`, from the constructor           |
+| `MaxDegreeOfParallelism` | No       | `1`, from the inherited initializer |
 
 `Validate` reports each declaration error under the entry's identifier, such as a constructor argument that matches no parameter. `Describe` throws for the same errors.
 
-Expose only trusted assemblies. Describing a type reads its static parameter declarations, which runs its static initializers. Building a document runs its constructors and property initializers. Keep both free of side effects.
+Expose only trusted assemblies. Describing a type reads its static parameter declarations, which runs its static initializers. Reading its defaults and building a document run its constructors and property initializers. Keep both free of side effects.
 
 ## Build and save it
 
@@ -71,7 +71,8 @@ A catalog constructs a configuration with its public constructor and then sets t
 
 - **Exactly one public constructor takes only declared parameters.** Each argument initializes the declared parameter of the same name, ignoring case, and its type must accept that parameter's value. An argument of type `IReadOnlyList<T>` can initialize a list of `T` children. A public parameterless constructor also takes only declared parameters, so adding one makes the choice ambiguous.
 - **An argument without a default makes its input required**, as for `Step`. An argument with a default makes its input optional, and descriptions show the default, as for `Moves`.
-- **A parameter without an argument is optional**, unless its property is `required`. An omitted one keeps its property initializer, which a description cannot know.
+- **A parameter without an argument is optional**, unless its property is `required`. An omitted one keeps its property initializer.
+- **Defaults are read from an instance.** A bound description constructs the type once, with an empty list, a zero value or null for each required argument, and reads the defaults from it. Let the constructor only assign its arguments, as [validation](/extend/writing-operators#check-your-own-settings) checks them later: a constructor that throws leaves the defaults unknown, and a default computed from a required argument is shown for the placeholder.
 - **Use properties for required inputs.** Every `required` property needs a declared parameter. A required field is unsupported.
 - **Nullable annotations decide whether a document may supply null.** The catalog reads them from the constructor argument, or from the property for an input without one. A required input can still accept an explicit null.
 - **The constructor can still reject values.** `CheckBuild` decodes the settings without running constructors. When a constructor throws, `Build` reports its message at the definition's path, such as `root.Mutator`.

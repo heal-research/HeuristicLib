@@ -52,7 +52,7 @@ Your own components join when you pass their assembly. [Authoring discoverable c
 
 ## Trust what you scan
 
-Pass only assemblies you trust. Discovery creates the converters it finds, and building a document runs the constructors and property initializers of the types it selects.
+Pass only assemblies you trust. Discovery creates the converters it finds. Reading the defaults of a description and building a document run the constructors and property initializers of the types involved.
 
 A document never names an assembly or a CLR type. It can only select identifiers that your catalog exposes, so the catalog is the boundary of what a file or a user can construct.
 

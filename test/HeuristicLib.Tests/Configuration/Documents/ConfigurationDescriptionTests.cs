@@ -48,8 +48,7 @@ public sealed class ConfigurationDescriptionTests
         creator.Parameter.ShouldBeSameAs(GeneticAlgorithm<RealVector>.CreatorParameter);
         creator.ValueType.ShouldBe(typeof(IOperator<Creation, RealVector>));
         (creator.IsRequired, creator.IsNullable).ShouldBe((true, false));
-        // A property initializer is only known by constructing the algorithm.
-        (populationSize.IsRequired, populationSize.HasKnownDefault, populationSize.DefaultValue).ShouldBe((false, false, null));
+        (populationSize.IsRequired, populationSize.HasKnownDefault, populationSize.DefaultValue).ShouldBe((false, true, 100));
         (generations.IsRequired, generations.IsNullable).ShouldBe((false, true));
 
         var required = ga.Parameters.Values.Where(p => p.IsRequired).Select(p => p.Name);

@@ -305,7 +305,7 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
     {
         if (descriptions.TryGetValue(id, out var entry))
             return entry;
-        entry = ConfigurationDescription.Attempt(() => new ConfigurationDescription(id, open, settings));
+        entry = ConfigurationDescription.Attempt(() => new ConfigurationDescription(id, open, settings, types));
         descriptions.Add(id, entry);
         return entry;
     }

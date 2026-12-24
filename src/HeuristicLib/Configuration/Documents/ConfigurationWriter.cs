@@ -41,6 +41,24 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
         return new ValidationReport(diagnostics.ToValueArray());
     }
 
+    /// <summary>Writes nodes that fill the slots of one input, or returns null when a document could not restore them there.</summary>
+    /// <remarks>The result has no place for named definitions, so the nodes must not share a configuration.</remarks>
+    public IReadOnlyList<ConfigurationDefinition>? WriteStandalone(IReadOnlyList<IConfigurationNode> nodes, Type slot)
+    {
+        diagnostics = [];
+        foreach (var node in nodes)
+            CountUses(node, ValidationLocation.Empty, 1);
+        if (tooDeep || names.Values.Any(name => name is not null))
+            return null;
+        var written = nodes.Select(node => Describe(node, ValidationLocation.Empty)).ToArray();
+        if (diagnostics.Count == 0)
+        {
+            foreach (var definition in written)
+                CheckTypes(new ConfigurationDocument(definition), slot);
+        }
+        return diagnostics.Count == 0 ? written : null;
+    }
+
     private ConfigurationDocument Export(IConfigurationNode root)
     {
         CountUses(root, ValidationLocation.Empty, 1);
@@ -229,7 +247,7 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
         if (descriptions.TryGetValue(type, out var entry))
             return entry;
         entry = ConfigurationDescription.Attempt(
-            () => new ConfigurationDescription(id, open, conversions).WithArguments(type, type.GetGenericArguments()));
+            () => new ConfigurationDescription(id, open, conversions, types).WithArguments(type, type.GetGenericArguments()));
         descriptions.Add(type, entry);
         return entry;
     }

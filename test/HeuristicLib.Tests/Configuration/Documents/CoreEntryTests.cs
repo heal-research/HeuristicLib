@@ -208,6 +208,18 @@ public sealed class CoreEntryTests
         Catalog.Export(loaded).ShouldBe(saved);
     }
 
+    [Theory]
+    [MemberData(nameof(Entries), DisableDiscoveryEnumeration = true)]
+    public void ADescribedDefaultIsTheValueThatAnOmittedInputGets(string id, Type slot, string parameters)
+    {
+        var document = ConfigurationJson.Read($$"""{"version":1,"root":{"type":"{{id}}","parameters":{ {{parameters}} } } }""");
+        var built = Catalog.Build(document, slot);
+        var description = Catalog.Describe(id).Bind(built.GetType());
+
+        foreach (var input in description.Parameters.Values.Where(input => !input.IsRequired && !document.Root.Parameters.ContainsKey(input.Name)))
+            (input.Name, input.HasKnownDefault, input.DefaultValue).ShouldBe((input.Name, true, built.GetParameterValue(input.Name)));
+    }
+
     // Without a limit, the budget would stop its algorithm after the first state.
     [Theory]
     [InlineData("AlgorithmDurationBudgetAlgorithm")]

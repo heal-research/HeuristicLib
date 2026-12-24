@@ -85,7 +85,7 @@ public sealed class AuthoringDocumentationSpecs
 
         var parallelism = description.Parameters["MaxDegreeOfParallelism"];
         parallelism.IsRequired.ShouldBeFalse();
-        parallelism.HasKnownDefault.ShouldBeFalse();
+        parallelism.DefaultValue.ShouldBe(1);
     }
 
     [Fact]
