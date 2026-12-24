@@ -23,14 +23,18 @@ public sealed record DynamicCachingEvaluator<TCandidate, TKey>
 
     /// <summary>
     /// Gets the maximum number of cached evaluation results, or <see langword="null"/> when the cache has no configured size limit.
+    /// The expected value is positive.
     /// </summary>
+    /// <remarks>Zero or less keeps nothing between calls, so every call evaluates its candidates through the child.</remarks>
     public long? SizeLimit { get; init; }
 
     /// <summary>
     /// Gets the number of cached candidate evaluations across consecutive all-hit batches that advances the problem epoch.
     /// A batch containing any cache miss resets the accumulated count. The default effectively disables cache-driven epoch advancement.
-    /// The cache requests at most one update per epoch, even when the problem defers applying it.
+    /// The cache requests at most one update per epoch, even when the problem defers applying it. The expected value is
+    /// positive.
     /// </summary>
+    /// <remarks>Zero or less advances the epoch after every batch without a miss, like one.</remarks>
     public long GraceCount { get; init; } = long.MaxValue;
 
     public static Parameter<DynamicCachingEvaluator<TCandidate, TKey>, ICacheKeySelector<TCandidate, TKey>> KeySelectorParameter { get; } =
@@ -52,12 +56,6 @@ public sealed record DynamicCachingEvaluator<TCandidate, TKey>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    protected override void Validate(ValidationContext context)
-    {
-        base.Validate(context);
-        context.Require(SizeLimit is null or >= 0, SizeLimitParameter, "must not be negative");
-    }
-
     public override bool Supports(ExecutionSignature execution) =>
         base.Supports(execution)
         && execution.Problem.IsAssignableTo(typeof(IDynamicProblem<TCandidate, ISearchSpace<TCandidate>>));
@@ -70,7 +68,7 @@ public sealed record DynamicCachingEvaluator<TCandidate, TKey>
             throw ExecutionSignature.Mismatch(this,
                 ExecutionSignature.Describe(typeof(ISearchSpace<TCandidate>), typeof(IDynamicProblem<TCandidate, ISearchSpace<TCandidate>>)),
                 ExecutionSignature.Describe(typeof(TSearchSpace), typeof(TProblem), typeof(TSearchState)));
-        var cache = new DynamicEvaluationCache<TKey>(SizeLimit, GraceCount);
+        var cache = new DynamicEvaluationCache<TKey>(SizeLimit is long limit ? Math.Max(limit, 0) : null, GraceCount);
         return new Executor(scope.Resolve(ChildOperator), problem, KeySelector, cache);
     }
 
