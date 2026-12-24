@@ -16,6 +16,7 @@ public record RandomBoolVectorCreator : SingleCandidateCreator<BoolVector, BoolV
     /// <summary>
     /// Gets the probability that an element is set. The expected value is in <c>[0, 1]</c>.
     /// </summary>
+    /// <remarks>A probability at most zero or <c>NaN</c> sets no element, and one at least one sets every element.</remarks>
     public double SetProbability { get; init; } = 0.5;
 
     public static Parameter<RandomBoolVectorCreator, double> SetProbabilityParameter { get; } =

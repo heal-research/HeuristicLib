@@ -20,6 +20,7 @@ public record CachingEvaluator<TCandidate, TKey>
 
     /// <summary>
     /// Gets the maximum number of cached evaluation results, or <see langword="null"/> when the cache has no configured size limit.
+    /// The expected value is positive.
     /// </summary>
     /// <remarks>
     /// Zero or less keeps nothing between calls, so every call evaluates its candidates through the child. Candidates

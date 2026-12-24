@@ -14,6 +14,11 @@ public sealed record DelegatingRacingStateMerger<TCandidate, TSearchState>(Func<
         MergeFunc(states, objective);
 }
 
+/// <summary>Merges the states into one population of their best candidates.</summary>
+/// <param name="PopulationSize">
+/// The number of candidates to keep, or <see langword="null"/> to keep as many as the first state holds. The expected
+/// value is positive, and merging rejects others.
+/// </param>
 public sealed record BestPopulationStateMerger<TCandidate>(int? PopulationSize = null)
     : IRacingStateMerger<TCandidate, PopulationState<TCandidate>>
 {

@@ -86,7 +86,7 @@ The writer emits compact JSON. Indented for reading, the entry for `Positions` i
 ```json
 {
   "key": "Positions",
-  "description": "An integer is an exact count of positions to change, and a count above the vector length changes all of them. A fraction is a per-position probability, and `1.0` means all positions.",
+  "description": "The positions to change. An integer is an exact count, which is expected to be nonnegative. A fraction is a per-position probability, expected in `[0, 1]`, and `1.0` means all positions.",
   "required": true,
   "nullable": false,
   "participation": "setting",

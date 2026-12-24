@@ -233,8 +233,8 @@ public sealed record DominanceCriterion : IImprovementCriterion
 /// Requires every objective to improve by at least <see cref="Delta"/> in that objective's own direction.
 /// </summary>
 /// <param name="Delta">
-/// The improvement every objective has to reach. Zero accepts any candidate that is not worse, and a negative value
-/// tolerates a worsening.
+/// The improvement every objective has to reach. The expected value is finite and nonnegative. Zero accepts any candidate
+/// that is not worse, and a negative value tolerates a worsening.
 /// </param>
 /// <remarks>
 /// <para>
@@ -244,8 +244,9 @@ public sealed record DominanceCriterion : IImprovementCriterion
 /// </para>
 /// <para>
 /// <see cref="Delta"/> is retained exactly as configured and is never clamped. Zero accepts any refinement that is not
-/// worse on any objective, and a negative value deliberately tolerates a bounded worsening. A non-finite margin, which
-/// arises when either objective value is <see cref="double.NaN"/>, is never an improvement.
+/// worse on any objective, and a negative value deliberately tolerates a bounded worsening. A <see cref="double.NaN"/>
+/// value accepts nothing. A NaN margin, which arises when either objective value is NaN or both are the same infinity,
+/// is never an improvement.
 /// </para>
 /// <para>
 /// Every objective must clear the margin, which is a strict requirement for a multi-objective problem. Prefer
@@ -289,7 +290,7 @@ public sealed record MinimumImprovementCriterion(double Delta) : IImprovementCri
 /// </summary>
 /// <param name="Fraction">
 /// The improvement every objective has to reach, as a fraction of its original value, so <c>0.01</c> requires one
-/// percent.
+/// percent. The expected value is finite and nonnegative.
 /// </param>
 /// <remarks>
 /// <para>
@@ -297,10 +298,12 @@ public sealed record MinimumImprovementCriterion(double Delta) : IImprovementCri
 /// direction-correct in the same way as <see cref="MinimumImprovementCriterion"/>.
 /// </para>
 /// <para>
-/// <see cref="Fraction"/> is retained exactly as configured and is never clamped. Where an original value or the fraction
-/// is zero the required margin is zero, so any refinement that is not worse on that objective clears it. A step from an
-/// infinite value to a finite better one is an infinite improvement and clears any finite fraction. A NaN margin, which
-/// arises when either objective value is <see cref="double.NaN"/> or both are the same infinity, is never an improvement.
+/// <see cref="Fraction"/> is retained exactly as configured and is never clamped. Where an original value or the
+/// fraction is zero the required margin is zero, so any refinement that is not worse on that objective clears it. A
+/// step from an infinite value to a finite better one is an infinite improvement and clears any finite fraction. A
+/// negative fraction tolerates a worsening in proportion to the original value, and <see cref="double.NaN"/> accepts
+/// nothing. A NaN margin, which arises when either objective value is <see cref="double.NaN"/> or both are the same
+/// infinity, is never an improvement.
 /// </para>
 /// </remarks>
 [Configuration("MinimumRelativeImprovementCriterion")]

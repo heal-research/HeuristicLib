@@ -12,8 +12,9 @@ public sealed record RepeatingEvaluator<TCandidate>
     : WrappingOperator<Evaluation, TCandidate>
 {
     /// <summary>
-    /// Gets the total number of evaluations performed for each candidate.
+    /// The total number of evaluations performed for each candidate. The expected value is positive.
     /// </summary>
+    /// <remarks>Validation rejects zero or less, which leaves no objective vector to aggregate.</remarks>
     public int Repetitions { get; init; }
 
     /// <summary>Combines the objective vectors of one candidate into one, such as by their mean.</summary>

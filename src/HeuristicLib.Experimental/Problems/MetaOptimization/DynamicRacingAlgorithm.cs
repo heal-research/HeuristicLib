@@ -62,13 +62,37 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
     private EmptyMetaOptProblem EmptyMetaOptProblem { get; }
     public Func<MetaOptimizationGenotype, TAlgorithm?, TAlgorithm> AlgBuilder { get; init; }
     public Func<TAlgorithm, IOperator<Evaluation, TCandidate>> EvaluatorSelector { get; init; }
+    /// <summary>Gets the number of contenders in each race. The expected value is at least two.</summary>
+    /// <remarks>One or less races the incumbent alone, and early termination, where it applies, ends such a race after one state.</remarks>
     public required int NoRacers { get; init; } = 2;
+    /// <summary>Gets the probability that a challenger is an earlier winner instead of a mutated incumbent. The expected value is in <c>[0, 1]</c>.</summary>
+    /// <remarks>A value at most zero never revives a winner. A value of at least one and <c>NaN</c> do so whenever another winner is known.</remarks>
     public double HallOfFameStrength { get; init; } = 0.1;
+    /// <summary>
+    /// Gets the share of an epoch's evaluations the contenders must have used before a clear leader ends the race early.
+    /// The expected value is in <c>[0, 1]</c>.
+    /// </summary>
+    /// <remarks>
+    /// Half of the share suffices for each contender. A value at most zero or <c>NaN</c> disables early termination, as
+    /// does a schedule that does not count evaluations.
+    /// </remarks>
     public double EarlyTerminationStrength { get; init; } = 0.1;
+    /// <summary>
+    /// Gets the number of observations a contender's model must exceed before it can end a race. The expected value is
+    /// nonnegative.
+    /// </summary>
+    /// <remarks>A negative value sets no minimum.</remarks>
     public int MinimumModelObservationCount { get; init; } = 10;
+    /// <summary>Gets the number of evaluations between two observations of a contender's model. The expected value is positive.</summary>
+    /// <remarks>Validation rejects zero or less, because the next observation would never lie ahead.</remarks>
     public int ModelObservationInterval { get; init; } = 100;
     public Func<ObjectiveVector, double> ObjectiveValueSelector { get; init; } = static objectiveVector => objectiveVector[0];
 
+    /// <summary>
+    /// Gets the number of epochs the first contender runs alone before the first race. The expected value is
+    /// nonnegative.
+    /// </summary>
+    /// <remarks>A negative value acts as zero.</remarks>
     public int BurnInEpochs { get; init; }
 
     public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, IRacingStateMerger<TCandidate, TSearchState>> StateMergerParameter { get; } =

@@ -6,7 +6,8 @@ namespace HEAL.HeuristicLib.Evolutionary;
 
 /// <summary>Selects candidates by rank, with an adjustable preference for better ranks.</summary>
 /// <param name="Pressure">
-/// The selection pressure. One selects uniformly from all candidates, and larger values favour better ranks.
+/// The selection pressure. One selects uniformly from all candidates, and larger values favour better ranks. The expected value is
+/// finite and at least one.
 /// </param>
 /// <remarks>
 /// Every rank, including the worst, can be selected at any finite positive pressure until the pressure is so large,

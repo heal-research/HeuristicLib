@@ -17,7 +17,7 @@ public record RoundedBlendAlphaCrossover : SingleCandidateCrossover<IntegerVecto
 {
     /// <summary>
     /// Widens the sampling interval beyond both parents, as a fraction of the distance between them. Larger values
-    /// explore further outside the parents; zero samples only between them.
+    /// explore further outside the parents; zero samples only between them. The expected value is nonnegative.
     /// </summary>
     /// <remarks>
     /// A negative value narrows the interval, and an inverted interval is sampled between its swapped ends. Positive

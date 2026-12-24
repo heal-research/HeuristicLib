@@ -10,7 +10,13 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 public sealed record RampedHalfAndHalfTreeCreator
     : StatelessCreator<ExpressionTree, ExpressionTreeSearchSpace>
 {
-    /// <summary>Gets the first requested depth in the ramp.</summary>
+    /// <summary>
+    /// Gets the first requested depth in the ramp. The expected value is positive and at most
+    /// <see cref="MaximumDepth"/>.
+    /// </summary>
+    /// <remarks>
+    /// Validation rejects other values. The default of two gives way to one in a search space that only holds single nodes.
+    /// </remarks>
     public int MinimumDepth { get; init; } = 2;
 
     /// <summary>

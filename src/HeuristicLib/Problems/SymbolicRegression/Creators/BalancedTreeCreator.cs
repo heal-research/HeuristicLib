@@ -10,7 +10,7 @@ public sealed record BalancedTreeCreator
 {
     /// <summary>
     /// Gets the probability of allowing terminals before breadth-first expansion reaches
-    /// the requested length. Zero produces the most regular shape.
+    /// the requested length. Zero produces the most regular shape. The expected value is in <c>[0, 1]</c>.
     /// </summary>
     /// <remarks>
     /// The value is used as a threshold against a random draw in <c>[0, 1)</c> and is retained as configured. A value

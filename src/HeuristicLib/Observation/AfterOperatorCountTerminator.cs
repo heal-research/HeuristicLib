@@ -9,8 +9,7 @@ namespace HEAL.HeuristicLib;
 /// The counter counts wherever it is attached or placed in the run, such as <c>evaluator.Invocations.Counting(counter)</c> applied
 /// with <c>CreateRun</c> or placed with <c>Counted</c>, and this terminator reads the same result, whichever is built
 /// first. The count accumulates over the whole run, but the terminator stops only the stream it is placed on; place it
-/// on the root algorithm to stop the run. A maximum count of zero or less is already reached by a count that is not
-/// negative, so the terminator is terminal at its first check unless something subtracted from the counter.
+/// on the root algorithm to stop the run.
 /// </remarks>
 [Configuration("AfterOperatorCountTerminator")]
 public sealed record AfterOperatorCountTerminator<TCandidate> : Terminator<TCandidate>
@@ -24,7 +23,8 @@ public sealed record AfterOperatorCountTerminator<TCandidate> : Terminator<TCand
     /// <summary>The counter whose count is checked.</summary>
     public IConfigurationNode<CountAccumulator> Counter { get; init; }
 
-    /// <summary>The count from which the terminator fires.</summary>
+    /// <summary>The count from which the terminator fires. The expected value is positive.</summary>
+    /// <remarks>Zero or less is terminal at the first check, unless something subtracted from the counter.</remarks>
     public int MaximumCount { get; init; }
 
     public static Parameter<AfterOperatorCountTerminator<TCandidate>, IConfigurationNode<CountAccumulator>> CounterParameter { get; } =

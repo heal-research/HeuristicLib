@@ -22,7 +22,7 @@ public record DistinctParentPairsSelector<TCandidate>
         MaximumAttempts = maximumAttempts;
     }
 
-    /// <summary>The number of child selections tried before equal-vector pairs are accepted.</summary>
+    /// <summary>The number of child selections tried before equal-vector pairs are accepted. The expected value is positive.</summary>
     /// <remarks>Zero or less makes one selection without a retry, like one.</remarks>
     public int MaximumAttempts { get; init; }
 

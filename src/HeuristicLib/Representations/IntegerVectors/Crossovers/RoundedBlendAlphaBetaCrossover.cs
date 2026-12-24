@@ -22,7 +22,8 @@ public record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerV
 {
     /// <summary>
     /// Widens the sampling interval beyond the better parent, as a fraction of the distance between the parents.
-    /// Larger values explore further away from the better parent; zero samples only between the parents.
+    /// Larger values explore further away from the better parent; zero samples only between the parents. The
+    /// expected value is nonnegative.
     /// </summary>
     /// <remarks>
     /// A negative value narrows the interval, and an inverted interval is sampled between its swapped ends. Positive
@@ -33,7 +34,8 @@ public record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerV
 
     /// <summary>
     /// Widens the sampling interval beyond the worse parent, as a fraction of the distance between the parents.
-    /// It is usually smaller than <see cref="Alpha"/> so the offspring leans towards the better parent.
+    /// It is usually smaller than <see cref="Alpha"/> so the offspring leans towards the better parent. The
+    /// expected value is nonnegative.
     /// </summary>
     /// <remarks>
     /// A negative value narrows the interval, and an inverted interval is sampled between its swapped ends. Positive

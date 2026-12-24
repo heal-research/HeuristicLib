@@ -26,7 +26,7 @@ public sealed record EachLocalPerturbationTarget : LocalPerturbationTargetSelect
         Probability = probability;
     }
 
-    /// <summary>Gets the probability of selecting each eligible point independently.</summary>
+    /// <summary>Gets the probability of selecting each eligible point independently. The expected value is in <c>[0, 1]</c>.</summary>
     /// <remarks>
     /// The value is used as a threshold against a random draw in <c>[0, 1)</c> and is retained as configured. A value
     /// at or below zero, negative infinity and <see cref="double.NaN"/> select no point; a value at or above one and

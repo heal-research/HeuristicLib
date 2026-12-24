@@ -20,8 +20,9 @@ public sealed record IteratedRefiner<TCandidate>
     : WrappingOperator<Refinement, TCandidate>
 {
     /// <summary>
-    /// Gets the number of times the child refiner is applied to each candidate.
+    /// The number of times the child refiner is applied to each candidate. The expected value is positive.
     /// </summary>
+    /// <remarks>Zero or less returns the candidates unchanged.</remarks>
     public int Iterations { get; init; }
 
     public static Parameter<IteratedRefiner<TCandidate>, int> IterationsParameter { get; } =

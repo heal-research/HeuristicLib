@@ -17,7 +17,7 @@ public record NSGA2<TCandidate>
     : IterativeAlgorithm<NSGA2<TCandidate>, TCandidate, PopulationState<TCandidate>>
 {
     /// <summary>The number of candidates in each population. The expected value is positive.</summary>
-    /// <remarks>Building the executor rejects zero or less, which leaves no population to evolve.</remarks>
+    /// <remarks>Validation rejects zero or less, which leaves no population to evolve.</remarks>
     public int PopulationSize { get; init; } = NSGA2Defaults.PopulationSize;
 
     /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Creator"/>

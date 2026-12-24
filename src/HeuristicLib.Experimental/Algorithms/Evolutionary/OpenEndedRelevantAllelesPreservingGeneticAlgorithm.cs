@@ -8,6 +8,8 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
 {
     private double Strictness { get; } = 1.0;
 
+    /// <summary>Gets the number of candidates in the initial population. The expected value is positive.</summary>
+    /// <remarks>Validation rejects zero or less, which leaves no population to evolve.</remarks>
     public required int PopulationSize { get; init; }
     public required IOperator<Creation, TCandidate> Creator { get; init; }
     public required IOperator<Crossover, TCandidate> Crossover { get; init; }
@@ -30,6 +32,8 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
     /// previous population.
     /// </remarks>
     public CountOrFraction Elites { get; init; } = 1;
+    /// <summary>Gets the number of offspring created and evaluated in each generation. The expected value is positive.</summary>
+    /// <remarks>Zero creates none, so only the elites survive. Validation rejects a negative value.</remarks>
     public required int MaxEffort { get; init; }
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
     /// <summary>

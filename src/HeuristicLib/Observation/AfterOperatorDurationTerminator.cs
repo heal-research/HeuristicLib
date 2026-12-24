@@ -9,8 +9,7 @@ namespace HEAL.HeuristicLib;
 /// The duration measures wherever it is attached or placed in the run, such as <c>evaluator.Invocations.Timing(duration)</c>
 /// attached with <c>CreateRun</c> or placed with <c>Timed</c>, and this terminator reads the same result, whichever is
 /// built first. The duration accumulates over the whole run, but the terminator stops only the stream it is placed on;
-/// place it on the root algorithm to stop the run. A maximum duration of zero or less is already reached by a duration
-/// that is not negative, so the terminator is terminal at its first check unless something subtracted from the duration.
+/// place it on the root algorithm to stop the run.
 /// </remarks>
 [Configuration("AfterOperatorDurationTerminator")]
 public sealed record AfterOperatorDurationTerminator<TCandidate> : Terminator<TCandidate>
@@ -24,7 +23,8 @@ public sealed record AfterOperatorDurationTerminator<TCandidate> : Terminator<TC
     /// <summary>The duration that is checked.</summary>
     public IConfigurationNode<DurationAccumulator> Duration { get; init; }
 
-    /// <summary>The measured time from which the terminator fires.</summary>
+    /// <summary>The measured time from which the terminator fires. The expected value is positive.</summary>
+    /// <remarks>Zero or less is terminal at the first check, unless something subtracted from the duration.</remarks>
     public TimeSpan MaximumDuration { get; init; }
 
     public static Parameter<AfterOperatorDurationTerminator<TCandidate>, IConfigurationNode<DurationAccumulator>> DurationParameter { get; } =

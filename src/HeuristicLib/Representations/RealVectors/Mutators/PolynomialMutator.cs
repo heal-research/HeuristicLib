@@ -25,7 +25,7 @@ public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedReal
         _ => null
     };
 
-    /// <summary>The distribution index. Larger values keep the mutant closer to its parent.</summary>
+    /// <summary>The distribution index. Larger values keep the mutant closer to its parent. The expected value is nonnegative.</summary>
     /// <remarks>
     /// Values at or below <c>-1</c> follow the same arithmetic, and the result is clamped to the bounds. Positive
     /// infinity and <c>NaN</c> leave the selected positions unchanged.
@@ -36,10 +36,14 @@ public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedReal
         new(nameof(Eta), static mutator => mutator.Eta, static (mutator, value) => mutator with { Eta = value });
 
     /// <summary>
-    /// An integer is an exact count of positions to change, and a count above the vector length changes all of them. A
-    /// fraction is a per-position probability, and <c>1.0</c> means all positions.
+    /// The positions to change. An integer is an exact count, which is expected to be nonnegative. A fraction is a
+    /// per-position probability, expected in <c>[0, 1]</c>, and <c>1.0</c> means all positions.
     /// <see langword="null"/> uses the per-position probability <c>min(0.5, 1 / length)</c>.
     /// </summary>
+    /// <remarks>
+    /// A negative count and a probability at most zero or <c>NaN</c> change nothing. A count above the vector length and
+    /// a probability above one change every position.
+    /// </remarks>
     public CountOrFraction? Positions { get; init; }
 
     public static Parameter<PolynomialMutator, CountOrFraction?> PositionsParameter { get; } =

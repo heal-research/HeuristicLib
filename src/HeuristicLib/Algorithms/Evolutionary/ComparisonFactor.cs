@@ -34,7 +34,7 @@ public abstract record ComparisonFactor : IConfigurationNode
 }
 
 /// <summary>Uses the same factor in every generation.</summary>
-/// <param name="Value">The factor of every generation.</param>
+/// <param name="Value">The factor of every generation, expected in <c>[0, 1]</c>.</param>
 [Configuration("FixedComparisonFactor")]
 public sealed record FixedComparisonFactor(double Value) : ComparisonFactor
 {
@@ -49,12 +49,12 @@ public sealed record FixedComparisonFactor(double Value) : ComparisonFactor
 }
 
 /// <summary>Changes the factor in equal steps from the first to the last generation and then keeps the end value.</summary>
-/// <param name="Start">The factor of the first generation.</param>
-/// <param name="End">The factor of the last generation and every later one.</param>
+/// <param name="Start">The factor of the first generation, expected in <c>[0, 1]</c>.</param>
+/// <param name="End">The factor of the last generation and every later one, expected in <c>[0, 1]</c>.</param>
 /// <param name="Generations">
-/// The number of generations the change takes. With <see langword="null"/>, it takes all generations of offspring the
-/// algorithm is limited to, so the algorithm needs a generation limit. One generation or less uses the end value from
-/// the start.
+/// The number of generations the change takes, expected to be positive. With <see langword="null"/>, it takes all
+/// generations of offspring the algorithm is limited to, so the algorithm needs a generation limit. One generation or
+/// less uses the end value from the start.
 /// </param>
 [Configuration("LinearComparisonFactor")]
 public sealed record LinearComparisonFactor(double Start, double End, int? Generations = null) : ComparisonFactor

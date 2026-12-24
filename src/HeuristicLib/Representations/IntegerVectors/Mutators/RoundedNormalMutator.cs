@@ -20,17 +20,25 @@ public record RoundedNormalMutator
     : SingleCandidateMutator<IntegerVector, IntegerVectorSearchSpace>
 {
     /// <summary>
-    /// Standard deviations per dimension. A single value applies to every dimension.
+    /// Standard deviations per dimension, expected to be nonnegative and finite. A single value applies to every dimension.
     /// </summary>
+    /// <remarks>
+    /// A negative deviation mirrors the noise. An infinite one moves a selected position to the bound on the side of its
+    /// normal sample, and <c>NaN</c> sets it to zero, clamped to the bounds.
+    /// </remarks>
     public RealVector Sigma { get; init; } = new(1.0);
 
     public static Parameter<RoundedNormalMutator, RealVector> SigmaParameter { get; } =
         new(nameof(Sigma), static mutator => mutator.Sigma, static (mutator, value) => mutator with { Sigma = value });
 
     /// <summary>
-    /// An integer is an exact count of positions to change, and a count above the vector length changes all of them. A
-    /// fraction is a per-position probability, and <c>1.0</c> means all positions.
+    /// The positions to change. An integer is an exact count, which is expected to be nonnegative. A fraction is a
+    /// per-position probability, expected in <c>[0, 1]</c>, and <c>1.0</c> means all positions.
     /// </summary>
+    /// <remarks>
+    /// A negative count and a probability at most zero or <c>NaN</c> change nothing. A count above the vector length and
+    /// a probability above one change every position.
+    /// </remarks>
     public CountOrFraction Positions { get; init; } = 1.0;
 
     public static Parameter<RoundedNormalMutator, CountOrFraction> PositionsParameter { get; } =

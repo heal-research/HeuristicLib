@@ -19,6 +19,7 @@ namespace HEAL.HeuristicLib.BoolVectors;
 public record NPointCrossover : SingleCandidateCrossover<BoolVector>, IOperatorContract<BoolVector>
 {
     /// <summary>The number of cuts. The expected value is from one to one less than the vector length.</summary>
+    /// <remarks>Zero or less copies the first parent, and a larger value cuts at every position.</remarks>
     public int NumberOfPoints { get; init; } = 2;
 
     public static Parameter<NPointCrossover, int> NumberOfPointsParameter { get; } =
