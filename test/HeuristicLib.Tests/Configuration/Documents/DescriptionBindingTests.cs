@@ -20,7 +20,8 @@ public sealed class DescriptionBindingTests
             ["TSearchState"] = typeof(State),
             ["TOperation"] = typeof(Mutation),
             ["TObservation"] = typeof(AlgorithmCallObservation<RealVector, State>),
-            ["T"] = typeof(long)
+            ["T"] = typeof(long),
+            ["TKey"] = typeof(string)
         };
         foreach (var (id, type) in Catalog.Types)
         {

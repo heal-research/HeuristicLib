@@ -28,6 +28,7 @@ public sealed class CoreEntryTests
             ("GeneticAlgorithm", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
             ("EvolutionStrategy", $""" "Creator":{Creator},"Mutator":{Mutator} """),
             ("NSGA2", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
+            ("OffspringSelectionGeneticAlgorithm", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
             ("CMAEvolutionStrategy", ""),
             ("CycleAlgorithm", $""" "Algorithms":[{Algorithm}] """),
             ("SharingAlgorithm", $""" "ChildAlgorithm":{Algorithm},"Shared":[{Counter}] """),
@@ -124,11 +125,15 @@ public sealed class CoreEntryTests
             ("ProblemEvaluator", ""),
             ("LimitEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"MaxEvaluations":100 """),
             ("RelativeQualityEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"BestKnown":[1.0] """),
-            ("RefinementEvaluator", $""" "Refiner":{Refiner} """)
+            ("RefinementEvaluator", $""" "Refiner":{Refiner} """),
+            ("RepeatingEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"Repetitions":3 """),
+            ("CachingEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"} """),
+            ("KeyedCachingEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"KeySelector":{"type":"IdentityCacheKeySelector"} """)
         ]),
         (typeof(IOperator<Refinement, RealVector>),
         [
             ("NoChangeRefiner", ""),
+            ("ImprovementCheckingRefiner", $""" "Refiner":{Refiner} """),
             ("IteratedRefiner", $""" "ChildOperator":{Refiner},"Iterations":2 """),
             ("PipelineRefiner", $""" "ChildOperators":[{Refiner}] """)
         ]),
@@ -155,6 +160,21 @@ public sealed class CoreEntryTests
         ]),
         (typeof(IClock<long>), [("CounterClock", $""" "Counter":{Counter} """)]),
         (typeof(IClock<TimeSpan>), [("DurationClock", $""" "Duration":{Duration} """), ("ElapsedClock", "")]),
+        (typeof(IObjectiveVectorAggregator),
+        [
+            ("MeanObjectiveVectorAggregator", ""), ("MedianObjectiveVectorAggregator", ""),
+            ("BestObjectiveVectorAggregator", ""), ("WorstObjectiveVectorAggregator", "")
+        ]),
+        (typeof(IImprovementCriterion),
+        [
+            ("DefaultImprovementCriterion", ""), ("StrictlyBetterCriterion", ""), ("NotWorseCriterion", ""), ("DominanceCriterion", ""),
+            ("MinimumImprovementCriterion", """ "Delta":0.25 """), ("MinimumRelativeImprovementCriterion", """ "Fraction":0.25 """)
+        ]),
+        (typeof(ComparisonFactor),
+        [
+            ("FixedComparisonFactor", """ "Value":0.8 """), ("LinearComparisonFactor", """ "Start":0.0,"End":1.0 """)
+        ]),
+        (typeof(ICacheKeySelector<RealVector, RealVector>), [("IdentityCacheKeySelector", "")]),
         (typeof(ScaleAdaptation), [("ScaleAdaptation", "")]),
         (typeof(OffsetAdaptation), [("OffsetAdaptation", "")]),
         (typeof(Counter), [("Counter", "")]),

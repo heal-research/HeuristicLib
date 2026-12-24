@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Configuration;
+
 namespace HEAL.HeuristicLib.Evolutionary;
 
 /// <summary>
@@ -13,7 +15,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// <c>NaN</c>.
 /// </para>
 /// </remarks>
-public abstract record ComparisonFactor
+public abstract record ComparisonFactor : IConfigurationNode
 {
     /// <summary>Whether <see cref="GetValue"/> requires an offspring generation limit.</summary>
     public virtual bool RequiresGenerationLimit => false;
@@ -25,13 +27,24 @@ public abstract record ComparisonFactor
     /// </param>
     public abstract double GetValue(int generation, int? maximumOffspringGenerations);
 
+    /// <inheritdoc/>
+    public virtual IReadOnlyList<IParameter> GetParameters() => [];
+
     public static implicit operator ComparisonFactor(double value) => new FixedComparisonFactor(value);
 }
 
 /// <summary>Uses the same factor in every generation.</summary>
 /// <param name="Value">The factor of every generation.</param>
+[Configuration("FixedComparisonFactor")]
 public sealed record FixedComparisonFactor(double Value) : ComparisonFactor
 {
+    public static Parameter<FixedComparisonFactor, double> ValueParameter { get; } =
+        new(nameof(Value), static factor => factor.Value, static (factor, value) => factor with { Value = value });
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [ValueParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
     public override double GetValue(int generation, int? maximumOffspringGenerations) => Value;
 }
 
@@ -42,8 +55,22 @@ public sealed record FixedComparisonFactor(double Value) : ComparisonFactor
 /// The number of generations the change takes. When null, it takes all generations of offspring the algorithm is limited
 /// to, so the algorithm needs a generation limit. One generation or less uses the end value from the start.
 /// </param>
+[Configuration("LinearComparisonFactor")]
 public sealed record LinearComparisonFactor(double Start, double End, int? Generations = null) : ComparisonFactor
 {
+    public static Parameter<LinearComparisonFactor, double> StartParameter { get; } =
+        new(nameof(Start), static factor => factor.Start, static (factor, value) => factor with { Start = value });
+
+    public static Parameter<LinearComparisonFactor, double> EndParameter { get; } =
+        new(nameof(End), static factor => factor.End, static (factor, value) => factor with { End = value });
+
+    public static Parameter<LinearComparisonFactor, int?> GenerationsParameter { get; } =
+        new(nameof(Generations), static factor => factor.Generations, static (factor, value) => factor with { Generations = value });
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [StartParameter, EndParameter, GenerationsParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
     // Equal ends leave nothing to schedule.
 #pragma warning disable S1244 // exact comparison is the intended semantics here
     public override bool RequiresGenerationLimit => Generations is null && !Start.Equals(End);

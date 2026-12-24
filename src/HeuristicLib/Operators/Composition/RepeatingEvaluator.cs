@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -6,6 +7,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// <summary>
 /// Evaluates every candidate repeatedly and aggregates the resulting objective vectors.
 /// </summary>
+[Configuration("RepeatingEvaluator")]
 public sealed record RepeatingEvaluator<TCandidate>
     : WrappingOperator<Evaluation, TCandidate>
 {
@@ -91,7 +93,7 @@ public static class RepeatingEvaluator
 /// <summary>
 /// Aggregates the objective vectors produced by repeated evaluations of one candidate.
 /// </summary>
-public interface IObjectiveVectorAggregator
+public interface IObjectiveVectorAggregator : IConfigurationNode
 {
     /// <summary>
     /// Whether the aggregator ranks the objective vectors by the problem's total order, so that the problem must define one.
@@ -123,6 +125,7 @@ public static class ObjectiveVectorAggregation
 /// The mean needs no total order, so it serves every objective. Like the mean of a single objective, it can be a vector
 /// that no repetition produced: it estimates the expected outcome and does not claim to be one.
 /// </remarks>
+[Configuration("MeanObjectiveVectorAggregator")]
 public sealed record MeanObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
     public bool RequiresTotalOrder => false;
@@ -137,6 +140,7 @@ public sealed record MeanObjectiveVectorAggregator : IObjectiveVectorAggregator
 /// are not told apart further, so any of them can be taken. Aggregating throws <see cref="InvalidOperationException"/>
 /// for an objective without a total order.
 /// </remarks>
+[Configuration("MedianObjectiveVectorAggregator")]
 public sealed record MedianObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
     public bool RequiresTotalOrder => true;
@@ -147,6 +151,7 @@ public sealed record MedianObjectiveVectorAggregator : IObjectiveVectorAggregato
 
 /// <summary>Takes the best of the vectors the repetitions produced, by the problem's total order.</summary>
 /// <remarks>Aggregating throws <see cref="InvalidOperationException"/> for an objective without a total order.</remarks>
+[Configuration("BestObjectiveVectorAggregator")]
 public sealed record BestObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
     public bool RequiresTotalOrder => true;
@@ -157,6 +162,7 @@ public sealed record BestObjectiveVectorAggregator : IObjectiveVectorAggregator
 
 /// <summary>Takes the worst of the vectors the repetitions produced, by the problem's total order.</summary>
 /// <remarks>Aggregating throws <see cref="InvalidOperationException"/> for an objective without a total order.</remarks>
+[Configuration("WorstObjectiveVectorAggregator")]
 public sealed record WorstObjectiveVectorAggregator : IObjectiveVectorAggregator
 {
     public bool RequiresTotalOrder => true;

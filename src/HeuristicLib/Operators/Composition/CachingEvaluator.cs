@@ -1,8 +1,10 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Composition;
 
+[Configuration("KeyedCachingEvaluator")]
 public record CachingEvaluator<TCandidate, TKey>
     : WrappingOperator<Evaluation, TCandidate>
     where TCandidate : notnull
@@ -111,6 +113,7 @@ public record CachingEvaluator<TCandidate, TKey>
     }
 }
 
+[Configuration("CachingEvaluator")]
 public sealed record CachingEvaluator<TCandidate>
     : CachingEvaluator<TCandidate, TCandidate>
     where TCandidate : notnull
@@ -126,7 +129,7 @@ public sealed record CachingEvaluator<TCandidate>
 /// </summary>
 /// <typeparam name="TCandidate">The candidate type.</typeparam>
 /// <typeparam name="TKey">The cache-key type.</typeparam>
-public interface ICacheKeySelector<in TCandidate, out TKey>
+public interface ICacheKeySelector<in TCandidate, out TKey> : IConfigurationNode
     where TKey : notnull
 {
     /// <summary>
@@ -136,6 +139,7 @@ public interface ICacheKeySelector<in TCandidate, out TKey>
     TKey SelectKey(TCandidate candidate);
 }
 
+[Configuration("IdentityCacheKeySelector")]
 public sealed record IdentityCacheKeySelector<TCandidate> : ICacheKeySelector<TCandidate, TCandidate>
     where TCandidate : notnull
 {

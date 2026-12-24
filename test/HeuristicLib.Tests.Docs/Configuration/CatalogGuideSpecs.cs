@@ -45,7 +45,7 @@ public sealed class CatalogGuideSpecs
         // The list of core entries on the catalogs page.
         catalog.Types.Keys.ShouldBe<string>(
         [
-            "GeneticAlgorithm", "EvolutionStrategy", "NSGA2", "CMAEvolutionStrategy", "CycleAlgorithm", "PipelineAlgorithm",
+            "GeneticAlgorithm", "OffspringSelectionGeneticAlgorithm", "EvolutionStrategy", "NSGA2", "CMAEvolutionStrategy", "CycleAlgorithm", "PipelineAlgorithm",
             "SharingAlgorithm", "StateTerminatedAlgorithm", "OperatorCountBudgetAlgorithm",
             "OperatorDurationBudgetAlgorithm", "AlgorithmDurationBudgetAlgorithm", "CountedAlgorithm", "TimedAlgorithm", "NamedAlgorithm",
             "RealVector.NormalDistributedCreator", "RealVector.UniformDistributedCreator",
@@ -81,7 +81,11 @@ public sealed class CatalogGuideSpecs
             "NeverTerminator", "AllTerminator", "AnyTerminator", "IdentityInterceptor", "PipelineInterceptor", "CountedOperator",
             "TimedOperator", "NamedOperator", "RetryOperator", "TransformedCreator", "TransformedCrossover", "Counter",
             "Duration", "CounterClock", "DurationClock", "ElapsedClock", "EveryNthIterationTrigger", "OnChangeTrigger",
-            "ScaleAdaptation", "OffsetAdaptation"
+            "ScaleAdaptation", "OffsetAdaptation", "RepeatingEvaluator", "CachingEvaluator", "KeyedCachingEvaluator",
+            "ImprovementCheckingRefiner", "MeanObjectiveVectorAggregator", "MedianObjectiveVectorAggregator",
+            "BestObjectiveVectorAggregator", "WorstObjectiveVectorAggregator", "DefaultImprovementCriterion",
+            "StrictlyBetterCriterion", "NotWorseCriterion", "DominanceCriterion", "MinimumImprovementCriterion",
+            "MinimumRelativeImprovementCriterion", "FixedComparisonFactor", "LinearComparisonFactor", "IdentityCacheKeySelector"
         ], ignoreOrder: true);
         catalog.Options.Values.ShouldBe<string>(["Calls", "Iterations"], ignoreOrder: true);
     }

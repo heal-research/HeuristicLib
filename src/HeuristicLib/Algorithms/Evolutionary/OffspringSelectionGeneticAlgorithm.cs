@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
@@ -19,6 +20,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// never succeeds and every finite quality beats it.
 /// </para>
 /// </remarks>
+[Configuration("OffspringSelectionGeneticAlgorithm")]
 public record OffspringSelectionGeneticAlgorithm<TCandidate>
     : IterativeAlgorithm<OffspringSelectionGeneticAlgorithm<TCandidate>, TCandidate, OffspringSelectionState<TCandidate>>
 {

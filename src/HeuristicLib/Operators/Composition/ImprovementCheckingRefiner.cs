@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -26,6 +27,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// rejects the final result once.
 /// </para>
 /// </remarks>
+[Configuration("ImprovementCheckingRefiner")]
 public sealed record ImprovementCheckingRefiner<TCandidate>
     : Operator<Refinement, TCandidate>
 {
@@ -131,7 +133,7 @@ public static class ImprovementCheckingRefiner
 /// The two operands are not interchangeable: the criterion answers one directed question rather than defining an
 /// ordering, and it receives the objective directions a comparer would not.
 /// </remarks>
-public interface IImprovementCriterion
+public interface IImprovementCriterion : IConfigurationNode
 {
     /// <summary>
     /// Decides whether <paramref name="refined"/> is an improvement over <paramref name="original"/>.
@@ -172,6 +174,7 @@ public static class ImprovementChecking
 /// define a total order, so a deliberately configured order decides the comparison. An ordinary Pareto multi-objective
 /// problem has no total order and falls back to dominance. <see cref="StrictlyBetterCriterion"/> applies the same rule.
 /// </remarks>
+[Configuration("DefaultImprovementCriterion")]
 public sealed record DefaultImprovementCriterion : IImprovementCriterion
 {
     public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections)
@@ -187,6 +190,7 @@ public sealed record DefaultImprovementCriterion : IImprovementCriterion
 /// The problem's total objective order decides. Where the problem defines none, the refinement must dominate the
 /// original, so one that trades one objective for another is rejected.
 /// </remarks>
+[Configuration("StrictlyBetterCriterion")]
 public sealed record StrictlyBetterCriterion : IImprovementCriterion
 {
     public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections)
@@ -203,6 +207,7 @@ public sealed record StrictlyBetterCriterion : IImprovementCriterion
 /// original or equal it on every objective. A refinement that trades one objective for another is rejected although the
 /// original does not dominate it, because a sequence of such trades can end in a candidate that the first one dominates.
 /// </remarks>
+[Configuration("NotWorseCriterion")]
 public sealed record NotWorseCriterion : IImprovementCriterion
 {
     public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections)
@@ -217,6 +222,7 @@ public sealed record NotWorseCriterion : IImprovementCriterion
 /// Requires the refined objective vector to dominate the original one, so it must be at least as good on every
 /// objective and better on at least one. Applies to any number of objectives and needs no total objective order.
 /// </summary>
+[Configuration("DominanceCriterion")]
 public sealed record DominanceCriterion : IImprovementCriterion
 {
     public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections) =>
@@ -242,8 +248,16 @@ public sealed record DominanceCriterion : IImprovementCriterion
 /// <see cref="DominanceCriterion"/> when the objectives are meant to trade off against one another.
 /// </para>
 /// </remarks>
+[Configuration("MinimumImprovementCriterion")]
 public sealed record MinimumImprovementCriterion(double Delta) : IImprovementCriterion
 {
+    public static Parameter<MinimumImprovementCriterion, double> DeltaParameter { get; } =
+        new(nameof(Delta), static criterion => criterion.Delta, static (criterion, value) => criterion with { Delta = value });
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [DeltaParameter];
+
+    public IReadOnlyList<IParameter> GetParameters() => Parameters;
+
     public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections)
     {
         ImprovementMargin.EnsureConsistent(refined, original, objectiveDirections);
@@ -281,8 +295,16 @@ public sealed record MinimumImprovementCriterion(double Delta) : IImprovementCri
 /// arises when either objective value is <see cref="double.NaN"/> or both are the same infinity, is never an improvement.
 /// </para>
 /// </remarks>
+[Configuration("MinimumRelativeImprovementCriterion")]
 public sealed record MinimumRelativeImprovementCriterion(double Fraction) : IImprovementCriterion
 {
+    public static Parameter<MinimumRelativeImprovementCriterion, double> FractionParameter { get; } =
+        new(nameof(Fraction), static criterion => criterion.Fraction, static (criterion, value) => criterion with { Fraction = value });
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [FractionParameter];
+
+    public IReadOnlyList<IParameter> GetParameters() => Parameters;
+
     public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections)
     {
         ImprovementMargin.EnsureConsistent(refined, original, objectiveDirections);

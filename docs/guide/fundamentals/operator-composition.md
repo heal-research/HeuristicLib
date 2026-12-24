@@ -195,6 +195,8 @@ Pass it to `CheckedForImprovement` like a built-in criterion. A criterion is a p
 
 Apply the margin in the objective's direction, as the built-in criteria do, so that a positive margin always means "better by at least this much".
 
+A criterion is a configuration. [Declare its settings](/extend/declaring-parameters) to change them by path, as `Criterion.Delta` does for a built-in margin, and [give it an identifier](/extend/configuration) to save it in documents. The aggregator of a `RepeatingEvaluator` and the key selector of a `CachingEvaluator` work the same way.
+
 Nesting decides where acceptance happens, and the two orders run different searches:
 
 ```csharp
