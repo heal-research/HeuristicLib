@@ -21,6 +21,8 @@ public sealed class CatalogGuideSpecs
     private static readonly CompatibilityReason ChildrenDecide =
         new(ConfigurationCodes.ChildrenRequired, "Execution support depends on the selected children.");
 
+    private static readonly ProblemSignature SphereProblem = ProblemSignature.For<BoundedRealVectorSearchSpace, TestFunctionProblem>();
+
     private static readonly ExecutionSignature Sphere =
         ExecutionSignature.For<BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>();
 
@@ -254,17 +256,28 @@ public sealed class CatalogGuideSpecs
     {
         #region compatibility-root
         var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
-        var execution = ExecutionSignature.For<BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>();
+        var problem = ProblemSignature.For<BoundedRealVectorSearchSpace, TestFunctionProblem>();
 
-        var roots = catalog.FindCompatible(typeof(IAlgorithm<RealVector>), execution);
+        var roots = catalog.FindCompatible(typeof(IAlgorithm<RealVector>), problem);
         var geneticAlgorithm = roots.Single(match => match.Description.Id == "GeneticAlgorithm");
         #endregion compatibility-root
 
-        execution.ShouldBe(Sphere);
+        problem.ShouldBe(SphereProblem);
         geneticAlgorithm.Compatibility.ShouldBe(Conditional);
         geneticAlgorithm.Reason.ShouldBe(ChildrenDecide);
         geneticAlgorithm.Description.ConfigurationType.ShouldBe(typeof(GeneticAlgorithm<RealVector>));
         roots.Single(match => match.Description.Id == "RealVector.GaussianMutator").Compatibility.ShouldBe(Incompatible);
+
+        #region compatibility-root-state
+        var execution = ExecutionSignature.For<BoundedRealVectorSearchSpace, TestFunctionProblem, PopulationState<RealVector>>();
+
+        var populationBased = catalog.FindCompatible(typeof(IAlgorithm<RealVector>), execution);
+        #endregion compatibility-root-state
+
+        execution.ShouldBe(Sphere);
+        Offered(roots).ShouldContain("CMAEvolutionStrategy");
+        Offered(populationBased).ShouldNotContain("CMAEvolutionStrategy");
+        Offered(populationBased).ShouldContain("GeneticAlgorithm");
         roots.Select(match => match.Description.Id).ShouldBe<string>(catalog.Types.Keys.Order(StringComparer.Ordinal));
         Should.Throw<ArgumentException>(() => catalog.FindCompatible(typeof(IAlgorithm<>)));
     }
@@ -273,11 +286,12 @@ public sealed class CatalogGuideSpecs
     public void FindMutatorsForTheMutationSlot()
     {
         var catalog = Catalog;
+        var problem = SphereProblem;
         var execution = Sphere;
 
         #region compatibility-slot
         var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm"));
-        var mutators = catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", execution)
+        var mutators = catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", problem)
             .Where(match => match.Compatibility != ConfigurationCompatibility.Incompatible)
             .Select(match => new { match.Description.Id, match.Compatibility, match.Reason })
             .ToArray();
@@ -298,6 +312,9 @@ public sealed class CatalogGuideSpecs
         Gaussian(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded))
             .ShouldBe((Incompatible, new CompatibilityReason(ValidationCodes.UnsupportedExecution, "The declared search space, problem or search state rejects this execution.")));
         Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded)).Intersect(quoted).ShouldBe(["CountedOperator", "PipelineMutator"]);
+
+        // An execution describes the slot itself, which here runs under the execution of the algorithm.
+        Decisions(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", problem)).ShouldBe(Decisions(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", execution)));
 
         // The description of a slot answers the same as its path in a draft.
         var slot = catalog.Describe("GeneticAlgorithm").Bind<IAlgorithm<RealVector>>().Parameters["Mutator"];

@@ -101,13 +101,21 @@ public sealed class ConfigurationCatalog
         return FindMatches(rootType, execution);
     }
 
+    /// <summary>Checks every describable candidate for a closed root contract that is to solve a problem.</summary>
+    /// <remarks>Each algorithm is checked with the search state that it declares. An entry that also depends on another search state stays conditional.</remarks>
+    public ValueArray<ConfigurationMatch> FindCompatible(Type rootType, ProblemSignature problem)
+    {
+        RequireRootType(rootType);
+        return FindMatches(rootType, problem);
+    }
+
     /// <summary>Checks every describable candidate for a child slot, including conditional and incompatible matches.</summary>
     /// <param name="slot">The child or child list to populate. A reference selects an existing node instead.</param>
     /// <param name="execution">The execution at this slot, after any parent mappings, if known.</param>
     public ValueArray<ConfigurationMatch> FindCompatible(ParameterDescription slot, ExecutionSignature? execution = null)
     {
         if (slot.Participation != ParameterParticipation.Child)
-            throw new ArgumentException($"'{slot.Name}' is not a child slot.", nameof(slot));
+            throw NotAChildSlot(slot, nameof(slot));
         return FindMatches(slot.ValueType, execution);
     }
 
@@ -128,11 +136,37 @@ public sealed class ConfigurationCatalog
     public ValueArray<ConfigurationMatch> FindCompatible(ConfigurationDocument document, string path, Type rootType, ExecutionSignature? execution = null)
     {
         RequireRootType(rootType);
-        var slot = new ConfigurationBinder(Types, document.WithoutOccurrence(path), settings).ResolveSlot(rootType, path);
+        var (slot, _) = new ConfigurationBinder(Types, document.WithoutOccurrence(path), settings).ResolveSlot(rootType, path);
         return FindCompatible(slot, execution);
     }
 
-    private ValueArray<ConfigurationMatch> FindMatches(Type slot, ExecutionSignature? execution)
+    /// <summary>Inspects a child slot in a draft that is to solve a problem.</summary>
+    /// <remarks>
+    /// The problem is that of the root, unlike an execution, which describes the slot. The algorithm around the slot determines
+    /// the search state. Below an owner that is not fully bound yet or that can give its children another problem, the
+    /// execution counts as unknown. Otherwise the query works like the one that takes an execution.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The remaining draft nests more than 64 configurations, or an owner along the path cannot be described.</exception>
+    public ValueArray<ConfigurationMatch> FindCompatible<TRoot>(ConfigurationDocument document, string path, ProblemSignature problem)
+        where TRoot : class, IConfigurationNode
+    {
+        return FindCompatible(document, path, typeof(TRoot), problem);
+    }
+
+    /// <summary>Inspects a draft slot for a root contract selected by the host at runtime.</summary>
+    /// <inheritdoc cref="FindCompatible{TRoot}(ConfigurationDocument, string, ProblemSignature)" path="/remarks|/exception"/>
+    public ValueArray<ConfigurationMatch> FindCompatible(ConfigurationDocument document, string path, Type rootType, ProblemSignature problem)
+    {
+        RequireRootType(rootType);
+        var (slot, execution) = new ConfigurationBinder(Types, document.WithoutOccurrence(path), settings).ResolveSlot(rootType, path, problem);
+        if (slot.Participation != ParameterParticipation.Child)
+            throw NotAChildSlot(slot, nameof(path));
+        return FindMatches(slot.ValueType, execution);
+    }
+
+    private static ArgumentException NotAChildSlot(ParameterDescription slot, string argument) => new($"'{slot.Name}' is not a child slot.", argument);
+
+    internal ValueArray<ConfigurationMatch> FindMatches(Type slot, KnownExecution? execution)
     {
         var matches = new List<ConfigurationMatch>();
         foreach (var id in Types.Keys.Order(StringComparer.Ordinal))
@@ -175,8 +209,27 @@ public sealed class ConfigurationCatalog
         return ToJsonSchema(typeof(T), execution);
     }
 
+    /// <summary>Writes a JSON Schema for the documents that build a <typeparamref name="T"/> to solve a problem.</summary>
+    /// <remarks>
+    /// Each algorithm and the slots below it are checked with the search state that the algorithm declares. Otherwise the
+    /// schema is the one that <see cref="ToJsonSchema{T}(ExecutionSignature?)"/> describes.
+    /// </remarks>
+    /// <inheritdoc cref="ToJsonSchema{T}(ExecutionSignature?)" path="/exception"/>
+    public string ToJsonSchema<T>(ProblemSignature problem) where T : class, IConfigurationNode
+    {
+        return ToJsonSchema(typeof(T), problem);
+    }
+
+    /// <summary>Writes a JSON Schema for the documents of a root contract, selected by the host at runtime, that are to solve a problem.</summary>
+    /// <inheritdoc cref="ToJsonSchema{T}(ProblemSignature)" path="/remarks|/exception"/>
+    public string ToJsonSchema(Type rootType, ProblemSignature problem)
+    {
+        RequireRootType(rootType);
+        return new ConfigurationSchema(this, settings).Create(rootType, problem).ToJsonString();
+    }
+
     /// <summary>Writes a JSON Schema for the documents of a root contract selected by the host at runtime.</summary>
-    /// <inheritdoc cref="ToJsonSchema{T}" path="/remarks|/param|/exception"/>
+    /// <inheritdoc cref="ToJsonSchema{T}(ExecutionSignature?)" path="/remarks|/param|/exception"/>
     public string ToJsonSchema(Type rootType, ExecutionSignature? execution = null)
     {
         RequireRootType(rootType);

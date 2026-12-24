@@ -112,7 +112,7 @@ An editor or a language model can use a JSON Schema to propose and check documen
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-schema{csharp}
 
-`ToJsonSchema` describes the documents for a root type in one answer. The schema lists the entries that fit each slot, with their settings, help texts and defaults. The execution signature is optional. It removes entries that reject the host's runs. A schema of the whole library is long, so offer a language model only the parts that it asks for.
+`ToJsonSchema` describes the documents for a root type in one answer. The schema lists the entries that fit each slot, with their settings, help texts and defaults. The execution signature is optional. It removes entries that reject the host's runs. A host that runs algorithms with any search state passes a [problem signature](/guide/configuration/compatibility#choose-a-root-algorithm) instead. A schema of the whole library is long, so offer a language model only the parts that it asks for.
 
 A generic validator for JSON Schema finds a misspelled setting, a missing one, a value of the wrong kind and a component in the wrong slot. The schema accepts every document that `CheckBuild` accepts for these runs, but not the other way round. The host still checks each document that it receives. The [configuration format](/reference/configuration-format#json-schema) lists what only the check finds.
 

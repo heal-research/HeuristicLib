@@ -38,8 +38,9 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
     /// Each owner along the path binds as in a check, from its slot, its children and the uses of a referenced definition.
     /// An ambiguous or misfitting owner keeps its partial binding. With a missing or cyclic reference anywhere in the draft,
     /// inference does not follow references, and an owner reached through one binds in the slot that refers to it.
+    /// The execution of the root becomes that of the slot, or null where an owner does not declare what it passes on.
     /// </remarks>
-    internal ParameterDescription ResolveSlot(Type root, string path)
+    internal (ParameterDescription Slot, KnownExecution? Execution) ResolveSlot(Type root, string path, KnownExecution? execution = null)
     {
         follow = document.ValidateReferences().IsValid;
         document.ValidateDepth(follow).ThrowIfInvalid();
@@ -57,8 +58,9 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
             if (!owner.Parameters.TryGetValue(step.Name, out parameter) || (step.Index is not null && !parameter.IsList))
                 throw new ArgumentException($"Unknown slot '{step.Name}' in '{path}'.", nameof(path));
             slot = parameter.ValueType;
+            execution = ConfigurationMatch.ChildExecution(owner, parameter, execution);
         }
-        return parameter ?? throw new ArgumentException("Expected a child path.", nameof(path));
+        return (parameter ?? throw new ArgumentException("Expected a child path.", nameof(path)), execution);
     }
 
     /// <summary>Types each reachable named definition from all its uses. Requires resolvable, acyclic references.</summary>

@@ -14,7 +14,13 @@ Before a draft exists, ask which entries fit the root slot:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#compatibility-root{csharp}
 
-The execution signature names the search space, problem and search state of the planned run. Here they are the bounded real-vector search space of a `TestFunctionProblem` and the `PopulationState<RealVector>` that a genetic algorithm produces. Omit the signature when the problem is still unknown.
+The problem signature names the search space and problem of the planned run, here a `TestFunctionProblem` with its bounded real-vector search space. Omit it when the problem is still unknown.
+
+Algorithms also differ in the search state that they produce. A genetic algorithm produces a `PopulationState<RealVector>`, and `CMAEvolutionStrategy` a state of its own. The query checks each algorithm with the state that it declares, so the answer covers all of them. If your program only runs algorithms with one search state, name it in an execution signature:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#compatibility-root-state{csharp}
+
+This answer leaves out `CMAEvolutionStrategy`.
 
 `FindCompatible` returns one `ConfigurationMatch` for each describable entry, ordered by identifier. A match holds the entry's description bound to the slot and its `Compatibility`. Unless it is compatible, it also holds a `Reason` with a code for the program and a message for the user.
 
@@ -22,24 +28,24 @@ The genetic algorithm is `Conditional` with the code `children-required` and the
 
 ## Fill a child slot
 
-Query a draft when a user opens a child selector. The draft needs only the owners along the path. Continue with the catalog and execution from above:
+Query a draft when a user opens a child selector. The draft needs only the owners along the path. Continue with the catalog and problem from above:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#compatibility-slot{csharp}
 
 The identifier, decision and reason are what an editor displays. For a client in another language, `ToJson()` writes them for all matches, as [Integrating external applications](/guide/interop/configuration#offer-choices) shows. Several entries can fill the mutation slot. These three show the possible answers:
 
-| Entry                        | Sphere execution | No execution | Unbounded real vectors |
-| ---------------------------- | ---------------- | ------------ | ---------------------- |
-| `RealVector.GaussianMutator` | Compatible       | Conditional  | Incompatible           |
-| `PipelineMutator`            | Conditional      | Conditional  | Conditional            |
-| `CountedOperator`            | Conditional      | Conditional  | Conditional            |
+| Entry                        | Sphere problem | No problem  | Unbounded real vectors |
+| ---------------------------- | -------------- | ----------- | ---------------------- |
+| `RealVector.GaussianMutator` | Compatible     | Conditional | Incompatible           |
+| `PipelineMutator`            | Conditional    | Conditional | Conditional            |
+| `CountedOperator`            | Conditional    | Conditional | Conditional            |
 
-Gaussian mutation clamps to the bounds of the search space. With the Sphere execution it is compatible. Without an execution its code is `execution-unknown`. Over `ISearchSpace<RealVector>`, which has no bounds, the code is `unsupported-execution`.
+Gaussian mutation clamps to the bounds of the search space. With the Sphere problem it is compatible. Without a problem its code is `execution-unknown`. Over `ISearchSpace<RealVector>`, which has no bounds, the code is `unsupported-execution`.
 
 The pipeline and the counting wrapper stay conditional with the same reason as the genetic algorithm. Their support depends on the mutators they will hold. Entries of another role, such as `TournamentSelector`, and mutators for other candidates, such as `Permutation.SwapMutator`, are incompatible with this slot.
 
 - **Compatible** means that the declared slot and the known execution requirements fit.
-- **Conditional** means that the decision depends on something still open: an unresolved type argument, a missing execution, the children still to be selected or the instance's own support check.
+- **Conditional** means that the decision depends on something still open: an unresolved type argument, an unknown problem or search state, the children still to be selected or the instance's own support check.
 - **Incompatible** means that a declared requirement fails.
 
 The code tells what the decision depends on. The [configuration format](/reference/configuration-format#compatibility-answers) lists every code.
@@ -62,8 +68,9 @@ Siblings, other list entries and other uses of a referenced definition still con
 
 A compatibility query reads declarations only. Check the completed document with `CheckBuild` and validate the built algorithm before you run it, as [Constructing configurations](./construction) shows.
 
-- **Execution at the slot.** Pass the execution that the slot receives. A parent can map its children to a different execution, and the query never constructs the parent to learn that mapping. Omit the execution when you do not know it.
-- **Own support checks.** The query applies the static execution checks of the HeuristicLib base classes. A component that implements or overrides `Supports` itself stays conditional, even when you pass an execution.
+- **Problem of the root.** For a slot in a draft, name the problem that the root solves. The answer stays conditional below a parent that can give its children another problem and below a wrapper whose types are not all known yet, such as a `CountedAlgorithm` without its `Observation`. The query never constructs a parent to learn more.
+- **Execution at the slot.** An execution signature describes the slot itself instead. Pass the execution that the slot receives when you know that a parent changes it.
+- **Own support checks.** The query applies the static execution checks of the HeuristicLib base classes. A component that implements or overrides `Supports` itself stays conditional, even when you pass a problem or an execution.
 - **Generic matching.** Fully specified types match by CLR assignability, including covariance. Inference for open types matches type arguments exactly. It does not search for a common base type through variance and does not infer an argument from an array element type such as `T[]`. Constraints such as `class`, `struct`, `new()` or constraints between type parameters can remain unchecked.
 - **Several contracts.** An entry that can fill an open slot in more than one way stays conditional until the slot is refined.
 - **Skipped entries.** The query leaves out entries that cannot be described. `catalog.Validate()` reports why.

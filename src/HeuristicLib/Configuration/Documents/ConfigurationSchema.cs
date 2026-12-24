@@ -24,8 +24,8 @@ internal sealed class ConfigurationSchema
     private readonly ConfigurationCatalog catalog;
     private readonly ConfigurationSettings settings;
     private readonly JsonObject entries;
-    private readonly Dictionary<(Type, ExecutionSignature?), string> slots = [];
-    private readonly Dictionary<(string, ValueArray<Type>, ExecutionSignature?), string> components = [];
+    private readonly Dictionary<(Type, KnownExecution?), string> slots = [];
+    private readonly Dictionary<(string, ValueArray<Type>, KnownExecution?), string> components = [];
     // Completing one entry can request further ones.
     private readonly Queue<Action> pending = [];
 
@@ -44,9 +44,9 @@ internal sealed class ConfigurationSchema
         };
     }
 
-    internal JsonObject Create(Type rootType, ExecutionSignature? execution)
+    internal JsonObject Create(Type rootType, KnownExecution? execution)
     {
-        var root = AnyOf(Components(catalog.FindCompatible(rootType, execution), execution));
+        var root = AnyOf(Components(catalog.FindMatches(rootType, execution), execution));
         while (pending.TryDequeue(out var complete))
             complete();
         var schema = Closed(
@@ -60,21 +60,23 @@ internal sealed class ConfigurationSchema
         return schema;
     }
 
-    private IEnumerable<JsonNode> Components(IEnumerable<ConfigurationMatch> matches, ExecutionSignature? execution)
+    private IEnumerable<JsonNode> Components(IEnumerable<ConfigurationMatch> matches, KnownExecution? execution)
     {
         return matches.Where(match => match.Compatibility != ConfigurationCompatibility.Incompatible)
             .Select(match => match.Description).Where(IsBuildable).Select(description => Component(description, execution));
     }
 
-    private JsonObject Component(ConfigurationDescription description, ExecutionSignature? execution)
+    private JsonObject Component(ConfigurationDescription description, KnownExecution? execution)
     {
+        // An algorithm determines the search state, so it has one entry whether its slot knew the state or not.
+        execution = execution?.WithStateOf(description.ConfigurationType);
         return Entry(components, (description.Id, description.TypeArguments, execution), description.Id, () => Describe(description, execution));
     }
 
-    private JsonObject Slot(ParameterDescription slot, ExecutionSignature? execution)
+    private JsonObject Slot(ParameterDescription slot, KnownExecution? execution)
     {
         return Entry(slots, (slot.ValueType, execution), ExecutionSignature.Name(slot.ValueType),
-            () => AnyOf([Link(Reference), .. Components(catalog.FindCompatible(slot, execution), execution)]));
+            () => AnyOf([Link(Reference), .. Components(catalog.FindMatches(slot.ValueType, execution), execution)]));
     }
 
     // Links to the entry for a key and adds it on first use. The subject only names the entry.
@@ -109,7 +111,7 @@ internal sealed class ConfigurationSchema
         return input.Participation == ParameterParticipation.Setting && settings.Unavailable(input.ValueType) is not null;
     }
 
-    private JsonObject Describe(ConfigurationDescription description, ExecutionSignature? execution)
+    private JsonObject Describe(ConfigurationDescription description, KnownExecution? execution)
     {
         var inputs = description.Parameters.Values.Where(input => input.IsNullable || !IsUnavailable(input)).ToArray();
         var required = inputs.Where(input => input.IsRequired).Select(input => input.Name).ToArray();
@@ -119,7 +121,7 @@ internal sealed class ConfigurationSchema
         return Explained(schema, description.Description);
     }
 
-    private JsonObject Annotated(ConfigurationDescription owner, ParameterDescription input, ExecutionSignature? execution)
+    private JsonObject Annotated(ConfigurationDescription owner, ParameterDescription input, KnownExecution? execution)
     {
         var schema = Explained(Input(owner, input, execution), input.Description);
         if (EncodeDefault(owner, input) is ConfigurationValue known)
@@ -147,7 +149,7 @@ internal sealed class ConfigurationSchema
         return schema;
     }
 
-    private JsonObject Input(ConfigurationDescription owner, ParameterDescription input, ExecutionSignature? execution)
+    private JsonObject Input(ConfigurationDescription owner, ParameterDescription input, KnownExecution? execution)
     {
         if (IsUnavailable(input))
             return OfType("null");

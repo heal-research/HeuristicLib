@@ -390,13 +390,13 @@ An entry can fail several requirements. The reason names the first one that the 
 | `ambiguous-binding`     | Conditional  | The entry fits the open slot in more than one way.                              |
 | `unresolved-type`       | Conditional  | The slot does not determine a type argument of the entry.                       |
 | `unresolved-slot`       | Conditional  | The slot itself is still open.                                                  |
-| `execution-unknown`     | Conditional  | The query named no execution.                                                   |
+| `execution-unknown`     | Conditional  | The query did not name the problem or search state that the entry depends on.   |
 | `instance-required`     | Conditional  | The entry has its own support check, which only a constructed instance can run. |
 | `children-required`     | Conditional  | Support depends on the children that are still to be selected.                  |
 
 ## JSON Schema
 
-`catalog.ToJsonSchema<TRoot>(execution)` writes a schema of the [2020-12 draft](https://json-schema.org/draft/2020-12) for the documents that build a `TRoot`. The [interop guide](/guide/interop/configuration#give-the-client-a-schema) shows its use. The entry for the nudge mutator reads:
+`catalog.ToJsonSchema<TRoot>(problem)` writes a schema of the [2020-12 draft](https://json-schema.org/draft/2020-12) for the documents that build a `TRoot`. The [interop guide](/guide/interop/configuration#give-the-client-a-schema) shows its use. The entry for the nudge mutator reads:
 
 ```json
 {
@@ -435,7 +435,7 @@ Two keywords explain the documents and restrict nothing:
 - `description` holds the [help text](#help-texts) of a component or an input. Where a setting accepts an integer or a real number, it also tells how to write a whole real number.
 - `default` is the value that an omitted input takes, in the form that a document uses. It is absent in the same cases as `defaultValue` in a [description](#descriptions).
 
-The schema accepts every document that `CheckBuild` accepts. It relies on the shapes that the catalog's converters describe, so a value that a converter reads without describing it is rejected. With an execution signature, it also rejects components that do not support the execution. Only `CheckBuild` or the validation of a run finds the following problems:
+The schema accepts every document that `CheckBuild` accepts. It relies on the shapes that the catalog's converters describe, so a value that a converter reads without describing it is rejected. With a problem or execution signature, it also rejects components that do not support the run. Only `CheckBuild` or the validation of a run finds the following problems:
 
 | Problem                                                           | Found by       |
 | ----------------------------------------------------------------- | -------------- |

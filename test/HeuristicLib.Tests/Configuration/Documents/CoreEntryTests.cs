@@ -1,5 +1,7 @@
 using HEAL.HeuristicLib.BoolVectors;
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.IntegerVectors;
 using HEAL.HeuristicLib.Permutations;
 using HEAL.HeuristicLib.RealVectors;
@@ -218,6 +220,54 @@ public sealed class CoreEntryTests
 
         foreach (var input in description.Parameters.Values.Where(input => !input.IsRequired && !document.Root.Parameters.ContainsKey(input.Name)))
             (input.Name, input.HasKnownDefault, input.DefaultValue).ShouldBe((input.Name, true, built.GetParameterValue(input.Name)));
+    }
+
+    // The query and the schema decide from types alone, so the check of the built instance shows whether they are right.
+    [Theory]
+    [InlineData(typeof(RealVector), typeof(BoundedRealVectorSearchSpace))]
+    [InlineData(typeof(RealVector), typeof(ISearchSpace<RealVector>))]
+    [InlineData(typeof(IntegerVector), typeof(IntegerVectorSearchSpace))]
+    [InlineData(typeof(IntegerVector), typeof(ISearchSpace<IntegerVector>))]
+    [InlineData(typeof(BoolVector), typeof(BoolVectorSearchSpace))]
+    [InlineData(typeof(BoolVector), typeof(ISearchSpace<BoolVector>))]
+    [InlineData(typeof(Permutation), typeof(PermutationSearchSpace))]
+    [InlineData(typeof(Permutation), typeof(ISearchSpace<Permutation>))]
+    public void AProblemQueryAgreesWithTheBuiltEntries(Type candidate, Type searchSpace)
+    {
+        var problem = new ProblemSignature(searchSpace, typeof(IProblem<,>).MakeGenericType(candidate, searchSpace));
+        Type[] states =
+        [
+            typeof(PopulationState<>).MakeGenericType(candidate), typeof(OffspringSelectionState<>).MakeGenericType(candidate),
+            typeof(SingleSolutionState<>).MakeGenericType(candidate), typeof(CMAEvolutionStrategyState), typeof(ISearchState)
+        ];
+
+        foreach (var (slot, entries) in Cases.Where(slot => IsRoleFor(slot.Slot, candidate)))
+        {
+            var schema = Catalog.ToJsonSchema(slot, problem);
+            var matches = Catalog.FindCompatible(slot, problem).ToDictionary(match => match.Description.Id);
+            foreach (var (id, parameters) in entries)
+            {
+                var document = $$"""{"version":1,"root":{"type":"{{id}}","parameters":{ {{parameters}} } } }""";
+                var built = Catalog.Build(ConfigurationJson.Read(document), slot);
+
+                var runs = states.Count(state => new ExecutionSignature(problem.SearchSpace, problem.Problem, state).Supports(built));
+
+                var match = matches[id];
+                if (match.Compatibility != ConfigurationCompatibility.Conditional)
+                    (match.Compatibility == ConfigurationCompatibility.Compatible).ShouldBe(runs > 0, id);
+                // The answer may only depend on the search state when the states differ.
+                if (match.Reason?.Code == ConfigurationCodes.ExecutionUnknown)
+                    runs.ShouldBeInRange(1, states.Length - 1, id);
+                if (runs > 0)
+                    JsonSchemaEvaluator.Accepts(schema, document).ShouldBeTrue(id);
+            }
+        }
+
+        static bool IsRoleFor(Type slot, Type candidate)
+        {
+            return slot.GetInterfaces().Append(slot).Any(contract => contract == typeof(IAlgorithm<>).MakeGenericType(candidate)
+                || contract == typeof(IOperator<>).MakeGenericType(candidate));
+        }
     }
 
     // Without a limit, the budget would stop its algorithm after the first state.

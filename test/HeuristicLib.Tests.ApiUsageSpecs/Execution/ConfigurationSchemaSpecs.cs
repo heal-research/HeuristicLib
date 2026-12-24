@@ -21,4 +21,19 @@ public sealed class ConfigurationSchemaSpecs
         settings["required"]!.AsArray().Select(name => name!.GetValue<string>()).ShouldBe(["Creator", "Crossover", "Mutator"]);
         settings["properties"]!.AsObject().ContainsKey("PopulationSize").ShouldBeTrue();
     }
+
+    [Fact]
+    public void OfferEveryAlgorithmThatCanSolveAProblem()
+    {
+        var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
+        var problem = ProblemSignature.For<BoundedRealVectorSearchSpace, TestFunctionProblem>();
+
+        var algorithms = catalog.FindCompatible(typeof(IAlgorithm<RealVector>), problem)
+            .Where(match => match.Compatibility != ConfigurationCompatibility.Incompatible)
+            .Select(match => match.Description.Id);
+        string schema = catalog.ToJsonSchema<IAlgorithm<RealVector>>(problem);
+
+        new[] { "CMAEvolutionStrategy", "GeneticAlgorithm", "OffspringSelectionGeneticAlgorithm" }.ShouldBeSubsetOf(algorithms);
+        JsonNode.Parse(schema)!["$defs"]!.AsObject().ContainsKey("CMAEvolutionStrategy").ShouldBeTrue();
+    }
 }
