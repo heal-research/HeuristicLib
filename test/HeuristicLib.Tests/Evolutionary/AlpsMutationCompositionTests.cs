@@ -4,8 +4,8 @@ namespace HEAL.HeuristicLib.Tests.Evolutionary;
 
 public sealed class AlpsMutationCompositionTests
 {
-    private static readonly IProblem<int, UnrestrictedSearchSpace<int>> Problem =
-        FuncProblem.Create(static (int candidate) => candidate, UnrestrictedSearchSpace<int>.Instance, SingleObjective.Minimize);
+    private static readonly IProblem<int, DummySearchSpace<int>> Problem =
+        FuncProblem.Create(static (int candidate) => candidate, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
 
     // Zero disables mutation and an interior rate routes only selected candidates.
     [Theory]
@@ -78,7 +78,7 @@ public sealed class AlpsMutationCompositionTests
     };
 
     private static ValueTask<AlpsState<int>[]> States(ResolutionScope scope, IAlgorithm<int, AlpsState<int>> algorithm) =>
-        scope.Resolve<int, UnrestrictedSearchSpace<int>, IProblem<int, UnrestrictedSearchSpace<int>>, AlpsState<int>>(algorithm, Problem)
+        scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, AlpsState<int>>(algorithm, Problem)
             .RunStreamingAsync(RandomNumberGenerator.Create(7), ct: TestContext.Current.CancellationToken)
             .ToArrayAsync(TestContext.Current.CancellationToken);
 

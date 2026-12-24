@@ -10,6 +10,7 @@ The algorithms of the core package, the operators each one requires and the valu
 | --------------------------------------- | ---------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------- |
 | `GeneticAlgorithm<T>`                   | `PopulationState<T>`         | `Creator`, `Crossover`, `Mutator` | `Selector`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor`                              | Holland (1975)                     |
 | `OffspringSelectionGeneticAlgorithm<T>` | `OffspringSelectionState<T>` | `Creator`, `Crossover`, `Mutator` | `Selector`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor`                              | Affenzeller and Wagner (2005)      |
+| `AlpsGeneticAlgorithm<T>`               | `AlpsState<T>`               | `Creator`, `Crossover`, `Mutator` | `Selector`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor`                              | Hornby (2006)                      |
 | `EvolutionStrategy<T>`                  | `PopulationState<T>`         | `Creator`, `Mutator`              | `Crossover`, `Selector`, `Evaluator`, `Refiner`, `MutationStrengthAdaptation`, `Interceptor` | Rechenberg (1973); Schwefel (1981) |
 | `CMAEvolutionStrategy`                  | `CMAEvolutionStrategyState`  | none                              | `Creator`, `Evaluator`, `Interceptor`                                                        | Hansen and Ostermeier (2001)       |
 | `NSGA2<T>`                              | `PopulationState<T>`         | `Creator`, `Crossover`, `Mutator` | `Selector`, `Replacer`, `Evaluator`, `Refiner`, `Interceptor`                                | Deb et al. (2002)                  |
@@ -46,6 +47,22 @@ For population size, generation limit, mutation rate, elites, selector and evalu
 | `CompareBeforeMutation`    | `false`    |
 
 [Offspring selection](/examples/offspring-selection) explains these settings.
+
+### `AlpsGeneticAlgorithmDefaults`
+
+For the generation limit, mutation rate, elites and evaluator, see the [shared genetic algorithm defaults](#geneticalgorithmdefaults). Elites apply to each layer.
+
+| Setting           | Default                                   |
+| ----------------- | ----------------------------------------- |
+| `LayerSize`       | 100                                       |
+| `NumberOfLayers`  | 10                                        |
+| `AgeGap`          | 20                                        |
+| `AgingScheme`     | `AgingScheme.Polynomial`                  |
+| `MatingPoolRange` | 1                                         |
+| `AgeInheritance`  | 1                                         |
+| `Selector`        | `GeneralizedRankSelector` with pressure 4 |
+
+[Age layers](/examples/age-layers) explains these settings.
 
 ### `EvolutionStrategyDefaults`
 
@@ -110,7 +127,7 @@ For algorithms with `MaximumGenerations`, setting it to `null` removes the gener
 
 [Compare evaluation costs](/guide/fundamentals/algorithms#reevaluation) for the same genetic algorithm under three different schedules.
 
-The genetic algorithm, offspring selection genetic algorithm, evolution strategy, NSGA-II and hill climber accept an optional `Reevaluation` trigger. Experimental ALPS, the open-ended relevant alleles preserving GA and the self-adaptive evolution strategy also support it.
+The genetic algorithm, offspring selection genetic algorithm, ALPS, evolution strategy, NSGA-II and hill climber accept an optional `Reevaluation` trigger. The Experimental open-ended relevant alleles preserving GA and the self-adaptive evolution strategy also support it.
 
 | Setting                                      | When retained candidates are scored again                                                      |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -176,5 +193,6 @@ A problem's recommendation wins over its search space's.
 - Hansen, N. (2016). [The CMA evolution strategy: A tutorial](https://arxiv.org/abs/1604.00772). arXiv:1604.00772.
 - Hansen, N. and Ostermeier, A. (2001). [Completely derandomized self-adaptation in evolution strategies](https://doi.org/10.1162/106365601750190398). Evolutionary Computation 9(2), 159–195.
 - Holland, J. H. (1975). Adaptation in natural and artificial systems: An introductory analysis with applications to biology, control, and artificial intelligence. University of Michigan Press.
+- Hornby, G. S. (2006). [ALPS: The age-layered population structure for reducing the problem of premature convergence](https://doi.org/10.1145/1143997.1144142). Proceedings of the 8th Annual Conference on Genetic and Evolutionary Computation, 815–822.
 - Rechenberg, I. (1973). Evolutionsstrategie: Optimierung technischer Systeme nach Prinzipien der biologischen Evolution. Frommann-Holzboog.
 - Schwefel, H.-P. (1981). Numerical optimization of computer models. Wiley.

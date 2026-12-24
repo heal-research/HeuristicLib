@@ -135,8 +135,8 @@ public sealed class AssemblyDependencyTests
 
         main.GetType("HEAL.HeuristicLib.SymbolicRegression.SymbolicRegressionProblem").ShouldNotBeNull();
         main.GetType("HEAL.HeuristicLib.Evolutionary.NSGA2`1").ShouldNotBeNull();
+        main.GetType("HEAL.HeuristicLib.Evolutionary.AlpsGeneticAlgorithm`1").ShouldNotBeNull();
         main.GetType("HEAL.HeuristicLib.QuadraticAssignment.QuadraticAssignmentProblem").ShouldNotBeNull();
-        main.GetType("HEAL.HeuristicLib.Evolutionary.AlpsGeneticAlgorithm`1").ShouldBeNull();
         main.GetType("HEAL.HeuristicLib.Evolutionary.PopulationSimilarityExtensions").ShouldBeNull();
         main.GetType("HEAL.HeuristicLib.ISubencodingComparable`1").ShouldBeNull();
         main.GetType("HEAL.HeuristicLib.ISolutionLayout`1").ShouldBeNull();

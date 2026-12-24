@@ -7,8 +7,8 @@ namespace HEAL.HeuristicLib.Tests.Evolutionary;
 // their first parent, so a layer's candidates show where its members come from.
 public sealed class AlpsGeneticAlgorithmTests
 {
-    private static readonly IProblem<int, UnrestrictedSearchSpace<int>> Problem =
-        FuncProblem.Create(static (int candidate) => candidate, UnrestrictedSearchSpace<int>.Instance, SingleObjective.Minimize);
+    private static readonly IProblem<int, DummySearchSpace<int>> Problem =
+        FuncProblem.Create(static (int candidate) => candidate, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
 
     private static readonly AlpsGeneticAlgorithm<int> Copying = new()
     {
@@ -25,7 +25,7 @@ public sealed class AlpsGeneticAlgorithmTests
     {
         var algorithm = Copying with { AgeGap = 10, Elites = 2, NumberOfLayers = 2, MaximumGenerations = 1, Reevaluation = Trigger.EveryIteration() };
         var initial = State(12, [(1, 2), (2, 1)], [(3, 11), (4, 10)]);
-        var problem = FuncProblem.Create(static (int candidate) => -candidate, UnrestrictedSearchSpace<int>.Instance, SingleObjective.Minimize);
+        var problem = FuncProblem.Create(static (int candidate) => -candidate, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
         var calls = new List<int[]>();
         var observed = algorithm.Substitute(algorithm.Evaluator.Invocations.Observing(call => calls.Add([.. call.Candidates])));
         var result = observed.RunToCompletion(problem, RandomNumberGenerator.Create(1), initialState: initial, cancellationToken: TestContext.Current.CancellationToken);
@@ -278,12 +278,14 @@ public sealed class AlpsGeneticAlgorithmTests
     // Five places with two elites leave three offspring. The fourth generation reseeds the bottom layer and opens the
     // second, which has no elites of its own yet.
     [Fact]
-    public void EachLayer_EvaluatesItsNewCandidatesInABatchOfItsOwn()
+    public void EachLayer_RefinesAndEvaluatesItsNewCandidatesInABatchOfItsOwn()
     {
         var (batches, candidates, selections) = (new Counter(), new Counter(), new Counter());
-        var algorithm = Copying with { LayerSize = 5, Elites = 2, AgeGap = 3, MaximumGenerations = 4 };
+        var (refinedBatches, refinedCandidates) = (new Counter(), new Counter());
+        var refiner = NoChangeRefiner<int>.Instance;
+        var algorithm = Copying with { LayerSize = 5, Elites = 2, AgeGap = 3, MaximumGenerations = 4, Refiner = refiner };
         var run = algorithm.Substitute(algorithm.Evaluator.Invocations.Counting(batches), algorithm.Evaluator.Invocations.CountingCandidates(candidates),
-                algorithm.Selector.Invocations.Counting(selections))
+                algorithm.Selector.Invocations.Counting(selections), refiner.Invocations.Counting(refinedBatches), refiner.Invocations.CountingCandidates(refinedCandidates))
             .CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
 
         run.Stream().ToList().Count.ShouldBe(4);
@@ -291,6 +293,33 @@ public sealed class AlpsGeneticAlgorithmTests
         run.Result(batches).CurrentCount.ShouldBe(1 + 1 + 1 + 2);
         run.Result(candidates).CurrentCount.ShouldBe(5 + 3 + 3 + (5 + 5));
         run.Result(selections).CurrentCount.ShouldBe(0 + 1 + 1 + 1);
+        run.Result(refinedBatches).CurrentCount.ShouldBe(run.Result(batches).CurrentCount);
+        run.Result(refinedCandidates).CurrentCount.ShouldBe(run.Result(candidates).CurrentCount);
+    }
+
+    [Fact]
+    public void ARefinerThatChangesNothing_LeavesTheRunUnchanged()
+    {
+        var algorithm = Searching(layerSize: 8) with { MaximumGenerations = 10 };
+        var problem = RastriginLike(SingleObjective.Minimize);
+
+        var states = RunWith(algorithm);
+
+        algorithm.Refiner.ShouldBeNull();
+        RunWith(algorithm with { Refiner = NoChangeRefiner<RealVector>.Instance }).ShouldBe(states);
+
+        List<AlpsState<RealVector>> RunWith(AlpsGeneticAlgorithm<RealVector> searching) =>
+            searching.RunStreaming(problem, RandomNumberGenerator.Create(5), cancellationToken: TestContext.Current.CancellationToken).ToList();
+    }
+
+    // A limit of zero or below ends the run before its first generation.
+    [Theory]
+    [InlineData(3, new[] { 0, 1, 2 })]
+    [InlineData(0, new int[0])]
+    [InlineData(-1, new int[0])]
+    public void MaximumGenerations_SetsTheNumberOfStates(int maximumGenerations, int[] expectedGenerations)
+    {
+        Run(Copying with { MaximumGenerations = maximumGenerations }).Select(state => state.Generation).ShouldBe(expectedGenerations);
     }
 
     [Fact]

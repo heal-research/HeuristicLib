@@ -12,6 +12,7 @@ Select an algorithm to follow one decision through a worked example.
 | [`HillClimber`](../algorithms/hill-climber)                               | A meaningful local mutation exists and a fast baseline is useful                        |
 | [`GeneticAlgorithm`](../algorithms/genetic-algorithm)                     | A population and recombination can explore a broad search space                         |
 | [`OffspringSelectionGeneticAlgorithm`](../algorithms/offspring-selection) | You want to screen children against their parents                                       |
+| [`AlpsGeneticAlgorithm`](/examples/age-layers)                            | A population converges too early and newcomers need time to improve                     |
 | [`EvolutionStrategy`](../algorithms/evolution-strategy)                   | You want to select survivors from mutated children, optionally including parents        |
 | [`CMAEvolutionStrategy`](../algorithms/cma-es)                            | You are optimizing real vectors whose variables depend on each other or differ in scale |
 | [`NSGA2`](../algorithms/nsga-ii)                                          | The problem has competing objectives and you want a diverse Pareto front                |
@@ -152,11 +153,11 @@ The population holds only the latest bounded samples. [Track improvements](/exam
 <span id="use-the-self-adaptive-evolution-strategy"></span>
 <span id="add-self-adaptation-to-any-algorithm"></span>
 
-For variables on different scales, [evolve a step size per coordinate](/examples/self-adaptation) with an evolution strategy or a genetic algorithm.
+For variables on different scales, [evolve a step size per coordinate](/examples/self-adaptation) with an evolution strategy or a genetic algorithm. This requires the Experimental package.
 
 ## Keep exploring with age layers {#age-layers}
 
-When established candidates crowd out newcomers, [group candidates by age](/examples/age-layers). Age layers and self-adaptation require the Experimental package.
+When established candidates crowd out newcomers, [group candidates by age](/examples/age-layers).
 
 ## Compare algorithms fairly
 

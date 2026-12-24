@@ -27,6 +27,10 @@ import ExampleGallery from "../.vitepress/theme/ExampleGallery.vue";
 
 [Keep only offspring that improve on their parents](/examples/offspring-selection) and record how many attempts each generation takes.
 
+### Age layers
+
+[Separate candidates by age](/examples/age-layers) to give newcomers time to improve.
+
 ## Model a problem
 
 ### Fit an expression in C# {#symbolic-regression}
@@ -42,7 +46,6 @@ import ExampleGallery from "../.vitepress/theme/ExampleGallery.vue";
 ## Experimental package
 
 - [Evolve step sizes](./self-adaptation) for variables with different sensitivities.
-- [Separate candidates by age](./age-layers) to give newcomers time to improve.
 - [Tune settings](./tune-settings) by running one search inside another.
 
 ## Connect from Python
