@@ -828,8 +828,35 @@ Do not write `x is { } y`. Bind a nullable value with a type pattern, such as `S
 
 ### § 10.7 Limit style changes to touched code
 
-Bring a member in line with § 10.3, § 10.5 and § 10.6 when a change edits it. Leave other members alone, also in the same file, and do not sweep the repository for style.
+Bring a member in line with § 10.3, § 10.5, § 10.6 and § 10.9 when a change edits it. Leave other members alone, also in the same file.
+
+Only a pull request that changes nothing but style may go through the whole repository. Give it one commit per rule and keep behavior, API and documentation changes out of it.
 
 ### § 10.8 Prefer LINQ method chains to query syntax
 
 Prefer LINQ method chains such as `items.Where(item => item.IsValid).Select(item => item.Name)`. Check this manually during review.
+
+### § 10.9 Break long lines the same way everywhere
+
+Keep a line of C# within 140 characters. Shorten an existing longer line only when a change edits it.
+
+- Keep the closing `)` on the line of the last parameter or argument.
+- Give each `where` clause a line of its own.
+- Start a wrapped line with the `.` of the next call, and with the `?` or `:` of a conditional expression.
+
+```csharp
+public static IReadOnlyList<ObjectiveVector> EvaluateFinite<TCandidate, TSearchSpace>(
+    IProblem<TCandidate, TSearchSpace> problem, IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+    where TCandidate : notnull
+    where TSearchSpace : class, ISearchSpace<TCandidate>
+{
+    var worst = problem.Objective.Worst;
+    return problem.Evaluate(candidates, random)
+        .Select(vector => vector.All(double.IsFinite)
+            ? vector
+            : worst)
+        .ToArray();
+}
+```
+
+No formatter enforces these breaks. Check them during review.
