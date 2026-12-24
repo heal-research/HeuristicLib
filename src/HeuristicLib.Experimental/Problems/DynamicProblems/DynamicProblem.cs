@@ -47,8 +47,7 @@ public abstract class DynamicProblem<TSelf, TCandidate, TSearchSpace> :
         get;
         init
         {
-            if (value is 0 or < -1)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "The maximum degree of parallelism must be positive or -1.");
+            BatchExecution.ThrowIfInvalidMaxDegreeOfParallelism(value);
             if (value != 1 && updatePolicy == UpdatePolicy.AfterEachEvaluation)
                 throw new ArgumentException($"A dynamic problem that applies updates after each evaluation cannot evaluate in parallel, but the maximum degree of parallelism is {value}. Use UpdatePolicy.AfterEachBatchEvaluation or a maximum degree of parallelism of 1.", nameof(value));
             field = value;
