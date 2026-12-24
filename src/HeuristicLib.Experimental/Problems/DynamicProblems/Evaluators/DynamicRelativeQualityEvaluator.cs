@@ -11,6 +11,8 @@ public interface IBestKnownObjectiveProvider<TCandidate, TSearchSpace, in TProbl
     ObjectiveVector GetBestKnown(TProblem problem);
 }
 
+/// <summary>Obtains the best-known objective vector from a delegate.</summary>
+/// <remarks>The delegate exists only in this process, so a configuration holding this provider cannot be saved.</remarks>
 public sealed class FuncBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem>(Func<TProblem, ObjectiveVector> getBestKnown)
     : IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem>
     where TSearchSpace : class, ISearchSpace<TCandidate>

@@ -6,6 +6,26 @@ namespace HEAL.HeuristicLib.DynamicProblems;
 /// <summary>
 /// A problem whose environment changes while the run searches it.
 /// </summary>
+public interface IDynamicProblem<TCandidate, out TSearchSpace> : IProblem<TCandidate, TSearchSpace>
+    where TSearchSpace : class, ISearchSpace<TCandidate>
+{
+    /// <summary>
+    /// Decides when this problem's environment is due to advance.
+    /// </summary>
+    IEpochSchedule EpochSchedule { get; }
+
+    /// <summary>
+    /// The environment version currently in effect, which is the number of updates that have been applied.
+    /// </summary>
+    /// <remarks>
+    /// Compare this value with a previously recorded epoch to detect applied updates. Pending updates do not change it.
+    /// </remarks>
+    int CurrentEpoch { get; }
+}
+
+/// <summary>
+/// A problem whose environment changes while the run searches it.
+/// </summary>
 /// <remarks>
 /// The environment advances in epochs its <see cref="IEpochSchedule"/> decides, and <see cref="UpdatePolicy"/> decides how
 /// much work finishes before a due update is applied. Batching a problem's own evaluation is what gives it those boundaries, which

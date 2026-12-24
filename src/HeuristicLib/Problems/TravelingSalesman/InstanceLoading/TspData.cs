@@ -4,9 +4,6 @@ namespace HEAL.HeuristicLib.TravelingSalesman;
 
 public class TspData
 {
-    /// <summary>
-    ///   The name of the instance
-    /// </summary>
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
@@ -19,9 +16,6 @@ public class TspData
     /// </summary>
     public int Dimension { get; set; }
 
-    /// <summary>
-    ///   Specifies the distance measure that is to be used.
-    /// </summary>
     public DistanceMeasure DistanceMeasure { get; set; }
 
     /// <summary>

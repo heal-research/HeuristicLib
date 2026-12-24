@@ -212,7 +212,7 @@ Keep public constructors as the direct path. Add `Create` for generic inference 
 
 A setting has one input path.
 
-- Required values are constructor parameters without defaults.
+- Required values are constructor parameters without defaults. A setting that callers should name may be a `required` `init` property instead.
 - Optional values are `init` properties with defaults. Do not also put them in the constructor.
 - Every configuration property is `{ get; init; }` so `with` can vary it.
 - Executor children and run data are `{ get; }` because executors are not reconfigured.
@@ -226,6 +226,8 @@ Retain configuration values unchanged during construction and `with`. Check them
 - Report through the `ValidationContext` and do not throw, so that one validation lists everything to change. Pass the parameter whose value has to change.
 - Skip a check that needs the problem or search space when the context does not know it.
 - Call `base.Validate(context)` first in an override.
+
+Analyzers and small value types may check their own values at creation, because the validation before a run does not reach them.
 
 Validation calls the hook for every declared configuration before a run starts. Resolution calls it again right before it builds a configuration, so `CreateExecutor` only runs with valid settings, also for a direct resolution, a child created during the run and a run created with `validate: false`. A rejection at that point leaves the scope usable unless another configuration was being built.
 
@@ -250,6 +252,8 @@ Library configurations that hold runtime values:
 - Analyzers and `Observing` may retain value functions and runtime callbacks, including Python callbacks, and `CreateRun` or `Substitute` may place them in a configuration. The source of a role of your own retains the function that places its wrapper, and a trace over it reaches that function.
 - `HeuristicLib.PythonInterop` operators such as `VisualizationCallbackEvaluator` hold Python-facing callbacks.
 - `EpochClock` in `HeuristicLib.Experimental` holds its live dynamic problem, so a configuration holding it is not serializable.
+- `CancellationTokenTerminator` holds a cancellation token.
+- `FuncBestKnownObjectiveProvider` in `HeuristicLib.Experimental` holds a delegate that supplies the best-known objective vector.
 - `DynamicRacingAlgorithm` and `DelegatingRacingStateMerger` in `HeuristicLib.Experimental` hold delegates that build, inspect and merge contenders.
 
 ### § 4.9 Use records only for value semantics

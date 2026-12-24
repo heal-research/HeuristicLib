@@ -49,7 +49,6 @@ public sealed class InvocationSource<TOperation, TCandidate, TObservation> : Obs
         Operator = source;
     }
 
-    /// <summary>The observed operator.</summary>
     public IOperator<TOperation, TCandidate> Operator { get; }
 
     public override IConfigurationNode Configuration => Operator;
