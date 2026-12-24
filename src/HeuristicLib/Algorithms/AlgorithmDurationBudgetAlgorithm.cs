@@ -16,7 +16,7 @@ public record AlgorithmDurationBudgetAlgorithm<TCandidate, TSearchState>
     /// Gets the duration budget measured with the run's time provider. The expected value is positive.
     /// </summary>
     /// <remarks>The budget is checked after each produced state, so a nonpositive budget stops after the first state.</remarks>
-    public TimeSpan MaximumDuration { get; init; }
+    public required TimeSpan MaximumDuration { get; init; }
 
     public static Parameter<AlgorithmDurationBudgetAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> AlgorithmParameter { get; } =
         new(nameof(Algorithm), static algorithm => algorithm.Algorithm, static (algorithm, value) => algorithm with { Algorithm = value });

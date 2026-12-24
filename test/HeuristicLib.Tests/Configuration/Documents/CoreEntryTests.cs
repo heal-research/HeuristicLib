@@ -188,6 +188,15 @@ public sealed class CoreEntryTests
         Catalog.Export(loaded).ShouldBe(saved);
     }
 
+    // Without a limit, the budget would stop its algorithm after the first state.
+    [Theory]
+    [InlineData("AlgorithmDurationBudgetAlgorithm")]
+    [InlineData("OperatorDurationBudgetAlgorithm")]
+    public void ADurationBudgetRequiresItsLimit(string id)
+    {
+        Catalog.Describe(id).Parameters["MaximumDuration"].IsRequired.ShouldBeTrue();
+    }
+
     [Fact]
     public void EveryCoreEntryHasACase()
     {
