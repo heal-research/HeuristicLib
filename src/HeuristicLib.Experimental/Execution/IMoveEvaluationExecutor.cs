@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace HEAL.HeuristicLib.Execution;
 
-public interface IMoveEvaluationExecutor<in TCandidate, in TMove> : IOperatorExecutor
+public interface IMoveEvaluationExecutor<TCandidate, in TMove> : IOperatorExecutor
 {
     ObjectiveVector Evaluate(
         ObjectiveVector oldQuality, TCandidate candidate, TMove move, IRandomNumberGenerator random);

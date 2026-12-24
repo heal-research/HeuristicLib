@@ -130,7 +130,7 @@ public sealed record CachingEvaluator<TCandidate>
 /// <summary>
 /// Selects the stable key by which candidate evaluations are cached.
 /// </summary>
-public interface ICacheKeySelector<in TCandidate, out TKey> : IConfigurationNode
+public interface ICacheKeySelector<TCandidate, out TKey> : IConfigurationNode
     where TKey : notnull
 {
     /// <summary>

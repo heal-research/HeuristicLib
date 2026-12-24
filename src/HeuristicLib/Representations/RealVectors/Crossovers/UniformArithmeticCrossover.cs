@@ -61,10 +61,11 @@ public record UniformArithmeticCrossover : SingleCandidateCrossover<RealVector, 
     public static RealVector Cross(RealVector parent1, RealVector parent2, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace,
         double alpha, CountOrFraction positions)
     {
-        return Cross(parent1, parent2, random, alpha, searchSpace.Minimum, searchSpace.Maximum, positions);
+        return CrossWithinBounds(parent1, parent2, random, searchSpace.Minimum, searchSpace.Maximum, alpha, positions);
     }
 
-    public static RealVector Cross(RealVector parent1, RealVector parent2, IRandomNumberGenerator random, double alpha, RealVector minimum, RealVector maximum,
+    public static RealVector CrossWithinBounds(
+        RealVector parent1, RealVector parent2, IRandomNumberGenerator random, RealVector minimum, RealVector maximum, double alpha,
         CountOrFraction positions)
     {
         var length = Vector.BroadcastLength(parent1, parent2);

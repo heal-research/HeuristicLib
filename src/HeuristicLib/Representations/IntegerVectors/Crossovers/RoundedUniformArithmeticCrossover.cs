@@ -54,15 +54,16 @@ public record RoundedUniformArithmeticCrossover : SingleCandidateCrossover<Integ
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override IntegerVector CrossParents(Parents<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
-        Cross(random, parents.Parent1, parents.Parent2, searchSpace, Alpha, Positions);
+        Cross(parents.Parent1, parents.Parent2, random, searchSpace, Alpha, Positions);
 
-    public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector parent1, IntegerVector parent2, IntegerVectorSearchSpace searchSpace,
+    public static IntegerVector Cross(
+        IntegerVector parent1, IntegerVector parent2, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace,
         double alpha, CountOrFraction positions)
     {
-        return Cross(random, parent1, parent2, searchSpace.Minimum, searchSpace.Maximum, alpha, positions);
+        return Cross(parent1, parent2, random, searchSpace.Minimum, searchSpace.Maximum, alpha, positions);
     }
 
-    public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector parent1, IntegerVector parent2, IntegerVector minimum,
+    public static IntegerVector Cross(IntegerVector parent1, IntegerVector parent2, IRandomNumberGenerator random, IntegerVector minimum,
         IntegerVector maximum, double alpha, CountOrFraction positions)
     {
         IntegerVectorSearchSpace.ThrowIfInvalidBounds(parent1.Count, minimum, maximum);

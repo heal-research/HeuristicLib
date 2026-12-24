@@ -90,7 +90,7 @@ public class RealVectorCrossoverTests
         BlendAlphaCrossover.Cross([0], [1], new SequenceRandomNumberGenerator(0), [0], [1], 1)[0].ShouldBe(0);
         BlendAlphaBetaCrossover.Cross([1], [0], new SequenceRandomNumberGenerator(0.99), [0], [1], 1, 0)[0].ShouldBe(1);
         HeuristicCrossover.Cross([1], [0], new SequenceRandomNumberGenerator(0.5), [0], [1])[0].ShouldBe(1);
-        UniformArithmeticCrossover.Cross([1], [0], new SequenceRandomNumberGenerator(), 2, [0], [1], 1.0)[0].ShouldBe(1);
+        UniformArithmeticCrossover.CrossWithinBounds([1], [0], new SequenceRandomNumberGenerator(), [0], [1], 2, 1.0)[0].ShouldBe(1);
     }
 
     [Fact]
@@ -156,8 +156,8 @@ public class RealVectorCrossoverTests
     [Fact]
     public void UniformArithmetic_ExtrapolatesAnInfiniteParentToTheBound()
     {
-        UniformArithmeticCrossover.Cross([0], [double.PositiveInfinity], new SequenceRandomNumberGenerator(), double.PositiveInfinity,
-                [-10], [double.PositiveInfinity], 1.0)
+        UniformArithmeticCrossover.CrossWithinBounds([0], [double.PositiveInfinity], new SequenceRandomNumberGenerator(),
+            [-10], [double.PositiveInfinity], double.PositiveInfinity, 1.0)
             .ShouldBe(new RealVector(-10));
     }
 
@@ -180,8 +180,8 @@ public class RealVectorCrossoverTests
         BlendAlphaBetaCrossover.Cross([], [], random, [-1], [1]).ShouldBeEmpty();
         HeuristicCrossover.Cross([], [], random, [-1], [1]).ShouldBeEmpty();
         RandomConvexCrossover.Cross([], [], random).ShouldBeEmpty();
-        UniformArithmeticCrossover.Cross([], [], random, 0.5, [-1], [1], 1).ShouldBeEmpty();
-        SimulatedBinaryCrossover.Cross(random, [], [], 2).ShouldBeEmpty();
+        UniformArithmeticCrossover.CrossWithinBounds([], [], random, [-1], [1], 0.5, 1).ShouldBeEmpty();
+        SimulatedBinaryCrossover.Cross([], [], random, 2).ShouldBeEmpty();
         SinglePointCrossover.Cross([], [], random, [-1], [1]).ShouldBeEmpty();
     }
 
@@ -214,7 +214,8 @@ public class RealVectorCrossoverTests
         crossover.Alpha.ShouldBe(0.5);
         crossover.Positions.ShouldBe(1.0);
 
-        var child = UniformArithmeticCrossover.Cross([0, 10], [10, 0], new SequenceRandomNumberGenerator(), crossover.Alpha, [-100], [100], crossover.Positions);
+        var child = UniformArithmeticCrossover.CrossWithinBounds(
+            [0, 10], [10, 0], new SequenceRandomNumberGenerator(), [-100], [100], crossover.Alpha, crossover.Positions);
 
         AssertNear(child, [5, 5]);
     }
@@ -222,7 +223,7 @@ public class RealVectorCrossoverTests
     [Fact]
     public void UniformArithmetic_CopiesTheFirstParentAtUnselectedPositions()
     {
-        UniformArithmeticCrossover.Cross([0, 10], [10, 0], new SequenceRandomNumberGenerator(0.5), 0.5, [-100], [100], 1)
+        UniformArithmeticCrossover.CrossWithinBounds([0, 10], [10, 0], new SequenceRandomNumberGenerator(0.5), [-100], [100], 0.5, 1)
             .ShouldBe(new RealVector(0, 5));
     }
 
@@ -261,25 +262,27 @@ public class RealVectorCrossoverTests
     [InlineData(double.PositiveInfinity, -100.0, 100.0)]
     public void UniformArithmetic_ForwardsUnusualWeights(double alpha, double first, double second)
     {
-        UniformArithmeticCrossover.Cross([0, 10], [10, 0], new SequenceRandomNumberGenerator(), alpha, [-100], [100], 1.0)
+        UniformArithmeticCrossover.CrossWithinBounds([0, 10], [10, 0], new SequenceRandomNumberGenerator(), [-100], [100], alpha, 1.0)
             .ShouldBe(new RealVector(first, second));
     }
 
     [Fact]
     public void UniformArithmetic_BroadcastsScalarParents()
     {
-        UniformArithmeticCrossover.Cross([0], [10, 20], new SequenceRandomNumberGenerator(), 0.5, [-100], [100], 1.0)
+        UniformArithmeticCrossover.CrossWithinBounds([0], [10, 20], new SequenceRandomNumberGenerator(), [-100], [100], 0.5, 1.0)
             .ShouldBe(new RealVector(5, 10));
     }
 
     [Fact]
     public void UniformArithmetic_ExtrapolatesExtremeValuesWithoutNaN()
     {
-        UniformArithmeticCrossover.Cross([1e308], [1e308], new SequenceRandomNumberGenerator(), 3, [0], [double.MaxValue], 1.0)
+        UniformArithmeticCrossover.CrossWithinBounds([1e308], [1e308], new SequenceRandomNumberGenerator(), [0], [double.MaxValue], 3, 1.0)
             .ShouldBe(new RealVector(1e308));
-        UniformArithmeticCrossover.Cross([1e308], [1e308], new SequenceRandomNumberGenerator(), 2, [-double.MaxValue], [double.MaxValue], 1.0)
+        UniformArithmeticCrossover.CrossWithinBounds(
+            [1e308], [1e308], new SequenceRandomNumberGenerator(), [-double.MaxValue], [double.MaxValue], 2, 1.0)
             .ShouldBe(new RealVector(1e308));
-        UniformArithmeticCrossover.Cross([double.MaxValue], [-double.MaxValue], new SequenceRandomNumberGenerator(), 3, [-double.MaxValue], [double.MaxValue], 1.0)
+        UniformArithmeticCrossover.CrossWithinBounds(
+            [double.MaxValue], [-double.MaxValue], new SequenceRandomNumberGenerator(), [-double.MaxValue], [double.MaxValue], 3, 1.0)
             .ShouldBe(new RealVector(double.MaxValue));
     }
 
@@ -287,7 +290,7 @@ public class RealVectorCrossoverTests
     public void SimulatedBinary_CombinesAnOverflowingSpreadInOneRounding()
     {
         // u = 0.8 with contiguity 0 gives a spread factor of 2.5; the lower offspring is 0.5 * Max - 2.5 * 0.5 * Max.
-        var child = SimulatedBinaryCrossover.Cross(new SequenceRandomNumberGenerator(0.8, 0.25), [0], [double.MaxValue], 0)[0];
+        var child = SimulatedBinaryCrossover.Cross([0], [double.MaxValue], new SequenceRandomNumberGenerator(0.8, 0.25), 0)[0];
 
         (child / (-0.75 * double.MaxValue)).ShouldBe(1.0, 1e-12);
     }
@@ -295,9 +298,9 @@ public class RealVectorCrossoverTests
     [Fact]
     public void SimulatedBinary_ReproducesSubnormalParentsForASpreadFactorOfOne()
     {
-        SimulatedBinaryCrossover.Cross(new SequenceRandomNumberGenerator(0.5, 0.25), [double.Epsilon], [2 * double.Epsilon], 2)
+        SimulatedBinaryCrossover.Cross([double.Epsilon], [2 * double.Epsilon], new SequenceRandomNumberGenerator(0.5, 0.25), 2)
             .ShouldBe(new RealVector(double.Epsilon));
-        SimulatedBinaryCrossover.Cross(new SequenceRandomNumberGenerator(0.5, 0.75), [double.Epsilon], [2 * double.Epsilon], 2)
+        SimulatedBinaryCrossover.Cross([double.Epsilon], [2 * double.Epsilon], new SequenceRandomNumberGenerator(0.5, 0.75), 2)
             .ShouldBe(new RealVector(2 * double.Epsilon));
     }
 
@@ -308,14 +311,15 @@ public class RealVectorCrossoverTests
     [InlineData(-double.MaxValue)]
     public void SimulatedBinary_KeepsEqualParentsEvenAtInfiniteSpread(double value)
     {
-        SimulatedBinaryCrossover.Cross(new SequenceRandomNumberGenerator(0.75, 0.5), [value], [value], -1)
+        SimulatedBinaryCrossover.Cross([value], [value], new SequenceRandomNumberGenerator(0.75, 0.5), -1)
             .ShouldBe(new RealVector(value));
     }
 
     [Fact]
     public void SimulatedBinary_MatchesReferenceExample()
     {
-        var child = SimulatedBinaryCrossover.Cross(new SequenceRandomNumberGenerator(0.3, 0.9, 0.7, 0.2, 0.8, 0.1, 0.2, 0.3, 0.4, 0.8, 0.7), first, second, 0.3);
+        var child = SimulatedBinaryCrossover.Cross(
+            first, second, new SequenceRandomNumberGenerator(0.3, 0.9, 0.7, 0.2, 0.8, 0.1, 0.2, 0.3, 0.4, 0.8, 0.7), 0.3);
         double[] expected = [0.644880972204315, 0.0488239539275703, 0.3, 0.5, 0.1];
         for (var i = 0; i < expected.Length; i++)
             child[i].ShouldBe(expected[i], 1e-12);
@@ -331,8 +335,8 @@ public class RealVectorCrossoverTests
     [InlineData(0.875, 0.9, 3.0)]
     public void SimulatedBinary_ContractsExpandsAndIsSymmetricWhenCrossing(double spread, double side, double expected)
     {
-        var forward = SimulatedBinaryCrossover.Cross(new SequenceRandomNumberGenerator(spread, side), [0], [2], 1);
-        var reverse = SimulatedBinaryCrossover.Cross(new SequenceRandomNumberGenerator(spread, side), [2], [0], 1);
+        var forward = SimulatedBinaryCrossover.Cross([0], [2], new SequenceRandomNumberGenerator(spread, side), 1);
+        var reverse = SimulatedBinaryCrossover.Cross([2], [0], new SequenceRandomNumberGenerator(spread, side), 1);
         forward[0].ShouldBe(expected, 1e-12);
         reverse.ShouldBe(forward);
     }
@@ -340,7 +344,7 @@ public class RealVectorCrossoverTests
     [Fact]
     public void SimulatedBinary_SkippedPositionsRetainFirstParent()
     {
-        SimulatedBinaryCrossover.Cross(new SequenceRandomNumberGenerator(0.5, 0.99), [1, 2], [3, 4], 2)
+        SimulatedBinaryCrossover.Cross([1, 2], [3, 4], new SequenceRandomNumberGenerator(0.5, 0.99), 2)
             .ShouldBe(new RealVector(1, 2));
     }
 

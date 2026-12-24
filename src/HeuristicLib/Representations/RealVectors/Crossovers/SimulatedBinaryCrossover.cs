@@ -33,7 +33,9 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    public override RealVector CrossParents(Parents<RealVector> parents, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) => Cross(random, parents.Parent1, parents.Parent2, Contiguity);
+    public override RealVector CrossParents(
+        Parents<RealVector> parents, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) =>
+        Cross(parents.Parent1, parents.Parent2, random, Contiguity);
 
     /// <summary>
     ///   Performs the simulated binary crossover on a real vector. Each position is crossed with a probability of 50% and if
@@ -44,14 +46,14 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
     /// <remarks>
     ///   The result is not restricted by the search space bounds. Clamp it afterwards where the bounds must hold.
     /// </remarks>
-    /// <param name="random">The random number generator to use.</param>
     /// <param name="parent1">The first parent.</param>
     /// <param name="parent2">The second parent.</param>
+    /// <param name="random">The random number generator to use.</param>
     /// <param name="contiguity">
     ///   Specifies how close a child should be to its parents; larger values mean closer. Typical values are in the
     ///   range [2;5]. See <see cref="Contiguity"/> for the behavior outside that range.
     /// </param>
-    public static RealVector Cross(IRandomNumberGenerator random, RealVector parent1, RealVector parent2, double contiguity)
+    public static RealVector Cross(RealVector parent1, RealVector parent2, IRandomNumberGenerator random, double contiguity)
     {
         var length = parent1.Count;
         var result = new double[length];
@@ -122,9 +124,9 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
         return double.IsFinite(difference) ? Math.Abs(difference) / 2.0 : Math.Abs((a * 0.5) - (b * 0.5));
     }
 
-    protected RealVector Cross(IRandomNumberGenerator random, RealVector[] parents)
+    protected RealVector Cross(RealVector[] parents, IRandomNumberGenerator random)
     {
-        return Cross(random, parents[0], parents[1], Contiguity);
+        return Cross(parents[0], parents[1], random, Contiguity);
     }
 }
 

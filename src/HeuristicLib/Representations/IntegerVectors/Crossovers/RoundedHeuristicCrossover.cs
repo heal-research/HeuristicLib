@@ -17,12 +17,14 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 public record RoundedHeuristicCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
     public override IntegerVector CrossParents(Parents<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
-        Cross(random, parents.Parent1, parents.Parent2, searchSpace);
+        Cross(parents.Parent1, parents.Parent2, random, searchSpace);
 
-    public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector betterParent, IntegerVector worseParent, IntegerVectorSearchSpace searchSpace) =>
-        Cross(random, betterParent, worseParent, searchSpace.Minimum, searchSpace.Maximum);
+    public static IntegerVector Cross(
+        IntegerVector betterParent, IntegerVector worseParent, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
+        Cross(betterParent, worseParent, random, searchSpace.Minimum, searchSpace.Maximum);
 
-    public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector betterParent, IntegerVector worseParent, IntegerVector minimum, IntegerVector maximum)
+    public static IntegerVector Cross(
+        IntegerVector betterParent, IntegerVector worseParent, IRandomNumberGenerator random, IntegerVector minimum, IntegerVector maximum)
     {
         IntegerVectorSearchSpace.ThrowIfInvalidBounds(betterParent.Count, minimum, maximum);
         if (betterParent.Count == 0)

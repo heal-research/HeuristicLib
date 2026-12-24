@@ -55,12 +55,16 @@ public record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerV
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override IntegerVector CrossParents(Parents<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
-        Cross(random, parents.Parent1, parents.Parent2, searchSpace, Alpha, Beta);
+        Cross(parents.Parent1, parents.Parent2, random, searchSpace, Alpha, Beta);
 
-    public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector betterParent, IntegerVector worseParent, IntegerVectorSearchSpace searchSpace, double alpha, double beta) =>
-        Cross(random, betterParent, worseParent, searchSpace.Minimum, searchSpace.Maximum, alpha, beta);
+    public static IntegerVector Cross(
+        IntegerVector betterParent, IntegerVector worseParent, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace,
+        double alpha, double beta) =>
+        Cross(betterParent, worseParent, random, searchSpace.Minimum, searchSpace.Maximum, alpha, beta);
 
-    public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector betterParent, IntegerVector worseParent, IntegerVector minimum, IntegerVector maximum, double alpha, double beta)
+    public static IntegerVector Cross(
+        IntegerVector betterParent, IntegerVector worseParent, IRandomNumberGenerator random, IntegerVector minimum, IntegerVector maximum,
+        double alpha, double beta)
     {
         IntegerVectorSearchSpace.ThrowIfInvalidBounds(betterParent.Count, minimum, maximum);
         int length = betterParent.Count;

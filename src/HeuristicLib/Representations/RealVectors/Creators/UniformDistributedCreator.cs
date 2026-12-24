@@ -81,12 +81,12 @@ public record UniformDistributedCreator : SingleCandidateCreator<RealVector, Bou
     public override RealVector CreateCandidate(IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) =>
         Create(random, searchSpace, Minimum, Maximum);
 
+    public static RealVector Create(IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace, RealVector? minimum = null, RealVector? maximum = null) =>
+        random.NextRealVectorUniform(searchSpace, minimum, maximum);
+
     public static RealVector Create(IRandomNumberGenerator random, int length, RealVector minimum, RealVector maximum)
     {
         BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(length, minimum, maximum);
         return random.NextRealVectorUniform(minimum, maximum, length);
     }
-
-    public static RealVector Create(IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace, RealVector? minimum = null, RealVector? maximum = null) =>
-        random.NextRealVectorUniform(searchSpace, minimum, maximum);
 }

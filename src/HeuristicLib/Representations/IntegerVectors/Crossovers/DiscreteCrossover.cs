@@ -12,9 +12,9 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 public record DiscreteCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
     public override IntegerVector CrossParents(Parents<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
-        Cross(random, [parents.Parent1, parents.Parent2]);
+        Cross([parents.Parent1, parents.Parent2], random);
 
-    public static IntegerVector Cross(IRandomNumberGenerator random, IReadOnlyList<IntegerVector> parents)
+    public static IntegerVector Cross(IReadOnlyList<IntegerVector> parents, IRandomNumberGenerator random)
     {
         ArgumentOutOfRangeException.ThrowIfZero(parents.Count);
         var n = parents.Count;

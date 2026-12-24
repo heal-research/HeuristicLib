@@ -10,7 +10,7 @@ public record UniformDistributedCreator : SingleCandidateCreator<IntegerVector, 
     public override IntegerVector CreateCandidate(IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
         random.NextIntegerVectorUniform(searchSpace);
 
-    public static IntegerVector Create(IntegerVectorSearchSpace searchSpace, IRandomNumberGenerator random) =>
+    public static IntegerVector Create(IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
         random.NextIntegerVectorUniform(searchSpace);
 
     public static IntegerVector Create(IRandomNumberGenerator random, int length, IntegerVector minimum, IntegerVector maximum)

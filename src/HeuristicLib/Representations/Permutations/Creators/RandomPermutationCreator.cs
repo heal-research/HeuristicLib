@@ -14,7 +14,7 @@ public record RandomPermutationCreator : SingleCandidateCreator<Permutation, Per
     public override Permutation CreateCandidate(IRandomNumberGenerator random, PermutationSearchSpace searchSpace) =>
         random.NextPermutation(searchSpace);
 
-    public static Permutation Create(PermutationSearchSpace searchSpace, IRandomNumberGenerator random) =>
+    public static Permutation Create(IRandomNumberGenerator random, PermutationSearchSpace searchSpace) =>
         random.NextPermutation(searchSpace);
 
     public static Permutation Create(IRandomNumberGenerator random, int length) =>

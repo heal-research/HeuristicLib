@@ -26,12 +26,12 @@ public record BitUniformCrossover : SingleCandidateCrossover<BoolVector, BoolVec
     };
 
     public override BoolVector CrossParents(Parents<BoolVector> parents, IRandomNumberGenerator random, BoolVectorSearchSpace searchSpace) =>
-        Cross(random, [parents.Parent1, parents.Parent2]);
+        Cross([parents.Parent1, parents.Parent2], random);
 
     /// <summary>
     /// Builds a child from equally sized parents, taking each element from a uniformly chosen parent.
     /// </summary>
-    public static BoolVector Cross(IRandomNumberGenerator random, IReadOnlyList<BoolVector> parents)
+    public static BoolVector Cross(IReadOnlyList<BoolVector> parents, IRandomNumberGenerator random)
     {
         ArgumentOutOfRangeException.ThrowIfZero(parents.Count);
 
