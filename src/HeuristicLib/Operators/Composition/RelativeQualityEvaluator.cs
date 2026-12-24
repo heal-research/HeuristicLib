@@ -74,8 +74,10 @@ public sealed record RelativeQualityEvaluator<TCandidate>
 
 public static class RelativeQualityEvaluator
 {
-    public static RelativeQualityEvaluator<TCandidate> Create<TCandidate>(IOperator<Evaluation, TCandidate> childEvaluator, ObjectiveVector bestKnown) =>
-        new(childEvaluator, bestKnown);
+    public static RelativeQualityEvaluator<TCandidate> Create<TCandidate>(
+        IOperator<Evaluation, TCandidate> childEvaluator, ObjectiveVector bestKnown,
+        RelativeQualityZeroBestKnownPolicy zeroBestKnownPolicy = RelativeQualityZeroBestKnownPolicy.SignedInfinity) =>
+        new(childEvaluator, bestKnown) { ZeroBestKnownPolicy = zeroBestKnownPolicy };
 }
 
 public static class RelativeQuality

@@ -88,8 +88,15 @@ public sealed record RepeatingEvaluator<TCandidate>
 
 public static class RepeatingEvaluator
 {
-    public static RepeatingEvaluator<TCandidate> Create<TCandidate>(IOperator<Evaluation, TCandidate> childEvaluator, int repetitions) =>
-        new(childEvaluator, repetitions);
+    public static RepeatingEvaluator<TCandidate> Create<TCandidate>(IOperator<Evaluation, TCandidate> childEvaluator, int repetitions,
+        IObjectiveVectorAggregator? aggregator = null, int maxDegreeOfParallelism = 1)
+    {
+        return new(childEvaluator, repetitions)
+        {
+            Aggregator = aggregator ?? ObjectiveVectorAggregation.Mean,
+            MaxDegreeOfParallelism = maxDegreeOfParallelism
+        };
+    }
 }
 
 /// <summary>

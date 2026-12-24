@@ -15,7 +15,7 @@ namespace HEAL.HeuristicLib.TravelingSalesman;
 /// Journal on Computing 3(4).
 /// </remarks>
 public class TravelingSalesmanProblem(ITravelingSalesmanProblemData problemData)
-    : PermutationProblem<TravelingSalesmanProblem>(SingleObjective.Minimize, GetEncoding(problemData)),
+    : PermutationProblem<TravelingSalesmanProblem>(SingleObjective.Minimize, CreateSearchSpace(problemData)),
       IRecommends<IOperator<Crossover, Permutation>>
 {
 
@@ -54,7 +54,7 @@ public class TravelingSalesmanProblem(ITravelingSalesmanProblemData problemData)
         return totalDistance + distances[solution[^1], solution[0]];
     }
 
-    private static PermutationSearchSpace GetEncoding(ITravelingSalesmanProblemData problemData) => new(problemData.NumberOfCities);
+    private static PermutationSearchSpace CreateSearchSpace(ITravelingSalesmanProblemData problemData) => new(problemData.NumberOfCities);
 
     #region Default Instance
 

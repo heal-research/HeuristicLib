@@ -7,12 +7,14 @@ public class TestFunctionProblem : RealVectorProblem<TestFunctionProblem>
 {
     public readonly ITestFunction TestFunction;
 
-    public TestFunctionProblem(ITestFunction testFunction) : base(SingleObjective.Create(testFunction.Objective), GetEncoding(testFunction))
+    public TestFunctionProblem(ITestFunction testFunction)
+        : base(SingleObjective.Create(testFunction.Objective), CreateSearchSpace(testFunction))
     {
         TestFunction = testFunction;
     }
 
     public override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default) => TestFunction.Evaluate(solution);
 
-    private static BoundedRealVectorSearchSpace GetEncoding(ITestFunction testFunction) => new(testFunction.Dimension, testFunction.Min, testFunction.Max);
+    private static BoundedRealVectorSearchSpace CreateSearchSpace(ITestFunction testFunction) =>
+        new(testFunction.Dimension, testFunction.Min, testFunction.Max);
 }

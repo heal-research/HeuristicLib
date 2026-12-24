@@ -86,7 +86,7 @@ public sealed record DynamicCachingEvaluator<TCandidate, TKey>
     }
 }
 
-public static class DynamicCachedEvaluatorExtension
+public static class DynamicCachingEvaluatorExtensions
 {
     extension<TCandidate>(IOperator<Evaluation, TCandidate> evaluator) where TCandidate : class
     {

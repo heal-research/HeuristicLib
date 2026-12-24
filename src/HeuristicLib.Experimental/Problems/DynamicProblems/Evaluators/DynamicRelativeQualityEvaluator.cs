@@ -111,10 +111,13 @@ public sealed record DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, T
 
 public static class DynamicRelativeQualityEvaluator
 {
-    public static DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, TProblem> Create<TCandidate, TSearchSpace, TProblem>(IOperator<Evaluation, TCandidate> childEvaluator, IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem> bestKnownProvider)
+    public static DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, TProblem> Create<TCandidate, TSearchSpace, TProblem>(
+        IOperator<Evaluation, TCandidate> childEvaluator,
+        IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem> bestKnownProvider,
+        RelativeQualityZeroBestKnownPolicy zeroBestKnownPolicy = RelativeQualityZeroBestKnownPolicy.SignedInfinity)
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : DynamicProblem<TProblem, TCandidate, TSearchSpace> =>
-        new(childEvaluator, bestKnownProvider);
+        new(childEvaluator, bestKnownProvider) { ZeroBestKnownPolicy = zeroBestKnownPolicy };
 }
 
 public static class DynamicRelativeQualityEvaluatorExtensions
