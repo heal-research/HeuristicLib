@@ -16,6 +16,7 @@ public sealed record RepeatingEvaluator<TCandidate>
     /// </summary>
     public int Repetitions { get; init; }
 
+    /// <summary>Combines the objective vectors of one candidate into one, such as by their mean.</summary>
     public IObjectiveVectorAggregator Aggregator { get; init; } = ObjectiveVectorAggregation.Mean;
 
     /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>

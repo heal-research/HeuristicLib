@@ -6,6 +6,10 @@ using HEAL.HeuristicLib.Problems;
 
 namespace HEAL.HeuristicLib.Evolutionary;
 
+/// <summary>
+/// Evolves a population towards the Pareto front of several objectives by nondominated sorting and crowding distance
+/// (NSGA-II).
+/// </summary>
 #pragma warning disable S101
 [Configuration("NSGA2")]
 public record NSGA2<TCandidate>
@@ -15,14 +19,29 @@ public record NSGA2<TCandidate>
     /// <summary>The number of candidates in each population. The expected value is positive.</summary>
     /// <remarks>Building the executor rejects zero or less, which leaves no population to evolve.</remarks>
     public int PopulationSize { get; init; } = NSGA2Defaults.PopulationSize;
+
+    /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Creator"/>
     public required IOperator<Creation, TCandidate> Creator { get; init; }
+
+    /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Crossover"/>
     public required IOperator<Crossover, TCandidate> Crossover { get; init; }
+
+    /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Mutator"/>
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
+
+    /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Selector"/>
     public IOperator<Selection, TCandidate> Selector { get; init; } = NSGA2Defaults.Selector<TCandidate>();
+
+    /// <summary>Chooses the next population from the previous one and the offspring.</summary>
     public IOperator<Replacement, TCandidate> Replacer { get; init; } = NSGA2Defaults.Replacer<TCandidate>();
+
+    /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Evaluator"/>
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = NSGA2Defaults.Evaluator<TCandidate>();
 
-    /// <summary>When due, reevaluate retained candidates before using them in this step. Null disables reevaluation.</summary>
+    /// <summary>
+    /// When due, reevaluate retained candidates before using them in this step. <see langword="null"/>
+    /// disables reevaluation.
+    /// </summary>
     public ITrigger? Reevaluation { get; init; }
 
     /// <summary>
@@ -33,6 +52,8 @@ public record NSGA2<TCandidate>
     /// infinity and <c>NaN</c> never mutate; a value at least one and positive infinity always mutate.
     /// </remarks>
     public double MutationRate { get; init; } = NSGA2Defaults.MutationRate;
+
+    /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Refiner"/>
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
     /// <summary>
     /// Gets the generation limit, or <see langword="null"/> for no limit. The expected value is positive.

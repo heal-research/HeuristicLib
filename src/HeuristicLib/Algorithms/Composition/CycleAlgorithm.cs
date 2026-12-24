@@ -5,6 +5,9 @@ using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Composition;
 
+/// <summary>
+/// Runs its algorithms in order and repeats them, each one continuing from the last state of the one before.
+/// </summary>
 /// <remarks>
 /// Every turn resolves its algorithm in a new child scope, so private executor data such as terminator counts restarts
 /// each turn. Share a configuration through <c>Sharing</c> on the Cycle to keep one executor for it across turns.
@@ -14,6 +17,7 @@ public record CycleAlgorithm<TCandidate, TSearchState>
     : Algorithm<CycleAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
+    /// <summary>The algorithms of one cycle, in the order they run. At least one is required.</summary>
     public ValueArray<IAlgorithm<TCandidate, TSearchState>> Algorithms { get; init; }
 
     public static ListParameter<CycleAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> AlgorithmsParameter { get; } =

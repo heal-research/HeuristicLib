@@ -3,6 +3,7 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
+/// <summary>Returns every candidate unchanged.</summary>
 [Configuration("NoChangeMutator")]
 public record NoChangeMutator<TCandidate> : SingleCandidateMutator<TCandidate>
 {

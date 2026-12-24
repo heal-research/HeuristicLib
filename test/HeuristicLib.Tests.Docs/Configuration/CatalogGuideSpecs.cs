@@ -7,6 +7,7 @@ using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.TestFunctions;
 #endregion imports
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using static HEAL.HeuristicLib.Configuration.ConfigurationCompatibility;
@@ -28,7 +29,7 @@ public sealed class CatalogGuideSpecs
 
     private static readonly ConfigurationCatalog Catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
 
-    private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     [Fact]
     public void DiscoverTheCoreCatalog()
@@ -222,11 +223,12 @@ public sealed class CatalogGuideSpecs
         #endregion describe-json
 
         InputJson(json, "Positions").ShouldBe(
-            """{"key":"Positions","required":true,"nullable":false,"participation":"setting","shape":{"kind":"choice","alternatives":{"Count":{"kind":"integer"},"Fraction":{"kind":"real"}}}}""");
+            """{"key":"Positions","description":"An integer is an exact count of positions to change, and a count above the vector length changes all of them. A fraction is a per-position probability, and \u00601.0\u0060 means all positions.","required":true,"nullable":false,"participation":"setting","shape":{"kind":"choice","alternatives":{"Count":{"kind":"integer"},"Fraction":{"kind":"real"}}}}""");
         // The JSON block on the descriptions page, indented for reading.
         Indented(InputJson(json, "Positions")).ShouldBe(Lf("""
             {
               "key": "Positions",
+              "description": "An integer is an exact count of positions to change, and a count above the vector length changes all of them. A fraction is a per-position probability, and `1.0` means all positions.",
               "required": true,
               "nullable": false,
               "participation": "setting",
@@ -244,7 +246,7 @@ public sealed class CatalogGuideSpecs
             }
             """));
         InputJson(json, "MutationStrengthAdaptation").ShouldBe(
-            """{"key":"MutationStrengthAdaptation","required":false,"nullable":true,"participation":"child","shape":{"kind":"configuration"},"defaultValue":null}""");
+            """{"key":"MutationStrengthAdaptation","description":"Scales \u0060MutationStrength\u0060 during the run, or \u0060null\u0060 to leave it unchanged.","required":false,"nullable":true,"participation":"child","shape":{"kind":"configuration"},"defaultValue":null}""");
     }
 
     [Fact]

@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Evolutionary;
 
+/// <summary>Selects the best candidates first and fills the remaining places with another selector.</summary>
 [Configuration("EliteSelector")]
 public record EliteSelector<TCandidate>
     : Operator<Selection, TCandidate>

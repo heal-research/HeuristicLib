@@ -3,6 +3,7 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
 
+/// <summary>Creates uniformly random permutations.</summary>
 /// <remarks>
 /// Described as a random permutation procedure by Durstenfeld (1964), Algorithm 235: Random Permutation,
 /// Communications of the ACM 7(7).

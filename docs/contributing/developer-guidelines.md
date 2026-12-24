@@ -301,7 +301,7 @@ A single-candidate base seals the batch operation and exposes `int MaxDegreeOfPa
 Operator scaffolding remains checked in source. Do not add source generators, IDE actions or scaffolding commands for operator families. Coding agents may prepare ordinary source. Review, test and maintain it like handwritten code.
 
 For ordinary configuration properties, authors may opt into [typed parameter generation](/contributing/architecture/operator-implementation#optional-parameter-generation)
-with `[Parameter]` on a partial record. This generates only parameter declarations. Keep construction hooks, executors,
+with `[Parameter]` on a partial record. This generates only parameter declarations. A second generator copies the summaries of configurations and their settings into the assembly as [help texts](/extend/configuration#explain-the-component-and-its-inputs). Keep construction hooks, executors,
 child mappings and other execution behavior in source. Choosing generation and opting into external discovery are independent.
 
 ### § 4.17 Give algorithms explicit executors
@@ -670,9 +670,10 @@ An item does not always yield a candidate: evaluation yields an objective vector
 
 ### § 9.1 Document nonobvious public contracts
 
-Add XML documentation only for a nonobvious contract, invariant, lifecycle, failure, algorithm detail or usage constraint. Prefer a clear name and signature.
+Add XML documentation for a nonobvious contract, invariant, lifecycle, failure, algorithm detail or usage constraint, and for the components of the catalog. Elsewhere, prefer a clear name and signature.
 
-- Do not add summaries that only repeat a type, member or parameter name.
+- Give every type with `[Configuration]` and every setting and child that it declares a summary, also when it is brief. Catalogs show these texts to users who do not see the C# API. Say what the value means and its expected range, without starting with "Gets", refer to other settings with `<see cref="..."/>` and put implementation detail in `<remarks>`. A test checks that no catalog entry lacks a text.
+- Otherwise, do not add summaries that only repeat a type, member or parameter name.
 - Put design rationale and examples in `docs`.
 - Do not add XML documentation to tests.
 

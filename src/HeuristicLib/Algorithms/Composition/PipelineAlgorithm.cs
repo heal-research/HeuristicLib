@@ -5,6 +5,7 @@ using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Composition;
 
+/// <summary>Runs its algorithms once in order, each one continuing from the last state of the one before.</summary>
 /// <remarks>
 /// Every stage resolves its algorithm in a new child scope, so stages share no executors unless the pipeline shares
 /// them through <c>Sharing</c>.
@@ -14,6 +15,7 @@ public record PipelineAlgorithm<TCandidate, TSearchState>
     : Algorithm<PipelineAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
+    /// <summary>The algorithms in the order they run. At least one is required.</summary>
     public ValueArray<IAlgorithm<TCandidate, TSearchState>> Algorithms { get; init; }
 
     public static ListParameter<PipelineAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> AlgorithmsParameter { get; } =

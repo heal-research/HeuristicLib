@@ -3,6 +3,10 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.RealVectors;
 
+/// <summary>
+/// Takes the elements before a random cut from the first parent and the others from the second, clamped to the search
+/// space bounds.
+/// </summary>
 /// <remarks>
 /// Described as crossover by Holland (1975), Adaptation in Natural and Artificial Systems, University of Michigan
 /// Press, and now usually called one-point crossover.

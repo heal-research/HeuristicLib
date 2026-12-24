@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
+/// <summary>Terminates on a state for which any child terminator fires.</summary>
 [Configuration("AnyTerminator")]
 public sealed record AnyTerminator<TCandidate>
     : MultiOperator<Termination, TCandidate>

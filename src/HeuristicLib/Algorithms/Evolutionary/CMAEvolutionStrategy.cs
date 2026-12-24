@@ -60,6 +60,7 @@ public record CMAEvolutionStrategy
     /// <remarks>To start from a known vector, use <c>new NormalDistributedCreator(start, 0.0)</c>.</remarks>
     public IOperator<Creation, RealVector> Creator { get; init; } = CMAEvolutionStrategyDefaults.Creator();
 
+    /// <summary>Evaluates the candidates of each generation.</summary>
     public IOperator<Evaluation, RealVector> Evaluator { get; init; } = CMAEvolutionStrategyDefaults.Evaluator();
 
     /// <summary>

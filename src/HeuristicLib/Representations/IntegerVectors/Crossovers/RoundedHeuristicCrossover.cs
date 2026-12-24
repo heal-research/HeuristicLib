@@ -5,6 +5,8 @@ using HEAL.HeuristicLib.Operators;
 namespace HEAL.HeuristicLib.IntegerVectors;
 
 /// <summary>
+/// Extrapolates from Parent2 beyond Parent1 using one uniform factor for the whole vector, then rounds and clamps to the
+/// search space bounds.
 /// Parent1 must be the better parent. Use <see cref="OrderedParentPairsSelector{TCandidate}"/> to supply that order.
 /// </summary>
 /// <remarks>

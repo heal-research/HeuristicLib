@@ -232,6 +232,10 @@ public sealed record DominanceCriterion : IImprovementCriterion
 /// <summary>
 /// Requires every objective to improve by at least <see cref="Delta"/> in that objective's own direction.
 /// </summary>
+/// <param name="Delta">
+/// The improvement every objective has to reach. Zero accepts any candidate that is not worse, and a negative value
+/// tolerates a worsening.
+/// </param>
 /// <remarks>
 /// <para>
 /// The margin is direction-correct: for a minimized objective it is <c>original - refined</c>, and for a maximized one
@@ -283,6 +287,10 @@ public sealed record MinimumImprovementCriterion(double Delta) : IImprovementCri
 /// Requires every objective to improve by at least <see cref="Fraction"/> of the magnitude of its original value, in
 /// that objective's own direction.
 /// </summary>
+/// <param name="Fraction">
+/// The improvement every objective has to reach, as a fraction of its original value, so <c>0.01</c> requires one
+/// percent.
+/// </param>
 /// <remarks>
 /// <para>
 /// The required margin for each objective is <c>|original| * Fraction</c>, so the criterion is scale free and

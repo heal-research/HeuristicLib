@@ -15,6 +15,7 @@ namespace HEAL.HeuristicLib;
 public sealed record TimedAlgorithm<TCandidate, TSearchState> : WrappingAlgorithm<TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
+    /// <summary>The duration to add the measured time to.</summary>
     public Duration Duration { get; init; }
 
     public static Parameter<TimedAlgorithm<TCandidate, TSearchState>, Duration> DurationParameter { get; } =

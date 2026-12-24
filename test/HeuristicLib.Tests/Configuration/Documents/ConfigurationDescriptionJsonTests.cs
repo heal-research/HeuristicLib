@@ -79,11 +79,13 @@ public sealed class ConfigurationDescriptionJsonTests
         var json = Catalog.Describe("GeneticAlgorithm").Bind<IAlgorithm<RealVector>>().ToJson();
         var root = JsonNode.Parse(json)!.AsObject();
 
-        root.Select(property => property.Key).ShouldBe<string>(["version", "id", "isBound", "parameters"]);
+        root.Select(property => property.Key).ShouldBe<string>(["version", "id", "description", "isBound", "parameters"]);
         root.Remove("parameters");
+        root["description"]!.GetValue<string>().ShouldBe(Catalog.Describe("GeneticAlgorithm").Description);
+        root.Remove("description");
         root.ToJsonString().ShouldBe("""{"version":1,"id":"GeneticAlgorithm","isBound":true}""");
         Parameter(json, "Mutator").ToJsonString().ShouldBe(
-            """{"key":"Mutator","required":true,"nullable":false,"participation":"child","shape":{"kind":"configuration"}}""");
+            """{"key":"Mutator","description":"Mutates offspring, each with the probability \u0060MutationRate\u0060.","required":true,"nullable":false,"participation":"child","shape":{"kind":"configuration"}}""");
         foreach (var clr in new[] { "RealVector", "IOperator", "HEAL.", "System.", "`" })
             json.ShouldNotContain(clr);
     }

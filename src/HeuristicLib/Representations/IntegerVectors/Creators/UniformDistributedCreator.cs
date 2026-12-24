@@ -3,6 +3,7 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.IntegerVectors;
 
+/// <summary>Draws each element uniformly within the search space bounds.</summary>
 [Configuration("IntegerVector.UniformDistributedCreator")]
 public record UniformDistributedCreator : SingleCandidateCreator<IntegerVector, IntegerVectorSearchSpace>
 {

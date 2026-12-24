@@ -15,6 +15,7 @@ public sealed record NamedOperator<TOperation, TCandidate> : WrappingOperator<TO
         Name = name;
     }
 
+    /// <inheritdoc/>
     public string Name { get; init; }
 
     public static Parameter<NamedOperator<TOperation, TCandidate>, string> NameParameter { get; } =

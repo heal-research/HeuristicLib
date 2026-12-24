@@ -6,11 +6,13 @@ namespace HEAL.HeuristicLib.Configuration;
 /// <summary>A named input to a configuration, including settings that select a generic argument.</summary>
 public sealed class ParameterDescription
 {
+    private readonly Type owner;
     private readonly Lazy<IConfigurationNode?> prototype;
 
-    internal ParameterDescription(string name, Type valueType, IParameter? parameter, ParameterInfo? argument,
+    internal ParameterDescription(Type owner, string name, Type valueType, IParameter? parameter, ParameterInfo? argument,
         bool required, bool nullable, Type? descriptor, ConfigurationSettings settings, Lazy<IConfigurationNode?> prototype, ValueArray<string> choices = default)
     {
+        this.owner = owner;
         this.prototype = prototype;
         Name = name;
         ValueType = valueType;
@@ -35,6 +37,13 @@ public sealed class ParameterDescription
 
     /// <summary>The case-sensitive document key.</summary>
     public string Name { get; }
+
+    /// <summary>What the input means, or null when its assembly declares no text.</summary>
+    /// <remarks>
+    /// Plain text with code in backticks. It names another input of the same configuration by its document key.
+    /// <see cref="ConfigurationHelpAttribute"/> declares it.
+    /// </remarks>
+    public string? Description => ConfigurationHelp.OfParameter(owner, Name);
 
     /// <summary>The declared value type, or the element type for a list of configuration slots.</summary>
     public Type ValueType { get; }

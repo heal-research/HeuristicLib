@@ -25,7 +25,10 @@ public record HillClimber<TCandidate>
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = HillClimberDefaults.Evaluator<TCandidate>();
 
-    /// <summary>When due, reevaluate the incumbent before examining neighbors. Null disables reevaluation.</summary>
+    /// <summary>
+    /// When due, reevaluate the incumbent before examining neighbors. <see langword="null"/>
+    /// disables reevaluation.
+    /// </summary>
     /// <remarks>If no neighbor improves it, the refreshed incumbent is the final published state.</remarks>
     public ITrigger? Reevaluation { get; init; }
 

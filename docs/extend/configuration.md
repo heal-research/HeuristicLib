@@ -21,6 +21,26 @@ This mutator moves a random coordinate up or down by `Step`, `Moves` times. It i
 - **Opt in each concrete type.** The attribute is not inherited, so a derived configuration needs an identifier of its own. A catalog accepts public, concrete types that implement `IConfigurationNode`. For a generic type, the identifier names the generic definition.
 - **Generating declarations does not opt in.** A record with `[Parameter]` and no `[Configuration]` supports [parameter paths](/guide/fundamentals/configurations#settings-by-path) and substitution, but no catalog lists it.
 
+## Explain the component and its inputs
+
+Editors can show a text for each entry and input. A source generator takes it from the `<summary>` of the type and of each public property that callers can set, so `NudgeMutator` above needs no further code. It works for handwritten declarations too, in every project that references the [analyzer package](/extend/declaring-parameters#add-the-analyzer-package) and generates a documentation file:
+
+```xml
+<GenerateDocumentationFile>true</GenerateDocumentationFile>
+```
+
+- **Write for a reader who does not know the C# type.** Say what the value means, its unit and its expected range. The generator removes a leading "Gets" and leaves out `<remarks>`.
+- **Refer to other settings with `<see cref="Step"/>`.** The text then names the document key in backticks. `<c>` and `<see langword="null"/>` become backticks too, and another type appears by its name.
+- **Document a positional record with `<param>`** and a type argument that a document chooses with `<typeparam>`.
+- **`<inheritdoc/>` works within your project** and supplies a whole summary. Inside a `<summary>`, or with a `path` other than `/summary`, it adds nothing. The texts of settings that a library base declares are included without it.
+
+Without the package, or for a text that differs from the summary, declare it by hand. It takes precedence over the summary:
+
+```csharp
+[assembly: ConfigurationHelp(typeof(NudgeMutator), "Moves random coordinates up or down by `Step`.")]
+[assembly: ConfigurationHelp(typeof(NudgeMutator), nameof(NudgeMutator.Step), "The distance of one move.")]
+```
+
 ## Check what a catalog sees
 
 A host discovers the library and your assembly. `Validate` checks every declaration the catalog holds. `Describe` shows the inputs of one entry:
@@ -89,7 +109,7 @@ The attribute takes the case-sensitive document key. `Validate` reports an attri
 
 Discovery does not ensure that every value of an instance can be saved. A delegate or a `CancellationToken` is a runtime value that the host supplies when it starts a run. Descriptions give it the `runtime` shape, and export reports it. [Configurations that hold delegates](/guide/fundamentals/configurations#configurations-that-hold-delegates) explains the consequences.
 
-A catalog converts booleans, text, characters, numbers and enumerations. A catalog that discovers the library also converts `CountOrFraction` and `RealVector`. A setting of another type has the `unknown` shape until the catalog has a converter for it. [Add a setting type](/extend/configuration-advanced#add-a-setting-type) shows how to write one. Call `catalog.CheckExport(configuration)` to list what an instance cannot save.
+A catalog converts booleans, text, characters, numbers and enumerations. A catalog that discovers the library also converts `CountOrFraction`, `RealVector`, `ObjectiveVector`, `TimeSpan` and lists of real numbers (`ValueArray<double>`). A setting of another type has the `unknown` shape until the catalog has a converter for it. [Add a setting type](/extend/configuration-advanced#add-a-setting-type) shows how to write one. Call `catalog.CheckExport(configuration)` to list what an instance cannot save.
 
 ## How compatibility queries see your type
 

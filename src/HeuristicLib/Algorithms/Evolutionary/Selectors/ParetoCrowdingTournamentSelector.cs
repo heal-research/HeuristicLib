@@ -4,6 +4,9 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Evolutionary;
 
+/// <summary>
+/// Selects the best of several randomly drawn candidates for each place, by Pareto front and then by crowding distance.
+/// </summary>
 /// <remarks>
 /// Described as binary tournament selection using the crowded-comparison operator by Deb, Pratap, Agarwal and
 /// Meyarivan (2002), A Fast and Elitist Multiobjective Genetic Algorithm: NSGA-II, IEEE Transactions on Evolutionary
@@ -29,6 +32,8 @@ public record ParetoCrowdingTournamentSelector<TCandidate>
     /// </para>
     /// </remarks>
     public CountOrFraction TournamentSize { get; init; } = 2;
+
+    /// <inheritdoc cref="ParetoCrowdingReplacer{TCandidate}.DominateOnEqualities"/>
     public bool DominateOnEqualities { get; init; }
 
     public static Parameter<ParetoCrowdingTournamentSelector<TCandidate>, CountOrFraction> TournamentSizeParameter { get; } =

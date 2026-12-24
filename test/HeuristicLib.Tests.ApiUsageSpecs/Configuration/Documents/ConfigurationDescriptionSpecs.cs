@@ -33,12 +33,13 @@ public sealed class ConfigurationDescriptionSpecs
         var description = catalog.Describe("GeneticAlgorithm");
         var input = description.Parameters["Mutator"];
 
+        input.Description.ShouldBe("Mutates offspring, each with the probability `MutationRate`.");
         input.IsRequired.ShouldBeTrue();
         input.Participation.ShouldBe(ParameterParticipation.Child);
         input.Shape.ShouldBe(new ParameterShape.Configuration());
         // The editor receives the same facts as JSON.
         description.ToJson().ShouldContain(
-            """{"key":"Mutator","required":true,"nullable":false,"participation":"child","shape":{"kind":"configuration"}}""");
+            """{"key":"Mutator","description":"Mutates offspring, each with the probability \u0060MutationRate\u0060.","required":true,"nullable":false,"participation":"child","shape":{"kind":"configuration"}}""");
         var draft = new ConfigurationDocument(new ConfigurationDefinition(description.Id));
         var choices = catalog.FindCompatible<IAlgorithm<RealVector>>(draft, input.Name)
             .Select(match => new { match.Description.Id, match.Compatibility, match.Reason }).ToArray();

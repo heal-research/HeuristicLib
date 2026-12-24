@@ -129,6 +129,7 @@ public sealed class LayerDependencyTests
             ("Configuration.ConfigurationOptionAttribute", "Configuration/Declarations/"),
             ("Configuration.ConfigurationChoiceAttribute", "Configuration/Declarations/"),
             ("Configuration.ConfigurationArgumentAttribute", "Configuration/Declarations/"),
+            ("Configuration.ConfigurationHelpAttribute", "Configuration/Declarations/"),
             ("Configuration.ConfigurationConverterAttribute", "Configuration/Documents/"),
         ]);
     }

@@ -3,6 +3,7 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
+/// <summary>Returns every state unchanged.</summary>
 [Configuration("IdentityInterceptor")]
 public sealed record IdentityInterceptor<TCandidate, TSearchState> : StatelessInterceptor<TCandidate, TSearchState>
     where TSearchState : class, ISearchState

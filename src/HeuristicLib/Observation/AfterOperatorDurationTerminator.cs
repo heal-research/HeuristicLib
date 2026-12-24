@@ -21,8 +21,10 @@ public sealed record AfterOperatorDurationTerminator<TCandidate> : Terminator<TC
         MaximumDuration = maximumDuration;
     }
 
+    /// <summary>The duration that is checked.</summary>
     public IConfigurationNode<DurationAccumulator> Duration { get; init; }
 
+    /// <summary>The measured time from which the terminator fires.</summary>
     public TimeSpan MaximumDuration { get; init; }
 
     public static Parameter<AfterOperatorDurationTerminator<TCandidate>, IConfigurationNode<DurationAccumulator>> DurationParameter { get; } =

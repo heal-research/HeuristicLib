@@ -267,10 +267,12 @@ The nudge mutator has the following description.
 {
   "version": 1,
   "id": "Example.NudgeMutator",
+  "description": "Moves random coordinates up or down by `Step`.",
   "isBound": true,
   "parameters": [
     {
       "key": "Step",
+      "description": "The distance of one move.",
       "required": true,
       "nullable": false,
       "participation": "setting",
@@ -280,6 +282,7 @@ The nudge mutator has the following description.
     },
     {
       "key": "Moves",
+      "description": "The number of moves. Each one draws its coordinate anew.",
       "required": false,
       "nullable": false,
       "participation": "setting",
@@ -290,6 +293,7 @@ The nudge mutator has the following description.
     },
     {
       "key": "MaxDegreeOfParallelism",
+      "description": "The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for `ParallelOptions.MaxDegreeOfParallelism`.",
       "required": false,
       "nullable": false,
       "participation": "setting",
@@ -305,6 +309,7 @@ The nudge mutator has the following description.
 | Field           | Holds                                                                                                                                                                                  |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`            | The catalog identifier, which a definition's `type` names                                                                                                                              |
+| `description`   | What the entry or input does, as [plain text](#help-texts). Absent when its assembly declares none.                                                                                    |
 | `isBound`       | Whether all type arguments are known. It says nothing about missing settings.                                                                                                          |
 | `parameters`    | The inputs in presentation order: the type's own, then the inherited ones                                                                                                              |
 | `key`           | The case-sensitive document key                                                                                                                                                        |
@@ -313,6 +318,20 @@ The nudge mutator has the following description.
 | `participation` | `setting` for a value, `child` for a child configuration and `reference` for a link to an existing node                                                                                |
 | `shape`         | The structure of the accepted value                                                                                                                                                    |
 | `defaultValue`  | The value that an omitted input takes, written like a document value, also for a child. Absent when unknown or when a document cannot hold it, and JSON null for a known null default. |
+
+### Help texts
+
+A `description` is plain text for a reader, in English for the library's own components. Code is in backticks, so a client can format it or link it:
+
+| In backticks               | Stands for                                                        |
+| -------------------------- | ----------------------------------------------------------------- |
+| `` `MutationRate` ``       | Another input of the same component, by its document key          |
+| `` `null` ``, `` `true` `` | A value, as in JSON                                               |
+| `` `Plus` ``               | A name that an enumeration setting takes                          |
+| `` `BitSwapMutator` ``     | Another type, by its C# name, which can differ from an identifier |
+| `` `1 / length` ``         | Other code or a formula                                           |
+
+The texts can change with every release, so do not depend on their wording.
 
 ### Shapes
 

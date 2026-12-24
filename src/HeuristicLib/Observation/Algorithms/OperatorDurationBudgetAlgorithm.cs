@@ -25,8 +25,10 @@ public sealed record OperatorDurationBudgetAlgorithm<TCandidate, TSearchState>
         MaximumDuration = maximumDuration;
     }
 
+    /// <summary>The algorithm to run. It has to contain the wrappers that measure into <see cref="Duration"/>.</summary>
     public IAlgorithm<TCandidate, TSearchState> Algorithm { get; init; }
 
+    /// <summary>The duration that is limited.</summary>
     public Duration Duration { get; init; }
 
     /// <summary>

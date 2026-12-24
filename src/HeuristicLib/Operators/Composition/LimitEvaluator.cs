@@ -4,10 +4,17 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Composition;
 
+/// <summary>
+/// Stops evaluating once a number of evaluations is reached and returns a fallback objective vector for further
+/// candidates.
+/// </summary>
 [Configuration("LimitEvaluator")]
 public sealed record LimitEvaluator<TCandidate>
     : WrappingOperator<Evaluation, TCandidate>
 {
+    /// <summary>
+    /// The number of evaluations from which candidates are no longer evaluated. The expected value is positive.
+    /// </summary>
     /// <remarks>
     /// Each executor counts its own evaluations; share this configuration to let several uses draw from one allowance.
     /// Checking and incrementing are separate, so concurrent callers may exceed the limit.

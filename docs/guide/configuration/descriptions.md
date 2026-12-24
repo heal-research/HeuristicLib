@@ -53,6 +53,14 @@ The Gaussian mutator for the `Mutator` slot has three inputs:
 
 `Positions` and `MutationStrength` are constructor arguments without defaults, so they are required. `Positions` is a `CountOrFraction`. The integer `1` changes exactly one position, while the real `1.0` changes every position.
 
+## Read the help texts
+
+`Description` explains the entry, and each input has a `Description` of its own. The mutation rate of the genetic algorithm reads:
+
+> The probability that an offspring is mutated. The expected value is in `[0, 1]`.
+
+The text is plain, with code in backticks. A name of another input is its document key, so an editor can link `` `PopulationSize` `` in the text of `Elites` to that field. `Description` is null when the component's assembly declares no text. [Configuration document format](/reference/configuration-format#help-texts) lists what the backticks can hold, and [Authoring discoverable configurations](/extend/configuration#explain-the-component-and-its-inputs) shows where the texts come from.
+
 ## Bind a child to its slot
 
 Bind a candidate child to the `ValueType` of the slot it would fill. A pipeline mutator for the mutation slot needs a list of real-vector mutators:
@@ -78,6 +86,7 @@ The writer emits compact JSON. Indented for reading, the entry for `Positions` i
 ```json
 {
   "key": "Positions",
+  "description": "An integer is an exact count of positions to change, and a count above the vector length changes all of them. A fraction is a per-position probability, and `1.0` means all positions.",
   "required": true,
   "nullable": false,
   "participation": "setting",
@@ -95,6 +104,7 @@ The writer emits compact JSON. Indented for reading, the entry for `Positions` i
 }
 ```
 
+- `description` is the [help text](#read-the-help-texts). It is absent when there is none.
 - `participation` is `setting`, `child` or `reference`.
 - `shape.kind` describes the value: `boolean`, `integer`, `real`, `decimal`, `text`, `enumeration` with its `choices`, `choice` with named `alternatives`, `sequence` with an `element`, `object` with `fields`, or `configuration`. A list of children or references is a `sequence` of `configuration`.
 - A `configuration` shape does not name the contract its slot requires. The host answers that with a [compatibility query](./compatibility).

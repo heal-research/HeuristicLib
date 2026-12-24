@@ -15,6 +15,7 @@ public sealed record TimedOperator<TOperation, TCandidate> : WrappingOperator<TO
         Duration = duration;
     }
 
+    /// <summary>The duration to add the measured time to.</summary>
     public Duration Duration { get; init; }
 
     public static Parameter<TimedOperator<TOperation, TCandidate>, Duration> DurationParameter { get; } =

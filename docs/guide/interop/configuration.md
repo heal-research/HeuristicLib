@@ -65,6 +65,7 @@ A description lists the inputs of one catalog entry, with its own format version
 ```json
 {
   "key": "Mutator",
+  "description": "Mutates offspring, each with the probability `MutationRate`.",
   "required": true,
   "nullable": false,
   "participation": "child",

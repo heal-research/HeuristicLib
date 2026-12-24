@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
+/// <summary>Terminates once a time span has passed since the run built this terminator.</summary>
 [Configuration("AfterElapsedTimeTerminator")]
 public sealed record AfterElapsedTimeTerminator<TCandidate>
     : Terminator<TCandidate>

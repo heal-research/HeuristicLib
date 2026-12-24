@@ -4,7 +4,7 @@ using HEAL.HeuristicLib.Operators;
 namespace HEAL.HeuristicLib.RealVectors;
 
 /// <summary>
-/// Samples the parental interval expanded by Alpha at both ends, then clamps to the search space bounds.
+/// Samples the parental interval expanded by <see cref="Alpha"/> at both ends, then clamps to the search space bounds.
 /// </summary>
 /// <remarks>
 /// A negative Alpha narrows the interval, and an inverted interval is sampled between its swapped ends. Positive
@@ -17,6 +17,7 @@ namespace HEAL.HeuristicLib.RealVectors;
 [Configuration("RealVector.BlendAlphaCrossover")]
 public record BlendAlphaCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
+    /// <summary>How far the interval extends beyond both parents, as a fraction of the distance between them.</summary>
     public double Alpha { get; init; } = 0.5;
 
     public static Parameter<BlendAlphaCrossover, double> AlphaParameter { get; } =

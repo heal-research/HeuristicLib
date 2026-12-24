@@ -3,6 +3,7 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
+/// <summary>Returns the second parent of each pair unchanged.</summary>
 [Configuration("SelectSecondParentCrossover")]
 public record SelectSecondParentCrossover<TCandidate>
     : SingleCandidateCrossover<TCandidate>

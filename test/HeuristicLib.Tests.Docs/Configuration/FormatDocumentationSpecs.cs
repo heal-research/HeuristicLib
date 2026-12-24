@@ -108,10 +108,12 @@ public sealed class FormatDocumentationSpecs
         {
           "version": 1,
           "id": "Example.NudgeMutator",
+          "description": "Moves random coordinates up or down by `Step`.",
           "isBound": true,
           "parameters": [
             {
               "key": "Step",
+              "description": "The distance of one move.",
               "required": true,
               "nullable": false,
               "participation": "setting",
@@ -121,6 +123,7 @@ public sealed class FormatDocumentationSpecs
             },
             {
               "key": "Moves",
+              "description": "The number of moves. Each one draws its coordinate anew.",
               "required": false,
               "nullable": false,
               "participation": "setting",
@@ -131,6 +134,7 @@ public sealed class FormatDocumentationSpecs
             },
             {
               "key": "MaxDegreeOfParallelism",
+              "description": "The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for `ParallelOptions.MaxDegreeOfParallelism`.",
               "required": false,
               "nullable": false,
               "participation": "setting",
@@ -458,11 +462,19 @@ public sealed class FormatDocumentationSpecs
         var pipeline = Catalog.Describe("PipelineMutator").ToJson();
 
         // The page's shape table quotes these fragments.
-        gaussian.ShouldContain("""{"key":"Positions","required":true,"nullable":false,"participation":"setting","shape":{"kind":"choice","alternatives":{"Count":{"kind":"integer"},"Fraction":{"kind":"real"}}}}""");
-        gaussian.ShouldContain("""{"key":"MutationStrengthAdaptation","required":false,"nullable":true,"participation":"child","shape":{"kind":"configuration"},"defaultValue":null}""");
-        directed.ShouldContain("""{"key":"Direction","required":true,"nullable":false,"participation":"setting","shape":{"kind":"enumeration","choices":["Either","Increase"]}}""");
+        Input(gaussian, "Positions").ShouldBe("""{"key":"Positions","required":true,"nullable":false,"participation":"setting","shape":{"kind":"choice","alternatives":{"Count":{"kind":"integer"},"Fraction":{"kind":"real"}}}}""");
+        Input(gaussian, "MutationStrengthAdaptation").ShouldBe("""{"key":"MutationStrengthAdaptation","required":false,"nullable":true,"participation":"child","shape":{"kind":"configuration"},"defaultValue":null}""");
+        Input(directed, "Direction").ShouldBe("""{"key":"Direction","required":true,"nullable":false,"participation":"setting","shape":{"kind":"enumeration","choices":["Either","Increase"]}}""");
         directed.ShouldContain("\"isBound\":false");
-        range.ShouldContain("""{"key":"Steps","required":true,"nullable":false,"participation":"setting","shape":{"kind":"object","fields":{"Maximum":{"kind":"real"},"Minimum":{"kind":"real"}}}}""");
-        pipeline.ShouldContain("""{"key":"ChildOperators","required":true,"nullable":false,"participation":"child","shape":{"kind":"sequence","element":{"kind":"configuration"}}}""");
+        Input(range, "Steps").ShouldBe("""{"key":"Steps","required":true,"nullable":false,"participation":"setting","shape":{"kind":"object","fields":{"Maximum":{"kind":"real"},"Minimum":{"kind":"real"}}}}""");
+        Input(pipeline, "ChildOperators").ShouldBe("""{"key":"ChildOperators","required":true,"nullable":false,"participation":"child","shape":{"kind":"sequence","element":{"kind":"configuration"}}}""");
+    }
+
+    // An input without its help text, which the descriptions page shows.
+    private static string Input(string json, string key)
+    {
+        var input = JsonNode.Parse(json)!["parameters"]!.AsArray().Single(input => input!["key"]!.GetValue<string>() == key)!.AsObject();
+        input.Remove("description");
+        return input.ToJsonString();
     }
 }

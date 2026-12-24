@@ -7,6 +7,8 @@ namespace HEAL.HeuristicLib.Composition;
 /// <summary>
 /// Crosses a parent batch and then always applies one mutator to the resulting candidate batch.
 /// </summary>
+/// <param name="SourceCrossover">Crosses the parents.</param>
+/// <param name="TransformationMutator">Mutates the results of the crossover.</param>
 /// <remarks>
 /// The mutator is invoked for every crossover result batch. A rate controlled mutator may be supplied when conditional mutation is explicitly desired.
 /// </remarks>

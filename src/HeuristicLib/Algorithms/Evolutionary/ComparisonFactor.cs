@@ -52,8 +52,9 @@ public sealed record FixedComparisonFactor(double Value) : ComparisonFactor
 /// <param name="Start">The factor of the first generation.</param>
 /// <param name="End">The factor of the last generation and every later one.</param>
 /// <param name="Generations">
-/// The number of generations the change takes. When null, it takes all generations of offspring the algorithm is limited
-/// to, so the algorithm needs a generation limit. One generation or less uses the end value from the start.
+/// The number of generations the change takes. With <see langword="null"/>, it takes all generations of offspring the
+/// algorithm is limited to, so the algorithm needs a generation limit. One generation or less uses the end value from
+/// the start.
 /// </param>
 [Configuration("LinearComparisonFactor")]
 public sealed record LinearComparisonFactor(double Start, double End, int? Generations = null) : ComparisonFactor

@@ -13,6 +13,7 @@ internal static class ConfigurationDescriptionJson
         writer.WriteStartObject();
         writer.WriteNumber("version", Version);
         writer.WriteString("id", JsonOutput.RequireUnicode(description.Id));
+        WriteText(writer, description.Description);
         writer.WriteBoolean("isBound", description.IsBound);
         writer.WriteStartArray("parameters");
         foreach (var parameter in description.Parameters.Values)
@@ -25,6 +26,7 @@ internal static class ConfigurationDescriptionJson
     {
         writer.WriteStartObject();
         writer.WriteString("key", JsonOutput.RequireUnicode(parameter.Name));
+        WriteText(writer, parameter.Description);
         writer.WriteBoolean("required", parameter.IsRequired);
         writer.WriteBoolean("nullable", parameter.IsNullable);
         writer.WriteString("participation", parameter.Participation switch
@@ -43,6 +45,12 @@ internal static class ConfigurationDescriptionJson
             ConfigurationJson.WriteValue(writer, known);
         }
         writer.WriteEndObject();
+    }
+
+    private static void WriteText(Utf8JsonWriter writer, string? text)
+    {
+        if (text is not null)
+            writer.WriteString("description", JsonOutput.RequireUnicode(text));
     }
 
     // Null when the default is unknown, a runtime value, of a type without a conversion or a child that a document cannot restore. A known null default is ConfigurationValue.Null.

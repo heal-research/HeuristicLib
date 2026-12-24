@@ -20,6 +20,7 @@ public sealed record CountedOperator<TOperation, TCandidate> : WrappingOperator<
         Metric = metric;
     }
 
+    /// <summary>The counter to count into.</summary>
     public IConfigurationNode<CountAccumulator> Counter { get; init; }
 
     /// <summary>Whether the wrapper counts successful calls or their candidate work.</summary>

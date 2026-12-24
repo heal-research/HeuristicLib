@@ -46,7 +46,7 @@ The core assembly exposes these entries:
 - **Cache key selector:** `IdentityCacheKeySelector`.
 - **Options:** `Calls` and `Iterations`, the observations that a `CountedAlgorithm` counts.
 
-`CachingEvaluator` uses the candidate itself as the cache key. `KeyedCachingEvaluator` is the `CachingEvaluator<TCandidate, TKey>` that takes a key selector, usually one of your own.
+`CachingEvaluator` uses the candidate itself as the cache key, unless its `KeySelector` maps it to another candidate. `KeyedCachingEvaluator` is the `CachingEvaluator<TCandidate, TKey>`, whose required key selector can return a key of any type and is usually one of your own.
 
 Your own components join when you pass their assembly. [Authoring discoverable configurations](/extend/configuration) shows how to declare them.
 

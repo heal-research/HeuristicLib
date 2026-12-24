@@ -4,9 +4,9 @@ using HEAL.HeuristicLib.Operators;
 namespace HEAL.HeuristicLib.IntegerVectors;
 
 /// <summary>
-/// Performs the rounded blend alpha crossover (BLX-a) of two integer vectors.<br/>
-/// It creates new offspring by sampling a new value in the range [min_i - d * alpha, max_i + d * alpha) at each position i
-/// Here min_i and max_i are the smaller and larger value of the two parents at position i and d is max_i - min_i.
+/// Performs the rounded blend alpha crossover (BLX-a) of two integer vectors. At each position it samples a new value
+/// from the interval spanned by both parents, widened by <see cref="Alpha"/> at both ends, then rounds and clamps it to
+/// the search space bounds.
 /// </summary>
 /// <remarks>
 /// Described as BLX-α by Eshelman and Schaffer (1993), Real-Coded Genetic Algorithms and Interval-Schemata, Foundations

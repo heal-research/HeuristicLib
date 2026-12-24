@@ -5,7 +5,8 @@ using HEAL.HeuristicLib.Operators;
 namespace HEAL.HeuristicLib.RealVectors;
 
 /// <summary>
-/// Extrapolates from Parent2 toward Parent1 using one uniform factor for the whole vector, then clamps to bounds.
+/// Steps from Parent1 further away from Parent2 by a uniform share of their difference, which is the same for the whole
+/// vector, then clamps to bounds.
 /// Parent1 must be the better parent. Use <see cref="OrderedParentPairsSelector{TCandidate}"/> to supply that order.
 /// </summary>
 /// <remarks>

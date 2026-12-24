@@ -16,6 +16,7 @@ public sealed record NamedAlgorithm<TCandidate, TSearchState> : WrappingAlgorith
         Name = name;
     }
 
+    /// <inheritdoc/>
     public string Name { get; init; }
 
     public static Parameter<NamedAlgorithm<TCandidate, TSearchState>, string> NameParameter { get; } =

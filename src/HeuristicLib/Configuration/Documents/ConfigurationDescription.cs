@@ -14,6 +14,10 @@ public sealed class ConfigurationDescription
     /// <summary>The stable identifier used in documents.</summary>
     public string Id { get; }
 
+    /// <summary>What the configuration does, or null when its assembly declares no text.</summary>
+    /// <inheritdoc cref="ParameterDescription.Description" path="/remarks"/>
+    public string? Description => ConfigurationHelp.OfConfiguration(ConfigurationType);
+
     /// <summary>The generic definition until all arguments are known, then the concrete configuration type.</summary>
     public Type ConfigurationType { get; }
 
@@ -86,7 +90,7 @@ public sealed class ConfigurationDescription
             else if (property is not null)
                 state = nullability.Create(property).WriteState;
             var nullable = Nullable.GetUnderlyingType(inputType) is not null || (!inputType.IsValueType && state == NullabilityState.Nullable);
-            if (!inputs.TryAdd(name, new ParameterDescription(name, valueType, declaration.Parameter, argument, required, nullable, declaration.Descriptor, settings, prototype)))
+            if (!inputs.TryAdd(name, new ParameterDescription(type, name, valueType, declaration.Parameter, argument, required, nullable, declaration.Descriptor, settings, prototype)))
                 throw new InvalidOperationException($"{name}: duplicate parameter on '{id}'.");
         }
         // Construction sets only declared inputs, and only a property makes one required, so these members could build unset.
@@ -110,7 +114,7 @@ public sealed class ConfigurationDescription
             if (!argument.IsGenericParameter)
                 settings.RequireOption(argument, name);
             var choice = TypeChoice.For(id, name, parameter, TypeArguments, settings.Options);
-            inputs.Add(name, new ParameterDescription(name, typeof(string), null, null, true, false, null, settings, prototype,
+            inputs.Add(name, new ParameterDescription(type, name, typeof(string), null, null, true, false, null, settings, prototype,
                 [.. choice.Options.Select(option => option.Key).Order(StringComparer.Ordinal)]));
             choices.Add(choice);
         }

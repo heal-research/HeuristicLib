@@ -5,11 +5,13 @@ using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib;
 
+/// <summary>Stops its algorithm once the time the algorithm spent producing states reaches a maximum.</summary>
 [Configuration("AlgorithmDurationBudgetAlgorithm")]
 public record AlgorithmDurationBudgetAlgorithm<TCandidate, TSearchState>
     : Algorithm<AlgorithmDurationBudgetAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
+    /// <summary>The algorithm to measure and stop.</summary>
     public required IAlgorithm<TCandidate, TSearchState> Algorithm { get; init; }
 
     /// <summary>

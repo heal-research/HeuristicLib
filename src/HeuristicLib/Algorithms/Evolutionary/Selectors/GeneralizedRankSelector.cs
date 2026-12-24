@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Evolutionary;
 
+/// <summary>Selects candidates by rank, with an adjustable preference for better ranks.</summary>
 /// <param name="Pressure">
 /// The selection pressure. One selects uniformly from all candidates, and larger values favour better ranks.
 /// </param>

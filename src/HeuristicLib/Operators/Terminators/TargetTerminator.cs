@@ -17,6 +17,7 @@ namespace HEAL.HeuristicLib;
 public sealed record TargetTerminator<TCandidate>
     : StatelessTerminator<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, IPopulationState<TCandidate>>
 {
+    /// <summary>The objective vector to reach, with one value for each objective.</summary>
     public ObjectiveVector Target { get; init; }
 
     public static Parameter<TargetTerminator<TCandidate>, ObjectiveVector> TargetParameter { get; } =

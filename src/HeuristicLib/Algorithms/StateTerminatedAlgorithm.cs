@@ -6,12 +6,16 @@ using HEAL.HeuristicLib.Execution;
 namespace HEAL.HeuristicLib;
 
 // Adapter for algorithms that do not have an inner termination criterion; revisit if every algorithm exposes a terminal-state module.
+/// <summary>Runs its algorithm until a terminator fires on one of the states.</summary>
 [Configuration("StateTerminatedAlgorithm")]
 public record StateTerminatedAlgorithm<TCandidate, TSearchState>
     : Algorithm<StateTerminatedAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
+    /// <summary>The algorithm to run.</summary>
     public required IAlgorithm<TCandidate, TSearchState> Algorithm { get; init; }
+
+    /// <summary>Checks each state and ends the run when it fires.</summary>
     public required IOperator<Termination, TCandidate> Terminator { get; init; }
 
     public static Parameter<StateTerminatedAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> AlgorithmParameter { get; } =

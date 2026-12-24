@@ -24,8 +24,10 @@ public sealed record OperatorCountBudgetAlgorithm<TCandidate, TSearchState>
         MaximumCount = maximumCount;
     }
 
+    /// <summary>The algorithm to run. It has to contain the wrappers that count into <see cref="Counter"/>.</summary>
     public IAlgorithm<TCandidate, TSearchState> Algorithm { get; init; }
 
+    /// <summary>The counter whose count is limited.</summary>
     public Counter Counter { get; init; }
 
     /// <summary>

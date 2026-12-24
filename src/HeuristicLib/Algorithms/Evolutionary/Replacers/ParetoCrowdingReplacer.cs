@@ -3,6 +3,10 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Evolutionary;
 
+/// <summary>
+/// Keeps the best Pareto fronts of the previous population and the offspring together, and the least crowded candidates
+/// of the last front that fits only partly.
+/// </summary>
 /// <remarks>
 /// Described as the elitist replacement of NSGA-II, by nondominated sorting and crowding distance, by Deb, Pratap,
 /// Agarwal and Meyarivan (2002), A Fast and Elitist Multiobjective Genetic Algorithm: NSGA-II, IEEE Transactions on
@@ -12,6 +16,10 @@ namespace HEAL.HeuristicLib.Evolutionary;
 public sealed record ParetoCrowdingReplacer<TCandidate>
     : StatelessReplacer<TCandidate>
 {
+    /// <summary>
+    /// Whether a candidate dominates later ones with the same objective vector, which keeps duplicates from filling the
+    /// best front.
+    /// </summary>
     public bool DominateOnEqualities { get; init; }
 
     public static Parameter<ParetoCrowdingReplacer<TCandidate>, bool> DominateOnEqualitiesParameter { get; } =

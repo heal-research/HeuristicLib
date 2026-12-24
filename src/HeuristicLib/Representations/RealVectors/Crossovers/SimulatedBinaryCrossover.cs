@@ -3,6 +3,10 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.RealVectors;
 
+/// <summary>
+/// Crosses each element with a probability of 50%, spreading the offspring around both parents by a random distance
+/// that <see cref="Contiguity"/> controls (SBX).
+/// </summary>
 /// <remarks>
 /// Described as simulated binary crossover (SBX) by Deb and Agrawal (1995), Simulated Binary Crossover for Continuous
 /// Search Space, Complex Systems 9(2).

@@ -6,6 +6,7 @@ using HEAL.HeuristicLib.Problems;
 
 namespace HEAL.HeuristicLib.Evolutionary;
 
+/// <summary>Evolves a population by selecting parents, crossing them and mutating some of the offspring.</summary>
 [Configuration("GeneticAlgorithm")]
 public record GeneticAlgorithm<TCandidate>
     : IterativeAlgorithm<GeneticAlgorithm<TCandidate>, TCandidate, PopulationState<TCandidate>>
@@ -13,14 +14,34 @@ public record GeneticAlgorithm<TCandidate>
     /// <summary>The number of candidates in each population. The expected value is positive.</summary>
     /// <remarks>Building the executor rejects zero or less, which leaves no population to evolve.</remarks>
     public int PopulationSize { get; init; } = GeneticAlgorithmDefaults.PopulationSize;
+
+    /// <summary>Creates the initial population.</summary>
     public required IOperator<Creation, TCandidate> Creator { get; init; }
+
+    /// <summary>Combines two selected parents into each offspring.</summary>
     public required IOperator<Crossover, TCandidate> Crossover { get; init; }
+
+    /// <summary>Mutates offspring, each with the probability <see cref="MutationRate"/>.</summary>
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
+
+    /// <summary>
+    /// Ends the run after the first state for which it fires, or <see langword="null"/> for no terminator.
+    /// </summary>
     public IOperator<Termination, TCandidate>? Terminator { get; init; }
+
+    /// <summary>Evaluates the initial population and the offspring.</summary>
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = GeneticAlgorithmDefaults.Evaluator<TCandidate>();
 
-    /// <summary>When due, evaluate the retained population once before selection. Null disables reevaluation.</summary>
+    /// <summary>
+    /// When due, evaluate the retained population once before selection. <see langword="null"/>
+    /// disables reevaluation.
+    /// </summary>
     public ITrigger? Reevaluation { get; init; }
+
+    /// <summary>
+    /// Refines the initial population and the offspring before they are evaluated, or <see langword="null"/> for no
+    /// refinement.
+    /// </summary>
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
 
     /// <summary>
@@ -65,6 +86,7 @@ public record GeneticAlgorithm<TCandidate>
     /// </remarks>
     public double MutationRate { get; init; } = GeneticAlgorithmDefaults.MutationRate;
 
+    /// <summary>Selects two parents for each offspring.</summary>
     public IOperator<Selection, TCandidate> Selector { get; init; } = GeneticAlgorithmDefaults.Selector<TCandidate>();
 
     public static Parameter<GeneticAlgorithm<TCandidate>, int> PopulationSizeParameter { get; } =

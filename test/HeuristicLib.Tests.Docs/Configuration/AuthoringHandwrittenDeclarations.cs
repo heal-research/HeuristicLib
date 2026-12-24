@@ -15,8 +15,10 @@ public sealed partial record NudgeMutator : SingleCandidateMutator<RealVector>
         Moves = moves;
     }
 
+    /// <inheritdoc cref="Configuration.NudgeMutator.Step"/>
     public double Step { get; init; }
 
+    /// <inheritdoc cref="Configuration.NudgeMutator.Moves"/>
     public int Moves { get; init; }
 
     public override RealVector MutateCandidate(RealVector parent, IRandomNumberGenerator random)

@@ -50,6 +50,7 @@ public sealed class InteropDocumentationSpecs
     private const string QuotedMutatorSlot = """
         {
           "key": "Mutator",
+          "description": "Mutates offspring, each with the probability `MutationRate`.",
           "required": true,
           "nullable": false,
           "participation": "child",

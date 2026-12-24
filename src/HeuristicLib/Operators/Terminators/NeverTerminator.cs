@@ -3,6 +3,7 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
+/// <summary>Never terminates.</summary>
 [Configuration("NeverTerminator")]
 public sealed record NeverTerminator<TCandidate>
     : StatelessTerminator<TCandidate>

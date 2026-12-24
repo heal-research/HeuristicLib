@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Evolutionary;
 
+/// <summary>Keeps the best candidates of the previous population and the offspring together.</summary>
 /// <remarks>
 /// Described as (μ + λ) selection by Schwefel (1981), Numerical Optimization of Computer Models, Wiley.
 /// </remarks>

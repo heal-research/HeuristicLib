@@ -21,6 +21,11 @@ public static class Trigger
     public static OnChangeTrigger<T> OnChange<T>(IClock<T> clock) => new(clock);
 }
 
+/// <summary>
+/// Fires on every n-th check, such as every n-th iteration of an algorithm. Creating the initial population does not
+/// count.
+/// </summary>
+/// <param name="Interval">The number of checks from one firing to the next. The value must be positive.</param>
 [Configuration("EveryNthIterationTrigger")]
 public sealed record EveryNthIterationTrigger(int Interval) : ITrigger
 {
@@ -50,6 +55,8 @@ public sealed record EveryNthIterationTrigger(int Interval) : ITrigger
     }
 }
 
+/// <summary>Fires on each check whose clock reading differs from the previous one.</summary>
+/// <param name="Clock">The clock to read, such as one of a counter or a duration.</param>
 [Configuration("OnChangeTrigger")]
 public sealed record OnChangeTrigger<T>(IClock<T> Clock) : ITrigger
 {

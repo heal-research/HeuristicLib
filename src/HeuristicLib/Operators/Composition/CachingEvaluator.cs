@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Composition;
 
+/// <summary>Reuses the cached objective vector of a candidate with an equal key instead of evaluating again.</summary>
 [Configuration("KeyedCachingEvaluator")]
 public record CachingEvaluator<TCandidate, TKey>
     : WrappingOperator<Evaluation, TCandidate>
@@ -113,6 +114,7 @@ public record CachingEvaluator<TCandidate, TKey>
     }
 }
 
+/// <summary>Reuses the cached objective vector of an equal candidate instead of evaluating again.</summary>
 [Configuration("CachingEvaluator")]
 public sealed record CachingEvaluator<TCandidate>
     : CachingEvaluator<TCandidate, TCandidate>
@@ -139,6 +141,7 @@ public interface ICacheKeySelector<in TCandidate, out TKey> : IConfigurationNode
     TKey SelectKey(TCandidate candidate);
 }
 
+/// <summary>Uses the candidate itself as its cache key.</summary>
 [Configuration("IdentityCacheKeySelector")]
 public sealed record IdentityCacheKeySelector<TCandidate> : ICacheKeySelector<TCandidate, TCandidate>
     where TCandidate : notnull

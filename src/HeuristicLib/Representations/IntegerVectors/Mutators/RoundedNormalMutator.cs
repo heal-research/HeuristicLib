@@ -20,7 +20,7 @@ public record RoundedNormalMutator
     : SingleCandidateMutator<IntegerVector, IntegerVectorSearchSpace>
 {
     /// <summary>
-    /// Standard deviations per dimension. A scalar is broadcast to every dimension.
+    /// Standard deviations per dimension. A single value applies to every dimension.
     /// </summary>
     public RealVector Sigma { get; init; } = new(1.0);
 
