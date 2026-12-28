@@ -23,6 +23,17 @@ namespace HEAL.HeuristicLib;
 /// </remarks>
 public sealed class TraceAnalyzer<TObservation, TValue> : Analyzer<Trace<TValue>>, IObservationReceiver<TObservation>
 {
+    // A walk does not enter the function, and a document cannot store it.
+    private static readonly IReadOnlyList<IParameter> Declared =
+    [
+        new SettingParameter<TraceAnalyzer<TObservation, TValue>, Func<Func<TObservation, TValue>>>(nameof(Value),
+            static trace => trace.Value, static (trace, value) => new(trace.sources, value, trace.Clocks, trace.Retention)),
+        new ListParameter<TraceAnalyzer<TObservation, TValue>, IClock>(nameof(Clocks),
+            static trace => trace.Clocks, static (trace, value) => new(trace.sources, trace.Value, value, trace.Retention)),
+        new Parameter<TraceAnalyzer<TObservation, TValue>, TraceRetention>(nameof(Retention),
+            static trace => trace.Retention, static (trace, value) => new(trace.sources, trace.Value, trace.Clocks, value))
+    ];
+
     // The wrapper that holds a placed analyzer says what it observes, so this is not a parameter.
 #pragma warning disable HLib0004
     private readonly ValueArray<ObservationSource<TObservation>> sources;
@@ -47,19 +58,7 @@ public sealed class TraceAnalyzer<TObservation, TValue> : Analyzer<Trace<TValue>
         Value = createValue;
     }
 
-    /// <summary>The function. A walk does not enter it, and a document cannot store it.</summary>
-    public static SettingParameter<TraceAnalyzer<TObservation, TValue>, Func<Func<TObservation, TValue>>> ValueParameter { get; } = new(nameof(Value),
-        static trace => trace.Value, static (trace, value) => new(trace.sources, value, trace.Clocks, trace.Retention));
-
-    public static ListParameter<TraceAnalyzer<TObservation, TValue>, IClock> ClocksParameter { get; } = new(nameof(Clocks), static trace => trace.Clocks,
-        static (trace, value) => new(trace.sources, trace.Value, value, trace.Retention));
-
-    public static Parameter<TraceAnalyzer<TObservation, TValue>, TraceRetention> RetentionParameter { get; } = new(nameof(Retention), static trace => trace.Retention,
-        static (trace, value) => new(trace.sources, trace.Value, trace.Clocks, value));
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ValueParameter, ClocksParameter, RetentionParameter];
-
-    public IReadOnlyList<IParameter> GetParameters() => Parameters;
+    public IReadOnlyList<IParameter> GetParameters() => Declared;
 
     /// <summary>Lists only source recordings; clocks place nothing through this trace.</summary>
     protected override IReadOnlyList<ISubstitution> CreateSubstitutions() =>

@@ -14,11 +14,12 @@ The algorithms of the core package, the operators each one requires and the valu
 | `IslandGeneticAlgorithm<T>`             | `IslandState<T>`             | `Creator`, `Crossover`, `Mutator` | `Selector`, `EmigrantSelector`, `ImmigrantReplacer`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor` | Tanese (1989)                      |
 | `EvolutionStrategy<T>`                  | `PopulationState<T>`         | `Creator`, `Mutator`              | `Crossover`, `Selector`, `Evaluator`, `Refiner`, `MutationStrengthAdaptation`, `Interceptor`             | Rechenberg (1973); Schwefel (1981) |
 | `CMAEvolutionStrategy`                  | `CMAEvolutionStrategyState`  | none                              | `Creator`, `Evaluator`, `Interceptor`                                                                    | Hansen and Ostermeier (2001)       |
+| `ParticleSwarmOptimization`             | `ParticleSwarmState`         | none                              | `Creator`, `Evaluator`, `Interceptor`                                                                    | Kennedy and Eberhart (1995)        |
 | `NSGA2<T>`                              | `PopulationState<T>`         | `Creator`, `Crossover`, `Mutator` | `Selector`, `Replacer`, `Evaluator`, `Refiner`, `Interceptor`                                            | Deb et al. (2002)                  |
 | `HillClimber<T>`                        | `SingleSolutionState<T>`     | `Creator`, `Mutator`              | `Evaluator`, `Refiner`, `Interceptor`                                                                    |                                    |
 | `RandomSearch<T>`                       | `SingleSolutionState<T>`     | `Creator`                         | `Evaluator`, `Refiner`, `Interceptor`                                                                    | Brooks (1958)                      |
 
-`For(problem, ...)` and `For(searchSpace, ...)` fill missing required operators from [recommendations](#operator-recommendations). Optional operators are never filled from recommendations. `CMAEvolutionStrategy` optimizes real vectors only. It requires no operators, so it has neither `Create(...)` nor `For(...)`.
+`For(problem, ...)` and `For(searchSpace, ...)` fill missing required operators from [recommendations](#operator-recommendations). Optional operators are never filled from recommendations. `CMAEvolutionStrategy` and `ParticleSwarmOptimization` optimize real vectors only. They require no operators, so they have neither `Create(...)` nor `For(...)`.
 
 ## Defaults
 
@@ -107,6 +108,23 @@ For the generation limit, mutation rate, elites, selector and evaluator, see the
 
 The learning rates and recombination weights are not settings. They follow from the number of variables and the population size, as in Hansen (2016, Table 1).
 
+### `ParticleSwarmOptimizationDefaults`
+
+| Setting              | Default                                                    |
+| -------------------- | ---------------------------------------------------------- |
+| `SwarmSize`          | 40                                                         |
+| `Inertia`            | 1 / (2 ln 2) ≈ 0.72                                        |
+| `PersonalAttraction` | 1/2 + ln 2 ≈ 1.19                                          |
+| `SocialAttraction`   | 1/2 + ln 2 ≈ 1.19                                          |
+| `Topology`           | `RandomSwarmTopology`, each particle informs 3 random ones |
+| `VelocityUpdate`     | `Spherical`                                                |
+| `BoundHandling`      | `TurnBack`                                                 |
+| `MaximumIterations`  | 1000                                                       |
+| `Creator`            | `UniformDistributedCreator`                                |
+| `Evaluator`          | `ProblemEvaluator`                                         |
+
+All values except the iteration limit follow standard particle swarm optimization 2011 (Clerc, 2012). [Particle swarm](/guide/algorithms/particle-swarm) explains these settings.
+
 ### `NSGA2Defaults`
 
 | Setting              | Default                                                        |
@@ -139,13 +157,13 @@ With `BatchSize` equal to `MaxNeighbors`, both directions inspect the full neigh
 
 Every batch yields one state with the best candidate so far. The last batch is cut so that a run creates exactly `MaximumCandidates` candidates. Set it to `null` to remove the limit.
 
-For algorithms with `MaximumGenerations`, setting it to `null` removes the generation limit. Supply a terminator or external budget if needed. Record the settings you rely on when a result must stay reproducible.
+For algorithms with `MaximumGenerations` or `MaximumIterations`, setting it to `null` removes the limit. Supply a terminator or external budget if needed. Record the settings you rely on when a result must stay reproducible.
 
 ## Reevaluation of retained candidates {#reevaluate-retained-candidates}
 
 [Compare evaluation costs](/guide/fundamentals/algorithms#reevaluation) for the same genetic algorithm under three different schedules.
 
-The genetic algorithm, offspring selection genetic algorithm, ALPS, island genetic algorithm, evolution strategy, NSGA-II and hill climber accept an optional `Reevaluation` trigger. The Experimental open-ended relevant alleles preserving GA and the self-adaptive evolution strategy also support it.
+The genetic algorithm, offspring selection genetic algorithm, ALPS, island genetic algorithm, evolution strategy, particle swarm, NSGA-II and hill climber accept an optional `Reevaluation` trigger. The Experimental open-ended relevant alleles preserving GA and the self-adaptive evolution strategy also support it.
 
 | Setting                                      | When retained candidates are scored again                                                      |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -178,6 +196,8 @@ ALPS checks the trigger once per generation and calls the evaluator separately f
 
 The island genetic algorithm also checks the trigger once per generation and calls the evaluator once for each island. A candidate that several islands hold is scored once on each. An island produces its offspring before the next island is scored again, so islands can see different environments too.
 
+`ParticleSwarmOptimization` scores the best position of every particle again before the particles move. The new scores decide which positions attract the swarm and which positions the particles go on remembering.
+
 `CMAEvolutionStrategy` has no `Reevaluation` setting, because it retains no candidates. Every generation samples new ones and learns only from their fresh scores. The best score of the previous generation is used only to count generations with equal quality. When the objective changes during a run, the distribution widens again and follows the new optimum. Once the run has ended by itself, for example as `Converged`, it no longer notices a change. Start a new run in that case, because continuing from the last state would end at once.
 
 A cache can return an old score. Choose a cache that invalidates entries when the environment changes, such as `CachedPerEpoch()`. Reevaluation does not freeze the environment or retry when it changes mid-step. For changes between generations, pair `UpdatePolicy.AfterEachIteration` with `ApplyingIterationUpdates()`.
@@ -209,11 +229,13 @@ A problem's recommendation wins over its search space's.
 
 - Affenzeller, M. and Wagner, S. (2005). [Offspring selection: A new self-adaptive selection scheme for genetic algorithms](https://doi.org/10.1007/3-211-27389-1_52). Adaptive and Natural Computing Algorithms, 218–221.
 - Brooks, S. H. (1958). [A discussion of random methods for seeking maxima](https://doi.org/10.1287/opre.6.2.244). Operations Research 6(2), 244–251.
+- Clerc, M. (2012). [Standard particle swarm optimisation](https://hal.science/hal-00764996). HAL hal-00764996.
 - Deb, K., Pratap, A., Agarwal, S. and Meyarivan, T. (2002). [A fast and elitist multiobjective genetic algorithm: NSGA-II](https://doi.org/10.1109/4235.996017). IEEE Transactions on Evolutionary Computation 6(2), 182–197.
 - Hansen, N. (2016). [The CMA evolution strategy: A tutorial](https://arxiv.org/abs/1604.00772). arXiv:1604.00772.
 - Hansen, N. and Ostermeier, A. (2001). [Completely derandomized self-adaptation in evolution strategies](https://doi.org/10.1162/106365601750190398). Evolutionary Computation 9(2), 159–195.
 - Holland, J. H. (1975). Adaptation in natural and artificial systems: An introductory analysis with applications to biology, control, and artificial intelligence. University of Michigan Press.
 - Hornby, G. S. (2006). [ALPS: The age-layered population structure for reducing the problem of premature convergence](https://doi.org/10.1145/1143997.1144142). Proceedings of the 8th Annual Conference on Genetic and Evolutionary Computation, 815–822.
+- Kennedy, J. and Eberhart, R. (1995). [Particle swarm optimization](https://doi.org/10.1109/ICNN.1995.488968). Proceedings of ICNN'95 – International Conference on Neural Networks 4, 1942–1948.
 - Rechenberg, I. (1973). Evolutionsstrategie: Optimierung technischer Systeme nach Prinzipien der biologischen Evolution. Frommann-Holzboog.
 - Schwefel, H.-P. (1981). Numerical optimization of computer models. Wiley.
 - Tanese, R. (1989). Distributed genetic algorithms. Proceedings of the Third International Conference on Genetic Algorithms, 434–439.

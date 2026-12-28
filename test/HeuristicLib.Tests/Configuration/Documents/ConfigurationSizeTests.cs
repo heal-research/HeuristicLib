@@ -38,6 +38,41 @@ public sealed class ConfigurationSizeTests
             .Message.ShouldContain(TooLarge);
     }
 
+    // The root and 99 places of 101 configurations make 10,000. One more mutator exceeds the limit.
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public void TheLimitItselfIsPermitted(int more, bool permitted)
+    {
+        var document = new ConfigurationDocument(
+            Pipeline([.. Enumerable.Repeat<Value>(new Value.Reference("inner"), 99), .. Enumerable.Repeat<Value>(Leaf, more)]),
+            [("inner", Pipeline(Enumerable.Repeat<Value>(Leaf, 100)))]);
+
+        Check(document).IsValid.ShouldBe(permitted);
+    }
+
+    // The query leaves out the child that it asks for. A missing or cyclic definition does not turn the limit off.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("missing")]
+    [InlineData("cyclic")]
+    public void AQueryCountsTheRestOfADraft(string? brokenReference)
+    {
+        Should.NotThrow(() => Query(10_000));
+        Should.Throw<InvalidOperationException>(() => Query(10_001)).Message.ShouldContain(TooLarge);
+
+        void Query(int leaves)
+        {
+            var children = Enumerable.Repeat<Value>(Leaf, leaves);
+            if (brokenReference is not null)
+                children = children.Append(new Value.Reference(brokenReference));
+            var document = new ConfigurationDocument(Pipeline(children));
+            if (brokenReference == "cyclic")
+                document = document.WithDefinition("cyclic", Pipeline([new Value.Reference("cyclic")]));
+            Catalog.FindCompatible<IOperator<Mutation, RealVector>>(document, "ChildOperators[0]");
+        }
+    }
+
     [Fact]
     public void ExportReportsAGraphThatCouldNotBeBuiltAgain()
     {

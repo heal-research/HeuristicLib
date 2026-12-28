@@ -120,16 +120,22 @@ public sealed class HelpTextTests
 
         /// <summary>Waits for <paramref name="delay"/>.</summary>
         [Configuration("Probe.Constructed")]
-        public sealed class Constructed(int delay) : IConfigurationNode
+        public sealed class Constructed(int delay, [ConfigurationArgument("Limit")] int maximum) : IConfigurationNode
         {
             /// <summary>Gets the delay.</summary>
             public int Delay { get; } = delay;
+
+            /// <summary>Gets the longest delay.</summary>
+            public int Limit { get; } = maximum;
 
             /// <summary>Gets a value that is computed.</summary>
             public int Twice => 2 * Delay;
 
             public static IReadOnlyList<IParameter> Parameters { get; } =
-                [new Parameter<Constructed, int>(nameof(Delay), static node => node.Delay, static (_, value) => new Constructed(value))];
+            [
+                new Parameter<Constructed, int>(nameof(Delay), static node => node.Delay, static (node, value) => new(value, node.Limit)),
+                new Parameter<Constructed, int>(nameof(Limit), static node => node.Limit, static (node, value) => new(node.Delay, value))
+            ];
 
             public IReadOnlyList<IParameter> GetParameters() => Parameters;
         }
@@ -222,6 +228,7 @@ public sealed class HelpTextTests
     [InlineData("Probe.Leaf", "Height", null)]
     [InlineData("Probe.Constructed", null, "Waits for `Delay`.")]
     [InlineData("Probe.Constructed", "Delay", "The delay.")]
+    [InlineData("Probe.Constructed", "Limit", "The longest delay.")]
     public void ASummaryBecomesPlainTextThatNamesSettingsByTheirKeys(string id, string? key, string? expected)
     {
         var description = ConfigurationCatalog.Discover(Probe.Value).Describe(id);
@@ -238,7 +245,8 @@ public sealed class HelpTextTests
         declared.ShouldBe<(string, string?)>(
             [("Limited", "Limit"), ("Scaled", null), ("Scaled", "Rate"), ("Scaled", "Step"), ("Scaled", "Tag"), ("Stepped", null), ("Stepped", "Delta"), ("Stepped", "Count"), ("Chosen`1", null), ("Chosen`1", "Kind"),
                 ("Shielded", null), ("Overloaded", null), ("Overloaded", "Width"), ("Overloaded", "Height"), ("Mapped", null), ("Mapped", "Step"), ("Mapped", "Tag"), ("Mapped", "Weight"),
-                ("Root", "Depth"), ("Leaf", null), ("Leaf", "Width"), ("Constructed", null), ("Constructed", "Delay")],
+                ("Root", "Depth"), ("Leaf", null), ("Leaf", "Width"),
+                ("Constructed", null), ("Constructed", "Delay"), ("Constructed", "Limit")],
             ignoreOrder: true);
     }
 

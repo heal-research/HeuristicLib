@@ -39,7 +39,7 @@ public static class Analyzer
     /// <param name="objectiveComparer">Orders objective vectors; when omitted, each observation's problem must supply a total order.</param>
     public static BestSoFarAnalyzer<TCandidate> BestSoFar<TCandidate>(IReadOnlyList<IClock>? clocks = null,
         TraceRetention? retention = null, IComparer<ObjectiveVector>? objectiveComparer = null) =>
-        new(evaluator: null, clocks, retention, objectiveComparer);
+        CreateBestSoFar<TCandidate>(evaluator: null, clocks, retention, objectiveComparer);
 
     /// <summary>Records improvements at the named evaluator, counting its evaluated candidates.</summary>
     /// <param name="evaluator">The evaluator to observe, matched by reference, including any wrapper explicitly named.</param>
@@ -48,7 +48,18 @@ public static class Analyzer
     /// <param name="objectiveComparer">Orders objective vectors; when omitted, the observation's problem must supply a total order.</param>
     public static BestSoFarAnalyzer<TCandidate> BestSoFar<TCandidate>(IOperator<Evaluation, TCandidate> evaluator,
         IReadOnlyList<IClock>? clocks = null, TraceRetention? retention = null, IComparer<ObjectiveVector>? objectiveComparer = null) =>
-        new(evaluator, clocks, retention, objectiveComparer);
+        CreateBestSoFar(evaluator, clocks, retention, objectiveComparer);
+
+    private static BestSoFarAnalyzer<TCandidate> CreateBestSoFar<TCandidate>(IOperator<Evaluation, TCandidate>? evaluator,
+        IReadOnlyList<IClock>? clocks, TraceRetention? retention, IComparer<ObjectiveVector>? objectiveComparer)
+    {
+        return new BestSoFarAnalyzer<TCandidate>(new Counter(), evaluator)
+        {
+            Clocks = [.. clocks ?? []],
+            Retention = retention ?? TraceRetention.OnChange(),
+            ObjectiveComparer = objectiveComparer
+        };
+    }
 
     /// <summary>Creates one state per run and updates it for observations from any source, once per configuration reference.</summary>
     /// <remarks>The analyzer holds delegates, so a configuration it is placed in is not serializable. Updates are serialized per result.</remarks>

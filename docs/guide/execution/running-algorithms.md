@@ -47,7 +47,7 @@ Do not call the blocking `RunToCompletion` or `Complete` on a user interface thr
 
 ## Stopping budgets
 
-Population algorithms stop after `MaximumGenerations` at the latest, 1000 by default. `CMAEvolutionStrategy` can stop earlier and gives its reason in `StopReason`. `OffspringSelectionGeneticAlgorithm` also stops when a generation reaches `MaximumSelectionPressure`. `HillClimber` has no generation limit and ends when a step finds no improvement. `RandomSearch` stops after `MaximumCandidates` candidates, 100,000 by default.
+Population algorithms stop after `MaximumGenerations` at the latest, 1000 by default. `CMAEvolutionStrategy` can stop earlier and gives its reason in `StopReason`. `OffspringSelectionGeneticAlgorithm` also stops when a generation reaches `MaximumSelectionPressure`. `ParticleSwarmOptimization` stops after `MaximumIterations`, also 1000 by default. `HillClimber` has no generation limit and ends when a step finds no improvement. `RandomSearch` stops after `MaximumCandidates` candidates, 100,000 by default.
 
 To stop on something else, wrap the algorithm. `GeneticAlgorithm` and `OffspringSelectionGeneticAlgorithm` also accept a `Terminator` of their own. Set `MaximumGenerations` to `null` to remove the generation limit. The other criteria of the algorithm still apply:
 
@@ -92,7 +92,7 @@ Streaming a stopped run again returns an empty stream, and `Complete` returns it
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#start-from-last-state{csharp}
 
-The new run gets fresh executors and its own random source. What carries over depends on the state. A genetic algorithm starts with the supplied population. [CMA-ES](/guide/fundamentals/algorithms#cma-es) also retains its learned distribution. If you may want to continue a search, pause it instead.
+The new run gets fresh executors and its own random source. What carries over depends on the state. A genetic algorithm starts with the supplied population. [CMA-ES](/guide/fundamentals/algorithms#cma-es) also retains its learned distribution, and a [particle swarm](/guide/algorithms/particle-swarm) its velocities and remembered positions. If you may want to continue a search, pause it instead.
 
 A cancellation token exists only in the running process and cannot be saved. Add the terminator right before the run, as above, to keep it out of a configuration you want to save.
 

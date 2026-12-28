@@ -34,6 +34,7 @@ public sealed class CoreEntryTests
             ("AlpsGeneticAlgorithm", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
             ("IslandGeneticAlgorithm", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
             ("CMAEvolutionStrategy", ""),
+            ("ParticleSwarmOptimization", ""),
             ("RandomSearch", $""" "Creator":{Creator} """),
             ("CycleAlgorithm", $""" "Algorithms":[{Algorithm}] """),
             ("SharingAlgorithm", $""" "ChildAlgorithm":{Algorithm},"Shared":[{Counter}] """),
@@ -190,6 +191,7 @@ public sealed class CoreEntryTests
             ("LinearAgingScheme", ""), ("FibonacciAgingScheme", ""), ("PolynomialAgingScheme", ""), ("ExponentialAgingScheme", "")
         ]),
         (typeof(MigrationTopology), [("RingMigrationTopology", ""), ("FullyConnectedMigrationTopology", "")]),
+        (typeof(SwarmTopology), [("GlobalSwarmTopology", ""), ("RingSwarmTopology", ""), ("RandomSwarmTopology", "")]),
         (typeof(ICacheKeySelector<RealVector, RealVector>), [("IdentityCacheKeySelector", "")]),
         (typeof(ScaleAdaptation), [("ScaleAdaptation", "")]),
         (typeof(OffsetAdaptation), [("OffsetAdaptation", "")]),
@@ -233,16 +235,7 @@ public sealed class CoreEntryTests
         var description = Catalog.Describe(id).Bind(built.GetType());
 
         foreach (var input in description.Parameters.Values.Where(input => !input.IsRequired && !document.Root.Parameters.ContainsKey(input.Name)))
-        {
-            var value = built.GetParameterValue(input.Name);
-            if (value is not null && input is { HasKnownDefault: true, DefaultValue: null })
-            {
-                // The constructor replaces null, so stating null has to mean the same as leaving the input out.
-                Catalog.Export(Catalog.Build(document.WithParameterValue(input.Name, ConfigurationValue.Null), slot)).ShouldBe(Catalog.Export(built));
-                continue;
-            }
-            (input.Name, input.HasKnownDefault, input.DefaultValue).ShouldBe((input.Name, true, value));
-        }
+            (input.Name, input.HasKnownDefault, input.DefaultValue).ShouldBe((input.Name, true, built.GetParameterValue(input.Name)));
     }
 
     // The query and the schema decide from types alone, so the check of the built instance shows whether they are right.
@@ -262,7 +255,8 @@ public sealed class CoreEntryTests
         [
             typeof(PopulationState<>).MakeGenericType(candidate), typeof(OffspringSelectionState<>).MakeGenericType(candidate),
             typeof(AlpsState<>).MakeGenericType(candidate), typeof(IslandState<>).MakeGenericType(candidate),
-            typeof(SingleSolutionState<>).MakeGenericType(candidate), typeof(CMAEvolutionStrategyState), typeof(ISearchState)
+            typeof(SingleSolutionState<>).MakeGenericType(candidate), typeof(CMAEvolutionStrategyState), typeof(ParticleSwarmState),
+            typeof(ISearchState)
         ];
 
         foreach (var (slot, entries) in Cases.Where(slot => IsRoleFor(slot.Slot, candidate)))

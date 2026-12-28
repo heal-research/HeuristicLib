@@ -36,6 +36,7 @@ public class BuiltInConfigurationChecksTests
     private static readonly NSGA2<RealVector> Nsga = new() { Creator = new UniformRealCreator(), Crossover = SelectFirstParentCrossover<RealVector>.Instance, Mutator = Mutator };
     private static readonly EvolutionStrategy<RealVector> Strategy = new() { Creator = new UniformRealCreator(), Mutator = Mutator, Selector = Selector };
     private static readonly CMAEvolutionStrategy Cma = new() { Creator = new NormalRealCreator(0.0, 1.0) };
+    private static readonly ParticleSwarmOptimization Swarm = new() { Creator = new UniformRealCreator() };
     private static readonly HillClimber<RealVector> Climber = new() { Creator = new UniformRealCreator(), Mutator = Mutator };
 
     // Name, rejected configuration, parameter it is reported for and accepted neighbor.
@@ -63,6 +64,14 @@ public class BuiltInConfigurationChecksTests
         ["CMA-ES undefined step size"] = Over(Cma with { InitialStepSizes = new RealVector(1, double.NaN) }, "InitialStepSizes", Cma with { InitialStepSizes = new RealVector(1, -1) }),
         ["CMA-ES number of step sizes"] = Over(Cma with { InitialStepSizes = new RealVector(1, 1, 1) }, "InitialStepSizes", Cma with { InitialStepSizes = new RealVector(1, 1) }),
         ["CMA-ES step size without two bounds"] = Over(Cma, "InitialStepSizes", Cma with { InitialStepSizes = 1.0 }, HalfBoundedSpace),
+        ["Particle swarm size"] = Over(Swarm with { SwarmSize = 0 }, "SwarmSize", Swarm with { SwarmSize = 1 }),
+        ["Particle swarm inertia"] = Over(
+            Swarm with { Inertia = double.PositiveInfinity }, "Inertia", Swarm with { Inertia = double.MaxValue }),
+        ["Particle swarm personal attraction"] = Over(
+            Swarm with { PersonalAttraction = double.NaN }, "PersonalAttraction", Swarm with { PersonalAttraction = -1 }),
+        ["Particle swarm social attraction"] = Over(
+            Swarm with { SocialAttraction = double.NegativeInfinity }, "SocialAttraction",
+            Swarm with { SocialAttraction = double.MinValue }),
         ["Cycle stages"] = Over(new CycleAlgorithm<RealVector, PopulationState<RealVector>>([]), "Algorithms", CycleAlgorithm.Create(Genetic)),
         ["Pipeline stages"] = Over(new PipelineAlgorithm<RealVector, PopulationState<RealVector>>([]), "Algorithms", PipelineAlgorithm.Create(Genetic)),
         ["Shared configurations"] =
@@ -110,6 +119,7 @@ public class BuiltInConfigurationChecksTests
         ["Comma strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Comma }, ""),
         ["Plus strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Plus }, ""),
         ["CMA-ES"] = (Cma, ""),
+        ["Particle swarm"] = (Swarm, ""),
         ["Hill climber"] = (Climber, null),
         ["Random search"] = (new RandomSearch<RealVector> { Creator = new UniformRealCreator() }, null),
         ["Tournament of two"] = (new TournamentSelector<RealVector>(2), null),
@@ -298,6 +308,8 @@ public class BuiltInConfigurationChecksTests
             HillClimber<RealVector> or RandomSearch<RealVector> => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, SingleSolutionState<RealVector>>(),
             OffspringSelectionGeneticAlgorithm<RealVector> => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, OffspringSelectionState<RealVector>>(),
             CMAEvolutionStrategy => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, CMAEvolutionStrategyState>(),
+            ParticleSwarmOptimization => ExecutionSignature.For<
+                BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, ParticleSwarmState>(),
             _ => ExecutionSignature.For<BoundedRealVectorSearchSpace, FuncProblem<RealVector, BoundedRealVectorSearchSpace>, PopulationState<RealVector>>()
         };
         return SearchConfigurationValidation.Validate(configuration, problem, execution);

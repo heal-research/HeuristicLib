@@ -146,6 +146,21 @@ public sealed class CMAEvolutionStrategyContractTests
         new Dictionary<string, Func<IAlgorithm<RealVector, CMAEvolutionStrategyState>>> { ["CMAEvolutionStrategy"] = () => new CMAEvolutionStrategy { PopulationSize = 6, MaximumGenerations = 5 } };
 }
 
+public sealed class ParticleSwarmOptimizationContractTests
+    : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, ParticleSwarmState>
+{
+    public static TheoryData<string> Names => new() { "ParticleSwarmOptimization" };
+    protected override TestFunctionProblem Problem { get; } = new(new SphereFunction(3));
+    protected override int? PopulationSize => 6;
+    protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(ParticleSwarmState state) =>
+        state.Population.EvaluatedCandidates;
+    protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, ParticleSwarmState>>> Implementations =>
+        new Dictionary<string, Func<IAlgorithm<RealVector, ParticleSwarmState>>>
+        {
+            ["ParticleSwarmOptimization"] = () => new ParticleSwarmOptimization { SwarmSize = 6, MaximumIterations = 5 }
+        };
+}
+
 public sealed class HillClimberAlgorithmContractTests
     : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>
 {

@@ -23,7 +23,7 @@ This mutator moves a random coordinate up or down by `Step`, `Moves` times. It i
 
 ## Explain the component and its inputs
 
-Editors can show a text for each entry and input. A source generator takes it from the `<summary>` of the type and of each public property that callers set in an initializer or through a constructor argument of the same name, so `NudgeMutator` above needs no further code. It works for handwritten declarations too, in every project that references the [analyzer package](/extend/declaring-parameters#add-the-analyzer-package) and generates a documentation file:
+Editors can show a text for each entry and input. A source generator takes it from the `<summary>` of the type and of each public property that callers set in an initializer or through the constructor argument that supplies it, so `NudgeMutator` above needs no further code. It works for handwritten declarations too, in every project that references the [analyzer package](/extend/declaring-parameters#add-the-analyzer-package) and generates a documentation file:
 
 ```xml
 <GenerateDocumentationFile>true</GenerateDocumentationFile>

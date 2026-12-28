@@ -123,7 +123,8 @@ public sealed class ConfigurationCatalog
     /// <remarks>
     /// The matches describe what can replace the slot's current child, so that child does not constrain them. Siblings and
     /// other uses of a referenced definition still do. The optional execution describes the target slot. No constructor or
-    /// instance mapping is invoked.
+    /// instance mapping is invoked. If a reference in the draft is missing or cyclic, the limits below count only what the
+    /// configurations hold inline.
     /// </remarks>
     /// <exception cref="InvalidOperationException">The remaining draft nests more than 64 configurations or describes more than 10,000, or an owner along the path cannot be described.</exception>
     public ValueArray<ConfigurationMatch> FindCompatible<TRoot>(ConfigurationDocument document, string path, ExecutionSignature? execution = null)
@@ -354,7 +355,9 @@ public sealed class ConfigurationCatalog
     /// <summary>Captures a configuration graph and stores the given configurations as definitions with the given names.</summary>
     /// <param name="root">The configuration to save.</param>
     /// <param name="named">Configurations below the root, such as an analyzer whose result a program reads after loading.</param>
-    /// <exception cref="ArgumentException">Two names have the same configuration, or the root does not hold a named one.</exception>
+    /// <exception cref="ArgumentException">
+    /// A name is blank, two names have the same configuration, or the root does not hold a named one.
+    /// </exception>
     /// <inheritdoc cref="Export(IConfigurationNode)" path="/exception"/>
     public ConfigurationDocument Export(IConfigurationNode root, IReadOnlyDictionary<string, IConfigurationNode> named)
     {
