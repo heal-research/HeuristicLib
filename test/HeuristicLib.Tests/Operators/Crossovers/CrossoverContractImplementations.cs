@@ -20,7 +20,7 @@ public sealed class RealVectorCrossoverContractTests
             ["RandomConvex"] = () => new RandomConvexCrossover(),
             ["UniformArithmetic"] = () => new UniformArithmeticCrossover { Alpha = 0.5, Positions = 0.5 },
             ["SimulatedBinary"] = () => new SimulatedBinaryCrossover { Contiguity = 3 },
-            ["BoundedSimulatedBinary"] = () => new BoundedSimulatedBinaryCrossover { Eta = 15, ProbVar = 0.5, ProbExch = 0.5, ProbBin = 0.5 },
+            ["BoundedSimulatedBinary"] = () => new BoundedSimulatedBinaryCrossover { Eta = 15, VariableProbability = 0.5, ExchangeProbability = 0.5, SwapProbability = 0.5 },
             ["SinglePoint"] = () => new HEAL.HeuristicLib.RealVectors.SinglePointCrossover()
         };
 

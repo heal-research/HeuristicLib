@@ -15,7 +15,7 @@ public class BoundedSimulatedBinaryCrossoverTests
         var random = new SequenceRandomNumberGenerator(0.0, 0.0, 0.5, 0.0, 0.0, 0.5, 0.0);
         var searchSpace = new BoundedRealVectorSearchSpace(2, [0, -1], [10, 14]);
 
-        var (lower, upper) = BoundedSimulatedBinaryCrossover.Cross([2, 2], [8, 8], random, searchSpace, eta: 0, probVar: 1, probExch: 1, probBin: 0);
+        var (lower, upper) = BoundedSimulatedBinaryCrossover.Cross([2, 2], [8, 8], random, searchSpace, eta: 0, variableProbability: 1, exchangeProbability: 1, swapProbability: 0);
 
         lower[0].ShouldBe(2.9, 1e-12);
         upper[0].ShouldBe(7.1, 1e-12);
@@ -45,7 +45,7 @@ public class BoundedSimulatedBinaryCrossoverTests
     {
         var searchSpace = new BoundedRealVectorSearchSpace(2, -10, 10);
 
-        var (child1, child2) = CrossWithoutSpread([0, 2], [distance, 8], new SequenceRandomNumberGenerator(0.0, 0.0, 0.0, 0.9, 0.0), searchSpace, probBin: 0.5);
+        var (child1, child2) = CrossWithoutSpread([0, 2], [distance, 8], new SequenceRandomNumberGenerator(0.0, 0.0, 0.0, 0.9, 0.0), searchSpace, swapProbability: 0.5);
 
         child1.ShouldBe(new RealVector(0, 8));
         child2.ShouldBe(new RealVector(distance, 2));
@@ -96,7 +96,7 @@ public class BoundedSimulatedBinaryCrossoverTests
     public void Cross_RejectsInvalidBoundsBeforeRandomness(double minimum, double maximum)
     {
         Should.Throw<ArgumentException>(() => BoundedSimulatedBinaryCrossover.Cross([2], [8], new SequenceRandomNumberGenerator(),
-            minimum: [minimum], maximum: [maximum], eta: 0, probVar: 1, probExch: 1, probBin: 0));
+            minimum: [minimum], maximum: [maximum], eta: 0, variableProbability: 1, exchangeProbability: 1, swapProbability: 0));
     }
 
     [Fact]
@@ -104,13 +104,13 @@ public class BoundedSimulatedBinaryCrossoverTests
     {
         var searchSpace = new BoundedRealVectorSearchSpace(50, 0, 10);
         var parents = Parents.From(RealVector.Create(Enumerable.Repeat(2.0, 50)), RealVector.Create(Enumerable.Repeat(8.0, 50)));
-        var crossover = new BoundedSimulatedBinaryCrossover { Eta = 3, ProbVar = 0.9, ProbExch = 0.6, ProbBin = 0.3 };
+        var crossover = new BoundedSimulatedBinaryCrossover { Eta = 3, VariableProbability = 0.9, ExchangeProbability = 0.6, SwapProbability = 0.3 };
 
         // The exchange is drawn once per call, so several seeds cover a call with it and a call without it.
         foreach (var seed in Enumerable.Range(0, 10))
         {
             var (child1, _) = BoundedSimulatedBinaryCrossover.Cross(parents.Parent1, parents.Parent2, RandomNumberGenerator.Create(seed), searchSpace,
-                eta: 3, probVar: 0.9, probExch: 0.6, probBin: 0.3);
+                eta: 3, variableProbability: 0.9, exchangeProbability: 0.6, swapProbability: 0.3);
 
             crossover.CrossParents(parents, RandomNumberGenerator.Create(seed), searchSpace).ShouldBe(child1);
         }
@@ -118,8 +118,8 @@ public class BoundedSimulatedBinaryCrossoverTests
 
     // The infinite distribution index keeps the parent values, so only the swaps show.
     private static (RealVector Child1, RealVector Child2) CrossWithoutSpread(RealVector parent1, RealVector parent2, IRandomNumberGenerator random,
-        BoundedRealVectorSearchSpace searchSpace, double probBin = 1)
+        BoundedRealVectorSearchSpace searchSpace, double swapProbability = 1)
     {
-        return BoundedSimulatedBinaryCrossover.Cross(parent1, parent2, random, searchSpace, double.PositiveInfinity, probVar: 1, probExch: 1, probBin);
+        return BoundedSimulatedBinaryCrossover.Cross(parent1, parent2, random, searchSpace, double.PositiveInfinity, variableProbability: 1, exchangeProbability: 1, swapProbability);
     }
 }

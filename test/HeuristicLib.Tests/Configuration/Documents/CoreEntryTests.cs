@@ -117,7 +117,7 @@ public sealed class CoreEntryTests
             ("GenderSpecificSelector", $""" "FemaleSelector":{Selector},"MaleSelector":{Selector} """),
             ("ObjectiveProjectingSelector", $""" "Selector":{Selector},"Objective":0 """),
             ("OrderedParentPairsSelector", $""" "ChildOperator":{Selector} """),
-            ("DistinctParentPairsSelector", $""" "ChildOperator":{Selector},"MaxAttempts":10 """)
+            ("DistinctParentPairsSelector", $""" "ChildOperator":{Selector},"MaximumAttempts":10 """)
         ]),
         (typeof(IOperator<Replacement, RealVector>),
         [
@@ -128,7 +128,7 @@ public sealed class CoreEntryTests
         (typeof(IOperator<Evaluation, RealVector>),
         [
             ("ProblemEvaluator", ""),
-            ("LimitEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"MaxEvaluations":100 """),
+            ("LimitEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"MaximumEvaluations":100 """),
             ("RelativeQualityEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"BestKnown":[1.0] """),
             ("RefinementEvaluator", $""" "Refiner":{Refiner} """),
             ("RepeatingEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"Repetitions":3 """),

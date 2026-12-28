@@ -16,20 +16,20 @@ namespace HEAL.HeuristicLib.Evolutionary;
 public record DistinctParentPairsSelector<TCandidate>
     : WrappingOperator<Selection, TCandidate>
 {
-    public DistinctParentPairsSelector(IOperator<Selection, TCandidate> childOperator, int maxAttempts)
+    public DistinctParentPairsSelector(IOperator<Selection, TCandidate> childOperator, int maximumAttempts)
         : base(childOperator)
     {
-        MaxAttempts = maxAttempts;
+        MaximumAttempts = maximumAttempts;
     }
 
     /// <summary>The number of child selections tried before equal-vector pairs are accepted.</summary>
     /// <remarks>Zero or less makes one selection without a retry, like one.</remarks>
-    public int MaxAttempts { get; init; }
+    public int MaximumAttempts { get; init; }
 
-    public static Parameter<DistinctParentPairsSelector<TCandidate>, int> MaxAttemptsParameter { get; } =
-        new(nameof(MaxAttempts), static selector => selector.MaxAttempts, static (selector, value) => selector with { MaxAttempts = value });
+    public static Parameter<DistinctParentPairsSelector<TCandidate>, int> MaximumAttemptsParameter { get; } =
+        new(nameof(MaximumAttempts), static selector => selector.MaximumAttempts, static (selector, value) => selector with { MaximumAttempts = value });
 
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [MaxAttemptsParameter];
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [MaximumAttemptsParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
@@ -37,10 +37,10 @@ public record DistinctParentPairsSelector<TCandidate>
         ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)
     {
         var childSelector = scope.Resolve(ChildOperator);
-        return new Executor(childSelector, Math.Max(MaxAttempts, 1));
+        return new Executor(childSelector, Math.Max(MaximumAttempts, 1));
     }
 
-    private sealed class Executor(ISelectionExecutor<TCandidate> childSelector, int maxAttempts)
+    private sealed class Executor(ISelectionExecutor<TCandidate> childSelector, int maximumAttempts)
         : SelectionExecutor<TCandidate>
     {
         public override IReadOnlyList<EvaluatedCandidate<TCandidate>> Select(IReadOnlyList<EvaluatedCandidate<TCandidate>> population, int count, IRandomNumberGenerator random)
@@ -52,7 +52,7 @@ public record DistinctParentPairsSelector<TCandidate>
             var selected = new EvaluatedCandidate<TCandidate>[count];
             var parentsPool = new EvaluatedCandidate<TCandidate>[count];
             IReadOnlyList<EvaluatedCandidate<TCandidate>> parents = [];
-            for (var attempts = 1; attempts <= maxAttempts && (attempts == 1 || selectedParents < pairedCount); attempts++)
+            for (var attempts = 1; attempts <= maximumAttempts && (attempts == 1 || selectedParents < pairedCount); attempts++)
             {
                 parents = childSelector.Select(population, count, random.Fork(attempts));
                 for (int indexParent1 = 0, indexParent2 = 1; indexParent1 < parents.Count - 1 && selectedParents < pairedCount; indexParent1 += 2, indexParent2 += 2)
@@ -65,7 +65,7 @@ public record DistinctParentPairsSelector<TCandidate>
                         selected[selectedParents++] = parents[indexParent1];
                         selected[selectedParents++] = parents[indexParent2];
                     }
-                    else if (attempts == maxAttempts && poolCount < count - selectedParents)
+                    else if (attempts == maximumAttempts && poolCount < count - selectedParents)
                     {
                         parentsPool[poolCount++] = parents[indexParent1];
                         parentsPool[poolCount++] = parents[indexParent2];
