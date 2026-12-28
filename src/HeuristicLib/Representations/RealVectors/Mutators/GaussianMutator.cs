@@ -99,11 +99,15 @@ public record GaussianMutator
 
     public static RealVector Mutate(RealVector candidate, IRandomNumberGenerator random, RealVector minimum, RealVector maximum, CountOrFraction positions, double mutationStrength)
     {
-        if (!Vector.AreBroadcastableTo(candidate.Count, minimum, maximum))
+        var length = candidate.Count;
+        if (!Vector.AreBroadcastableTo(length, minimum, maximum))
             throw new ArgumentException("Minimum and maximum must each have length 1 or match the candidate length.");
 
-        double[] newElements = [.. candidate];
-        foreach (var index in random.NextPositions(positions, candidate.Count))
+        if (length == 0)
+            return candidate;
+
+        var newElements = candidate.ToArray();
+        foreach (var index in random.NextPositions(positions, length))
         {
             // NaN comes from a NaN strength, an infinite strength times a zero sample, or opposite infinities in the
             // sum; none of them moves the position.
@@ -112,6 +116,23 @@ public record GaussianMutator
                 newElements[index] = mutated;
         }
 
-        return candidate.Count == 0 ? candidate : RealVector.Clamp(RealVector.FromOwnedArray(newElements), minimum, maximum);
+        // Clamp in place with the same sequential bound order as RealVector.Clamp to avoid a second allocation.
+        var minSpan = minimum.AsSpan();
+        var maxSpan = maximum.AsSpan();
+        var scalarMin = minSpan.Length == 1;
+        var scalarMax = maxSpan.Length == 1;
+        for (var i = 0; i < length; i++)
+        {
+            var value = newElements[i];
+            var lower = scalarMin ? minSpan[0] : minSpan[i];
+            var upper = scalarMax ? maxSpan[0] : maxSpan[i];
+            if (value < lower)
+                value = lower;
+            if (value > upper)
+                value = upper;
+            newElements[i] = value;
+        }
+
+        return RealVector.FromOwnedArray(newElements);
     }
 }

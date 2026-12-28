@@ -7,6 +7,7 @@ public record BoundedRealVectorSearchSpace : SearchSpace<RealVector>
     public int Length { get; }
     public RealVector Minimum { get; }
     public RealVector Maximum { get; }
+    internal bool HasFiniteBounds { get; }
 
     public BoundedRealVectorSearchSpace(int length, double minimum, double maximum) : this(length, [minimum], [maximum]) { }
 
@@ -16,6 +17,7 @@ public record BoundedRealVectorSearchSpace : SearchSpace<RealVector>
         Length = length;
         Minimum = minimum;
         Maximum = maximum;
+        HasFiniteBounds = AreAllFinite(minimum) && AreAllFinite(maximum);
     }
 
     public override bool Contains(RealVector candidate)
@@ -105,21 +107,55 @@ public record BoundedRealVectorSearchSpace : SearchSpace<RealVector>
             return ("The minimum must have length 1 or match the length.", nameof(minimum));
         if (!Vector.AreBroadcastableTo(length, maximum))
             return ("The maximum must have length 1 or match the length.", nameof(maximum));
-        if (minimum.Contains(double.NaN))
-            return ("The minimum must not be NaN.", nameof(minimum));
-        if (maximum.Contains(double.NaN))
-            return ("The maximum must not be NaN.", nameof(maximum));
-        if (requireFinite && !minimum.All(double.IsFinite))
+
+        var minSpan = minimum.AsSpan();
+        var maxSpan = maximum.AsSpan();
+        var minNonFinite = false;
+        for (var i = 0; i < minSpan.Length; i++)
+        {
+            var value = minSpan[i];
+            if (double.IsNaN(value))
+                return ("The minimum must not be NaN.", nameof(minimum));
+            if (requireFinite && !double.IsFinite(value))
+                minNonFinite = true;
+        }
+
+        var maxNonFinite = false;
+        for (var i = 0; i < maxSpan.Length; i++)
+        {
+            var value = maxSpan[i];
+            if (double.IsNaN(value))
+                return ("The maximum must not be NaN.", nameof(maximum));
+            if (requireFinite && !double.IsFinite(value))
+                maxNonFinite = true;
+        }
+
+        if (minNonFinite)
             return ("The minimum must be finite.", nameof(minimum));
-        if (requireFinite && !maximum.All(double.IsFinite))
+        if (maxNonFinite)
             return ("The maximum must be finite.", nameof(maximum));
+
         for (var i = 0; i < length; i++)
         {
-            if (minimum.BroadcastAt(i) > maximum.BroadcastAt(i))
+            var minVal = minSpan.Length == 1 ? minSpan[0] : minSpan[i];
+            var maxVal = maxSpan.Length == 1 ? maxSpan[0] : maxSpan[i];
+            if (minVal > maxVal)
                 return ($"The minimum exceeds the maximum at coordinate {i}.", nameof(minimum));
         }
 
         return null;
+    }
+
+    private static bool AreAllFinite(RealVector vector)
+    {
+        var span = vector.AsSpan();
+        for (var i = 0; i < span.Length; i++)
+        {
+            if (!double.IsFinite(span[i]))
+                return false;
+        }
+
+        return true;
     }
 
     // The rule for sampling within this space: any override is a finite bound inside this space's bounds, and the
@@ -128,6 +164,13 @@ public record BoundedRealVectorSearchSpace : SearchSpace<RealVector>
     // the effective bounds'.
     internal (string Message, string ParamName)? FindSamplingBoundsViolation(RealVector? minimum, RealVector? maximum)
     {
+        if (minimum is null && maximum is null)
+        {
+            if (HasFiniteBounds)
+                return null;
+            return FindBoundsViolation(Length, Minimum, Maximum, requireFinite: true);
+        }
+
         if (minimum is not null && FindSamplingBoundViolation(minimum, nameof(minimum)) is string minimumViolation)
             return (minimumViolation, nameof(minimum));
         if (maximum is not null && FindSamplingBoundViolation(maximum, nameof(maximum)) is string maximumViolation)

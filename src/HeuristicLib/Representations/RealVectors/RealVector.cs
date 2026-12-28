@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics.Tensors;
 using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.BoolVectors;
 using HEAL.HeuristicLib.IntegerVectors;
@@ -26,10 +27,12 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     public double Dot(RealVector other)
     {
+        var x = Elements.AsSpan();
+        var y = other.Elements.AsSpan();
         var sum = 0.0;
-        for (var i = 0; i < Elements.Length; i++)
+        for (var i = 0; i < x.Length; i++)
         {
-            sum += Elements[i] * other.Elements[i];
+            sum += x[i] * y[i];
         }
 
         return sum;
@@ -214,20 +217,11 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         var x = a.Elements.AsSpan();
         var y = b.Elements.AsSpan();
         if (x.Length == y.Length)
-        {
-            for (var i = 0; i < result.Length; i++)
-                result[i] = x[i] + y[i];
-        }
+            TensorPrimitives.Add(x, y, result);
         else if (x.Length == 1)
-        {
-            for (var i = 0; i < result.Length; i++)
-                result[i] = x[0] + y[i];
-        }
+            TensorPrimitives.Add(y, x[0], result);
         else
-        {
-            for (var i = 0; i < result.Length; i++)
-                result[i] = x[i] + y[0];
-        }
+            TensorPrimitives.Add(x, y[0], result);
 
         return FromOwnedArray(result);
     }
@@ -238,20 +232,11 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         var x = a.Elements.AsSpan();
         var y = b.Elements.AsSpan();
         if (x.Length == y.Length)
-        {
-            for (var i = 0; i < result.Length; i++)
-                result[i] = x[i] - y[i];
-        }
+            TensorPrimitives.Subtract(x, y, result);
         else if (x.Length == 1)
-        {
-            for (var i = 0; i < result.Length; i++)
-                result[i] = x[0] - y[i];
-        }
+            TensorPrimitives.Subtract(x[0], y, result);
         else
-        {
-            for (var i = 0; i < result.Length; i++)
-                result[i] = x[i] - y[0];
-        }
+            TensorPrimitives.Subtract(x, y[0], result);
 
         return FromOwnedArray(result);
     }
@@ -262,20 +247,11 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         var x = a.Elements.AsSpan();
         var y = b.Elements.AsSpan();
         if (x.Length == y.Length)
-        {
-            for (var i = 0; i < result.Length; i++)
-                result[i] = x[i] * y[i];
-        }
+            TensorPrimitives.Multiply(x, y, result);
         else if (x.Length == 1)
-        {
-            for (var i = 0; i < result.Length; i++)
-                result[i] = x[0] * y[i];
-        }
+            TensorPrimitives.Multiply(y, x[0], result);
         else
-        {
-            for (var i = 0; i < result.Length; i++)
-                result[i] = x[i] * y[0];
-        }
+            TensorPrimitives.Multiply(x, y[0], result);
 
         return FromOwnedArray(result);
     }
@@ -307,20 +283,11 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         var x = a.Elements.AsSpan();
         var y = b.Elements.AsSpan();
         if (x.Length == y.Length)
-        {
-            for (var i = 0; i < result.Length; i++)
-                result[i] = x[i] / y[i];
-        }
+            TensorPrimitives.Divide(x, y, result);
         else if (x.Length == 1)
-        {
-            for (var i = 0; i < result.Length; i++)
-                result[i] = x[0] / y[i];
-        }
+            TensorPrimitives.Divide(x[0], y, result);
         else
-        {
-            for (var i = 0; i < result.Length; i++)
-                result[i] = x[i] / y[0];
-        }
+            TensorPrimitives.Divide(x, y[0], result);
 
         return FromOwnedArray(result);
     }
@@ -331,11 +298,30 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
     public static RealVector operator *(RealMatrix matrix, RealVector vector) => Multiply(matrix, vector);
     public static RealVector operator /(RealVector a, RealVector b) => Divide(a, b);
 
-    public static RealVector Sqrt(RealVector vector) => new(vector.Select(Math.Sqrt));
+    public static RealVector Sqrt(RealVector vector)
+    {
+        var result = new double[vector.Count];
+        TensorPrimitives.Sqrt(vector.Elements.AsSpan(), result);
+        return FromOwnedArray(result);
+    }
 
-    public static RealVector Log(RealVector vector) => new(vector.Select(v => Math.Log(v)));
+    public static RealVector Log(RealVector vector)
+    {
+        var source = vector.Elements.AsSpan();
+        var result = new double[source.Length];
+        for (var i = 0; i < source.Length; i++)
+            result[i] = Math.Log(source[i]);
+        return FromOwnedArray(result);
+    }
 
-    public static RealVector Sin(RealVector vector) => new(vector.Select(Math.Sin));
+    public static RealVector Sin(RealVector vector)
+    {
+        var source = vector.Elements.AsSpan();
+        var result = new double[source.Length];
+        for (var i = 0; i < source.Length; i++)
+            result[i] = Math.Sin(source[i]);
+        return FromOwnedArray(result);
+    }
 
     public static RealVector Clamp(RealVector input, RealVector? min, RealVector? max)
     {
@@ -374,7 +360,12 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         return Math.Clamp(value, lower, upper);
     }
 
-    public static RealVector Floor(RealVector input) => new(input.Select(Math.Floor));
+    public static RealVector Floor(RealVector input)
+    {
+        var result = new double[input.Count];
+        TensorPrimitives.Floor(input.Elements.AsSpan(), result);
+        return FromOwnedArray(result);
+    }
 
     public static double FloorAt(RealVector input, int dimension)
     {
@@ -383,7 +374,12 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
         return Math.Floor(input[dimension]);
     }
 
-    public static RealVector Ceil(RealVector input) => new(input.Select(Math.Ceiling));
+    public static RealVector Ceil(RealVector input)
+    {
+        var result = new double[input.Count];
+        TensorPrimitives.Ceiling(input.Elements.AsSpan(), result);
+        return FromOwnedArray(result);
+    }
 
     public static double CeilAt(RealVector input, int dimension)
     {
@@ -394,7 +390,14 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     /// <summary>Rounds every element to the nearest integer and halves to the nearest even one, so 0.5 becomes 0 and 1.5 becomes 2.</summary>
     /// <remarks>Infinite and NaN elements stay unchanged.</remarks>
-    public static RealVector Round(RealVector input) => new(input.Select(value => Math.Round(value)));
+    public static RealVector Round(RealVector input)
+    {
+        var source = input.Elements.AsSpan();
+        var result = new double[source.Length];
+        for (var i = 0; i < source.Length; i++)
+            result[i] = Math.Round(source[i]);
+        return FromOwnedArray(result);
+    }
 
     /// <summary>Rounds one element to the nearest integer and a half to the nearest even one, so 0.5 becomes 0 and 1.5 becomes 2.</summary>
     /// <remarks>An infinite or NaN element stays unchanged.</remarks>
@@ -407,7 +410,12 @@ public sealed class RealVector : Vector<double>, IEquatable<RealVector>
 
     /// <summary>Cuts off the decimals of every element, so 2.7 becomes 2 and -2.7 becomes -2.</summary>
     /// <remarks>Infinite and NaN elements stay unchanged.</remarks>
-    public static RealVector Truncate(RealVector input) => new(input.Select(Math.Truncate));
+    public static RealVector Truncate(RealVector input)
+    {
+        var result = new double[input.Count];
+        TensorPrimitives.Truncate(input.Elements.AsSpan(), result);
+        return FromOwnedArray(result);
+    }
 
     /// <summary>Cuts off the decimals of one element, so 2.7 becomes 2 and -2.7 becomes -2.</summary>
     /// <remarks>An infinite or NaN element stays unchanged.</remarks>
