@@ -354,7 +354,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
         private MetaOptimizationGenotype? TryReviveFromHallOfFame(MetaOptimizationGenotype currentIncumbent, IRandomNumberGenerator random)
         {
-            if (hallOfFame.Count < 2 || hallOfFameStrength <= 0 || !random.NextBool(hallOfFameStrength))
+            if (hallOfFame.Count < 2 || hallOfFameStrength is not > 0 || !random.NextBool(hallOfFameStrength))
                 return null;
 
             var incumbentKey = CreateKey(currentIncumbent);

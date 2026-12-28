@@ -15,7 +15,7 @@ public sealed class NoisyFlowQuadraticAssignmentProblem
     /// Creates a problem whose environments each add fresh normal noise to every flow of the base problem, with standard
     /// deviation <paramref name="sigma"/>, which is expected to be nonnegative.
     /// </summary>
-    /// <remarks>A negative standard deviation mirrors the noise.</remarks>
+    /// <remarks>A negative standard deviation mirrors the noise, and <c>NaN</c> is rejected.</remarks>
     public NoisyFlowQuadraticAssignmentProblem(
         QuadraticAssignmentProblemData problemData,
         IRandomNumberGenerator environmentRandom,
