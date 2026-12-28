@@ -38,6 +38,37 @@ public sealed class ConfigurationSizeTests
             .Message.ShouldContain(TooLarge);
     }
 
+    // The root and 99 places of 101 configurations make 10,000. One more mutator exceeds the limit.
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public void TheLimitItselfIsPermitted(int more, bool permitted)
+    {
+        var document = new ConfigurationDocument(
+            Pipeline([.. Enumerable.Repeat<Value>(new Value.Reference("inner"), 99), .. Enumerable.Repeat<Value>(Leaf, more)]),
+            [("inner", Pipeline(Enumerable.Repeat<Value>(Leaf, 100)))]);
+
+        Check(document).IsValid.ShouldBe(permitted);
+    }
+
+    // The query leaves out the child that it asks for. A missing definition does not turn the limit off.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AQueryCountsTheRestOfADraft(bool isMissingADefinition)
+    {
+        Should.NotThrow(() => Query(10_000));
+        Should.Throw<InvalidOperationException>(() => Query(10_001)).Message.ShouldContain(TooLarge);
+
+        void Query(int leaves)
+        {
+            var children = Enumerable.Repeat<Value>(Leaf, leaves);
+            if (isMissingADefinition)
+                children = children.Append(new Value.Reference("missing"));
+            Catalog.FindCompatible<IOperator<Mutation, RealVector>>(new ConfigurationDocument(Pipeline(children)), "ChildOperators[0]");
+        }
+    }
+
     [Fact]
     public void ExportReportsAGraphThatCouldNotBeBuiltAgain()
     {

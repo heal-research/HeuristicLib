@@ -94,46 +94,47 @@ public sealed class BestSoFarAnalyzer<TCandidate> : Analyzer<BestSoFarCurve<TCan
 
     /// <summary>Creates an analyzer that selects the evaluators itself. A document restores a placed analyzer through it.</summary>
     /// <param name="evaluations">The counter that each point reads. <c>CreateRun</c> and <c>Substitute</c> place it with the analyzer.</param>
-    /// <param name="clocks">Further clocks that each point reads.</param>
-    /// <param name="retention">Which points the curve keeps, by default one for each change of the best candidate.</param>
-    /// <param name="objectiveComparer">Orders objective vectors instead of the problem's total order.</param>
-    public BestSoFarAnalyzer(Counter evaluations, IReadOnlyList<IClock>? clocks = null, TraceRetention? retention = null,
-        IComparer<ObjectiveVector>? objectiveComparer = null)
-        : this(null, clocks, retention, objectiveComparer, evaluations)
+    public BestSoFarAnalyzer(Counter evaluations)
+        : this(evaluations, evaluator: null)
     {
     }
 
-    internal BestSoFarAnalyzer(IOperator<Evaluation, TCandidate>? evaluator, IReadOnlyList<IClock>? clocks,
-        TraceRetention? retention, IComparer<ObjectiveVector>? objectiveComparer, Counter? evaluations = null)
+    internal BestSoFarAnalyzer(Counter evaluations, IOperator<Evaluation, TCandidate>? evaluator)
     {
+        Evaluations = evaluations;
         this.evaluator = evaluator;
-        Clocks = [.. (clocks ?? []).Distinct()];
-        Retention = retention ?? TraceRetention.OnChange();
-        ObjectiveComparer = objectiveComparer;
-        Evaluations = evaluations ?? new Counter();
+    }
+
+    private BestSoFarAnalyzer(BestSoFarAnalyzer<TCandidate> original)
+        : this(original.Evaluations, original.evaluator)
+    {
+        Clocks = original.Clocks;
+        Retention = original.Retention;
+        ObjectiveComparer = original.ObjectiveComparer;
     }
 
     /// <summary>Further clocks that each point reads, beside the evaluations.</summary>
-    public ValueArray<IClock> Clocks { get; }
+    public ValueArray<IClock> Clocks { get; init; } = [];
 
     /// <summary>Which points the curve keeps, by default one for each change of the best candidate.</summary>
-    public TraceRetention Retention { get; }
+    public TraceRetention Retention { get; init; } = TraceRetention.OnChange();
 
     /// <summary>Orders objective vectors instead of the problem's total order. A document cannot store it.</summary>
-    public IComparer<ObjectiveVector>? ObjectiveComparer { get; }
+    public IComparer<ObjectiveVector>? ObjectiveComparer { get; init; }
 
-    public static ListParameter<BestSoFarAnalyzer<TCandidate>, IClock> ClocksParameter { get; } = new(nameof(Clocks), static analyzer => analyzer.Clocks,
-        static (analyzer, value) => new(analyzer.evaluator, value, analyzer.Retention, analyzer.ObjectiveComparer, analyzer.Evaluations));
+    public static ListParameter<BestSoFarAnalyzer<TCandidate>, IClock> ClocksParameter { get; } =
+        new(nameof(Clocks), static analyzer => analyzer.Clocks, static (analyzer, value) => new(analyzer) { Clocks = [.. value] });
 
-    public static Parameter<BestSoFarAnalyzer<TCandidate>, TraceRetention> RetentionParameter { get; } = new(nameof(Retention), static analyzer => analyzer.Retention,
-        static (analyzer, value) => new(analyzer.evaluator, analyzer.Clocks, value, analyzer.ObjectiveComparer, analyzer.Evaluations));
+    public static Parameter<BestSoFarAnalyzer<TCandidate>, TraceRetention> RetentionParameter { get; } =
+        new(nameof(Retention), static analyzer => analyzer.Retention, static (analyzer, value) => new(analyzer) { Retention = value });
 
     public static Parameter<BestSoFarAnalyzer<TCandidate>, IComparer<ObjectiveVector>?> ObjectiveComparerParameter { get; } =
         new(nameof(ObjectiveComparer), static analyzer => analyzer.ObjectiveComparer,
-            static (analyzer, value) => new(analyzer.evaluator, analyzer.Clocks, analyzer.Retention, value, analyzer.Evaluations));
+            static (analyzer, value) => new(analyzer) { ObjectiveComparer = value });
 
-    public static Parameter<BestSoFarAnalyzer<TCandidate>, Counter> EvaluationsParameter { get; } = new(nameof(Evaluations), static analyzer => analyzer.Evaluations,
-        static (analyzer, value) => new(analyzer.evaluator, analyzer.Clocks, analyzer.Retention, analyzer.ObjectiveComparer, value));
+    public static Parameter<BestSoFarAnalyzer<TCandidate>, Counter> EvaluationsParameter { get; } =
+        new(nameof(Evaluations), static analyzer => analyzer.Evaluations,
+            static (analyzer, value) => new(analyzer) { Evaluations = value });
 
     /// <summary>What creates the result. Save the configuration that the analyzer is placed in, because the analyzer alone does not say which evaluator it observes.</summary>
     public static IReadOnlyList<IParameter> Parameters { get; } = [EvaluationsParameter, ClocksParameter, RetentionParameter, ObjectiveComparerParameter];
@@ -146,7 +147,7 @@ public sealed class BestSoFarAnalyzer<TCandidate> : Analyzer<BestSoFarCurve<TCan
     /// explicitly, count inside the observer: <c>evaluator.Counted(best.Evaluations, OperatorCountMetric.Candidates).Observed(best)</c>.
     /// A terminator may read the same counter.
     /// </remarks>
-    public Counter Evaluations { get; }
+    public Counter Evaluations { get; private init; }
 
     // The observer first, so the counter sits closer to the evaluator and a point includes its own call.
     protected override IReadOnlyList<ISubstitution> CreateSubstitutions()
@@ -188,8 +189,9 @@ public sealed class BestSoFarAnalyzer<TCandidate> : Analyzer<BestSoFarCurve<TCan
     public override BestSoFarCurve<TCandidate> CreateExecutionNode(ResolutionScope scope)
     {
         var evaluations = scope.Results.Result(Evaluations);
-        return new(evaluations, [.. Clocks],
-            [.. Clocks.Select(selected => scope.Results.Result(selected))],
+        IClock[] columns = [.. Clocks.Distinct()];
+        return new(evaluations, columns,
+            [.. columns.Select(selected => scope.Results.Result(selected))],
             Retention.CreateDecider<EvaluatedCandidate<TCandidate>>(), ObjectiveComparer);
     }
 

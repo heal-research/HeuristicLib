@@ -27,6 +27,15 @@ public class AnalysisUsabilityTests
         scope.Results.Result(second).Snapshot().Select(entry => entry.Value).ShouldBe([2, 4]);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void AnIntervalThatIsNotPositiveIsRejectedAtOnce(int interval)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => TraceRetention.EveryNth(interval)).ActualValue.ShouldBe(interval);
+        Should.Throw<ArgumentOutOfRangeException>(() => new EveryNthRetention(2) with { Interval = interval });
+    }
+
     [Fact]
     public void OneTrace_CanObserveSeveralEvaluators()
     {

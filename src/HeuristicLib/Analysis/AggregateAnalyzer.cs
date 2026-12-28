@@ -23,6 +23,15 @@ public sealed class Aggregate<TState> : IRunResult where TState : class
 public sealed class AggregateAnalyzer<TObservation, TState> : Analyzer<Aggregate<TState>>, IObservationReceiver<TObservation>
     where TState : class
 {
+    // A walk does not enter the functions, and a document cannot store them.
+    private static readonly IReadOnlyList<IParameter> Declared =
+    [
+        new SettingParameter<AggregateAnalyzer<TObservation, TState>, Func<TState>>(nameof(Create),
+            static aggregate => aggregate.Create, static (aggregate, value) => new(aggregate.sources, value, aggregate.Update)),
+        new SettingParameter<AggregateAnalyzer<TObservation, TState>, Action<TState, TObservation>>(nameof(Update),
+            static aggregate => aggregate.Update, static (aggregate, value) => new(aggregate.sources, aggregate.Create, value))
+    ];
+
     // The wrapper that holds a placed analyzer says what it observes, so this is not a parameter.
 #pragma warning disable HLib0004
     private readonly ValueArray<ObservationSource<TObservation>> sources;
@@ -41,17 +50,7 @@ public sealed class AggregateAnalyzer<TObservation, TState> : Analyzer<Aggregate
         Update = update;
     }
 
-    /// <summary>The functions. A walk does not enter them, and a document cannot store them.</summary>
-    public static SettingParameter<AggregateAnalyzer<TObservation, TState>, Func<TState>> CreateParameter { get; } =
-        new(nameof(Create), static aggregate => aggregate.Create, static (aggregate, value) => new(aggregate.sources, value, aggregate.Update));
-
-    /// <inheritdoc cref="CreateParameter"/>
-    public static SettingParameter<AggregateAnalyzer<TObservation, TState>, Action<TState, TObservation>> UpdateParameter { get; } =
-        new(nameof(Update), static aggregate => aggregate.Update, static (aggregate, value) => new(aggregate.sources, aggregate.Create, value));
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [CreateParameter, UpdateParameter];
-
-    public IReadOnlyList<IParameter> GetParameters() => Parameters;
+    public IReadOnlyList<IParameter> GetParameters() => Declared;
 
     protected override IReadOnlyList<ISubstitution> CreateSubstitutions() =>
         [.. sources.Select(source => source.RecordingInto(this))];

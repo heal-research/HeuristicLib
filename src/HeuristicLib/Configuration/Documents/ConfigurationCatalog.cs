@@ -354,7 +354,9 @@ public sealed class ConfigurationCatalog
     /// <summary>Captures a configuration graph and stores the given configurations as definitions with the given names.</summary>
     /// <param name="root">The configuration to save.</param>
     /// <param name="named">Configurations below the root, such as an analyzer whose result a program reads after loading.</param>
-    /// <exception cref="ArgumentException">Two names have the same configuration, or the root does not hold a named one.</exception>
+    /// <exception cref="ArgumentException">
+    /// A name is blank, two names have the same configuration, or the root does not hold a named one.
+    /// </exception>
     /// <inheritdoc cref="Export(IConfigurationNode)" path="/exception"/>
     public ConfigurationDocument Export(IConfigurationNode root, IReadOnlyDictionary<string, IConfigurationNode> named)
     {

@@ -44,11 +44,9 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
     {
         follow = document.ValidateReferences().IsValid;
         document.ValidateDepth(follow).ThrowIfInvalid();
+        document.ValidateSize(follow).ThrowIfInvalid();
         if (follow)
-        {
-            document.ValidateSize().ThrowIfInvalid();
             ResolveReferences(root);
-        }
 
         var slot = root;
         ParameterDescription? parameter = null;

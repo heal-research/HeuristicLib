@@ -258,8 +258,12 @@ public sealed record ConfigurationDocument
     }
 
     /// <summary>Reports a root that describes more than <see cref="ConfigurationLimits.Size"/> configurations.</summary>
-    /// <remarks>Requires references without a cycle and a permitted depth. Definitions that the root does not reach are not built and do not count.</remarks>
-    internal ValidationReport ValidateSize()
+    /// <remarks>
+    /// Requires a permitted depth and, to follow references, that they have no cycle. Definitions that the root does not reach
+    /// are not built and do not count.
+    /// </remarks>
+    /// <param name="follow">Whether references add what they refer to. Without them, only what the root holds inline counts.</param>
+    internal ValidationReport ValidateSize(bool follow = true)
     {
         var sizes = new Dictionary<ConfigurationDefinition, int>(ReferenceEqualityComparer.Instance);
         return SizeOf(Root) <= ConfigurationLimits.Size
@@ -273,7 +277,7 @@ public sealed record ConfigurationDocument
             if (sizes.TryGetValue(definition, out var size))
                 return size;
             size = 1;
-            foreach (var (child, _) in NestedDefinitions(definition, RootLocation, follow: true))
+            foreach (var (child, _) in NestedDefinitions(definition, RootLocation, follow))
                 size = Math.Min(size + SizeOf(child), ConfigurationLimits.Size + 1);
             sizes.Add(definition, size);
             return size;

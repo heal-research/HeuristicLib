@@ -113,9 +113,11 @@ public sealed class HelpTextGenerator : IIncrementalGenerator
     // A class can take a setting only through its constructor and expose it without a setter.
     private static bool IsConstructorArgument(IPropertySymbol property)
     {
-        return property.ContainingType.InstanceConstructors.Where(static constructor => constructor.DeclaredAccessibility == Accessibility.Public)
+        return property.ContainingType.InstanceConstructors
+            .Where(static constructor => constructor.DeclaredAccessibility == Accessibility.Public)
             .SelectMany(static constructor => constructor.Parameters)
-            .Any(parameter => string.Equals(parameter.Name, property.Name, StringComparison.OrdinalIgnoreCase));
+            .Select(static parameter => KeyFrom(parameter, ArgumentAttribute) ?? parameter.Name)
+            .Any(name => string.Equals(name, property.Name, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Reads the document key that an attribute of a type parameter or constructor argument names.</summary>

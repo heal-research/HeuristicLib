@@ -52,15 +52,24 @@ public sealed record EveryNthRetention : TraceRetention
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="interval"/> is not positive.</exception>
     public EveryNthRetention(int interval)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(interval);
         Interval = interval;
     }
 
-    /// <summary>How many observations it takes until the next one is kept.</summary>
-    public int Interval { get; }
+    /// <summary>How many observations it takes until the next one is kept. The value must be positive.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not positive.</exception>
+    public int Interval
+    {
+        get;
+        init
+        {
+            // A result is also created without a validation of the graph, and a decider cannot count in steps of zero.
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            field = value;
+        }
+    }
 
     public static Parameter<EveryNthRetention, int> IntervalParameter { get; } =
-        new(nameof(Interval), static retention => retention.Interval, static (_, value) => new EveryNthRetention(value));
+        new(nameof(Interval), static retention => retention.Interval, static (retention, value) => retention with { Interval = value });
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [IntervalParameter];
 
