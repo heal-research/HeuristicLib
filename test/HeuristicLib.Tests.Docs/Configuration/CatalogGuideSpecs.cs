@@ -78,7 +78,7 @@ public sealed class CatalogGuideSpecs
             "BestSelector", "WorstSelector", "RandomSelector", "TournamentSelector", "ProportionalSelector", "LinearRankSelector",
             "GeneralizedRankSelector", "ParetoCrowdingTournamentSelector", "EliteSelector", "GenderSpecificSelector",
             "ObjectiveProjectingSelector", "OrderedParentPairsSelector", "DistinctParentPairsSelector",
-            "CommaSelectionReplacer", "PlusSelectionReplacer", "ElitismReplacer", "ParetoCrowdingReplacer",
+            "CommaSelectionReplacer", "PlusSelectionReplacer", "ElitismReplacer", "ParetoCrowdingReplacer", "NondominatedReplacer",
             "ChoosePerItemOperator", "ChoosePerInvocationOperator", "LimitEvaluator", "RelativeQualityEvaluator",
             "AfterElapsedTimeTerminator", "AfterOperatorDurationTerminator", "TargetTerminator",
             "RandomCrossover", "SelectFirstParentCrossover", "SelectSecondParentCrossover", "NoChangeMutator",

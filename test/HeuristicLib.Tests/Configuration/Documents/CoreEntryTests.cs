@@ -124,7 +124,8 @@ public sealed class CoreEntryTests
         [
             ("CommaSelectionReplacer", ""), ("PlusSelectionReplacer", ""),
             ("ElitismReplacer", """ "Elites":1 """),
-            ("ParetoCrowdingReplacer", """ "DominateOnEqualities":true """)
+            ("ParetoCrowdingReplacer", """ "DominateOnEqualities":true """),
+            ("NondominatedReplacer", "")
         ]),
         (typeof(IOperator<Evaluation, RealVector>),
         [

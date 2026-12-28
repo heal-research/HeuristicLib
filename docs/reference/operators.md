@@ -134,12 +134,13 @@ These operators work for every candidate type.
 
 ### Replacers
 
-| Operator                 | Does                                                                          | Source            |
-| ------------------------ | ----------------------------------------------------------------------------- | ----------------- |
-| `ElitismReplacer`        | Keeps the best of the offspring and the previous `Elites`, a count or a share | De Jong (1975)    |
-| `PlusSelectionReplacer`  | Keeps the best of parents and offspring together                              | Schwefel (1981)   |
-| `CommaSelectionReplacer` | Keeps the best offspring only                                                 | Schwefel (1981)   |
-| `ParetoCrowdingReplacer` | Keeps candidates by Pareto rank, then crowding distance                       | Deb et al. (2002) |
+| Operator                 | Does                                                                          | Source                    |
+| ------------------------ | ----------------------------------------------------------------------------- | ------------------------- |
+| `ElitismReplacer`        | Keeps the best of the offspring and the previous `Elites`, a count or a share | De Jong (1975)            |
+| `PlusSelectionReplacer`  | Keeps the best of parents and offspring together                              | Schwefel (1981)           |
+| `CommaSelectionReplacer` | Keeps the best offspring only                                                 | Schwefel (1981)           |
+| `ParetoCrowdingReplacer` | Keeps candidates by Pareto rank, then crowding distance                       | Deb et al. (2002)         |
+| `NondominatedReplacer`   | Keeps every candidate that no other one dominates                             | Horoba and Neumann (2008) |
 
 ### Evaluators and refiners
 
@@ -214,6 +215,7 @@ With several objectives, one candidate must be at least as good as the target in
 - Gustafson, S., Burke, E. K. and Krasnogor, N. (2005). [On improving genetic programming for symbolic regression](https://doi.org/10.1109/CEC.2005.1554780). 2005 IEEE Congress on Evolutionary Computation 1, 912–919.
 - Herrera, F., Lozano, M. and Sánchez, A. M. (2003). [A taxonomy for the crossover operator for real-coded genetic algorithms: An experimental study](https://doi.org/10.1002/int.10091). International Journal of Intelligent Systems 18(3), 309–338.
 - Holland, J. H. (1975). Adaptation in natural and artificial systems: An introductory analysis with applications to biology, control, and artificial intelligence. University of Michigan Press.
+- Horoba, C. and Neumann, F. (2008). [Benefits and drawbacks for the use of epsilon-dominance in evolutionary multi-objective optimization](https://doi.org/10.1145/1389095.1389224). Proceedings of the 10th Annual Conference on Genetic and Evolutionary Computation, 641–648.
 - Kommenda, M., Kronberger, G., Winkler, S., Affenzeller, M. and Wagner, S. (2013). [Effects of constant optimization by nonlinear least squares minimization in symbolic regression](https://doi.org/10.1145/2464576.2482691). Proceedings of the 15th Annual Conference Companion on Genetic and Evolutionary Computation, 1121–1128.
 - Koza, J. R. (1992). Genetic programming: On the programming of computers by means of natural selection. MIT Press.
 - Luke, S. (2000). [Two fast tree-creation algorithms for genetic programming](https://doi.org/10.1109/4235.873237). IEEE Transactions on Evolutionary Computation 4(3), 274–283.

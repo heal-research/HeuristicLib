@@ -50,6 +50,7 @@ public class InferenceConstructionSpecs
         var plusReplacer = PlusSelectionReplacer.For(problem);
         var elitismReplacer = ElitismReplacer.For(problem, elites: 2);
         var paretoReplacer = ParetoCrowdingReplacer.For(problem, dominateOnEqualities: true);
+        var nondominatedReplacer = NondominatedReplacer.For(problem);
         var randomCrossover = RandomCrossover.For(problem, bias: 0.75);
         IOperator<Interception<PopulationState<RealVector>>, RealVector> identityInterceptor = new IdentityInterceptor<RealVector, PopulationState<RealVector>>();
         var reconfiguredAlgorithm = algorithm with
@@ -122,6 +123,7 @@ public class InferenceConstructionSpecs
         plusReplacer.ShouldBeOfType<PlusSelectionReplacer<RealVector>>();
         elitismReplacer.Elites.ShouldBe(2);
         paretoReplacer.ShouldBeOfType<ParetoCrowdingReplacer<RealVector>>();
+        nondominatedReplacer.ShouldBeOfType<NondominatedReplacer<RealVector>>();
         randomCrossover.Bias.ShouldBe(0.75);
         fluentCycleAlgorithm.MaximumCycles.ShouldBe(2);
         fluentMultiCycleAlgorithm.MaximumCycles.ShouldBe(2);

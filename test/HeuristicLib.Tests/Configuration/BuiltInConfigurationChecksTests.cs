@@ -139,6 +139,7 @@ public class BuiltInConfigurationChecksTests
         ["Generalized rank selector"] = (new GeneralizedRankSelector<RealVector>(1), ""),
         ["Comma replacer"] = (new CommaSelectionReplacer<RealVector>(), ""),
         ["Plus replacer"] = (new PlusSelectionReplacer<RealVector>(), ""),
+        ["Nondominated replacer"] = (new NondominatedReplacer<RealVector>(), null),
         ["Stagnation after nothing"] = (new StagnationTerminator<RealVector> { StagnationThreshold = 0 }, null),
         ["Stagnation after one state"] = (new StagnationTerminator<RealVector> { StagnationThreshold = 1 }, "StagnationThreshold"),
         ["Repeated mean"] = (Evaluator.AsRepeated(2), null),
