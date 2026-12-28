@@ -372,7 +372,7 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
             return double.IsFinite(weighted) ? weighted : extrapolated;
         }
 
-        // ElitismReplacer keeps the first offspring instead of the best ones.
+        // Unlike ElitismReplacer, this keeps every elite, also one that is worse than all offspring.
         private IReadOnlyList<EvaluatedCandidate<TCandidate>> ReplaceWorstByElites(IReadOnlyList<EvaluatedCandidate<TCandidate>> oldPopulation, IReadOnlyList<EvaluatedCandidate<TCandidate>> offspring)
         {
             var eliteCount = Math.Clamp(elites, 0, Math.Min(oldPopulation.Count, populationSize));

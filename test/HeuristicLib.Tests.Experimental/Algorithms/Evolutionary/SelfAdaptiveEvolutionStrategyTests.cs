@@ -10,7 +10,7 @@ public class SelfAdaptiveEvolutionStrategyTests
     public void PlusSelectionKeepsTheReevaluatedParentWithItsOriginalStepSizes()
     {
         var problem = new TestFunctionProblem(new SphereFunction(3));
-        var algorithm = EvolutionStrategy.SelfAdaptive(initialStepSize: 0.5, populationSize: 1, numberOfChildren: 1,
+        var algorithm = EvolutionStrategy.SelfAdaptive(initialStepSize: 0.5, populationSize: 1, numberOfOffspring: 1,
             strategy: EvolutionStrategyType.Plus, maximumGenerations: 1, reevaluation: Trigger.EveryIteration());
         var parent = new SelfAdaptiveCandidate<RealVector, RealVector>(
             RealVector.Create(new double[3]), RealVector.Create(0.1, 0.2, 0.3));
@@ -33,7 +33,7 @@ public class SelfAdaptiveEvolutionStrategyTests
         var strategy = algorithm.Algorithm.ShouldBeOfType<EvolutionStrategy<SelfAdaptiveCandidate<RealVector, RealVector>>>();
         strategy.Strategy.ShouldBe(EvolutionStrategyType.Comma);
         strategy.PopulationSize.ShouldBe(15);
-        strategy.NumberOfChildren.ShouldBe(100);
+        strategy.NumberOfOffspring.ShouldBe(100);
         strategy.Mutator.ShouldBeOfType<LogNormalSelfAdaptiveMutator>();
         algorithm.Decoder.ShouldBe(StepSizeSelfAdaptation.ForVectors(stepSizePerPosition: true));
     }
@@ -41,7 +41,7 @@ public class SelfAdaptiveEvolutionStrategyTests
     [Fact]
     public void SelfAdaptive_TakesTheChildrenAsAMultipleOfThePopulation()
     {
-        var algorithm = EvolutionStrategy.SelfAdaptive(initialStepSize: 1.0, populationSize: 4, numberOfChildren: 1.5, maximumGenerations: 2);
+        var algorithm = EvolutionStrategy.SelfAdaptive(initialStepSize: 1.0, populationSize: 4, numberOfOffspring: 1.5, maximumGenerations: 2);
         var batches = new List<int>();
         var evaluator = ((EvolutionStrategy<SelfAdaptiveCandidate<RealVector, RealVector>>)algorithm.Algorithm).Evaluator;
 

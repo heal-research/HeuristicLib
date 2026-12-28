@@ -134,12 +134,12 @@ These operators work for every candidate type.
 
 ### Replacers
 
-| Operator                 | Does                                                                    | Source            |
-| ------------------------ | ----------------------------------------------------------------------- | ----------------- |
-| `ElitismReplacer`        | Keeps the best `Elites`, a count or a share, of the previous population | De Jong (1975)    |
-| `PlusSelectionReplacer`  | Keeps the best of parents and offspring together                        | Schwefel (1981)   |
-| `CommaSelectionReplacer` | Keeps the best offspring only                                           | Schwefel (1981)   |
-| `ParetoCrowdingReplacer` | Keeps candidates by Pareto rank, then crowding distance                 | Deb et al. (2002) |
+| Operator                 | Does                                                                          | Source            |
+| ------------------------ | ----------------------------------------------------------------------------- | ----------------- |
+| `ElitismReplacer`        | Keeps the best of the offspring and the previous `Elites`, a count or a share | De Jong (1975)    |
+| `PlusSelectionReplacer`  | Keeps the best of parents and offspring together                              | Schwefel (1981)   |
+| `CommaSelectionReplacer` | Keeps the best offspring only                                                 | Schwefel (1981)   |
+| `ParetoCrowdingReplacer` | Keeps candidates by Pareto rank, then crowding distance                       | Deb et al. (2002) |
 
 ### Evaluators and refiners
 

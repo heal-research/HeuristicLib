@@ -89,7 +89,7 @@ If travel times change, a surviving route can have a stale score. Set a [trigger
 
 <Reevaluation>
 
-Each step scores 20 children. The initial population does not advance the trigger, so an interval of two adds parent evaluations at steps 2 and 4.
+Each step scores 19 children, because one elite keeps its place in the population of 20. The initial population does not advance the trigger, so an interval of two adds parent evaluations at steps 2 and 4.
 
 </Reevaluation>
 

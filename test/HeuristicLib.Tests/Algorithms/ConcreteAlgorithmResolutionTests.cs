@@ -186,7 +186,7 @@ public sealed class ConcreteAlgorithmResolutionTests
                 Interceptor = interceptor,
                 Selector = new RandomSelector<int>(),
                 PopulationSize = 1,
-                NumberOfChildren = 1,
+                NumberOfOffspring = 1,
                 MaximumGenerations = 3
             },
             nameof(NSGA2<int>) => new NSGA2<int>

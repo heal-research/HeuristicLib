@@ -42,15 +42,19 @@ public class BuiltInConfigurationChecksTests
     private static readonly Dictionary<string, (Func<ValidationReport> Rejected, string Path, Func<ValidationReport> Accepted)> Settings = new()
     {
         ["GA population"] = Over(Genetic with { PopulationSize = 0 }, "PopulationSize", Genetic with { PopulationSize = 1 }),
+        ["GA offspring"] = Over(Genetic with { Elites = 1.0, NumberOfOffspring = 0 }, "NumberOfOffspring", Genetic with { Elites = 1.0, NumberOfOffspring = 1 }),
+        ["GA offspring that leave a place empty"] = Over(Genetic with { Elites = 1, NumberOfOffspring = 98 }, "NumberOfOffspring", Genetic with { Elites = 1, NumberOfOffspring = 99 }),
+        ["GA undefined share of offspring"] = Over(Genetic with { NumberOfOffspring = double.NaN }, "NumberOfOffspring", Genetic with { NumberOfOffspring = 1.0 }),
+        ["GA infinite share of offspring"] = Over(Genetic with { NumberOfOffspring = double.PositiveInfinity }, "NumberOfOffspring", Genetic with { NumberOfOffspring = double.MaxValue }),
         ["Offspring selection population"] = Over(OffspringSelection with { PopulationSize = 0 }, "PopulationSize", OffspringSelection with { PopulationSize = 1 }),
         ["Offspring selection ramp"] = Over(OffspringSelection with { ComparisonFactor = new LinearComparisonFactor(0, 1), MaximumGenerations = null }, "ComparisonFactor", OffspringSelection with { ComparisonFactor = new LinearComparisonFactor(0, 1), MaximumGenerations = 1 }),
         ["Offspring selection custom schedule"] = Over(OffspringSelection with { ComparisonFactor = new HalfwayFactor(), MaximumGenerations = null }, "ComparisonFactor", OffspringSelection with { ComparisonFactor = new HalfwayFactor() }),
         ["NSGA-II population"] = Over(Nsga with { PopulationSize = 0 }, "PopulationSize", Nsga with { PopulationSize = 1 }),
         ["ES population"] = Over(Strategy with { PopulationSize = 0 }, "PopulationSize", Strategy with { PopulationSize = 1 }),
-        ["ES children"] = Over(Strategy with { NumberOfChildren = 0 }, "NumberOfChildren", Strategy with { NumberOfChildren = 1 }),
-        ["ES without a share of children"] = Over(Strategy with { NumberOfChildren = 0.0 }, "NumberOfChildren", Strategy with { NumberOfChildren = Boundaries.JustAboveZero }),
-        ["ES undefined share of children"] = Over(Strategy with { NumberOfChildren = double.NaN }, "NumberOfChildren", Strategy with { NumberOfChildren = 1.0 }),
-        ["ES infinite share of children"] = Over(Strategy with { NumberOfChildren = double.PositiveInfinity }, "NumberOfChildren", Strategy with { NumberOfChildren = double.MaxValue }),
+        ["ES offspring"] = Over(Strategy with { NumberOfOffspring = 0 }, "NumberOfOffspring", Strategy with { NumberOfOffspring = 1 }),
+        ["ES without a share of offspring"] = Over(Strategy with { NumberOfOffspring = 0.0 }, "NumberOfOffspring", Strategy with { NumberOfOffspring = Boundaries.JustAboveZero }),
+        ["ES undefined share of offspring"] = Over(Strategy with { NumberOfOffspring = double.NaN }, "NumberOfOffspring", Strategy with { NumberOfOffspring = 1.0 }),
+        ["ES infinite share of offspring"] = Over(Strategy with { NumberOfOffspring = double.PositiveInfinity }, "NumberOfOffspring", Strategy with { NumberOfOffspring = double.MaxValue }),
         ["Tournament of an infinite share"] = Over(new TournamentSelector<RealVector>(double.PositiveInfinity), "TournamentSize", new TournamentSelector<RealVector>(double.MaxValue)),
         ["Crowding tournament of an infinite share"] = Over(new ParetoCrowdingTournamentSelector<RealVector>(false) { TournamentSize = double.PositiveInfinity }, "TournamentSize", new ParetoCrowdingTournamentSelector<RealVector>(false) { TournamentSize = double.MaxValue }),
         ["CMA-ES population"] = Over(Cma with { PopulationSize = 1 }, "PopulationSize", Cma with { PopulationSize = 2 }),
@@ -94,6 +98,8 @@ public class BuiltInConfigurationChecksTests
     private static readonly Dictionary<string, (IConfigurationNode Configuration, string? Path)> TotalOrder = new()
     {
         ["GA without elites"] = (Genetic with { Elites = 0 }, null),
+        ["GA without elites and with an offspring for every place"] = (Genetic with { Elites = 0, NumberOfOffspring = 1.0 }, null),
+        ["GA without elites and with more offspring than places"] = (Genetic with { Elites = 0, NumberOfOffspring = 101 }, "NumberOfOffspring"),
         ["GA with an elite"] = (Genetic with { Elites = 1 }, "Elites"),
         ["GA with a share of elites"] = (Genetic with { Elites = Boundaries.JustAboveZero }, "Elites"),
         ["GA with an empty share of elites"] = (Genetic with { Elites = 0.0 }, null),
@@ -151,6 +157,16 @@ public class BuiltInConfigurationChecksTests
 
         Validate(configuration, MultiObjective.Minimize(2)).Diagnostics.Select(diagnostic => diagnostic.Path).ShouldBe(path is null ? [] : [path]);
         Validate(configuration, MultiObjective.WeightedSum([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize], null)).Diagnostics.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void EverySettingOfTheGeneticAlgorithmThatNeedsAChange_IsReportedOnce()
+    {
+        var objectives = MultiObjective.Minimize(2);
+
+        Validate(Genetic with { PopulationSize = 0, NumberOfOffspring = 0 }, SingleObjective.Minimize).Diagnostics.Select(diagnostic => diagnostic.Path).ShouldBe(["PopulationSize", "NumberOfOffspring"]);
+        Validate(Genetic with { Elites = 1, NumberOfOffspring = 101 }, objectives).Diagnostics.Select(diagnostic => diagnostic.Path).ShouldBe(["Elites", "NumberOfOffspring"]);
+        Validate(Genetic with { Elites = 0, NumberOfOffspring = double.PositiveInfinity }, objectives).Diagnostics.Select(diagnostic => diagnostic.Path).ShouldBe(["NumberOfOffspring"]);
     }
 
     [Fact]

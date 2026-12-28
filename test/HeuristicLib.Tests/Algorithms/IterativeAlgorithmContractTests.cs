@@ -225,7 +225,7 @@ internal static class AlgorithmTrial
             MutationStrengthAdaptation = adaptation,
             Selector = new TournamentSelector<RealVector>(2),
             PopulationSize = 6,
-            NumberOfChildren = 8,
+            NumberOfOffspring = 8,
             MaximumGenerations = 5,
             Strategy = strategy
         };

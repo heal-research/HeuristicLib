@@ -42,13 +42,13 @@ public class CustomAnalyzerSpecs
         var evaluations = new Counter();
         var best = Analyzer.BestSoFar(algorithm.Evaluator, clocks: [evaluations.Clock, Clock.Elapsed]);
         var run = algorithm.Substitute(best, algorithm.Evaluator.Invocations.CountingCandidates(evaluations))
-            .TerminatedBy(AfterOperatorCountTerminator.For(problem, evaluations, 48))
+            .TerminatedBy(AfterOperatorCountTerminator.For(problem, evaluations, 46))
             .CreateRun(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         await run.CompleteAsync();
 
         var curve = run.Result(best).Select(point => new TracePoint<long, ObjectiveVector>(point.At(evaluations.Clock), point.Value)).ToArray();
-        run.Result(evaluations).CurrentCount.ShouldBe(48);
+        run.Result(evaluations).CurrentCount.ShouldBe(46);
         curve.ShouldNotBeEmpty();
         run.Result(best).Select(point => new TracePoint<TimeSpan, ObjectiveVector>(point.At(Clock.Elapsed), point.Value)).ShouldAllBe(point => point.Time > TimeSpan.Zero);
     }

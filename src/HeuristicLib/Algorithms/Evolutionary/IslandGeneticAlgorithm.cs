@@ -82,8 +82,8 @@ public record IslandGeneticAlgorithm<TCandidate>
     /// <see cref="IslandSize"/> as the count. The default <see cref="PlusSelectionReplacer{TCandidate}"/> keeps the best of
     /// both. To let every immigrant replace one of the worst residents, also when it is worse itself, use an
     /// <see cref="ElitismReplacer{TCandidate}"/> whose elites are <see cref="IslandSize"/> minus the immigrants from all
-    /// sources. With fewer elites, the island has fewer members until its next generation. With more, the last immigrants
-    /// find no place.
+    /// sources. With fewer elites, the island has fewer members until its next generation. With more, the worst
+    /// of the elites and the immigrants find no place.
     /// </remarks>
     public IOperator<Replacement, TCandidate> ImmigrantReplacer { get; init; } = IslandGeneticAlgorithmDefaults.ImmigrantReplacer<TCandidate>();
 
@@ -100,8 +100,9 @@ public record IslandGeneticAlgorithm<TCandidate>
     /// </summary>
     /// <remarks>
     /// <see cref="CountOrFraction.ToCount"/> describes the rounding, by which a positive share keeps at least one member. A
-    /// value at most zero and <c>NaN</c> keep none. A larger value keeps at most <see cref="IslandSize"/> members, which
-    /// leaves no places for offspring. Immigrants can replace an elite.
+    /// value at most zero and <c>NaN</c> keep none. A larger value keeps at most <see cref="IslandSize"/> members. Each island
+    /// creates one offspring for every place that its elites leave. If they take every place, one offspring is still created
+    /// and competes with them. Immigrants can replace an elite.
     /// </remarks>
     public CountOrFraction Elites { get; init; } = IslandGeneticAlgorithmDefaults.Elites;
 
@@ -210,7 +211,7 @@ public record IslandGeneticAlgorithm<TCandidate>
         var terminator = scope.ResolveOptional(Terminator);
         return new Executor(interceptor, evaluator, reevaluation, creator, crossover, mutator, selector, emigrantSelector, immigrantReplacer, refiner, terminator,
             NumberOfIslands, IslandSize, Math.Max(MigrationInterval, 1), Math.Clamp(Migrants.ToCount(IslandSize), 0, IslandSize), Topology,
-            Elites.ToCount(IslandSize), MaximumGenerations, MutationRate, scope.Problem.Objective);
+            Math.Clamp(Elites.ToCount(IslandSize), 0, IslandSize), MaximumGenerations, MutationRate, scope.Problem.Objective);
     }
 
     private sealed class Executor(
@@ -292,7 +293,8 @@ public record IslandGeneticAlgorithm<TCandidate>
                 members = candidates.ToEvaluated(evaluator.Evaluate(candidates, random.Fork(nameof(Reevaluation))));
             }
 
-            var parents = selector.Select(members, islandSize * 2, random.Fork(nameof(Selector)));
+            var offspringCount = Math.Max(islandSize - Math.Min(elites, members.Count), 1);
+            var parents = selector.Select(members, offspringCount * 2, random.Fork(nameof(Selector)));
             var offspring = crossover.Cross(parents.ToParents(), random.Fork(nameof(Crossover)));
             offspring = mutationRouter.Route(offspring, random.Fork(nameof(Mutator)), (selected, batch, batchRandom) =>
                 selected is null ? batch : selected.Mutate(batch, batchRandom));

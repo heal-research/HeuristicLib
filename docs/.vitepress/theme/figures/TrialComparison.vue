@@ -9,7 +9,7 @@ const ticks = ["0.000001", "0.001", "1", "1,000"];
 const series = data.series.map((row) => ({
     ...row,
     median: (row.qualities[9] + row.qualities[10]) / 2,
-    percent: (row.evaluations / data.budget) * 100 + "%",
+    percent: Math.min(row.evaluations / data.budget, 1) * 100 + "%",
 }));
 const budgetTable = series.map((row) => [row.label, row.evaluations, data.budget]);
 const table = series[0].qualities.map((_, i) => [i + 1, ...series.map((row) => row.qualities[i])]);

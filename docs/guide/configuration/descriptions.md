@@ -18,7 +18,7 @@ The examples build a genetic algorithm for `IAlgorithm<RealVector>` that mutates
 
 ## Read the inputs
 
-The bound genetic algorithm has 13 inputs. These are the ones the example sets or relies on:
+The bound genetic algorithm has 14 inputs. These are the ones the example sets or relies on:
 
 | Key                  | Participation | Required | Accepts null | Value         |
 | -------------------- | ------------- | -------- | ------------ | ------------- |
@@ -31,7 +31,7 @@ The bound genetic algorithm has 13 inputs. These are the ones the example sets o
 | `Selector`           | child         | no       | no           | configuration |
 | `Terminator`         | child         | no       | yes          | configuration |
 
-The others are `Evaluator`, `Reevaluation`, `Refiner`, `Elites` and the inherited `Interceptor`.
+The others are `Evaluator`, `Reevaluation`, `Refiner`, `Elites`, `NumberOfOffspring` and the inherited `Interceptor`.
 
 - `Participation` says whether an input is a setting, a child configuration or a reference to a configuration that the graph defines elsewhere.
 - `IsRequired` means that a document must supply the key. `IsNullable` says whether it accepts an explicit null. A required input can still accept null.

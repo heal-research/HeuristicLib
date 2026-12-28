@@ -540,7 +540,7 @@ public class PractitionerUsageSpecs
         var algorithm = new EvolutionStrategy<RealVector>
         {
             PopulationSize = 8,
-            NumberOfChildren = 8,
+            NumberOfOffspring = 8,
             Strategy = EvolutionStrategyType.Plus,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
             Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),

@@ -46,7 +46,7 @@ public sealed class SelfAdaptationSpecs
                     new SinglePointCrossover().On(stepSizes.ObjectParameters),
                     new UniformArithmeticCrossover().On(stepSizes.StepSizes)),
                 populationSize: 10,
-                numberOfChildren: 40,
+                numberOfOffspring: 40,
                 maximumGenerations: 150)
             .Decoded(stepSizes);
 
@@ -70,7 +70,7 @@ public sealed class SelfAdaptationSpecs
                     new ConstantVectorCreator(1.0).On(stepSize.StepSizes)),
                 mutator: new LogNormalSelfAdaptiveMutator(),
                 populationSize: 10,
-                numberOfChildren: 40,
+                numberOfOffspring: 40,
                 maximumGenerations: 150)
             .Decoded(stepSize);
 
@@ -95,7 +95,7 @@ public sealed class SelfAdaptationSpecs
                     new ConstantVectorCreator(0.0).On(stepSizes.StepSizes)),
                 mutator: new LogNormalSelfAdaptiveMutator(),
                 populationSize: 10,
-                numberOfChildren: 40,
+                numberOfOffspring: 40,
                 maximumGenerations: 150)
             .Decoded(stepSizes);
 
@@ -126,7 +126,7 @@ public sealed class SelfAdaptationSpecs
                     problem.SearchSpace.CombineCrossovers(new OrderCrossover(), new SinglePointCrossover()).On(stepSizes.ObjectParameters),
                     new UniformArithmeticCrossover().On(stepSizes.StepSizes)),
                 populationSize: 10,
-                numberOfChildren: 40,
+                numberOfOffspring: 40,
                 maximumGenerations: 150)
             .Decoded(stepSizes);
 

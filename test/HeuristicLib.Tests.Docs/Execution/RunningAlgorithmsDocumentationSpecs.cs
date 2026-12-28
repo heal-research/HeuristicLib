@@ -70,8 +70,8 @@ public class RunningAlgorithmsDocumentationSpecs
         var overshooting = unlimited.LimitedToCandidates(unlimited.Evaluator, 25).CreateRun(problem, RandomNumberGenerator.Create(seed: 1),
             [unlimited.Evaluator.Invocations.CountingCandidates(overshootEvaluations)], cancellationToken: cancellationToken);
         await overshooting.CompleteAsync();
-        // The third batch of ten candidates crosses the budget and is finished.
-        overshooting.Result(overshootEvaluations).CurrentCount.ShouldBe(30);
+        // Ten candidates and two generations of nine: the last one crosses the budget and is finished.
+        overshooting.Result(overshootEvaluations).CurrentCount.ShouldBe(28);
 
         Best(await byTarget.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: cancellationToken)).ShouldBeLessThanOrEqualTo(0.01);
         byTime.MaximumDuration.ShouldBe(TimeSpan.FromSeconds(30));
