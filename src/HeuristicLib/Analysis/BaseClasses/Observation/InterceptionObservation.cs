@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -11,6 +12,7 @@ namespace HEAL.HeuristicLib.Analysis;
 /// The search space and problem are read at the candidate's interfaces, so an observation fits every run over the
 /// candidate.
 /// </remarks>
+[ConfigurationOption("Interception")]
 public sealed record InterceptionObservation<TCandidate, TSearchState>(
     IOperator<Interception<TSearchState>, TCandidate> Interceptor,
     TSearchState UntransformedState,

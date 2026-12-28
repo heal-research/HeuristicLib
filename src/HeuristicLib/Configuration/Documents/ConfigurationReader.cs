@@ -44,6 +44,10 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
         return diagnostics.Count == 0 ? Construct(root!) : throw ValidationReport.Failure(Summary, ValidationReport.Of(diagnostics).Diagnostics);
     }
 
+    /// <summary>The instance of each named definition that the root reaches, after construction.</summary>
+    internal IReadOnlyDictionary<string, IConfigurationNode> Named =>
+        named.ToDictionary(pair => pair.Key, pair => pair.Value!.Instance!, StringComparer.Ordinal);
+
     private Plan? PlanRoot(Type slot)
     {
         binder.ResolveReferences(slot);

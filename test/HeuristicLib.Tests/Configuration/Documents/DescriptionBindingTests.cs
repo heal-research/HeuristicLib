@@ -19,13 +19,16 @@ public sealed class DescriptionBindingTests
             ["TCandidate"] = typeof(RealVector),
             ["TSearchState"] = typeof(State),
             ["TOperation"] = typeof(Mutation),
-            ["TObservation"] = typeof(AlgorithmCallObservation<RealVector, State>),
             ["T"] = typeof(long),
             ["TKey"] = typeof(string)
         };
         foreach (var (id, type) in Catalog.Types)
         {
             var open = Catalog.Describe(id);
+            // This wrapper observes calls of an operator, not of an algorithm.
+            arguments["TObservation"] = type == typeof(ObservedOperator<,,>)
+                ? typeof(MutationObservation<RealVector>)
+                : typeof(AlgorithmCallObservation<RealVector, State>);
             var slot = type.IsGenericTypeDefinition
                 ? type.MakeGenericType([.. type.GetGenericArguments().Select(argument => arguments[argument.Name])])
                 : type;

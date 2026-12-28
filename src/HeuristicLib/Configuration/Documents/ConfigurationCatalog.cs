@@ -279,10 +279,31 @@ public sealed class ConfigurationCatalog
     /// <summary>Constructs a document for a root contract selected by the host at runtime.</summary>
     public IConfigurationNode Build(ConfigurationDocument document, Type rootType)
     {
+        return Build(document, rootType, out _);
+    }
+
+    /// <summary>Constructs the root and also returns the instance of each named definition that it uses.</summary>
+    /// <param name="document">The document to construct.</param>
+    /// <param name="named">
+    /// The instances by the identifiers of the document, for example to read the result of an analyzer from a run. They are
+    /// already placed in the root.
+    /// </param>
+    /// <inheritdoc cref="Build{T}(ConfigurationDocument)" path="/typeparam|/remarks"/>
+    public T Build<T>(ConfigurationDocument document, out IReadOnlyDictionary<string, IConfigurationNode> named) where T : class, IConfigurationNode
+    {
+        return (T)Build(document, typeof(T), out named);
+    }
+
+    /// <summary>Constructs a document for a root contract selected by the host at runtime and also returns its named instances.</summary>
+    /// <inheritdoc cref="Build{T}(ConfigurationDocument, out IReadOnlyDictionary{string, IConfigurationNode})" path="/param"/>
+    public IConfigurationNode Build(ConfigurationDocument document, Type rootType, out IReadOnlyDictionary<string, IConfigurationNode> named)
+    {
         RequireRootType(rootType);
         CheckDocument(document).ThrowIfInvalid();
-        var root = new ConfigurationReader(Types, document, settings).Build(rootType);
+        var reader = new ConfigurationReader(Types, document, settings);
+        var root = reader.Build(rootType);
         RequireExposed(root, "", new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance));
+        named = reader.Named;
         return root;
     }
 
@@ -328,5 +349,15 @@ public sealed class ConfigurationCatalog
     public ConfigurationDocument Export(IConfigurationNode root)
     {
         return new ConfigurationWriter(Types, identifiers, settings).Write(root);
+    }
+
+    /// <summary>Captures a configuration graph and stores the given configurations as definitions with the given names.</summary>
+    /// <param name="root">The configuration to save.</param>
+    /// <param name="named">Configurations below the root, such as an analyzer whose result a program reads after loading.</param>
+    /// <exception cref="ArgumentException">Two names have the same configuration, or the root does not hold a named one.</exception>
+    /// <inheritdoc cref="Export(IConfigurationNode)" path="/exception"/>
+    public ConfigurationDocument Export(IConfigurationNode root, IReadOnlyDictionary<string, IConfigurationNode> named)
+    {
+        return new ConfigurationWriter(Types, identifiers, settings, named).Write(root);
     }
 }

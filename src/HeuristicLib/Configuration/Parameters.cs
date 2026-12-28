@@ -39,6 +39,9 @@ public interface IParameter
     // Whether the owner runs this parameter's children on another problem, which a walk over the configuration cannot know.
     internal bool HasOtherProblem => false;
 
+    // Whether the value is data even when it is a delegate, so that no configuration can be hidden in it.
+    internal bool IsData => false;
+
     // Whether the value is a list whose entries are places in the graph, which a path indexes.
     internal bool HoldsList => false;
 
@@ -233,6 +236,8 @@ public sealed class SettingParameter<TOwner, TValue>(string name, Func<TOwner, T
     public object? GetValue(IConfigurationNode owner) => get((TOwner)owner);
 
     public IReadOnlyList<IConfigurationNode> GetChildren(IConfigurationNode owner) => [];
+
+    bool IParameter.IsData => true;
 
     IConfigurationNode IParameter.Rewrite(IConfigurationNode owner, ISlotRewriter rewriter) => owner;
 }

@@ -38,7 +38,9 @@ public sealed class ConfigurationChoiceSpecs
     public void OfferOnlyTheOptionsAHostSupports()
     {
         var catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly)
-            .WhereOption((name, _) => name == "Iterations");
+            .WhereOption((name, _) => name == "Iterations")
+            // Without an operator observation, this wrapper has nothing left to choose.
+            .Where((id, _) => id != "ObservedOperator");
 
         var observation = catalog.Describe("CountedAlgorithm").Parameters["Observation"];
 

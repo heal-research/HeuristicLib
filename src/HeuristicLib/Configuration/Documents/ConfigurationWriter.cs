@@ -6,9 +6,11 @@ namespace HEAL.HeuristicLib.Configuration;
 /// <summary>Export the effective graph, including inherited defaults, by configuration identity.</summary>
 /// <remarks>Use one writer per export or check. Locations are relative to the root, as when validating a graph. Export
 /// messages prefix them with <c>root</c>.</remarks>
-internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> types, IReadOnlyDictionary<Type, string> identifiers, ConfigurationSettings conversions)
+internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> types, IReadOnlyDictionary<Type, string> identifiers, ConfigurationSettings conversions,
+    IReadOnlyDictionary<string, IConfigurationNode>? named = null)
 {
-    private readonly Dictionary<IConfigurationNode, string?> names = new(ReferenceEqualityComparer.Instance);
+    // The identifier of each node that becomes a definition of its own, because the caller names it or because it has several places.
+    private readonly Dictionary<IConfigurationNode, string?> names = Names(named);
     // The number of levels that a counted node spans, or zero while its children are being counted.
     private readonly Dictionary<IConfigurationNode, int> heights = new(ReferenceEqualityComparer.Instance);
     // The declared parameters of each counted node, or null for a declaration that throws.
@@ -26,6 +28,9 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
     public ConfigurationDocument Write(IConfigurationNode root)
     {
         var document = Export(root);
+        var absent = named?.Keys.Where(id => !definitions.ContainsKey(id)).Order(StringComparer.Ordinal).FirstOrDefault();
+        if (absent is not null)
+            throw new ArgumentException($"'{absent}' names a configuration that the document does not store below its root.", nameof(named));
         CheckSize(document);
         CheckTypes(document, root.GetType());
         return document;
@@ -137,13 +142,13 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
         }
         if (known)
         {
-            names[node] ??= $"node{++nextId}";
+            names[node] ??= NextId();
             return height;
         }
         if (tooDeep)
             return 0;
 
-        names.Add(node, null);
+        names.TryAdd(node, null);
         heights.Add(node, 0);
         parameters.Add(node, ReadParameters(node, location));
         var below = 0;
@@ -168,6 +173,26 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
             }
         }
         return heights[node] = below + 1;
+    }
+
+    private string NextId()
+    {
+        string id;
+        do
+            id = $"node{++nextId}";
+        while (named?.ContainsKey(id) == true);
+        return id;
+    }
+
+    private static Dictionary<IConfigurationNode, string?> Names(IReadOnlyDictionary<string, IConfigurationNode>? named)
+    {
+        var names = new Dictionary<IConfigurationNode, string?>(ReferenceEqualityComparer.Instance);
+        foreach (var (id, node) in named ?? ImmutableDictionary<string, IConfigurationNode>.Empty)
+        {
+            if (!names.TryAdd(node, id))
+                throw new ArgumentException($"'{id}' and '{names[node]}' name the same configuration.", nameof(named));
+        }
+        return names;
     }
 
     // Reports a declaration that throws and returns null for it. A list declared before its descriptors holds nulls, which the

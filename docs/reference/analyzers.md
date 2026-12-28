@@ -65,3 +65,5 @@ Retention decides which computed values a trace keeps. [Apply all four policies 
 | `TraceRetention.OnChange()`         | A value that differs from the previous one, the default for best-so-far |
 | `TraceRetention.EveryNth(n)`        | Every n-th value                                                        |
 | `TraceRetention.LatestOnly()`       | Only the latest value                                                   |
+
+Each method creates a public record, such as `EveryNthRetention` with its `Interval`. Two policies with the same settings are equal. A policy of your own is a record that derives from `TraceRetention`.

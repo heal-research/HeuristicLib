@@ -39,7 +39,7 @@ public static class Analyzer
     /// <param name="objectiveComparer">Orders objective vectors; when omitted, each observation's problem must supply a total order.</param>
     public static BestSoFarAnalyzer<TCandidate> BestSoFar<TCandidate>(IReadOnlyList<IClock>? clocks = null,
         TraceRetention? retention = null, IComparer<ObjectiveVector>? objectiveComparer = null) =>
-        new(null, clocks, retention, objectiveComparer);
+        new(evaluator: null, clocks, retention, objectiveComparer);
 
     /// <summary>Records improvements at the named evaluator, counting its evaluated candidates.</summary>
     /// <param name="evaluator">The evaluator to observe, matched by reference, including any wrapper explicitly named.</param>

@@ -262,6 +262,9 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
     {
         foreach (var (declared, item) in Children(definition, description))
         {
+            // The choice alone decides its argument. A child may also accept a base type of the chosen one.
+            if (description.TypeChoices.Any(choice => GenericBinding.MentionedParameters(declared.ValueType).Contains(choice.Parameter)))
+                continue;
             var slot = KnownSlot(declared.ValueType, description.ConfigurationType, arguments);
             var actual = slot.ContainsGenericParameters ? TypeOf(item, slot) : null;
             if (actual is not null)

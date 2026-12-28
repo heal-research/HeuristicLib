@@ -230,6 +230,10 @@ An `IComparer<ObjectiveVector>` changes only this trace’s rankings. `Objective
 
 To follow progress by dominance instead of imposing an order, measure the accumulated front. [Track progress toward the front](/examples/multi-objective#track-progress-toward-the-front) traces its hypervolume with the Experimental package.
 
+## Saved algorithms
+
+A best-so-far analyzer that you place with `Substitute` is [saved with the algorithm](/guide/configuration/persistence#save-an-analysis-with-the-search). A trace, an aggregate or a callback holds a function, so attach it after loading.
+
 ## Experiments
 
 An experiment runs the parameter candidates of its grids on each problem and repetition. Pass the same analyzers in the list of its `CreateRun` and read each trial's result through `trial.Run.Result(analyzer)`. [Experiments](/guide/execution/experiments#add-analysis) shows how placement works when parameter candidates vary.

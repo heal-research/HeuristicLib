@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -8,6 +9,7 @@ namespace HEAL.HeuristicLib.Analysis;
 /// The search space and problem are read at the candidate's interfaces, so an observation fits every run over the
 /// candidate.
 /// </remarks>
+[ConfigurationOption("Crossover")]
 public sealed record CrossoverObservation<TCandidate>(
     IOperator<Crossover, TCandidate> Crossover,
     ValueArray<Parents<TCandidate>> Parents,

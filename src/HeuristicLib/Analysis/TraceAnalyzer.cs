@@ -23,10 +23,17 @@ namespace HEAL.HeuristicLib;
 /// </remarks>
 public sealed class TraceAnalyzer<TObservation, TValue> : Analyzer<Trace<TValue>>, IObservationReceiver<TObservation>
 {
+    // The wrapper that holds a placed analyzer says what it observes, so this is not a parameter.
+#pragma warning disable HLib0004
     private readonly ValueArray<ObservationSource<TObservation>> sources;
-    private readonly ValueArray<IClock> clocks;
-    private readonly TraceRetention retention;
-    private readonly Func<Func<TObservation, TValue>> createValue;
+#pragma warning restore HLib0004
+
+    private ValueArray<IClock> Clocks { get; }
+
+    private TraceRetention Retention { get; }
+
+    // Creates the function of one run.
+    private Func<Func<TObservation, TValue>> Value { get; }
 
     internal TraceAnalyzer(IReadOnlyList<ObservationSource<TObservation>> sources, Func<Func<TObservation, TValue>> createValue,
         IReadOnlyList<IClock>? clocks, TraceRetention? retention)
@@ -35,10 +42,24 @@ public sealed class TraceAnalyzer<TObservation, TValue> : Analyzer<Trace<TValue>
         this.sources = [.. sources.DistinctBy(static source => source.Configuration, ReferenceEqualityComparer.Instance)];
         if (this.sources.Count == 0)
             throw new InvalidOperationException("A trace analyzer requires at least one observation source.");
-        this.clocks = [.. (clocks ?? []).Distinct()];
-        this.retention = retention ?? TraceRetention.EveryObservation();
-        this.createValue = createValue;
+        Clocks = [.. (clocks ?? []).Distinct()];
+        Retention = retention ?? TraceRetention.EveryObservation();
+        Value = createValue;
     }
+
+    /// <summary>The function. A walk does not enter it, and a document cannot store it.</summary>
+    public static SettingParameter<TraceAnalyzer<TObservation, TValue>, Func<Func<TObservation, TValue>>> ValueParameter { get; } = new(nameof(Value),
+        static trace => trace.Value, static (trace, value) => new(trace.sources, value, trace.Clocks, trace.Retention));
+
+    public static ListParameter<TraceAnalyzer<TObservation, TValue>, IClock> ClocksParameter { get; } = new(nameof(Clocks), static trace => trace.Clocks,
+        static (trace, value) => new(trace.sources, trace.Value, value, trace.Retention));
+
+    public static Parameter<TraceAnalyzer<TObservation, TValue>, TraceRetention> RetentionParameter { get; } = new(nameof(Retention), static trace => trace.Retention,
+        static (trace, value) => new(trace.sources, trace.Value, trace.Clocks, value));
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [ValueParameter, ClocksParameter, RetentionParameter];
+
+    public IReadOnlyList<IParameter> GetParameters() => Parameters;
 
     /// <summary>Lists only source recordings; clocks place nothing through this trace.</summary>
     protected override IReadOnlyList<ISubstitution> CreateSubstitutions() =>
@@ -51,7 +72,7 @@ public sealed class TraceAnalyzer<TObservation, TValue> : Analyzer<Trace<TValue>
 
     /// <inheritdoc/>
     public override Trace<TValue> CreateExecutionNode(ResolutionScope scope) =>
-        new Trace<TObservation, TValue>(createValue(), [.. clocks], [.. clocks.Select(clock => scope.Results.Result(clock))], retention.CreateDecider<TValue>());
+        new Trace<TObservation, TValue>(Value(), [.. Clocks], [.. Clocks.Select(clock => scope.Results.Result(clock))], Retention.CreateDecider<TValue>());
 }
 
 /// <summary>A run's trace: the entries a trace analyzer recorded, read through immutable snapshots.</summary>

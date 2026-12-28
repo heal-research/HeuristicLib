@@ -101,13 +101,15 @@ public sealed class ConfigurationDescription
         if (field is not null)
             throw new InvalidOperationException($"{field.Name}: required field is unsupported; declare a required property.");
 
-        // A semantic choice selects a type argument. It has no instance parameter, and no other input may determine that argument.
+        // A semantic choice selects a type argument. It has no instance parameter, and no setting may determine that argument.
+        // A child slot may mention it, because a child that disagrees with the choice does not fit its slot.
         var choices = ImmutableArray.CreateBuilder<TypeChoice>();
         foreach (var (name, parameter) in TypeChoice.Declared(type))
         {
             if (inputs.ContainsKey(name))
                 throw new InvalidOperationException($"{name}: duplicate parameter on '{id}'.");
-            var other = type.ContainsGenericParameters ? declared.FirstOrDefault(input => GenericBinding.MentionedParameters(input.ValueType).Contains(parameter)) : null;
+            var other = type.ContainsGenericParameters ? declared.FirstOrDefault(input => inputs[input.Name].Participation == ParameterParticipation.Setting
+                && GenericBinding.MentionedParameters(input.ValueType).Contains(parameter)) : null;
             if (other is not null)
                 throw new InvalidOperationException($"{name}: '{id}' also determines {parameter.Name} through '{other.Name}'.");
             var argument = TypeArguments[parameter.GenericParameterPosition];

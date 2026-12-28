@@ -45,11 +45,23 @@ A general trace composes sources, a function, retention and explicit clocks. It 
 
 Trace functions are runtime delegates. They are neither comparable nor serializable values. A caller's delegate may deliberately capture shared mutable state, as developer guidelines § 4.8 allows. That state remains the caller's responsibility. Public trace construction never exposes an execution scope.
 
-Retention is an immutable policy that creates a per-result decider. Best-so-far state is created by the trace's per-run state factory. Neither is an execution configuration, and neither is resolved as a child through a scope.
+Retention is an immutable policy that creates a per-result decider. `TraceRetention` is a record that compares by value and a configuration without an execution node, like the strategies of developer guidelines § 4.8: its analyzer declares it as a child, so documents store it and substitutions reach its settings, and no scope resolves it. Best-so-far state is created by the trace's per-run state factory and is no configuration.
 
 A best-so-far object keeps the running best across observations: `BestSoFar` the best objective vector, and `BestSoFar<T>` any other value, ranked by the objective vector its selector reads. The first directions it receives fix it. Other directions or another dimensionality throw. Accumulation is an analyzer concern, not an operator role: summaries and accumulation are functions of the observation, and accumulation keeps its state in an object the function captures or in an `Aggregate` ([Accumulating analyzers](#accumulating-analyzers)).
 
 A per-result `RetentionDecider<TValue>.Decide` returns `Append`, `ReplaceLatest` or `Skip`. Retention runs after the value function and never skips its computation. An unknown decision fails at collection.
+
+## Placed analyzers as configurations
+
+`IObservationReceiver<TObservation>` derives from `IConfigurationNode`, so the receiver of a placed wrapper is an ordinary child. A walk, a substitution, a parameter path and a document reach the analyzer, its clocks and the counters below them. A document stores no separate list of analyzers.
+
+An analyzer declares what creates its result and never what it observes. The wrapper that holds a placed analyzer already says what it observes. A declared source would hold the operator a second time. Placing another wrapper on that operator would then rebuild the analyzer, and the caller could no longer read its result by reference. `BestSoFarAnalyzer`, `TraceAnalyzer` and `AggregateAnalyzer` therefore keep their sources in fields that suppress `HLib0004`. The parameters of the analyzer alone do not restore these sources, so a document has to save the configuration that holds the analyzer.
+
+A substitution that replaces a counter below a clock also rebuilds the analyzer that holds the clock. Read the result with the rebuilt analyzer, which the substituted configuration holds.
+
+`TraceAnalyzer`, `AggregateAnalyzer` and the analyzer of `Callback` declare their functions as `SettingParameter`. Exporting then reports `runtime-only` at the function. A run also does not treat such a function as a place that could hide a configuration, unlike any other delegate.
+
+The observation is a semantic choice. `ObservedOperator` and `ObservedAlgorithm` mark their `TObservation` with `[ConfigurationChoice("Observation")]`, and each observation record is a `[ConfigurationOption]`. The core has no analyzer of an algorithm that can be saved, so only analyzers of other assemblies fill the receiver of an `ObservedAlgorithm` in a document.
 
 ## Accumulating analyzers
 
