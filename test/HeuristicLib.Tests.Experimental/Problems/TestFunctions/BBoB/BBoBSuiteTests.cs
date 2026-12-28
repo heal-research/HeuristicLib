@@ -55,4 +55,15 @@ public class BBoBSuiteTests
     {
         Should.Throw<ArgumentOutOfRangeException>(() => BBoBSuite.GetProblem(function, dimension, 1));
     }
+
+    [Theory]
+    [MemberData(nameof(FunctionNumbers))]
+    public void Evaluate_WithWrongLengthVector_ThrowsArgumentException(int function)
+    {
+        var problem = BBoBSuite.GetProblem(function, 3, 1);
+
+        Should.Throw<ArgumentException>(() => problem.Evaluate(new RealVector(0.5)));
+        Should.Throw<ArgumentException>(() => problem.Evaluate(new RealVector(0.5, -0.5)));
+        Should.Throw<ArgumentException>(() => problem.Evaluate(new RealVector(0.5, -0.5, 0.25, 0.1)));
+    }
 }
