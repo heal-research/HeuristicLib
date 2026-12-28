@@ -201,7 +201,7 @@ public sealed class CompositeRepresentationSpecs
 
         public RealVector Get(RealVector vector) => new(Indices.Select(index => vector[index]));
         public RealVector With(RealVector vector, RealVector values) => new(vector.Select((value, index) => index >= Start && index < Start + Count ? values[index - Start] : value));
-        public BoundedRealVectorSearchSpace SearchSpace(BoundedRealVectorSearchSpace searchSpace) => new(Count, new RealVector(Indices.Select(searchSpace.GetMinimum)), new RealVector(Indices.Select(searchSpace.GetMaximum)));
+        public BoundedRealVectorSearchSpace DeriveSearchSpace(BoundedRealVectorSearchSpace searchSpace) => new(Count, new RealVector(Indices.Select(searchSpace.GetMinimum)), new RealVector(Indices.Select(searchSpace.GetMaximum)));
     }
 
     private sealed record Plan(Permutation Order, Machine Machine);
@@ -222,14 +222,14 @@ public sealed class CompositeRepresentationSpecs
         {
             public Permutation Get(Plan plan) => plan.Order;
             public Plan With(Plan plan, Permutation order) => plan with { Order = order };
-            public PermutationSearchSpace SearchSpace(PlanSpace searchSpace) => searchSpace.Orders;
+            public PermutationSearchSpace DeriveSearchSpace(PlanSpace searchSpace) => searchSpace.Orders;
         }
 
         public sealed record MachineComponent : ICandidateComponent<Plan, PlanSpace, Machine, MachineSpace>
         {
             public Machine Get(Plan plan) => plan.Machine;
             public Plan With(Plan plan, Machine machine) => plan with { Machine = machine };
-            public MachineSpace SearchSpace(PlanSpace searchSpace) => searchSpace.Machines;
+            public MachineSpace DeriveSearchSpace(PlanSpace searchSpace) => searchSpace.Machines;
         }
     }
 
@@ -247,14 +247,14 @@ public sealed class CompositeRepresentationSpecs
         {
             public BoolVector Get(Machine machine) => machine.Enabled;
             public Machine With(Machine machine, BoolVector enabled) => machine with { Enabled = enabled };
-            public BoolVectorSearchSpace SearchSpace(MachineSpace searchSpace) => searchSpace.EnabledMachines;
+            public BoolVectorSearchSpace DeriveSearchSpace(MachineSpace searchSpace) => searchSpace.EnabledMachines;
         }
 
         public sealed record SpeedsComponent : ICandidateComponent<Machine, MachineSpace, RealVector, BoundedRealVectorSearchSpace>
         {
             public RealVector Get(Machine machine) => machine.Speeds;
             public Machine With(Machine machine, RealVector speeds) => machine with { Speeds = speeds };
-            public BoundedRealVectorSearchSpace SearchSpace(MachineSpace searchSpace) => searchSpace.MachineSpeeds;
+            public BoundedRealVectorSearchSpace DeriveSearchSpace(MachineSpace searchSpace) => searchSpace.MachineSpeeds;
         }
     }
 

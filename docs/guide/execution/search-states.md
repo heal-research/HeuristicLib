@@ -28,7 +28,7 @@ The counter in this example belongs to the consumer. The state contains search d
 
 The best score stays at `3.1857` in the reports of generations 10 through 30. That alone cannot tell you whether the population has stopped changing. Compare the median or count distinct candidates with an [analyzer](/guide/execution/observability-and-analysis).
 
-Some algorithms keep their population in a state of their own, such as the layers of `AlpsState<T>`. Such a state implements `IPopulationState<TCandidate>`, which gives all its candidates as one population. Population traces such as `TracePopulationQuality` and terminators such as `TargetTerminator` and `StagnationTerminator` read that interface, so they work with every state that has a population.
+Some algorithms keep their population in a state of their own, such as the layers of `AlpsState<T>` or the islands of `IslandState<T>`. Such a state implements `IPopulationState<TCandidate>`, which gives all its candidates as one population. Population traces such as `TracePopulationQuality` and terminators such as `TargetTerminator` and `StagnationTerminator` read that interface, so they work with every state that has a population.
 
 ### What CMA-ES keeps between generations
 

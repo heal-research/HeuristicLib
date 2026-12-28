@@ -15,5 +15,5 @@ public sealed record WholeCandidate<TCandidate, TSearchSpace> : ICandidateCompon
 
     public TCandidate With(TCandidate composite, TCandidate component) => component;
 
-    public TSearchSpace SearchSpace(TSearchSpace searchSpace) => searchSpace;
+    public TSearchSpace DeriveSearchSpace(TSearchSpace searchSpace) => searchSpace;
 }

@@ -48,7 +48,7 @@ internal sealed record AuxiliaryProblemMutator<TCompositeCandidate, TCompositeSe
     protected override IMutationExecutor<TCompositeCandidate> CreateExecutor<TSearchState>(ResolutionScope<TCompositeCandidate, TCompositeSearchSpace, TCompositeProblem, TSearchState> scope)
     {
         var problem = ComponentProblem.Get(scope.Problem);
-        if (!Equals(problem.SearchSpace, Component.SearchSpace(scope.SearchSpace)))
+        if (!Equals(problem.SearchSpace, Component.DeriveSearchSpace(scope.SearchSpace)))
         {
             throw new InvalidOperationException($"The {ComponentProblem.Name} problem does not search the space of the {Component.Name} component.");
         }

@@ -10,31 +10,6 @@ public sealed class AlgorithmRandomStreamTests
     private readonly StreamRecorder recorder = new();
 
     [Fact]
-    public void AlpsGeneticAlgorithm_GivesEveryOperatorCallItsOwnStream()
-    {
-        var algorithm = new AlpsGeneticAlgorithm<RealVector>
-        {
-            Creator = recorder.Record(new UniformDistributedCreator()),
-            Selector = recorder.Record(new RandomSelector<AgedCandidate<RealVector>>()),
-            Crossover = recorder.Record(new SinglePointCrossover()),
-            Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
-            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
-            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
-            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, AlpsState<RealVector>>()),
-            LayerSize = 4,
-            AgeGap = 1,
-            MutationRate = 1,
-            MaximumGenerations = 3
-        };
-
-        Run(algorithm);
-
-        // Every generation reseeds the bottom layer and opens a layer. Reseeding calls create, refine and evaluate, and each
-        // other layer calls select, cross, mutate, refine and evaluate. Each of the three iterations: intercept.
-        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (3 + 5) + (3 + 5 + 5) + 3);
-    }
-
-    [Fact]
     public void OpenEndedRelevantAllelesPreservingGeneticAlgorithm_GivesEveryOperatorCallItsOwnStream()
     {
         var algorithm = new OpenEndedRelevantAllelesPreservingGeneticAlgorithm<RealVector>

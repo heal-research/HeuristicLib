@@ -28,7 +28,7 @@ public sealed class ConfigurationCatalogTests
 
         // Export states the defaults the configuration took instead of relying on the library's current ones.
         string TypeAt(string path) => document.GetParameterValue(path).ShouldBeOfType<ConfigurationDefinition>().Type;
-        document.GetParameterValue("Elites").ShouldBe(new Value.Integer(GeneticAlgorithmDefaults.Elites));
+        document.GetParameterValue("Elites").ShouldBe(new Value.Integer(GeneticAlgorithmDefaults.Elites.Count!.Value));
         Catalog.Types[TypeAt("Selector")].ShouldBe(typeof(TournamentSelector<>));
         Catalog.Types[TypeAt("Evaluator")].ShouldBe(typeof(ProblemEvaluator<>));
 

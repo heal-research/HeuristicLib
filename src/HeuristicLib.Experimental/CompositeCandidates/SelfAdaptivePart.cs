@@ -27,8 +27,8 @@ public sealed record SelfAdaptivePart<TObject, TObjectSearchSpace, TPart, TPartS
         return new SelfAdaptiveCandidate<TObject, TStrategy>(Part.With(composite.ObjectParameters, component.ObjectParameters), component.StrategyParameters);
     }
 
-    public SelfAdaptiveSearchSpace<TPart, TPartSearchSpace, TStrategy, TStrategySearchSpace> SearchSpace(SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrategy, TStrategySearchSpace> searchSpace)
+    public SelfAdaptiveSearchSpace<TPart, TPartSearchSpace, TStrategy, TStrategySearchSpace> DeriveSearchSpace(SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrategy, TStrategySearchSpace> searchSpace)
     {
-        return new SelfAdaptiveSearchSpace<TPart, TPartSearchSpace, TStrategy, TStrategySearchSpace>(Part.SearchSpace(searchSpace.ObjectParameterSpace), searchSpace.StrategyParameterSpace);
+        return new SelfAdaptiveSearchSpace<TPart, TPartSearchSpace, TStrategy, TStrategySearchSpace>(Part.DeriveSearchSpace(searchSpace.ObjectParameterSpace), searchSpace.StrategyParameterSpace);
     }
 }

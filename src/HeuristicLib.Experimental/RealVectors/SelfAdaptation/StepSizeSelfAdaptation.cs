@@ -44,14 +44,14 @@ public sealed record StepSizeSelfAdaptation<TCandidate, TSearchSpace>(
     /// <exception cref="InvalidOperationException">
     /// <see cref="MinimumStepSize"/> is not valid by <see cref="StepSizeSelfAdaptation.IsValidMinimumStepSize"/>.
     /// </exception>
-    public SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace> SearchSpace(TSearchSpace searchSpace)
+    public SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace> DeriveSearchSpace(TSearchSpace searchSpace)
     {
         if (!StepSizeSelfAdaptation.IsValidMinimumStepSize(MinimumStepSize))
         {
             throw new InvalidOperationException($"{nameof(MinimumStepSize)} is {MinimumStepSize}, which bounds no step size; it must be a number up to {double.MaxValue}.");
         }
 
-        var length = StepSizePerPosition ? AdaptedComponent.SearchSpace(searchSpace).Length : 1;
+        var length = StepSizePerPosition ? AdaptedComponent.DeriveSearchSpace(searchSpace).Length : 1;
         return new SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>(
             searchSpace, new BoundedRealVectorSearchSpace(length, MinimumStepSize, double.MaxValue));
     }

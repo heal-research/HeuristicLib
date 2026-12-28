@@ -134,7 +134,7 @@ public sealed class SelfAdaptationSpecs
 
         var best = Best(state.Population, problem.Objective);
         best.Candidate.StrategyParameters.ShouldAllBe(stepSize => stepSize < 0.5);
-        state.Population.Candidates.ShouldAllBe(candidate => stepSizes.SearchSpace(problem.SearchSpace).Contains(candidate));
+        state.Population.Candidates.ShouldAllBe(candidate => stepSizes.DeriveSearchSpace(problem.SearchSpace).Contains(candidate));
     }
 
     private static EvaluatedCandidate<TCandidate> Best<TCandidate>(Population<TCandidate> population, ObjectiveDirections objective)

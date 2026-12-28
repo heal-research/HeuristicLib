@@ -27,7 +27,7 @@ Candidates are the values that algorithms and operators manipulate directly. Use
 Related terms:
 
 - `Evaluated candidate`: a candidate paired with the objective vector produced by evaluating it. Use it when the distinction between the searched object and its evaluation matters. An evaluated candidate is not necessarily final, optimal, or selected for future search steps.
-- `Genotype`: `Alias`. Use when an evolutionary-algorithm-flavored distinction between encoded representation and phenotype/domain expression is useful.
+- `Genotype`: a candidate that a [decoder](#decoder) maps to a candidate of the problem. Use it when the searched value differs from the value the problem evaluates.
 - `Solution`: `Alias`. Use in user-facing or domain-facing prose when the candidate is discussed as a possible answer to the problem. Avoid solution when the distinction between unevaluated and evaluated candidates matters.
 
 See [Representation](#representation), [Search space](#search-space), [Search state](#search-state).
@@ -494,9 +494,24 @@ In HeuristicLib, a representation is usually reflected by the candidate type and
 Related terms:
 
 - `Encoding`: `Alias`. Common in evolutionary-algorithm literature.
-- `Genotype`: related evolutionary-algorithm term for the encoded candidate.
+- `Genotype`: related evolutionary-algorithm term for the encoded candidate, which a decoder maps to a candidate of the problem.
 
-See [Candidate](#candidate), [Problem](#problem), [Search space](#search-space).
+See [Candidate](#candidate), [Decoder](#decoder), [Problem](#problem), [Search space](#search-space).
+
+### Decoder
+
+A decoder maps genotypes, the values an algorithm searches, to candidates of a problem. It lets an algorithm search another representation than the problem's.
+
+A decoder also derives the search space of the genotypes from the search space of the problem. It is not an operator. The decoded problem calls it, so the algorithm and its variation and selection operators see only genotypes.
+
+Related terms:
+
+- `Decoded problem`: the problem over genotypes that a decoder and a problem form. Evaluating a genotype decodes it and evaluates the resulting candidate on the original problem.
+- `Genotype`: a candidate of the decoded problem. Use it to tell the searched value from the candidate it decodes to.
+
+See [Searching another representation](/reference/candidate-model#searching-another-representation) for examples.
+
+See [Candidate](#candidate), [Problem](#problem), [Representation](#representation), [Search space](#search-space).
 
 ### Problem instance
 

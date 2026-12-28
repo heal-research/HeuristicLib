@@ -70,25 +70,6 @@ public class EvolutionaryGenerationBudgetTests
     }
 
     [Fact]
-    public void AlpsGeneticAlgorithm_RunStreaming_WithMaximumGenerations_YieldsConfiguredNumberOfStates()
-    {
-        var problem = CreateSingleObjectiveProblem();
-        var algorithm = CreateAlpsGeneticAlgorithm(problem) with
-        {
-            MaximumGenerations = 3
-        };
-
-        var states = algorithm.RunStreaming(
-          problem,
-          RandomNumberGenerator.Create(42),
-          cancellationToken: TestContext.Current.CancellationToken).ToList();
-
-        states.Count.ShouldBe(3);
-        states.All(state => state.Population.EvaluatedCandidates.Count == 6).ShouldBeTrue();
-        states.Select(state => state.Generation).ShouldBe([0, 1, 2]);
-    }
-
-    [Fact]
     public void OpenEndedRelevantAllelesPreservingGeneticAlgorithm_RunStreaming_WithMaximumGenerations_YieldsConfiguredNumberOfStates()
     {
         var problem = CreateSingleObjectiveProblem();
@@ -123,8 +104,6 @@ public class EvolutionaryGenerationBudgetTests
             .RunStreaming(singleObjectiveProblem, RandomNumberGenerator.Create(42), cancellationToken: ct).ShouldBeEmpty();
         (CreateNSGA2(multiObjectiveProblem) with { MaximumGenerations = maximumGenerations })
             .RunStreaming(multiObjectiveProblem, RandomNumberGenerator.Create(42), cancellationToken: ct).ShouldBeEmpty();
-        (CreateAlpsGeneticAlgorithm(singleObjectiveProblem) with { MaximumGenerations = maximumGenerations })
-            .RunStreaming(singleObjectiveProblem, RandomNumberGenerator.Create(42), cancellationToken: ct).ShouldBeEmpty();
         (CreateOpenEndedRelevantAllelesPreservingGeneticAlgorithm(singleObjectiveProblem) with { MaximumGenerations = maximumGenerations })
             .RunStreaming(singleObjectiveProblem, RandomNumberGenerator.Create(42), cancellationToken: ct).ShouldBeEmpty();
     }
@@ -165,21 +144,6 @@ public class EvolutionaryGenerationBudgetTests
             Mutator = new GaussianMutator(0.1, 0.1),
             Selector = ParetoCrowdingTournamentSelector.For(problem, dominateOnEqualities: false, tournamentSize: 2),
             Replacer = ParetoCrowdingReplacer.For(problem, dominateOnEqualities: true)
-        };
-    }
-
-    private static AlpsGeneticAlgorithm<RealVector> CreateAlpsGeneticAlgorithm(
-      TestFunctionProblem problem)
-    {
-        return new AlpsGeneticAlgorithm<RealVector>
-        {
-            LayerSize = 6,
-            Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Crossover = new SinglePointCrossover(),
-            Mutator = new GaussianMutator(0.1, 0.1),
-            MutationRate = 0.5,
-            Selector = new RandomSelector<AgedCandidate<RealVector>>(),
-            Elites = 0
         };
     }
 

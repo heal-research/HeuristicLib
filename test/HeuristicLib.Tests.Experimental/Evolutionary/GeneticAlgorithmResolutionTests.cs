@@ -7,15 +7,13 @@ public sealed class GeneticAlgorithmResolutionTests
     private static readonly IProblem<int, UnrestrictedSearchSpace<int>> Problem =
         FuncProblem.Create(static (int candidate) => candidate, UnrestrictedSearchSpace<int>.Instance, SingleObjective.Minimize);
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task EachScopeKeepsItsExecutorsAndOnlyTheObservedGraphReports(bool alps)
+    [Fact]
+    public async Task EachScopeKeepsItsExecutorsAndOnlyTheObservedGraphReports()
     {
         var creatorPreparations = 0;
         var interceptorPreparations = 0;
         IOperator<Creation, int> creator = new CounterCreator(() => creatorPreparations++);
-        var (algorithm, countInterceptions) = CreateAlgorithm(alps, creator, () => interceptorPreparations++);
+        var (algorithm, countInterceptions) = CreateAlgorithm(creator, () => interceptorPreparations++);
         var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         (await Next(parent, algorithm)).ShouldBe(1);
 
@@ -41,13 +39,11 @@ public sealed class GeneticAlgorithmResolutionTests
         interceptorPreparations.ShouldBe(3);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task PausedIterator_KeepsItsInterceptorAndPreviousStateAcrossRebinding(bool alps)
+    [Fact]
+    public async Task PausedIterator_KeepsItsInterceptorAndPreviousStateAcrossRebinding()
     {
         var creator = new CounterCreator(static () => { });
-        var (algorithm, countInterceptions) = CreateAlgorithm(alps, creator, static () => { }, mutationRate: 1);
+        var (algorithm, countInterceptions) = CreateAlgorithm(creator, static () => { });
         var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         await using var paused = Run(parent, algorithm).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         (await paused.MoveNextAsync()).ShouldBeTrue();
@@ -68,28 +64,10 @@ public sealed class GeneticAlgorithmResolutionTests
         observedInterceptions.CurrentCount.ShouldBe(2);
     }
 
-    // Each algorithm gets an interceptor over its own search state, together with a way to count that interceptor's calls.
-    private static (IAlgorithm<int> Algorithm, Func<CountAccumulator, ISubstitution> CountInterceptions) CreateAlgorithm(bool alps, IOperator<Creation, int> creator,
-        Action prepareInterceptor, double mutationRate = 0.5)
+    // The algorithm comes with a way to count the calls of its interceptor.
+    private static (OpenEndedRelevantAllelesPreservingGeneticAlgorithm<int> Algorithm, Func<CountAccumulator, ISubstitution> CountInterceptions) CreateAlgorithm(
+        IOperator<Creation, int> creator, Action prepareInterceptor)
     {
-        if (alps)
-        {
-            var alpsInterceptor = new IdentityInterceptor<AlpsState<int>>(prepareInterceptor);
-            var alpsAlgorithm = new AlpsGeneticAlgorithm<int>
-            {
-                Creator = creator,
-                Crossover = SelectFirstParentCrossover<int>.Instance,
-                Mutator = new ImprovingMutator(),
-                Interceptor = alpsInterceptor,
-                Selector = new RandomSelector<AgedCandidate<int>>(),
-                LayerSize = 1,
-                Elites = 0,
-                MaximumGenerations = 3,
-                MutationRate = mutationRate
-            };
-            return (alpsAlgorithm, counter => alpsInterceptor.Invocations.Observing(_ => counter.IncrementBy(1)));
-        }
-
         var interceptor = new IdentityInterceptor<PopulationState<int>>(prepareInterceptor);
         var algorithm = new OpenEndedRelevantAllelesPreservingGeneticAlgorithm<int>
         {
@@ -106,12 +84,11 @@ public sealed class GeneticAlgorithmResolutionTests
         return (algorithm, counter => interceptor.Invocations.Observing(_ => counter.IncrementBy(1)));
     }
 
-    private static IAsyncEnumerable<ISearchState> Run(ResolutionScope scope, IAlgorithm<int> algorithm) =>
-        algorithm is AlpsGeneticAlgorithm<int>
-            ? scope.Resolve<int, UnrestrictedSearchSpace<int>, IProblem<int, UnrestrictedSearchSpace<int>>, AlpsState<int>>(algorithm, Problem)
-                .RunStreamingAsync(RandomNumberGenerator.Create(7), ct: TestContext.Current.CancellationToken)
-            : scope.Resolve<int, UnrestrictedSearchSpace<int>, IProblem<int, UnrestrictedSearchSpace<int>>, PopulationState<int>>(algorithm, Problem)
-                .RunStreamingAsync(RandomNumberGenerator.Create(7), ct: TestContext.Current.CancellationToken);
+    private static IAsyncEnumerable<PopulationState<int>> Run(ResolutionScope scope, IAlgorithm<int> algorithm)
+    {
+        return scope.Resolve<int, UnrestrictedSearchSpace<int>, IProblem<int, UnrestrictedSearchSpace<int>>, PopulationState<int>>(algorithm, Problem)
+            .RunStreamingAsync(RandomNumberGenerator.Create(7), ct: TestContext.Current.CancellationToken);
+    }
 
     private static async Task<int> Next(ResolutionScope scope, IAlgorithm<int> algorithm)
     {
@@ -120,12 +97,7 @@ public sealed class GeneticAlgorithmResolutionTests
         return Candidate(iterator.Current);
     }
 
-    private static int Candidate(ISearchState state) => state switch
-    {
-        AlpsState<int> alps => alps.Population.EvaluatedCandidates.Single().Candidate,
-        PopulationState<int> population => population.Population.EvaluatedCandidates.Single().Candidate,
-        _ => throw new ArgumentOutOfRangeException(nameof(state))
-    };
+    private static int Candidate(PopulationState<int> state) => state.Population.EvaluatedCandidates.Single().Candidate;
 
     private sealed record CounterCreator(Action Prepare) : Creator<int>
     {

@@ -18,7 +18,7 @@ public class StepSizeSelfAdaptationTests
     [InlineData(false, 1)]
     public void SearchSpace_HoldsOneStepSizePerPositionOrOneForAll(bool stepSizePerPosition, int stepSizeCount)
     {
-        var searchSpace = StepSizeSelfAdaptation.ForVectors(stepSizePerPosition).SearchSpace(new BoundedRealVectorSearchSpace(3, -5, 5));
+        var searchSpace = StepSizeSelfAdaptation.ForVectors(stepSizePerPosition).DeriveSearchSpace(new BoundedRealVectorSearchSpace(3, -5, 5));
 
         searchSpace.StrategyParameterSpace.Length.ShouldBe(stepSizeCount);
         searchSpace.Contains(new SelfAdaptiveVector([0, 0, 0], RealVector.FromOwnedArray([.. Enumerable.Repeat(1.0, stepSizeCount)]))).ShouldBeTrue();
@@ -41,7 +41,7 @@ public class StepSizeSelfAdaptationTests
     [Fact]
     public void SearchSpace_BoundsStepSizesByTheMinimumAndTheLargestFiniteNumber()
     {
-        var searchSpace = (StepSizeSelfAdaptation.ForVectors() with { MinimumStepSize = 0 }).SearchSpace(new BoundedRealVectorSearchSpace(3, -5, 5));
+        var searchSpace = (StepSizeSelfAdaptation.ForVectors() with { MinimumStepSize = 0 }).DeriveSearchSpace(new BoundedRealVectorSearchSpace(3, -5, 5));
 
         searchSpace.StrategyParameterSpace.Minimum.ShouldBe(RealVector.FromOwnedArray([0.0]));
         searchSpace.StrategyParameterSpace.Maximum.ShouldBe(RealVector.FromOwnedArray([double.MaxValue]));
@@ -52,13 +52,13 @@ public class StepSizeSelfAdaptationTests
     {
         var adaptation = StepSizeSelfAdaptation.ForVectors() with { MinimumStepSize = double.NaN };
 
-        Should.Throw<InvalidOperationException>(() => adaptation.SearchSpace(new BoundedRealVectorSearchSpace(3, -5, 5)));
+        Should.Throw<InvalidOperationException>(() => adaptation.DeriveSearchSpace(new BoundedRealVectorSearchSpace(3, -5, 5)));
     }
 
     [Fact]
     public void LogNormalMutator_KeepsObjectParametersAndStepSizesInTheirSearchSpaces()
     {
-        var searchSpace = StepSizeSelfAdaptation.ForVectors().SearchSpace(new BoundedRealVectorSearchSpace(3, -1, 1));
+        var searchSpace = StepSizeSelfAdaptation.ForVectors().DeriveSearchSpace(new BoundedRealVectorSearchSpace(3, -1, 1));
         var mutator = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<SelfAdaptiveVector, SelfAdaptiveVectorSpace, IProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>>(
             new LogNormalSelfAdaptiveMutator(), new UnevaluatedProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>(searchSpace));
         SelfAdaptiveVector[] parents = [new([0.9, -0.9, 0], [1e-12, 10, 1]), new([-1, 1, 0], [10, 1e-12, 1])];
@@ -72,7 +72,7 @@ public class StepSizeSelfAdaptationTests
     [Fact]
     public void LogNormalMutator_StopsWhenItsRunIsCanceled()
     {
-        var searchSpace = StepSizeSelfAdaptation.ForVectors().SearchSpace(new BoundedRealVectorSearchSpace(3, -1, 1));
+        var searchSpace = StepSizeSelfAdaptation.ForVectors().DeriveSearchSpace(new BoundedRealVectorSearchSpace(3, -1, 1));
         var mutator = ResolutionScope.Create(new CancellationToken(canceled: true)).Resolve<SelfAdaptiveVector, SelfAdaptiveVectorSpace, IProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>>(
             new LogNormalSelfAdaptiveMutator(), new UnevaluatedProblem<SelfAdaptiveVector, SelfAdaptiveVectorSpace>(searchSpace));
 
@@ -83,7 +83,7 @@ public class StepSizeSelfAdaptationTests
     [Fact]
     public void LogNormalMutator_KeepsTheLargestStepSizesFinite()
     {
-        var searchSpace = StepSizeSelfAdaptation.ForVectors().SearchSpace(new BoundedRealVectorSearchSpace(1, -1, 1));
+        var searchSpace = StepSizeSelfAdaptation.ForVectors().DeriveSearchSpace(new BoundedRealVectorSearchSpace(1, -1, 1));
         var parent = new SelfAdaptiveVector([0], [double.MaxValue]);
 
         // Positive global noise overflows the step size. Zero object noise would then produce NaN without clamping.
@@ -101,7 +101,7 @@ public class StepSizeSelfAdaptationTests
     [InlineData(2, false)]
     public void LogNormalMutator_NeedsOneStepSizeOrOnePerPosition(int stepSizeCount, bool valid)
     {
-        var searchSpace = StepSizeSelfAdaptation.ForVectors().SearchSpace(new BoundedRealVectorSearchSpace(3, -1, 1));
+        var searchSpace = StepSizeSelfAdaptation.ForVectors().DeriveSearchSpace(new BoundedRealVectorSearchSpace(3, -1, 1));
         var candidate = new SelfAdaptiveVector([0, 0, 0], RealVector.FromOwnedArray([.. Enumerable.Repeat(1.0, stepSizeCount)]));
 
         LogNormalSelfAdaptiveMutator.HasValidStepSizeCount(candidate).ShouldBe(valid);
@@ -140,7 +140,7 @@ public class StepSizeSelfAdaptationTests
     [Fact]
     public void LogNormalMutator_WithAStepSizePerPosition_MutatesTheStepSizesAndThenThePositionsWithThem()
     {
-        var searchSpace = StepSizeSelfAdaptation.ForVectors().SearchSpace(new BoundedRealVectorSearchSpace(4, -100, 100));
+        var searchSpace = StepSizeSelfAdaptation.ForVectors().DeriveSearchSpace(new BoundedRealVectorSearchSpace(4, -100, 100));
         var random = new NormalDraws(
             Math.Sqrt(8) * Math.Log(2),
             0, 2 * Math.Log(2), 2 * Math.Log(0.5), 2 * Math.Log(3),
@@ -157,7 +157,7 @@ public class StepSizeSelfAdaptationTests
     [Fact]
     public void LogNormalMutator_WithASharedStepSize_MutatesItOnceForAllPositions()
     {
-        var searchSpace = StepSizeSelfAdaptation.ForVectors(stepSizePerPosition: false).SearchSpace(new BoundedRealVectorSearchSpace(4, -100, 100));
+        var searchSpace = StepSizeSelfAdaptation.ForVectors(stepSizePerPosition: false).DeriveSearchSpace(new BoundedRealVectorSearchSpace(4, -100, 100));
         var random = new NormalDraws(2 * Math.Log(3), 1, -1, 0.5, 0);
 
         var child = LogNormalSelfAdaptiveMutator.Mutate(new SelfAdaptiveVector([10, 20, 30, 40], [2]), random, searchSpace);
@@ -171,7 +171,7 @@ public class StepSizeSelfAdaptationTests
     [Fact]
     public void LogNormalMutator_MutatesPositionsWithTheClampedStepSize()
     {
-        var searchSpace = (StepSizeSelfAdaptation.ForVectors(stepSizePerPosition: false) with { MinimumStepSize = 2 }).SearchSpace(new BoundedRealVectorSearchSpace(1, -100, 100));
+        var searchSpace = (StepSizeSelfAdaptation.ForVectors(stepSizePerPosition: false) with { MinimumStepSize = 2 }).DeriveSearchSpace(new BoundedRealVectorSearchSpace(1, -100, 100));
 
         var child = LogNormalSelfAdaptiveMutator.Mutate(new SelfAdaptiveVector([10], [2]), new NormalDraws(Math.Log(0.5), 1), searchSpace);
 
@@ -183,7 +183,7 @@ public class StepSizeSelfAdaptationTests
     public void LogNormalMutator_OnTheAdaptedComponent_LeavesTheOtherComponentsUnchanged()
     {
         var stepSizes = StepSizeSelfAdaptation.For(MixedSpace.Part2);
-        var searchSpace = stepSizes.SearchSpace(new MixedSpace(new PermutationSearchSpace(3), new BoundedRealVectorSearchSpace(2, -5, 5)));
+        var searchSpace = stepSizes.DeriveSearchSpace(new MixedSpace(new PermutationSearchSpace(3), new BoundedRealVectorSearchSpace(2, -5, 5)));
         var mutator = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<SelfAdaptiveMixed, SelfAdaptiveMixedSpace, IProblem<SelfAdaptiveMixed, SelfAdaptiveMixedSpace>>(
             new LogNormalSelfAdaptiveMutator().On(stepSizes.Adapted).KeepOthers(), new UnevaluatedProblem<SelfAdaptiveMixed, SelfAdaptiveMixedSpace>(searchSpace));
         var parent = new SelfAdaptiveMixed(new MixedCandidate([2, 0, 1], [1.0, 1.0]), [1.0, 1.0]);
@@ -199,7 +199,7 @@ public class StepSizeSelfAdaptationTests
     public void StepSizeRecombination_AveragesTheParentsStepSizes()
     {
         var stepSizes = StepSizeSelfAdaptation.ForVectors();
-        var searchSpace = stepSizes.SearchSpace(new BoundedRealVectorSearchSpace(3, -5, 5));
+        var searchSpace = stepSizes.DeriveSearchSpace(new BoundedRealVectorSearchSpace(3, -5, 5));
         var crossover = CompositeCrossover.Create(
             new SinglePointCrossover().On(stepSizes.ObjectParameters),
             new UniformArithmeticCrossover().On(stepSizes.StepSizes));

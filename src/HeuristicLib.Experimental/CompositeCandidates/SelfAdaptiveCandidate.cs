@@ -9,7 +9,7 @@ namespace HEAL.HeuristicLib.CompositeCandidates;
 /// <remarks>
 /// Operators vary the strategy parameters together with the object parameters, but no problem evaluates them (Schwefel,
 /// 1981; Beyer and Schwefel, 2002). A self-adaptive candidate decodes to its object parameters, so an algorithm searches
-/// it through a <see cref="DecodingAlgorithm{TCandidate, TSearchSpace, TGenotype, TGenotypeSearchSpace, TSearchState}"/>.
+/// it through a <see cref="DecodingAlgorithm{TCandidate, TSearchSpace, TProblem, TGenotype, TGenotypeSearchSpace, TSearchState}"/>.
 /// Self-adaptation differs from an adaptation, which applies one runtime value to an operator's configured value for the
 /// whole run.
 /// </remarks>

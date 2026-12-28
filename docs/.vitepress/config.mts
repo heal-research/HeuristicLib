@@ -164,6 +164,8 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                         { text: "Compare algorithms", link: "/examples/compare-algorithms" },
                         { text: "Traveling salesperson", link: "/examples/traveling-salesperson" },
                         { text: "Offspring selection", link: "/examples/offspring-selection" },
+                        { text: "Age layers", link: "/examples/age-layers" },
+                        { text: "Islands", link: "/examples/islands" },
                         { text: "Symbolic regression", link: "/examples/symbolic-regression" },
                         { text: "Custom problems", link: "/examples/custom-problem" },
                         { text: "Multiobjective optimization", link: "/examples/multi-objective" },
@@ -173,7 +175,6 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     text: "Experimental",
                     items: [
                         { text: "Evolve step sizes", link: "/examples/self-adaptation" },
-                        { text: "Age layers", link: "/examples/age-layers" },
                         { text: "Tune settings", link: "/examples/tune-settings" },
                     ],
                 },

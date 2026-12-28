@@ -113,6 +113,17 @@ public sealed class OffspringSelectionAlgorithmContractTests
         new Dictionary<string, Func<IAlgorithm<RealVector, OffspringSelectionState<RealVector>>>> { ["OffspringSelectionGeneticAlgorithm"] = () => AlgorithmTrial.OffspringSelection(Problem.SearchSpace) };
 }
 
+public sealed class IslandAlgorithmContractTests
+    : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, IslandState<RealVector>>
+{
+    public static TheoryData<string> Names => new() { "IslandGeneticAlgorithm" };
+    protected override TestFunctionProblem Problem { get; } = new(new SphereFunction(3));
+    protected override int? PopulationSize => 3 * 6;
+    protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(IslandState<RealVector> state) => state.Population.EvaluatedCandidates;
+    protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, IslandState<RealVector>>>> Implementations =>
+        new Dictionary<string, Func<IAlgorithm<RealVector, IslandState<RealVector>>>> { ["IslandGeneticAlgorithm"] = () => AlgorithmTrial.Islands(Problem.SearchSpace) };
+}
+
 public sealed class Nsga2AlgorithmContractTests
     : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, MultiObjectiveTestFunctionProblem, PopulationState<RealVector>>
 {
@@ -184,6 +195,21 @@ internal static class AlgorithmTrial
             Mutator = new GaussianMutator(1.0, 0.1),
             PopulationSize = 6,
             OffspringBatchSize = 4,
+            MaximumGenerations = 5,
+            MutationRate = 1
+        };
+    }
+
+    internal static IslandGeneticAlgorithm<RealVector> Islands(BoundedRealVectorSearchSpace space)
+    {
+        return new()
+        {
+            Creator = new UniformDistributedCreator(space),
+            Crossover = new SinglePointCrossover(),
+            Mutator = new GaussianMutator(1.0, 0.1),
+            NumberOfIslands = 3,
+            IslandSize = 6,
+            MigrationInterval = 2,
             MaximumGenerations = 5,
             MutationRate = 1
         };

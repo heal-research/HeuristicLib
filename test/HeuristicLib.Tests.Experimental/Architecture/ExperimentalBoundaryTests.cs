@@ -8,10 +8,8 @@ public sealed class ExperimentalBoundaryTests
     [Fact]
     public void ResearchFeatures_AreOwnedByExperimentalAssembly()
     {
-        var experimental = typeof(AlpsGeneticAlgorithm<>).Assembly;
+        var experimental = typeof(OpenEndedRelevantAllelesPreservingGeneticAlgorithm<>).Assembly;
 
-        typeof(OpenEndedRelevantAllelesPreservingGeneticAlgorithm<>).Assembly.ShouldBe(experimental);
-        typeof(IslandPopulation<>).Assembly.ShouldBe(experimental);
         experimental.GetType("HEAL.HeuristicLib.Evolutionary.PopulationSimilarityExtensions").ShouldNotBeNull();
         experimental.GetType("HEAL.HeuristicLib.HyperVolumeSoFar`1").ShouldNotBeNull();
     }
@@ -25,7 +23,7 @@ public sealed class ExperimentalBoundaryTests
     [Fact]
     public void ReorganizedExperimentalTypes_UseCurrentConceptNamespaces()
     {
-        var experimental = typeof(AlpsGeneticAlgorithm<>).Assembly;
+        var experimental = typeof(OpenEndedRelevantAllelesPreservingGeneticAlgorithm<>).Assembly;
 
         typeof(CompositeCandidate<,>).Namespace.ShouldBe("HEAL.HeuristicLib.CompositeCandidates");
         typeof(CompositeSearchSpace<,,,>).Namespace.ShouldBe("HEAL.HeuristicLib.CompositeCandidates");
@@ -52,7 +50,7 @@ public sealed class ExperimentalBoundaryTests
         ];
 
         // Inspect the compiled exports so this also catches new types under the retired namespaces.
-        var obsoleteTypes = typeof(AlpsGeneticAlgorithm<>).Assembly
+        var obsoleteTypes = typeof(OpenEndedRelevantAllelesPreservingGeneticAlgorithm<>).Assembly
             .GetExportedTypes()
             .Where(type => obsoletePrefixes.Any(prefix => type.Namespace?.StartsWith(prefix, StringComparison.Ordinal) == true))
             .Select(type => type.FullName)

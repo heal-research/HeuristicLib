@@ -9,18 +9,6 @@ namespace HEAL.HeuristicLib.Tests.Experimental.Problems;
 public class WrappingProblemCancellationTests
 {
     [Fact]
-    public void DecodedProblem_PassesTheTokenOn()
-    {
-        using var cancellation = new CancellationTokenSource();
-        var inner = new TokenRecordingProblem<Permutation, PermutationSearchSpace>(new PermutationSearchSpace(2));
-        IProblem<RealVector, BoundedRealVectorSearchSpace> problem = new DecodedProblem<RealVector, BoundedRealVectorSearchSpace, Permutation, PermutationSearchSpace>(inner, RandomKeys.Instance);
-
-        _ = problem.Evaluate([new RealVector(0.1, 0.2)], RandomNumberGenerator.Create(42), cancellation.Token);
-
-        inner.Token.ShouldBe(cancellation.Token);
-    }
-
-    [Fact]
     public void ComponentProblem_PassesTheTokenOn()
     {
         using var cancellation = new CancellationTokenSource();

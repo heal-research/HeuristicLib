@@ -2,9 +2,7 @@
 
 Age-layered population structure (ALPS) gives newcomers time to improve (Hornby, 2006). Young candidates compete with one another, and the youngest layer periodically restarts.
 
-::: warning Experimental
-`AlpsGeneticAlgorithm` is in the Experimental package, whose API may change between prereleases. In a [.NET 10 console project](/guide/getting-started#create-the-project), install it with `dotnet add package HEAL.HeuristicLib.Experimental --prerelease`.
-:::
+Start with a [console project](/guide/getting-started#create-the-project) and replace `Program.cs` with these blocks.
 
 <ExampleFile name="Program.cs">
 

@@ -24,8 +24,9 @@ public static class SelfAdaptiveEvolutionStrategy
         /// <para>
         /// It is an <see cref="EvolutionStrategy{TCandidate}"/> over self-adaptive candidates, decoded with
         /// <see cref="StepSizeSelfAdaptation"/>, so the problem sees only the object parameters. Search states and
-        /// results hold the self-adaptive candidates with their step sizes. Validation reports an initial step size the
-        /// step sizes' search space does not contain.
+        /// results hold the self-adaptive candidates with their step sizes, while <paramref name="evaluator"/> evaluates the
+        /// problem's candidates, so analyzers of either observe the run. Validation reports an initial step size the step
+        /// sizes' search space does not contain.
         /// </para>
         /// </remarks>
         /// <param name="initialStepSize">
@@ -34,6 +35,11 @@ public static class SelfAdaptiveEvolutionStrategy
         /// search space, which can leave selection nothing to choose.
         /// </param>
         /// <param name="stepSizePerPosition">Whether every position has its own step size, rather than one for all.</param>
+        /// <param name="evaluator">
+        /// The evaluator of the object parameters, or <see langword="null"/> for the problem's own evaluation. It must accept
+        /// every problem over a <see cref="BoundedRealVectorSearchSpace"/>, so one that needs a more specific problem, such as
+        /// a <see cref="DecodingEvaluator"/>, is rejected.
+        /// </param>
         /// <param name="populationSize">The number of parents, μ.</param>
         /// <param name="numberOfChildren">The number of children per generation, λ, as a count or a multiple of <paramref name="populationSize"/>, or <see langword="null"/> for <see cref="EvolutionStrategyDefaults.NumberOfChildren"/>.</param>
         /// <param name="strategy">Whether parents compete with their children, which the comma strategy avoids so that outdated step sizes die out.</param>
@@ -41,9 +47,10 @@ public static class SelfAdaptiveEvolutionStrategy
         /// <param name="reevaluation">When to reevaluate the parents while retaining their step sizes.
         /// Plus selection uses their refreshed scores. With the default comma strategy and random parent selection,
         /// reevaluation costs evaluations without affecting selection.</param>
-        public static DecodingAlgorithm<RealVector, BoundedRealVectorSearchSpace, SelfAdaptiveCandidate<RealVector, RealVector>, SelfAdaptiveSearchSpace<RealVector, BoundedRealVectorSearchSpace, RealVector, BoundedRealVectorSearchSpace>, PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>>> SelfAdaptive(
+        public static DecodingAlgorithm<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, SelfAdaptiveCandidate<RealVector, RealVector>, SelfAdaptiveSearchSpace<RealVector, BoundedRealVectorSearchSpace, RealVector, BoundedRealVectorSearchSpace>, PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>>> SelfAdaptive(
             double initialStepSize,
             bool stepSizePerPosition = true,
+            IOperator<Evaluation, RealVector>? evaluator = null,
             int populationSize = 15,
             CountOrFraction? numberOfChildren = null,
             EvolutionStrategyType strategy = EvolutionStrategyType.Comma,
@@ -59,6 +66,7 @@ public static class SelfAdaptiveEvolutionStrategy
                     crossover: CompositeCrossover.Create(
                         new DiscreteCrossover().On(stepSizes.ObjectParameters),
                         new UniformArithmeticCrossover().On(stepSizes.StepSizes)),
+                    evaluator: DecodingEvaluator.For(stepSizes, evaluator ?? EvolutionStrategyDefaults.Evaluator<RealVector>()),
                     populationSize: populationSize,
                     numberOfChildren: numberOfChildren,
                     strategy: strategy,

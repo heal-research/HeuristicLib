@@ -14,7 +14,7 @@ public static class OffspringSelectionGeneticAlgorithmDefaults
 
     public const double MutationRate = GeneticAlgorithmDefaults.MutationRate;
 
-    public const int Elites = GeneticAlgorithmDefaults.Elites;
+    public static CountOrFraction Elites { get; } = GeneticAlgorithmDefaults.Elites;
 
     public const double SuccessRatio = 1;
 

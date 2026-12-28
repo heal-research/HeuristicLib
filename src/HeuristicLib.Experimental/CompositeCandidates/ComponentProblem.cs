@@ -27,7 +27,7 @@ public sealed class ComponentProblem<TCompositeCandidate, TCompositeSearchSpace,
     {
         CompositeProblem = compositeProblem;
         Component = component;
-        SearchSpace = component.SearchSpace(compositeProblem.SearchSpace);
+        SearchSpace = component.DeriveSearchSpace(compositeProblem.SearchSpace);
         HasContext = hasContext;
         Context = context;
     }

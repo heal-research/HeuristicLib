@@ -85,8 +85,13 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// </remarks>
     public double AgeInheritance { get; init; } = AlpsGeneticAlgorithmDefaults.AgeInheritance;
 
+    /// <summary>Gets the creator of the candidates that seed the bottom layer, at the start and at every reseeding.</summary>
     public required IOperator<Creation, TCandidate> Creator { get; init; }
+
+    /// <summary>Gets the crossover that combines two selected parents into each offspring of a layer.</summary>
     public required IOperator<Crossover, TCandidate> Crossover { get; init; }
+
+    /// <summary>Gets the mutator of the offspring. Each is mutated with the probability <see cref="MutationRate"/>.</summary>
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
 
     /// <summary>Gets the selector of the parents in each layer.</summary>
@@ -97,6 +102,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// </remarks>
     public IOperator<Selection, AgedCandidate<TCandidate>> Selector { get; init; } = AlpsGeneticAlgorithmDefaults.Selector<TCandidate>();
 
+    /// <summary>Gets the evaluator of the created candidates and the offspring, which also reevaluates retained populations.</summary>
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = AlpsGeneticAlgorithmDefaults.Evaluator<TCandidate>();
 
     /// <summary>When due, evaluate the retained population once before selection. Null disables reevaluation.</summary>
@@ -116,6 +122,10 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// </remarks>
     public CountOrFraction Elites { get; init; } = AlpsGeneticAlgorithmDefaults.Elites;
 
+    /// <summary>
+    /// Gets the refiner of the created candidates and the offspring, applied before their evaluation, or
+    /// <see langword="null"/> for no refinement.
+    /// </summary>
     /// <remarks>It has to return one candidate for each it receives, in the same order, because a candidate's birth generation follows from its position.</remarks>
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
 
@@ -211,13 +221,13 @@ public record AlpsGeneticAlgorithm<TCandidate>
 
     private static TypedSearchSpace? AgedSearchSpaceOf(AlpsGeneticAlgorithm<TCandidate> algorithm, ISearchSpace searchSpace)
     {
-        return searchSpace is ISearchSpace<TCandidate> problemSearchSpace ? TypedSearchSpace.Of(AgedCandidateDecoder.Instance.SearchSpace(problemSearchSpace)) : null;
+        return searchSpace is ISearchSpace<TCandidate> problemSearchSpace ? TypedSearchSpace.Of(AgedCandidateDecoder.Instance.DeriveSearchSpace(problemSearchSpace)) : null;
     }
 
     protected override IterativeAlgorithmExecutor<AlpsState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, AlpsState<TCandidate>> scope)
     {
-        var agedProblem = new DecodedProblem<AgedCandidate<TCandidate>, AgedSearchSpace<TCandidate>, TCandidate, TSearchSpace>(scope.Problem, AgedCandidateDecoder.Instance);
+        var agedProblem = new DecodedProblem<AgedCandidate<TCandidate>, AgedSearchSpace<TCandidate>, TCandidate, TSearchSpace, TProblem>(scope.Problem, AgedCandidateDecoder.Instance);
         var agedScope = scope.For<AgedCandidate<TCandidate>, AgedSearchSpace<TCandidate>, IProblem<AgedCandidate<TCandidate>, AgedSearchSpace<TCandidate>>, AlpsState<TCandidate>>(agedProblem);
         var interceptor = scope.ResolveOptional(Interceptor);
         var evaluator = scope.Resolve(Evaluator);
@@ -238,7 +248,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
     {
         public static AgedCandidateDecoder Instance { get; } = new();
 
-        public AgedSearchSpace<TCandidate> SearchSpace(ISearchSpace<TCandidate> searchSpace) => new(searchSpace);
+        public AgedSearchSpace<TCandidate> DeriveSearchSpace(ISearchSpace<TCandidate> searchSpace) => new(searchSpace);
 
         public TCandidate Decode(AgedCandidate<TCandidate> genotype, ISearchSpace<TCandidate> searchSpace) => genotype.Candidate;
     }

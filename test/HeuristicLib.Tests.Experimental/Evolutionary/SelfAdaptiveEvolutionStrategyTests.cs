@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Permutations;
 using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.TestFunctions;
 
@@ -58,6 +59,39 @@ public class SelfAdaptiveEvolutionStrategyTests
         EvolutionStrategy.SelfAdaptive(initialStepSize: 0.0).Validate(problem).IsValid.ShouldBeFalse();
     }
 
+    // The run evaluates the candidates of the problem, which it decodes from the self-adaptive ones, so analyzers of both
+    // observe it. With an evaluator that decreases the objective value by one, they show that it evaluated them.
+    [Fact]
+    public void SelfAdaptive_EvaluatesTheProblemsCandidatesWithTheGivenEvaluator()
+    {
+        var problem = new TestFunctionProblem(new SphereFunction(3));
+        var points = Analyzer.BestSoFar<RealVector>();
+        var candidates = Analyzer.BestSoFar<SelfAdaptiveCandidate<RealVector, RealVector>>();
+
+        var run = EvolutionStrategy.SelfAdaptive(initialStepSize: 1.0, maximumGenerations: 5, evaluator: new ShiftedSphere())
+            .CreateRun(problem, RandomNumberGenerator.Create(1), [points, candidates], cancellationToken: TestContext.Current.CancellationToken);
+        var state = run.Complete();
+
+        run.Result(points).Count.ShouldBeGreaterThan(0);
+        run.Result(candidates).Count.ShouldBe(run.Result(points).Count);
+        state.Population.EvaluatedCandidates.ShouldAllBe(candidate => Math.Abs(candidate.ObjectiveVector[0] - (candidate.Candidate.ObjectParameters.Sum(x => x * x) - 1)) < 1e-12);
+    }
+
+    [Fact]
+    public void SelfAdaptive_SearchesRandomKeysOfAPermutationProblem()
+    {
+        var problem = FuncProblem.Create((Permutation order) => order.Select((element, position) => Math.Abs(element - position)).Sum(), new PermutationSearchSpace(5), SingleObjective.Minimize);
+        var strategy = EvolutionStrategy.SelfAdaptive(initialStepSize: 0.3, maximumGenerations: 10);
+        var keys = problem.DecodedBy(RandomKeys.Instance);
+
+        var decodedProblem = strategy.RunToCompletion(keys, RandomNumberGenerator.Create(5), cancellationToken: TestContext.Current.CancellationToken);
+        var decodedAlgorithm = strategy.Decoded(RandomKeys.Instance).RunToCompletion(problem, RandomNumberGenerator.Create(5), cancellationToken: TestContext.Current.CancellationToken);
+
+        // The identity is the only permutation without displacement.
+        BestQuality(decodedProblem).ShouldBe(0);
+        decodedAlgorithm.Population.EvaluatedCandidates.ShouldBe(decodedProblem.Population.EvaluatedCandidates);
+    }
+
     // The scales of the positions differ by up to 1000. One shared step size has to fit the steepest position, so the
     // others hardly move, while a step size per position fits each of them.
     [Theory]
@@ -96,6 +130,14 @@ public class SelfAdaptiveEvolutionStrategyTests
         var state = Run(EvolutionStrategy.SelfAdaptive(initialStepSize, maximumGenerations: 200), seed: 1);
 
         BestQuality(state).ShouldBeLessThan(1e-9);
+    }
+
+    private sealed record ShiftedSphere : StatelessEvaluator<RealVector>
+    {
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random)
+        {
+            return [.. candidates.Select(candidate => new ObjectiveVector(candidate.Sum(x => x * x) - 1))];
+        }
     }
 
     private static PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>> Run(IAlgorithm<RealVector, PopulationState<SelfAdaptiveCandidate<RealVector, RealVector>>> algorithm, int seed)
