@@ -42,7 +42,7 @@ public sealed class GeneratorReuseAnalyzer : DiagnosticAnalyzer
         var reported = new HashSet<Location>();
         // Building the graph is the expensive part, and few blocks contain a call that matters.
         foreach (var block in context.OperationBlocks.Where(block => block.DescendantsAndSelf().OfType<IInvocationOperation>().Any(calls.MayReachFork)))
-            new GeneratorFlow(context.GetControlFlowGraph(block), new GeneratorBody(block, calls, Report, context.CancellationToken)).Check();
+            new GeneratorFlow(context.GetControlFlowGraph(block), calls, Report, context.CancellationToken).Check();
 
         void Report(GeneratorUse use, GeneratorUse? earlier)
         {
@@ -90,16 +90,10 @@ internal sealed class ForkingCalls
             : null;
     }
 
-    /// <summary>Returns whether the call passes a generator to a method that may fork it, or to a helper whose body tells.</summary>
+    /// <summary>Returns whether the call passes a generator to a method that may fork it.</summary>
     internal bool MayReachFork(IInvocationOperation call)
     {
-        return call.Arguments.Any(IsGenerator) && (MayFork(call.TargetMethod) || IsHelper(call.TargetMethod));
-    }
-
-    /// <summary>Returns whether the method can only be called from the code around it, so that its body tells what it does with a generator.</summary>
-    internal static bool IsHelper(IMethodSymbol method)
-    {
-        return method.MethodKind == MethodKind.LocalFunction || method is { MethodKind: MethodKind.Ordinary, DeclaredAccessibility: Accessibility.Private };
+        return call.Arguments.Any(IsGenerator) && MayFork(call.TargetMethod);
     }
 
     internal bool IsGenerator(IArgumentOperation argument)

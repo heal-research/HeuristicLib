@@ -330,7 +330,7 @@ Never pass one RNG to two calls that may fork it. This covers operator calls, ch
 - Code that only draws may keep using one RNG.
 - To repeat the same draws on purpose, fork twice under the same key. The equal keys show the intent.
 
-The [`HLib0008` analyzer](/contributing/architecture/operator-implementation#reused-generators) reports a reuse within one method and its private helpers in the same file. Check generators that pass through other methods, fields and delegates manually.
+The [`HLib0008` analyzer](/contributing/architecture/operator-implementation#reused-generators) reports a reuse within one method. Check generators that pass through other methods, copies, fields and stored delegates manually.
 
 [Give every operator call its own generator](/extend/writing-algorithms#random-streams) shows the pattern.
 

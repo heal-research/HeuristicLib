@@ -25,14 +25,16 @@ internal sealed class GeneratorPath
             IParameterReferenceOperation parameter => new([parameter.Parameter]),
             IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance, Type: ITypeSymbol type } => new([type.OriginalDefinition]),
             IFieldReferenceOperation field => Member(field),
-            IPropertyReferenceOperation { Arguments.IsEmpty: true } property when !IsNoRandom(property) => Member(property),
+            // Drawing from NoRandom fails, so its calls cannot repeat any numbers. Test helpers forward it under the same name.
+            IPropertyReferenceOperation { Property.Name: "NoRandom" } => null,
+            IPropertyReferenceOperation { Arguments.IsEmpty: true } property => Member(property),
             IConversionOperation { OperatorMethod: null } conversion => Of(conversion.Operand),
             IDeclarationExpressionOperation declaration => Of(declaration.Expression),
+            IDeclarationPatternOperation { DeclaredSymbol: ISymbol variable } => new([variable]),
+            IRecursivePatternOperation { DeclaredSymbol: ISymbol variable } => new([variable]),
             _ => null
         };
     }
-
-    internal static GeneratorPath Of(ISymbol variable) => new([variable]);
 
     /// <summary>Returns the variables and members that the operation assigns.</summary>
     internal static IEnumerable<IOperation> AssignedBy(IOperation operation)
@@ -42,6 +44,7 @@ internal sealed class GeneratorPath
             IAssignmentOperation assignment => Targets(assignment.Target),
             IInvocationOperation call => Targets(call.Arguments),
             IObjectCreationOperation creation => Targets(creation.Arguments),
+            IDeclarationPatternOperation or IRecursivePatternOperation => [operation],
             _ => []
         };
     }
@@ -61,18 +64,6 @@ internal sealed class GeneratorPath
         };
     }
 
-    // Drawing from NoRandom fails, so its calls cannot repeat any numbers. Test helpers forward it under the same name.
-    internal static bool IsNoRandom(IOperation operation)
-    {
-        return operation is IPropertyReferenceOperation { Property.Name: "NoRandom" } or IConversionOperation { OperatorMethod: null, Operand: IPropertyReferenceOperation { Property.Name: "NoRandom" } };
-    }
-
-    /// <summary>The variable that the path starts at.</summary>
-    internal ISymbol Root => symbols[0];
-
-    /// <summary>Returns whether the path is a variable without any members.</summary>
-    internal bool IsVariable => symbols.Length == 1;
-
     private static GeneratorPath? Member(IMemberReferenceOperation reference)
     {
         // One body has one instance, which this and base both name.
@@ -88,12 +79,6 @@ internal sealed class GeneratorPath
     }
 
     internal bool IsSame(GeneratorPath other) => symbols.Length == other.symbols.Length && Covers(other);
-
-    /// <summary>Returns whether the path starts at a variable that the syntax declares.</summary>
-    internal bool IsDeclaredIn(SyntaxNode syntax)
-    {
-        return symbols[0].DeclaringSyntaxReferences.Any(declaration => declaration.SyntaxTree == syntax.SyntaxTree && syntax.Span.Contains(declaration.Span));
-    }
 
     /// <summary>Returns whether the path starts at a parameter or local variable of the function.</summary>
     internal bool StartsIn(IMethodSymbol function)
