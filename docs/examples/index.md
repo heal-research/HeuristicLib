@@ -31,6 +31,10 @@ import ExampleGallery from "../.vitepress/theme/ExampleGallery.vue";
 
 [Separate candidates by age](/examples/age-layers) to give newcomers time to improve.
 
+### Islands
+
+[Evolve several populations](/examples/islands) that exchange good candidates, and follow each of them.
+
 ## Model a problem
 
 ### Fit an expression in C# {#symbolic-regression}

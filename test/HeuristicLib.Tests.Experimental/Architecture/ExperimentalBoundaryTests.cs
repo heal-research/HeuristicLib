@@ -10,7 +10,6 @@ public sealed class ExperimentalBoundaryTests
     {
         var experimental = typeof(OpenEndedRelevantAllelesPreservingGeneticAlgorithm<>).Assembly;
 
-        typeof(IslandPopulation<>).Assembly.ShouldBe(experimental);
         experimental.GetType("HEAL.HeuristicLib.Evolutionary.PopulationSimilarityExtensions").ShouldNotBeNull();
         experimental.GetType("HEAL.HeuristicLib.HyperVolumeSoFar`1").ShouldNotBeNull();
     }

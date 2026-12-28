@@ -91,6 +91,36 @@ public sealed class AlgorithmRandomStreamTests
     }
 
     [Fact]
+    public void IslandGeneticAlgorithm_GivesEveryOperatorCallItsOwnStream()
+    {
+        var algorithm = new IslandGeneticAlgorithm<RealVector>
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Selector = recorder.Record(new RandomSelector<RealVector>()),
+            Crossover = recorder.Record(new SinglePointCrossover()),
+            Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
+            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
+            Reevaluation = Trigger.EveryIteration(),
+            EmigrantSelector = recorder.Record(new RandomSelector<RealVector>()),
+            ImmigrantReplacer = recorder.Record(new PlusSelectionReplacer<RealVector>()),
+            Terminator = recorder.Record(new NeverTerminator<RealVector>()),
+            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, IslandState<RealVector>>()),
+            NumberOfIslands = 3,
+            IslandSize = 4,
+            MigrationInterval = 1,
+            MutationRate = 1,
+            MaximumGenerations = 3
+        };
+
+        Run(algorithm, new TestFunctionProblem(new SphereFunction(3)));
+
+        // Initialization of each island: create, refine, evaluate. Each of the two generations, on each island: reevaluate,
+        // select, cross, mutate, refine, evaluate, select emigrants, replace. Each of the three iterations: intercept, terminate.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: (3 * 3) + (2 * 3 * 8) + (3 * 2));
+    }
+
+    [Fact]
     public void Nsga2_GivesEveryOperatorCallItsOwnStream()
     {
         var algorithm = new NSGA2<RealVector>

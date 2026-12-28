@@ -15,6 +15,7 @@ public sealed class ConcreteAlgorithmResolutionTests
     [InlineData(nameof(NSGA2<int>))]
     [InlineData(nameof(RandomSearch<int>))]
     [InlineData(nameof(AlpsGeneticAlgorithm<int>))]
+    [InlineData(nameof(IslandGeneticAlgorithm<int>))]
     public async Task EachScopeKeepsItsExecutorsAndAChildScopeObservesOnlyItsOwn(string kind)
     {
         var creatorPreparations = 0;
@@ -57,6 +58,7 @@ public sealed class ConcreteAlgorithmResolutionTests
     [InlineData(nameof(EvolutionStrategy<int>))]
     [InlineData(nameof(NSGA2<int>))]
     [InlineData(nameof(AlpsGeneticAlgorithm<int>))]
+    [InlineData(nameof(IslandGeneticAlgorithm<int>))]
     public async Task PausedIterator_KeepsItsInterceptorAndPreviousStateAcrossRebinding(string kind)
     {
         var creator = new CounterCreator(static () => { });
@@ -144,6 +146,24 @@ public sealed class ConcreteAlgorithmResolutionTests
             return (alps, counter => alpsInterceptor.Invocations.Counting(counter));
         }
 
+        if (kind == nameof(IslandGeneticAlgorithm<int>))
+        {
+            var islandInterceptor = new IdentityInterceptor<IslandState<int>>(prepareInterceptor);
+            var islands = new IslandGeneticAlgorithm<int>
+            {
+                Creator = creator,
+                Crossover = SelectFirstParentCrossover<int>.Instance,
+                Mutator = new ImprovingMutator(),
+                Interceptor = islandInterceptor,
+                NumberOfIslands = 1,
+                IslandSize = 1,
+                Elites = 0,
+                MaximumGenerations = 3,
+                MutationRate = mutationRate
+            };
+            return (islands, counter => islandInterceptor.Invocations.Counting(counter));
+        }
+
         var interceptor = new IdentityInterceptor<PopulationState<int>>(prepareInterceptor);
         IAlgorithm<int> algorithm = kind switch
         {
@@ -193,6 +213,7 @@ public sealed class ConcreteAlgorithmResolutionTests
             HillClimber<int> or RandomSearch<int> => Run<SingleSolutionState<int>>(scope, algorithm),
             OffspringSelectionGeneticAlgorithm<int> => Run<OffspringSelectionState<int>>(scope, algorithm),
             AlpsGeneticAlgorithm<int> => Run<AlpsState<int>>(scope, algorithm),
+            IslandGeneticAlgorithm<int> => Run<IslandState<int>>(scope, algorithm),
             _ => Run<PopulationState<int>>(scope, algorithm)
         };
     }

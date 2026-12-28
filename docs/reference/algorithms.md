@@ -6,16 +6,17 @@ The algorithms of the core package, the operators each one requires and the valu
 
 ## Search algorithms
 
-| Algorithm                               | Search state                 | Requires                          | Optional operators                                                                           | Source                             |
-| --------------------------------------- | ---------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `GeneticAlgorithm<T>`                   | `PopulationState<T>`         | `Creator`, `Crossover`, `Mutator` | `Selector`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor`                              | Holland (1975)                     |
-| `OffspringSelectionGeneticAlgorithm<T>` | `OffspringSelectionState<T>` | `Creator`, `Crossover`, `Mutator` | `Selector`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor`                              | Affenzeller and Wagner (2005)      |
-| `AlpsGeneticAlgorithm<T>`               | `AlpsState<T>`               | `Creator`, `Crossover`, `Mutator` | `Selector`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor`                              | Hornby (2006)                      |
-| `EvolutionStrategy<T>`                  | `PopulationState<T>`         | `Creator`, `Mutator`              | `Crossover`, `Selector`, `Evaluator`, `Refiner`, `MutationStrengthAdaptation`, `Interceptor` | Rechenberg (1973); Schwefel (1981) |
-| `CMAEvolutionStrategy`                  | `CMAEvolutionStrategyState`  | none                              | `Creator`, `Evaluator`, `Interceptor`                                                        | Hansen and Ostermeier (2001)       |
-| `NSGA2<T>`                              | `PopulationState<T>`         | `Creator`, `Crossover`, `Mutator` | `Selector`, `Replacer`, `Evaluator`, `Refiner`, `Interceptor`                                | Deb et al. (2002)                  |
-| `HillClimber<T>`                        | `SingleSolutionState<T>`     | `Creator`, `Mutator`              | `Evaluator`, `Refiner`, `Interceptor`                                                        |                                    |
-| `RandomSearch<T>`                       | `SingleSolutionState<T>`     | `Creator`                         | `Evaluator`, `Refiner`, `Interceptor`                                                        | Brooks (1958)                      |
+| Algorithm                               | Search state                 | Requires                          | Optional operators                                                                                       | Source                             |
+| --------------------------------------- | ---------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `GeneticAlgorithm<T>`                   | `PopulationState<T>`         | `Creator`, `Crossover`, `Mutator` | `Selector`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor`                                          | Holland (1975)                     |
+| `OffspringSelectionGeneticAlgorithm<T>` | `OffspringSelectionState<T>` | `Creator`, `Crossover`, `Mutator` | `Selector`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor`                                          | Affenzeller and Wagner (2005)      |
+| `AlpsGeneticAlgorithm<T>`               | `AlpsState<T>`               | `Creator`, `Crossover`, `Mutator` | `Selector`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor`                                          | Hornby (2006)                      |
+| `IslandGeneticAlgorithm<T>`             | `IslandState<T>`             | `Creator`, `Crossover`, `Mutator` | `Selector`, `EmigrantSelector`, `ImmigrantReplacer`, `Evaluator`, `Refiner`, `Terminator`, `Interceptor` | Tanese (1989)                      |
+| `EvolutionStrategy<T>`                  | `PopulationState<T>`         | `Creator`, `Mutator`              | `Crossover`, `Selector`, `Evaluator`, `Refiner`, `MutationStrengthAdaptation`, `Interceptor`             | Rechenberg (1973); Schwefel (1981) |
+| `CMAEvolutionStrategy`                  | `CMAEvolutionStrategyState`  | none                              | `Creator`, `Evaluator`, `Interceptor`                                                                    | Hansen and Ostermeier (2001)       |
+| `NSGA2<T>`                              | `PopulationState<T>`         | `Creator`, `Crossover`, `Mutator` | `Selector`, `Replacer`, `Evaluator`, `Refiner`, `Interceptor`                                            | Deb et al. (2002)                  |
+| `HillClimber<T>`                        | `SingleSolutionState<T>`     | `Creator`, `Mutator`              | `Evaluator`, `Refiner`, `Interceptor`                                                                    |                                    |
+| `RandomSearch<T>`                       | `SingleSolutionState<T>`     | `Creator`                         | `Evaluator`, `Refiner`, `Interceptor`                                                                    | Brooks (1958)                      |
 
 `For(problem, ...)` and `For(searchSpace, ...)` fill missing required operators from [recommendations](#operator-recommendations). Optional operators are never filled from recommendations. `CMAEvolutionStrategy` optimizes real vectors only. It requires no operators, so it has neither `Create(...)` nor `For(...)`.
 
@@ -63,6 +64,22 @@ For the generation limit, mutation rate, elites and evaluator, see the [shared g
 | `Selector`        | `GeneralizedRankSelector` with pressure 4 |
 
 [Age layers](/examples/age-layers) explains these settings.
+
+### `IslandGeneticAlgorithmDefaults`
+
+For the generation limit, mutation rate, elites, selector and evaluator, see the [shared genetic algorithm defaults](#geneticalgorithmdefaults). Elites apply to each island.
+
+| Setting             | Default                       |
+| ------------------- | ----------------------------- |
+| `NumberOfIslands`   | 5                             |
+| `IslandSize`        | 100                           |
+| `MigrationInterval` | 20                            |
+| `Migrants`          | 0.15, a share of `IslandSize` |
+| `Topology`          | `MigrationTopology.Ring`      |
+| `EmigrantSelector`  | `BestSelector`                |
+| `ImmigrantReplacer` | `PlusSelectionReplacer`       |
+
+[Islands](/examples/islands) explains these settings.
 
 ### `EvolutionStrategyDefaults`
 
@@ -127,7 +144,7 @@ For algorithms with `MaximumGenerations`, setting it to `null` removes the gener
 
 [Compare evaluation costs](/guide/fundamentals/algorithms#reevaluation) for the same genetic algorithm under three different schedules.
 
-The genetic algorithm, offspring selection genetic algorithm, ALPS, evolution strategy, NSGA-II and hill climber accept an optional `Reevaluation` trigger. The Experimental open-ended relevant alleles preserving GA and the self-adaptive evolution strategy also support it.
+The genetic algorithm, offspring selection genetic algorithm, ALPS, island genetic algorithm, evolution strategy, NSGA-II and hill climber accept an optional `Reevaluation` trigger. The Experimental open-ended relevant alleles preserving GA and the self-adaptive evolution strategy also support it.
 
 | Setting                                      | When retained candidates are scored again                                                      |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -157,6 +174,8 @@ Hill Climber reevaluates the incumbent before examining neighbors. If no neighbo
 `RandomSearch` has no `Reevaluation` setting, because the candidate it keeps does not influence which candidates it creates next.
 
 ALPS checks the trigger once per generation and calls the evaluator separately for each nonempty layer before forming any mating pools. Reevaluation preserves birth generations and layer membership and skips refinement. With batch-based environmental updates, layers can therefore see different environments.
+
+The island genetic algorithm also checks the trigger once per generation and calls the evaluator once for each island. A candidate that several islands hold is scored once on each. An island produces its offspring before the next island is scored again, so islands can see different environments too.
 
 `CMAEvolutionStrategy` has no `Reevaluation` setting, because it retains no candidates. Every generation samples new ones and learns only from their fresh scores. The best score of the previous generation is used only to count generations with equal quality. When the objective changes during a run, the distribution widens again and follows the new optimum. Once the run has ended by itself, for example as `Converged`, it no longer notices a change. Start a new run in that case, because continuing from the last state would end at once.
 
@@ -196,3 +215,4 @@ A problem's recommendation wins over its search space's.
 - Hornby, G. S. (2006). [ALPS: The age-layered population structure for reducing the problem of premature convergence](https://doi.org/10.1145/1143997.1144142). Proceedings of the 8th Annual Conference on Genetic and Evolutionary Computation, 815–822.
 - Rechenberg, I. (1973). Evolutionsstrategie: Optimierung technischer Systeme nach Prinzipien der biologischen Evolution. Frommann-Holzboog.
 - Schwefel, H.-P. (1981). Numerical optimization of computer models. Wiley.
+- Tanese, R. (1989). Distributed genetic algorithms. Proceedings of the Third International Conference on Genetic Algorithms, 434–439.

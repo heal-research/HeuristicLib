@@ -13,6 +13,7 @@ Select an algorithm to follow one decision through a worked example.
 | [`GeneticAlgorithm`](../algorithms/genetic-algorithm)                     | A population and recombination can explore a broad search space                         |
 | [`OffspringSelectionGeneticAlgorithm`](../algorithms/offspring-selection) | You want to screen children against their parents                                       |
 | [`AlpsGeneticAlgorithm`](/examples/age-layers)                            | A population converges too early and newcomers need time to improve                     |
+| [`IslandGeneticAlgorithm`](/examples/islands)                             | Several populations should explore on their own and share good candidates               |
 | [`EvolutionStrategy`](../algorithms/evolution-strategy)                   | You want to select survivors from mutated children, optionally including parents        |
 | [`CMAEvolutionStrategy`](../algorithms/cma-es)                            | You are optimizing real vectors whose variables depend on each other or differ in scale |
 | [`NSGA2`](../algorithms/nsga-ii)                                          | The problem has competing objectives and you want a diverse Pareto front                |
@@ -158,6 +159,10 @@ For variables on different scales, [evolve a step size per coordinate](/examples
 ## Keep exploring with age layers {#age-layers}
 
 When established candidates crowd out newcomers, [group candidates by age](/examples/age-layers).
+
+## Search on several islands {#islands}
+
+When one population settles too early, [evolve several islands](/examples/islands) that exchange their best candidates now and then.
 
 ## Compare algorithms fairly
 
