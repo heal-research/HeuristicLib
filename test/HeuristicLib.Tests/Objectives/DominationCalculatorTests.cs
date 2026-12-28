@@ -44,4 +44,18 @@ public class DominationCalculatorTests
         fronts.ShouldHaveSingleItem().ShouldBe(best);
         ranks.ShouldBe([0, 0, 0]);
     }
+
+    [Fact]
+    public void CalculateFrontIndices_LeavesUncollectedCandidatesWithNegativeRank()
+    {
+        var population = Enumerable.Range(0, 5)
+            .Select(i => EvaluatedCandidate.From(i, new ObjectiveVector(i)))
+            .ToArray();
+
+        var fronts = DominationCalculator.CalculateFrontIndices(
+            population, SingleObjective.Minimize, out var ranks, dominateOnEqualQualities: true, maxCount: 2);
+
+        fronts.Count.ShouldBe(2);
+        ranks.ShouldBe([0, 1, -1, -1, -1]);
+    }
 }

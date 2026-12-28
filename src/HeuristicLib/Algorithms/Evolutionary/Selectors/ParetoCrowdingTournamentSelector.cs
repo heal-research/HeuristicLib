@@ -90,7 +90,7 @@ public static class ParetoCrowdingTournamentSelector
                 if (idxRank < bestRank)
                 {
                     bestIdx = idx;
-                    bestRank = rank[bestIdx];
+                    bestRank = idxRank;
                     continue;
                 }
 
@@ -103,8 +103,7 @@ public static class ParetoCrowdingTournamentSelector
                 if (!calculated[bestRank])
                 {
                     var positions = fronts[bestRank];
-                    var objectives = positions.ConvertAll(position => population[position].ObjectiveVector);
-                    var crowding = CrowdingDistance.CalculateCrowdingDistances(objectives);
+                    var crowding = CrowdingDistance.CalculateCrowdingDistances(population, positions);
                     for (var k = 0; k < positions.Count; k++)
                         distances[positions[k]] = crowding[k];
                     calculated[bestRank] = true;

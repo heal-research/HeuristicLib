@@ -49,28 +49,53 @@ public static class ParetoCrowdingReplacer
         int count,
         bool dominateOnEqualities)
     {
-        var all = previousPopulation.Concat(offspringPopulation).ToArray();
-        var fronts = DominationCalculator.CalculateAllParetoFronts(all, objective, out _, dominateOnEqualities);
+        var previousCount = previousPopulation.Count;
+        var offspringCount = offspringPopulation.Count;
+        var total = previousCount + offspringCount;
+        var all = new EvaluatedCandidate<TCandidate>[total];
+        for (var i = 0; i < previousCount; i++)
+            all[i] = previousPopulation[i];
+        for (var i = 0; i < offspringCount; i++)
+            all[previousCount + i] = offspringPopulation[i];
 
-        var l = new List<EvaluatedCandidate<TCandidate>>(Math.Clamp(count, 0, all.Length));
-        var size = count;
-        foreach (var front in fronts)
+        var targetCount = Math.Clamp(count, 0, total);
+        var fronts = DominationCalculator.CalculateFrontIndices(all, objective, out _, dominateOnEqualities, targetCount);
+
+        var result = new EvaluatedCandidate<TCandidate>[targetCount];
+        var written = 0;
+        var remaining = targetCount;
+        for (var f = 0; f < fronts.Count && remaining > 0; f++)
         {
-            if (front.Count < size)
+            var front = fronts[f];
+            if (front.Count < remaining)
             {
-                l.AddRange(front);
-                size -= front.Count;
-
+                for (var i = 0; i < front.Count; i++)
+                    result[written++] = all[front[i]];
+                remaining -= front.Count;
                 continue;
             }
 
             // The least crowded candidates of the last front fill the remaining places; equal distances keep front order.
-            var dist = CrowdingDistance.CalculateCrowdingDistances(front.Select(x => x.ObjectiveVector).ToList());
-            l.AddRange(Enumerable.Range(0, front.Count).OrderByDescending(index => dist[index]).Take(size).Select(index => front[index]));
+            var dist = CrowdingDistance.CalculateCrowdingDistances(all, front);
+            var order = new int[front.Count];
+            for (var i = 0; i < order.Length; i++)
+                order[i] = i;
 
+            order.AsSpan().Sort(new DescendingDistanceComparer(dist));
+            for (var i = 0; i < remaining; i++)
+                result[written++] = all[front[order[i]]];
             break;
         }
 
-        return l;
+        return result;
+    }
+
+    private readonly struct DescendingDistanceComparer(double[] distances) : IComparer<int>
+    {
+        public int Compare(int x, int y)
+        {
+            var cmp = distances[y].CompareTo(distances[x]);
+            return cmp != 0 ? cmp : x.CompareTo(y);
+        }
     }
 }
