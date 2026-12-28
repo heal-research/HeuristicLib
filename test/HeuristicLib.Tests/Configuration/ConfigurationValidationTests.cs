@@ -60,6 +60,19 @@ public class ConfigurationValidationTests
     }
 
     [Fact]
+    public void AReport_ListsAThousandFindingsAndCountsTheOthers()
+    {
+        var configuration = new FirstOf([.. Enumerable.Range(0, 1_003).Select(_ => new Limited(-1))]);
+
+        var diagnostics = SearchConfigurationValidation.Validate(configuration, Problem, Execution).Diagnostics;
+
+        diagnostics.Count.ShouldBe(1_001);
+        diagnostics[999].Path.ShouldBe("ChildOperators[999].Limit");
+        diagnostics[1_000].ShouldBe(new ValidationDiagnostic(ValidationCodes.OmittedFindings, ValidationLocation.Empty,
+            "The report is too long. Findings left out: 3."));
+    }
+
+    [Fact]
     public void ValidatingAgainstASearchSpaceAlone_SkipsTheChecksThatNeedTheProblem()
     {
         var seen = new Seen();

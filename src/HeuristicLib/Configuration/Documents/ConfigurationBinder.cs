@@ -45,7 +45,10 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
         follow = document.ValidateReferences().IsValid;
         document.ValidateDepth(follow).ThrowIfInvalid();
         if (follow)
+        {
+            document.ValidateSize().ThrowIfInvalid();
             ResolveReferences(root);
+        }
 
         var slot = root;
         ParameterDescription? parameter = null;
@@ -147,7 +150,7 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
     private Binding Infer(ConfigurationDefinition definition, Type slot)
     {
         if (!types.TryGetValue(definition.Type, out var open))
-            return new Binding(null, null, new Finding(ConfigurationCodes.UnknownConfiguration, $"Unknown configuration '{definition.Type}'."));
+            return new Binding(null, null, new Finding(ConfigurationCodes.UnknownConfiguration, $"Unknown configuration '{definition.Type}'.{Suggestion(definition.Type, slot)}"));
         var (description, error) = Describe(definition.Type, open);
         if (description is null)
             return new Binding(null, null, new Finding(ConfigurationCodes.InvalidDeclaration, error!));
@@ -241,6 +244,14 @@ internal sealed class ConfigurationBinder(IReadOnlyDictionary<string, Type> type
             closed.Add(type, bound);
         }
         return new Binding(bound, type);
+    }
+
+    // Without its prefix, an identifier such as RealVector.UniformMutator could mean several configurations.
+    private string Suggestion(string name, Type slot)
+    {
+        var identifiers = types.Where(pair => pair.Key.EndsWith($".{name}", StringComparison.Ordinal) && GenericBinding.Fits(pair.Value, slot))
+            .Select(pair => $"'{pair.Key}'").Order(StringComparer.Ordinal).ToArray();
+        return identifiers.Length == 0 ? "" : $" Use {string.Join(" or ", identifiers)}.";
     }
 
     private static Finding Misfit(string message, string? input = null) => new(ConfigurationCodes.IncompatibleType, message, input);

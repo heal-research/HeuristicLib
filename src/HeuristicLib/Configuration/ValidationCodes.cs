@@ -21,4 +21,7 @@ public static class ValidationCodes
 
     /// <summary>An operator does not keep an invariant the search space requires, or requires one the space does not guarantee.</summary>
     public const string IncompatibleInvariant = "incompatible-invariant";
+
+    /// <summary>The report is too long to list every finding. Reported last, at the empty location, with the number of findings left out.</summary>
+    public const string OmittedFindings = "omitted-findings";
 }

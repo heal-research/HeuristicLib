@@ -9,7 +9,7 @@ namespace HEAL.HeuristicLib.Tests.Configuration;
 // The root is level 1. The cases stay one level around the limit, so a missing check fails a test instead of the process.
 public sealed class ConfigurationDepthTests
 {
-    private const int Maximum = ConfigurationDocument.MaximumDepth;
+    private const int Maximum = ConfigurationLimits.Depth;
 
     private static readonly ConfigurationCatalog Catalog = ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly);
 
@@ -68,7 +68,7 @@ public sealed class ConfigurationDepthTests
         });
         var document = new ConfigurationDocument(Pipeline(new Value.Reference("level2"), new Value.Reference("level2")), [.. definitions]);
 
-        Check(document).Diagnostics.ShouldBeEmpty();
+        Check(document).Diagnostics.ShouldHaveSingleItem().Code.ShouldBe(ConfigurationCodes.ExcessiveSize);
     }
 
     [Fact]

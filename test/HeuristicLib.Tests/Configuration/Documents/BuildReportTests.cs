@@ -77,6 +77,23 @@ public sealed class BuildReportTests
         Check(invalid).Diagnostics.Select(d => d.Path).ShouldBe<string>(names.Select(name => $"root.Mutator.{name}"));
     }
 
+    // A name without its prefix is not accepted, because another assembly can declare an operator with the same name.
+    [Fact]
+    public void ANameWithoutItsPrefixIsReportedWithTheIdentifiersThatFitTheSlot()
+    {
+        var crossover = new ConfigurationDefinition("DiscreteCrossover");
+        var inline = Draft.WithParameterValue("Crossover", crossover);
+        var referenced = Draft.WithDefinition("x", crossover).WithParameterValue("Crossover", new Value.Reference("x"));
+
+        // IntegerVector.DiscreteCrossover does not fit an algorithm over real vectors.
+        Check(inline).Diagnostics.ShouldHaveSingleItem().Message.ShouldBe("Unknown configuration 'DiscreteCrossover'. Use 'RealVector.DiscreteCrossover'.");
+        Check(referenced).Diagnostics.ShouldHaveSingleItem().Message.ShouldBe("Unknown configuration 'DiscreteCrossover'. Use 'RealVector.DiscreteCrossover'.");
+        Catalog.CheckBuild<IConfigurationNode>(new ConfigurationDocument(crossover)).Diagnostics.ShouldHaveSingleItem().Message
+            .ShouldBe("Unknown configuration 'DiscreteCrossover'. Use 'IntegerVector.DiscreteCrossover' or 'RealVector.DiscreteCrossover'.");
+        Check(Draft.WithParameterValue("Crossover", new ConfigurationDefinition("Crossover"))).Diagnostics.ShouldHaveSingleItem().Message
+            .ShouldBe("Unknown configuration 'Crossover'.");
+    }
+
     // The key stays one name, so it does not read as the path of the mutator's own setting.
     [Fact]
     public void AnUnknownKeyWithADotKeepsItsName()

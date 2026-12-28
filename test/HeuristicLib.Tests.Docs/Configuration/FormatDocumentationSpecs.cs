@@ -440,7 +440,7 @@ public sealed class FormatDocumentationSpecs
         ConfigurationJson.Write(document).ShouldBe(json);
         // The page quotes this diagnostic.
         Catalog.CheckBuild<IOperator<Mutation, RealVector>>(document).Diagnostics.ShouldHaveSingleItem().ToString()
-            .ShouldBe("version: Unsupported configuration document version 2.");
+            .ShouldBe("version: The document has format version 2, but this library reads versions up to 1. Update the library to read it.");
     }
 
     [Fact]

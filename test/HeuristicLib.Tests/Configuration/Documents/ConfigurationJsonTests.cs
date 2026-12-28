@@ -37,6 +37,15 @@ public sealed class ConfigurationJsonTests
         Should.Throw<JsonException>(() => ConfigurationJson.Read("{\"version\":1,\"root\":{\"type\":\"\ud800\"}}"));
     }
 
+    [Theory]
+    [InlineData("""{"version":2,"root":{"type":"T"},"comment":"new"}""")]
+    [InlineData("""{"version":2,"root":{"kind":"T"}}""")]
+    public void ANewerDocumentThatCannotBeReadIsReportedForItsVersion(string json)
+    {
+        Should.Throw<JsonException>(() => ConfigurationJson.Read(json)).Message
+            .ShouldBe("$.version: The document has format version 2, but this library reads versions up to 1. Update the library to read it.");
+    }
+
     [Fact]
     public void UnknownDefinitionsAndUnresolvedReferencesSurviveInOrdinalKeyOrder()
     {

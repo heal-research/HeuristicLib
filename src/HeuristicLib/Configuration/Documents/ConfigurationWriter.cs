@@ -26,6 +26,7 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
     public ConfigurationDocument Write(IConfigurationNode root)
     {
         var document = Export(root);
+        CheckSize(document);
         CheckTypes(document, root.GetType());
         return document;
     }
@@ -36,9 +37,18 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
     {
         diagnostics = [];
         var document = Export(root);
+        // A graph with a cycle or too many levels has no size to check.
+        if (diagnostics.Count == 0)
+            CheckSize(document);
         if (diagnostics.Count == 0)
             CheckTypes(document, root.GetType());
-        return new ValidationReport(diagnostics.ToValueArray());
+        return ValidationReport.Of(diagnostics);
+    }
+
+    private void CheckSize(ConfigurationDocument document)
+    {
+        foreach (var finding in document.ValidateSize().Diagnostics)
+            Report(ValidationLocation.Empty, finding.Code, finding.Message);
     }
 
     /// <summary>Writes nodes that fill the slots of one input, or returns null when a document could not restore them there.</summary>
@@ -120,7 +130,7 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
     {
         // A shared node is counted once, but a longer chain can reach it later.
         var known = heights.TryGetValue(node, out var height);
-        if (!tooDeep && depth + (known ? height : 1) - 1 > ConfigurationDocument.MaximumDepth)
+        if (!tooDeep && depth + (known ? height : 1) - 1 > ConfigurationLimits.Depth)
         {
             tooDeep = true;
             Report(location, ConfigurationCodes.ExcessiveDepth, ConfigurationDocument.DepthMessage);
