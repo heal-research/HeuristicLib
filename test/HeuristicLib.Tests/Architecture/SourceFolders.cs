@@ -53,6 +53,7 @@ internal static class SourceFolders
         new("Problems/BaseClasses", "Problems", "Content", Shared: true),
         new("Problems/DynamicProblems", "DynamicProblems", "Content"),
         new("Problems/DynamicProblems/Analysis", "DynamicProblems", "Analysis"),
+        new("Problems/Knapsack", "Knapsack", "Content"),
         new("Problems/MachineLearning", "MachineLearning", "Content"),
         new("Problems/MachineLearning/Legacy", "MachineLearning.Legacy", "Content"),
         new("Problems/MetaOptimization", "MetaOptimization", "Content"),

@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.RealVectors;
 #endregion problem-function-imports
 using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.Knapsack;
 using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Permutations;
 using HEAL.HeuristicLib.QuadraticAssignment;
@@ -65,6 +66,7 @@ public sealed class ProblemDocumentationSpecs
             new TravelingSalesmanCoordinatesData([(0, 0), (0, 3), (4, 3), (4, 0)]));
         var layout = new QuadraticAssignmentProblem(
             new QuadraticAssignmentProblemData(new RealMatrix(flowValues), new RealMatrix(distanceValues)));
+        var knapsack = new KnapsackProblem(weights: [12, 2, 1, 4, 1], values: [4, 2, 1, 10, 2], capacity: 15);
         #endregion built-in-problems
 
         ackley.SearchSpace.Length.ShouldBe(10);
@@ -74,6 +76,9 @@ public sealed class ProblemDocumentationSpecs
         Evaluate(tour, Permutation.Range(4)).ShouldBe(14);
         // Facility pairs in both directions: 3 * 5 + 1 * 5.
         Evaluate(layout, Permutation.Range(2)).ShouldBe(20);
+        // All items except the heaviest fit. All five weigh 5 more than the capacity.
+        Evaluate(knapsack, [false, true, true, true, true]).ShouldBe(15);
+        Evaluate(knapsack, [true, true, true, true, true]).ShouldBe(-5);
         // Shifting by s moves the optimum of the sphere to -s.
         Evaluate(shifted, new RealVector(-1.0, 2.0)).ShouldBe(0);
         // The optimum of the Rosenbrock function lies at one, so a shift by 0.5 moves it to 0.5.

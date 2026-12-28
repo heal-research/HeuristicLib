@@ -37,9 +37,11 @@ Keep search policy in the algorithm configuration. Population size, mutation str
 
 Use a built-in problem to learn the library, test an operator or compare algorithms. The [problem catalog](/reference/problems) lists them all, with their candidate types, test functions and sources.
 
-The problems in this example are in `HEAL.HeuristicLib.TestFunctions`, `HEAL.HeuristicLib.TravelingSalesman` and `HEAL.HeuristicLib.QuadraticAssignment`, and `RealMatrix` is in `HEAL.HeuristicLib.Numerics`. `flowValues` and `distanceValues` are `double[,]` matrices:
+The problems in this example are in `HEAL.HeuristicLib.TestFunctions`, `HEAL.HeuristicLib.TravelingSalesman`, `HEAL.HeuristicLib.QuadraticAssignment` and `HEAL.HeuristicLib.Knapsack`, and `RealMatrix` is in `HEAL.HeuristicLib.Numerics`. `flowValues` and `distanceValues` are `double[,]` matrices:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/ProblemDocumentationSpecs.cs#built-in-problems{csharp}
+
+In a knapsack, a selection that is too heavy scores its negative excess weight. The score rises as the excess shrinks, which guides a search toward selections that fit. Use whole numbers as weights when a selection may fill the capacity exactly, because sums of fractions are rounded.
 
 `TsplibTspInstanceProvider.LoadData` reads a traveling salesperson instance from a TSPLIB file. The [traveling salesperson example](/examples/traveling-salesperson) shows how.
 
