@@ -131,6 +131,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                         { text: "Offspring selection", link: "/guide/algorithms/offspring-selection" },
                         { text: "Evolution strategy", link: "/guide/algorithms/evolution-strategy" },
                         { text: "CMA-ES", link: "/guide/algorithms/cma-es" },
+                        { text: "Particle swarm", link: "/guide/algorithms/particle-swarm" },
                         { text: "NSGA-II", link: "/guide/algorithms/nsga-ii" },
                     ],
                 },

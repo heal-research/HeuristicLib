@@ -20,7 +20,7 @@ The program decides which assemblies the catalog scans. `Discover` collects the 
 Algorithms: AlgorithmDurationBudgetAlgorithm, CountedAlgorithm, CycleAlgorithm, EvolutionStrategy, GeneticAlgorithm, NSGA2, NamedAlgorithm, ObservedAlgorithm, OperatorCountBudgetAlgorithm, OperatorDurationBudgetAlgorithm, PipelineAlgorithm, SharingAlgorithm, StateTerminatedAlgorithm, TimedAlgorithm
 ```
 
-All of them are conditional, because each needs choices that the program has not made yet. `EvolutionStrategy`, `GeneticAlgorithm` and `NSGA2` need their operators. The others run algorithms that are still to be chosen, `CountedAlgorithm` also needs to know what to count, and `ObservedAlgorithm` needs an observation and its receiver. [Finding compatible components](/guide/configuration/compatibility) explains the three decisions. `AlpsGeneticAlgorithm`, `CMAEvolutionStrategy`, `IslandGeneticAlgorithm`, `OffspringSelectionGeneticAlgorithm` and `RandomSearch` are missing, because they produce another search state than the signature names.
+All of them are conditional, because each needs choices that the program has not made yet. `EvolutionStrategy`, `GeneticAlgorithm` and `NSGA2` need their operators. The others run algorithms that are still to be chosen, `CountedAlgorithm` also needs to know what to count, and `ObservedAlgorithm` needs an observation and its receiver. [Finding compatible components](/guide/configuration/compatibility) explains the three decisions. `AlpsGeneticAlgorithm`, `CMAEvolutionStrategy`, `IslandGeneticAlgorithm`, `OffspringSelectionGeneticAlgorithm`, `ParticleSwarmOptimization` and `RandomSearch` are missing, because they produce another search state than the signature names.
 
 ## Inspect the genetic algorithm
 

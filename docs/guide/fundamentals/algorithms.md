@@ -6,17 +6,18 @@ Choose a search strategy, then check its [required operators and defaults](/refe
 
 Select an algorithm to follow one decision through a worked example.
 
-| Algorithm                                                                 | Use it when                                                                             |
-| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| [`RandomSearch`](/reference/algorithms#randomsearchdefaults)              | You want to know whether another algorithm beats independent random candidates          |
-| [`HillClimber`](../algorithms/hill-climber)                               | A meaningful local mutation exists and a fast baseline is useful                        |
-| [`GeneticAlgorithm`](../algorithms/genetic-algorithm)                     | A population and recombination can explore a broad search space                         |
-| [`OffspringSelectionGeneticAlgorithm`](../algorithms/offspring-selection) | You want to screen children against their parents                                       |
-| [`AlpsGeneticAlgorithm`](/examples/age-layers)                            | A population converges too early and newcomers need time to improve                     |
-| [`IslandGeneticAlgorithm`](/examples/islands)                             | Several populations should explore on their own and share good candidates               |
-| [`EvolutionStrategy`](../algorithms/evolution-strategy)                   | You want to select survivors from mutated children, optionally including parents        |
-| [`CMAEvolutionStrategy`](../algorithms/cma-es)                            | You are optimizing real vectors whose variables depend on each other or differ in scale |
-| [`NSGA2`](../algorithms/nsga-ii)                                          | The problem has competing objectives and you want a diverse Pareto front                |
+| Algorithm                                                                 | Use it when                                                                                |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [`RandomSearch`](/reference/algorithms#randomsearchdefaults)              | You want to know whether another algorithm beats independent random candidates             |
+| [`HillClimber`](../algorithms/hill-climber)                               | A meaningful local mutation exists and a fast baseline is useful                           |
+| [`GeneticAlgorithm`](../algorithms/genetic-algorithm)                     | A population and recombination can explore a broad search space                            |
+| [`OffspringSelectionGeneticAlgorithm`](../algorithms/offspring-selection) | You want to screen children against their parents                                          |
+| [`AlpsGeneticAlgorithm`](/examples/age-layers)                            | A population converges too early and newcomers need time to improve                        |
+| [`IslandGeneticAlgorithm`](/examples/islands)                             | Several populations should explore on their own and share good candidates                  |
+| [`EvolutionStrategy`](../algorithms/evolution-strategy)                   | You want to select survivors from mutated children, optionally including parents           |
+| [`CMAEvolutionStrategy`](../algorithms/cma-es)                            | You are optimizing real vectors whose variables depend on each other or differ in scale    |
+| [`ParticleSwarmOptimization`](../algorithms/particle-swarm)               | You are optimizing bounded real vectors and want to control how fast good positions spread |
+| [`NSGA2`](../algorithms/nsga-ii)                                          | The problem has competing objectives and you want a diverse Pareto front                   |
 
 Start with a simple baseline. Compare repeated runs under the [same evaluation budget](/examples/compare-algorithms#give-every-algorithm-the-same-budget), especially when generations differ in cost.
 
@@ -30,7 +31,7 @@ All three forms create a reusable record with the same defaults. Use `with` to c
 | `Create(...)`                      | You chose the required operators and want their types inferred                       | Required operators, followed by any algorithm setting overrides                    |
 | `For(...)`                         | A problem or search space recommends some or all required operators                  | A problem or search space, followed by any operator or algorithm setting overrides |
 
-Construct `CMAEvolutionStrategy` directly. It needs no operators and has no `Create` or `For` factory.
+Construct `CMAEvolutionStrategy` and `ParticleSwarmOptimization` directly. They need no operators and have no `Create` or `For` factory.
 
 ## Configure a genetic algorithm
 

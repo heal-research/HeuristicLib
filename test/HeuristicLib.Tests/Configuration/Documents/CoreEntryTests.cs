@@ -34,6 +34,7 @@ public sealed class CoreEntryTests
             ("AlpsGeneticAlgorithm", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
             ("IslandGeneticAlgorithm", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
             ("CMAEvolutionStrategy", ""),
+            ("ParticleSwarmOptimization", ""),
             ("RandomSearch", $""" "Creator":{Creator} """),
             ("CycleAlgorithm", $""" "Algorithms":[{Algorithm}] """),
             ("SharingAlgorithm", $""" "ChildAlgorithm":{Algorithm},"Shared":[{Counter}] """),
@@ -190,6 +191,7 @@ public sealed class CoreEntryTests
             ("LinearAgingScheme", ""), ("FibonacciAgingScheme", ""), ("PolynomialAgingScheme", ""), ("ExponentialAgingScheme", "")
         ]),
         (typeof(MigrationTopology), [("RingMigrationTopology", ""), ("FullyConnectedMigrationTopology", "")]),
+        (typeof(SwarmTopology), [("GlobalSwarmTopology", ""), ("RingSwarmTopology", ""), ("RandomSwarmTopology", "")]),
         (typeof(ICacheKeySelector<RealVector, RealVector>), [("IdentityCacheKeySelector", "")]),
         (typeof(ScaleAdaptation), [("ScaleAdaptation", "")]),
         (typeof(OffsetAdaptation), [("OffsetAdaptation", "")]),
@@ -262,7 +264,8 @@ public sealed class CoreEntryTests
         [
             typeof(PopulationState<>).MakeGenericType(candidate), typeof(OffspringSelectionState<>).MakeGenericType(candidate),
             typeof(AlpsState<>).MakeGenericType(candidate), typeof(IslandState<>).MakeGenericType(candidate),
-            typeof(SingleSolutionState<>).MakeGenericType(candidate), typeof(CMAEvolutionStrategyState), typeof(ISearchState)
+            typeof(SingleSolutionState<>).MakeGenericType(candidate), typeof(CMAEvolutionStrategyState), typeof(ParticleSwarmState),
+            typeof(ISearchState)
         ];
 
         foreach (var (slot, entries) in Cases.Where(slot => IsRoleFor(slot.Slot, candidate)))

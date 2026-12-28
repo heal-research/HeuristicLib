@@ -21,6 +21,7 @@ internal static class SourceFolders
         new("Algorithms/Evolutionary", "Evolutionary", "Content"),
         new("Algorithms/Evolutionary/Analysis", "Evolutionary", "Analysis"),
         new("Algorithms/LocalSearch", "LocalSearch", "Content"),
+        new("Algorithms/ParticleSwarm", "ParticleSwarm", "Content"),
 
         new("Analysis", "", "Analysis", Shared: true),
         new("Analysis/BaseClasses", "Analysis", "Analysis", Shared: true),

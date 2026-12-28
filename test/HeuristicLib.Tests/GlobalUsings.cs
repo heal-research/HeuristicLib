@@ -7,4 +7,5 @@ global using HEAL.HeuristicLib.LocalSearch;
 global using HEAL.HeuristicLib.MachineLearning;
 global using HEAL.HeuristicLib.Numerics;
 global using HEAL.HeuristicLib.Operators;
+global using HEAL.HeuristicLib.ParticleSwarm;
 global using HEAL.HeuristicLib.SymbolicRegression;

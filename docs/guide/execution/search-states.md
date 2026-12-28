@@ -36,6 +36,10 @@ In [CMA-ES](/guide/fundamentals/algorithms#cma-es), `Population` contains only t
 
 The distribution carries what the next generation needs to sample new vectors. This is why CMA-ES has no [reevaluation trigger](/reference/algorithms#reevaluate-retained-candidates) for parents.
 
+### What a particle swarm remembers
+
+In a [particle swarm](/guide/algorithms/particle-swarm), `Population` contains the current positions, and particles leave good positions again. Read `state.PersonalBests` for the best position of every particle.
+
 ## Single candidate states
 
 `HillClimber` and `RandomSearch` yield `SingleSolutionState<TCandidate>`. It holds the current solution of a hill climber and the best candidate so far of a random search. Read it from `EvaluatedCandidate`:
