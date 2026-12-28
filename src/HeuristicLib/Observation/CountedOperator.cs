@@ -9,7 +9,7 @@ namespace HEAL.HeuristicLib;
 /// A terminator reading the same counter sees these calls wherever the wrapper is placed. A candidate counter on an
 /// operation without candidate work fails when this configuration is built.
 /// </remarks>
-[Configuration("Counted")]
+[Configuration("CountedOperator")]
 public sealed record CountedOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {
@@ -20,6 +20,7 @@ public sealed record CountedOperator<TOperation, TCandidate> : WrappingOperator<
         Metric = metric;
     }
 
+    /// <summary>The counter to count into.</summary>
     public IConfigurationNode<CountAccumulator> Counter { get; init; }
 
     /// <summary>Whether the wrapper counts successful calls or their candidate work.</summary>

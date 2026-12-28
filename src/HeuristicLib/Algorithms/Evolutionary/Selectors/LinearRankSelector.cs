@@ -1,12 +1,15 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Evolutionary;
 
+/// <summary>Selects candidates with a probability that grows linearly with their rank.</summary>
 /// <remarks>
 /// Described as linear ranking by Baker (1985), Adaptive Selection Methods for Genetic Algorithms, Proceedings of the
 /// First International Conference on Genetic Algorithms and Their Applications.
 /// </remarks>
+[Configuration("LinearRankSelector")]
 public record LinearRankSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {

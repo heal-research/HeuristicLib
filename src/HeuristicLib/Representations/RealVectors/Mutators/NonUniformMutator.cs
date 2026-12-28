@@ -1,18 +1,22 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.RealVectors;
 
 /// <summary>
-/// Moves selected coordinates toward a randomly chosen bound with a strength that decays over MaximumIterations.
-/// Each successful nonempty batch advances the executor's iteration once, also when batches run concurrently. Static
-/// calls take explicit progress.
+/// Moves selected coordinates toward a randomly chosen bound with a strength that decays over
+/// <see cref="MaximumIterations"/>. Each successful nonempty batch advances the executor's iteration once, also when
+/// batches run concurrently.
 /// </summary>
 /// <remarks>
+/// Static calls take explicit progress.
+/// <para/>
 /// Described as non-uniform mutation by Michalewicz (1992), Genetic Algorithms + Data Structures = Evolution Programs,
 /// Springer. The step <c>y * (1 - r^((1 - t/T)^b))</c> is defined up to <c>t = T</c>, where it is zero. Later iterations
 /// keep that end of the schedule and return the candidate.
 /// </remarks>
+[Configuration("RealVector.NonUniformMutator")]
 public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     public NonUniformMutator(int maximumIterations)

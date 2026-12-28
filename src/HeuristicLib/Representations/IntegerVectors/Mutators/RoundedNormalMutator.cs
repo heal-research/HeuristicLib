@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.RealVectors;
@@ -14,11 +15,12 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 /// technischer Systeme nach Prinzipien der biologischen Evolution, Frommann-Holzboog, and by Schwefel (1981), Numerical
 /// Optimization of Computer Models, Wiley. This variant rounds each value to an integer within the search space bounds.
 /// </remarks>
+[Configuration("IntegerVector.RoundedNormalMutator")]
 public record RoundedNormalMutator
     : SingleCandidateMutator<IntegerVector, IntegerVectorSearchSpace>
 {
     /// <summary>
-    /// Standard deviations per dimension. A scalar is broadcast to every dimension.
+    /// Standard deviations per dimension. A single value applies to every dimension.
     /// </summary>
     public RealVector Sigma { get; init; } = new(1.0);
 

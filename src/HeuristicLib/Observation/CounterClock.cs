@@ -1,12 +1,15 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib;
 
 /// <summary>Reads a counter's root accumulator as a clock.</summary>
+/// <param name="Counter">The counter to read.</param>
 /// <remarks>
 /// Reads the root's accumulator whatever <see cref="ResolutionScope.Share"/> narrows in ordinary resolution.
 /// This clock places nothing. Two clocks of the same counter are equal.
 /// </remarks>
+[Configuration("CounterClock")]
 public sealed record CounterClock(Counter Counter) : IClock<long>
 {
     public Counter Counter { get; init; } = Counter;

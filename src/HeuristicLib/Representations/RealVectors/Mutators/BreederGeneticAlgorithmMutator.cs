@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.RealVectors;
@@ -10,6 +11,7 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// (1993), Predictive Models for the Breeder Genetic Algorithm I. Continuous Parameter Optimization, Evolutionary
 /// Computation 1(1).
 /// </remarks>
+[Configuration("RealVector.BreederGeneticAlgorithmMutator")]
 public record BreederGeneticAlgorithmMutator : SingleCandidateMutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     /// <summary>

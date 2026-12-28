@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -6,6 +7,9 @@ namespace HEAL.HeuristicLib.Composition;
 /// <summary>
 /// Creates a candidate batch and then always applies one mutator to the created batch.
 /// </summary>
+/// <param name="SourceCreator">Creates the candidates.</param>
+/// <param name="TransformationMutator">Mutates the created candidates.</param>
+[Configuration("TransformedCreator")]
 public record TransformedCreator<TCandidate>(IOperator<Creation, TCandidate> SourceCreator, IOperator<Mutation, TCandidate> TransformationMutator)
     : Operator<Creation, TCandidate>
 {

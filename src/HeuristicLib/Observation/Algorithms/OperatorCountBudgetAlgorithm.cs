@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib;
@@ -11,6 +12,7 @@ namespace HEAL.HeuristicLib;
 /// <c>LimitedToCandidates</c> and <c>LimitedToCount</c> place them. A copy that replaces <see cref="Algorithm"/> loses those
 /// wrappers, and the budget then never stops.
 /// </remarks>
+[Configuration("OperatorCountBudgetAlgorithm")]
 public sealed record OperatorCountBudgetAlgorithm<TCandidate, TSearchState>
     : Algorithm<OperatorCountBudgetAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState
@@ -22,8 +24,10 @@ public sealed record OperatorCountBudgetAlgorithm<TCandidate, TSearchState>
         MaximumCount = maximumCount;
     }
 
+    /// <summary>The algorithm to run. It has to contain the wrappers that count into <see cref="Counter"/>.</summary>
     public IAlgorithm<TCandidate, TSearchState> Algorithm { get; init; }
 
+    /// <summary>The counter whose count is limited.</summary>
     public Counter Counter { get; init; }
 
     /// <summary>

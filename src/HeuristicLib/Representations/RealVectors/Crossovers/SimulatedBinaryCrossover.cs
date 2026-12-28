@@ -1,11 +1,17 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.RealVectors;
 
+/// <summary>
+/// Crosses each element with a probability of 50%, spreading the offspring around both parents by a random distance
+/// that <see cref="Contiguity"/> controls (SBX).
+/// </summary>
 /// <remarks>
 /// Described as simulated binary crossover (SBX) by Deb and Agrawal (1995), Simulated Binary Crossover for Continuous
 /// Search Space, Complex Systems 9(2).
 /// </remarks>
+[Configuration("RealVector.SimulatedBinaryCrossover")]
 public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>
 {
     /// <summary>
@@ -131,6 +137,7 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
 /// Search Space, Complex Systems 9(2). The bounded spread and the per-variable, exchange and swap probabilities follow
 /// the SBX implementation of pymoo.
 /// </remarks>
+[Configuration("RealVector.BoundedSimulatedBinaryCrossover")]
 public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>
 {
     // Parents at most this far apart count as equal, as in pymoo.
@@ -142,7 +149,7 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
     /// <remarks>
     /// Used as a threshold: at most zero, and <c>NaN</c>, never crosses a variable, while at least one always does.
     /// </remarks>
-    public double ProbVar { get; init; } = 0.5;
+    public double VariableProbability { get; init; } = 0.5;
 
     /// <summary>
     /// Distribution index controlling how close the offspring stays to its parents. Larger values concentrate
@@ -164,7 +171,7 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
     /// performs it. Without the exchange, the first child of every crossed variable is the one on the lower side,
     /// whatever the order of the parents.
     /// </remarks>
-    public double ProbExch { get; init; } = 1.0;
+    public double ExchangeProbability { get; init; } = 1.0;
 
     /// <summary>
     /// Probability of swapping the two offspring at a crossed variable, normally in <c>[0,1]</c>. Unswapped, the first
@@ -173,36 +180,36 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
     /// <remarks>
     /// Used as a threshold: at most zero, and <c>NaN</c>, never swaps, while at least one always swaps.
     /// </remarks>
-    public double ProbBin { get; init; } = 0.5;
+    public double SwapProbability { get; init; } = 0.5;
 
-    public static Parameter<BoundedSimulatedBinaryCrossover, double> ProbVarParameter { get; } =
-        new(nameof(ProbVar), static crossover => crossover.ProbVar, static (crossover, value) => crossover with { ProbVar = value });
+    public static Parameter<BoundedSimulatedBinaryCrossover, double> VariableProbabilityParameter { get; } =
+        new(nameof(VariableProbability), static crossover => crossover.VariableProbability, static (crossover, value) => crossover with { VariableProbability = value });
 
     public static Parameter<BoundedSimulatedBinaryCrossover, double> EtaParameter { get; } =
         new(nameof(Eta), static crossover => crossover.Eta, static (crossover, value) => crossover with { Eta = value });
 
-    public static Parameter<BoundedSimulatedBinaryCrossover, double> ProbExchParameter { get; } =
-        new(nameof(ProbExch), static crossover => crossover.ProbExch, static (crossover, value) => crossover with { ProbExch = value });
+    public static Parameter<BoundedSimulatedBinaryCrossover, double> ExchangeProbabilityParameter { get; } =
+        new(nameof(ExchangeProbability), static crossover => crossover.ExchangeProbability, static (crossover, value) => crossover with { ExchangeProbability = value });
 
-    public static Parameter<BoundedSimulatedBinaryCrossover, double> ProbBinParameter { get; } =
-        new(nameof(ProbBin), static crossover => crossover.ProbBin, static (crossover, value) => crossover with { ProbBin = value });
+    public static Parameter<BoundedSimulatedBinaryCrossover, double> SwapProbabilityParameter { get; } =
+        new(nameof(SwapProbability), static crossover => crossover.SwapProbability, static (crossover, value) => crossover with { SwapProbability = value });
 
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [ProbVarParameter, EtaParameter, ProbExchParameter, ProbBinParameter];
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [VariableProbabilityParameter, EtaParameter, ExchangeProbabilityParameter, SwapProbabilityParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override RealVector CrossParents(Parents<RealVector> parents, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace)
     {
-        return Cross(parents.Parent1, parents.Parent2, random, searchSpace, Eta, ProbVar, ProbExch, ProbBin).Child1;
+        return Cross(parents.Parent1, parents.Parent2, random, searchSpace, Eta, VariableProbability, ExchangeProbability, SwapProbability).Child1;
     }
 
     /// <summary>
     /// Crosses two parents into two children within the bounds of a search space.
     /// </summary>
     public static (RealVector Child1, RealVector Child2) Cross(RealVector parent1, RealVector parent2, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace,
-        double eta, double probVar, double probExch, double probBin)
+        double eta, double variableProbability, double exchangeProbability, double swapProbability)
     {
-        return Cross(parent1, parent2, random, searchSpace.Minimum, searchSpace.Maximum, eta, probVar, probExch, probBin);
+        return Cross(parent1, parent2, random, searchSpace.Minimum, searchSpace.Maximum, eta, variableProbability, exchangeProbability, swapProbability);
     }
 
     /// <summary>
@@ -219,21 +226,21 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
     /// <param name="minimum">The lower bounds, which limit the spread. They may be infinite.</param>
     /// <param name="maximum">The upper bounds, which limit the spread. They may be infinite.</param>
     /// <param name="eta">The distribution index. See <see cref="Eta"/>.</param>
-    /// <param name="probVar">The probability of crossing a variable. See <see cref="ProbVar"/>.</param>
-    /// <param name="probExch">The probability of the offspring exchange. See <see cref="ProbExch"/>.</param>
-    /// <param name="probBin">The probability of swapping the offspring of a crossed variable. See <see cref="ProbBin"/>.</param>
+    /// <param name="variableProbability">The probability of crossing a variable. See <see cref="VariableProbability"/>.</param>
+    /// <param name="exchangeProbability">The probability of the offspring exchange. See <see cref="ExchangeProbability"/>.</param>
+    /// <param name="swapProbability">The probability of swapping the offspring of a crossed variable. See <see cref="SwapProbability"/>.</param>
     /// <exception cref="ArgumentException">
     /// The parents differ in length, or the bounds are invalid for that length. See
     /// <see cref="BoundedRealVectorSearchSpace.ThrowIfInvalidBounds"/>.
     /// </exception>
     public static (RealVector Child1, RealVector Child2) Cross(RealVector parent1, RealVector parent2, IRandomNumberGenerator random, RealVector minimum, RealVector maximum,
-        double eta, double probVar, double probExch, double probBin)
+        double eta, double variableProbability, double exchangeProbability, double swapProbability)
     {
         if (parent1.Count != parent2.Count)
             throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         BoundedRealVectorSearchSpace.ThrowIfInvalidBounds(parent1.Count, minimum, maximum);
 
-        var swapProbability = random.NextBool(probExch) ? probBin : 0.0;
+        var variableSwapProbability = random.NextBool(exchangeProbability) ? swapProbability : 0.0;
 
         // Variables that are not crossed keep their parent values.
         double[] child1 = [.. parent1];
@@ -247,7 +254,7 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
                 continue;
 #pragma warning restore S1244
 
-            var crosses = random.NextDouble() < probVar;
+            var crosses = random.NextDouble() < variableProbability;
             if (!crosses || Math.Abs(value1 - value2) <= MinimumParentDistance)
                 continue;
 
@@ -263,7 +270,7 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
             var upperChild = SpreadFromMidpoint(lower, upper, upperSpread, distance);
 
             // Unswapped, the first child takes the lower side, whatever the order of the parents.
-            var swaps = random.NextDouble() < swapProbability;
+            var swaps = random.NextDouble() < variableSwapProbability;
             (child1[i], child2[i]) = swaps ? (upperChild, lowerChild) : (lowerChild, upperChild);
         }
 

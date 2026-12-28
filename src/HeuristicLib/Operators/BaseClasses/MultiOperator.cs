@@ -16,6 +16,7 @@ public abstract record MultiOperator<TOperation, TCandidate> : Operator<TOperati
         ChildOperators = childOperators.ToValueArray();
     }
 
+    /// <summary>The operators to combine, in order.</summary>
     public ValueArray<IOperator<TOperation, TCandidate>> ChildOperators { get; init; }
 
     public static ListParameter<MultiOperator<TOperation, TCandidate>, IOperator<TOperation, TCandidate>> ChildOperatorsParameter { get; } =

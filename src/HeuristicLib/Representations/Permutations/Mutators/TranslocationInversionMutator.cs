@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
@@ -10,6 +11,7 @@ namespace HEAL.HeuristicLib.Permutations;
 /// Described by Fogel (1993), Applying Evolutionary Programming to Selected Traveling
 /// Salesman Problems, Cybernetics and Systems 24(1).
 /// </remarks>
+[Configuration("Permutation.TranslocationInversionMutator")]
 public record TranslocationInversionMutator : SingleCandidateMutator<Permutation>
 {
     public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) => Mutate(parent, random);

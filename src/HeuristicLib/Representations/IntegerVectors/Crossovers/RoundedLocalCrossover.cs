@@ -1,11 +1,17 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.IntegerVectors;
 
+/// <summary>
+/// Computes a separate random weighted average of the parents for each element, rounded to an integer within the search
+/// space bounds.
+/// </summary>
 /// <remarks>
 /// Described as local crossover by Dumitrescu, Lazzerini, Jain and Dumitrescu (2000), Evolutionary Computation, CRC
 /// Press. This variant rounds each value to an integer within the search space bounds.
 /// </remarks>
+[Configuration("IntegerVector.RoundedLocalCrossover")]
 public record RoundedLocalCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
     public override IntegerVector CrossParents(Parents<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>

@@ -27,7 +27,7 @@ Compare generations 19 and 20 in the output. After the migration, each island is
 - `NumberOfIslands` and `IslandSize` set the population. Five islands of 50 cost about 250 evaluations per generation. Migration evaluates nothing.
 - `MigrationInterval` is the number of generations between two migrations. A short interval makes the islands alike sooner.
 - `Migrants` takes a count or a share of `IslandSize`, rounded up. Every receiving island gets that many from each of its sources.
-- `Topology` names the sources. `MigrationTopology.Ring` is the default. With `MigrationTopology.FullyConnected`, each island receives candidates from all others. Derive a record from `MigrationTopology` for a topology of your own.
+- `Topology` names the sources. `MigrationTopology.Ring` is the default. With `MigrationTopology.FullyConnected`, each island receives candidates from all others. Derive a record from `MigrationTopology` for a topology of your own. A topology is a configuration of its own: [declare its settings](/extend/declaring-parameters) if it has any, and [give it an identifier](/extend/configuration) to save it in documents.
 - `EmigrantSelector` chooses who migrates, and `ImmigrantReplacer` chooses who stays. To let every immigrant replace one of the worst residents, use `new ElitismReplacer<RealVector>(elites: 45)` here. The 45 is the island size minus the five immigrants from one source. With another topology, subtract the immigrants from all sources.
 - The islands share all operators. Each operator is called for one island at a time. The terminator and interceptor see the whole state once per generation, after the migration.
 

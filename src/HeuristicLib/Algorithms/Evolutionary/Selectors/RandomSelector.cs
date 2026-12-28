@@ -1,7 +1,10 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Evolutionary;
 
+/// <summary>Selects candidates uniformly at random, regardless of their quality.</summary>
+[Configuration("RandomSelector")]
 public record RandomSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {

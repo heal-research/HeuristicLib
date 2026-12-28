@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.RealVectors;
@@ -10,6 +11,7 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// Engineering Design, Computer Science and Informatics 26(4). This operator follows the bounded variant of the NSGA-II
 /// reference implementation published by the Kanpur Genetic Algorithms Laboratory, which pymoo and jMetal also use.
 /// </remarks>
+[Configuration("RealVector.PolynomialMutator")]
 public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     public ValueArray<ICandidateInvariant<RealVector>> Requires => [new RealVectorBounds([-double.MaxValue], [double.MaxValue])];

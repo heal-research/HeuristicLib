@@ -9,6 +9,7 @@ public abstract record WrappingOperator<TOperation, TCandidate> : Operator<TOper
         ChildOperator = childOperator;
     }
 
+    /// <summary>The operator to run inside this one.</summary>
     public IOperator<TOperation, TCandidate> ChildOperator { get; init; }
 
     public static Parameter<WrappingOperator<TOperation, TCandidate>, IOperator<TOperation, TCandidate>> ChildOperatorParameter { get; } =

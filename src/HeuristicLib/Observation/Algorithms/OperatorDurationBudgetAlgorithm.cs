@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib;
@@ -12,6 +13,7 @@ namespace HEAL.HeuristicLib;
 /// rather than wall clock time. A copy that replaces <see cref="Algorithm"/> loses those wrappers, and the budget then
 /// never stops.
 /// </remarks>
+[Configuration("OperatorDurationBudgetAlgorithm")]
 public sealed record OperatorDurationBudgetAlgorithm<TCandidate, TSearchState>
     : Algorithm<OperatorDurationBudgetAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState
@@ -23,8 +25,10 @@ public sealed record OperatorDurationBudgetAlgorithm<TCandidate, TSearchState>
         MaximumDuration = maximumDuration;
     }
 
+    /// <summary>The algorithm to run. It has to contain the wrappers that measure into <see cref="Duration"/>.</summary>
     public IAlgorithm<TCandidate, TSearchState> Algorithm { get; init; }
 
+    /// <summary>The duration that is limited.</summary>
     public Duration Duration { get; init; }
 
     /// <summary>

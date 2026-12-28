@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.RealVectors;
 
+/// <summary>Draws each element uniformly within the bounds.</summary>
 [Configuration("RealVector.UniformDistributedCreator")]
 public record UniformDistributedCreator : SingleCandidateCreator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
@@ -21,14 +22,16 @@ public record UniformDistributedCreator : SingleCandidateCreator<RealVector, Bou
 
     /// <summary>
     /// Lower bounds overriding those of the search space supplied at execution time. Leave unset to use the search
-    /// space bounds. See <see cref="Ensures"/> for the bounds that keep candidates inside a given search space.
+    /// space bounds.
     /// </summary>
+    /// <remarks>See <see cref="Ensures"/> for the bounds that keep candidates inside a given search space.</remarks>
     public RealVector? Minimum { get; init; }
 
     /// <summary>
     /// Upper bounds overriding those of the search space supplied at execution time. Leave unset to use the search
-    /// space bounds. See <see cref="Ensures"/> for the bounds that keep candidates inside a given search space.
+    /// space bounds.
     /// </summary>
+    /// <remarks>See <see cref="Ensures"/> for the bounds that keep candidates inside a given search space.</remarks>
     public RealVector? Maximum { get; init; }
 
     public static Parameter<UniformDistributedCreator, RealVector?> MinimumParameter { get; } =

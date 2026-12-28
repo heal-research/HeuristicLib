@@ -96,12 +96,23 @@ public sealed class ExampleDocumentationSpecs
 
         // The page quotes the first eight lines. It describes the two runs without quoting their value.
         PrintedOutput.Lines().ShouldBe([
-            "Algorithms: CountedAlgorithm, CycleAlgorithm, GeneticAlgorithm, SharingAlgorithm",
+            "Algorithms: AlgorithmDurationBudgetAlgorithm, CountedAlgorithm, CycleAlgorithm, EvolutionStrategy, GeneticAlgorithm, NSGA2, NamedAlgorithm, "
+                + "OperatorCountBudgetAlgorithm, OperatorDurationBudgetAlgorithm, PipelineAlgorithm, SharingAlgorithm, StateTerminatedAlgorithm, TimedAlgorithm",
             "Required inputs: Creator, Crossover, Mutator",
             "Mutators:",
-            "  Counted: Conditional",
+            "  ChoosePerInvocationOperator: Conditional",
+            "  ChoosePerItemOperator: Conditional",
+            "  CountedOperator: Conditional",
+            "  NamedOperator: Conditional",
+            "  NoChangeMutator: Compatible",
             "  PipelineMutator: Conditional",
+            "  RealVector.BreederGeneticAlgorithmMutator: Compatible",
             "  RealVector.GaussianMutator: Compatible",
+            "  RealVector.NonUniformMutator: Compatible",
+            "  RealVector.PolynomialMutator: Compatible",
+            "  RealVector.UniformMutator: Compatible",
+            "  RetryOperator: Conditional",
+            "  TimedOperator: Conditional",
             "root.Mutator.Positions: missing required setting.",
             "root.Mutator.MutationStrength: missing required setting.",
             $"Best objective: {best:F6}",

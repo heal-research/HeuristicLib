@@ -18,25 +18,49 @@ The examples of this section build one search: a genetic algorithm for `IAlgorit
 
 The core assembly exposes these entries:
 
-| Role                        | Identifiers                                                                                            |
-| --------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Algorithms                  | `GeneticAlgorithm`, `CycleAlgorithm`, `SharingAlgorithm`, `CountedAlgorithm`                           |
-| Real-vector operators       | `RealVector.UniformDistributedCreator`, `RealVector.DiscreteCrossover`, `RealVector.GaussianMutator`   |
-| Operators for any candidate | `TournamentSelector`, `ProblemEvaluator`, `AfterOperatorCountTerminator`, `PipelineMutator`, `Counted` |
-| Inspection                  | `Counter`                                                                                              |
-| Options                     | `Calls` and `Iterations`, the observations that a `CountedAlgorithm` counts                            |
+- **Algorithms:** `GeneticAlgorithm`, `OffspringSelectionGeneticAlgorithm`, `EvolutionStrategy`, `NSGA2`, `AlpsGeneticAlgorithm`, `IslandGeneticAlgorithm`, `CMAEvolutionStrategy`, `RandomSearch`, `CycleAlgorithm`, `PipelineAlgorithm`, `SharingAlgorithm`, `StateTerminatedAlgorithm`, `OperatorCountBudgetAlgorithm`, `OperatorDurationBudgetAlgorithm`, `AlgorithmDurationBudgetAlgorithm`, `CountedAlgorithm`, `TimedAlgorithm`, `NamedAlgorithm`.
+- **Real-vector creators:** `RealVector.NormalDistributedCreator`, `RealVector.UniformDistributedCreator`.
+- **Real-vector crossovers:** `RealVector.BlendAlphaBetaCrossover`, `RealVector.BlendAlphaCrossover`, `RealVector.BoundedSimulatedBinaryCrossover`, `RealVector.DiscreteCrossover`, `RealVector.HeuristicCrossover`, `RealVector.LocalCrossover`, `RealVector.RandomConvexCrossover`, `RealVector.SimulatedBinaryCrossover`, `RealVector.SinglePointCrossover`, `RealVector.UniformArithmeticCrossover`.
+- **Real-vector mutators:** `RealVector.BreederGeneticAlgorithmMutator`, `RealVector.GaussianMutator`, `RealVector.NonUniformMutator`, `RealVector.PolynomialMutator`, `RealVector.UniformMutator`.
+- **Integer-vector creators:** `IntegerVector.NormalDistributedCreator`, `IntegerVector.UniformDistributedCreator`.
+- **Integer-vector crossovers:** `IntegerVector.DiscreteCrossover`, `IntegerVector.RoundedBlendAlphaBetaCrossover`, `IntegerVector.RoundedBlendAlphaCrossover`, `IntegerVector.RoundedHeuristicCrossover`, `IntegerVector.RoundedLocalCrossover`, `IntegerVector.RoundedUniformArithmeticCrossover`, `IntegerVector.SinglePointCrossover`.
+- **Integer-vector mutators:** `IntegerVector.RoundedNormalMutator`, `IntegerVector.UniformMutator`.
+- **Boolean-vector operators:** `BoolVector.RandomBoolVectorCreator`, `BoolVector.BitUniformCrossover`, `BoolVector.NPointCrossover`, `BoolVector.BitFlipMutator`, `BoolVector.BitSwapMutator`.
+- **Permutation creator:** `Permutation.RandomPermutationCreator`.
+- **Permutation crossovers:** `Permutation.CosaCrossover`, `Permutation.CyclicCrossover`, `Permutation.CyclicCrossover2`, `Permutation.EdgeRecombinationCrossover`, `Permutation.MaximalPreservativeCrossover`, `Permutation.OrderBasedCrossover`, `Permutation.OrderCrossover`, `Permutation.OrderCrossover2`, `Permutation.PartiallyMatchedCrossover`, `Permutation.PositionBasedCrossover`, `Permutation.UniformLikeCrossover`.
+- **Permutation mutators:** `Permutation.InsertionMutator`, `Permutation.InversionMutator`, `Permutation.ScrambleMutator`, `Permutation.Swap3Mutator`, `Permutation.SwapMutator`, `Permutation.TranslocationInversionMutator`, `Permutation.TranslocationMutator`.
+- **Selectors:** `BestSelector`, `WorstSelector`, `RandomSelector`, `TournamentSelector`, `ProportionalSelector`, `LinearRankSelector`, `GeneralizedRankSelector`, `ParetoCrowdingTournamentSelector`, `EliteSelector`, `GenderSpecificSelector`, `ObjectiveProjectingSelector`, `OrderedParentPairsSelector`, `DistinctParentPairsSelector`.
+- **Replacers:** `CommaSelectionReplacer`, `PlusSelectionReplacer`, `ElitismReplacer`, `ParetoCrowdingReplacer`.
+- **Crossovers and mutators for any candidate:** `RandomCrossover`, `SelectFirstParentCrossover`, `SelectSecondParentCrossover`, `NoChangeMutator`, `PipelineMutator`.
+- **Evaluators and refiners:** `ProblemEvaluator`, `RefinementEvaluator`, `LimitEvaluator`, `RelativeQualityEvaluator`, `RepeatingEvaluator`, `CachingEvaluator`, `KeyedCachingEvaluator`, `NoChangeRefiner`, `IteratedRefiner`, `PipelineRefiner`, `ImprovementCheckingRefiner`.
+- **Terminators:** `AfterIterationsTerminator`, `AfterOperatorCountTerminator`, `AfterElapsedTimeTerminator`, `AfterOperatorDurationTerminator`, `TargetTerminator`, `StagnationTerminator`, `NeverTerminator`, `AllTerminator`, `AnyTerminator`.
+- **Interceptors:** `IdentityInterceptor`, `PipelineInterceptor`.
+- **Wrappers for any operator:** `CountedOperator`, `TimedOperator`, `NamedOperator`, `RetryOperator`.
+- **Choices between operators:** `ChoosePerItemOperator`, `ChoosePerInvocationOperator`.
+- **Variation with a following mutation:** `TransformedCreator`, `TransformedCrossover`.
+- **Measurement:** `Counter`, `Duration`, `CounterClock`, `DurationClock`, `ElapsedClock`.
+- **Triggers and adaptations:** `EveryNthIterationTrigger`, `OnChangeTrigger`, `ScaleAdaptation`, `OffsetAdaptation`.
+- **Aggregators for repeated evaluations:** `MeanObjectiveVectorAggregator`, `MedianObjectiveVectorAggregator`, `BestObjectiveVectorAggregator`, `WorstObjectiveVectorAggregator`.
+- **Improvement criteria:** `DefaultImprovementCriterion`, `StrictlyBetterCriterion`, `NotWorseCriterion`, `DominanceCriterion`, `MinimumImprovementCriterion`, `MinimumRelativeImprovementCriterion`.
+- **Comparison factors for offspring selection:** `FixedComparisonFactor`, `LinearComparisonFactor`.
+- **Aging schemes for age layers:** `LinearAgingScheme`, `FibonacciAgingScheme`, `PolynomialAgingScheme`, `ExponentialAgingScheme`.
+- **Migration topologies for islands:** `RingMigrationTopology`, `FullyConnectedMigrationTopology`.
+- **Cache key selector:** `IdentityCacheKeySelector`.
+- **Options:** `Calls` and `Iterations`, the observations that a `CountedAlgorithm` counts.
+
+`CachingEvaluator` uses the candidate itself as the cache key, unless its `KeySelector` maps it to another candidate. `KeyedCachingEvaluator` is the `CachingEvaluator<TCandidate, TKey>`, whose required key selector can return a key of any type and is usually one of your own.
 
 Your own components join when you pass their assembly. [Authoring discoverable configurations](/extend/configuration) shows how to declare them.
 
 ## Trust what you scan
 
-Pass only assemblies you trust. Discovery creates the converters it finds, and building a document runs the constructors and property initializers of the types it selects.
+Pass only assemblies you trust. Discovery creates the converters it finds. Reading the defaults of a description and building a document run the constructors and property initializers of the types involved.
 
 A document never names an assembly or a CLR type. It can only select identifiers that your catalog exposes, so the catalog is the boundary of what a file or a user can construct.
 
 ## Restrict the catalog
 
-A host often supports fewer choices than its assemblies provide. `Where` keeps the entries for which your predicate returns true. This host offers only plain mutators:
+A host often supports fewer choices than its assemblies provide. `Where` keeps the entries for which your predicate returns true. This host offers one algorithm and one operator for each of its slots:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#catalog-restrict{csharp}
 
@@ -56,7 +80,7 @@ With this catalog, `CheckBuild` accepts the complete document from [Constructing
 
 ## Add a setting type
 
-Numbers, Boolean values, text, characters and enumerations are built-in setting types. The core assembly adds converters for `RealVector` and `CountOrFraction`, so scan it when your settings use them.
+Numbers, Boolean values, text, characters and enumerations are built-in setting types. The core assembly adds converters for `RealVector`, `ObjectiveVector`, `ValueArray<double>`, `CountOrFraction` and `TimeSpan`, so scan it when your settings use them.
 
 For a setting type from an assembly you do not scan, or a converter that needs constructor arguments, call `catalog.WithConverter(converter)`. It returns a new catalog and leaves the original unchanged. Use the returned catalog for descriptions, export and construction. [Advanced configuration authoring](/extend/configuration-advanced) shows how to write a converter and declare options.
 

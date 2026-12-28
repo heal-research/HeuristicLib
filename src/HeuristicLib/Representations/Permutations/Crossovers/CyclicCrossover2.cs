@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
@@ -10,6 +11,7 @@ namespace HEAL.HeuristicLib.Permutations;
 /// Described as a variant of cycle crossover by Affenzeller, Wagner, Winkler and Beham (2009), Genetic Algorithms and
 /// Genetic Programming: Modern Concepts and Practical Applications, CRC Press.
 /// </remarks>
+[Configuration("Permutation.CyclicCrossover2")]
 public record CyclicCrossover2 : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>

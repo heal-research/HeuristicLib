@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -16,6 +17,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// Genetic Algorithms, Proceedings of the 9th World Multi-Conference on Systemics, Cybernetics and Informatics.
 /// </para>
 /// </remarks>
+[Configuration("GenderSpecificSelector")]
 public record GenderSpecificSelector<TCandidate>
     : Operator<Selection, TCandidate>
 {
@@ -25,8 +27,10 @@ public record GenderSpecificSelector<TCandidate>
         MaleSelector = maleSelector;
     }
 
+    /// <summary>Selects the first parent of each pair.</summary>
     public IOperator<Selection, TCandidate> FemaleSelector { get; init; }
 
+    /// <summary>Selects the second parent of each pair.</summary>
     public IOperator<Selection, TCandidate> MaleSelector { get; init; }
 
     public static Parameter<GenderSpecificSelector<TCandidate>, IOperator<Selection, TCandidate>> FemaleSelectorParameter { get; } =

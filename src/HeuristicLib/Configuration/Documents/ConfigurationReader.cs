@@ -195,7 +195,7 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
     }
 
     // Cancellation and exhausted resources say nothing about the document.
-    private static bool IsRejection(Exception error)
+    internal static bool IsRejection(Exception error)
     {
         return error is not (OperationCanceledException or OutOfMemoryException or InsufficientExecutionStackException);
     }

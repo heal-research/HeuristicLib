@@ -14,6 +14,7 @@ using HEAL.HeuristicLib.TestFunctions;
 namespace HEAL.HeuristicLib.Tests.Docs.Configuration;
 
 #region nudge-mutator
+/// <summary>Moves random coordinates up or down by <see cref="Step"/>.</summary>
 [Configuration("Example.NudgeMutator")]
 public sealed partial record NudgeMutator : SingleCandidateMutator<RealVector>
 {
@@ -23,9 +24,11 @@ public sealed partial record NudgeMutator : SingleCandidateMutator<RealVector>
         Moves = moves;
     }
 
+    /// <summary>The distance of one move.</summary>
     [Parameter]
     public double Step { get; init; }
 
+    /// <summary>The number of moves. Each one draws its coordinate anew.</summary>
     [Parameter]
     public int Moves { get; init; }
 
@@ -74,7 +77,9 @@ public sealed class AuthoringDocumentationSpecs
         // The page's table lists the inputs in this order, the type's own before the inherited one.
         description.Parameters.Keys.ToArray().ShouldBe(["Step", "Moves", "MaxDegreeOfParallelism"]);
 
+        description.Description.ShouldBe("Moves random coordinates up or down by `Step`.");
         var step = description.Parameters["Step"];
+        step.Description.ShouldBe("The distance of one move.");
         step.IsRequired.ShouldBeTrue();
         step.HasKnownDefault.ShouldBeFalse();
 
@@ -85,7 +90,7 @@ public sealed class AuthoringDocumentationSpecs
 
         var parallelism = description.Parameters["MaxDegreeOfParallelism"];
         parallelism.IsRequired.ShouldBeFalse();
-        parallelism.HasKnownDefault.ShouldBeFalse();
+        parallelism.DefaultValue.ShouldBe(1);
     }
 
     [Fact]

@@ -1,20 +1,24 @@
 using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib;
 
+/// <summary>Stops its algorithm once the time the algorithm spent producing states reaches a maximum.</summary>
+[Configuration("AlgorithmDurationBudgetAlgorithm")]
 public record AlgorithmDurationBudgetAlgorithm<TCandidate, TSearchState>
     : Algorithm<AlgorithmDurationBudgetAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
+    /// <summary>The algorithm to measure and stop.</summary>
     public required IAlgorithm<TCandidate, TSearchState> Algorithm { get; init; }
 
     /// <summary>
     /// Gets the duration budget measured with the run's time provider. The expected value is positive.
     /// </summary>
     /// <remarks>The budget is checked after each produced state, so a nonpositive budget stops after the first state.</remarks>
-    public TimeSpan MaximumDuration { get; init; }
+    public required TimeSpan MaximumDuration { get; init; }
 
     public static Parameter<AlgorithmDurationBudgetAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> AlgorithmParameter { get; } =
         new(nameof(Algorithm), static algorithm => algorithm.Algorithm, static (algorithm, value) => algorithm with { Algorithm = value });

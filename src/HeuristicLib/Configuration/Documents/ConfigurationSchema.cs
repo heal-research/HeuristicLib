@@ -7,7 +7,8 @@ namespace HEAL.HeuristicLib.Configuration;
 /// <remarks>
 /// Each slot and each configuration bound to a slot becomes one entry of <c>$defs</c>, because configurations nest without a
 /// limit. A slot lists what a compatibility query does not rule out. The schema must accept every valid document, so it
-/// accepts any value where only the whole document decides. Use one instance per schema.
+/// accepts any value where only the whole document decides. Help texts and defaults are annotations, which restrict nothing.
+/// Use one instance per schema.
 /// </remarks>
 internal sealed class ConfigurationSchema
 {
@@ -23,8 +24,8 @@ internal sealed class ConfigurationSchema
     private readonly ConfigurationCatalog catalog;
     private readonly ConfigurationSettings settings;
     private readonly JsonObject entries;
-    private readonly Dictionary<(Type, ExecutionSignature?), string> slots = [];
-    private readonly Dictionary<(string, ValueArray<Type>, ExecutionSignature?), string> components = [];
+    private readonly Dictionary<(Type, KnownExecution?), string> slots = [];
+    private readonly Dictionary<(string, ValueArray<Type>, KnownExecution?), string> components = [];
     // Completing one entry can request further ones.
     private readonly Queue<Action> pending = [];
 
@@ -43,9 +44,9 @@ internal sealed class ConfigurationSchema
         };
     }
 
-    internal JsonObject Create(Type rootType, ExecutionSignature? execution)
+    internal JsonObject Create(Type rootType, KnownExecution? execution)
     {
-        var root = AnyOf(Components(catalog.FindCompatible(rootType, execution), execution));
+        var root = AnyOf(Components(catalog.FindMatches(rootType, execution), execution));
         while (pending.TryDequeue(out var complete))
             complete();
         var schema = Closed(
@@ -59,21 +60,23 @@ internal sealed class ConfigurationSchema
         return schema;
     }
 
-    private IEnumerable<JsonNode> Components(IEnumerable<ConfigurationMatch> matches, ExecutionSignature? execution)
+    private IEnumerable<JsonNode> Components(IEnumerable<ConfigurationMatch> matches, KnownExecution? execution)
     {
         return matches.Where(match => match.Compatibility != ConfigurationCompatibility.Incompatible)
             .Select(match => match.Description).Where(IsBuildable).Select(description => Component(description, execution));
     }
 
-    private JsonObject Component(ConfigurationDescription description, ExecutionSignature? execution)
+    private JsonObject Component(ConfigurationDescription description, KnownExecution? execution)
     {
+        // An algorithm determines the search state, so it has one entry whether its slot knew the state or not.
+        execution = execution?.WithStateOf(description.ConfigurationType);
         return Entry(components, (description.Id, description.TypeArguments, execution), description.Id, () => Describe(description, execution));
     }
 
-    private JsonObject Slot(ParameterDescription slot, ExecutionSignature? execution)
+    private JsonObject Slot(ParameterDescription slot, KnownExecution? execution)
     {
         return Entry(slots, (slot.ValueType, execution), ExecutionSignature.Name(slot.ValueType),
-            () => AnyOf([Link(Reference), .. Components(catalog.FindCompatible(slot, execution), execution)]));
+            () => AnyOf([Link(Reference), .. Components(catalog.FindMatches(slot.ValueType, execution), execution)]));
     }
 
     // Links to the entry for a key and adds it on first use. The subject only names the entry.
@@ -108,16 +111,32 @@ internal sealed class ConfigurationSchema
         return input.Participation == ParameterParticipation.Setting && settings.Unavailable(input.ValueType) is not null;
     }
 
-    private JsonObject Describe(ConfigurationDescription description, ExecutionSignature? execution)
+    private JsonObject Describe(ConfigurationDescription description, KnownExecution? execution)
     {
         var inputs = description.Parameters.Values.Where(input => input.IsNullable || !IsUnavailable(input)).ToArray();
         var required = inputs.Where(input => input.IsRequired).Select(input => input.Name).ToArray();
-        var parameters = Closed(inputs.Select(input => (input.Name, Input(description, input, execution))), required);
-        return Closed([("type", new JsonObject { ["const"] = JsonOutput.RequireUnicode(description.Id) }), ("parameters", parameters)],
+        var parameters = Closed(inputs.Select(input => (input.Name, Annotated(description, input, execution))), required);
+        var schema = Closed([("type", new JsonObject { ["const"] = JsonOutput.RequireUnicode(description.Id) }), ("parameters", parameters)],
             required.Length == 0 ? ["type"] : ["type", "parameters"]);
+        return Explained(schema, description.Description);
     }
 
-    private JsonObject Input(ConfigurationDescription owner, ParameterDescription input, ExecutionSignature? execution)
+    private JsonObject Annotated(ConfigurationDescription owner, ParameterDescription input, KnownExecution? execution)
+    {
+        var schema = Explained(Input(owner, input, execution), input.Description);
+        if (ConfigurationDescriptionJson.EncodeDefault(input, settings, catalog.Types) is ConfigurationValue known)
+            schema.Add("default", JsonNode.Parse(ConfigurationJson.Format(writer => ConfigurationJson.WriteValue(writer, known))));
+        return schema;
+    }
+
+    private static JsonObject Explained(JsonObject schema, string? text)
+    {
+        if (text is not null)
+            schema.Insert(0, "description", JsonOutput.RequireUnicode(text));
+        return schema;
+    }
+
+    private JsonObject Input(ConfigurationDescription owner, ParameterDescription input, KnownExecution? execution)
     {
         if (IsUnavailable(input))
             return OfType("null");
@@ -149,12 +168,22 @@ internal sealed class ConfigurationSchema
             ParameterShape.Decimal => Link(Decimal),
             ParameterShape.Text => OfType("string"),
             ParameterShape.Enumeration enumeration => OneOfNames(enumeration.Choices),
-            ParameterShape.Choice { Alternatives.Count: > 0 } choice => AnyOf(Ordered(choice.Alternatives).Select(pair => Value(pair.Value))),
+            ParameterShape.Choice { Alternatives.Count: > 0 } choice => AnyOf(Alternatives(choice)),
             ParameterShape.Sequence sequence => ListOf(Value(sequence.Element)),
             ParameterShape.Object data => Data(data),
             // The metadata does not determine the value, so any value fits.
             _ => []
         };
+    }
+
+    // The reader tells an integer from a real number by its notation, which some clients cannot control. JavaScript writes 1.0 as 1.
+    private static IEnumerable<JsonObject> Alternatives(ParameterShape.Choice choice)
+    {
+        var alternatives = Ordered(choice.Alternatives).ToArray();
+        var integer = alternatives.FirstOrDefault(alternative => alternative.Value is ParameterShape.Integer).Key;
+        return alternatives.Select(alternative => Explained(Value(alternative.Value), integer is not null && alternative.Value is ParameterShape.Real
+            ? $"`{alternative.Key}`. Write a whole number with a tag, such as `{{\"$real\":\"1\"}}`, because a plain `1` means `{integer}`."
+            : null));
     }
 
     // Data with a reserved key must be wrapped, and other data can be.

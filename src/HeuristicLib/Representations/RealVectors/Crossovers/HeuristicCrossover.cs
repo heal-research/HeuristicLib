@@ -1,16 +1,19 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.RealVectors;
 
 /// <summary>
-/// Extrapolates from Parent2 toward Parent1 using one uniform factor for the whole vector, then clamps to bounds.
+/// Steps from Parent1 further away from Parent2 by a uniform share of their difference, which is the same for the whole
+/// vector, then clamps to bounds.
 /// Parent1 must be the better parent. Use <see cref="OrderedParentPairsSelector{TCandidate}"/> to supply that order.
 /// </summary>
 /// <remarks>
 /// Described as heuristic crossover by Wright (1991), Genetic Algorithms for Real Parameter Optimization, Foundations
 /// of Genetic Algorithms.
 /// </remarks>
+[Configuration("RealVector.HeuristicCrossover")]
 public record HeuristicCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     public ValueArray<ICandidateInvariant<RealVector>> Requires => [new RealVectorBounds([-double.MaxValue], [double.MaxValue])];

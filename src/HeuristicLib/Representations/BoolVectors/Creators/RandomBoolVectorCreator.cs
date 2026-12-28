@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.BoolVectors;
@@ -9,6 +10,7 @@ namespace HEAL.HeuristicLib.BoolVectors;
 /// Independent draws reach a given number of set elements only by chance. The library has no creator that draws members
 /// of <see cref="FixedCardinalityBoolVectorSearchSpace"/>.
 /// </remarks>
+[Configuration("BoolVector.RandomBoolVectorCreator")]
 public record RandomBoolVectorCreator : SingleCandidateCreator<BoolVector, BoolVectorSearchSpace>, IOperatorContract<BoolVector>
 {
     /// <summary>

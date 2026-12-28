@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.BoolVectors;
@@ -18,6 +19,7 @@ namespace HEAL.HeuristicLib.BoolVectors;
 /// implementation.
 /// </para>
 /// </remarks>
+[Configuration("BoolVector.BitSwapMutator")]
 public record BitSwapMutator
     : SingleCandidateMutator<BoolVector, FixedCardinalityBoolVectorSearchSpace>, IOperatorContract<BoolVector>
 {

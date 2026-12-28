@@ -136,7 +136,8 @@ A document stores a value independently of the setting that receives it. An edit
 | `char`                                                   | Text of one UTF-16 code unit outside the surrogate range                         |
 | An enumeration                                           | The case-sensitive name of a member                                              |
 | `CountOrFraction`                                        | An integer count or a real fraction                                              |
-| `RealVector`                                             | A sequence of real numbers or exactly representable integers                     |
+| `RealVector`, `ObjectiveVector`, `ValueArray<double>`    | A sequence of real numbers or exactly representable integers                     |
+| `TimeSpan`                                               | An object with the real number `Seconds`, such as `{"Seconds": 90}`              |
 
 - **A real number stays finite and nonzero.** A finite number that overflows the setting type to infinity is an error, and so is a nonzero number that rounds to zero. Negative zero, the infinities and NaN keep their meaning.
 - **A plain fraction is a binary real.** It cannot initialize a `decimal` setting. Use `{"$decimal":"0.1"}` instead.
@@ -266,10 +267,12 @@ The nudge mutator has the following description.
 {
   "version": 1,
   "id": "Example.NudgeMutator",
+  "description": "Moves random coordinates up or down by `Step`.",
   "isBound": true,
   "parameters": [
     {
       "key": "Step",
+      "description": "The distance of one move.",
       "required": true,
       "nullable": false,
       "participation": "setting",
@@ -279,6 +282,7 @@ The nudge mutator has the following description.
     },
     {
       "key": "Moves",
+      "description": "The number of moves. Each one draws its coordinate anew.",
       "required": false,
       "nullable": false,
       "participation": "setting",
@@ -289,28 +293,45 @@ The nudge mutator has the following description.
     },
     {
       "key": "MaxDegreeOfParallelism",
+      "description": "The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for `ParallelOptions.MaxDegreeOfParallelism`.",
       "required": false,
       "nullable": false,
       "participation": "setting",
       "shape": {
         "kind": "integer"
-      }
+      },
+      "defaultValue": 1
     }
   ]
 }
 ```
 
-| Field           | Holds                                                                                                    |
-| --------------- | -------------------------------------------------------------------------------------------------------- |
-| `id`            | The catalog identifier, which a definition's `type` names                                                |
-| `isBound`       | Whether all type arguments are known. It says nothing about missing settings.                            |
-| `parameters`    | The inputs in presentation order: the type's own, then the inherited ones                                |
-| `key`           | The case-sensitive document key                                                                          |
-| `required`      | Whether a document must supply the key. A required input can still accept null.                          |
-| `nullable`      | Whether the input accepts an explicit null                                                               |
-| `participation` | `setting` for a value, `child` for a child configuration and `reference` for a link to an existing node  |
-| `shape`         | The structure of the accepted value                                                                      |
-| `defaultValue`  | The default, written like a document value. Absent when unknown, and JSON null for a known null default. |
+| Field           | Holds                                                                                                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`            | The catalog identifier, which a definition's `type` names                                                                                                                              |
+| `description`   | What the entry or input does, as [plain text](#help-texts). Absent when its assembly declares none.                                                                                    |
+| `isBound`       | Whether all type arguments are known. It says nothing about missing settings.                                                                                                          |
+| `parameters`    | The inputs in presentation order: the type's own, then the inherited ones                                                                                                              |
+| `key`           | The case-sensitive document key                                                                                                                                                        |
+| `required`      | Whether a document must supply the key. A required input can still accept null.                                                                                                        |
+| `nullable`      | Whether the input accepts an explicit null                                                                                                                                             |
+| `participation` | `setting` for a value, `child` for a child configuration and `reference` for a link to an existing node                                                                                |
+| `shape`         | The structure of the accepted value                                                                                                                                                    |
+| `defaultValue`  | The value that an omitted input takes, written like a document value, also for a child. Absent when unknown or when a document cannot hold it, and JSON null for a known null default. |
+
+### Help texts
+
+A `description` is plain text for a reader, in English for the library's own components. Code is in backticks, so a client can format it or link it:
+
+| In backticks               | Stands for                                                        |
+| -------------------------- | ----------------------------------------------------------------- |
+| `` `MutationRate` ``       | Another input of the same component, by its document key          |
+| `` `null` ``, `` `true` `` | A value, as in JSON                                               |
+| `` `Plus` ``               | A name that an enumeration setting takes                          |
+| `` `BitSwapMutator` ``     | Another type, by its C# name, which can differ from an identifier |
+| `` `1 / length` ``         | Other code or a formula                                           |
+
+The texts can change with every release, so do not depend on their wording.
 
 ### Shapes
 
@@ -369,25 +390,34 @@ An entry can fail several requirements. The reason names the first one that the 
 | `ambiguous-binding`     | Conditional  | The entry fits the open slot in more than one way.                              |
 | `unresolved-type`       | Conditional  | The slot does not determine a type argument of the entry.                       |
 | `unresolved-slot`       | Conditional  | The slot itself is still open.                                                  |
-| `execution-unknown`     | Conditional  | The query named no execution.                                                   |
+| `execution-unknown`     | Conditional  | The query did not name the problem or search state that the entry depends on.   |
 | `instance-required`     | Conditional  | The entry has its own support check, which only a constructed instance can run. |
 | `children-required`     | Conditional  | Support depends on the children that are still to be selected.                  |
 
 ## JSON Schema
 
-`catalog.ToJsonSchema<TRoot>(execution)` writes a schema of the [2020-12 draft](https://json-schema.org/draft/2020-12) for the documents that build a `TRoot`. The [interop guide](/guide/interop/configuration#give-the-client-a-schema) shows its use. The entry for the nudge mutator reads:
+`catalog.ToJsonSchema<TRoot>(problem)` writes a schema of the [2020-12 draft](https://json-schema.org/draft/2020-12) for the documents that build a `TRoot`. The [interop guide](/guide/interop/configuration#give-the-client-a-schema) shows its use. The entry for the nudge mutator reads:
 
 ```json
 {
+  "description": "Moves random coordinates up or down by `Step`.",
   "type": "object",
   "properties": {
     "type": { "const": "Example.NudgeMutator" },
     "parameters": {
       "type": "object",
       "properties": {
-        "Step": { "$ref": "#/$defs/real" },
-        "Moves": { "$ref": "#/$defs/integer" },
-        "MaxDegreeOfParallelism": { "$ref": "#/$defs/integer" }
+        "Step": { "description": "The distance of one move.", "$ref": "#/$defs/real" },
+        "Moves": {
+          "description": "The number of moves. Each one draws its coordinate anew.",
+          "$ref": "#/$defs/integer",
+          "default": 1
+        },
+        "MaxDegreeOfParallelism": {
+          "description": "The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for `ParallelOptions.MaxDegreeOfParallelism`.",
+          "$ref": "#/$defs/integer",
+          "default": 1
+        }
       },
       "required": ["Step"],
       "additionalProperties": false
@@ -398,9 +428,14 @@ An entry can fail several requirements. The reason names the first one that the 
 }
 ```
 
-`$defs` holds one such entry for each slot and for each component in the types that its slot gives it. The names of the entries can change with the catalog, so do not store links to them. All links start at the root of the schema. To use the schema inside another one, move its `$defs` to the root of the outer schema.
+`$defs` holds one such entry for each slot and for each component in the types that its slot gives it. The names of the entries can change with the catalog, so do not store links to them. All links start at the root of the schema. To use the schema inside another one, move its `$defs` to the root of the outer schema. A deeply nested default can take the schema beyond 64 levels, the most that `System.Text.Json` reads unless its `MaxDepth` is raised.
 
-The schema accepts every document that `CheckBuild` accepts. It relies on the shapes that the catalog's converters describe, so a value that a converter reads without describing it is rejected. With an execution signature, it also rejects components that do not support the execution. Only `CheckBuild` or the validation of a run finds the following problems:
+Two keywords explain the documents and restrict nothing:
+
+- `description` holds the [help text](#help-texts) of a component or an input. Where a setting accepts an integer or a real number, it also tells how to write a whole real number.
+- `default` is the value that an omitted input takes, in the form that a document uses. It is absent in the same cases as `defaultValue` in a [description](#descriptions).
+
+The schema accepts every document that `CheckBuild` accepts. It relies on the shapes that the catalog's converters describe, so a value that a converter reads without describing it is rejected. With a problem or execution signature, it also rejects components that do not support the run. Only `CheckBuild` or the validation of a run finds the following problems:
 
 | Problem                                                           | Found by       |
 | ----------------------------------------------------------------- | -------------- |

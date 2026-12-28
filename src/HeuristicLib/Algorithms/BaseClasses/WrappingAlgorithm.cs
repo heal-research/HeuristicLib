@@ -2,6 +2,7 @@ using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Algorithms;
 
+/// <param name="ChildAlgorithm">The algorithm to run inside this one.</param>
 /// <remarks>A wrapping algorithm resolves its child through the scope and builds its executor around the result.</remarks>
 public abstract record WrappingAlgorithm<TCandidate, TSearchState>(IAlgorithm<TCandidate, TSearchState> ChildAlgorithm)
     : IAlgorithm<TCandidate, TSearchState>

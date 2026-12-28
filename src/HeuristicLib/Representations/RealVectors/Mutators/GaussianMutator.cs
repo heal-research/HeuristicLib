@@ -47,6 +47,9 @@ public record GaussianMutator
     /// </remarks>
     public double MutationStrength { get; init; }
 
+    /// <summary>
+    /// Scales <see cref="MutationStrength"/> during the run, or <see langword="null"/> to leave it unchanged.
+    /// </summary>
     public IConfigurationNode<IAdaptation>? MutationStrengthAdaptation { get; init; }
 
     public static Parameter<GaussianMutator, CountOrFraction> PositionsParameter { get; } =

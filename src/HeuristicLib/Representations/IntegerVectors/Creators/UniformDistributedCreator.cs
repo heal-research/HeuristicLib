@@ -1,7 +1,10 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.IntegerVectors;
 
+/// <summary>Draws each element uniformly within the search space bounds.</summary>
+[Configuration("IntegerVector.UniformDistributedCreator")]
 public record UniformDistributedCreator : SingleCandidateCreator<IntegerVector, IntegerVectorSearchSpace>
 {
     public override IntegerVector CreateCandidate(IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>

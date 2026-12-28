@@ -1,7 +1,10 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
+/// <summary>Returns the first parent of each pair unchanged.</summary>
+[Configuration("SelectFirstParentCrossover")]
 public record SelectFirstParentCrossover<TCandidate>
     : SingleCandidateCrossover<TCandidate>
 {

@@ -7,24 +7,9 @@ namespace HEAL.HeuristicLib.Configuration;
 [ConfigurationConverter]
 public sealed class RealVectorConverter : IConfigurationValueConverter<RealVector>
 {
-    public ParameterShape Describe() => new ParameterShape.Sequence(new ParameterShape.Real());
+    public ParameterShape Describe() => RealSequence.Shape;
 
-    public ConfigurationValue Encode(RealVector value)
-    {
-        return new ConfigurationValue.Sequence([.. value.Select(coordinate => (ConfigurationValue)coordinate)]);
-    }
+    public ConfigurationValue Encode(RealVector value) => RealSequence.Encode(value);
 
-    public RealVector Decode(ConfigurationValue value)
-    {
-        if (value is not ConfigurationValue.Sequence sequence)
-            throw new InvalidOperationException("expected a sequence of real numbers.");
-        var coordinates = new double[sequence.Items.Count];
-        for (var i = 0; i < coordinates.Length; i++)
-        {
-            coordinates[i] = sequence.Items[i] is ConfigurationValue.Real coordinate
-                ? coordinate.Value
-                : throw new InvalidOperationException($"item {i} is not a real number.");
-        }
-        return new RealVector(coordinates);
-    }
+    public RealVector Decode(ConfigurationValue value) => new(RealSequence.Decode(value));
 }

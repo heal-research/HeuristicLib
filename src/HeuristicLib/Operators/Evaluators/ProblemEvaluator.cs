@@ -31,6 +31,7 @@ public record ProblemEvaluator<TCandidate, TSearchSpace, TProblem>
     }
 }
 
+/// <inheritdoc/>
 [Configuration("ProblemEvaluator")]
 public record ProblemEvaluator<TCandidate>
     : ProblemEvaluator<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>>;

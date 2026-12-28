@@ -1,8 +1,11 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
+/// <summary>Terminates after a number of checked states, one for each iteration of the algorithm it is placed on.</summary>
+[Configuration("AfterIterationsTerminator")]
 public sealed record AfterIterationsTerminator<TCandidate>
     : Terminator<TCandidate>
 {

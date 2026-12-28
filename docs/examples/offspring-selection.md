@@ -83,7 +83,7 @@ A number sets a fixed factor. Affenzeller et al. (2009) raise the factor from a 
 
 A linear factor uses `MaximumGenerations` minus one as its schedule length because the initial population occupies one slot. Set `Generations` on the factor to give it its own schedule length. The ramp reaches its end value in the last scheduled offspring generation if the run gets that far. When the start and end values differ, validation requires either `Generations` or `MaximumGenerations`. A run that starts from an earlier OSGA state continues the schedule at that state's generation.
 
-For another schedule, derive a record from `ComparisonFactor` and implement `GetValue`. Override `RequiresGenerationLimit` if the schedule needs the configured limit on offspring generations.
+For another schedule, derive a record from `ComparisonFactor` and implement `GetValue`. Override `RequiresGenerationLimit` if the schedule needs the configured limit on offspring generations. A schedule is a configuration of its own: [declare its settings](/extend/declaring-parameters) to change them by path, such as `ComparisonFactor.End` of a linear factor, and [give it an identifier](/extend/configuration) to save it in documents.
 
 ## Observe and limit the work
 

@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Problems;
 
@@ -21,10 +22,14 @@ namespace HEAL.HeuristicLib;
 /// search then replaces its candidate only by one that dominates it, and returns one solution rather than a front.
 /// </para>
 /// </remarks>
+[Configuration("RandomSearch")]
 public record RandomSearch<TCandidate>
     : IterativeAlgorithm<RandomSearch<TCandidate>, TCandidate, SingleSolutionState<TCandidate>>
 {
+    /// <summary>Creates the candidates of every batch.</summary>
     public required IOperator<Creation, TCandidate> Creator { get; init; }
+
+    /// <summary>Evaluates the created candidates.</summary>
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = RandomSearchDefaults.Evaluator<TCandidate>();
 
     /// <summary>Improves every created candidate before it is evaluated. Null leaves the candidates as created.</summary>

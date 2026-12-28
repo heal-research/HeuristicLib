@@ -125,8 +125,8 @@ public class InferenceConstructionSpecs
         fluentGenderSpecificSelector.MaleSelector.ShouldBeSameAs(algorithm.Selector);
         objectiveProjectingSelector.Selector.ShouldBeSameAs(algorithm.Selector);
         fluentObjectiveProjectingSelector.Selector.ShouldBeSameAs(algorithm.Selector);
-        distinctParentPairsSelector.MaxAttempts.ShouldBe(3);
-        fluentDistinctParentPairsSelector.MaxAttempts.ShouldBe(3);
+        distinctParentPairsSelector.MaximumAttempts.ShouldBe(3);
+        fluentDistinctParentPairsSelector.MaximumAttempts.ShouldBe(3);
         predefinedCreator.PredefinedCandidates.Count.ShouldBe(1);
         fluentPredefinedCreator.PredefinedCandidates.Count.ShouldBe(1);
         unchangedMutator.ShouldBeSameAs(NoChangeMutator<RealVector>.Instance);

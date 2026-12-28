@@ -246,6 +246,86 @@ public sealed class ConfigurationSchemaTests
         Accepts(schema, Search($"\"Mutator\":{Gaussian}")).ShouldBeFalse();
     }
 
+    // An editor can fill in a default as it is, so the default must fit the input that declares it.
+    [Fact]
+    public void EveryDefaultFitsItsInput()
+    {
+        foreach (var execution in new ExecutionSignature?[] { null, Bounded })
+        {
+            var schema = JsonNode.Parse(Library.ToJsonSchema<IConfigurationNode>(execution))!;
+            var defaults = Inputs(schema).Where(input => input.Schema.ContainsKey("default")).ToArray();
+
+            defaults.Length.ShouldBeGreaterThan(20);
+            defaults.Where(input => !JsonSchemaEvaluator.Accepts(input.Schema, input.Schema["default"], schema)).Select(input => input.Name).ShouldBeEmpty();
+        }
+    }
+
+    [Fact]
+    public void AComponentAndItsInputsCarryTheirTextsAndDefaults()
+    {
+        var schema = JsonNode.Parse(Library.ToJsonSchema<IAlgorithm<RealVector>>(Bounded))!;
+        var description = Library.Describe("GeneticAlgorithm").Bind<IAlgorithm<RealVector>>();
+        var inputs = Inputs(schema).Where(input => input.Component == "GeneticAlgorithm").ToDictionary(input => input.Name, input => input.Schema);
+
+        schema["$defs"]!["GeneticAlgorithm"]!["description"]!.GetValue<string>().ShouldBe(description.Description);
+        inputs.ShouldAllBe(input => input.Value["description"]!.GetValue<string>() == description.Parameters[input.Key].Description);
+        inputs["PopulationSize"]["default"]!.ToJsonString().ShouldBe("100");
+        inputs["Selector"]["default"]!.ToJsonString().ShouldBe("""{"type":"TournamentSelector","parameters":{"TournamentSize":2}}""");
+        inputs["Terminator"].ContainsKey("default").ShouldBeTrue();
+        inputs["Terminator"]["default"].ShouldBeNull();
+        inputs["Mutator"].ContainsKey("default").ShouldBeFalse();
+    }
+
+    // One component must not take the schema away from all others.
+    [Theory]
+    [InlineData("rejected", false)]
+    [InlineData("unpaired surrogate", false)]
+    [InlineData("deepest", true)]
+    [InlineData("too deep", false)]
+    public void OnlyADefaultThatADocumentCannotHoldIsLeftOut(string encoding, bool isWritten)
+    {
+        ConfigurationValue? encoded = encoding switch
+        {
+            "unpaired surrogate" => "\ud800",
+            // JSON of the configuration system has at most 64 levels, and a document adds three of its own.
+            "deepest" => Nested(61),
+            "too deep" => Nested(62),
+            _ => null
+        };
+        var catalog = Consumer.WithConverter(new FixedConverter(encoded));
+
+        var schema = JsonNode.Parse(catalog.ToJsonSchema<IConfigurationNode>(), documentOptions: new() { MaxDepth = 128 })!;
+        var description = JsonNode.Parse(catalog.Describe("Schema.WarmStart").ToJson())!["parameters"]!.AsArray().ShouldHaveSingleItem()!.AsObject();
+
+        var start = Inputs(schema).Single(input => input.Component == "Schema.WarmStart").Schema;
+        start.ContainsKey("$ref").ShouldBeTrue();
+        start.ContainsKey("default").ShouldBe(isWritten);
+        description.ContainsKey("defaultValue").ShouldBe(isWritten);
+
+        static ConfigurationValue Nested(int levels)
+        {
+            return Enumerable.Range(1, levels - 1).Aggregate(new ConfigurationValue.Sequence([]), (inner, _) => new ConfigurationValue.Sequence([inner]));
+        }
+    }
+
+    // JavaScript writes 1.0 as 1, which would select the other alternative.
+    [Fact]
+    public void AChoiceBetweenAnIntegerAndARealTellsHowToWriteAWholeReal()
+    {
+        var shape = new Shape.Choice([("Steps", new Shape.Integer()), ("Share", new Shape.Real()), ("Name", new Shape.Text())]);
+        var unambiguous = new Shape.Choice([("Share", new Shape.Real()), ("Name", new Shape.Text())]);
+
+        Texts(shape).ShouldBe([null, "`Share`. Write a whole number with a tag, such as `{\"$real\":\"1\"}`, because a plain `1` means `Steps`.", null]);
+        Texts(unambiguous).ShouldBe([null, null]);
+
+        static string?[] Texts(Shape shape)
+        {
+            var schema = JsonNode.Parse(Consumer.WithConverter(new DescribingConverter(shape)).ToJsonSchema<CoolingOffset>())!;
+            var start = Inputs(schema).Single(input => input.Name == "Start").Schema;
+            return [.. start["anyOf"]!.AsArray().Select(alternative => alternative!["description"]?.GetValue<string>())];
+        }
+    }
+
     [Fact]
     public void AnOpenRootTypeIsRejected()
     {
@@ -278,6 +358,12 @@ public sealed class ConfigurationSchemaTests
             """);
     }
 
+    private static IEnumerable<(string Component, string Name, JsonObject Schema)> Inputs(JsonNode schema)
+    {
+        return schema["$defs"]!.AsObject().SelectMany(entry => entry.Value!["properties"]?["parameters"]?["properties"]?.AsObject()
+            .Select(input => (entry.Key, input.Key, input.Value!.AsObject())) ?? []);
+    }
+
     // The property named $ref of a reference holds a schema instead of a link.
     private static IEnumerable<string> Links(JsonNode? node)
     {
@@ -296,6 +382,29 @@ public sealed class ConfigurationSchemaTests
         public ConfigurationValue Encode(Temperature value) => throw new NotSupportedException();
 
         public Temperature Decode(ConfigurationValue value) => throw new NotSupportedException();
+    }
+
+    // Encodes every value alike, or rejects it.
+    private sealed class FixedConverter(ConfigurationValue? encoded) : IConfigurationValueConverter<Temperature>
+    {
+        public Shape Describe() => new Shape.Real();
+
+        public ConfigurationValue Encode(Temperature value) => encoded ?? throw new InvalidOperationException("no such temperature.");
+
+        public Temperature Decode(ConfigurationValue value) => throw new NotSupportedException();
+    }
+
+    [Configuration("Schema.WarmStart")]
+    public sealed record WarmStart : IConfigurationNode
+    {
+        public Temperature Start { get; init; }
+
+        public static Parameter<WarmStart, Temperature> StartParameter { get; } =
+            new(nameof(Start), static node => node.Start, static (node, value) => node with { Start = value });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [StartParameter];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
     }
 
     [Configuration("Schema.NeedsCallback")]

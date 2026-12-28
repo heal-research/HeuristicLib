@@ -1,11 +1,12 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.RealVectors;
 
 /// <summary>
-/// Samples an interval extended by Alpha beyond the better parent and Beta beyond the worse parent, then clamps
-/// to the search space bounds.
+/// Samples an interval extended by <see cref="Alpha"/> beyond the better parent and <see cref="Beta"/> beyond the worse
+/// parent, then clamps to the search space bounds.
 /// Parent1 must be the better parent. Use <see cref="OrderedParentPairsSelector{TCandidate}"/> to supply that order.
 /// </summary>
 /// <remarks>
@@ -16,9 +17,17 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// Described as BLX-α-β by Herrera, Lozano and Sánchez (2003), A Taxonomy for the Crossover Operator for Real-Coded
 /// Genetic Algorithms: An Experimental Study, International Journal of Intelligent Systems 18(3).
 /// </remarks>
+[Configuration("RealVector.BlendAlphaBetaCrossover")]
 public record BlendAlphaBetaCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
+    /// <summary>
+    /// How far the interval extends beyond the better parent, as a fraction of the distance between the parents.
+    /// </summary>
     public double Alpha { get; init; } = 0.75;
+
+    /// <summary>
+    /// How far the interval extends beyond the worse parent, as a fraction of the distance between the parents.
+    /// </summary>
     public double Beta { get; init; } = 0.25;
 
     public static Parameter<BlendAlphaBetaCrossover, double> AlphaParameter { get; } =

@@ -95,7 +95,7 @@ public sealed class ConstructorMappingTests
     [InlineData(typeof(OrderedParentPairsSelector<RealVector>), "ChildOperator", "childOperator")]
     public void ACoreWrapperNamesItsChildArgumentAfterItsSlot(Type type, string key, string argument)
     {
-        var description = new ConfigurationDescription(type.Name, type, new ConfigurationSettings());
+        var description = new ConfigurationDescription(type.Name, type, new ConfigurationSettings(), new Dictionary<string, Type>());
 
         description.Parameters[key].ConstructorArgument.ShouldNotBeNull().Name.ShouldBe(argument);
     }

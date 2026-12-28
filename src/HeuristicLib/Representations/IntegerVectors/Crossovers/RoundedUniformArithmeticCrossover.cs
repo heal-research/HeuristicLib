@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.RealVectors;
 
@@ -19,6 +20,7 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 /// This variant rounds each value to an integer within the search space bounds.
 /// </para>
 /// </remarks>
+[Configuration("IntegerVector.RoundedUniformArithmeticCrossover")]
 public record RoundedUniformArithmeticCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
     /// <summary>

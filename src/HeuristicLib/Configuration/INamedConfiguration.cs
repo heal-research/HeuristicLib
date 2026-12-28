@@ -7,5 +7,6 @@ namespace HEAL.HeuristicLib;
 /// </remarks>
 public interface INamedConfiguration : IConfigurationNode
 {
+    /// <summary>The name to find this configuration by, such as in a substitution.</summary>
     string Name { get; }
 }

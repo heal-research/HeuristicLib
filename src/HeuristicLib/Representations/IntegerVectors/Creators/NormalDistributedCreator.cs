@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.RealVectors;
@@ -5,6 +6,14 @@ using HEAL.HeuristicLib.Representations;
 
 namespace HEAL.HeuristicLib.IntegerVectors;
 
+/// <summary>Draws each element from a normal distribution, rounded to an integer within the search space bounds.</summary>
+/// <param name="Means">
+/// The mean of the distribution before rounding, with one value for all elements or one for each.
+/// </param>
+/// <param name="Sigmas">
+/// The standard deviation of the distribution before rounding, with one value for all elements or one for each.
+/// </param>
+[Configuration("IntegerVector.NormalDistributedCreator")]
 public record NormalDistributedCreator(RealVector Means, RealVector Sigmas)
     : SingleCandidateCreator<IntegerVector, IntegerVectorSearchSpace>
 {

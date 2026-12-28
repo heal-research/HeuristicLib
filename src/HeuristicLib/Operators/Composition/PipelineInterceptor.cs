@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -5,6 +6,7 @@ namespace HEAL.HeuristicLib.Composition;
 
 /// <summary>Transforms the search state with each child interceptor in turn, each on the result of the one before.</summary>
 /// <remarks>Each child interceptor draws from its own random stream, forked by its position.</remarks>
+[Configuration("PipelineInterceptor")]
 public sealed record PipelineInterceptor<TCandidate, TSearchState>
     : MultiOperator<Interception<TSearchState>, TCandidate>
     where TSearchState : class, ISearchState

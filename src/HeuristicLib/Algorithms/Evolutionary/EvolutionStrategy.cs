@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
@@ -11,6 +12,10 @@ public enum EvolutionStrategyType
     Plus
 }
 
+/// <summary>
+/// Evolves a population by mutating selected parents and keeping the best candidates (evolution strategy, ES).
+/// </summary>
+[Configuration("EvolutionStrategy")]
 public record EvolutionStrategy<TCandidate>
     : IterativeAlgorithm<EvolutionStrategy<TCandidate>, TCandidate, PopulationState<TCandidate>>
 {
@@ -39,8 +44,16 @@ public record EvolutionStrategy<TCandidate>
     /// </remarks>
     public CountOrFraction NumberOfOffspring { get; init; } = EvolutionStrategyDefaults.NumberOfOffspring;
 
+    /// <summary>
+    /// Which candidates can survive a generation: only the offspring with <see cref="EvolutionStrategyType.Comma"/>, or
+    /// the parents too with <see cref="EvolutionStrategyType.Plus"/>.
+    /// </summary>
     public EvolutionStrategyType Strategy { get; init; } = EvolutionStrategyDefaults.Strategy;
+
+    /// <summary>Creates the initial population.</summary>
     public required IOperator<Creation, TCandidate> Creator { get; init; }
+
+    /// <summary>Mutates every offspring.</summary>
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
 
     /// <summary>
@@ -63,16 +76,33 @@ public record EvolutionStrategy<TCandidate>
     /// </para>
     /// </remarks>
     public ScaleAdaptation? MutationStrengthAdaptation { get; init; }
+
+    /// <summary>
+    /// Combines two selected parents into each offspring before its mutation, or <see langword="null"/> to mutate copies of
+    /// single parents.
+    /// </summary>
     public IOperator<Crossover, TCandidate>? Crossover { get; init; }
+
+    /// <summary>Evaluates the initial population and the offspring.</summary>
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = EvolutionStrategyDefaults.Evaluator<TCandidate>();
 
-    /// <summary>When due, reevaluate retained candidates before using them in this step. Null disables reevaluation.</summary>
+    /// <summary>
+    /// When due, reevaluate retained candidates before using them in this step. <see langword="null"/>
+    /// disables reevaluation.
+    /// </summary>
     /// <remarks>
     /// With comma selection, random parent selection and no mutation strength adaptation, no decision uses the
     /// refreshed parent scores. Reevaluation still consumes evaluations.
     /// </remarks>
     public ITrigger? Reevaluation { get; init; }
+
+    /// <summary>Selects the parents of the offspring.</summary>
     public IOperator<Selection, TCandidate> Selector { get; init; } = EvolutionStrategyDefaults.Selector<TCandidate>();
+
+    /// <summary>
+    /// Refines the initial population and the offspring before they are evaluated, or <see langword="null"/> for no
+    /// refinement.
+    /// </summary>
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
     /// <summary>
     /// Gets the generation limit, or <see langword="null"/> for no limit. The expected value is positive.

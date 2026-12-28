@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
@@ -10,6 +11,7 @@ namespace HEAL.HeuristicLib.Permutations;
 /// Described as displacement mutation by Michalewicz (1992), Genetic Algorithms + Data Structures = Evolution Programs,
 /// Springer.
 /// </remarks>
+[Configuration("Permutation.TranslocationMutator")]
 public record TranslocationMutator : SingleCandidateMutator<Permutation>
 {
     public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) => Mutate(parent, random);

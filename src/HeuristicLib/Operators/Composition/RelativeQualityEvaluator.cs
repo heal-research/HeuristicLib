@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -15,6 +16,7 @@ public enum RelativeQualityZeroBestKnownPolicy
 /// <summary>
 /// Normalizes the objective vectors produced by the child evaluator against a fixed best-known objective vector.
 /// </summary>
+[Configuration("RelativeQualityEvaluator")]
 public sealed record RelativeQualityEvaluator<TCandidate>
     : WrappingOperator<Evaluation, TCandidate>
 {
@@ -23,6 +25,12 @@ public sealed record RelativeQualityEvaluator<TCandidate>
     /// </summary>
     public ObjectiveVector BestKnown { get; init; }
 
+    /// <summary>
+    /// The result for a nonzero value whose best-known value is zero:
+    /// <see cref="RelativeQualityZeroBestKnownPolicy.SignedInfinity"/> gives infinity with the sign of the value,
+    /// <see cref="RelativeQualityZeroBestKnownPolicy.Difference"/> the value itself and
+    /// <see cref="RelativeQualityZeroBestKnownPolicy.NaN"/> no number.
+    /// </summary>
     public RelativeQualityZeroBestKnownPolicy ZeroBestKnownPolicy { get; init; } = RelativeQualityZeroBestKnownPolicy.SignedInfinity;
 
     public static Parameter<RelativeQualityEvaluator<TCandidate>, ObjectiveVector> BestKnownParameter { get; } =

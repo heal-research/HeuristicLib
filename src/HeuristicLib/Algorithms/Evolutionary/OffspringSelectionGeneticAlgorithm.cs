@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
@@ -19,19 +20,35 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// never succeeds and every finite quality beats it.
 /// </para>
 /// </remarks>
+[Configuration("OffspringSelectionGeneticAlgorithm")]
 public record OffspringSelectionGeneticAlgorithm<TCandidate>
     : IterativeAlgorithm<OffspringSelectionGeneticAlgorithm<TCandidate>, TCandidate, OffspringSelectionState<TCandidate>>
 {
     /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.PopulationSize"/>
     public int PopulationSize { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.PopulationSize;
+
+    /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Creator"/>
     public required IOperator<Creation, TCandidate> Creator { get; init; }
+
+    /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Crossover"/>
     public required IOperator<Crossover, TCandidate> Crossover { get; init; }
+
+    /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Mutator"/>
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
+
+    /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Terminator"/>
     public IOperator<Termination, TCandidate>? Terminator { get; init; }
+
+    /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Evaluator"/>
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.Evaluator<TCandidate>();
 
-    /// <summary>When due, evaluate the retained population once before selection. Null disables reevaluation.</summary>
+    /// <summary>
+    /// When due, evaluate the retained population once before selection. <see langword="null"/>
+    /// disables reevaluation.
+    /// </summary>
     public ITrigger? Reevaluation { get; init; }
+
+    /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Refiner"/>
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
 
     /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.MaximumGenerations"/>
@@ -53,6 +70,7 @@ public record OffspringSelectionGeneticAlgorithm<TCandidate>
     /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.MutationRate"/>
     public double MutationRate { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.MutationRate;
 
+    /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Selector"/>
     public IOperator<Selection, TCandidate> Selector { get; init; } = OffspringSelectionGeneticAlgorithmDefaults.Selector<TCandidate>();
 
     /// <summary>

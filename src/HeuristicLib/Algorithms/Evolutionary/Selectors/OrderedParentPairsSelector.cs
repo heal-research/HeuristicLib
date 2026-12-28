@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -10,6 +11,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// objectives, a candidate is better only when it Pareto-dominates the other. Equal or mutually nondominated
 /// candidates and any unpaired trailing candidate retain their original order.
 /// </summary>
+[Configuration("OrderedParentPairsSelector")]
 public record OrderedParentPairsSelector<TCandidate> : WrappingOperator<Selection, TCandidate>
 {
     public OrderedParentPairsSelector(IOperator<Selection, TCandidate> childOperator)

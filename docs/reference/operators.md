@@ -147,7 +147,7 @@ These operators work for every candidate type.
 | ---------------------------- | --------- | ------------------------------------------------------------------ |
 | `ProblemEvaluator`           | Evaluator | Evaluates through the problem                                      |
 | `CachingEvaluator`           | Evaluator | Reuses results for equal keys                                      |
-| `LimitEvaluator`             | Evaluator | Returns a fallback objective after `MaxEvaluations`                |
+| `LimitEvaluator`             | Evaluator | Returns a fallback objective after `MaximumEvaluations`            |
 | `RepeatingEvaluator`         | Evaluator | Evaluates repeatedly and aggregates the results                    |
 | `RelativeQualityEvaluator`   | Evaluator | Normalizes against a best-known objective vector                   |
 | `RefinementEvaluator`        | Evaluator | Evaluates refined copies and discards them                         |

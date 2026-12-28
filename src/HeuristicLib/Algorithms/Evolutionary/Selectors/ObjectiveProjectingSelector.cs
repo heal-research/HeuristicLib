@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -24,6 +25,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// International Conference on Genetic Algorithms and Their Applications.
 /// </para>
 /// </remarks>
+[Configuration("ObjectiveProjectingSelector")]
 public record ObjectiveProjectingSelector<TCandidate> : Operator<Selection, TCandidate>
 {
     public ObjectiveProjectingSelector(IOperator<Selection, TCandidate> selector, int objective)

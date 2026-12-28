@@ -25,7 +25,7 @@ public class EvaluatorConfigurationEqualityTests
         new CachingEvaluator<int>(new OffsetEvaluator(1)).KeySelector
             .ShouldBeSameAs(CacheKeySelection<int>.Identity);
         cache.SizeLimit.ShouldBe(10);
-        (limit with { MaxEvaluations = 7 }).ShouldNotBe(limit);
+        (limit with { MaximumEvaluations = 7 }).ShouldNotBe(limit);
         repeating.Repetitions.ShouldBe(2);
         repeating.Aggregator.ShouldBe(ObjectiveVectorAggregation.Mean);
     }

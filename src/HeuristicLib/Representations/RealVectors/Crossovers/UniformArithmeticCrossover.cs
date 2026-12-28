@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Representations;
 
@@ -14,6 +15,7 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// it is the intermediate recombination of two parents described by Beyer and Schwefel (2002), Evolution Strategies: A
 /// Comprehensive Introduction, Natural Computing 1(1).
 /// </remarks>
+[Configuration("RealVector.UniformArithmeticCrossover")]
 public record UniformArithmeticCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     public bool? Ensures(ICandidateInvariant<RealVector> invariant) => invariant switch

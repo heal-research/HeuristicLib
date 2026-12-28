@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -12,9 +13,11 @@ namespace HEAL.HeuristicLib;
 /// leaves an objective out: positive infinity when minimizing and negative infinity when maximizing. A candidate whose
 /// value there is <see cref="double.NaN"/> still misses the target.
 /// </remarks>
+[Configuration("TargetTerminator")]
 public sealed record TargetTerminator<TCandidate>
     : StatelessTerminator<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, IPopulationState<TCandidate>>
 {
+    /// <summary>The objective vector to reach, with one value for each objective.</summary>
     public ObjectiveVector Target { get; init; }
 
     public static Parameter<TargetTerminator<TCandidate>, ObjectiveVector> TargetParameter { get; } =

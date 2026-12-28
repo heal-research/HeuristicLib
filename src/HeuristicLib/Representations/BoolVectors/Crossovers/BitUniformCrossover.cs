@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.BoolVectors;
@@ -10,6 +11,7 @@ namespace HEAL.HeuristicLib.BoolVectors;
 /// Described as uniform crossover by Syswerda (1989), Uniform Crossover in Genetic Algorithms, Proceedings of the Third
 /// International Conference on Genetic Algorithms.
 /// </remarks>
+[Configuration("BoolVector.BitUniformCrossover")]
 public record BitUniformCrossover : SingleCandidateCrossover<BoolVector, BoolVectorSearchSpace>, IOperatorContract<BoolVector>
 {
     /// <remarks>

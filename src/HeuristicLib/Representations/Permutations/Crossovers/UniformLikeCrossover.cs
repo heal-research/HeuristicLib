@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
@@ -10,6 +11,7 @@ namespace HEAL.HeuristicLib.Permutations;
 /// Described as a permutation reproduction scheme by Tate and Smith (1995), A Genetic Approach to the Quadratic
 /// Assignment Problem, Computers &amp; Operations Research 22(1).
 /// </remarks>
+[Configuration("Permutation.UniformLikeCrossover")]
 public record UniformLikeCrossover : SingleCandidateCrossover<Permutation>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>

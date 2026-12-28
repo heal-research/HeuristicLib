@@ -3,8 +3,12 @@ using HEAL.HeuristicLib.Execution;
 namespace HEAL.HeuristicLib;
 
 /// <summary>
-/// A configuration the <see cref="ResolutionScope"/> can resolve into an execution node.
+/// A node of a configuration graph: a reusable configuration with declared parameters.
 /// </summary>
+/// <remarks>
+/// The <see cref="ResolutionScope"/> resolves most configurations into execution nodes. A strategy without run data, such as
+/// a criterion or an aggregator, has none, and the executor calls it directly.
+/// </remarks>
 public interface IConfigurationNode
 {
     /// <summary>

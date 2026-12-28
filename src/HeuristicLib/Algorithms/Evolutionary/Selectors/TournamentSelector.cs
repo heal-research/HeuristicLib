@@ -4,6 +4,7 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Evolutionary;
 
+/// <summary>Selects the best of several randomly drawn candidates for each place.</summary>
 /// <remarks>
 /// <para>
 /// Described as tournament selection by Goldberg and Deb (1991), A Comparative Analysis of Selection Schemes Used in

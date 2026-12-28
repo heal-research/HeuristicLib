@@ -1,12 +1,13 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.BoolVectors;
 
 /// <summary>
 /// Alternates between equally sized parents at distinct sampled cut positions in [1, length), so a child starts with
-/// the first element of Parent1. NumberOfPoints is a count clamped to length - 1: zero or less copies Parent1 without
-/// drawing, and a count of at least length - 1 switches parents at every position after the first. Empty parents give
-/// an empty child without drawing.
+/// the first element of Parent1. <see cref="NumberOfPoints"/> is a count clamped to length - 1: zero or less copies
+/// Parent1 without drawing, and a count of at least length - 1 switches parents at every position after the first. Empty
+/// parents give an empty child without drawing.
 /// </summary>
 /// <remarks>
 /// Described as generalized crossover by De Jong (1975), An Analysis of the Behavior of a Class of Genetic Adaptive
@@ -14,8 +15,10 @@ namespace HEAL.HeuristicLib.BoolVectors;
 /// Evolutionary Computing, Springer. One point is the crossover of Holland (1975), Adaptation in Natural and Artificial
 /// Systems, University of Michigan Press.
 /// </remarks>
+[Configuration("BoolVector.NPointCrossover")]
 public record NPointCrossover : SingleCandidateCrossover<BoolVector>, IOperatorContract<BoolVector>
 {
+    /// <summary>The number of cuts. The expected value is from one to one less than the vector length.</summary>
     public int NumberOfPoints { get; init; } = 2;
 
     public static Parameter<NPointCrossover, int> NumberOfPointsParameter { get; } =

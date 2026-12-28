@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -8,6 +9,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// Each call samples its child with the call's random number generator and then runs on that child with the same
 /// generator. Per-item routing, which splits one call's items among children, is a different composition.
 /// </remarks>
+[Configuration("ChoosePerInvocationOperator")]
 public sealed record ChoosePerInvocationOperator<TOperation, TCandidate> : MultiOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {

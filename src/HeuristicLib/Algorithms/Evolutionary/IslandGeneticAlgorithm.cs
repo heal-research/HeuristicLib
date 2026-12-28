@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
@@ -28,6 +29,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// International Conference on Genetic Algorithms.
 /// </para>
 /// </remarks>
+[Configuration("IslandGeneticAlgorithm")]
 public record IslandGeneticAlgorithm<TCandidate>
     : IterativeAlgorithm<IslandGeneticAlgorithm<TCandidate>, TCandidate, IslandState<TCandidate>>
 {

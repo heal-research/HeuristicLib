@@ -1,15 +1,22 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Evolutionary;
 
+/// <summary>Selects candidates with a probability proportional to their quality.</summary>
 /// <remarks>
 /// Described as proportionate reproduction by Goldberg and Deb (1991), A Comparative Analysis of Selection Schemes Used
 /// in Genetic Algorithms, Foundations of Genetic Algorithms.
 /// </remarks>
+[Configuration("ProportionalSelector")]
 public record ProportionalSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {
+    /// <summary>
+    /// Whether a quality counts as its distance from the worst one in the population. Without windowing, negative
+    /// qualities are rejected.
+    /// </summary>
     public bool Windowing { get; init; } = true;
 
     public static Parameter<ProportionalSelector<TCandidate>, bool> WindowingParameter { get; } =

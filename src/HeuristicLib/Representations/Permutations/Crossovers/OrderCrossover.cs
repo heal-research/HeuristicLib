@@ -1,13 +1,19 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
 
+/// <summary>
+/// Keeps a random segment of the first parent and fills the other positions with the remaining elements in the order of
+/// the second parent.
+/// </summary>
 /// <remarks>
 /// Described as order crossover by Eiben and Smith (2003), Introduction to Evolutionary Computing, Springer. Its
 /// precursor is the modified crossover of Davis (1985), Applying Adaptive Algorithms to Epistatic Domains, Proceedings
 /// of the 9th International Joint Conference on Artificial Intelligence.
 /// </remarks>
+[Configuration("Permutation.OrderCrossover")]
 public record OrderCrossover : SingleCandidateCrossover<Permutation, PermutationSearchSpace>
 {
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random, PermutationSearchSpace searchSpace)

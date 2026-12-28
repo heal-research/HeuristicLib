@@ -1,7 +1,10 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
+/// <summary>Returns every candidate unchanged.</summary>
+[Configuration("NoChangeRefiner")]
 public record NoChangeRefiner<TCandidate> : SingleCandidateRefiner<TCandidate>
 {
     public static readonly NoChangeRefiner<TCandidate> Instance = new();

@@ -54,7 +54,7 @@ For the `Mutator` slot of a draft genetic algorithm, the `matches` of the answer
 ]
 ```
 
-The Gaussian mutator is the only compatible entry. `Counted` is conditional like the pipeline. Every other entry is incompatible and carries a reason. [Finding compatible components](/guide/configuration/compatibility) explains the three decisions. A host that offers fewer entries can filter the matches before writing them.
+The Gaussian mutator is compatible. The pipeline is conditional, like `CountedOperator` and the other wrappers. An entry that does not fit, such as a selector, is incompatible. Every entry that is not compatible carries a reason. [Finding compatible components](/guide/configuration/compatibility) explains the three decisions. A host that offers fewer entries can filter the matches before writing them.
 
 ## Describe an entry
 
@@ -65,6 +65,7 @@ A description lists the inputs of one catalog entry, with its own format version
 ```json
 {
   "key": "Mutator",
+  "description": "Mutates offspring, each with the probability `MutationRate`.",
   "required": true,
   "nullable": false,
   "participation": "child",
@@ -111,7 +112,7 @@ An editor or a language model can use a JSON Schema to propose and check documen
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/InteropDocumentationSpecs.cs#interop-host-schema{csharp}
 
-`ToJsonSchema` describes the documents for a root type in one answer. The schema lists the entries that fit each slot, with their settings. The execution signature is optional. It removes entries that reject the host's runs.
+`ToJsonSchema` describes the documents for a root type in one answer. The schema lists the entries that fit each slot, with their settings, help texts and defaults. The execution signature is optional. It removes entries that reject the host's runs. A host that runs algorithms with any search state passes a [problem signature](/guide/configuration/compatibility#choose-a-root-algorithm) instead. A schema of the whole library is long, so offer a language model only the parts that it asks for.
 
 A generic validator for JSON Schema finds a misspelled setting, a missing one, a value of the wrong kind and a component in the wrong slot. The schema accepts every document that `CheckBuild` accepts for these runs, but not the other way round. The host still checks each document that it receives. The [configuration format](/reference/configuration-format#json-schema) lists what only the check finds.
 

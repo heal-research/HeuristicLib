@@ -21,8 +21,10 @@ public sealed record AfterOperatorCountTerminator<TCandidate> : Terminator<TCand
         MaximumCount = maximumCount;
     }
 
+    /// <summary>The counter whose count is checked.</summary>
     public IConfigurationNode<CountAccumulator> Counter { get; init; }
 
+    /// <summary>The count from which the terminator fires.</summary>
     public int MaximumCount { get; init; }
 
     public static Parameter<AfterOperatorCountTerminator<TCandidate>, IConfigurationNode<CountAccumulator>> CounterParameter { get; } =

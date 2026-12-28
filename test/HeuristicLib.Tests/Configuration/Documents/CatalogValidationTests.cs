@@ -26,7 +26,7 @@ public sealed class CatalogValidationTests
     [Fact]
     public void ASecondContractRemainsAnOptionUntilTheSlotIsRefined()
     {
-        var counted = Catalog.Describe("Counted");
+        var counted = Catalog.Describe("CountedOperator");
         var open = Catalog.FindCompatible(counted.Parameters["ChildOperator"]);
         var bound = Catalog.FindCompatible(counted.Bind<IOperator<Mutation, RealVector>>().Parameters["ChildOperator"]);
 
@@ -43,10 +43,11 @@ public sealed class CatalogValidationTests
         var parameter = description.Parameters["Positions"];
         parameter.IsRequired.ShouldBeFalse();
         parameter.IsNullable.ShouldBeFalse();
-        parameter.HasKnownDefault.ShouldBeFalse();
+        // Reflection reports null for such a default, so it comes from an instance.
+        (parameter.HasKnownDefault, parameter.DefaultValue).ShouldBe((true, default(CountOrFraction)));
         var draft = new ConfigurationDocument(new ConfigurationDefinition("Review.Default"));
         Catalog.Build<DefaultPositions>(draft).Positions.ShouldBe(default);
-        description.ToJson().ShouldNotContain("defaultValue");
+        description.ToJson().ShouldContain("\"defaultValue\":0");
     }
 
     [Fact]

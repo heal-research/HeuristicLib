@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.Representations;
@@ -28,6 +29,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// </para>
 /// </remarks>
 #pragma warning disable S101
+[Configuration("CMAEvolutionStrategy")]
 public record CMAEvolutionStrategy
 #pragma warning restore S101
     : IterativeAlgorithm<CMAEvolutionStrategy, RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, CMAEvolutionStrategyState>
@@ -58,6 +60,7 @@ public record CMAEvolutionStrategy
     /// <remarks>To start from a known vector, use <c>new NormalDistributedCreator(start, 0.0)</c>.</remarks>
     public IOperator<Creation, RealVector> Creator { get; init; } = CMAEvolutionStrategyDefaults.Creator();
 
+    /// <summary>Evaluates the candidates of each generation.</summary>
     public IOperator<Evaluation, RealVector> Evaluator { get; init; } = CMAEvolutionStrategyDefaults.Evaluator();
 
     /// <summary>

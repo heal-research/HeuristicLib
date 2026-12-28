@@ -6,6 +6,11 @@ using HEAL.HeuristicLib.Execution;
 namespace HEAL.HeuristicLib;
 
 /// <summary>Counts one boundary of its child algorithm, such as the states it yields or the calls that start, into a counter.</summary>
+/// <typeparam name="TCandidate">The candidate type.</typeparam>
+/// <typeparam name="TSearchState">The state type of the algorithm.</typeparam>
+/// <typeparam name="TObservation">
+/// What is counted, such as the calls that start or the states the algorithm yields.
+/// </typeparam>
 /// <remarks><typeparamref name="TObservation"/> says which boundary is counted. A configuration document names it in the
 /// <c>Observation</c> setting, such as <c>Calls</c> or <c>Iterations</c>. A terminator reading the same counter sees these counts
 /// wherever the wrapper is placed.</remarks>
@@ -20,6 +25,7 @@ public sealed record CountedAlgorithm<TCandidate, TSearchState, [ConfigurationCh
         Counter = counter;
     }
 
+    /// <summary>The counter to count into.</summary>
     public IConfigurationNode<CountAccumulator> Counter { get; init; }
 
     public static Parameter<CountedAlgorithm<TCandidate, TSearchState, TObservation>, IConfigurationNode<CountAccumulator>> CounterParameter { get; } =

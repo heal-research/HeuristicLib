@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -14,6 +15,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// keeps the result reproducible. Each iteration receives its own forked random number generator, so the result does
 /// not depend on how many random draws an individual iteration consumes.
 /// </remarks>
+[Configuration("IteratedRefiner")]
 public sealed record IteratedRefiner<TCandidate>
     : WrappingOperator<Refinement, TCandidate>
 {

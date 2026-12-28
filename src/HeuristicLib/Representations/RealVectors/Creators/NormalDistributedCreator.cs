@@ -1,9 +1,16 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Representations;
 
 namespace HEAL.HeuristicLib.RealVectors;
 
+/// <summary>Draws each element from a normal distribution, clamped to the search space bounds.</summary>
+/// <param name="Means">The mean of the distribution, with one value for all elements or one for each.</param>
+/// <param name="Sigmas">
+/// The standard deviation of the distribution, with one value for all elements or one for each.
+/// </param>
+[Configuration("RealVector.NormalDistributedCreator")]
 public record NormalDistributedCreator(RealVector Means, RealVector Sigmas)
     : SingleCandidateCreator<RealVector, BoundedRealVectorSearchSpace>
 {
