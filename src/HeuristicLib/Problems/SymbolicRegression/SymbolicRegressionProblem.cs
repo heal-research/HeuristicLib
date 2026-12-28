@@ -1,5 +1,6 @@
 using System.Buffers;
 using HEAL.HeuristicLib.MachineLearning;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Problems;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
@@ -17,6 +18,9 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 public sealed class SymbolicRegressionProblem
     : SingleSolutionProblem<SymbolicRegressionProblem, ExpressionTree, ExpressionTreeSearchSpace>
 {
+    private readonly Dictionary<string, ReadOnlyMemory<double>> inputColumns;
+    private readonly double targetMean;
+
     public SymbolicRegressionProblem(RegressionData trainingData, ExpressionTreeSearchSpace searchSpace, bool useLinearScaling = false)
         : this(trainingData, [Metrics.MSE], [], searchSpace, useLinearScaling)
     {
@@ -45,11 +49,13 @@ public sealed class SymbolicRegressionProblem
     private SymbolicRegressionProblem(RegressionData trainingData, ImmutableArray<IRegressionMetric> predictionMetrics, ImmutableArray<IExpressionMetric> expressionMetrics, ExpressionTreeSearchSpace searchSpace, bool useLinearScaling, IComparer<ObjectiveVector>? totalOrderComparer)
         : base(CreateObjective(predictionMetrics, expressionMetrics, totalOrderComparer), searchSpace)
     {
-        ValidateVariables(trainingData, searchSpace);
+        inputColumns = ValidateAndCacheVariables(trainingData, searchSpace);
         TrainingData = trainingData;
         PredictionMetrics = predictionMetrics;
         ExpressionMetrics = expressionMetrics;
         UseLinearScaling = useLinearScaling;
+        if (useLinearScaling && trainingData.Target.Values.Length > 0)
+            targetMean = DescriptiveStatistics.Mean(trainingData.Target.Values.Span);
     }
 
     public RegressionData TrainingData { get; }
@@ -59,53 +65,128 @@ public sealed class SymbolicRegressionProblem
 
     public ObjectiveVector Evaluate(ExpressionTree expression)
     {
-        var values = new double[PredictionMetrics.Length + ExpressionMetrics.Length];
+        var predictionCount = PredictionMetrics.Length;
+        var expressionCount = ExpressionMetrics.Length;
+        var totalMetrics = predictionCount + expressionCount;
 
-        if (PredictionMetrics.Length > 0)
+        if (totalMetrics == 1)
         {
-            var rowCount = TrainingData.Inputs.RowCount;
-            var buffer = ArrayPool<double>.Shared.Rent(rowCount);
-            try
-            {
-                var predictions = buffer.AsSpan(0, rowCount);
-                expression.Evaluate(TrainingData.Inputs, predictions);
-                var targets = TrainingData.Target.Values.Span;
-                if (UseLinearScaling)
-                {
-                    var parameters = LinearScaling.Fit(predictions, targets);
-                    LinearScaling.Apply(predictions, parameters, predictions);
-                }
+            if (predictionCount == 1)
+                return ObjectiveVector.FromScalar(EvaluateSinglePredictionMetric(expression, PredictionMetrics[0]));
 
-                for (var i = 0; i < PredictionMetrics.Length; i++)
-                    values[i] = PredictionMetrics[i].Evaluate(predictions, targets);
-            }
-            finally
-            {
-                ArrayPool<double>.Shared.Return(buffer);
-            }
+            return ObjectiveVector.FromScalar(ExpressionMetrics[0].Evaluate(expression));
         }
 
-        for (var i = 0; i < ExpressionMetrics.Length; i++)
-            values[PredictionMetrics.Length + i] = ExpressionMetrics[i].Evaluate(expression);
+        var values = new double[totalMetrics];
+        if (predictionCount > 0)
+            EvaluatePredictionMetrics(expression, values);
 
-        return new ObjectiveVector(values);
+        for (var i = 0; i < expressionCount; i++)
+            values[predictionCount + i] = ExpressionMetrics[i].Evaluate(expression);
+
+        return ObjectiveVector.FromOwnedArray(values);
     }
 
-    public override ObjectiveVector Evaluate(ExpressionTree expression, IRandomNumberGenerator random, CancellationToken cancellationToken = default) =>
-        Evaluate(expression);
-
-    private static void ValidateVariables(RegressionData trainingData, ExpressionTreeSearchSpace searchSpace)
+    public override ObjectiveVector Evaluate(
+        ExpressionTree expression, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
     {
+        return Evaluate(expression);
+    }
+
+    private double EvaluateSinglePredictionMetric(ExpressionTree expression, IRegressionMetric metric)
+    {
+        var rowCount = TrainingData.Inputs.RowCount;
+        var buffer = ArrayPool<double>.Shared.Rent(rowCount);
+        try
+        {
+            var predictions = buffer.AsSpan(0, rowCount);
+            EvaluateExpression(expression, rowCount, predictions);
+            var targets = TrainingData.Target.Values.Span;
+            if (UseLinearScaling)
+            {
+                var parameters = rowCount > 0
+                    ? LinearScaling.FitWithTargetMean(predictions, targets, targetMean)
+                    : LinearScaling.Fit(predictions, targets);
+                LinearScaling.Apply(predictions, parameters, predictions);
+            }
+
+            return metric.Evaluate(predictions, targets);
+        }
+        finally
+        {
+            ArrayPool<double>.Shared.Return(buffer);
+        }
+    }
+
+    private void EvaluatePredictionMetrics(ExpressionTree expression, double[] values)
+    {
+        var rowCount = TrainingData.Inputs.RowCount;
+        var buffer = ArrayPool<double>.Shared.Rent(rowCount);
+        try
+        {
+            var predictions = buffer.AsSpan(0, rowCount);
+            EvaluateExpression(expression, rowCount, predictions);
+            var targets = TrainingData.Target.Values.Span;
+            if (UseLinearScaling)
+            {
+                var parameters = rowCount > 0
+                    ? LinearScaling.FitWithTargetMean(predictions, targets, targetMean)
+                    : LinearScaling.Fit(predictions, targets);
+                LinearScaling.Apply(predictions, parameters, predictions);
+            }
+
+            for (var i = 0; i < PredictionMetrics.Length; i++)
+                values[i] = PredictionMetrics[i].Evaluate(predictions, targets);
+        }
+        finally
+        {
+            ArrayPool<double>.Shared.Return(buffer);
+        }
+    }
+
+    private void EvaluateExpression(ExpressionTree expression, int rowCount, Span<double> destination)
+    {
+        var compiled = expression.Compile();
+        var varCount = compiled.VariableReferenceCount;
+        var rentedVars = varCount == 0 ? null : ArrayPool<ReadOnlyMemory<double>>.Shared.Rent(varCount);
+        try
+        {
+            var variables = rentedVars is null ? [] : rentedVars.AsSpan(0, varCount);
+            for (var i = 0; i < varCount; i++)
+            {
+                var variable = compiled.GetVariableReference(i);
+                variables[variable.Index] = inputColumns.TryGetValue(variable.Name, out var cached)
+                    ? cached
+                    : TrainingData.Inputs.Get<double>(variable.Name).Values;
+            }
+
+            ExpressionInterpreter.InterpretWithRentedWorkspace(compiled, variables, rowCount, destination);
+        }
+        finally
+        {
+            if (rentedVars is not null)
+                ArrayPool<ReadOnlyMemory<double>>.Shared.Return(rentedVars, clearArray: true);
+        }
+    }
+
+    private static Dictionary<string, ReadOnlyMemory<double>> ValidateAndCacheVariables(
+        RegressionData trainingData, ExpressionTreeSearchSpace searchSpace)
+    {
+        var columns = new Dictionary<string, ReadOnlyMemory<double>>(StringComparer.Ordinal);
         foreach (var variableName in searchSpace.Symbols
                      .OfType<VariableSymbol>()
                      .SelectMany(symbol => symbol.Variables)
                      .Distinct(StringComparer.Ordinal))
         {
-            if (!trainingData.Inputs.TryGet<double>(variableName, out _))
+            if (!trainingData.Inputs.TryGet<double>(variableName, out var series))
             {
                 throw new ArgumentException($"The search-space variable '{variableName}' must refer to a double series in the training inputs.", nameof(trainingData));
             }
+
+            columns.Add(variableName, series.Values);
         }
+
+        return columns;
     }
 
     private static ObjectiveDirections CreateObjective(ImmutableArray<IRegressionMetric> predictionMetrics, ImmutableArray<IExpressionMetric> expressionMetrics, IComparer<ObjectiveVector>? totalOrderComparer)

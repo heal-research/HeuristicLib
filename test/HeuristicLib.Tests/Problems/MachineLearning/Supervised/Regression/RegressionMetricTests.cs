@@ -63,6 +63,43 @@ public sealed class RegressionMetricTests
             .ShouldBe(11.0 / 30.0, tolerance: 1e-12);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(131)]
+    public void AbsoluteAndRelativeMetrics_MatchScalarReferenceAcrossVectorAndTailLengths(int length)
+    {
+        var random = RandomNumberGenerator.Create(length);
+        var predicted = Enumerable.Range(0, length).Select(_ => (random.NextDouble() * 10.0) - 5.0).ToArray();
+        var targets = Enumerable.Range(0, length).Select(_ => (random.NextDouble() * 10.0) - 5.0).ToArray();
+
+        var expectedMae = predicted.Zip(targets, static (p, t) => Math.Abs(p - t)).Average();
+        var expectedMax = predicted.Zip(targets, static (p, t) => Math.Abs(p - t)).Max();
+        var expectedLog = predicted.Zip(targets, static (p, t) => Math.Log(1.0 + Math.Abs(p - t))).Average();
+        var expectedRel = predicted.Zip(targets, static (p, t) => Math.Abs(p - t) / (Math.Abs(t) + 1.0)).Average();
+
+        Metrics.MAE.Evaluate(predicted, targets).ShouldBe(expectedMae, tolerance: 1e-12);
+        Metrics.MaxAbsoluteError.Evaluate(predicted, targets).ShouldBe(expectedMax, tolerance: 1e-12);
+        Metrics.MeanLogError.Evaluate(predicted, targets).ShouldBe(expectedLog, tolerance: 1e-12);
+        Metrics.MeanRelativeError.Evaluate(predicted, targets).ShouldBe(expectedRel, tolerance: 1e-12);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    [InlineData(8)]
+    public void MaxAbsoluteError_PropagatesNaNInVectorBodyAndTail(int nanIndex)
+    {
+        var predicted = new double[9];
+        var targets = new double[9];
+        predicted[nanIndex] = double.NaN;
+
+        double.IsNaN(Metrics.MaxAbsoluteError.Evaluate(predicted, targets)).ShouldBeTrue();
+    }
+
     [Fact]
     public void NormalizedMeanSquaredError_EvaluatesValues()
     {

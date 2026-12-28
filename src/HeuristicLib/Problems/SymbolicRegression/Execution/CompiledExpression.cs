@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using HEAL.HeuristicLib.Numerics;
 
@@ -8,7 +9,6 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
     private readonly Instruction[] instructions;
     private readonly double[] constants;
     private readonly VariableReference[] variableReferences;
-    private readonly int hashCode;
 
     private CompiledExpression(Instruction[] instructions, double[] constants, VariableReference[] variableReferences, bool takeOwnership)
     {
@@ -16,13 +16,17 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
         this.constants = takeOwnership ? constants : constants.ToArray();
         this.variableReferences = takeOwnership ? variableReferences : variableReferences.ToArray();
 
-        Depth = ValidateAndCalculateDepth(this.instructions, this.constants, this.variableReferences);
-        hashCode = CalculateHashCode();
+        (Depth, MaximumStackDepth, MaximumWorkspaceSlots, UnsupportedInterpreterOperation, UnsupportedInterpreterArity) =
+            ValidateAndAnalyze(this.instructions, this.constants, this.variableReferences);
     }
 
     internal int InstructionCount => instructions.Length;
     internal int ConstantCount => constants.Length;
     internal int VariableReferenceCount => variableReferences.Length;
+    internal int MaximumStackDepth { get; }
+    internal int MaximumWorkspaceSlots { get; }
+    internal Operation UnsupportedInterpreterOperation { get; }
+    internal int UnsupportedInterpreterArity { get; }
 
     public int Length => instructions.Length;
     public int Depth { get; }
@@ -41,6 +45,18 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
     internal static CompiledExpression FromOwnedArrays(Instruction[] instructions, double[] constants, VariableReference[] variableReferences)
     {
         return new CompiledExpression(instructions, constants, variableReferences, takeOwnership: true);
+    }
+
+    internal void ThrowIfUnsupportedForInterpreter()
+    {
+        if (UnsupportedInterpreterOperation == Operation.Invalid)
+            return;
+
+        if (UnsupportedInterpreterArity == 0)
+            throw new NotSupportedException($"Operation {UnsupportedInterpreterOperation} cannot appear in an expression program.");
+
+        throw new NotSupportedException(
+            $"Operation {UnsupportedInterpreterOperation} has unsupported arity {UnsupportedInterpreterArity}.");
     }
 
     internal CompiledSubExpression CreateSubExpression(int rootInstructionIndex)
@@ -102,60 +118,122 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
             return false;
         if (ReferenceEquals(this, other))
             return true;
-        return hashCode == other.hashCode
-               && instructions.SequenceEqual(other.instructions)
-               && constants.SequenceEqual(other.constants)
-               && variableReferences.SequenceEqual(other.variableReferences);
+
+        return instructions.AsSpan().SequenceEqual(other.instructions)
+               && constants.AsSpan().SequenceEqual(other.constants)
+               && variableReferences.AsSpan().SequenceEqual(other.variableReferences);
     }
 
     public override bool Equals(object? obj) => obj is CompiledExpression other && Equals(other);
 
-    public override int GetHashCode() => hashCode;
+    public override int GetHashCode() => CalculateHashCode();
 
     public static bool operator ==(CompiledExpression? left, CompiledExpression? right) => Equals(left, right);
 
     public static bool operator !=(CompiledExpression? left, CompiledExpression? right) => !Equals(left, right);
 
-
-    private static int ValidateAndCalculateDepth(Instruction[] instructions, double[] constants, VariableReference[] variableReferences)
+    private static (int Depth, int MaxStackDepth, int MaxWorkspaceSlots, Operation UnsupportedOp, int UnsupportedArity) ValidateAndAnalyze(
+        Instruction[] instructions,
+        double[] constants,
+        VariableReference[] variableReferences)
     {
         if (instructions.Length == 0)
             throw new ArgumentException("Expression must contain at least one instruction.", nameof(instructions));
 
         ValidateVariableReferences(variableReferences);
 
-        var stack = new Stack<SubtreeState>();
-        for (var i = 0; i < instructions.Length; i++)
+        var rented = StackAllocation.Fits<SubtreeState>(instructions.Length)
+            ? null
+            : ArrayPool<SubtreeState>.Shared.Rent(instructions.Length);
+        try
         {
-            var instruction = instructions[i];
-            ValidateInstructionShape(instruction, constants, variableReferences);
+            Span<SubtreeState> stack = rented is not null
+                ? rented.AsSpan(0, instructions.Length)
+                : stackalloc SubtreeState[instructions.Length];
+            var stackCount = 0;
+            var maxStackDepth = 0;
+            var maxWorkspaceSlots = 0;
+            var unsupportedOp = Operation.Invalid;
+            var unsupportedArity = 0;
 
-            if (stack.Count < instruction.Arity)
-                throw new ArgumentException($"Instruction {i} requires {instruction.Arity} operands but only {stack.Count} are available.", nameof(instructions));
-
-            var subtreeLength = 1;
-            var depth = 1;
-            for (var j = 0; j < instruction.Arity; j++)
+            for (var i = 0; i < instructions.Length; i++)
             {
-                var child = stack.Pop();
-                subtreeLength += child.Length;
-                depth = Math.Max(depth, child.Depth + 1);
+                var instruction = instructions[i];
+                var info = ValidateInstructionShape(instruction, constants, variableReferences);
+
+                if (stackCount < instruction.Arity)
+                {
+                    throw new ArgumentException(
+                        $"Instruction {i} requires {instruction.Arity} operands but only {stackCount} are available.",
+                        nameof(instructions));
+                }
+
+                var subtreeLength = 1;
+                var depth = 1;
+                bool resultIsVector;
+                if (info.IsTerminal)
+                {
+                    if (info.PayloadKind == PayloadKind.VariableReference)
+                    {
+                        resultIsVector = true;
+                    }
+                    else if (info.PayloadKind == PayloadKind.Constant)
+                    {
+                        resultIsVector = false;
+                    }
+                    else
+                    {
+                        resultIsVector = false;
+                        if (unsupportedOp == Operation.Invalid)
+                        {
+                            unsupportedOp = instruction.Operation;
+                            unsupportedArity = 0;
+                        }
+                    }
+                }
+                else
+                {
+                    resultIsVector = false;
+                    for (var j = 0; j < instruction.Arity; j++)
+                    {
+                        var child = stack[--stackCount];
+                        subtreeLength += child.Length;
+                        depth = Math.Max(depth, child.Depth + 1);
+                        resultIsVector |= child.IsVector;
+                    }
+
+                    if (resultIsVector)
+                        maxWorkspaceSlots = Math.Max(maxWorkspaceSlots, stackCount + 1 + info.ScratchSpanCount);
+
+                    if (info.Arity is not (1 or 2) && unsupportedOp == Operation.Invalid)
+                    {
+                        unsupportedOp = instruction.Operation;
+                        unsupportedArity = info.Arity;
+                    }
+                }
+
+                if (instruction.SubtreeLength != subtreeLength)
+                {
+                    throw new ArgumentException(
+                        $"Instruction {i} declares subtree length {instruction.SubtreeLength} but calculated length is {subtreeLength}.",
+                        nameof(instructions));
+                }
+
+                stack[stackCount++] = new SubtreeState(subtreeLength, depth, resultIsVector);
+                if (stackCount > maxStackDepth)
+                    maxStackDepth = stackCount;
             }
 
-            if (instruction.SubtreeLength != subtreeLength)
-            {
-                throw new ArgumentException(
-                  $"Instruction {i} declares subtree length {instruction.SubtreeLength} but calculated length is {subtreeLength}.",
-                  nameof(instructions));
-            }
+            if (stackCount != 1)
+                throw new ArgumentException("Expression instructions must contain exactly one root expression.", nameof(instructions));
 
-            stack.Push(new SubtreeState(subtreeLength, depth));
+            return (stack[0].Depth, maxStackDepth, maxWorkspaceSlots, unsupportedOp, unsupportedArity);
         }
-
-        if (stack.Count != 1)
-            throw new ArgumentException("Expression instructions must contain exactly one root expression.", nameof(instructions));
-
-        return stack.Pop().Depth;
+        finally
+        {
+            if (rented is not null)
+                ArrayPool<SubtreeState>.Shared.Return(rented);
+        }
     }
 
     private static void ValidateVariableReferences(VariableReference[] variableReferences)
@@ -169,18 +247,19 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
         }
     }
 
-    private static void ValidateInstructionShape(Instruction instruction, double[] constants, VariableReference[] variableReferences)
+    private static NumericOperationInfo ValidateInstructionShape(
+        Instruction instruction, double[] constants, VariableReference[] variableReferences)
     {
         if (instruction.Operation == Operation.Invalid)
             throw new ArgumentException("An invalid operation is not allowed.");
 
-        if (!OperationCatalog.TryGetInfo(instruction.Operation, out var arityDefinition) || arityDefinition.Arity != instruction.Arity)
+        if (!OperationCatalog.TryGetInfo(instruction.Operation, out var info) || info.Arity != instruction.Arity)
             throw new ArgumentException($"Unsupported symbol operation {instruction.Operation} with arity {instruction.Arity}.");
 
         if (instruction.SubtreeLength <= 0)
             throw new ArgumentException("SubtreeLength must be positive.");
 
-        switch (OperationCatalog.GetInfo(instruction.Operation).PayloadKind)
+        switch (info.PayloadKind)
         {
             case PayloadKind.VariableReference:
                 ValidatePayloadIndex(instruction.PayloadIndex, variableReferences.Length, "variable reference");
@@ -193,6 +272,8 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
                     throw new ArgumentException($"Operation {instruction.Operation} must not have a payload index.");
                 break;
         }
+
+        return info;
     }
 
     private static void ValidatePayloadIndex(int payloadIndex, int payloadCount, string payloadName)
@@ -222,5 +303,5 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
         return hash.ToHashCode();
     }
 
-    private readonly record struct SubtreeState(int Length, int Depth);
+    private readonly record struct SubtreeState(int Length, int Depth, bool IsVector);
 }

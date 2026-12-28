@@ -39,7 +39,7 @@ internal static class NumericParameterFitter
             throw new ArgumentException("Regression data must contain at least one row.", nameof(data));
 
         cancellationToken.ThrowIfCancellationRequested();
-        if (maximumIterations == 0 || !expression.FindNodesOfSymbol<EvolvableConstantSymbol>().Any())
+        if (maximumIterations == 0 || !expression.Root.ContainsSymbol<EvolvableConstantSymbol>())
         {
             fittedExpression = expression;
             failure = null;

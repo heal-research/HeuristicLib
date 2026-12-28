@@ -17,18 +17,52 @@ public static class ExpressionInterpreter
 
     public static void Interpret(CompiledExpression expression, DataFrame data, Span<double> destination)
     {
-        var variables = ResolveVariables(expression, data);
-        var workspaceLength = GetWorkspaceLength(expression, data.RowCount);
+        var varCount = expression.VariableReferenceCount;
+        var rentedVars = varCount == 0 ? null : ArrayPool<ReadOnlyMemory<double>>.Shared.Rent(varCount);
+        try
+        {
+            var variables = rentedVars is null ? [] : rentedVars.AsSpan(0, varCount);
+            ResolveVariables(expression, data, variables);
+            InterpretWithRentedWorkspace(expression, variables, data.RowCount, destination);
+        }
+        finally
+        {
+            if (rentedVars is not null)
+                ArrayPool<ReadOnlyMemory<double>>.Shared.Return(rentedVars, clearArray: true);
+        }
+    }
+
+    public static void Interpret(CompiledExpression expression, DataFrame data, Span<double> destination, Span<double> workspace)
+    {
+        var varCount = expression.VariableReferenceCount;
+        var rentedVars = varCount == 0 ? null : ArrayPool<ReadOnlyMemory<double>>.Shared.Rent(varCount);
+        try
+        {
+            var variables = rentedVars is null ? [] : rentedVars.AsSpan(0, varCount);
+            ResolveVariables(expression, data, variables);
+            Interpret(expression, variables, data.RowCount, destination, workspace, knownWorkspaceLength: null);
+        }
+        finally
+        {
+            if (rentedVars is not null)
+                ArrayPool<ReadOnlyMemory<double>>.Shared.Return(rentedVars, clearArray: true);
+        }
+    }
+
+    internal static void InterpretWithRentedWorkspace(
+        CompiledExpression expression, ReadOnlySpan<ReadOnlyMemory<double>> variables, int rowCount, Span<double> destination)
+    {
+        var workspaceLength = GetWorkspaceLength(expression, rowCount);
         if (workspaceLength == 0)
         {
-            Interpret(expression, variables, data.RowCount, destination, [], workspaceLength);
+            Interpret(expression, variables, rowCount, destination, [], workspaceLength);
             return;
         }
 
         var workspace = ArrayPool<double>.Shared.Rent(workspaceLength);
         try
         {
-            Interpret(expression, variables, data.RowCount, destination, workspace.AsSpan(0, workspaceLength), workspaceLength);
+            Interpret(expression, variables, rowCount, destination, workspace.AsSpan(0, workspaceLength), workspaceLength);
         }
         finally
         {
@@ -36,16 +70,13 @@ public static class ExpressionInterpreter
         }
     }
 
-    public static void Interpret(CompiledExpression expression, DataFrame data, Span<double> destination, Span<double> workspace)
-    {
-        Interpret(expression, ResolveVariables(expression, data), data.RowCount, destination, workspace, knownWorkspaceLength: null);
-    }
-
     public static int GetWorkspaceLength(CompiledExpression expression, DataFrame data) => GetWorkspaceLength(expression, data.RowCount);
 
-    // A rented workspace passes the length it was sized to, so that the instructions are not walked twice. A caller's
-    // workspace passes null and is measured after the destination check.
-    private static void Interpret(CompiledExpression expression, ReadOnlyMemory<double>[] variables, int rowCount, Span<double> destination, Span<double> workspace, int? knownWorkspaceLength)
+    // A rented workspace passes the length it was sized to; a caller's workspace passes null and is measured after
+    // the destination check.
+    private static void Interpret(
+        CompiledExpression expression, ReadOnlySpan<ReadOnlyMemory<double>> variables, int rowCount,
+        Span<double> destination, Span<double> workspace, int? knownWorkspaceLength)
     {
         if (destination.Length < rowCount)
             throw new ArgumentException($"Destination must contain at least {rowCount} values but contains {destination.Length}.", nameof(destination));
@@ -57,157 +88,148 @@ public static class ExpressionInterpreter
         if (rowCount == 0)
             return;
 
-        Span<EvaluationStackEntry> entries = StackAllocation.Fits<EvaluationStackEntry>(expression.InstructionCount)
-            ? stackalloc EvaluationStackEntry[expression.InstructionCount]
-            : new EvaluationStackEntry[expression.InstructionCount];
+        var instructions = expression.InstructionsInPostOrder;
+        if (instructions.Length == 1)
+        {
+            var single = instructions[0];
+            if (single.Operation == Operation.Variable)
+            {
+                variables[single.PayloadIndex].Span.Slice(0, rowCount).CopyTo(destination);
+                return;
+            }
+
+            if (single.Operation == Operation.Constant)
+            {
+                destination.Slice(0, rowCount).Fill(expression.GetConstant(single.PayloadIndex));
+                return;
+            }
+        }
+
+        var maxStackDepth = expression.MaximumStackDepth;
+        Span<EvaluationStackEntry> entries = StackAllocation.Fits<EvaluationStackEntry>(maxStackDepth)
+            ? stackalloc EvaluationStackEntry[maxStackDepth]
+            : new EvaluationStackEntry[maxStackDepth];
+        var lastIndex = instructions.Length - 1;
 
         for (var batchStart = 0; batchStart < rowCount; batchStart += BatchSize)
         {
             var batchSize = Math.Min(BatchSize, rowCount - batchStart);
+            var batchDestination = destination.Slice(batchStart, batchSize);
             var stack = new EvaluationStack(workspace, entries, variables, batchStart, batchSize);
-            foreach (var instruction in expression.InstructionsInPostOrder)
+
+            for (var i = 0; i < lastIndex; i++)
             {
-                ref readonly var info = ref OperationCatalog.GetInfo(instruction.Operation);
-                switch (info)
+                var instruction = instructions[i];
+                if (instruction.Operation == Operation.Variable)
                 {
-                    case { PayloadKind: PayloadKind.VariableReference }:
-                        stack.PushVariable(instruction.PayloadIndex);
-                        break;
-                    case { PayloadKind: PayloadKind.Constant }:
-                        stack.PushScalar(expression.GetConstant(instruction.PayloadIndex));
-                        break;
-                    case { IsTerminal: false }:
-                        Apply(ref stack, instruction.Operation, in info);
-                        break;
-                    default:
-                        throw new NotSupportedException($"Operation {instruction.Operation} cannot appear in an expression program.");
+                    stack.PushVariable(instruction.PayloadIndex);
+                }
+                else if (instruction.Operation == Operation.Constant)
+                {
+                    stack.PushScalar(expression.GetConstant(instruction.PayloadIndex));
+                }
+                else
+                {
+                    ref readonly var info = ref OperationCatalog.GetInfoUnchecked(instruction.Operation);
+                    Apply(ref stack, instruction.Operation, in info, destinationOverride: default);
                 }
             }
 
-            stack.MaterializeResult(destination.Slice(batchStart, batchSize));
+            var finalInstruction = instructions[lastIndex];
+            if (finalInstruction.Operation == Operation.Variable)
+            {
+                variables[finalInstruction.PayloadIndex].Span.Slice(batchStart, batchSize).CopyTo(batchDestination);
+            }
+            else if (finalInstruction.Operation == Operation.Constant)
+            {
+                batchDestination.Fill(expression.GetConstant(finalInstruction.PayloadIndex));
+            }
+            else
+            {
+                ref readonly var finalInfo = ref OperationCatalog.GetInfoUnchecked(finalInstruction.Operation);
+                if (!Apply(ref stack, finalInstruction.Operation, in finalInfo, batchDestination))
+                    stack.MaterializeResult(batchDestination);
+            }
         }
     }
 
     /// <summary>
-    /// Applies one operation, taking its behavior from the operation catalog.
+    /// Applies one operation, taking its behavior from the operation catalog. Returns <c>true</c> when the result was
+    /// written directly into <paramref name="destinationOverride"/>.
     /// </summary>
-    private static void Apply(ref EvaluationStack stack, Operation operation, ref readonly NumericOperationInfo info)
+    private static bool Apply(
+        ref EvaluationStack stack, Operation operation, ref readonly NumericOperationInfo info, Span<double> destinationOverride)
     {
         if (info.Arity == 1)
         {
-            ref readonly var unary = ref OperationCatalog.GetUnary(operation);
+            ref readonly var unary = ref OperationCatalog.GetUnaryUnchecked(operation);
             var value = stack.Pop();
             if (value.Kind == StackEntryKind.Scalar)
             {
                 stack.PushScalar(unary.Scalar(value.Scalar));
+                return false;
             }
-            else
-            {
-                var slotIndex = stack.Count;
-                unary.Span(stack.Vector(value), stack.WorkspaceSlot(slotIndex), stack.ScratchSpans(slotIndex + 1, info.ScratchSpanCount));
-                stack.PushWorkspace(slotIndex);
-            }
-        }
-        else if (info.Arity == 2)
-        {
-            ref readonly var binary = ref OperationCatalog.GetBinary(operation);
-            var right = stack.Pop();
-            var left = stack.Pop();
-            if (left.Kind == StackEntryKind.Scalar && right.Kind == StackEntryKind.Scalar)
-            {
-                stack.PushScalar(binary.Scalar(left.Scalar, right.Scalar));
-            }
-            else
-            {
-                var slotIndex = stack.Count;
-                var result = stack.WorkspaceSlot(slotIndex);
-                var scratch = stack.ScratchSpans(slotIndex + 1, info.ScratchSpanCount);
 
-                var leftOperand = left.Kind == StackEntryKind.Scalar
-                    ? Operand.FromScalar(left.Scalar)
-                    : Operand.FromSpan(stack.Vector(left));
-                var rightOperand = right.Kind == StackEntryKind.Scalar
-                    ? Operand.FromScalar(right.Scalar)
-                    : Operand.FromSpan(stack.Vector(right));
-
-                OperationCatalog.ApplyToSpan(in binary, leftOperand, rightOperand, result, scratch);
-                stack.PushWorkspace(slotIndex);
+            var slotIndex = stack.Count;
+            var operand = stack.Vector(value);
+            var scratch = stack.ScratchSpans(slotIndex + 1, info.ScratchSpanCount);
+            if (!destinationOverride.IsEmpty && !destinationOverride.Overlaps(operand) && !destinationOverride.Overlaps(stack.Workspace))
+            {
+                unary.Span(operand, destinationOverride, scratch);
+                return true;
             }
+
+            unary.Span(operand, stack.WorkspaceSlot(slotIndex), scratch);
+            stack.PushWorkspace(slotIndex);
+            return false;
         }
-        else
+
+        ref readonly var binary = ref OperationCatalog.GetBinaryUnchecked(operation);
+        var right = stack.Pop();
+        var left = stack.Pop();
+        if (left.Kind == StackEntryKind.Scalar && right.Kind == StackEntryKind.Scalar)
         {
-            throw new NotSupportedException($"Operation {operation} has unsupported arity {info.Arity}.");
+            stack.PushScalar(binary.Scalar(left.Scalar, right.Scalar));
+            return false;
         }
+
+        var binarySlotIndex = stack.Count;
+        var binaryScratch = stack.ScratchSpans(binarySlotIndex + 1, info.ScratchSpanCount);
+
+        var leftOperand = left.Kind == StackEntryKind.Scalar
+            ? Operand.FromScalar(left.Scalar)
+            : Operand.FromSpan(stack.Vector(left));
+        var rightOperand = right.Kind == StackEntryKind.Scalar
+            ? Operand.FromScalar(right.Scalar)
+            : Operand.FromSpan(stack.Vector(right));
+
+        if (!destinationOverride.IsEmpty
+            && (leftOperand.IsScalar || !destinationOverride.Overlaps(leftOperand.Span))
+            && (rightOperand.IsScalar || !destinationOverride.Overlaps(rightOperand.Span))
+            && !destinationOverride.Overlaps(stack.Workspace))
+        {
+            OperationCatalog.ApplyToSpan(in binary, leftOperand, rightOperand, destinationOverride, binaryScratch);
+            return true;
+        }
+
+        var result = stack.WorkspaceSlot(binarySlotIndex);
+        OperationCatalog.ApplyToSpan(in binary, leftOperand, rightOperand, result, binaryScratch);
+        stack.PushWorkspace(binarySlotIndex);
+        return false;
     }
 
     private static int GetWorkspaceLength(CompiledExpression expression, int rowCount)
     {
-        Span<bool> vectorStack = StackAllocation.Fits<bool>(expression.InstructionCount)
-            ? stackalloc bool[expression.InstructionCount]
-            : new bool[expression.InstructionCount];
-        var counter = new WorkspaceCounter(vectorStack);
-        foreach (var instruction in expression.InstructionsInPostOrder)
-        {
-            ref readonly var info = ref OperationCatalog.GetInfo(instruction.Operation);
-            switch (info)
-            {
-                case { PayloadKind: PayloadKind.VariableReference }:
-                    counter.PushVariable();
-                    break;
-                case { PayloadKind: PayloadKind.Constant }:
-                    counter.PushConstant();
-                    break;
-                case { IsTerminal: false }:
-                    counter.ApplyOperation(in info);
-                    break;
-                default:
-                    throw new NotSupportedException($"Operation {instruction.Operation} cannot appear in an expression program.");
-            }
-        }
-
-        return counter.MaximumSlots * Math.Min(rowCount, BatchSize);
+        expression.ThrowIfUnsupportedForInterpreter();
+        return expression.MaximumWorkspaceSlots * Math.Min(rowCount, BatchSize);
     }
 
-    private static ReadOnlyMemory<double>[] ResolveVariables(CompiledExpression expression, DataFrame data)
+    private static void ResolveVariables(CompiledExpression expression, DataFrame data, Span<ReadOnlyMemory<double>> variables)
     {
-        var variables = new ReadOnlyMemory<double>[expression.VariableReferenceCount];
         for (var i = 0; i < variables.Length; i++)
         {
             var variable = expression.GetVariableReference(i);
             variables[variable.Index] = data.Get<double>(variable.Name).Values;
-        }
-
-        return variables;
-    }
-
-    private ref struct WorkspaceCounter
-    {
-        private readonly Span<bool> vectorStack;
-        private int count;
-
-        internal WorkspaceCounter(Span<bool> vectorStack)
-        {
-            this.vectorStack = vectorStack;
-        }
-
-        internal int MaximumSlots { get; private set; }
-        internal void PushVariable() => vectorStack[count++] = true;
-        internal void PushConstant() => vectorStack[count++] = false;
-
-        // Which operations need scratch is declared with the operation rather than listed here, so sizing the
-        // workspace and using it cannot disagree.
-        internal void ApplyOperation(ref readonly NumericOperationInfo info)
-        {
-            var resultIsVector = false;
-            for (var i = 0; i < info.Arity; i++)
-                resultIsVector |= vectorStack[--count];
-
-            // One slot for the result plus however many working spans the operation declared. Reading the count from
-            // the operation is what keeps sizing the workspace and using it from disagreeing.
-            if (resultIsVector)
-                MaximumSlots = Math.Max(MaximumSlots, count + 1 + info.ScratchSpanCount);
-
-            vectorStack[count++] = resultIsVector;
         }
     }
 
@@ -230,6 +252,7 @@ public static class ExpressionInterpreter
         }
 
         internal int Count => count;
+        internal Span<double> Workspace => workspace;
         internal void PushVariable(int variableIndex) => entries[count++] = new EvaluationStackEntry(StackEntryKind.Variable, variableIndex);
         internal void PushScalar(double value) => entries[count++] = new EvaluationStackEntry(value);
         internal void PushWorkspace(int slotIndex) => entries[count++] = new EvaluationStackEntry(StackEntryKind.Workspace, slotIndex);

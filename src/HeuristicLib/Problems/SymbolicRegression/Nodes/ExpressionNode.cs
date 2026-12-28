@@ -32,16 +32,31 @@ public abstract record ExpressionNode
 
     internal abstract ExpressionNode WithChild(int index, ExpressionNode replacement);
 
+    internal abstract ExpressionNode WithChangedChild(int index, ExpressionNode replacement);
+
     internal abstract ExpressionNode WithChildren(IReadOnlyDictionary<int, ExpressionNode> replacements);
+
+    internal bool ContainsSymbol<TSymbol>() where TSymbol : Symbol
+    {
+        if (Symbol is TSymbol)
+            return true;
+
+        for (var i = 0; i < Arity; i++)
+        {
+            if (GetChild(i).ContainsSymbol<TSymbol>())
+                return true;
+        }
+
+        return false;
+    }
 
     public IEnumerable<ExpressionNode> TraversePreOrder()
     {
         yield return this;
         for (var i = 0; i < Arity; i++)
         {
-            var child = GetChild(i);
-            foreach (var descendant in child.TraversePreOrder())
-                yield return descendant;
+            foreach (var node in GetChild(i).TraversePreOrder())
+                yield return node;
         }
     }
 
@@ -49,9 +64,8 @@ public abstract record ExpressionNode
     {
         for (var i = 0; i < Arity; i++)
         {
-            var child = GetChild(i);
-            foreach (var descendant in child.TraversePostOrder())
-                yield return descendant;
+            foreach (var node in GetChild(i).TraversePostOrder())
+                yield return node;
         }
 
         yield return this;

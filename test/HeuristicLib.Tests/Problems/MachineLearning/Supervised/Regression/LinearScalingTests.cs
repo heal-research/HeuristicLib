@@ -45,6 +45,35 @@ public sealed class LinearScalingTests
         values.ShouldBe([1.0, 3.0, 7.0]);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(9)]
+    [InlineData(17)]
+    public void FitAndApply_MatchAffineTargetAcrossVectorAndTailLengths(int length)
+    {
+        var predicted = Enumerable.Range(0, length).Select(i => (double)i).ToArray();
+        var targets = predicted.Select(x => (2.5 * x) - 1.25).ToArray();
+        var scaled = new double[length];
+
+        var parameters = LinearScaling.Fit(predicted, targets);
+        LinearScaling.Apply(predicted, parameters, scaled);
+
+        if (length == 1)
+        {
+            parameters.Slope.ShouldBe(0.0);
+            parameters.Intercept.ShouldBe(targets[0], tolerance: 1e-12);
+        }
+        else
+        {
+            parameters.Slope.ShouldBe(2.5, tolerance: 1e-12);
+            parameters.Intercept.ShouldBe(-1.25, tolerance: 1e-12);
+        }
+
+        scaled.ShouldBe(targets, tolerance: 1e-11);
+    }
+
     [Fact]
     public void Apply_RejectsPartialOverlapWithoutModifyingValues()
     {

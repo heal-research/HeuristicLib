@@ -38,6 +38,14 @@ public sealed record UnaryExpressionNode : OperationExpressionNode
             : new UnaryExpressionNode(Symbol, replacement);
     }
 
+    internal override ExpressionNode WithChangedChild(int index, ExpressionNode replacement)
+    {
+        if (index != 0)
+            throw new ArgumentOutOfRangeException(nameof(index));
+
+        return new UnaryExpressionNode(Symbol, replacement);
+    }
+
     internal override ExpressionNode WithChildren(IReadOnlyDictionary<int, ExpressionNode> replacements)
     {
         if (replacements.Count == 0)
@@ -86,6 +94,16 @@ public sealed record BinaryExpressionNode : OperationExpressionNode
             0 when Left.Equals(replacement) => this,
             0 => new BinaryExpressionNode(Symbol, replacement, Right),
             1 when Right.Equals(replacement) => this,
+            1 => new BinaryExpressionNode(Symbol, Left, replacement),
+            _ => throw new ArgumentOutOfRangeException(nameof(index))
+        };
+    }
+
+    internal override ExpressionNode WithChangedChild(int index, ExpressionNode replacement)
+    {
+        return index switch
+        {
+            0 => new BinaryExpressionNode(Symbol, replacement, Right),
             1 => new BinaryExpressionNode(Symbol, Left, replacement),
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         };
@@ -144,6 +162,14 @@ public sealed record NaryExpressionNode : OperationExpressionNode
             throw new ArgumentOutOfRangeException(nameof(index));
         if (Children[index].Equals(replacement))
             return this;
+
+        return new NaryExpressionNode(Symbol, Children.AsImmutableArray().SetItem(index, replacement));
+    }
+
+    internal override ExpressionNode WithChangedChild(int index, ExpressionNode replacement)
+    {
+        if (index < 0 || index >= Children.Count)
+            throw new ArgumentOutOfRangeException(nameof(index));
 
         return new NaryExpressionNode(Symbol, Children.AsImmutableArray().SetItem(index, replacement));
     }
