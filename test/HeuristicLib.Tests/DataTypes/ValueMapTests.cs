@@ -47,6 +47,16 @@ public sealed class ValueMapTests
         (map == ValueMap.Create(("a", 2), ("b", 1))).ShouldBeFalse();
     }
 
+    // Keeping an equal value requires a comparison, which can overflow the stack for a deeply nested configuration draft.
+    [Fact]
+    public void SetItem_StoresTheNewValueEvenWhenItEqualsTheOldOne()
+    {
+        var replacement = new Element(1);
+        ValueMap<string, Element> map = [("a", new Element(1))];
+
+        map.SetItem("a", replacement)["a"].ShouldBeSameAs(replacement);
+    }
+
     [Fact]
     public void HashCode_DependsOnKeysAndValues()
     {

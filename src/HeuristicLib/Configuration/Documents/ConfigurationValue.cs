@@ -15,7 +15,7 @@ public abstract record ConfigurationValue
     public sealed record Integer(BigInteger Value) : ConfigurationValue;
     public sealed record Real(double Value) : ConfigurationValue
     {
-        // ImmutableDictionary keeps the old value when it compares equal. A sign change at zero must survive an edit.
+        // Settings that differ only in the sign of a zero are not equal.
         private long Bits => BitConverter.DoubleToInt64Bits(double.IsNaN(Value) ? double.NaN : Value);
 
         public bool Equals(Real? other) => other is not null && Bits == other.Bits;
