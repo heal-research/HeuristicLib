@@ -291,8 +291,7 @@ public record IslandGeneticAlgorithm<TCandidate>
             IReadOnlyList<EvaluatedCandidate<TCandidate>> members = population.EvaluatedCandidates;
             if (reevaluates)
             {
-                var candidates = population.Candidates;
-                members = candidates.ToEvaluated(evaluator.Evaluate(candidates, random.Fork(nameof(Reevaluation))));
+                members = evaluator.Reevaluate(population, random.Fork(nameof(Reevaluation)));
             }
 
             var offspringCount = Math.Max(islandSize - Math.Min(elites, members.Count), 1);

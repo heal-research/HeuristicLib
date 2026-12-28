@@ -39,6 +39,19 @@ public class ImprovementCheckingRefinerTests
         Refine(executor, 10, -10).ShouldBe([5, -10]);
     }
 
+    // The limit has an evaluation for the original only. Its fallback of -100 would rank best, but nobody evaluated the
+    // refined candidate.
+    [Fact]
+    public void Refine_WithoutAnEvaluationLeft_KeepsTheOriginalCandidate()
+    {
+        var evaluator = new ProblemEvaluator<int>().LimitEvaluations(1, fallbackObjectiveVector: -100, enforceLimitWithinBatch: true);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken)
+            .Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
+                ImprovementCheckingRefiner.Create(new AddOffsetRefiner(-5), evaluator), CreateProblem());
+
+        Refine(executor, 10).ShouldBe([10]);
+    }
+
     [Fact]
     public void Refine_WithAnEmptyBatch_ReturnsAnEmptyResultWithoutEvaluating()
     {

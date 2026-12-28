@@ -140,8 +140,13 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
             IReadOnlyList<EvaluatedCandidate<TCandidate>> oldPopulation = previousState.Population.EvaluatedCandidates;
             if (reevaluation?.IsDue() == true && oldPopulation.Count > 0)
             {
-                var candidates = previousState.Population.Candidates;
-                oldPopulation = candidates.ToEvaluated(evaluator.Evaluate(candidates, random.Fork(nameof(Reevaluation))));
+                // Members that a limit has no evaluation left for keep their old quality.
+                var qualities = evaluator.EvaluateWithinLimit(previousState.Population.Candidates, random.Fork(nameof(Reevaluation)));
+                oldPopulation = oldPopulation
+                    .Select((member, i) => i < qualities.Count
+                        ? member.Candidate.ToEvaluated(qualities[i])
+                        : member)
+                    .ToArray();
             }
 
             IReadOnlyList<EvaluatedCandidate<TCandidate>> newPop;

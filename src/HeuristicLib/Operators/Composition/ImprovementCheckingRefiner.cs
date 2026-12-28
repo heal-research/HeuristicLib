@@ -91,17 +91,20 @@ public sealed record ImprovementCheckingRefiner<TCandidate>
             if (candidates.Count == 0)
                 return candidates;
 
-            var originalObjectiveVectors = evaluator.Evaluate(candidates, random.Fork(nameof(Evaluator)).Fork(0));
+            var originalObjectiveVectors = evaluator.EvaluateWithinLimit(candidates, random.Fork(nameof(Evaluator)).Fork(0));
             var refined = refiner.Refine(candidates, random.Fork(nameof(Refiner)));
             if (refined.Count != candidates.Count)
                 throw new InvalidOperationException($"The refiner returned {refined.Count} candidates for {candidates.Count} candidates. A refiner must return exactly one candidate for each candidate it receives.");
 
-            var refinedObjectiveVectors = evaluator.Evaluate(refined, random.Fork(nameof(Evaluator)).Fork(1));
+            var refinedObjectiveVectors = evaluator.EvaluateWithinLimit(refined, random.Fork(nameof(Evaluator)).Fork(1));
 
+            // Without both evaluations nothing shows that the refined candidate is better, so the original stays.
+            var compared = Math.Min(originalObjectiveVectors.Count, refinedObjectiveVectors.Count);
             var accepted = new TCandidate[candidates.Count];
             for (var index = 0; index < accepted.Length; index++)
             {
-                accepted[index] = criterion.IsImprovement(refinedObjectiveVectors[index], originalObjectiveVectors[index], problem.Objective)
+                accepted[index] = index < compared
+                    && criterion.IsImprovement(refinedObjectiveVectors[index], originalObjectiveVectors[index], problem.Objective)
                     ? refined[index]
                     : candidates[index];
             }

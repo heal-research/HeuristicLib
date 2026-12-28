@@ -84,11 +84,16 @@ file readonly record struct DummyMove(int Value) : IMove<DummyGenotype>
     public DummyGenotype Apply(DummyGenotype candidate) => new(Value);
 }
 
-file sealed class ScoredDynamicProblem() : DynamicProblem<ScoredDynamicProblem, DummyGenotype, DummySearchSpace>(
-    SingleObjective.Minimize, new DummySearchSpace(), RandomNumberGenerator.Create(0), new EvaluationCountSchedule(1), UpdatePolicy.AfterEachBatchEvaluation), IScoresMoves<DummyGenotype, DummyMove>
+file sealed class ScoredDynamicProblem()
+    : DynamicProblem<ScoredDynamicProblem, DummyGenotype, DummySearchSpace>(
+        SingleObjective.Minimize, new DummySearchSpace(), RandomNumberGenerator.Create(0), new EvaluationCountSchedule(1),
+        UpdatePolicy.AfterEachBatchEvaluation),
+      IScoresMoves<DummyGenotype, DummyMove>
 {
-    public IReadOnlyList<ObjectiveVector> ScoreMoves(DummyGenotype current, ObjectiveVector quality, IReadOnlyList<DummyMove> moves) =>
-        [.. moves.Select(static move => new ObjectiveVector(move.Value))];
+    public IReadOnlyList<ObjectiveVector> ScoreMoves(DummyGenotype current, ObjectiveVector quality, IReadOnlyList<DummyMove> moves)
+    {
+        return [.. moves.Select(static move => new ObjectiveVector(move.Value))];
+    }
 
     protected override ObjectiveVector Evaluate(DummyGenotype candidate, IRandomNumberGenerator random, int epoch) => candidate.Value;
 
@@ -102,9 +107,12 @@ public class DynamicEvaluationCacheTests
     {
         using var problem = new ScoredDynamicProblem();
         var cached = new ProblemEvaluator<DummyGenotype>().CachedPerEpoch();
-        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, ScoredDynamicProblem>(cached, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken)
+            .Resolve<DummyGenotype, DummySearchSpace, ScoredDynamicProblem>(cached, problem);
 
-        var scores = executor.TryScore(Neighbors.FromMoves<DummyGenotype, DummyMove>(new DummyGenotype(5), [new(3), new(8)]), new ObjectiveVector(5), TestRandoms.NoRandom);
+        var scores = executor.TryScore(
+            Neighbors.FromMoves<DummyGenotype, DummyMove>(new DummyGenotype(5), [new(3), new(8)]), new ObjectiveVector(5),
+            TestRandoms.NoRandom);
 
         scores.ShouldNotBeNull().Select(static score => score[0]).ShouldBe([3, 8]);
         problem.CurrentEpoch.ShouldBe(0);
@@ -114,8 +122,11 @@ public class DynamicEvaluationCacheTests
     public void Cache_ReturnsTheLeadingCandidatesThatALimitCovers()
     {
         using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 100);
-        var cached = new ProblemEvaluator<DummyGenotype>().LimitEvaluations(3, enforceLimitWithinBatch: true).CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance);
-        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(cached, problem);
+        var cached = new ProblemEvaluator<DummyGenotype>()
+            .LimitEvaluations(3, enforceLimitWithinBatch: true)
+            .CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken)
+            .Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(cached, problem);
 
         DummyGenotype[] candidates = [new(1), new(2), new(1), new(3), new(4), new(2)];
         executor.EvaluateWithinLimit(candidates, TestRandoms.NoRandom).Count.ShouldBe(4);
@@ -208,6 +219,24 @@ public class DynamicEvaluationCacheTests
         second.Transform(state, null, TestRandoms.NoRandom).ShouldBeSameAs(state);
         firstProblem.Evaluations.ShouldBe(1);
         secondProblem.Evaluations.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Reevaluation_WithoutAnEvaluationLeft_KeepsTheOldQuality()
+    {
+        using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000) { ScoreEpoch = true };
+        var evaluator = new ProblemEvaluator<DummyGenotype>().LimitEvaluations(1, enforceLimitWithinBatch: true);
+        var source = new ReevaluationInterceptor<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(
+            evaluator);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken)
+            .Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem, PopulationState<DummyGenotype>>(source, problem);
+        var state = Population.From([new DummyGenotype(1).ToEvaluated(99), new DummyGenotype(2).ToEvaluated(98)]).ToPopulationState();
+
+        problem.UpdateOnce();
+
+        executor.Transform(state, null, TestRandoms.NoRandom).Population.EvaluatedCandidates
+            .Select(static member => member.ObjectiveVector[0])
+            .ShouldBe([1, 98]);
     }
 
     [Fact]
