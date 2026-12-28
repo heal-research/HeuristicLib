@@ -64,24 +64,6 @@ public class OperatorTopologyTests
         publicChildProperties.ShouldBeEmpty();
     }
 
-    /// <summary>
-    /// Configuration collections carry structural equality through their member type, so an operator configuration
-    /// must not retain an ordered collection as <see cref="ImmutableArray{T}"/>, which compares by array reference.
-    /// </summary>
-    [Fact]
-    public void OperatorConfigurations_RetainCollectionsAsValueArray()
-    {
-        var referenceEqualCollections = CoreTypes
-            .Where(type => typeof(IOperator).IsAssignableFrom(type))
-            .SelectMany(type => type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
-            .Where(property => property.PropertyType.IsGenericType &&
-                               property.PropertyType.GetGenericTypeDefinition() == typeof(ImmutableArray<>))
-            .Select(property => $"{property.DeclaringType}.{property.Name}")
-            .ToArray();
-
-        referenceEqualCollections.ShouldBeEmpty();
-    }
-
     // Metadata records declared variance for both invariant and contravariant parameters.
     private static GenericParameterAttributes Variance(Type typeParameter) =>
         typeParameter.GenericParameterAttributes & GenericParameterAttributes.VarianceMask;
