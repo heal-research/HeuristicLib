@@ -116,8 +116,9 @@ public sealed class HelpTextGenerator : IIncrementalGenerator
         return property.ContainingType.InstanceConstructors
             .Where(static constructor => constructor.DeclaredAccessibility == Accessibility.Public)
             .SelectMany(static constructor => constructor.Parameters)
-            .Select(static parameter => KeyFrom(parameter, ArgumentAttribute) ?? parameter.Name)
-            .Any(name => string.Equals(name, property.Name, StringComparison.OrdinalIgnoreCase));
+            .Any(parameter => KeyFrom(parameter, ArgumentAttribute) is string key
+                ? key == property.Name
+                : string.Equals(parameter.Name, property.Name, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Reads the document key that an attribute of a type parameter or constructor argument names.</summary>

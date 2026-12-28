@@ -63,7 +63,7 @@ public sealed record EveryNthRetention : TraceRetention
         init
         {
             // A result is also created without a validation of the graph, and a decider cannot count in steps of zero.
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value, nameof(Interval));
             field = value;
         }
     }

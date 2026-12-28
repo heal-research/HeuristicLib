@@ -32,7 +32,9 @@ public class AnalysisUsabilityTests
     [InlineData(-1)]
     public void AnIntervalThatIsNotPositiveIsRejectedAtOnce(int interval)
     {
-        Should.Throw<ArgumentOutOfRangeException>(() => TraceRetention.EveryNth(interval)).ActualValue.ShouldBe(interval);
+        var error = Should.Throw<ArgumentOutOfRangeException>(() => TraceRetention.EveryNth(interval));
+        error.ActualValue.ShouldBe(interval);
+        error.ParamName.ShouldBe("Interval");
         Should.Throw<ArgumentOutOfRangeException>(() => new EveryNthRetention(2) with { Interval = interval });
     }
 
@@ -162,6 +164,21 @@ public class AnalysisUsabilityTests
     }
 
     [Fact]
+    public void BestSoFar_ReadsAClockThatIsListedTwiceOnce()
+    {
+        var clock = new ReadCountingClock();
+        var best = new BestSoFarAnalyzer<int>(new Counter()) { Clocks = [clock, clock], Retention = TraceRetention.EveryObservation() };
+        IOperator<Evaluation, int> evaluator = new ManualEvaluator();
+        var placed = evaluator.Substitute(best);
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
+
+        Evaluate(scope, placed, 5);
+        Evaluate(scope, placed, 4);
+
+        scope.Results.Result(best).Select(point => point.At(clock)).ShouldBe([1L, 2L]);
+    }
+
+    [Fact]
     public void RetentionOnChange_HandlesNullAndUsesTypedEquality()
     {
         var retention = TraceRetention.OnChange();
@@ -211,6 +228,21 @@ public class AnalysisUsabilityTests
 
     private static void Evaluate(ResolutionScope scope, IOperator<Evaluation, int> evaluator, params int[] candidates) =>
         scope.Resolve<int, DummySearchSpace<int>, TestProblem>(evaluator, TestProblem.Instance).Evaluate(candidates, RandomNumberGenerator.Create(1));
+
+    // Each reading returns how often the clock was read so far.
+    private sealed record ReadCountingClock : IClock<long>
+    {
+        public IReadOnlyList<IParameter> GetParameters() => [];
+
+        public IClockReading<long> CreateExecutionNode(ResolutionScope scope) => new Reading();
+
+        private sealed class Reading : IClockReading<long>
+        {
+            private long reads;
+
+            public long Read() => ++reads;
+        }
+    }
 
     private sealed class SeparateEvaluatorAnalyzer : SubstitutionGroup
     {

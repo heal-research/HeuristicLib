@@ -103,7 +103,6 @@ public sealed class PlacedAnalyzerTests
         loaded.GetParameterValue("Algorithms[0].Evaluator").ShouldBeSameAs(loaded.GetParameterValue("Algorithms[1].Evaluator"));
     }
 
-    // The counter has two places, so it becomes a definition without a name from the caller.
     [Fact]
     public void AnAnalyzerOfSeveralOperatorsStaysOneAnalyzer()
     {
@@ -122,6 +121,7 @@ public sealed class PlacedAnalyzerTests
             .ShouldBe(Run(placed).Result(best).Select(point => (point.Evaluations, point.Value[0])));
     }
 
+    // The counter has two places, so it becomes a definition without a name from the caller.
     [Fact]
     public void OnlyWhatADocumentNamesIsReturned()
     {

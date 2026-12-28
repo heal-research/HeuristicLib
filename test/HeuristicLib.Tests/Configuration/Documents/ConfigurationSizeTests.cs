@@ -51,11 +51,12 @@ public sealed class ConfigurationSizeTests
         Check(document).IsValid.ShouldBe(permitted);
     }
 
-    // The query leaves out the child that it asks for. A missing definition does not turn the limit off.
+    // The query leaves out the child that it asks for. A missing or cyclic definition does not turn the limit off.
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AQueryCountsTheRestOfADraft(bool isMissingADefinition)
+    [InlineData(null)]
+    [InlineData("missing")]
+    [InlineData("cyclic")]
+    public void AQueryCountsTheRestOfADraft(string? brokenReference)
     {
         Should.NotThrow(() => Query(10_000));
         Should.Throw<InvalidOperationException>(() => Query(10_001)).Message.ShouldContain(TooLarge);
@@ -63,9 +64,12 @@ public sealed class ConfigurationSizeTests
         void Query(int leaves)
         {
             var children = Enumerable.Repeat<Value>(Leaf, leaves);
-            if (isMissingADefinition)
-                children = children.Append(new Value.Reference("missing"));
-            Catalog.FindCompatible<IOperator<Mutation, RealVector>>(new ConfigurationDocument(Pipeline(children)), "ChildOperators[0]");
+            if (brokenReference is not null)
+                children = children.Append(new Value.Reference(brokenReference));
+            var document = new ConfigurationDocument(Pipeline(children));
+            if (brokenReference == "cyclic")
+                document = document.WithDefinition("cyclic", Pipeline([new Value.Reference("cyclic")]));
+            Catalog.FindCompatible<IOperator<Mutation, RealVector>>(document, "ChildOperators[0]");
         }
     }
 

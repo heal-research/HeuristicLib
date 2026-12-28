@@ -123,7 +123,7 @@ public sealed class BestSoFarAnalyzer<TCandidate> : Analyzer<BestSoFarCurve<TCan
     public IComparer<ObjectiveVector>? ObjectiveComparer { get; init; }
 
     public static ListParameter<BestSoFarAnalyzer<TCandidate>, IClock> ClocksParameter { get; } =
-        new(nameof(Clocks), static analyzer => analyzer.Clocks, static (analyzer, value) => new(analyzer) { Clocks = [.. value] });
+        new(nameof(Clocks), static analyzer => analyzer.Clocks, static (analyzer, value) => new(analyzer) { Clocks = value.ToValueArray() });
 
     public static Parameter<BestSoFarAnalyzer<TCandidate>, TraceRetention> RetentionParameter { get; } =
         new(nameof(Retention), static analyzer => analyzer.Retention, static (analyzer, value) => new(analyzer) { Retention = value });
