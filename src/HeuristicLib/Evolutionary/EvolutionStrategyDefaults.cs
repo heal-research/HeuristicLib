@@ -22,7 +22,7 @@ public static class EvolutionStrategyDefaults
     /// The number of children λ, about 6.7 times <see cref="PopulationSize"/>.
     /// </summary>
     /// <remarks><inheritdoc cref="PopulationSize" path="/remarks/node()"/></remarks>
-    public const int NumberOfChildren = 100;
+    public static CountOrFraction NumberOfChildren { get; } = 100;
 
     public const EvolutionStrategyType Strategy = EvolutionStrategyType.Plus;
 

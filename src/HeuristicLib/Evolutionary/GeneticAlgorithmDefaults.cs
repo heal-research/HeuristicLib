@@ -22,7 +22,7 @@ public static class GeneticAlgorithmDefaults
 
     public const double MutationRate = 0.1;
 
-    public const int Elites = 1;
+    public static CountOrFraction Elites { get; } = 1;
 
     public static IOperator<Selection, TCandidate> Selector<TCandidate>() =>
         new TournamentSelector<TCandidate>(TournamentSize);
