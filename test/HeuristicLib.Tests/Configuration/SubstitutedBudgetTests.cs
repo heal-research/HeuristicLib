@@ -356,7 +356,7 @@ public class SubstitutedBudgetTests
         var strategy = new EvolutionStrategy<RealVector>
         {
             PopulationSize = 4,
-            NumberOfChildren = 8,
+            NumberOfOffspring = 8,
             Strategy = EvolutionStrategyType.Plus,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
             Mutator = mutator,

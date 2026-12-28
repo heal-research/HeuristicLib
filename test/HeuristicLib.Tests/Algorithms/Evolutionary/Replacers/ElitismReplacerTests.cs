@@ -65,15 +65,61 @@ public class ElitismReplacerTests
         result.Select(candidate => candidate.Candidate).ShouldBe(expected);
     }
 
-    [Fact]
-    public void Replace_WithoutElites_NeedsNoTotalOrder()
+    // Without a total order, the first offspring survive if there are more than places.
+    [Theory]
+    [InlineData(0, new string[0])]
+    [InlineData(1, new[] { "offspring-1" })]
+    [InlineData(2, new[] { "offspring-1", "offspring-2" })]
+    [InlineData(3, new[] { "offspring-1", "offspring-2" })]
+    public void Replace_WithoutElites_NeedsNoTotalOrder(int count, string[] expected)
     {
         var previous = new[] { EvaluatedCandidate.From("previous", new ObjectiveVector(0, 1)) };
-        var offspring = new[] { EvaluatedCandidate.From("offspring", new ObjectiveVector(1, 0)) };
+        var offspring = new[]
+        {
+            EvaluatedCandidate.From("offspring-1", new ObjectiveVector(1, 0)),
+            EvaluatedCandidate.From("offspring-2", new ObjectiveVector(0, 0)),
+        };
 
-        var result = ElitismReplacer.Replace(previous, offspring, MultiObjective.Minimize(2), 1, 0);
+        var result = ElitismReplacer.Replace(previous, offspring, MultiObjective.Minimize(2), count, 0);
 
-        result.Select(candidate => candidate.Candidate).ShouldBe(["offspring"]);
+        result.Select(candidate => candidate.Candidate).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void Replace_KeepsAnEliteBeforeAnEquallyGoodOffspring()
+    {
+        var previous = new[] { EvaluatedCandidate.From("previous", new ObjectiveVector(0)) };
+        var offspring = new[] { EvaluatedCandidate.From("offspring", new ObjectiveVector(0)) };
+
+        var result = ElitismReplacer.Replace(previous, offspring, SingleObjective.Minimize, 1, 1);
+
+        result.Select(candidate => candidate.Candidate).ShouldBe(["previous"]);
+    }
+
+    // With more candidates than places, the best survive. An elite leaves only for better offspring.
+    [Theory]
+    [InlineData(0, 2, new[] { "offspring-0", "offspring-2" })]
+    [InlineData(1, 3, new[] { "offspring-0", "previous-1", "offspring-2" })]
+    [InlineData(1, 1, new[] { "offspring-0" })]
+    [InlineData(2, 3, new[] { "offspring-0", "previous-1", "offspring-2" })]
+    [InlineData(1, 4, new[] { "previous-1", "offspring-4", "offspring-0", "offspring-2" })]
+    public void Replace_KeepsTheBestOfElitesAndSurplusOffspring(int elites, int count, string[] expected)
+    {
+        var previous = new[]
+        {
+            EvaluatedCandidate.From("previous-3", new ObjectiveVector(3)),
+            EvaluatedCandidate.From("previous-1", new ObjectiveVector(1)),
+        };
+        var offspring = new[]
+        {
+            EvaluatedCandidate.From("offspring-4", new ObjectiveVector(4)),
+            EvaluatedCandidate.From("offspring-0", new ObjectiveVector(0)),
+            EvaluatedCandidate.From("offspring-2", new ObjectiveVector(2)),
+        };
+
+        var result = ElitismReplacer.Replace(previous, offspring, SingleObjective.Minimize, count, elites);
+
+        result.Select(candidate => candidate.Candidate).ShouldBe(expected);
     }
 
     // elites: 1 takes the single-scan path, 2 the sort. Equally good previous candidates keep population order.

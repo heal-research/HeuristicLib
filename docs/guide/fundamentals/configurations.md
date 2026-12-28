@@ -65,7 +65,7 @@ A numeric conversion succeeds when converting back gives the original number.
 | `int`       | `20L`, `20.0`, `20m` | `20.5`                                  |
 | `float`     | The double `0.5`     | The double `0.1`, which loses precision |
 
-A `double` accepts `1` or `0.5m`. Only `float` and `double` accept NaN and infinity. A `CountOrFraction` interprets an integer as a count and a real number as a fraction, so `1` and `1.0` differ. The setting defines the fraction: for `Positions` it is a [probability per position](/guide/fundamentals/operators#choose-the-positions-an-operator-changes), for [genetic algorithm elites](/guide/algorithms/genetic-algorithm#follow-one-generation) and [`TournamentSize`](/guide/fundamentals/operators#choose-compatible-operators) it is a share of the population, and for [`NumberOfChildren`](/guide/algorithms/evolution-strategy#set-the-two-sizes) a ratio to `PopulationSize`.
+A `double` accepts `1` or `0.5m`. Only `float` and `double` accept NaN and infinity. A `CountOrFraction` interprets an integer as a count and a real number as a fraction, so `1` and `1.0` differ. The setting defines the fraction: for `Positions` it is a [probability per position](/guide/fundamentals/operators#choose-the-positions-an-operator-changes), for [genetic algorithm elites](/guide/algorithms/genetic-algorithm#follow-one-generation) and [`TournamentSize`](/guide/fundamentals/operators#choose-compatible-operators) it is a share of the population, and for [`NumberOfOffspring`](/guide/algorithms/evolution-strategy#set-the-two-sizes) a ratio to `PopulationSize`.
 
 :::
 
@@ -147,7 +147,7 @@ Use the same problem and seed for both versions. Each run owns a separate result
 
 </ExampleFile>
 
-Run the program with `dotnet run`. The counter records one call per batch, even though each batch contains 20 candidates.
+Run the program with `dotnet run`. The counter records one call per batch, even though each batch contains 19 candidates.
 
 ```text
 Swap first: 3

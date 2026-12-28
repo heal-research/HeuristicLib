@@ -22,15 +22,27 @@ public class PopulationShareSpecs
     }
 
     [Fact]
-    public void AnEvolutionStrategyTakesItsChildrenAsACountOrARatio()
+    public void AGeneticAlgorithmFillsThePlacesItsElitesLeaveOrTakesANumberOfOffspring()
     {
         var problem = new TravelingSalesmanProblem();
 
-        var count = EvolutionStrategy.For(problem, populationSize: 15, numberOfChildren: 105);
-        var ratio = EvolutionStrategy.For(problem, populationSize: 15, numberOfChildren: 7.0);
+        var filling = GeneticAlgorithm.For(problem, populationSize: 100, elites: 5);
+        var wholeGenerations = GeneticAlgorithm.For(problem, populationSize: 100, elites: 5, numberOfOffspring: 1.0);
 
-        count.NumberOfChildren.Count.ShouldBe(105);
-        ratio.NumberOfChildren.ToCount(ratio.PopulationSize).ShouldBe(105);
+        filling.NumberOfOffspring.ShouldBeNull();
+        wholeGenerations.NumberOfOffspring?.ToCount(wholeGenerations.PopulationSize).ShouldBe(100);
+    }
+
+    [Fact]
+    public void AnEvolutionStrategyTakesItsOffspringAsACountOrARatio()
+    {
+        var problem = new TravelingSalesmanProblem();
+
+        var count = EvolutionStrategy.For(problem, populationSize: 15, numberOfOffspring: 105);
+        var ratio = EvolutionStrategy.For(problem, populationSize: 15, numberOfOffspring: 7.0);
+
+        count.NumberOfOffspring.Count.ShouldBe(105);
+        ratio.NumberOfOffspring.ToCount(ratio.PopulationSize).ShouldBe(105);
     }
 
     [Fact]

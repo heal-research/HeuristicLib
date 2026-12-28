@@ -5,6 +5,8 @@ const interval = ref(2);
 const steps = computed(() =>
     Array.from({ length: 5 }, (_, i) => ({
         label: i ? "Step " + i : "Initial",
+        // One elite keeps its place in the population of 20.
+        scored: i ? 19 : 20,
         refresh: i > 0 && interval.value > 0 && i % interval.value === 0,
     })),
 );
@@ -27,10 +29,10 @@ const extra = computed(() => steps.value.filter((s) => s.refresh).length * 20);
             <div v-for="step in steps" :key="step.label">
                 {{ step.label }}
                 <span :class="{ refresh: step.refresh }">{{ step.refresh ? "+20" : "—" }}</span>
-                <b>20</b>
+                <b>{{ step.scored }}</b>
             </div>
         </div>
-        <output>100 new evaluations + {{ extra }} repeat evaluations = {{ 100 + extra }} total</output>
+        <output>96 new evaluations + {{ extra }} repeat evaluations = {{ 96 + extra }} total</output>
         <template #caption><slot /></template>
     </HlFigure>
 </template>

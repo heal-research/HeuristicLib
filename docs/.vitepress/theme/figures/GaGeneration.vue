@@ -10,8 +10,8 @@ const arrow = `url(#${id}-arrow)`;
 const width = 104;
 const pitch = 118;
 const steps = [
-    { title: "Select", detail: "2N parents", chip: "Selector" },
-    { title: "Cross", detail: "N children", chip: "Crossover" },
+    { title: "Select", detail: "two per child", chip: "Selector" },
+    { title: "Cross", detail: "one per pair", chip: "Crossover" },
     { title: "Mutate", detail: "some of them", chip: "Mutator" },
     { title: "Evaluate", detail: "score them", chip: "Evaluator" },
     { title: "Replace", detail: "keep elites", chip: "Elites" },
@@ -27,7 +27,7 @@ const chipWidth = (text: string) => text.length * 6.6 + 14;
             class="hl-dg"
             viewBox="-14 -14 724 282"
             role="img"
-            aria-label="Create the first population. Then each generation selects 2N parents, crosses them into N children, mutates some of them, evaluates them and keeps the elites. Each generation is one search state."
+            aria-label="Create the first population. Then each generation selects two parents per child, crosses each pair into one child, mutates some of the children, evaluates them and keeps the elites. Each generation is one search state."
         >
             <ArrowMarkers :id="id" />
             <g class="shadow"><rect class="node" x="0.5" y="0.5" :width="width" height="52" rx="10" /></g>

@@ -271,9 +271,9 @@ public sealed class ConfigurationDocumentationSpecs
     }
 
     [Theory]
-    [InlineData(0, 100)]
-    [InlineData(1, 180)]
-    [InlineData(2, 140)]
+    [InlineData(0, 96)]
+    [InlineData(1, 176)]
+    [InlineData(2, 136)]
     public async Task ReevaluationAddsAParentBatchWhenDue(int interval, long expected)
     {
         var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));

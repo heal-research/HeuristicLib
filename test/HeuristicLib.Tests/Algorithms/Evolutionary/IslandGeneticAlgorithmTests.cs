@@ -159,7 +159,7 @@ public sealed class IslandGeneticAlgorithmTests
         states.Select(Members).ShouldAllBe(islands => islands.SequenceEqual(new[] { "1 2 3", "4 5 6", "7 8 9" }));
     }
 
-    // Mutated children are better than their parents, and one elite takes the place of the last child.
+    // Mutated offspring are better than their parents, and one elite survives beside them.
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -184,8 +184,8 @@ public sealed class IslandGeneticAlgorithmTests
         expected[^1].Population.ShouldNotBe(expected[0].Population);
     }
 
-    // Three islands with five places each. All offspring are evaluated before the elite takes a place, and migration
-    // evaluates nothing.
+    // Three islands with five places each. A generation evaluates four offspring for the places beside the elite, and
+    // migration evaluates nothing.
     [Fact]
     public void EachIsland_CallsTheOperatorsForItself()
     {
@@ -202,9 +202,33 @@ public sealed class IslandGeneticAlgorithmTests
         run.Result(creations).CurrentCount.ShouldBe(3);
         run.Result(selections).CurrentCount.ShouldBe(3 * 4);
         run.Result(batches).CurrentCount.ShouldBe(3 * 5);
-        run.Result(candidates).CurrentCount.ShouldBe(3 * 5 * 5);
-        run.Result(refined).CurrentCount.ShouldBe(3 * 5 * 5);
+        run.Result(candidates).CurrentCount.ShouldBe(3 * (5 + (4 * 4)));
+        run.Result(refined).CurrentCount.ShouldBe(3 * (5 + (4 * 4)));
         run.Result(emigrations).CurrentCount.ShouldBe(3 * 2);
+    }
+
+    // The emigrants of the two other islands are more than the places, and nothing ranks them.
+    [Fact]
+    public void SurplusImmigrantsWithoutATotalOrder_FillTheIsland()
+    {
+        var problem = FuncProblem.Create(static (int candidate) => new ObjectiveVector(candidate, -candidate), DummySearchSpace<int>.Instance, MultiObjective.Minimize(2));
+        var algorithm = Copying with
+        {
+            NumberOfIslands = 3,
+            IslandSize = 3,
+            Migrants = 2,
+            MigrationInterval = 1,
+            Topology = MigrationTopology.FullyConnected,
+            Elites = 0,
+            Selector = new RandomSelector<int>(),
+            EmigrantSelector = new RandomSelector<int>(),
+            ImmigrantReplacer = new ElitismReplacer<int>(0),
+            MaximumGenerations = 2
+        };
+
+        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
+
+        state.Islands.Select(island => island.EvaluatedCandidates.Count).ShouldBe([3, 3, 3]);
     }
 
     // The problem changed its sign, so the old scores name the wrong elite.
@@ -220,7 +244,7 @@ public sealed class IslandGeneticAlgorithmTests
 
         var next = observed.RunToCompletion(problem, RandomNumberGenerator.Create(1), State(0, [[1, 2, 3], [4, 5, 6]]), TestContext.Current.CancellationToken);
 
-        batches.ShouldBe(["1 2 3", "1 2 3", "4 5 6", "4 5 6"]);
+        batches.ShouldBe(["1 2 3", "1 2", "4 5 6", "4 5"]);
         parentScores[0].ShouldBe([-1, -2, -3]);
         parentScores[1].ShouldBe([-4, -5, -6]);
         Members(next).ShouldBe(["3 1 2", "6 4 5"]);

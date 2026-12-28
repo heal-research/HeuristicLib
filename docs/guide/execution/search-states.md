@@ -4,7 +4,7 @@ Read a search state to see what the algorithm kept at a particular step. To see 
 
 <ConceptFlow :steps="[['Evaluate', 'Score a batch of offspring'], ['Replace', 'Decide which candidates survive'], ['Yield', 'Expose the new population']]">
 
-In a genetic algorithm, a discarded offspring can appear in an evaluation trace and never appear in a yielded population.
+In an evolution strategy, a discarded child appears in an evaluation trace but never in a yielded population.
 
 </ConceptFlow>
 

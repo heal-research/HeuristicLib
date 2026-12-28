@@ -12,6 +12,7 @@ public class GeneticAlgorithmDefaultsTests
         algorithm.PopulationSize.ShouldBe(GeneticAlgorithmDefaults.PopulationSize);
         algorithm.MutationRate.ShouldBe(GeneticAlgorithmDefaults.MutationRate);
         algorithm.Elites.ShouldBe(GeneticAlgorithmDefaults.Elites);
+        algorithm.NumberOfOffspring.ShouldBeNull();
         algorithm.Selector.ShouldBeOfType<TournamentSelector<RealVector>>().TournamentSize.ShouldBe(2);
         algorithm.Evaluator.ShouldNotBeNull();
     }

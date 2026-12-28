@@ -3,6 +3,10 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Evolutionary;
 
+/// <summary>
+/// Fills the next population with the best candidates of the previous one and the offspring. If they are more than the
+/// requested count, the best of them survive.
+/// </summary>
 /// <remarks>
 /// Described as the elitist model by De Jong (1975), An Analysis of the Behavior of a Class of Genetic Adaptive
 /// Systems, PhD thesis, University of Michigan.
@@ -11,14 +15,20 @@ public sealed record ElitismReplacer<TCandidate>
     : StatelessReplacer<TCandidate>
 {
     /// <summary>
-    /// Gets the best candidates retained from the previous population. An integer is an exact count, which is expected to be
-    /// nonnegative. A fraction is a share of the requested count, rounded up and expected in <c>[0, 1]</c>.
+    /// Gets the best candidates of the previous population that compete with the offspring. An integer is an exact count, which
+    /// is expected to be nonnegative. A fraction is a share of the requested count, rounded up and expected in
+    /// <c>[0, 1]</c>.
     /// </summary>
     /// <remarks>
     /// The requested count is the size of the next population, so the share depends on the size of neither the previous
     /// population nor the offspring. <see cref="CountOrFraction.ToCount"/> describes the rounding, by which a positive share
-    /// retains at least one candidate. A value at most zero and <c>NaN</c> retain no previous candidates. The replacement
-    /// never returns more than the requested count, so a larger value is capped and leaves no places for offspring.
+    /// retains at least one candidate. A value at most zero and <c>NaN</c> retain no previous candidates. A value above the
+    /// requested count is capped at it.
+    /// <para>
+    /// An elite loses its place only to better offspring, and only when there are more offspring than the elites leave
+    /// places for. Without elites, an objective without a total order serves too. Its surplus offspring cannot be ranked, so
+    /// the first ones survive.
+    /// </para>
     /// </remarks>
     public CountOrFraction Elites { get; init; }
 
@@ -52,18 +62,18 @@ public static class ElitismReplacer
     public static IReadOnlyList<EvaluatedCandidate<TCandidate>> Replace<TCandidate>(IReadOnlyList<EvaluatedCandidate<TCandidate>> previousPopulation, IReadOnlyList<EvaluatedCandidate<TCandidate>> offspringPopulation, ObjectiveDirections objective, int count, CountOrFraction elites)
     {
         var eliteCount = Math.Clamp(elites.ToCount(count), 0, count);
-        // Without elites nothing is ranked, so an objective without a total order serves too.
-        if (eliteCount == 0)
+        if (eliteCount == 0 && (offspringPopulation.Count <= count || !objective.HasTotalOrder))
             return offspringPopulation.Take(count).ToArray();
 
+        var order = objective.GetRequiredTotalOrder();
         // A single elite, the genetic algorithm's default, is found by one scan instead of a sort. Like the stable sort,
         // MinBy keeps the first of equally good candidates.
         IEnumerable<EvaluatedCandidate<TCandidate>> elitesPopulation = eliteCount == 1 && previousPopulation.Count > 0
-            ? [previousPopulation.MinBy(p => p.ObjectiveVector, objective.GetRequiredTotalOrder())!]
-            : previousPopulation.OrderBy(p => p.ObjectiveVector, objective.GetRequiredTotalOrder()).Take(eliteCount);
-        var remainingCount = count - Math.Min(previousPopulation.Count, eliteCount);
-        var nonElites = offspringPopulation.Take(remainingCount);
-
-        return elitesPopulation.Concat(nonElites).ToArray();
+            ? [previousPopulation.MinBy(p => p.ObjectiveVector, order)!]
+            : previousPopulation.OrderBy(p => p.ObjectiveVector, order).Take(eliteCount);
+        var competitors = elitesPopulation.Concat(offspringPopulation).ToArray();
+        return competitors.Length <= count
+            ? competitors
+            : competitors.OrderBy(p => p.ObjectiveVector, order).Take(count).ToArray();
     }
 }

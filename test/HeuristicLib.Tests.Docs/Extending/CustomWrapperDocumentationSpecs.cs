@@ -141,8 +141,8 @@ public sealed class CustomWrapperDocumentationSpecs
         #endregion custom-wrapper-run
 
         messages.Count.ShouldBe(2);
-        messages[0].ShouldBe("NoChangeMutator`1: call 1, 4 offspring");
-        messages[1].ShouldBe("NoChangeMutator`1: call 2, 4 offspring");
+        messages[0].ShouldBe("NoChangeMutator`1: call 1, 3 offspring");
+        messages[1].ShouldBe("NoChangeMutator`1: call 2, 3 offspring");
     }
 
     [Fact]

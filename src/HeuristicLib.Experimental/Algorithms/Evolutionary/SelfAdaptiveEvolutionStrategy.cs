@@ -41,7 +41,7 @@ public static class SelfAdaptiveEvolutionStrategy
         /// a <see cref="DecodingEvaluator"/>, is rejected.
         /// </param>
         /// <param name="populationSize">The number of parents, μ.</param>
-        /// <param name="numberOfChildren">The number of children per generation, λ, as a count or a multiple of <paramref name="populationSize"/>, or <see langword="null"/> for <see cref="EvolutionStrategyDefaults.NumberOfChildren"/>.</param>
+        /// <param name="numberOfOffspring">The number of offspring per generation, λ, as a count or a multiple of <paramref name="populationSize"/>, or <see langword="null"/> for <see cref="EvolutionStrategyDefaults.NumberOfOffspring"/>.</param>
         /// <param name="strategy">Whether parents compete with their children, which the comma strategy avoids so that outdated step sizes die out.</param>
         /// <param name="maximumGenerations">The generation limit, or <see langword="null"/> for no limit.</param>
         /// <param name="reevaluation">When to reevaluate the parents while retaining their step sizes.
@@ -52,7 +52,7 @@ public static class SelfAdaptiveEvolutionStrategy
             bool stepSizePerPosition = true,
             IOperator<Evaluation, RealVector>? evaluator = null,
             int populationSize = 15,
-            CountOrFraction? numberOfChildren = null,
+            CountOrFraction? numberOfOffspring = null,
             EvolutionStrategyType strategy = EvolutionStrategyType.Comma,
             int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations,
             ITrigger? reevaluation = null)
@@ -68,7 +68,7 @@ public static class SelfAdaptiveEvolutionStrategy
                         new UniformArithmeticCrossover().On(stepSizes.StepSizes)),
                     evaluator: DecodingEvaluator.For(stepSizes, evaluator ?? EvolutionStrategyDefaults.Evaluator<RealVector>()),
                     populationSize: populationSize,
-                    numberOfChildren: numberOfChildren,
+                    numberOfOffspring: numberOfOffspring,
                     strategy: strategy,
                     maximumGenerations: maximumGenerations,
                     reevaluation: reevaluation)

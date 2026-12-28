@@ -110,7 +110,7 @@ public sealed class CatalogGuideSpecs
         algorithm.Parameters.Keys.ShouldBe<string>(
         [
             "PopulationSize", "Creator", "Crossover", "Mutator", "Terminator", "Evaluator", "Reevaluation", "Refiner",
-            "MaximumGenerations", "Elites", "MutationRate", "Selector", "Interceptor"
+            "MaximumGenerations", "Elites", "NumberOfOffspring", "MutationRate", "Selector", "Interceptor"
         ], ignoreOrder: true);
         algorithm.Parameters.Values.ShouldAllBe(parameter => !parameter.HasKnownDefault);
         Input(algorithm, "Creator").ShouldBe(Child(required: true, nullable: false));

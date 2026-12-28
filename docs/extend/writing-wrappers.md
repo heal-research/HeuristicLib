@@ -36,7 +36,7 @@ Run this code from an async method, passing your host application's `cancellatio
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/CustomWrapperDocumentationSpecs.cs#custom-wrapper-run{csharp}
 
-The initial population is created and evaluated without mutation. The next two generations each invoke the configured mutator on four offspring, so `messages` contains call numbers one and two, each with an offspring count of four. The no-change mutator keeps the example focused on logging rather than mutation policy.
+The initial population is created and evaluated without mutation. The next two generations each invoke the configured mutator on three offspring, so `messages` contains call numbers one and two, each with an offspring count of three. The no-change mutator keeps the example focused on logging rather than mutation policy.
 
 A target such as `mutator` selects that configuration by reference. To cover every mutator over real vectors, select by the type of the lambda's parameter instead: `algorithm.Substitute((IOperator<Mutation, RealVector> mutator) => new LoggedMutator<RealVector>(mutator, write))`. [Configurations](/guide/fundamentals/configurations#rewriting-a-graph-with-substitute) states what each selection reaches and when `Substitute` throws, and [Analysis of algorithm runs](/guide/execution/observability-and-analysis#select-configurations-by-properties-or-names) shows selections by property and name. Whoever writes a delegate that creates configurations at run time can call `Substitute` inside it, because the outer substitution cannot reach them.
 

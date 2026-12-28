@@ -176,7 +176,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
                 new ConstantVectorCreator(1.0).On(stepSizes.StepSizes)),
             mutator: new LogNormalSelfAdaptiveMutator(),
             populationSize: 5,
-            numberOfChildren: 10,
+            numberOfOffspring: 10,
             maximumGenerations: 10);
     }
 

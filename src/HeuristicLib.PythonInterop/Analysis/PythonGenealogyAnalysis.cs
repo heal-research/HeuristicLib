@@ -175,7 +175,7 @@ public class PythonGenealogyAnalysis
                     selector: parameters.Selector,
                     refiner: refiner,
                     populationSize: parameters.PopulationSize,
-                    numberOfChildren: parameters.NoChildren,
+                    numberOfOffspring: parameters.NoChildren,
                     strategy: parameters.Strategy);
                 return RunPopulation(es, es.Evaluator, es.Crossover, es.Mutator);
             case "nsga2":

@@ -32,6 +32,7 @@ Each algorithm reads its defaults from a public class, such as `GeneticAlgorithm
 | `MaximumGenerations` | 1000                           |
 | `MutationRate`       | 0.1                            |
 | `Elites`             | 1                              |
+| `NumberOfOffspring`  | One for every remaining place  |
 | `Selector`           | `TournamentSelector` of size 2 |
 | `Evaluator`          | `ProblemEvaluator`             |
 
@@ -86,7 +87,7 @@ For the generation limit, mutation rate, elites, selector and evaluator, see the
 | Setting              | Default            |
 | -------------------- | ------------------ |
 | `PopulationSize`     | 15                 |
-| `NumberOfChildren`   | 100                |
+| `NumberOfOffspring`  | 100                |
 | `Strategy`           | `Plus`             |
 | `MaximumGenerations` | 1000               |
 | `Selector`           | `RandomSelector`   |

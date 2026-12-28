@@ -144,7 +144,7 @@ See [Creator](#creator), [Evaluator](#evaluator), [Mutator](#mutator), [Operator
 
 #### Replacer
 
-A replacer is the operator role that chooses the evaluated candidates that form the next population or survivor set.
+A replacer is the operator role that chooses the evaluated candidates that form the next population or survivor set. The algorithm decides how many offspring it creates, and the replacer chooses the survivors for whatever number it receives.
 
 Do not use replacer as a synonym for selector. A selector usually chooses parents or inputs for another operation, while a replacer chooses survivors after previous candidates and offspring are available.
 

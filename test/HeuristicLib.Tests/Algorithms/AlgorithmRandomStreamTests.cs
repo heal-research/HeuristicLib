@@ -158,7 +158,7 @@ public sealed class AlgorithmRandomStreamTests
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
             Interceptor = recorder.Record(new IdentityInterceptor<RealVector, PopulationState<RealVector>>()),
             PopulationSize = 4,
-            NumberOfChildren = 4,
+            NumberOfOffspring = 4,
             MaximumGenerations = 3
         };
 

@@ -15,7 +15,7 @@ public class EvolutionStrategyTests
     {
         var problem = FuncProblem.Create(static (int candidate) => -candidate, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
         var algorithm = EvolutionStrategy.Create(new RandomCreator(), NoChangeMutator<int>.Instance,
-            selector: new BestSelector<int>(), populationSize: 1, numberOfChildren: 1,
+            selector: new BestSelector<int>(), populationSize: 1, numberOfOffspring: 1,
             strategy: strategy, maximumGenerations: 1, reevaluation: Trigger.EveryIteration());
         var initial = Population.From([1, 2], [new ObjectiveVector(-10), new ObjectiveVector(-5)]).ToPopulationState();
 
@@ -41,19 +41,19 @@ public class EvolutionStrategyTests
         ExecutorConstruction.ShouldBuildOnlyWhen(builds, () => Build(algorithm), nameof(EvolutionStrategy<>.PopulationSize));
     }
 
-    // numberOfChildren: rejected for count <= 0; built for count >= 1.
+    // numberOfOffspring: rejected for count <= 0; built for count >= 1.
     [Theory]
     [InlineData(0, false)]
     [InlineData(1, true)]
     [InlineData(2, true)]
-    public void CreateExecutor_RequiresAPositiveNumberOfChildren(int numberOfChildren, bool builds)
+    public void CreateExecutor_RequiresAPositiveNumberOfOffspring(int numberOfOffspring, bool builds)
     {
-        var algorithm = AlgorithmTrial.Strategy(ExecutorConstruction.RealVectorSpace, EvolutionStrategyType.Plus) with { NumberOfChildren = numberOfChildren };
+        var algorithm = AlgorithmTrial.Strategy(ExecutorConstruction.RealVectorSpace, EvolutionStrategyType.Plus) with { NumberOfOffspring = numberOfOffspring };
 
-        ExecutorConstruction.ShouldBuildOnlyWhen(builds, () => Build(algorithm), nameof(EvolutionStrategy<>.NumberOfChildren));
+        ExecutorConstruction.ShouldBuildOnlyWhen(builds, () => Build(algorithm), nameof(EvolutionStrategy<>.NumberOfOffspring));
     }
 
-    // numberOfChildren as a multiple of the population size: rejected for NaN, fraction <= 0 and infinity; built for finite
+    // numberOfOffspring as a multiple of the population size: rejected for NaN, fraction <= 0 and infinity; built for finite
     // positive fractions, also above one.
     [Theory]
     [InlineData(double.NaN, false)]
@@ -65,9 +65,9 @@ public class EvolutionStrategyTests
     [InlineData(double.PositiveInfinity, false)]
     public void CreateExecutor_RequiresAPositiveFiniteFractionOfChildren(double fraction, bool builds)
     {
-        var algorithm = AlgorithmTrial.Strategy(ExecutorConstruction.RealVectorSpace, EvolutionStrategyType.Plus) with { NumberOfChildren = fraction };
+        var algorithm = AlgorithmTrial.Strategy(ExecutorConstruction.RealVectorSpace, EvolutionStrategyType.Plus) with { NumberOfOffspring = fraction };
 
-        ExecutorConstruction.ShouldBuildOnlyWhen(builds, () => Build(algorithm), nameof(EvolutionStrategy<>.NumberOfChildren));
+        ExecutorConstruction.ShouldBuildOnlyWhen(builds, () => Build(algorithm), nameof(EvolutionStrategy<>.NumberOfOffspring));
     }
 
     // A fraction is a multiple of the 15 parents, rounded up. An integer is a count, so 1 and 1.0 differ.
@@ -79,12 +79,12 @@ public class EvolutionStrategyTests
     [InlineData(2.5, true, 38)]
     [InlineData(1, false, 1)]
     [InlineData(38, true, 38)]
-    public void RunStreaming_ProducesTheNumberOfChildrenEachGeneration(object numberOfChildren, bool withCrossover, int expected)
+    public void RunStreaming_ProducesTheNumberOfOffspringEachGeneration(object numberOfOffspring, bool withCrossover, int expected)
     {
         var problem = FuncProblem.Create((int candidate) => candidate, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
         var algorithm = EvolutionStrategy.Create(new RandomCreator(), new RandomStepMutator(),
             crossover: withCrossover ? SelectFirstParentCrossover<int>.Instance : null, populationSize: 15,
-            numberOfChildren: numberOfChildren is int count ? CountOrFraction.FromCount(count) : CountOrFraction.FromFraction((double)numberOfChildren),
+            numberOfOffspring: numberOfOffspring is int count ? CountOrFraction.FromCount(count) : CountOrFraction.FromFraction((double)numberOfOffspring),
             maximumGenerations: 3);
         var evaluated = new List<int>();
 
@@ -103,7 +103,7 @@ public class EvolutionStrategyTests
     [InlineData(EvolutionStrategyType.Comma, PopulationSize - 1)]
     [InlineData(EvolutionStrategyType.Comma, PopulationSize)]
     [InlineData(EvolutionStrategyType.Comma, PopulationSize + 1)]
-    public void RunStreaming_AfterOneGeneration_KeepsTheBestSurvivors(EvolutionStrategyType strategy, int numberOfChildren)
+    public void RunStreaming_AfterOneGeneration_KeepsTheBestSurvivors(EvolutionStrategyType strategy, int numberOfOffspring)
     {
         var evaluated = new ConcurrentQueue<int>();
         var problem = FuncProblem.Create(
@@ -119,7 +119,7 @@ public class EvolutionStrategyTests
             Creator = new RandomCreator(),
             Mutator = new RandomStepMutator(),
             PopulationSize = PopulationSize,
-            NumberOfChildren = numberOfChildren,
+            NumberOfOffspring = numberOfOffspring,
             Strategy = strategy,
             MaximumGenerations = 2
         };
@@ -129,7 +129,7 @@ public class EvolutionStrategyTests
         // The initial population is evaluated in the first step and the children in the second.
         var parents = evaluated.Take(PopulationSize).ToArray();
         var children = evaluated.Skip(PopulationSize).ToArray();
-        children.Length.ShouldBe(numberOfChildren);
+        children.Length.ShouldBe(numberOfOffspring);
         var expected = (strategy == EvolutionStrategyType.Plus ? parents.Concat(children) : children).Order().Take(PopulationSize);
         states[1].Population.Candidates.Order().ShouldBe(expected);
     }

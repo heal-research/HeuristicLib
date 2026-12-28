@@ -205,7 +205,7 @@ public class AdaptableMutationStrengthTests
     private static EvolutionStrategy<RealVector> CreateAlgorithm(IOperator<Mutation, RealVector> mutator, FuncProblem<RealVector, BoundedRealVectorSearchSpace> problem) => new()
     {
         PopulationSize = 1,
-        NumberOfChildren = 1,
+        NumberOfOffspring = 1,
         Strategy = EvolutionStrategyType.Comma,
         Creator = new ZeroCreator(),
         Mutator = mutator,

@@ -53,10 +53,9 @@ public class AlgorithmRefinementTests
         (CreateAlgorithm(problem) with { Refiner = refiner, Elites = 2 })
             .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
-        // The initial population, then one offspring per later generation: the algorithm selects twice the population
-        // size in parents and pairs them, so each generation produces exactly PopulationSize offspring. Two elites per
-        // generation would add six more refined candidates if they were passed through the refiner again.
-        refiner.RefinedCount.ShouldBe(PopulationSize * Generations);
+        // The initial population, then in each later generation one offspring for every place that the two elites leave.
+        // The elites would add six more refined candidates if they were passed through the refiner again.
+        refiner.RefinedCount.ShouldBe(PopulationSize + ((PopulationSize - 2) * (Generations - 1)));
     }
 
     [Fact]
@@ -132,7 +131,7 @@ public class AlgorithmRefinementTests
         new EvolutionStrategy<RealVector>
         {
             PopulationSize = PopulationSize,
-            NumberOfChildren = PopulationSize,
+            NumberOfOffspring = PopulationSize,
             Strategy = EvolutionStrategyType.Plus,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
             Mutator = new GaussianMutator(0.1, 0.1),
@@ -306,7 +305,7 @@ public class AlgorithmRefinementTests
         new()
         {
             PopulationSize = PopulationSize,
-            NumberOfChildren = Children,
+            NumberOfOffspring = Children,
             Strategy = EvolutionStrategyType.Plus,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
             Mutator = new GaussianMutator(0.1, 0.1),

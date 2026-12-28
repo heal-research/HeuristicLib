@@ -124,7 +124,7 @@ public class EvolutionaryGenerationBudgetTests
         return new EvolutionStrategy<RealVector>
         {
             PopulationSize = 6,
-            NumberOfChildren = 6,
+            NumberOfOffspring = 6,
             Strategy = EvolutionStrategyType.Plus,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
             Mutator = new GaussianMutator(0.1, 0.1),
