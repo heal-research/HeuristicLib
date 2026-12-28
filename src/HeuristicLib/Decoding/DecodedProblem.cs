@@ -23,7 +23,7 @@ public sealed class DecodedProblem<TGenotype, TGenotypeSearchSpace, TCandidate, 
     where TProblem : class, IProblem<TCandidate, TSearchSpace>
 {
     public DecodedProblem(TProblem problem, IDecoder<TGenotype, TGenotypeSearchSpace, TCandidate, TSearchSpace, TProblem> decoder)
-        : base(problem.Objective, decoder.SearchSpace(problem.SearchSpace))
+        : base(problem.Objective, decoder.DeriveSearchSpace(problem.SearchSpace))
     {
         Problem = problem;
         Decoder = decoder;

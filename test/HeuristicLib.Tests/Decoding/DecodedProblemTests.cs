@@ -102,7 +102,7 @@ public class DecodedProblemTests
 
     private sealed record RotatedOrder : IDecoder<Permutation, PermutationSearchSpace, Permutation, PermutationSearchSpace>
     {
-        public PermutationSearchSpace SearchSpace(PermutationSearchSpace searchSpace) => searchSpace;
+        public PermutationSearchSpace DeriveSearchSpace(PermutationSearchSpace searchSpace) => searchSpace;
 
         public Permutation Decode(Permutation genotype, PermutationSearchSpace searchSpace) => [.. genotype.Skip(1), genotype[0]];
     }

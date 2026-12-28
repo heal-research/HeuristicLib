@@ -27,6 +27,6 @@ public class RandomKeysTests
     [InlineData(2)]
     public void SearchSpace_HasOneKeyInTheUnitIntervalPerElement(int length)
     {
-        RandomKeys.Instance.SearchSpace(new PermutationSearchSpace(length)).ShouldBe(new BoundedRealVectorSearchSpace(length, 0, 1));
+        RandomKeys.Instance.DeriveSearchSpace(new PermutationSearchSpace(length)).ShouldBe(new BoundedRealVectorSearchSpace(length, 0, 1));
     }
 }

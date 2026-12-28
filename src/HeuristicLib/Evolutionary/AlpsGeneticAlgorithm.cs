@@ -221,7 +221,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
 
     private static TypedSearchSpace? AgedSearchSpaceOf(AlpsGeneticAlgorithm<TCandidate> algorithm, ISearchSpace searchSpace)
     {
-        return searchSpace is ISearchSpace<TCandidate> problemSearchSpace ? TypedSearchSpace.Of(AgedCandidateDecoder.Instance.SearchSpace(problemSearchSpace)) : null;
+        return searchSpace is ISearchSpace<TCandidate> problemSearchSpace ? TypedSearchSpace.Of(AgedCandidateDecoder.Instance.DeriveSearchSpace(problemSearchSpace)) : null;
     }
 
     protected override IterativeAlgorithmExecutor<AlpsState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(
@@ -248,7 +248,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
     {
         public static AgedCandidateDecoder Instance { get; } = new();
 
-        public AgedSearchSpace<TCandidate> SearchSpace(ISearchSpace<TCandidate> searchSpace) => new(searchSpace);
+        public AgedSearchSpace<TCandidate> DeriveSearchSpace(ISearchSpace<TCandidate> searchSpace) => new(searchSpace);
 
         public TCandidate Decode(AgedCandidate<TCandidate> genotype, ISearchSpace<TCandidate> searchSpace) => genotype.Candidate;
     }

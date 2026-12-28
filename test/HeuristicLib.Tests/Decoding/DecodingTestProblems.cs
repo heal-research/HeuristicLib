@@ -41,7 +41,7 @@ internal sealed class NoisyDigitsProblem()
 // Reverses the keys.
 internal sealed record ReversedKeys : IDecoder<RealVector, BoundedRealVectorSearchSpace, RealVector, BoundedRealVectorSearchSpace>
 {
-    public BoundedRealVectorSearchSpace SearchSpace(BoundedRealVectorSearchSpace searchSpace) => searchSpace;
+    public BoundedRealVectorSearchSpace DeriveSearchSpace(BoundedRealVectorSearchSpace searchSpace) => searchSpace;
 
     public RealVector Decode(RealVector genotype, BoundedRealVectorSearchSpace searchSpace) => new(genotype.Reverse());
 }
@@ -51,7 +51,7 @@ internal sealed class CancelingKeys(CancellationTokenSource cancellation) : IDec
 {
     public int Decodes { get; private set; }
 
-    public BoundedRealVectorSearchSpace SearchSpace(PermutationSearchSpace searchSpace) => RandomKeys.Instance.SearchSpace(searchSpace);
+    public BoundedRealVectorSearchSpace DeriveSearchSpace(PermutationSearchSpace searchSpace) => RandomKeys.Instance.DeriveSearchSpace(searchSpace);
 
     public Permutation Decode(RealVector genotype, PermutationSearchSpace searchSpace)
     {

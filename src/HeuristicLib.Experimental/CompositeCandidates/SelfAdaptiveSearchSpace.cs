@@ -40,7 +40,7 @@ public sealed record SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrat
 
         public SelfAdaptiveCandidate<TObject, TStrategy> With(SelfAdaptiveCandidate<TObject, TStrategy> composite, TObject component) => composite with { ObjectParameters = component };
 
-        public TObjectSearchSpace SearchSpace(SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrategy, TStrategySearchSpace> searchSpace) => searchSpace.ObjectParameterSpace;
+        public TObjectSearchSpace DeriveSearchSpace(SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrategy, TStrategySearchSpace> searchSpace) => searchSpace.ObjectParameterSpace;
     }
 
     internal sealed record StrategyParametersComponent
@@ -52,6 +52,6 @@ public sealed record SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrat
 
         public SelfAdaptiveCandidate<TObject, TStrategy> With(SelfAdaptiveCandidate<TObject, TStrategy> composite, TStrategy component) => composite with { StrategyParameters = component };
 
-        public TStrategySearchSpace SearchSpace(SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrategy, TStrategySearchSpace> searchSpace) => searchSpace.StrategyParameterSpace;
+        public TStrategySearchSpace DeriveSearchSpace(SelfAdaptiveSearchSpace<TObject, TObjectSearchSpace, TStrategy, TStrategySearchSpace> searchSpace) => searchSpace.StrategyParameterSpace;
     }
 }

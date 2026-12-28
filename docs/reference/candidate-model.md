@@ -129,7 +129,7 @@ A `DecodingEvaluator` evaluates the decoded candidates with an evaluator of your
 
 `algorithm.Decoded(decoder)` attaches the decoder to the algorithm instead, which then runs on the original problem. Use it to vary the decoder in a [parameter grid](/reference/glossary#parameter-grid).
 
-To write a decoder, implement `IDecoder` as a record with two methods. `SearchSpace` returns the search space of the genotypes and `Decode` returns the candidate. A decoder that needs problem data, such as the durations of a schedule, names the problem type as its last type argument and receives the problem in `Decode`.
+To write a decoder, implement `IDecoder` as a record with two methods. `DeriveSearchSpace` returns the search space of the genotypes and `Decode` returns the candidate. A decoder that needs problem data, such as the durations of a schedule, names the problem type as its last type argument and receives the problem in `Decode`.
 
 ## Strategy parameters and self-adaptation
 

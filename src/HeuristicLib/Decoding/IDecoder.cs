@@ -23,7 +23,7 @@ public interface IDecoder<TGenotype, out TGenotypeSearchSpace, TCandidate, in TS
 {
     /// <summary>Returns the search space of the genotypes for a problem over <paramref name="searchSpace"/>.</summary>
     /// <remarks>It has no problem to read, because validation derives the genotype search space from the search space alone.</remarks>
-    TGenotypeSearchSpace SearchSpace(TSearchSpace searchSpace);
+    TGenotypeSearchSpace DeriveSearchSpace(TSearchSpace searchSpace);
 
     /// <summary>Returns the candidate of <paramref name="problem"/> that <paramref name="genotype"/> represents.</summary>
     TCandidate Decode(TGenotype genotype, TProblem problem);

@@ -142,7 +142,7 @@ public sealed class DecoderProblemDataSpecs(ITestOutputHelper output)
 
     private sealed record ScheduleBuilder : IDecoder<Permutation, PermutationSearchSpace, IntegerVector, IntegerVectorSearchSpace, JobShopProblem>
     {
-        public PermutationSearchSpace SearchSpace(IntegerVectorSearchSpace searchSpace) => new(searchSpace.Length);
+        public PermutationSearchSpace DeriveSearchSpace(IntegerVectorSearchSpace searchSpace) => new(searchSpace.Length);
 
         public IntegerVector Decode(Permutation genotype, JobShopProblem problem) => problem.Instance.BuildSchedule(genotype);
     }

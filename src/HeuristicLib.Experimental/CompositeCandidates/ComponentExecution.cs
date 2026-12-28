@@ -39,7 +39,7 @@ public static class ComponentExecution
         where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
         where TComponentSearchSpace : class, ISearchSpace<TComponent>
     {
-        return searchSpace is TCompositeSearchSpace compositeSearchSpace ? TypedSearchSpace.Of(component.SearchSpace(compositeSearchSpace)) : null;
+        return searchSpace is TCompositeSearchSpace compositeSearchSpace ? TypedSearchSpace.Of(component.DeriveSearchSpace(compositeSearchSpace)) : null;
     }
 
     /// <summary>

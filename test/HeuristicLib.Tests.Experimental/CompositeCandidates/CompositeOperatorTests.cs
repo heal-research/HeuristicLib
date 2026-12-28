@@ -471,7 +471,7 @@ public class CompositeOperatorTests
 
         public Thief With(Thief composite, Permutation component) => composite with { Part1 = component };
 
-        public PermutationSearchSpace SearchSpace(ThiefSpace searchSpace) => searchSpace.SearchSpace1;
+        public PermutationSearchSpace DeriveSearchSpace(ThiefSpace searchSpace) => searchSpace.SearchSpace1;
     }
 
     private sealed record OnAnotherProblem(IOperator<Mutation, Thief> Child) : IConfigurationNode
@@ -499,7 +499,7 @@ public class CompositeOperatorTests
 
         public BoolVector With(BoolVector vector, BoolVector bits) => [.. bits, .. vector.Skip(Count)];
 
-        public BoolVectorSearchSpace SearchSpace(BoolVectorSearchSpace searchSpace) => new(Count);
+        public BoolVectorSearchSpace DeriveSearchSpace(BoolVectorSearchSpace searchSpace) => new(Count);
     }
 
     // Gives both parts the bits that a random bits mutator draws from the same stream.

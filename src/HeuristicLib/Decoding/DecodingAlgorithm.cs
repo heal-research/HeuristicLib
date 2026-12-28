@@ -47,7 +47,7 @@ public sealed record DecodingAlgorithm<TCandidate, TSearchSpace, TProblem, TGeno
         new(nameof(Algorithm), static algorithm => algorithm.Algorithm, static (algorithm, value) => algorithm with { Algorithm = value })
         {
             ChildExecution = static _ => ExecutionSignature.For<TGenotypeSearchSpace, DecodedProblem<TGenotype, TGenotypeSearchSpace, TCandidate, TSearchSpace, TProblem>, TSearchState>(),
-            ChildSearchSpace = static (algorithm, searchSpace) => searchSpace is TSearchSpace problemSearchSpace ? TypedSearchSpace.Of(algorithm.Decoder.SearchSpace(problemSearchSpace)) : null
+            ChildSearchSpace = static (algorithm, searchSpace) => searchSpace is TSearchSpace problemSearchSpace ? TypedSearchSpace.Of(algorithm.Decoder.DeriveSearchSpace(problemSearchSpace)) : null
         };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [DecoderParameter, AlgorithmParameter];

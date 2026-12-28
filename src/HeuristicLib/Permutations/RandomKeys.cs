@@ -13,7 +13,7 @@ public sealed record RandomKeys : IDecoder<RealVector, BoundedRealVectorSearchSp
 {
     public static RandomKeys Instance { get; } = new();
 
-    public BoundedRealVectorSearchSpace SearchSpace(PermutationSearchSpace searchSpace)
+    public BoundedRealVectorSearchSpace DeriveSearchSpace(PermutationSearchSpace searchSpace)
     {
         return new BoundedRealVectorSearchSpace(searchSpace.Length, 0, 1);
     }

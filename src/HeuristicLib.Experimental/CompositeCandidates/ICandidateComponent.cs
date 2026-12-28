@@ -42,8 +42,8 @@ public interface ICandidateComponent<TCompositeCandidate, in TCompositeSearchSpa
 
     TCompositeCandidate With(TCompositeCandidate composite, TComponent component);
 
-    /// <summary>Gets the search space of this component within <paramref name="searchSpace"/>.</summary>
-    TComponentSearchSpace SearchSpace(TCompositeSearchSpace searchSpace);
+    /// <summary>Returns the search space of this component within <paramref name="searchSpace"/>.</summary>
+    TComponentSearchSpace DeriveSearchSpace(TCompositeSearchSpace searchSpace);
 }
 
 /// <summary>Places operators on a component, and reaches components through components, problems and search spaces.</summary>
@@ -73,13 +73,13 @@ public static class CandidateComponent
         /// <summary>Lifts the invariants of the component's search space to invariants of the composite candidate.</summary>
         public IEnumerable<ICandidateInvariant<TCompositeCandidate>> Invariants(TCompositeSearchSpace searchSpace)
         {
-            return component.SearchSpace(searchSpace).Invariants.Select(invariant => (ICandidateInvariant<TCompositeCandidate>)new ComponentInvariant<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(component, invariant));
+            return component.DeriveSearchSpace(searchSpace).Invariants.Select(invariant => (ICandidateInvariant<TCompositeCandidate>)new ComponentInvariant<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>(component, invariant));
         }
 
         /// <summary>Determines whether the component's search space contains the component of <paramref name="composite"/>.</summary>
         public bool Contains(TCompositeSearchSpace searchSpace, TCompositeCandidate composite)
         {
-            return component.SearchSpace(searchSpace).Contains(component.Get(composite));
+            return component.DeriveSearchSpace(searchSpace).Contains(component.Get(composite));
         }
     }
 
@@ -124,7 +124,7 @@ internal sealed record NestedComponent<TCompositeCandidate, TCompositeSearchSpac
 
     public TCompositeCandidate With(TCompositeCandidate composite, TComponent component) => Outer.With(composite, Inner.With(Outer.Get(composite), component));
 
-    public TComponentSearchSpace SearchSpace(TCompositeSearchSpace searchSpace) => Inner.SearchSpace(Outer.SearchSpace(searchSpace));
+    public TComponentSearchSpace DeriveSearchSpace(TCompositeSearchSpace searchSpace) => Inner.DeriveSearchSpace(Outer.DeriveSearchSpace(searchSpace));
 }
 
 /// <summary>An invariant of one component, stated of the composite candidate.</summary>
