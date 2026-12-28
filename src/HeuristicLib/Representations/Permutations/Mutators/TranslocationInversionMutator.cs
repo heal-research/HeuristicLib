@@ -10,20 +10,25 @@ namespace HEAL.HeuristicLib.Permutations;
 /// <remarks>
 /// Described by Fogel (1993), Applying Evolutionary Programming to Selected Traveling
 /// Salesman Problems, Cybernetics and Systems 24(1).
+/// The moves are drawn and scored but not listed, because their number grows with the cube of the length.
 /// </remarks>
 [Configuration("Permutation.TranslocationInversionMutator")]
-public record TranslocationInversionMutator : SingleCandidateMutator<Permutation>
+public record TranslocationInversionMutator : MoveMutator<Permutation, TranslocationMove>
 {
-    public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) => Mutate(parent, random);
+    public override bool TryDrawMove(Permutation current, IRandomNumberGenerator random, out TranslocationMove move)
+    {
+        return TryDraw(current, random, out move);
+    }
+
+    private static bool TryDraw(Permutation current, IRandomNumberGenerator random, out TranslocationMove move)
+    {
+        var hasMove = TranslocationMutator.TryDraw(current, random, out move);
+        move = move with { Inverted = true };
+        return hasMove;
+    }
 
     public static Permutation Mutate(Permutation candidate, IRandomNumberGenerator random)
     {
-        if (candidate.Count < 2)
-            return candidate;
-        var (start, end) = random.NextSegment(candidate.Count);
-        var segmentLength = end - start + 1;
-        var remainder = candidate.Count - segmentLength;
-        var destination = remainder == 0 ? 0 : random.NextInt(remainder + 1);
-        return candidate.Translocate(start, end, destination).Reverse(destination, destination + segmentLength - 1);
+        return TryDraw(candidate, random, out var move) ? move.Apply(candidate) : candidate;
     }
 }

@@ -31,7 +31,7 @@ public sealed class RoleContractArityTests
         INamedTypeSymbol[] expected = [Contract($"{MainNamespace}.IOperator`1"), Contract($"{MainNamespace}.IOperator`2")];
         RolesDerivedFrom(Contract($"{MainNamespace}.IOperator"))
             .SequenceEqual(expected, SymbolEqualityComparer.Default).ShouldBeTrue();
-        RoleExecutions.Length.ShouldBe(9);
+        RoleExecutions.Length.ShouldBe(10);
     }
 
     [Fact]
@@ -107,8 +107,8 @@ public sealed class RoleContractArityTests
     public void ItsExecution_OmitsTheBoundSearchSpaceAndProblem(string displayName)
     {
         var executionContract = RoleExecutions.Single(type => type.ToDisplayString() == displayName);
-        TypeParameters(executionContract).Select(argument => argument.Name).ShouldHaveSingleItem()
-            .ShouldBeOneOf("TCandidate", "TSearchState");
+        string.Join(", ", TypeParameters(executionContract).Select(argument => argument.Name))
+            .ShouldBeOneOf("TCandidate", "TSearchState", "TCandidate, TMove");
     }
 
     /// <summary>

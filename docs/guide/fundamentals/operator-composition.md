@@ -224,6 +224,8 @@ To isolate refinement costs, give the check its own evaluator and count only tha
 
 All callers of the same `LimitEvaluator` executor draw from one allowance. Concurrent calls may exceed it because checking and incrementing are separate steps.
 
+A neighbor that a local search only [scores](/extend/writing-moves#score-a-move) counts as one evaluation. Scores leave the last evaluation of the limit to the neighbor that the search moves to, because it moves only to neighbors that were evaluated in full. A search that finds nothing better can therefore end one evaluation below the limit.
+
 Candidates beyond the limit receive the worst value of every objective. A weighted sum ranks these values best when all of its nonzero weights are negative. Set `FallbackObjectiveVector` in that case.
 
 ```csharp
@@ -237,7 +239,7 @@ A hit returns at the cache. Only wrappers outside it see the request.
 
 </CacheLimitOrder>
 
-An outer limit charges every request. An inner limit charges only misses. After exhaustion, the outer cache stores the limiter’s fallback score.
+An outer limit charges every request. An inner limit charges only misses. After exhaustion, the outer cache stores the limiter’s fallback score. A local search that shares this cache then finds it as the quality of that candidate. This does no harm as long as the fallback ranks worst.
 
 ### Refinement evaluation
 

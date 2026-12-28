@@ -274,6 +274,17 @@ public class ExecutionSupportTests
         {
             public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random) =>
                 boundProblem.Evaluate(candidates, random);
+
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<int> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<int> candidates, IRandomNumberGenerator random)
+            {
+                return Evaluate(candidates, random);
+            }
         }
     }
 

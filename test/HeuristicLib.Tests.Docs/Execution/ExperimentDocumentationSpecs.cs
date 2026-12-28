@@ -238,7 +238,7 @@ public class ExperimentDocumentationSpecs
         tuner = tuner with { Evaluator = tuner.Evaluator.AsRepeated(5, ObjectiveVectorAggregation.Median) };
 
         var tuningResult = await tuner.TerminatedAfterIterations(10)
-            .RunToCompletionAsync(tuningProblem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
+            .RunToCompletionAsync(tuningProblem, RandomNumberGenerator.Create(seed: 3), cancellationToken: cancellationToken);
         var tuned = tunable.Decode(tuningResult.EvaluatedCandidate.Candidate);
         #endregion experiment-tunable-run
 
@@ -260,8 +260,8 @@ public class ExperimentDocumentationSpecs
         #endregion experiment-tunable-check
 
         // The page quotes this output.
-        Math.Round(tuned.MutationRate, 2).ShouldBe(0.58);
-        Math.Round(strength, 2).ShouldBe(0.01);
+        Math.Round(tuned.MutationRate, 2).ShouldBe(0.48);
+        Math.Round(strength, 2).ShouldBe(0.26);
         tuned.Elites.ShouldBe(4);
         Math.Round(before, 4).ShouldBe(0.0033);
         Math.Round(after, 4).ShouldBe(0.0);

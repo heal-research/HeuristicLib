@@ -264,8 +264,7 @@ internal static class AlgorithmTrial
         return new()
         {
             Creator = new UniformDistributedCreator(space),
-            Mutator = new GaussianMutator(1.0, 0.1),
-            MaxNeighbors = 32,
+            Neighborhood = new GaussianMutator(1.0, 0.1).Sampled(32),
             BatchSize = 4,
             Direction = LocalSearchDirection.FirstImprovement
         };

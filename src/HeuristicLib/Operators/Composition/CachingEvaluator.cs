@@ -55,7 +55,27 @@ public record CachingEvaluator<TCandidate, TKey>
     private sealed class Executor(IEvaluationExecutor<TCandidate> childEvaluator, ICacheKeySelector<TCandidate, TKey> keySelector, EvaluationCache<TKey> cache)
         : EvaluationExecutor<TCandidate>
     {
+        // Looking a neighbor up would need the finished candidate, which costs more than its score. Neighbors without a
+        // score are built and then come through Evaluate, so they do use the cache.
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return childEvaluator.TryScore(neighbors, quality, random);
+        }
+
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            return Evaluate(candidates, random, isWithinLimit: false);
+        }
+
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            return Evaluate(candidates, random, isWithinLimit: true);
+        }
+
+        private IReadOnlyList<ObjectiveVector> Evaluate(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random, bool isWithinLimit)
         {
             var n = candidates.Count;
             var results = new ObjectiveVector[n];
@@ -92,25 +112,29 @@ public record CachingEvaluator<TCandidate, TKey>
                 return results;
             }
 
-            var newObjectiveVectors = childEvaluator.Evaluate(uncachedCandidates, random);
-            if (newObjectiveVectors.Count != uncachedKeys.Count)
+            var newObjectiveVectors = isWithinLimit
+                ? childEvaluator.EvaluateWithinLimit(uncachedCandidates, random)
+                : childEvaluator.Evaluate(uncachedCandidates, random);
+            if (isWithinLimit ? newObjectiveVectors.Count > uncachedKeys.Count : newObjectiveVectors.Count != uncachedKeys.Count)
                 throw new InvalidOperationException($"The evaluator returned {newObjectiveVectors.Count} objective vectors for {uncachedKeys.Count} distinct cache misses.");
 
-            for (var k = 0; k < uncachedKeys.Count; k++)
+            for (var k = 0; k < newObjectiveVectors.Count; k++)
             {
                 cache.Set(uncachedKeys[k], newObjectiveVectors[k]);
             }
 
-            foreach (var (_, entry) in uncachedMap)
+            foreach (var (j, indices) in uncachedMap.Values.Where(entry => entry.j < newObjectiveVectors.Count))
             {
-                var objectiveVector = newObjectiveVectors[entry.j];
-                foreach (var i in entry.indices)
+                foreach (var i in indices)
                 {
-                    results[i] = objectiveVector;
+                    results[i] = newObjectiveVectors[j];
                 }
             }
 
-            return results;
+            // Misses are evaluated in the order of the candidates, so everything before the first one left out is known.
+            return newObjectiveVectors.Count == uncachedKeys.Count
+                ? results
+                : results[..uncachedMap[uncachedKeys[newObjectiveVectors.Count]].indices[0]];
         }
     }
 }

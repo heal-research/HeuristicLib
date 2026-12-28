@@ -569,6 +569,17 @@ public sealed class OperationBindingTests
             public IReadOnlyList<EvaluatedCandidate<RealVector>> Replace(IReadOnlyList<EvaluatedCandidate<RealVector>> previousPopulation, IReadOnlyList<EvaluatedCandidate<RealVector>> offspringPopulation, int count, IRandomNumberGenerator random) { source.Call(random); return Population; }
             public bool IsTerminalState(ISearchState state, IRandomNumberGenerator random) { source.Call(random); return true; }
             public ProbeState Transform(ProbeState currentState, ProbeState? previousState, IRandomNumberGenerator random) { source.Call(random); return currentState; }
+
+            public IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<RealVector> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random)
+            {
+                return Evaluate(candidates, random);
+            }
         }
     }
 }

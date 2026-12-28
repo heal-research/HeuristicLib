@@ -8,19 +8,20 @@ If you know the role, jump to the [stateless example](#implement-a-stateless-ope
 
 Pick the role an algorithm already expects.
 
-| Role        | Implement it when you need to                   |
-| ----------- | ----------------------------------------------- |
-| Creator     | Produce initial candidates                      |
-| Evaluator   | Calculate objective vectors outside the problem |
-| Selector    | Choose candidates from a population             |
-| Crossover   | Combine parent candidates                       |
-| Mutator     | Change one candidate                            |
-| Refiner     | Improve a candidate after variation             |
-| Replacer    | Decide which candidates survive                 |
-| Interceptor | Transform a produced search state               |
-| Terminator  | Decide when an algorithm stops                  |
+| Role         | Implement it when you need to                             |
+| ------------ | --------------------------------------------------------- |
+| Creator      | Produce initial candidates                                |
+| Evaluator    | Calculate objective vectors outside the problem           |
+| Selector     | Choose candidates from a population                       |
+| Crossover    | Combine parent candidates                                 |
+| Mutator      | Change one candidate at random                            |
+| Neighborhood | Go through the neighbors of a candidate in a local search |
+| Refiner      | Improve a candidate after variation                       |
+| Replacer     | Decide which candidates survive                           |
+| Interceptor  | Transform a produced search state                         |
+| Terminator   | Decide when an algorithm stops                            |
 
-When no role fits, [define a new operation](/extend/defining-operations).
+[Write a move](/extend/writing-moves) covers neighborhoods and mutators whose changes the problem can score. When no role fits, [define a new operation](/extend/defining-operations).
 
 ## Choose an authoring path
 
@@ -30,7 +31,7 @@ When no role fits, [define a new operation](/extend/defining-operations).
 | Stateless         | `StatelessEvaluator<...>`     | The operation needs configuration values but no mutable execution data                       |
 | Explicit executor | `Evaluator<...>`              | The operator resolves child operators or needs complete control over its execution structure |
 
-Every role offers the stateless and explicit executor paths. The stateless bases derive from the unprefixed role base. An explicit executor derives from the unprefixed base directly.
+Every role except the neighborhood offers the stateless and explicit executor paths. A neighborhood derives from `MoveNeighborhood<...>` or from `Neighborhood<...>` with an explicit executor. The stateless bases derive from the unprefixed role base. An explicit executor derives from the unprefixed base directly.
 
 Creators, crossovers, mutators, refiners and evaluators also offer a single-candidate base, such as `SingleCandidateMutator<...>`. Implement the method for one item, such as `MutateCandidate` or `CrossParents`. The base handles the batch and forks a random number generator per item.
 
@@ -77,6 +78,8 @@ Never store counters, caches or other run data in configuration properties. Put 
 An operator with an explicit executor overrides `CreateExecutor`. The hook receives a typed scope with the bound `Problem` and `SearchSpace`, resolves the declared children and returns a private nested `Executor`. The executor derives from the role's executor base, such as `EvaluationExecutor<TCandidate>`. Pass it what it reads through its constructor and keep mutable data in its fields. This evaluator forwards to a child evaluator, such as `new ForwardingEvaluator(new ClampingEvaluator())`:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/EvaluatorAuthoringDocumentationSpecs.cs#forwarding-evaluator{csharp}
+
+`TryScore` answers a local search that asks for the qualities of neighbors without building them. An evaluator that changes no quality passes the call on. [Decide about scores in an evaluator](/extend/writing-wrappers#decide-about-scores-in-an-evaluator) covers the other cases. The stateless and single-candidate evaluator bases answer it themselves.
 
 `[property: Parameter]` [declares the child](/extend/declaring-parameters), so validation and substitution reach it. Each construction starts with fresh fields. Resolving the same configuration and problem again in one scope reuses the executor. To share fields such as a cache, users share the configuration with `Sharing`, see [Sharing executors](/guide/fundamentals/configurations#sharing-executors). Make data that is shared on its own a separate node. Executors are never disposed, so the caller owns any dependency that needs cleanup.
 

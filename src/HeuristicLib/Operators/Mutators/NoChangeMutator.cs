@@ -1,15 +1,21 @@
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
-/// <summary>Returns every candidate unchanged.</summary>
+/// <summary>Returns every parent unchanged.</summary>
 [Configuration("NoChangeMutator")]
-public record NoChangeMutator<TCandidate> : SingleCandidateMutator<TCandidate>
+public record NoChangeMutator<TCandidate> : StatelessMutator<TCandidate>, IMutationExecutor<TCandidate>
 {
     public static readonly NoChangeMutator<TCandidate> Instance = new();
 
-    public override TCandidate MutateCandidate(TCandidate parent, IRandomNumberGenerator random) => NoChangeMutator.Mutate(parent, random);
+    public override IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random) => parents;
+
+    Neighbors<TCandidate> IMutationExecutor<TCandidate>.DrawNeighbors(TCandidate current, int count, IRandomNumberGenerator random)
+    {
+        return Neighbors.Unchanged(current, count);
+    }
 }
 
 public static class NoChangeMutator

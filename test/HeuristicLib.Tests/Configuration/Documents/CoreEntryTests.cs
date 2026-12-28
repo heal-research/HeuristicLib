@@ -17,6 +17,7 @@ public sealed class CoreEntryTests
     private const string Selector = """ {"type":"RandomSelector"} """;
     private const string Counter = """ {"type":"Counter"} """;
     private const string Duration = """ {"type":"Duration"} """;
+    private const string Neighborhood = $$""" {"type":"SampledNeighborhood","parameters":{"Mutator":{{Mutator}},"Count":100} } """;
     private const string Refiner = """ {"type":"NoChangeRefiner"} """;
     private const string Terminator = """ {"type":"NeverTerminator"} """;
     private const string Algorithm = $$""" {"type":"GeneticAlgorithm","parameters":{"Creator":{{Creator}},"Crossover":{{Crossover}},"Mutator":{{Mutator}} } } """;
@@ -36,6 +37,7 @@ public sealed class CoreEntryTests
             ("CMAEvolutionStrategy", ""),
             ("ParticleSwarmOptimization", ""),
             ("RandomSearch", $""" "Creator":{Creator} """),
+            ("HillClimber", $""" "Creator":{Creator},"Neighborhood":{Neighborhood},"Direction":"BestImprovement","BatchSize":10 """),
             ("CycleAlgorithm", $""" "Algorithms":[{Algorithm}] """),
             ("SharingAlgorithm", $""" "ChildAlgorithm":{Algorithm},"Shared":[{Counter}] """),
             ("CountedAlgorithm", $""" "ChildAlgorithm":{Algorithm},"Counter":{Counter},"Observation":"Calls" """),
@@ -108,6 +110,18 @@ public sealed class CoreEntryTests
             ("Permutation.Swap3Mutator", ""), ("Permutation.SwapMutator", ""), ("Permutation.TranslocationInversionMutator", ""),
             ("Permutation.TranslocationMutator", "")
         ]),
+        (typeof(IOperator<Exploration, RealVector>),
+        [
+            ("SampledNeighborhood", $""" "Mutator":{Mutator},"Count":100 """),
+            ("ShuffledNeighborhood", $""" "ChildOperator":{Neighborhood} """),
+            ("UnionNeighborhood", $""" "ChildOperators":[{Neighborhood},{Neighborhood}] """)
+        ]),
+        (typeof(IOperator<Exploration, BoolVector>), [("BoolVector.BitFlipNeighborhood", ""), ("BoolVector.BitSwapNeighborhood", "")]),
+        (typeof(IOperator<Exploration, IntegerVector>), [("IntegerVector.SetElementNeighborhood", "")]),
+        (typeof(IOperator<Exploration, Permutation>),
+        [
+            ("Permutation.InsertionNeighborhood", ""), ("Permutation.InversionNeighborhood", ""), ("Permutation.SwapNeighborhood", "")
+        ]),
         (typeof(IOperator<Selection, RealVector>),
         [
             ("BestSelector", ""), ("WorstSelector", ""), ("RandomSelector", ""), ("LinearRankSelector", ""), ("ProportionalSelector", ""),
@@ -133,6 +147,7 @@ public sealed class CoreEntryTests
             ("RelativeQualityEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"BestKnown":[1.0] """),
             ("RefinementEvaluator", $""" "Refiner":{Refiner} """),
             ("RepeatingEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"Repetitions":3 """),
+            ("ScoreVerifyingEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"} """),
             ("CachingEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"} """),
             ("KeyedCachingEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"KeySelector":{"type":"IdentityCacheKeySelector"} """),
             ("ObservedOperator", $$""" "ChildOperator":{"type":"ProblemEvaluator"},"Observation":"Evaluation","Receiver":{"type":"BestSoFarAnalyzer","parameters":{"Evaluations":{{Counter}} } } """)

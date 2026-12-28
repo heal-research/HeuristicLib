@@ -174,7 +174,7 @@ A combined trace observes each boundary once. Giving it the same source twice re
 
 In one substitution list, later wrappers sit closer to the mutator. Here `Observe(Count(Time(mutator)))` times the call, counts successful returns, then notifies the observer. Put timing first to include callback time. Failed calls still consume time.
 
-`Counting`, `CountingCandidates` and `Timing` return substitutions. `Counted` and `Timed` wrap directly. For candidate counts pass `OperatorCountMetric.Candidates` to `Counted`. Retrieve a `Counter` or `Duration` accumulator with `run.Result`.
+`Counting`, `CountingCandidates` and `Timing` return substitutions. `Counted` and `Timed` wrap directly. For candidate counts pass `OperatorCountMetric.Candidates` to `Counted`. An evaluator that scores [neighbors](../algorithms/hill-climber#search-with-moves) counts each of them as a candidate, and `OperatorCountMetric.ScoredNeighbors` counts only those. Retrieve a `Counter` or `Duration` accumulator with `run.Result`.
 
 ### Share accounting with a terminator
 

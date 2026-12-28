@@ -8,7 +8,10 @@ namespace HEAL.HeuristicLib;
 /// Evaluates candidates directly through the problem. This is the ordinary evaluator and the innermost child of every
 /// evaluator composition.
 /// </summary>
-/// <remarks>In a run it passes the run's cancellation token to the problem, so that a slow evaluation can be canceled.</remarks>
+/// <remarks>
+/// In a run it passes the run's cancellation token to the problem, so that a slow evaluation can be canceled. Neighbors
+/// are scored by a problem that implements <see cref="IScoresMoves{TCandidate, TMove}"/> for their kind of move.
+/// </remarks>
 public record ProblemEvaluator<TCandidate, TSearchSpace, TProblem>
     : Evaluator<TCandidate, TSearchSpace, TProblem>
     where TSearchSpace : class, ISearchSpace<TCandidate>
@@ -22,11 +25,26 @@ public record ProblemEvaluator<TCandidate, TSearchSpace, TProblem>
 
     private sealed class Executor(TProblem problem, CancellationToken cancellationToken) : EvaluationExecutor<TCandidate>
     {
+        private readonly IMoveScoreProvider<TCandidate> moveScores = MoveScores.ProviderOf<TCandidate>(problem);
+
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
         {
             // A problem may ignore the token, but a canceled run starts no further evaluation.
             cancellationToken.ThrowIfCancellationRequested();
             return problem.Evaluate(candidates, random, cancellationToken);
+        }
+
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            return Evaluate(candidates, random);
+        }
+
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return neighbors.ScoreWith(moveScores, quality);
         }
     }
 }

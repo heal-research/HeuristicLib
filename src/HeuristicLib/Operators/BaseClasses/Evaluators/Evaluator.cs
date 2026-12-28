@@ -22,4 +22,11 @@ public abstract class EvaluationExecutor<TCandidate>
     : IEvaluationExecutor<TCandidate>
 {
     public abstract IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random);
+
+    /// <inheritdoc/>
+    public abstract IReadOnlyList<ObjectiveVector>? TryScore(
+        Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random);
+
+    /// <inheritdoc/>
+    public abstract IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random);
 }

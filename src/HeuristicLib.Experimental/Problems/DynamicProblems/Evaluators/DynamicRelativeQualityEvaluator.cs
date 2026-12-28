@@ -89,7 +89,17 @@ public sealed record DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, T
 
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
         {
-            var objectiveVectors = childEvaluator.Evaluate(candidates, random);
+            return Normalize(childEvaluator.Evaluate(candidates, random));
+        }
+
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            return Normalize(childEvaluator.EvaluateWithinLimit(candidates, random));
+        }
+
+        private ObjectiveVector[] Normalize(IReadOnlyList<ObjectiveVector> objectiveVectors)
+        {
             // A deferred batch update is applied inside Evaluate. Read its reference afterwards, while that
             // environment is still current, instead of retaining an event subscription to the problem.
             // A concurrent call can end the epoch while the provider works, so the epoch is read before asking it. The
@@ -108,6 +118,13 @@ public sealed record DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, T
         }
 
         private sealed record Reference(int Epoch, ObjectiveVector BestKnown);
+
+        // The best known quality changes with the epoch, so the quality the child gave the current solution cannot be restored.
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return null;
+        }
     }
 }
 

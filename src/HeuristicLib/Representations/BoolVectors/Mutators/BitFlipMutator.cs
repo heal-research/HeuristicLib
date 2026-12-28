@@ -12,9 +12,14 @@ namespace HEAL.HeuristicLib.BoolVectors;
 /// Described as bit-flipping mutation by Eiben and Smith (2003), Introduction to Evolutionary Computing, Springer.
 /// Flipping exactly one position follows Michalewicz (1992), Genetic Algorithms + Data Structures = Evolution Programs,
 /// Springer.
+/// <para>
+/// With <see cref="Positions"/> set to the count 1 the mutator changes a vector by one <see cref="BitFlipMove"/>, which a
+/// problem can score. The default can flip any number of bits, so its mutants are evaluated in full. Use
+/// <see cref="BitFlipNeighborhood"/> to go through all single flips.
+/// </para>
 /// </remarks>
 [Configuration("BoolVector.BitFlipMutator")]
-public record BitFlipMutator : SingleCandidateMutator<BoolVector, BoolVectorSearchSpace>, IOperatorContract<BoolVector>
+public record BitFlipMutator : MoveMutator<BoolVector, BoolVectorSearchSpace, BitFlipMove>, IOperatorContract<BoolVector>
 {
     /// <summary>
     /// The positions to change. An integer is an exact count, which is expected to be nonnegative. A fraction is a
@@ -45,8 +50,19 @@ public record BitFlipMutator : SingleCandidateMutator<BoolVector, BoolVectorSear
         _ => null
     };
 
-    public override BoolVector MutateCandidate(BoolVector parent, IRandomNumberGenerator random, BoolVectorSearchSpace searchSpace) =>
-        Mutate(parent, random, Positions);
+    protected override bool UsesMoves => Positions is CountOrFraction positions && positions.Count == 1;
+
+    public override bool TryDrawMove(
+        BoolVector current, IRandomNumberGenerator random, BoolVectorSearchSpace searchSpace, out BitFlipMove move)
+    {
+        move = current.Count == 0 ? default : new BitFlipMove(random.NextPositions(1, current.Count).Single());
+        return current.Count > 0;
+    }
+
+    protected override BoolVector MutateWithoutMove(BoolVector parent, IRandomNumberGenerator random, BoolVectorSearchSpace searchSpace)
+    {
+        return Mutate(parent, random, Positions);
+    }
 
     public static BoolVector Mutate(BoolVector candidate, IRandomNumberGenerator random, CountOrFraction? positions = null)
     {

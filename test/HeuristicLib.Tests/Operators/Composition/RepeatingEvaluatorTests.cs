@@ -47,6 +47,16 @@ public class RepeatingEvaluatorTests
         actual.ShouldBe(expected);
     }
 
+    // Fewer results than candidates are an answer of EvaluateWithinLimit only. Elsewhere they are a mistake of the evaluator.
+    [Fact]
+    public void OnlyEvaluateWithinLimit_AcceptsAnEvaluatorThatLeavesACandidateOut()
+    {
+        var executor = Resolve(new FirstCandidateEvaluator().AsRepeated(2));
+
+        executor.EvaluateWithinLimit([1, 2], RandomNumberGenerator.Create(1)).ShouldBe([1.0]);
+        Should.Throw<Exception>(() => executor.Evaluate([1, 2], RandomNumberGenerator.Create(1)));
+    }
+
     [Fact]
     public void Evaluate_IsIndependentOfConfiguredConcurrency()
     {
@@ -104,6 +114,14 @@ public class RepeatingEvaluatorTests
     {
         public override ObjectiveVector EvaluateCandidate(int candidate, IRandomNumberGenerator random, DummySearchSpace<int> searchSpace) =>
             new(candidate);
+    }
+
+    private sealed record FirstCandidateEvaluator : StatelessEvaluator<int>
+    {
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random)
+        {
+            return [candidates[0]];
+        }
     }
 
     private sealed record RandomEvaluator : SingleCandidateEvaluator<int, DummySearchSpace<int>>

@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Interop.RoarNet;
@@ -9,8 +10,13 @@ public interface IRoarNetNeighborhood<TG> : Neighbourhood
     IEnumerable<IRoarNetMove<TG>> RandomMoveWithOutReplacement(IRoarNetSolution<TG> solution);
 }
 
-public readonly struct RoarNetNeighborhood<TG, TS, TP, TM1>(
-    INeighborhood<TG, TM1> neighborhood,
+/// <summary>The operators behind one ROAR-NET neighbourhood.</summary>
+/// <param name="Neighborhood">Lists the moves.</param>
+/// <param name="Mutator">Draws one random move. Without it, a random move is the first one of the shuffled list.</param>
+public sealed record RoarNetMoveOperators<TG>(IOperator<Exploration, TG> Neighborhood, IOperator<Mutation, TG>? Mutator = null);
+
+public sealed class RoarNetNeighborhood<TG, TS, TP>(
+    RoarNetMoveOperators<TG> operators,
     IRoarNetOperationsProblem<TG, TS, TP> problem,
     ResolutionScope scope,
     IRandomNumberGenerator rng)
@@ -18,47 +24,45 @@ public readonly struct RoarNetNeighborhood<TG, TS, TP, TM1>(
     where TS : class, ISearchSpace<TG>
     where TP : class, IProblem<TG, TS>
 {
-    private readonly IMoveApplicationExecutor<TG, TM1> applier = scope.For<TG, TS, TP>(problem.Problem).Resolve(neighborhood.MoveApplier);
-    private readonly IMoveCreationExecutor<TG, TM1> creator = scope.For<TG, TS, TP>(problem.Problem).Resolve(neighborhood.MoveCreator);
-    private readonly IMoveEvaluationExecutor<TG, TM1> evaluator = scope.For<TG, TS, TP>(problem.Problem).Resolve(neighborhood.MoveEvaluator);
+    private const int BatchSize = 100;
 
-    private IRoarNetMove<TG> MakeMove(TM1 move) =>
-        new RoarNetMove<TG, TS, TP, TM1>(move, this);
+    private readonly IExplorationExecutor<TG> neighborhood = scope.For<TG, TS, TP>(problem.Problem).Resolve(operators.Neighborhood);
+    private readonly IExplorationExecutor<TG> shuffledNeighborhood = scope.For<TG, TS, TP>(problem.Problem)
+        .Resolve(operators.Neighborhood.Shuffled());
+    private readonly IMutationExecutor<TG>? mutator = scope.For<TG, TS, TP>(problem.Problem).ResolveOptional(operators.Mutator);
+    private ulong requestCount;
 
-    public IRoarNetSolution<TG> ApplyMove(TM1 move, IRoarNetSolution<TG> solution) =>
-        new RoarNetSolution<TG>(applier.Apply(solution.Genotype, move, rng), problem);
+    public IRoarNetSolution<TG> ApplyMove(IMove<TG> move, IRoarNetSolution<TG> solution)
+    {
+        return new RoarNetSolution<TG>(move.Apply(solution.Genotype), problem);
+    }
 
-    public IEnumerable<IRoarNetMove<TG>> Moves(IRoarNetSolution<TG> solution) =>
-        creator.Moves(solution.Genotype, rng).Select(MakeMove);
+    public IEnumerable<IRoarNetMove<TG>> Moves(IRoarNetSolution<TG> solution)
+    {
+        return neighborhood.Explore(solution.Genotype, BatchSize, NextStream()).SelectMany(MakeMoves);
+    }
 
     public IRoarNetMove<TG>? RandomMove(IRoarNetSolution<TG> solution)
     {
-        // Wrapped before taking the first, so that a value type move cannot turn an empty neighborhood into a default move.
-        return creator.Moves(solution.Genotype, rng).Shuffle(rng).Select(MakeMove).FirstOrDefault();
+        if (mutator is null)
+            return RandomMoveWithOutReplacement(solution).FirstOrDefault();
+
+        var neighbors = mutator.DrawNeighbors(solution.Genotype, 1, NextStream());
+        return neighbors.GetMove(0) is NoMove<TG> ? null : MakeMoves(neighbors).First();
     }
 
-    public IEnumerable<IRoarNetMove<TG>> RandomMoveWithOutReplacement(IRoarNetSolution<TG> solution) =>
-        creator.Moves(solution.Genotype, rng).Select(MakeMove);
-
-    public double? LowerBoundIncrement(TM1 move, IRoarNetSolution<TG> solution)
+    public IEnumerable<IRoarNetMove<TG>> RandomMoveWithOutReplacement(IRoarNetSolution<TG> solution)
     {
-        //if (ni is IIncrementalBoundNeighborhoodInstance<TG, TS, TP> bin)
-        //    return bin.BoundIncrement(solution.Genotype, move, rng)?[0];
-        throw new NotSupportedException();
+        return shuffledNeighborhood.Explore(solution.Genotype, BatchSize, NextStream()).SelectMany(MakeMoves);
     }
 
-    public double? ObjectiveValueIncrement(TM1 move, IRoarNetSolution<TG> solution)
+    internal double? TryScore(Neighbors<TG> neighbor, double objectiveValue) => problem.TryScore(neighbor, objectiveValue);
+
+    private IEnumerable<IRoarNetMove<TG>> MakeMoves(Neighbors<TG> neighbors)
     {
-        if (solution.ObjectiveValue is not double objectiveValue)
-            return null;
-
-        return evaluator.Evaluate(objectiveValue, solution.Genotype, move, rng)[0] - objectiveValue;
+        return Enumerable.Range(0, neighbors.Count)
+            .Select(index => (IRoarNetMove<TG>)new RoarNetMove<TG, TS, TP>(neighbors.Select([index]), this));
     }
 
-    public IRoarNetSolution<TG> Revert(TM1 move, IRoarNetSolution<TG> solution)
-    {
-        //if (ni is IReversibleNeighborhoodInstance<TG, TS, TP, TM1> bin)
-        //    return new RoarNetSolution<TG>(bin.RevertMove(solution.Genotype, move, problem.SearchSpace, problem.Problem), problem);
-        throw new NotSupportedException();
-    }
+    private IRandomNumberGenerator NextStream() => rng.Fork(requestCount++);
 }

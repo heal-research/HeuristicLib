@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.LocalSearch;
@@ -188,7 +189,7 @@ public class OperatorRecommendationSpecs
         nsga2.Mutator.ShouldBeOfType<InversionMutator>();
 
         hillClimber.Creator.ShouldBeOfType<RandomPermutationCreator>();
-        hillClimber.Mutator.ShouldBeOfType<InversionMutator>();
+        hillClimber.Neighborhood.ShouldBeOfType<SampledNeighborhood<Permutation>>().Mutator.ShouldBeOfType<InversionMutator>();
 
         randomSearch.Creator.ShouldBeOfType<RandomPermutationCreator>();
     }
@@ -215,7 +216,7 @@ public class OperatorRecommendationSpecs
         nsga2.Mutator.ShouldBeOfType<InversionMutator>();
 
         hillClimber.Creator.ShouldBeOfType<RandomPermutationCreator>();
-        hillClimber.Mutator.ShouldBeOfType<InversionMutator>();
+        hillClimber.Neighborhood.ShouldBeOfType<SampledNeighborhood<Permutation>>().Mutator.ShouldBeOfType<InversionMutator>();
 
         randomSearch.Creator.ShouldBeOfType<RandomPermutationCreator>();
     }
@@ -237,7 +238,7 @@ public class OperatorRecommendationSpecs
 
         evolutionStrategy.Creator.ShouldBeOfType<RandomPermutationCreator>();
         nsga2.Crossover.ShouldBeOfType<EdgeRecombinationCrossover>();
-        hillClimber.Mutator.ShouldBeOfType<InversionMutator>();
+        hillClimber.Neighborhood.ShouldBeOfType<SampledNeighborhood<Permutation>>().Mutator.ShouldBeOfType<InversionMutator>();
         randomSearch.Creator.ShouldBeOfType<RandomPermutationCreator>();
     }
 

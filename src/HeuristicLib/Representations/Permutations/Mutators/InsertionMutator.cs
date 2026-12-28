@@ -12,27 +12,27 @@ namespace HEAL.HeuristicLib.Permutations;
 /// Biological Cybernetics 60(2).
 /// </remarks>
 [Configuration("Permutation.InsertionMutator")]
-public record InsertionMutator : SingleCandidateMutator<Permutation>
+public record InsertionMutator : MoveMutator<Permutation, TranslocationMove>
 {
-    public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) => Mutate(parent, random);
+    public override bool TryDrawMove(Permutation current, IRandomNumberGenerator random, out TranslocationMove move)
+    {
+        return TryDraw(current, random, out move);
+    }
+
+    private static bool TryDraw(Permutation current, IRandomNumberGenerator random, out TranslocationMove move)
+    {
+        move = default;
+        if (current.Count < 2)
+            return false;
+
+        var source = random.NextInt(current.Count);
+        var destination = random.NextInt(current.Count);
+        move = new TranslocationMove(source, source, destination);
+        return true;
+    }
 
     public static Permutation Mutate(Permutation candidate, IRandomNumberGenerator random)
     {
-        if (candidate.Count < 2)
-            return candidate;
-
-        var source = random.NextInt(candidate.Count);
-        var destination = random.NextInt(candidate.Count);
-        if (source == destination)
-            return candidate;
-
-        int[] elements = [.. candidate];
-        var moved = elements[source];
-        if (source < destination)
-            Array.Copy(elements, source + 1, elements, source, destination - source);
-        else
-            Array.Copy(elements, destination, elements, destination + 1, source - destination);
-        elements[destination] = moved;
-        return Permutation.FromOwnedArray(elements);
+        return TryDraw(candidate, random, out var move) ? move.Apply(candidate) : candidate;
     }
 }

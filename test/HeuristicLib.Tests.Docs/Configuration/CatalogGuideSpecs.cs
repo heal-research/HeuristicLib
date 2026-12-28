@@ -49,7 +49,7 @@ public sealed class CatalogGuideSpecs
         catalog.Types.Keys.ShouldBe<string>(
         [
             "GeneticAlgorithm", "OffspringSelectionGeneticAlgorithm", "EvolutionStrategy", "NSGA2", "AlpsGeneticAlgorithm", "IslandGeneticAlgorithm",
-            "CMAEvolutionStrategy", "ParticleSwarmOptimization", "RandomSearch", "CycleAlgorithm", "PipelineAlgorithm",
+            "CMAEvolutionStrategy", "ParticleSwarmOptimization", "RandomSearch", "HillClimber", "CycleAlgorithm", "PipelineAlgorithm",
             "SharingAlgorithm", "StateTerminatedAlgorithm", "OperatorCountBudgetAlgorithm",
             "OperatorDurationBudgetAlgorithm", "AlgorithmDurationBudgetAlgorithm", "CountedAlgorithm", "TimedAlgorithm", "NamedAlgorithm",
             "ObservedAlgorithm", "ObservedOperator", "BestSoFarAnalyzer", "EveryObservationRetention", "EveryNthRetention",
@@ -75,6 +75,9 @@ public sealed class CatalogGuideSpecs
             "Permutation.UniformLikeCrossover", "Permutation.InsertionMutator", "Permutation.InversionMutator",
             "Permutation.ScrambleMutator", "Permutation.Swap3Mutator", "Permutation.SwapMutator",
             "Permutation.TranslocationInversionMutator", "Permutation.TranslocationMutator",
+            "BoolVector.BitFlipNeighborhood", "BoolVector.BitSwapNeighborhood", "IntegerVector.SetElementNeighborhood",
+            "Permutation.InsertionNeighborhood", "Permutation.InversionNeighborhood", "Permutation.SwapNeighborhood",
+            "SampledNeighborhood", "ShuffledNeighborhood", "UnionNeighborhood",
             "BestSelector", "WorstSelector", "RandomSelector", "TournamentSelector", "ProportionalSelector", "LinearRankSelector",
             "GeneralizedRankSelector", "ParetoCrowdingTournamentSelector", "EliteSelector", "GenderSpecificSelector",
             "ObjectiveProjectingSelector", "OrderedParentPairsSelector", "DistinctParentPairsSelector",
@@ -88,7 +91,7 @@ public sealed class CatalogGuideSpecs
             "TimedOperator", "NamedOperator", "RetryOperator", "TransformedCreator", "TransformedCrossover", "Counter",
             "Duration", "CounterClock", "DurationClock", "ElapsedClock", "EveryNthIterationTrigger", "OnChangeTrigger",
             "ScaleAdaptation", "OffsetAdaptation", "RepeatingEvaluator", "CachingEvaluator", "KeyedCachingEvaluator",
-            "ImprovementCheckingRefiner", "MeanObjectiveVectorAggregator", "MedianObjectiveVectorAggregator",
+            "ScoreVerifyingEvaluator", "ImprovementCheckingRefiner", "MeanObjectiveVectorAggregator", "MedianObjectiveVectorAggregator",
             "BestObjectiveVectorAggregator", "WorstObjectiveVectorAggregator", "DefaultImprovementCriterion",
             "StrictlyBetterCriterion", "NotWorseCriterion", "DominanceCriterion", "MinimumImprovementCriterion",
             "MinimumRelativeImprovementCriterion", "FixedComparisonFactor", "LinearComparisonFactor", "LinearAgingScheme", "FibonacciAgingScheme",

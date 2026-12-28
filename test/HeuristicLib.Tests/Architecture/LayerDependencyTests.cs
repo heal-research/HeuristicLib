@@ -736,7 +736,8 @@ public sealed class LayerDependencyTests
         {
             { Kind: "Vocabulary" } => type.Name is not "SearchSpaceCompatibility",
             { Path: "Execution" } => type.Name is "BatchExecution",
-            { Path: "Problems" } => type.Name is "IProblem",
+            { Path: "Problems" } => type.Name is "IProblem" or "IScoresMoves" or "IMoveScoreProvider",
+            { Path: "Operators" } => type.Name is "IMove",
             { Path: "Problems/BaseClasses" } => type.Name is "Problem" or "SingleSolutionProblem",
             { Path: "Representations/BaseClasses" } => type.Name is "SearchSpace",
             _ => false,

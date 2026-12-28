@@ -70,6 +70,24 @@ public sealed record RefinementEvaluator<TCandidate>
     {
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
         {
+            return evaluator.Evaluate(Refine(candidates, random), random.Fork(nameof(Evaluator)));
+        }
+
+        // A refined neighbor is evaluated instead of the neighbor, so a score of the neighbor says nothing about the result.
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return null;
+        }
+
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            return evaluator.EvaluateWithinLimit(Refine(candidates, random), random.Fork(nameof(Evaluator)));
+        }
+
+        private IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
             var refined = refiner.Refine(candidates, random.Fork(nameof(Refiner)));
 
             // Refiners map a population to a population and are free to change its size. This evaluator is not: it owes
@@ -79,7 +97,7 @@ public sealed record RefinementEvaluator<TCandidate>
             if (refined.Count != candidates.Count)
                 throw new InvalidOperationException($"The refiner returned {refined.Count} candidates for {candidates.Count} candidates. Transient refinement measures one refined candidate for each supplied candidate, so its refiner must preserve the population size and order.");
 
-            return evaluator.Evaluate(refined, random.Fork(nameof(Evaluator)));
+            return refined;
         }
     }
 }

@@ -40,57 +40,63 @@ Candidate `RealVector`, search space `BoundedRealVectorSearchSpace`.
 
 Candidate `IntegerVector`, search space `IntegerVectorSearchSpace`. The rounded operators compute a real value, round it to the nearest integer and keep it within the bounds. A value halfway between two integers rounds to the even one.
 
-| Operator                            | Role      | Does                                                             | Source                             |
-| ----------------------------------- | --------- | ---------------------------------------------------------------- | ---------------------------------- |
-| `UniformDistributedCreator`         | Creator   | Draws each element uniformly within the bounds                   |                                    |
-| `NormalDistributedCreator`          | Creator   | Draws each element from a rounded normal distribution            |                                    |
-| `DiscreteCrossover`                 | Crossover | Takes each element from a randomly chosen parent                 | Beyer and Schwefel (2002)          |
-| `SinglePointCrossover`              | Crossover | Joins the head of one parent with the tail of the other          | Holland (1975)                     |
-| `RoundedBlendAlphaCrossover`        | Crossover | Samples each element from the parents' range, widened by `Alpha` | Eshelman and Schaffer (1993)       |
-| `RoundedBlendAlphaBetaCrossover`    | Crossover | Like blend alpha, widened by `Alpha` and `Beta`                  | Herrera et al. (2003)              |
-| `RoundedHeuristicCrossover`         | Crossover | Steps from the worse parent past the better one                  | Wright (1991)                      |
-| `RoundedLocalCrossover`             | Crossover | A random weighted average per element                            | Dumitrescu et al. (2000)           |
-| `RoundedUniformArithmeticCrossover` | Crossover | A weighted average at selected `Positions`                       | Michalewicz (1992)                 |
-| `UniformMutator`                    | Mutator   | Replaces selected `Positions` with uniform values                | Michalewicz (1992)                 |
-| `RoundedNormalMutator`              | Mutator   | Adds rounded normal noise to selected `Positions`                | Rechenberg (1973); Schwefel (1981) |
+| Operator                            | Role         | Does                                                             | Source                             |
+| ----------------------------------- | ------------ | ---------------------------------------------------------------- | ---------------------------------- |
+| `UniformDistributedCreator`         | Creator      | Draws each element uniformly within the bounds                   |                                    |
+| `NormalDistributedCreator`          | Creator      | Draws each element from a rounded normal distribution            |                                    |
+| `DiscreteCrossover`                 | Crossover    | Takes each element from a randomly chosen parent                 | Beyer and Schwefel (2002)          |
+| `SinglePointCrossover`              | Crossover    | Joins the head of one parent with the tail of the other          | Holland (1975)                     |
+| `RoundedBlendAlphaCrossover`        | Crossover    | Samples each element from the parents' range, widened by `Alpha` | Eshelman and Schaffer (1993)       |
+| `RoundedBlendAlphaBetaCrossover`    | Crossover    | Like blend alpha, widened by `Alpha` and `Beta`                  | Herrera et al. (2003)              |
+| `RoundedHeuristicCrossover`         | Crossover    | Steps from the worse parent past the better one                  | Wright (1991)                      |
+| `RoundedLocalCrossover`             | Crossover    | A random weighted average per element                            | Dumitrescu et al. (2000)           |
+| `RoundedUniformArithmeticCrossover` | Crossover    | A weighted average at selected `Positions`                       | Michalewicz (1992)                 |
+| `UniformMutator`                    | Mutator      | Replaces selected `Positions` with uniform values                | Michalewicz (1992)                 |
+| `RoundedNormalMutator`              | Mutator      | Adds rounded normal noise to selected `Positions`                | Rechenberg (1973); Schwefel (1981) |
+| `SetElementNeighborhood`            | Neighborhood | Every other value within the bounds for every element            |                                    |
 
 ## Bool vectors
 
-Candidate `BoolVector`, search space `BoolVectorSearchSpace`. `BitSwapMutator` is the exception. It works over `FixedCardinalityBoolVectorSearchSpace` only, and a run over that space refuses the other operators in this table. Operators that pass candidates on unchanged, such as `RandomCrossover`, work there too. [Select a fixed number of items](/guide/fundamentals/search-spaces#fixed-cardinality) shows how to use it.
+Candidate `BoolVector`, search space `BoolVectorSearchSpace`. `BitSwapMutator` and `BitSwapNeighborhood` are the exception. They work over `FixedCardinalityBoolVectorSearchSpace` only, and a run over that space refuses the other operators in this table. Operators that pass candidates on unchanged, such as `RandomCrossover`, work there too. [Select a fixed number of items](/guide/fundamentals/search-spaces#fixed-cardinality) shows how to use the mutator.
 
-| Operator                  | Role      | Does                                                                      | Source                 |
-| ------------------------- | --------- | ------------------------------------------------------------------------- | ---------------------- |
-| `RandomBoolVectorCreator` | Creator   | Sets each element with probability `SetProbability`                       |                        |
-| `BitUniformCrossover`     | Crossover | Takes each element from a randomly chosen parent                          | Syswerda (1989)        |
-| `NPointCrossover`         | Crossover | Alternates between parents at up to `NumberOfPoints` cuts, two by default | De Jong (1975)         |
-| `BitFlipMutator`          | Mutator   | Flips the bits at selected `Positions`                                    | Eiben and Smith (2003) |
-| `BitSwapMutator`          | Mutator   | Swaps one set and one cleared element, so the count of set elements stays | Manzoni et al. (2020)  |
+| Operator                  | Role         | Does                                                                      | Source                 |
+| ------------------------- | ------------ | ------------------------------------------------------------------------- | ---------------------- |
+| `RandomBoolVectorCreator` | Creator      | Sets each element with probability `SetProbability`                       |                        |
+| `BitUniformCrossover`     | Crossover    | Takes each element from a randomly chosen parent                          | Syswerda (1989)        |
+| `NPointCrossover`         | Crossover    | Alternates between parents at up to `NumberOfPoints` cuts, two by default | De Jong (1975)         |
+| `BitFlipMutator`          | Mutator      | Flips the bits at selected `Positions`                                    | Eiben and Smith (2003) |
+| `BitSwapMutator`          | Mutator      | Swaps one set and one cleared element, so the count of set elements stays | Manzoni et al. (2020)  |
+| `BitFlipNeighborhood`     | Neighborhood | Every flip of one element                                                 |                        |
+| `BitSwapNeighborhood`     | Neighborhood | Every swap of one set and one cleared element                             |                        |
 
 ## Permutations
 
 Candidate `Permutation`, search space `PermutationSearchSpace`.
 
-| Operator                        | Role      | Does                                                                          | Source                     |
-| ------------------------------- | --------- | ----------------------------------------------------------------------------- | -------------------------- |
-| `RandomPermutationCreator`      | Creator   | Draws a uniformly random permutation                                          | Durstenfeld (1964)         |
-| `OrderCrossover`                | Crossover | Keeps a segment of one parent, fills the rest in the other's order            | Oliver et al. (1987)       |
-| `EdgeRecombinationCrossover`    | Crossover | Builds a child using neighbor relationships from both parents                 | Whitley et al. (1989)      |
-| `CosaCrossover`                 | Crossover | Reverses a circular segment to insert a successor edge from the second parent | Wendt (1995)               |
-| `CyclicCrossover`               | Crossover | Alternates the parent contributing each cycle                                 | Eiben and Smith (2003)     |
-| `CyclicCrossover2`              | Crossover | Takes one sampled cycle from the first parent and the rest from the second    | Affenzeller et al. (2009)  |
-| `MaximalPreservativeCrossover`  | Crossover | Extends a retained circular segment with unused parental successors           | Mühlenbein (1991)          |
-| `OrderBasedCrossover`           | Crossover | Transfers the relative order of selected values                               | Syswerda (1991)            |
-| `OrderCrossover2`               | Crossover | Keeps a segment and fills gaps in the second parent's linear order            | Affenzeller et al. (2009)  |
-| `PartiallyMatchedCrossover`     | Crossover | Copies a segment through swaps that preserve uniqueness                       | Goldberg and Lingle (1985) |
-| `PositionBasedCrossover`        | Crossover | Keeps sampled positions and fills gaps in the other parent's order            | Syswerda (1991)            |
-| `UniformLikeCrossover`          | Crossover | Chooses available parental values by position and fills gaps randomly         | Tate and Smith (1995)      |
-| `SwapMutator`                   | Mutator   | Swaps the elements at two distinct positions                                  | Eiben and Smith (2003)     |
-| `InversionMutator`              | Mutator   | Reverses a segment                                                            | Eiben and Smith (2003)     |
-| `InsertionMutator`              | Mutator   | Moves one element to a sampled position                                       | Fogel (1988)               |
-| `ScrambleMutator`               | Mutator   | Shuffles an inclusive random segment                                          | Syswerda (1991)            |
-| `Swap3Mutator`                  | Mutator   | Rotates values at three distinct positions                                    |                            |
-| `TranslocationMutator`          | Mutator   | Moves an inclusive segment within the remaining sequence                      | Michalewicz (1992)         |
-| `TranslocationInversionMutator` | Mutator   | Reverses an inclusive segment and moves it within the remaining sequence      | Fogel (1993)               |
+| Operator                        | Role         | Does                                                                          | Source                     |
+| ------------------------------- | ------------ | ----------------------------------------------------------------------------- | -------------------------- |
+| `RandomPermutationCreator`      | Creator      | Draws a uniformly random permutation                                          | Durstenfeld (1964)         |
+| `OrderCrossover`                | Crossover    | Keeps a segment of one parent, fills the rest in the other's order            | Oliver et al. (1987)       |
+| `EdgeRecombinationCrossover`    | Crossover    | Builds a child using neighbor relationships from both parents                 | Whitley et al. (1989)      |
+| `CosaCrossover`                 | Crossover    | Reverses a circular segment to insert a successor edge from the second parent | Wendt (1995)               |
+| `CyclicCrossover`               | Crossover    | Alternates the parent contributing each cycle                                 | Eiben and Smith (2003)     |
+| `CyclicCrossover2`              | Crossover    | Takes one sampled cycle from the first parent and the rest from the second    | Affenzeller et al. (2009)  |
+| `MaximalPreservativeCrossover`  | Crossover    | Extends a retained circular segment with unused parental successors           | Mühlenbein (1991)          |
+| `OrderBasedCrossover`           | Crossover    | Transfers the relative order of selected values                               | Syswerda (1991)            |
+| `OrderCrossover2`               | Crossover    | Keeps a segment and fills gaps in the second parent's linear order            | Affenzeller et al. (2009)  |
+| `PartiallyMatchedCrossover`     | Crossover    | Copies a segment through swaps that preserve uniqueness                       | Goldberg and Lingle (1985) |
+| `PositionBasedCrossover`        | Crossover    | Keeps sampled positions and fills gaps in the other parent's order            | Syswerda (1991)            |
+| `UniformLikeCrossover`          | Crossover    | Chooses available parental values by position and fills gaps randomly         | Tate and Smith (1995)      |
+| `SwapMutator`                   | Mutator      | Swaps the elements at two distinct positions                                  | Eiben and Smith (2003)     |
+| `InversionMutator`              | Mutator      | Reverses a segment                                                            | Eiben and Smith (2003)     |
+| `InsertionMutator`              | Mutator      | Moves one element to a sampled position                                       | Fogel (1988)               |
+| `ScrambleMutator`               | Mutator      | Shuffles an inclusive random segment                                          | Syswerda (1991)            |
+| `Swap3Mutator`                  | Mutator      | Rotates values at three distinct positions                                    |                            |
+| `TranslocationMutator`          | Mutator      | Moves an inclusive segment within the remaining sequence                      | Michalewicz (1992)         |
+| `TranslocationInversionMutator` | Mutator      | Reverses an inclusive segment and moves it within the remaining sequence      | Fogel (1993)               |
+| `SwapNeighborhood`              | Neighborhood | Every swap of two elements                                                    |                            |
+| `InversionNeighborhood`         | Neighborhood | Every reversal of a segment (2-opt)                                           | Croes (1958)               |
+| `InsertionNeighborhood`         | Neighborhood | Every move of one element to another position                                 |                            |
 
 ## Expression trees
 
@@ -152,6 +158,8 @@ These operators work for every candidate type.
 | `RelativeQualityEvaluator`   | Evaluator | Normalizes against a best-known objective vector                   |
 | `RefinementEvaluator`        | Evaluator | Evaluates refined copies and discards them                         |
 | `DecodingEvaluator`          | Evaluator | Decodes genotypes and evaluates the decoded candidates             |
+| `MoveScoringEvaluator`       | Evaluator | Adds scores for a kind of move, `evaluator.WithMoveScores(scores)` |
+| `ScoreVerifyingEvaluator`    | Evaluator | Compares every score with a full evaluation, for tests             |
 | `NoChangeRefiner`            | Refiner   | Returns the candidates unchanged                                   |
 | `IteratedRefiner`            | Refiner   | Applies a refiner to its own output                                |
 | `ImprovementCheckingRefiner` | Refiner   | Keeps a refinement only if a criterion counts it as an improvement |
@@ -178,6 +186,16 @@ With several objectives, one candidate must be at least as good as the target in
 
 <<< ../../test/HeuristicLib.Tests.Docs/Reference/TerminatorDocumentationSpecs.cs#any-objective-target{csharp}
 
+### Neighborhoods
+
+These create the [neighborhood](/guide/fundamentals/operators#moves) of a local search from other operators. Each batch of a sample is one call of the mutator, so mix several mutators with `ChoosePerItemOperator`. `ChoosePerInvocationOperator` would choose one of them for the whole batch.
+
+| Operator               | Role         | Does                                                              |
+| ---------------------- | ------------ | ----------------------------------------------------------------- |
+| `SampledNeighborhood`  | Neighborhood | Draws `Count` neighbors from a mutator, `mutator.Sampled(count)`  |
+| `ShuffledNeighborhood` | Neighborhood | Lists the neighbors of another neighborhood in random order       |
+| `UnionNeighborhood`    | Neighborhood | Lists the neighbors of several neighborhoods, one after the other |
+
 ### Interceptors, mutators, crossovers and creators
 
 | Operator                      | Role        | Does                                                                            |
@@ -199,6 +217,7 @@ With several objectives, one candidate must be at least as good as the target in
 - Affenzeller, M., Wagner, S., Winkler, S. and Beham, A. (2009). [Genetic algorithms and genetic programming: Modern concepts and practical applications](https://doi.org/10.1201/9781420011326). Chapman and Hall/CRC.
 - Baker, J. E. (1985). Adaptive selection methods for genetic algorithms. Proceedings of an International Conference on Genetic Algorithms and Their Applications, 101–111.
 - Beyer, H.-G. and Schwefel, H.-P. (2002). [Evolution strategies: A comprehensive introduction](https://doi.org/10.1023/A:1015059928466). Natural Computing 1(1), 3–52.
+- Croes, G. A. (1958). [A method for solving traveling-salesman problems](https://doi.org/10.1287/opre.6.6.791). Operations Research 6(6), 791–812.
 - De Jong, K. A. (1975). An analysis of the behavior of a class of genetic adaptive systems. PhD thesis, University of Michigan.
 - Deb, K. and Agrawal, R. B. (1995). [Simulated binary crossover for continuous search space](https://www.complex-systems.com/abstracts/v09_i02_a02/). Complex Systems 9(2), 115–148.
 - Deb, K. and Goyal, M. (1996). A combined genetic adaptive search (GeneAS) for engineering design. Computer Science and Informatics 26(4), 30–45.

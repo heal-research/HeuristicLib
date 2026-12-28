@@ -47,6 +47,22 @@ public sealed partial record ForwardingEvaluator([property: Parameter] IOperator
         {
             return inner.Evaluate(candidates, random);
         }
+
+        // This evaluator changes no quality, so the scores of the other one are right as well.
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<RealVector> neighbors,
+            ObjectiveVector quality,
+            IRandomNumberGenerator random)
+        {
+            return inner.TryScore(neighbors, quality, random);
+        }
+
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<RealVector> candidates,
+            IRandomNumberGenerator random)
+        {
+            return inner.EvaluateWithinLimit(candidates, random);
+        }
     }
 }
 #endregion forwarding-evaluator

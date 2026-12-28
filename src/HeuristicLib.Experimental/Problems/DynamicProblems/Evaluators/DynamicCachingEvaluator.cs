@@ -83,6 +83,20 @@ public sealed record DynamicCachingEvaluator<TCandidate, TKey>
             return cache.Evaluate(candidates, keySelector, problem,
                 missing => childEvaluator.Evaluate(missing, random));
         }
+
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            return cache.Evaluate(candidates, keySelector, problem,
+                missing => childEvaluator.EvaluateWithinLimit(missing, random), isWithinLimit: true);
+        }
+
+        // Scores go past the cache, because looking a neighbor up would need the finished candidate.
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return childEvaluator.TryScore(neighbors, quality, random);
+        }
     }
 }
 

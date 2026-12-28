@@ -11,10 +11,26 @@ namespace HEAL.HeuristicLib.Permutations;
 /// Described as inversion mutation by Eiben and Smith (2003), Introduction to Evolutionary Computing, Springer.
 /// </remarks>
 [Configuration("Permutation.InversionMutator")]
-public record InversionMutator : SingleCandidateMutator<Permutation>
+public record InversionMutator : MoveMutator<Permutation, InversionMove>
 {
-    public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random)
+    public override bool TryDrawMove(Permutation current, IRandomNumberGenerator random, out InversionMove move)
     {
-        return parent.ReverseRandomRange(random);
+        return TryDraw(current, random, out move);
+    }
+
+    private static bool TryDraw(Permutation current, IRandomNumberGenerator random, out InversionMove move)
+    {
+        move = default;
+        if (current.Count < 2)
+            return false;
+
+        var (start, end) = random.NextSegment(current.Count);
+        move = new InversionMove(start, end);
+        return true;
+    }
+
+    public static Permutation Mutate(Permutation candidate, IRandomNumberGenerator random)
+    {
+        return TryDraw(candidate, random, out var move) ? move.Apply(candidate) : candidate;
     }
 }

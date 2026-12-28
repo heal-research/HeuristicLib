@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Experiments;
 using HEAL.HeuristicLib.LocalSearch;
@@ -157,7 +158,7 @@ public class ExperimentSpecs
         var repeated = algorithm.Repeat(3).RunToCompletion(problem, RandomNumberGenerator.Create(234), cancellationToken: TestContext.Current.CancellationToken);
 
         var grid = CreateSimpleHillClimber(problem).AsParameterGrid()
-            .VaryBy([4, 8], (configuration, neighbors) => configuration with { MaxNeighbors = neighbors });
+            .VaryBy([4, 8], (configuration, neighbors) => configuration with { Neighborhood = CreateMutator().Sampled(neighbors) });
         var once = Experiment.Create(grid).RunToCompletion(problem, RandomNumberGenerator.Create(234), cancellationToken: TestContext.Current.CancellationToken);
 
         once.Select(result => (result.Trial.ParameterCandidateIndex, result.Trial.Repetition)).ShouldBe([(0, 0), (1, 0)]);
@@ -168,12 +169,16 @@ public class ExperimentSpecs
 
     private static TestFunctionProblem CreateRastriginProblem(int dimension) => new(new RastriginFunction(dimension));
 
-    private static HillClimber<RealVector> CreateSimpleHillClimber(TestFunctionProblem problem) => new()
+    private static HillClimber<RealVector> CreateSimpleHillClimber(TestFunctionProblem problem)
     {
-        Creator = new UniformDistributedCreator(problem.SearchSpace),
-        Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
-        Direction = LocalSearchDirection.FirstImprovement,
-        BatchSize = 4,
-        MaxNeighbors = 12
-    };
+        return new()
+        {
+            Creator = new UniformDistributedCreator(problem.SearchSpace),
+            Neighborhood = CreateMutator().Sampled(12),
+            Direction = LocalSearchDirection.FirstImprovement,
+            BatchSize = 4
+        };
+    }
+
+    private static GaussianMutator CreateMutator() => new(positions: 0.2, mutationStrength: 0.15);
 }

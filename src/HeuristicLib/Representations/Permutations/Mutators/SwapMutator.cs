@@ -11,10 +11,27 @@ namespace HEAL.HeuristicLib.Permutations;
 /// Described as swap mutation by Eiben and Smith (2003), Introduction to Evolutionary Computing, Springer.
 /// </remarks>
 [Configuration("Permutation.SwapMutator")]
-public record SwapMutator : SingleCandidateMutator<Permutation>
+public record SwapMutator : MoveMutator<Permutation, SwapMove>
 {
-    public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random)
+    public override bool TryDrawMove(Permutation current, IRandomNumberGenerator random, out SwapMove move)
     {
-        return parent.SwapRandomIndices(random);
+        return TryDraw(current, random, out move);
+    }
+
+    private static bool TryDraw(Permutation current, IRandomNumberGenerator random, out SwapMove move)
+    {
+        move = default;
+        if (current.Count < 2)
+            return false;
+
+        var (first, second) = random.NextDistinctPair(current.Count);
+        // The same swap is the same move, as the neighborhood lists it, whichever position is drawn first.
+        move = new SwapMove(Math.Min(first, second), Math.Max(first, second));
+        return true;
+    }
+
+    public static Permutation Mutate(Permutation candidate, IRandomNumberGenerator random)
+    {
+        return TryDraw(candidate, random, out var move) ? move.Apply(candidate) : candidate;
     }
 }

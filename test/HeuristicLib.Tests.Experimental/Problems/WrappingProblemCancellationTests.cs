@@ -51,21 +51,6 @@ public class WrappingProblemCancellationTests
         inner.Token.ShouldBe(cancellation.Token);
     }
 
-    [Fact]
-    public void MoveEvaluation_PassesTheTokenOfItsScopeOn()
-    {
-        using var cancellation = new CancellationTokenSource();
-        var inner = new TokenRecordingProblem<Permutation, PermutationSearchSpace>(new PermutationSearchSpace(3));
-        var neighborhood = new Swap2PermutationNeighborhood();
-        var scope = ResolutionScope.Create(cancellation.Token).For<Permutation, PermutationSearchSpace, IProblem<Permutation, PermutationSearchSpace>>(inner);
-        Permutation candidate = [0, 1, 2];
-        var move = scope.Resolve(neighborhood.MoveCreator).Moves(candidate, RandomNumberGenerator.Create(42)).First();
-
-        _ = scope.Resolve(neighborhood.MoveEvaluator).Evaluate(0.0, candidate, move, RandomNumberGenerator.Create(42));
-
-        inner.Token.ShouldBe(cancellation.Token);
-    }
-
     private sealed class TokenRecordingProblem<TCandidate, TSearchSpace>(TSearchSpace searchSpace) : IProblem<TCandidate, TSearchSpace>
         where TSearchSpace : class, ISearchSpace<TCandidate>
     {

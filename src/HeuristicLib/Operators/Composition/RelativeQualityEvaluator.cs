@@ -69,6 +69,24 @@ public sealed record RelativeQualityEvaluator<TCandidate>
             childEvaluator.Evaluate(candidates, random)
                 .Select(objectiveVector => RelativeQuality.Normalize(objectiveVector, bestKnown, zeroBestKnownPolicy))
                 .ToArray();
+
+        // The child scores from the quality it gave the current solution, so the normalization is undone first. It gets an
+        // infinite or undefined quality too and answers that it has no scores for it.
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return childEvaluator.TryScore(neighbors, RelativeQuality.Restore(quality, bestKnown), random)?
+                .Select(objectiveVector => RelativeQuality.Normalize(objectiveVector, bestKnown, zeroBestKnownPolicy))
+                .ToArray();
+        }
+
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            return childEvaluator.EvaluateWithinLimit(candidates, random)
+                .Select(objectiveVector => RelativeQuality.Normalize(objectiveVector, bestKnown, zeroBestKnownPolicy))
+                .ToArray();
+        }
     }
 }
 
@@ -96,6 +114,15 @@ public static class RelativeQuality
         }
 
         return new ObjectiveVector(relativeValues);
+    }
+
+    // The inverse of Normalize. For a best-known value of zero, Normalize keeps the value or makes it infinite or undefined,
+    // and what became infinite or undefined stays so.
+    internal static ObjectiveVector Restore(ObjectiveVector relative, ObjectiveVector bestKnown)
+    {
+        return new(relative
+            .Zip(bestKnown, static (value, best) => Math.Abs(best) > ZeroTolerance ? value * Math.Abs(best) + best : value)
+            .ToArray());
     }
 
     private static double Normalize(double observed, double bestKnown, RelativeQualityZeroBestKnownPolicy zeroBestKnownPolicy)

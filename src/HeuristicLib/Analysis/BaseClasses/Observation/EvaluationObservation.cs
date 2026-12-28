@@ -33,5 +33,23 @@ public sealed record EvaluationObservation<TCandidate>(
             observe(new EvaluationObservation<TCandidate>(evaluator, candidates.ToValueArray(), objectiveVectors.ToValueArray(), problem.SearchSpace, problem));
             return objectiveVectors;
         }
+
+        // A scored neighbor has no candidate to record. Algorithms evaluate the ones they move to, which is recorded.
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return executor.TryScore(neighbors, quality, random);
+        }
+
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            var objectiveVectors = executor.EvaluateWithinLimit(candidates, random);
+            if (objectiveVectors.Count > 0)
+                observe(new EvaluationObservation<TCandidate>(
+                    evaluator, candidates.Take(objectiveVectors.Count).ToValueArray(), objectiveVectors.ToValueArray(), problem.SearchSpace,
+                    problem));
+            return objectiveVectors;
+        }
     }
 }

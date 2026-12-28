@@ -298,6 +298,18 @@ public class AlgorithmAuthoringSpecs
                                  .Select(_ => new ObjectiveVector(0.0))
                                  .ToArray();
             }
+
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<RealVector> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+                IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random)
+            {
+                return Evaluate(candidates, random);
+            }
         }
     }
 

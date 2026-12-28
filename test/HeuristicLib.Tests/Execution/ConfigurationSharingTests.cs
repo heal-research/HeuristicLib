@@ -228,6 +228,17 @@ public class ConfigurationSharingTests
                 box.LastPrivateCount = ++calls;
                 return problem.Evaluate(candidates, random).ToArray();
             }
+
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<int> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<int> candidates, IRandomNumberGenerator random)
+            {
+                return Evaluate(candidates, random);
+            }
         }
     }
 
@@ -297,6 +308,18 @@ public class ConfigurationSharingTests
             {
                 first.Evaluate(candidates, random);
                 return second.Evaluate(candidates, random);
+            }
+
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<int> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<int> candidates, IRandomNumberGenerator random)
+            {
+                first.EvaluateWithinLimit(candidates, random);
+                return second.EvaluateWithinLimit(candidates, random);
             }
         }
     }

@@ -7,23 +7,35 @@ namespace HEAL.HeuristicLib.Permutations;
 /// Rotates three distinct sampled positions. Sampling uses three bounded draws without rejection.
 /// Inputs shorter than three are returned unchanged.
 /// </summary>
+/// <remarks>
+/// The moves are drawn and scored but not listed, because their number grows with the cube of the length.
+/// </remarks>
 [Configuration("Permutation.Swap3Mutator")]
-public record Swap3Mutator : SingleCandidateMutator<Permutation>
+public record Swap3Mutator : MoveMutator<Permutation, Swap3Move>
 {
-    public override Permutation MutateCandidate(Permutation parent, IRandomNumberGenerator random) => Mutate(parent, random);
-
-    public static Permutation Mutate(Permutation candidate, IRandomNumberGenerator random)
+    public override bool TryDrawMove(Permutation current, IRandomNumberGenerator random, out Swap3Move move)
     {
-        if (candidate.Count < 3)
-            return candidate;
-        var (first, second) = random.NextDistinctPair(candidate.Count);
-        var third = random.NextInt(candidate.Count - 2);
+        return TryDraw(current, random, out move);
+    }
+
+    private static bool TryDraw(Permutation current, IRandomNumberGenerator random, out Swap3Move move)
+    {
+        move = default;
+        if (current.Count < 3)
+            return false;
+
+        var (first, second) = random.NextDistinctPair(current.Count);
+        var third = random.NextInt(current.Count - 2);
         if (third >= Math.Min(first, second))
             third++;
         if (third >= Math.Max(first, second))
             third++;
-        int[] result = [.. candidate];
-        (result[first], result[second], result[third]) = (result[second], result[third], result[first]);
-        return Permutation.FromOwnedArray(result);
+        move = new Swap3Move(first, second, third);
+        return true;
+    }
+
+    public static Permutation Mutate(Permutation candidate, IRandomNumberGenerator random)
+    {
+        return TryDraw(candidate, random, out var move) ? move.Apply(candidate) : candidate;
     }
 }

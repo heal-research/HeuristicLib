@@ -14,6 +14,7 @@ If you need new behavior, write a configuration that describes it and an executo
 | -------------------------------------------------------------- | ---------------------------------------------------------- |
 | The model every component builds on                            | [How execution works](/extend/how-execution-works)         |
 | A search step the built-in operators do not provide            | [Write an operator](/extend/writing-operators)             |
+| A small change that a search lists, draws or scores            | [Write a move](/extend/writing-moves)                      |
 | An operator that coordinates child operators                   | [Write a composition](/extend/writing-compositions)        |
 | A step that no existing role describes                         | [Define an operation](/extend/defining-operations)         |
 | Validation that knows what your search space or operator keeps | [Declare invariants](/extend/declaring-invariants)         |

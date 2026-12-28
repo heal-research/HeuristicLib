@@ -216,6 +216,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     text: "Operators",
                     items: [
                         { text: "Write an operator", link: "/extend/writing-operators" },
+                        { text: "Write a move", link: "/extend/writing-moves" },
                         { text: "Write a composition", link: "/extend/writing-compositions" },
                         { text: "Define an operation", link: "/extend/defining-operations" },
                         { text: "Declare invariants", link: "/extend/declaring-invariants" },

@@ -31,6 +31,17 @@ public sealed record MemoizingEvaluator : WrappingOperator<Evaluation, int>
     {
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random)
         {
+            return Evaluate(candidates, random, child.Evaluate);
+        }
+
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<int> candidates, IRandomNumberGenerator random)
+        {
+            return Evaluate(candidates, random, child.EvaluateWithinLimit);
+        }
+
+        private ObjectiveVector[] Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random,
+            Func<IReadOnlyList<int>, IRandomNumberGenerator, IReadOnlyList<ObjectiveVector>> evaluateMiss)
+        {
             var results = new ObjectiveVector[candidates.Count];
             for (var i = 0; i < candidates.Count; i++)
             {
@@ -39,12 +50,21 @@ public sealed record MemoizingEvaluator : WrappingOperator<Evaluation, int>
                 {
                     // The cache synchronizes storage. Expensive child calls run outside storage operations.
                     // Concurrent misses may evaluate the same candidate more than once.
-                    result = child.Evaluate([candidate], random.Fork(i))[0];
+                    if (evaluateMiss([candidate], random.Fork(i)) is not [var evaluated])
+                        return results[..i]; // A limit is used up.
+                    result = evaluated;
                     cache.Set(candidate, result);
                 }
                 results[i] = result;
             }
             return results;
+        }
+
+        // Scores go past the cache, because looking a neighbor up would need the finished candidate.
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<int> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return child.TryScore(neighbors, quality, random);
         }
     }
 }

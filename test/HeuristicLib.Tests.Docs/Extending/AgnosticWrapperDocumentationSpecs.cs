@@ -54,7 +54,29 @@ internal sealed record OptimumGapEvaluator<TCandidate> : WrappingOperator<Evalua
             IReadOnlyList<TCandidate> candidates,
             IRandomNumberGenerator random)
         {
-            return [.. child.Evaluate(candidates, random).Select(objective => new ObjectiveVector(objective[0] - problem.Optimum))];
+            return SubtractOptimum(child.Evaluate(candidates, random));
+        }
+
+        // The child scores from its own quality of the current solution, so the optimum is added back first.
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TCandidate> neighbors,
+            ObjectiveVector quality,
+            IRandomNumberGenerator random)
+        {
+            var scores = child.TryScore(neighbors, quality[0] + problem.Optimum, random);
+            return scores is null ? null : SubtractOptimum(scores);
+        }
+
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TCandidate> candidates,
+            IRandomNumberGenerator random)
+        {
+            return SubtractOptimum(child.EvaluateWithinLimit(candidates, random));
+        }
+
+        private ObjectiveVector[] SubtractOptimum(IReadOnlyList<ObjectiveVector> objectives)
+        {
+            return [.. objectives.Select(objective => new ObjectiveVector(objective[0] - problem.Optimum))];
         }
     }
 }

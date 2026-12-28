@@ -22,15 +22,20 @@ public interface IRoarNetOperationsProblem<TG, out TS, out TP> : IRoarNetProblem
 {
     TP Problem { get; }
     TS SearchSpace { get; }
+
+    /// <summary>Returns the objective value of the only neighbor of the batch, or null when it has to be built and evaluated.</summary>
+    /// <param name="neighbor">The batch with one neighbor.</param>
+    /// <param name="objectiveValue">The objective value of the solution the neighbor belongs to.</param>
+    double? TryScore(Neighbors<TG> neighbor, double objectiveValue);
 }
 
-public record RoarNetProblem<TG, TS, TP, TM1, TM2, TM3>(
+public record RoarNetProblem<TG, TS, TP>(
     TP Problem,
     IEvaluationExecutor<TG> Evaluator,
     IEvaluationExecutor<TG> BoundsEvaluator,
-    INeighborhood<TG, TM1> ConstructionNeighborhood,
-    INeighborhood<TG, TM2> DestructionNeighborhood,
-    INeighborhood<TG, TM3> LocalNeighborhood,
+    RoarNetMoveOperators<TG> ConstructionNeighborhood,
+    RoarNetMoveOperators<TG> DestructionNeighborhood,
+    RoarNetMoveOperators<TG> LocalNeighborhood,
     ICreationExecutor<TG> EmptyCreator,
     ICreationExecutor<TG> RandomCreator,
     ICreationExecutor<TG> HeuristicCreator,
@@ -43,9 +48,9 @@ public record RoarNetProblem<TG, TS, TP, TM1, TM2, TM3>(
         TP Problem,
         IOperator<Evaluation, TG> Evaluator,
         IOperator<Evaluation, TG> BoundsEvaluator,
-        INeighborhood<TG, TM1> ConstructionNeighborhood,
-        INeighborhood<TG, TM2> DestructionNeighborhood,
-        INeighborhood<TG, TM3> LocalNeighborhood,
+        RoarNetMoveOperators<TG> ConstructionNeighborhood,
+        RoarNetMoveOperators<TG> DestructionNeighborhood,
+        RoarNetMoveOperators<TG> LocalNeighborhood,
         IOperator<Creation, TG> EmptyCreator,
         IOperator<Creation, TG> RandomCreator,
         IOperator<Creation, TG> HeuristicCreator,
@@ -71,14 +76,28 @@ public record RoarNetProblem<TG, TS, TP, TM1, TM2, TM3>(
     public TP Problem { get; } = Problem;
     public TS SearchSpace { get; } = Problem.SearchSpace;
 
-    public IRoarNetNeighborhood<TG> ConstructionNeighbourhood() => new RoarNetNeighborhood<TG, TS, TP, TM1>(ConstructionNeighborhood, this, Registry, NextStream());
-    public IRoarNetNeighborhood<TG> DestructionNeighbourhood() => new RoarNetNeighborhood<TG, TS, TP, TM2>(DestructionNeighborhood, this, Registry, NextStream());
-    public IRoarNetNeighborhood<TG> LocalNeighbourhood() => new RoarNetNeighborhood<TG, TS, TP, TM3>(LocalNeighborhood, this, Registry, NextStream());
+    public IRoarNetNeighborhood<TG> ConstructionNeighbourhood()
+    {
+        return new RoarNetNeighborhood<TG, TS, TP>(ConstructionNeighborhood, this, Registry, NextStream());
+    }
+    public IRoarNetNeighborhood<TG> DestructionNeighbourhood()
+    {
+        return new RoarNetNeighborhood<TG, TS, TP>(DestructionNeighborhood, this, Registry, NextStream());
+    }
+    public IRoarNetNeighborhood<TG> LocalNeighbourhood()
+    {
+        return new RoarNetNeighborhood<TG, TS, TP>(LocalNeighborhood, this, Registry, NextStream());
+    }
     public IRoarNetSolution<TG> EmptySolution() => new RoarNetSolution<TG>(EmptyCreator.Create(1, NextStream())[0], this);
     public IRoarNetSolution<TG> RandomSolution() => new RoarNetSolution<TG>(RandomCreator.Create(1, NextStream())[0], this);
     public IRoarNetSolution<TG> HeuristicSolution() => new RoarNetSolution<TG>(HeuristicCreator.Create(1, NextStream())[0], this);
     public double? LowerBound(TG genotype) => BoundsEvaluator.Evaluate([genotype], NextStream())[0][0];
     public double? Objective(TG genotype) => Evaluator.Evaluate([genotype], NextStream())[0][0];
+
+    public double? TryScore(Neighbors<TG> neighbor, double objectiveValue)
+    {
+        return Evaluator.TryScore(neighbor, objectiveValue, NextStream()) is [var score] ? score[0] : null;
+    }
 
     private IRandomNumberGenerator NextStream() => Rng.Fork(requestCount.Value++);
 }

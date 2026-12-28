@@ -82,6 +82,7 @@ public class RefinementEvaluatorTests
         var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(CreateEvaluator().AppliedAfterRefinement(new DropLastRefiner()), problem);
 
         Should.Throw<InvalidOperationException>(() => executor.Evaluate([1, 2, 3], RandomNumberGenerator.Create(1)));
+        Should.Throw<InvalidOperationException>(() => executor.EvaluateWithinLimit([1, 2, 3], RandomNumberGenerator.Create(1)));
     }
 
     [Fact]

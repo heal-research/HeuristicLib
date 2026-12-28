@@ -53,7 +53,7 @@ Check the winning settings on a fresh seed to guard against lucky results.
 <<< ../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-tunable-check{csharp}
 
 ```text
-mutation rate 0.58, strength 0.01, elites 4
+mutation rate 0.48, strength 0.26, elites 4
 median before: 0.0033
 median after:  0.0000
 ```

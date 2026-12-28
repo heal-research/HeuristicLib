@@ -94,9 +94,8 @@ public sealed class ConcreteAlgorithmResolutionTests
             var hillClimber = new HillClimber<int>
             {
                 Creator = creator,
-                Mutator = new ImprovingMutator(),
+                Neighborhood = new ImprovingMutator().Sampled(1),
                 Interceptor = solutionInterceptor,
-                MaxNeighbors = 1,
                 BatchSize = 1,
                 Direction = LocalSearchDirection.FirstImprovement
             };

@@ -37,7 +37,7 @@ internal sealed class DynamicEvaluationCache<TKey> where TKey : notnull
 
     internal IReadOnlyList<ObjectiveVector> Evaluate<TCandidate, TSearchSpace>(IReadOnlyList<TCandidate> candidates,
         ICacheKeySelector<TCandidate, TKey> keySelector, IDynamicProblem<TCandidate, TSearchSpace> problem,
-        Func<IReadOnlyList<TCandidate>, IReadOnlyList<ObjectiveVector>> evaluate)
+        Func<IReadOnlyList<TCandidate>, IReadOnlyList<ObjectiveVector>> evaluate, bool isWithinLimit = false)
         where TSearchSpace : class, ISearchSpace<TCandidate>
     {
         var keys = candidates.Select(keySelector.SelectKey).ToArray();
@@ -71,7 +71,7 @@ internal sealed class DynamicEvaluationCache<TKey> where TKey : notnull
             try
             {
                 evaluated = evaluate(missingCandidates);
-                if (evaluated.Count != missingKeys.Count)
+                if (isWithinLimit ? evaluated.Count > missingKeys.Count : evaluated.Count != missingKeys.Count)
                     throw new InvalidOperationException($"The evaluator returned {evaluated.Count} objective vectors for {missingKeys.Count} distinct cache misses.");
             }
             catch
@@ -90,7 +90,7 @@ internal sealed class DynamicEvaluationCache<TKey> where TKey : notnull
             {
                 if (evaluated is not null)
                 {
-                    for (var i = 0; i < missingKeys.Count; i++)
+                    for (var i = 0; i < evaluated.Count; i++)
                         entries.Set(missingKeys[i], evaluated[i]);
                     hitCount = 0;
                 }
@@ -106,10 +106,13 @@ internal sealed class DynamicEvaluationCache<TKey> where TKey : notnull
         // The problem checks the epoch atomically with the request. Never call into its lock while holding ours.
         if (requestUpdate)
             ((IUpdateRequestable)problem).RequestUpdate(evaluationEpoch);
-        if (evaluated is not null)
-            foreach (var entry in positions.Values)
-                foreach (var position in entry.Positions)
-                    results[position] = evaluated[entry.Index];
-        return results;
+        if (evaluated is null)
+            return results;
+
+        foreach (var entry in positions.Values.Where(entry => entry.Index < evaluated.Count))
+            foreach (var position in entry.Positions)
+                results[position] = evaluated[entry.Index];
+        // Misses are evaluated in the order of the candidates, so everything before the first one left out is known.
+        return evaluated.Count == missingKeys.Count ? results : results[..positions[missingKeys[evaluated.Count]].Positions[0]];
     }
 }
