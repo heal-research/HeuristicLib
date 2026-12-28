@@ -7,9 +7,23 @@ public abstract class AlgorithmRun
     private readonly Lock sync = new();
     private readonly ResolutionScope scope;
     private readonly IConfigurationNode configuration;
+    private RunLifecycleState lifecycleState = RunLifecycleState.Ready;
     private bool pauseRequested;
 
-    public RunLifecycleState LifecycleState { get; private set; } = RunLifecycleState.Ready;
+    /// <summary>The current state of the run, which can be read from any thread.</summary>
+    /// <remarks>
+    /// The run is still <see cref="RunLifecycleState.Running"/> while it cleans up. Once it is
+    /// <see cref="RunLifecycleState.Completed"/>, <see cref="RunLifecycleState.Canceled"/> or
+    /// <see cref="RunLifecycleState.Failed"/>, its results no longer change.
+    /// </remarks>
+    public RunLifecycleState LifecycleState
+    {
+        get
+        {
+            lock (sync)
+                return lifecycleState;
+        }
+    }
 
     protected AlgorithmRun(ResolutionScope scope, IConfigurationNode configuration)
     {
@@ -29,7 +43,7 @@ public abstract class AlgorithmRun
     {
         lock (sync)
         {
-            if (LifecycleState == RunLifecycleState.Running)
+            if (lifecycleState == RunLifecycleState.Running)
                 pauseRequested = true;
         }
     }
@@ -96,7 +110,7 @@ public abstract class AlgorithmRun
             if (!CanStart())
                 return null;
 
-            LifecycleState = RunLifecycleState.Running;
+            lifecycleState = RunLifecycleState.Running;
             pauseRequested = false;
             return scope;
         }
@@ -107,12 +121,12 @@ public abstract class AlgorithmRun
     {
         lock (sync)
         {
-            if (LifecycleState == RunLifecycleState.Completed)
+            if (lifecycleState == RunLifecycleState.Completed)
                 return false;
-            if (LifecycleState == RunLifecycleState.Running)
+            if (lifecycleState == RunLifecycleState.Running)
                 throw new InvalidOperationException("This run already has an active execution stream.");
-            if (LifecycleState is not (RunLifecycleState.Ready or RunLifecycleState.Paused))
-                throw new InvalidOperationException($"A run cannot continue while its lifecycle state is {LifecycleState}.");
+            if (lifecycleState is not (RunLifecycleState.Ready or RunLifecycleState.Paused))
+                throw new InvalidOperationException($"A run cannot continue while its lifecycle state is {lifecycleState}.");
             return true;
         }
     }
@@ -126,8 +140,8 @@ public abstract class AlgorithmRun
     {
         lock (sync)
         {
-            if (LifecycleState is RunLifecycleState.Running or RunLifecycleState.Paused)
-                LifecycleState = RunLifecycleState.Canceled;
+            if (lifecycleState is RunLifecycleState.Running or RunLifecycleState.Paused)
+                lifecycleState = RunLifecycleState.Canceled;
         }
     }
 
@@ -139,8 +153,8 @@ public abstract class AlgorithmRun
     {
         lock (sync)
         {
-            if (LifecycleState == RunLifecycleState.Running)
-                LifecycleState = next;
+            if (lifecycleState == RunLifecycleState.Running)
+                lifecycleState = next;
         }
     }
 }
@@ -256,7 +270,9 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
         }
         catch (Exception exception)
         {
-            if (ExecutionEnded(exception))
+            var canceled = IsCancellation(exception);
+            ExecutionEnded(canceled);
+            if (canceled)
                 ThrowWithRunToken(exception);
             throw;
         }
@@ -301,18 +317,18 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
             await currentExecution.DisposeAsync();
     }
 
-    // Ends the run after an exception and returns whether it was canceled. An operator can throw a cancellation of its
-    // own, such as a request timeout. That is a failure like any other.
-    private bool ExecutionEnded(Exception exception)
+    // An operator can throw a cancellation of its own, such as a request timeout. That is a failure like any other.
+    private bool IsCancellation(Exception exception)
     {
-        if (exception is OperationCanceledException && cancellationToken.IsCancellationRequested)
-        {
-            ExecutionCanceled();
-            return true;
-        }
+        return exception is OperationCanceledException && cancellationToken.IsCancellationRequested;
+    }
 
-        ExecutionFailed();
-        return false;
+    private void ExecutionEnded(bool canceled)
+    {
+        if (canceled)
+            ExecutionCanceled();
+        else
+            ExecutionFailed();
     }
 
     // An operator can observe the run's token through a token linked to it. The caller sees the run's own token.
@@ -389,9 +405,10 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
                 }
                 catch (Exception exception)
                 {
-                    // Classified once: a cancellation during the cleanup does not turn a failure into one.
-                    var canceled = ExecutionEnded(exception);
+                    // Classified before the cleanup: a cancellation during it does not turn a failure into one.
+                    var canceled = IsCancellation(exception);
                     await DisposeIteratorAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                    ExecutionEnded(canceled);
                     if (canceled)
                         ThrowWithRunToken(exception);
                     throw;
@@ -410,8 +427,10 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
             // itself. The run cannot continue then.
             if (!pausing && cancellationToken.IsCancellationRequested)
             {
-                ExecutionCanceled();
+                // Disposing the iterator ends the algorithm's calls, which analyzers record. The run ends only after that,
+                // so that its results are complete for every thread that sees the end.
                 await DisposeIteratorAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                ExecutionCanceled();
             }
             else
             {

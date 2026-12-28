@@ -206,7 +206,7 @@ In the [pause and resume recipe](/examples/cookbook#pause-and-resume), leaving t
 
 Successful cleanup sets `Completed`. Exceptions propagate after disposal. `OperationCanceledException` sets `Canceled` only when the run token was canceled. Other errors, including evaluation timeouts, set `Failed`. Neither state can resume. Construction failure also closes the resolution scope tree.
 
-A canceled run stays `Canceled` even if cleaning up its iterator throws. [Experiment runs](/guide/execution/experiments#pause-or-cancel-an-experiment) pause, resume and cancel the same way.
+The run is still `Running` while it cleans up. Once `LifecycleState` is `Completed`, `Canceled` or `Failed`, its results no longer change, so another thread that waits for the end can read them. A canceled run ends as `Canceled` even if cleaning up its iterator throws. [Experiment runs](/guide/execution/experiments#pause-or-cancel-an-experiment) pause, resume and cancel the same way.
 
 ## Next steps
 
