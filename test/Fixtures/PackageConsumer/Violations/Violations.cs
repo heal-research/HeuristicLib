@@ -58,3 +58,13 @@ public sealed record Schedule(
 
     public IReadOnlyList<IParameter> GetParameters() => Parameters;
 }
+
+public sealed class Steps(IMutationExecutor<int> mutator)
+{
+    public void Run(IReadOnlyList<int> parents, IRandomNumberGenerator random)
+    {
+        mutator.Mutate(parents, random.Fork("First"));
+        mutator.Mutate(parents, random);
+        mutator.Mutate(parents, random); // HLib0008
+    }
+}

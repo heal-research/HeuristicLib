@@ -75,13 +75,14 @@ Developer guidelines § 4 states the ownership rules for configurations, executo
 
 ## Roslyn analyzer guardrails
 
-The repository's Roslyn analyzers assist with common mistakes in construction hooks and configuration records:
+The repository's Roslyn analyzers assist with common mistakes in construction hooks, configuration records and executors:
 
 - `HLib0001` (`ChildResolutionAnalyzer`) reports a direct call of a child configuration's `CreateExecutor` or `CreateExecutionNode` hook in construction hooks, custom resolvers and deferred execution methods. Resolve the child through the scope instead. Its code fix replaces the call with the matching `Resolve` or `ResolveOperator` call of the scope and is offered only when the result compiles.
 - `HLib0003` (`OperatorAuthoringAnalyzer`) reports direct mutation of configuration members outside construction, in operators, algorithms and consumer-defined roles alike. Passing a member as a `ref` or `out` argument counts as mutation, unless the called method only reads it. It has no code fix.
 - `HLib0007` (`RetainedCollectionAnalyzer`) reports a configuration record that implements `IEnumerable` or stores a collection without value equality ([developer guidelines § 5.4](/contributing/developer-guidelines#§-5-4-choose-collection-types-by-ownership-and-meaning)). It has no code fix.
+- `HLib0008` (`GeneratorReuseAnalyzer`) reports a random number generator that reaches two calls that may fork it ([developer guidelines § 4.20](/contributing/developer-guidelines#§-4-20-give-every-call-its-own-random-stream)). It has no code fix.
 
-All rules belong to the `Architecture` category. `HLib0001` and `HLib0003` are errors. `HLib0007` is a warning. These diagnostics are guardrails, not a proof that every invariant is satisfied. They cannot reliably identify every indirect mutation through a referenced collection, helper object or delegate.
+All rules belong to the `Architecture` category. `HLib0001` and `HLib0003` are errors. `HLib0007` is a warning. `HLib0008` is a warning for package consumers and an error in `src`. These diagnostics are guardrails, not a proof that every invariant is satisfied. They cannot reliably identify every indirect mutation through a referenced collection, helper object or delegate.
 
 ### Retained collections
 
@@ -101,6 +102,40 @@ The rule has these limits:
 - It does not check members typed as `object`, a type parameter or an interface that is no collection.
 - It does not check computed members, configuration classes, or records that are no configurations, such as search spaces. Developer guidelines § 5.4 also covers computed members and other records, so review those manually.
 - It does not run on Experimental and PythonInterop, whose projects do not reference the analyzers. It applies once code moves to the main package.
+
+### Reused generators
+
+`HLib0008` reports a generator that is passed to a second call that may fork it, or to one such call that repeats while the generator comes from outside the repetition. Loops repeat a call, and so do the delegates of LINQ, `Parallel`, `BatchExecution`, `WeightedRouter<TChoice>` and collection methods such as `List<T>.ForEach`. The rule does not report calls in separate branches or a variable that receives a new generator in between.
+
+These calls may fork the generator they receive:
+
+- Public and overridable instance methods of executors and other execution nodes, configurations and problems. The methods of the single-candidate bases that handle one candidate, such as `MutateCandidate`, only draw and do not count. A problem's `Evaluate` counts even for one candidate, because it may run nested evaluations.
+- Extension methods on an execution node, a problem or an invocation.
+- `IInvocation<TResult>.Proceed`, `BatchExecution` and `WeightedRouter<TChoice>`.
+- Local functions, and private methods in the same file, that pass a generator parameter to one of these calls.
+
+Plain draws and static methods such as `TournamentSelector.Select` do not count. A property named `NoRandom` as an argument does not count either, because drawing from `RandomNumberGenerator.NoRandom` fails. A second `CreateRun` with the same generator is allowed and [replays the run](/guide/execution/randomness).
+
+To repeat the same draws on purpose, fork twice under the same key, such as `random.Fork("Pair")`. Tests that reuse a generator because its values do not matter can turn the rule off for their folder in `.editorconfig`:
+
+```ini
+[test/**.cs]
+dotnet_diagnostic.HLib0008.severity = none
+```
+
+The rule has these limits:
+
+- It checks one method at a time, together with its local functions and the private methods it calls in the same file. It does not see that another method, a constructor or a stored delegate passes its generator on, or that two methods use the same field.
+- It compares variables, not values. It follows a copy of a generator only from one local variable or parameter to another, and only if neither is assigned again or declared by an `out` argument or a deconstruction. It does not report a copy of a field or property, an array element, two forks under the same key, or a call that receives a generator next to a call that receives one of its forks. It does report a property that returns a new generator on each read.
+- It does not report two calls of a helper that forks its parameter itself, although both calls then draw the same numbers. The rule cannot tell this mistake from a helper that picks its key by a condition or shares its draws on purpose. Fork the generator for each call of such a helper.
+- It can miss a reuse in helpers that call themselves or each other, and anywhere in a chain of more than 50 helpers. If two local functions call each other and one assigns the variable, it can also report a call that receives a new generator.
+- It treats a call of a local function as if the function first used the variables around it and then always assigned them. It also assumes that a call assigns its `ref` and `out` arguments. It can therefore miss a reuse when the assignment comes first or does not happen.
+- It does not see that a method or delegate assigns the variable between the calls, unless a local function is called directly. It reports the second call although the variable then holds a new generator.
+- It does not compare conditions or know which delegate runs. It reports calls under `if (a)` and `if (!a)`, two stored lambdas of which one runs, a local function that two calls receive but only one runs, a helper that uses its generator parameter only once, such as `void Fill(IRandomNumberGenerator own) => cached ??= creator.Create(1, own)`, and a `catch` block that falls back to a second call.
+- It does not see a generator that a call takes from elsewhere, such as `Proceed()` without an argument.
+- It does not know whether a call forks, so it also reports a generator reused for a deterministic problem.
+- It reports a call in a loop or a LINQ delegate even when a condition, `First()` or the result selector of `Aggregate` limits it to one run, unless the call is the right side of `??=` for a variable from outside the loop.
+- In this repository it runs only on the core library. The other projects, tests and samples do not enable it.
 
 ## Optional parameter generation
 
@@ -132,7 +167,7 @@ Keep a record's declarations handwritten when a property's type could hold a con
 
 - `HLib0009` is a generation error. It reports unsupported marked records, omitted public init annotations, property types that could hold configurations, conflicts with handwritten declarations, hidden base properties and a base that implements `IConfigurationNode.GetParameters` explicitly, which would hide the generated override.
 - `HLib0004` warns when a stored member is absent from the returned parameters. It checks configuration records, structs and classes with parameter declarations, including inherited ones. Classes without declarations can represent identity-based leaves such as counters.
-- `HLib0005` warns when a `GetParameters()` override omits the call to `base.GetParameters()`.
+- `HLib0005` warns when a `GetParameters()` override omits the call to `base.GetParameters()`, unless the base declaration is abstract.
 
 The two warnings apply independently of generation. They follow simple return expressions, collection expressions, static lists and descriptors named with `nameof`, string literals or constants of the same type. A helper that assembles a list or a method with complex control flow needs review. A computed property without storage needs no declaration. Explain any intentional omission when suppressing a warning.
 

@@ -67,7 +67,7 @@ Fork the step's generator by the name of the operator, as the example does with 
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/AlgorithmAuthoringDocumentationSpecs.cs#fork-repeated-calls{csharp}
 
-Keep the keys fixed. Renaming an operator property changes the results of seeded runs. A key that depends on thread IDs or completion order makes runs irreproducible. Runs of child algorithms and evaluations of a problem count as calls too.
+Keep the keys fixed. Renaming an operator property changes the results of seeded runs. A key that depends on thread IDs or completion order makes runs irreproducible. Runs of child algorithms and evaluations of a problem count as calls too. The `HLib0008` analyzer reports a generator that one method passes to several of these calls.
 
 ## An objective that changes during a run
 

@@ -58,7 +58,7 @@ public sealed class ParameterCompletenessAnalyzer : DiagnosticAnalyzer
             // Custom implementations can compute a list in a helper. Only check declarations we can follow.
             if (expression is null || !Read(expression, context, returned, new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
                 return;
-            if (method.IsOverride && !expression.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>().Any(IsBaseCall))
+            if (method.OverriddenMethod is IMethodSymbol { IsAbstract: false } && !expression.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>().Any(IsBaseCall))
                 context.ReportDiagnostic(Diagnostic.Create(MissingBase, method.Locations[0], owner.Name));
         }
 

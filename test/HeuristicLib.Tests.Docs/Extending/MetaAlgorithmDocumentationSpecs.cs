@@ -27,17 +27,17 @@ public sealed class MetaAlgorithmDocumentationSpecs
 
         var turn = scope.For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(subproblem);
         var executor = turn.Resolve(creator);
-        var first = executor.Create(1, random)[0];
+        var first = executor.Create(1, random.Fork(0))[0];
 
         // A new problem object gets a new executor with empty fields, and the scope keeps the first one.
         var forAnotherProblem = scope
             .For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(anotherSubproblem)
             .Resolve(creator);
-        var restarted = forAnotherProblem.Create(1, random)[0];
+        var restarted = forAnotherProblem.Create(1, random.Fork(1))[0];
 
         // The same problem object returns the first executor, and its fields are where they were.
         var again = turn.Resolve(creator);
-        var continued = again.Create(1, random)[0];
+        var continued = again.Create(1, random.Fork(2))[0];
 
         // A child scope builds its own executor, which goes with the scope when the turn ends.
         var inChildScope = scope.CreateChildScope()

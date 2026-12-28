@@ -328,6 +328,9 @@ Never pass one RNG to two calls that may fork it. This covers operator calls, ch
 - Do not draw a value to derive the fork key. Drawing changes the parent's state and fails with `RandomNumberGenerator.NoRandom`.
 - A call that is the only one may receive the RNG itself.
 - Code that only draws may keep using one RNG.
+- To repeat the same draws on purpose, fork twice under the same key. The equal keys show the intent.
+
+The [`HLib0008` analyzer](/contributing/architecture/operator-implementation#reused-generators) reports a reuse within one method and its private helpers in the same file. Check generators that pass through other methods, fields and delegates manually.
 
 [Give every operator call its own generator](/extend/writing-algorithms#random-streams) shows the pattern.
 
