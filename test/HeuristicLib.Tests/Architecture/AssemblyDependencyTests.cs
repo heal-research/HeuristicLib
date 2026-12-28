@@ -15,48 +15,6 @@ public sealed class AssemblyDependencyTests
             .ShouldNotContain("HEAL.HeuristicLib.Experimental");
     }
 
-    // Adding a namespace is a deliberate act, so each one is listed. Its folder is the first source folder, or "Core" for
-    // the main namespace, and only the namespaces with a dot have a second level.
-    private static readonly string[] Namespaces =
-    [
-        "",
-        "Algorithms",
-        "Analysis",
-        "BoolVectors",
-        "CompositeCandidates",
-        "Composition",
-        "Configuration",
-        "Decoding",
-        "DynamicProblems",
-        "EmptyGenotypes",
-        "Evolutionary",
-        "Execution",
-        "Experiments",
-        "IntegerVectors",
-        "Interop.RoarNet",
-        "Interop.TreeSearchLib",
-        "LocalSearch",
-        "MachineLearning",
-        "MachineLearning.Legacy",
-        "MetaOptimization",
-        "Numerics",
-        "Numerics.AutomaticDifferentiation",
-        "Numerics.LeastSquares",
-        "Operators",
-        "PartialProblems",
-        "Permutations",
-        "Problems",
-        "QuadraticAssignment",
-        "Random",
-        "RealVectors",
-        "Representations",
-        "SymbolicRegression",
-        "SymbolicRegression.Legacy",
-        "TestFunctions",
-        "TestFunctions.BBoB",
-        "TravelingSalesman",
-    ];
-
     [Fact]
     public void SourceFolders_MatchDeclaredNamespaces()
     {
@@ -73,24 +31,29 @@ public sealed class AssemblyDependencyTests
     }
 
     [Theory]
-    [InlineData("Core/Objectives/Probe.cs", "namespace HEAL.HeuristicLib; class Probe;", true)]
-    [InlineData("RealVectors/Mutators/Probe.cs", "namespace HEAL.HeuristicLib.RealVectors; class Probe;", true)]
-    [InlineData("TestFunctions/BBoB/Probe.cs", "namespace HEAL.HeuristicLib.TestFunctions.BBoB; class Probe;", true)]
+    [InlineData("Objectives/Probe.cs", "namespace HEAL.HeuristicLib; class Probe;", true)]
+    [InlineData("Operators/Mutators/Probe.cs", "namespace HEAL.HeuristicLib; class Probe;", true)]
+    [InlineData("Operators/BaseClasses/Mutators/Probe.cs", "namespace HEAL.HeuristicLib.Operators; class Probe;", true)]
+    [InlineData("Algorithms/Composition/Probe.cs", "namespace HEAL.HeuristicLib.Composition; class Probe;", true)]
+    [InlineData("Representations/RealVectors/Mutators/Probe.cs", "namespace HEAL.HeuristicLib.RealVectors; class Probe;", true)]
+    [InlineData("Problems/TestFunctions/BBoB/Probe.cs", "namespace HEAL.HeuristicLib.TestFunctions.BBoB; class Probe;", true)]
     [InlineData("Properties/AssemblyInfo.cs", "[assembly: System.CLSCompliant(false)]", true)]
     [InlineData("Probe.cs", "namespace HEAL.HeuristicLib; class Probe;", false)]
     [InlineData("Probe.cs", "global using System.Text;", false)]
     [InlineData("Gadgets/Probe.cs", "global using System.Text;", false)]
     [InlineData("Properties/Probe.cs", "namespace HEAL.HeuristicLib; class Probe;", false)]
-    [InlineData("TestFunctions/BBoB/Probe.cs", "namespace HEAL.HeuristicLib.TestFunctions; class Probe;", false)]
-    [InlineData("TestFunctions/Probe.cs", "namespace HEAL.HeuristicLib.TestFunctions.BBoB; class Probe;", false)]
+    [InlineData("Problems/TestFunctions/BBoB/Probe.cs", "namespace HEAL.HeuristicLib.TestFunctions; class Probe;", false)]
+    [InlineData("Problems/TestFunctions/Probe.cs", "namespace HEAL.HeuristicLib.TestFunctions.BBoB; class Probe;", false)]
     [InlineData("Interop/Probe.cs", "namespace HEAL.HeuristicLib.Interop; class Probe;", false)]
-    [InlineData("Core/Probe.cs", "namespace HEAL.HeuristicLib.Operators; class Probe;", false)]
-    [InlineData("Operators/Probe.cs", "namespace HEAL.HeuristicLib; class Probe;", false)]
-    [InlineData("RealVectorsExtra/Probe.cs", "namespace HEAL.HeuristicLib.RealVectors; class Probe;", false)]
-    [InlineData("Gadgets/Probe.cs", "namespace HEAL.HeuristicLib.Gadgets; class Probe;", false)]
-    [InlineData("RealVectors/Mutators/Probe.cs", "namespace HEAL.HeuristicLib.RealVectors.Mutators; class Probe;", false)]
-    [InlineData("Core/Probe.cs", "class Probe;", false)]
-    [InlineData("Core/Probe.cs", "delegate void Probe();", false)]
+    [InlineData("Operators/Probe.cs", "namespace HEAL.HeuristicLib.Operators; class Probe;", false)]
+    [InlineData("Operators/BaseClasses/Probe.cs", "namespace HEAL.HeuristicLib; class Probe;", false)]
+    [InlineData("Representations/RealVectors/Probe.cs", "namespace HEAL.HeuristicLib; class Probe;", false)]
+    [InlineData("Representations/RealVectors/Probe.cs", "namespace HEAL.HeuristicLib.Representations.RealVectors; class Probe;", false)]
+    [InlineData("Representations/RealVectorsExtra/Probe.cs", "namespace HEAL.HeuristicLib.RealVectors; class Probe;", false)]
+    [InlineData("Representations/Gadgets/Probe.cs", "namespace HEAL.HeuristicLib.Gadgets; class Probe;", false)]
+    [InlineData("Representations/RealVectors/Mutators/Probe.cs", "namespace HEAL.HeuristicLib.RealVectors.Mutators; class Probe;", false)]
+    [InlineData("Objectives/Probe.cs", "class Probe;", false)]
+    [InlineData("Objectives/Probe.cs", "delegate void Probe();", false)]
     public void SourceFolderCheck_ReportsAMisplacedFile(string file, string source, bool matches)
     {
         var sourceRoot = Path.Combine(FindRepositoryRoot(), "src", "HeuristicLib");
@@ -100,29 +63,26 @@ public sealed class AssemblyDependencyTests
         FolderMismatches(sourceRoot, tree).Any().ShouldBe(!matches);
     }
 
-    private static string? ConceptOf(string declared) =>
-        declared.StartsWith("HEAL.HeuristicLib.", StringComparison.Ordinal) ? declared["HEAL.HeuristicLib.".Length..] : null;
-
     private static IEnumerable<string> FolderMismatches(string sourceRoot, SyntaxTree tree)
     {
         var path = Path.GetRelativePath(sourceRoot, tree.FilePath).Replace('\\', '/');
-        // The deepest listed folder decides, so a file in TestFunctions/BBoB must not declare TestFunctions.
-        var expected = Namespaces
-            .Where(name => path.StartsWith((name.Length == 0 ? "Core" : name.Replace('.', '/')) + "/", StringComparison.Ordinal))
-            .MaxBy(name => name.Length);
-        if (expected is null && path != "Properties/AssemblyInfo.cs")
+        var folder = SourceFolders.Of(path);
+        if (folder is null && path != "Properties/AssemblyInfo.cs")
             yield return $"{path}: folder is not listed";
 
+        var expected = folder switch
+        {
+            null => null,
+            { Namespace: "" } => "HEAL.HeuristicLib",
+            _ => $"HEAL.HeuristicLib.{folder.Namespace}",
+        };
         var declarations = tree.GetRoot().DescendantNodes()
             .Where(node => node is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax && node.Parent is not TypeDeclarationSyntax);
         foreach (var declaration in declarations)
         {
             var declared = string.Join('.', declaration.Ancestors().OfType<BaseNamespaceDeclarationSyntax>().Reverse()
                 .Select(ancestor => ancestor.Name.ToString()));
-            var name = declared == "HEAL.HeuristicLib" ? string.Empty : ConceptOf(declared);
-            if (name is null || !Namespaces.Contains(name))
-                yield return $"{path}: namespace '{declared}' is not listed";
-            else if (name != expected)
+            if (declared != expected)
                 yield return $"{path}: folder does not match namespace '{declared}'";
         }
     }
