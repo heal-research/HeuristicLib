@@ -187,6 +187,24 @@ public sealed class AlgorithmRandomStreamTests
     }
 
     [Fact]
+    public void ParticleSwarmOptimization_GivesEveryOperatorCallItsOwnStream()
+    {
+        var algorithm = new ParticleSwarmOptimization
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
+            Reevaluation = Trigger.EveryIteration(),
+            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, ParticleSwarmState>()),
+            MaximumIterations = 3
+        };
+
+        Run(algorithm, new TestFunctionProblem(new SphereFunction(3)));
+
+        // Initialization: create, evaluate. Each of the two moves: evaluate twice. Each of the three iterations: intercept.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 2 + (2 * 2) + 3);
+    }
+
+    [Fact]
     public void HillClimber_GivesEveryOperatorCallOfEveryBatchItsOwnStream()
     {
         var algorithm = new HillClimber<RealVector>

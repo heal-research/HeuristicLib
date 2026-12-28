@@ -49,7 +49,7 @@ public sealed class CatalogGuideSpecs
         catalog.Types.Keys.ShouldBe<string>(
         [
             "GeneticAlgorithm", "OffspringSelectionGeneticAlgorithm", "EvolutionStrategy", "NSGA2", "AlpsGeneticAlgorithm", "IslandGeneticAlgorithm",
-            "CMAEvolutionStrategy", "RandomSearch", "CycleAlgorithm", "PipelineAlgorithm",
+            "CMAEvolutionStrategy", "ParticleSwarmOptimization", "RandomSearch", "CycleAlgorithm", "PipelineAlgorithm",
             "SharingAlgorithm", "StateTerminatedAlgorithm", "OperatorCountBudgetAlgorithm",
             "OperatorDurationBudgetAlgorithm", "AlgorithmDurationBudgetAlgorithm", "CountedAlgorithm", "TimedAlgorithm", "NamedAlgorithm",
             "ObservedAlgorithm", "ObservedOperator", "BestSoFarAnalyzer", "EveryObservationRetention", "EveryNthRetention",
@@ -93,6 +93,7 @@ public sealed class CatalogGuideSpecs
             "StrictlyBetterCriterion", "NotWorseCriterion", "DominanceCriterion", "MinimumImprovementCriterion",
             "MinimumRelativeImprovementCriterion", "FixedComparisonFactor", "LinearComparisonFactor", "LinearAgingScheme", "FibonacciAgingScheme",
             "PolynomialAgingScheme", "ExponentialAgingScheme", "RingMigrationTopology", "FullyConnectedMigrationTopology",
+            "GlobalSwarmTopology", "RingSwarmTopology", "RandomSwarmTopology",
             "IdentityCacheKeySelector"
         ], ignoreOrder: true);
         catalog.Options.Values.ShouldBe<string>(["Calls", "Iterations", "Creation", "Crossover", "Evaluation", "Interception", "Mutation", "Refinement",
