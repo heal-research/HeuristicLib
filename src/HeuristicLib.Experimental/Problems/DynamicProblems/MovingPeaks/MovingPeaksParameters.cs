@@ -1,5 +1,13 @@
 namespace HEAL.HeuristicLib.DynamicProblems;
 
+/// <summary>
+/// The settings of a <see cref="MovingPeaksProblem"/>. The three severities set how much a change moves the peaks and
+/// alters their heights and widths, and are expected to be nonnegative.
+/// </summary>
+/// <remarks>
+/// The problem rejects a <c>NaN</c> severity and a negative <see cref="ShiftSeverity"/>, which is a length. A negative
+/// <see cref="HeightSeverity"/> or <see cref="WidthSeverity"/> mirrors the change.
+/// </remarks>
 public readonly record struct MovingPeaksParameters(
     int Dimension,
     int NumberOfPeaks,

@@ -268,6 +268,23 @@ public sealed class DynamicRacingResolutionTests
     [InlineData(1.0, 2)]
     public async Task HallOfFameStrength_IsAThresholdRate(double strength, int expectedMutations)
     {
+        var mutator = await RunThreeRacesWithTwoKnownWinners(strength);
+
+        mutator.Mutations.ShouldBe(expectedMutations);
+    }
+
+    // A challenger is picked and mutated with one random stream, so a draw for the pick would shift the mutator's draws.
+    [Fact]
+    public async Task HallOfFameStrength_NaNTakesNoDrawLikeZero()
+    {
+        var withNaN = await RunThreeRacesWithTwoKnownWinners(double.NaN);
+        var withZero = await RunThreeRacesWithTwoKnownWinners(0.0);
+
+        withNaN.Draws.ShouldBe(withZero.Draws);
+    }
+
+    private static async Task<CountingUpMutator> RunThreeRacesWithTwoKnownWinners(double strength)
+    {
         using var problem = new EpochProblem(epochLength: 2);
         var mutator = new CountingUpMutator();
         var racing = new DynamicRacingAlgorithm<
@@ -288,7 +305,7 @@ public sealed class DynamicRacingResolutionTests
         for (var race = 0; race < 3; race++)
             (await stream.MoveNextAsync()).ShouldBeTrue();
 
-        mutator.Mutations.ShouldBe(expectedMutations);
+        return mutator;
     }
 
     // Every contender evaluates one candidate per move, and a challenger's is worse than the incumbent's. The race starts
@@ -683,12 +700,17 @@ public sealed class DynamicRacingResolutionTests
             Enumerable.Range(0, count).Select(_ => new MetaCandidate([0.0], [0])).ToArray();
     }
 
-    private sealed record CountingUpMutator : SingleCandidateMutator<MetaCandidate>
+    // Draws from the stream it is given, unlike a per-candidate mutator, whose forked streams ignore earlier draws.
+    private sealed record CountingUpMutator : StatelessMutator<MetaCandidate>
     {
         public int Mutations { get; private set; }
+        public List<double> Draws { get; } = [];
 
-        public override MetaCandidate MutateCandidate(MetaCandidate parent, IRandomNumberGenerator random) =>
-            new(parent.Part1, [++Mutations]);
+        public override IReadOnlyList<MetaCandidate> Mutate(IReadOnlyList<MetaCandidate> parents, IRandomNumberGenerator random)
+        {
+            Draws.Add(random.NextDouble());
+            return parents.Select(parent => new MetaCandidate(parent.Part1, [++Mutations])).ToArray();
+        }
     }
 
     private sealed record MetaMutator : SingleCandidateMutator<MetaCandidate>

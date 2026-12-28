@@ -103,6 +103,24 @@ public sealed class PlacedAnalyzerTests
         loaded.GetParameterValue("Algorithms[0].Evaluator").ShouldBeSameAs(loaded.GetParameterValue("Algorithms[1].Evaluator"));
     }
 
+    [Fact]
+    public void AnAnalyzerOfSeveralOperatorsStaysOneAnalyzer()
+    {
+        var best = Analyzer.BestSoFar<RealVector>();
+        var first = Algorithm with { Evaluator = new ProblemEvaluator<RealVector>(), MaximumGenerations = 2 };
+        var second = first with { Evaluator = new ProblemEvaluator<RealVector>(), PopulationSize = 12 };
+        IAlgorithm<RealVector, State> placed = PipelineAlgorithm.Create(first, second).Substitute(best);
+
+        var loaded = Catalog.Build<IAlgorithm<RealVector, State>>(
+            Transfer(Catalog.Export(placed, new Named { ["best"] = best })), out var named);
+
+        loaded.GetParameterValue("Algorithms[0].Evaluator").ShouldNotBeSameAs(loaded.GetParameterValue("Algorithms[1].Evaluator"));
+        loaded.GetParameterValue("Algorithms[0].Evaluator.Receiver").ShouldBeSameAs(named["best"]);
+        loaded.GetParameterValue("Algorithms[1].Evaluator.Receiver").ShouldBeSameAs(named["best"]);
+        Run(loaded).Result((BestSoFarAnalyzer<RealVector>)named["best"]).Select(point => (point.Evaluations, point.Value[0]))
+            .ShouldBe(Run(placed).Result(best).Select(point => (point.Evaluations, point.Value[0])));
+    }
+
     // The counter has two places, so it becomes a definition without a name from the caller.
     [Fact]
     public void OnlyWhatADocumentNamesIsReturned()
@@ -135,6 +153,9 @@ public sealed class PlacedAnalyzerTests
         Should.Throw<ArgumentException>(() => Catalog.Export(Algorithm, new Named { ["root"] = Algorithm }));
         Should.Throw<ArgumentException>(() => Catalog.Export(Algorithm, new Named { ["a"] = counter, ["b"] = counter }))
             .Message.ShouldStartWith("'b' and 'a' name the same configuration.");
+        var blank = Should.Throw<ArgumentException>(() => Catalog.Export(Algorithm, new Named { [" "] = Algorithm.Mutator }));
+        blank.Message.ShouldStartWith("The name of a configuration is blank.");
+        blank.ParamName.ShouldBe("named");
     }
 
     [Fact]

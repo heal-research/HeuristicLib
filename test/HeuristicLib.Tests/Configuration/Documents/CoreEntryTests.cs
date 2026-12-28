@@ -233,16 +233,7 @@ public sealed class CoreEntryTests
         var description = Catalog.Describe(id).Bind(built.GetType());
 
         foreach (var input in description.Parameters.Values.Where(input => !input.IsRequired && !document.Root.Parameters.ContainsKey(input.Name)))
-        {
-            var value = built.GetParameterValue(input.Name);
-            if (value is not null && input is { HasKnownDefault: true, DefaultValue: null })
-            {
-                // The constructor replaces null, so stating null has to mean the same as leaving the input out.
-                Catalog.Export(Catalog.Build(document.WithParameterValue(input.Name, ConfigurationValue.Null), slot)).ShouldBe(Catalog.Export(built));
-                continue;
-            }
-            (input.Name, input.HasKnownDefault, input.DefaultValue).ShouldBe((input.Name, true, value));
-        }
+            (input.Name, input.HasKnownDefault, input.DefaultValue).ShouldBe((input.Name, true, built.GetParameterValue(input.Name)));
     }
 
     // The query and the schema decide from types alone, so the check of the built instance shows whether they are right.

@@ -189,6 +189,8 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
         var names = new Dictionary<IConfigurationNode, string?>(ReferenceEqualityComparer.Instance);
         foreach (var (id, node) in named ?? ImmutableDictionary<string, IConfigurationNode>.Empty)
         {
+            if (string.IsNullOrWhiteSpace(id))
+                throw new ArgumentException("The name of a configuration is blank.", nameof(named));
             if (!names.TryAdd(node, id))
                 throw new ArgumentException($"'{id}' and '{names[node]}' name the same configuration.", nameof(named));
         }

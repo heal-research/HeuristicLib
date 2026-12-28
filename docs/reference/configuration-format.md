@@ -90,6 +90,8 @@ A catalog accepts at most 10,000 configurations below the root, including the ro
 root: describes more than 10000 configurations, counting a shared one at each of its places. Share fewer composed configurations.
 ```
 
+If a reference in the draft is missing or cyclic, the query counts only the configurations that the root holds inline.
+
 An exported document contains the defaults that a hand-written one leaves out, and they count too. A document just below the limit can therefore build a configuration that is too large to save.
 
 A report lists at most 1,000 findings. If there are more, its last entry has the code `omitted-findings` and the empty location, and its message states how many are left out.
