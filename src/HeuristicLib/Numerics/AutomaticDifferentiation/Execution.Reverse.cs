@@ -2,6 +2,22 @@ namespace HEAL.HeuristicLib.Numerics.AutomaticDifferentiation;
 
 internal sealed partial class Execution
 {
+    private void DifferentiateInputIndependent(Span<double> jacobian)
+    {
+        if (program.AdjointSlotCount == 0)
+            return;
+
+        RunReverseSweep(new BatchRange(0, 1));
+        var instructions = program.Instructions;
+        var parameterInstructionIndices = program.ParameterInstructionIndices;
+        for (var parameterIndex = 0; parameterIndex < parameterInstructionIndices.Length; parameterIndex++)
+        {
+            var parameterInstruction = instructions[parameterInstructionIndices[parameterIndex]];
+            var value = GetAdjointsBySlot(parameterInstruction.AdjointSlot, 1)[0];
+            jacobian.Slice(parameterIndex * rowCount, rowCount).Fill(value);
+        }
+    }
+
     /// <remarks>
     /// The sweep runs backwards, so an instruction's own adjoints are complete by the time it is reached and can be
     /// pushed onto its operands. What each operation contributes is declared with the operation; this decides only
@@ -12,6 +28,19 @@ internal sealed partial class Execution
         if (program.AdjointSlotCount == 0)
             return;
 
+        RunReverseSweep(batch);
+        var instructions = program.Instructions;
+        var parameterInstructionIndices = program.ParameterInstructionIndices;
+        for (var parameterIndex = 0; parameterIndex < parameterInstructionIndices.Length; parameterIndex++)
+        {
+            var parameterInstruction = instructions[parameterInstructionIndices[parameterIndex]];
+            var target = jacobian.Slice((parameterIndex * rowCount) + batch.Offset, batch.Count);
+            GetAdjointsBySlot(parameterInstruction.AdjointSlot, batch.Count).CopyTo(target);
+        }
+    }
+
+    private void RunReverseSweep(BatchRange batch)
+    {
         batchAdjoints.AsSpan(0, program.AdjointSlotCount * batch.Count).Clear();
         var instructions = program.Instructions;
         var root = instructions[program.RootInstructionIndex];
@@ -28,7 +57,7 @@ internal sealed partial class Execution
                 continue;
             }
 
-            var arity = OperationCatalog.GetInfo(instruction.Operation).Arity;
+            var arity = OperationCatalog.GetInfoUnchecked(instruction.Operation).Arity;
             if (arity == 1)
             {
                 AccumulateUnaryAdjoints(instructionIndex, instruction, batch);
@@ -42,13 +71,6 @@ internal sealed partial class Execution
                 throw new NotSupportedException($"Operation {instruction.Operation} has unsupported arity {arity}.");
             }
         }
-
-        var parameterInstructionIndices = program.ParameterInstructionIndices;
-        for (var parameterIndex = 0; parameterIndex < parameterInstructionIndices.Length; parameterIndex++)
-        {
-            var parameterInstruction = instructions[parameterInstructionIndices[parameterIndex]];
-            GetAdjointsBySlot(parameterInstruction.AdjointSlot, batch.Count).CopyTo(jacobian.Slice((parameterIndex * rowCount) + batch.Offset, batch.Count));
-        }
     }
 
     /// <remarks>
@@ -59,7 +81,7 @@ internal sealed partial class Execution
         if (!TryGetAdjoints(instruction.LeftOperand, batch.Count, out var operandAdjoints))
             return;
 
-        OperationCatalog.GetUnary(instruction.Operation).Adjoint(
+        OperationCatalog.GetUnaryUnchecked(instruction.Operation).Adjoint(
             GetAdjointsBySlot(instruction.AdjointSlot, batch.Count),
             GetPrimalValues(instruction.LeftOperand, batch),
             GetPrimalValues(instructionIndex, batch),
@@ -78,7 +100,7 @@ internal sealed partial class Execution
         if (!leftIsActive && !rightIsActive)
             return;
 
-        OperationCatalog.GetBinary(instruction.Operation).Adjoint(
+        OperationCatalog.GetBinaryUnchecked(instruction.Operation).Adjoint(
             GetAdjointsBySlot(instruction.AdjointSlot, batch.Count),
             GetPrimalValues(instruction.LeftOperand, batch),
             GetPrimalValues(instruction.RightOperand, batch),
@@ -117,5 +139,5 @@ internal sealed partial class Execution
     private Span<double> GetAdjointsBySlot(int slot, int count) => batchAdjoints.AsSpan(slot * count, count);
 
     private ScratchSpans AdjointScratchFor(int count) =>
-        adjointScratchSpanCount == 0 ? ScratchSpans.None : new ScratchSpans(adjointScratch.AsSpan(0, adjointScratchSpanCount * count), count);
+        adjointScratchSpanCount == 0 ? ScratchSpans.None : new ScratchSpans(scratch.AsSpan(0, adjointScratchSpanCount * count), count);
 }

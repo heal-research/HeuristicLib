@@ -125,11 +125,11 @@ public sealed class OperationCatalogTests
     public void TerminalsAreRecognized(Operation operation, bool expected) =>
         OperationCatalog.GetInfo(operation).IsTerminal.ShouldBe(expected);
 
-    // Only Root and AnalyticQuotient build an intermediate span, and the interpreter sizes its workspace from
+    // Only Root builds an intermediate span, and the interpreter sizes its workspace from
     // this, so a wrong value here would corrupt evaluation rather than merely waste memory.
     [Theory]
     [InlineData(Operation.Root, 1)]
-    [InlineData(Operation.AnalyticQuotient, 1)]
+    [InlineData(Operation.AnalyticQuotient, 0)]
     [InlineData(Operation.Add, 0)]
     [InlineData(Operation.Power, 0)]
     public void ScratchSpanCountMatchesTheOperation(Operation operation, int expected) =>

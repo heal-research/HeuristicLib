@@ -19,19 +19,26 @@ internal sealed partial class Execution
                 continue;
             }
 
-            ref readonly var info = ref OperationCatalog.GetInfo(instruction.Operation);
-            scalarPrimals[instructionIndex] = info.PayloadKind switch
+            if (instruction.Operation == Operation.Parameter)
             {
-                PayloadKind.Parameter => parameters[instruction.PayloadIndex],
-                PayloadKind.Constant => constants[instruction.PayloadIndex],
-                PayloadKind.VariableReference => throw new InvalidOperationException("An input instruction cannot be evaluated as a scalar."),
-                _ => info.Arity switch
+                scalarPrimals[instructionIndex] = parameters[instruction.PayloadIndex];
+            }
+            else if (instruction.Operation == Operation.Constant)
+            {
+                scalarPrimals[instructionIndex] = constants[instruction.PayloadIndex];
+            }
+            else
+            {
+                ref readonly var info = ref OperationCatalog.GetInfoUnchecked(instruction.Operation);
+                scalarPrimals[instructionIndex] = info.Arity switch
                 {
-                    1 => OperationCatalog.GetUnary(instruction.Operation).Scalar(scalarPrimals[instruction.LeftOperand]),
-                    2 => OperationCatalog.GetBinary(instruction.Operation).Scalar(scalarPrimals[instruction.LeftOperand], scalarPrimals[instruction.RightOperand]),
+                    1 => OperationCatalog.GetUnaryUnchecked(instruction.Operation)
+                        .Scalar(scalarPrimals[instruction.LeftOperand]),
+                    2 => OperationCatalog.GetBinaryUnchecked(instruction.Operation)
+                        .Scalar(scalarPrimals[instruction.LeftOperand], scalarPrimals[instruction.RightOperand]),
                     _ => throw new NotSupportedException($"Operation {instruction.Operation} has unsupported arity {info.Arity}.")
-                }
-            };
+                };
+            }
         }
     }
 
@@ -47,7 +54,7 @@ internal sealed partial class Execution
             }
 
             var destination = GetVectorPrimalSlot(instruction.VectorPrimalSlot, batch.Count);
-            var arity = OperationCatalog.GetInfo(instruction.Operation).Arity;
+            var arity = OperationCatalog.GetInfoUnchecked(instruction.Operation).Arity;
             switch (arity)
             {
                 case 1:
@@ -72,7 +79,7 @@ internal sealed partial class Execution
         var right = ResolveOperand(instruction.RightOperand, batch);
 
         OperationCatalog.ApplyToSpan(
-            in OperationCatalog.GetBinary(instruction.Operation), left, right, destination, ScratchFor(batch.Count));
+            in OperationCatalog.GetBinaryUnchecked(instruction.Operation), left, right, destination, ScratchFor(batch.Count));
     }
 
     private Operand ResolveOperand(int operandIndex, BatchRange batch) =>
@@ -80,8 +87,11 @@ internal sealed partial class Execution
             ? Operand.FromSpan(GetVectorPrimal(operandIndex, batch))
             : Operand.FromScalar(scalarPrimals[operandIndex]);
 
-    private void EvaluateUnary(Instruction instruction, BatchRange batch, Span<double> destination) =>
-        OperationCatalog.GetUnary(instruction.Operation).Span(GetVectorPrimal(instruction.LeftOperand, batch), destination, ScratchFor(batch.Count));
+    private void EvaluateUnary(Instruction instruction, BatchRange batch, Span<double> destination)
+    {
+        OperationCatalog.GetUnaryUnchecked(instruction.Operation)
+            .Span(GetVectorPrimal(instruction.LeftOperand, batch), destination, ScratchFor(batch.Count));
+    }
 
     private ReadOnlySpan<double> GetVectorPrimal(int instructionIndex, BatchRange batch)
     {

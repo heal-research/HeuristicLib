@@ -50,7 +50,7 @@ internal readonly struct NegateDefinition : IUnaryOperationDefinition
     public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch) => TensorPrimitives.Negate(value, result);
 
     public static void Adjoint(ReadOnlySpan<double> upstream, Operand operand, Operand result, Span<double> operandAdjoints, ScratchSpans scratch) =>
-        TensorPrimitives.MultiplyAdd(upstream, -1.0, operandAdjoints, operandAdjoints);
+        TensorPrimitives.Subtract(operandAdjoints, upstream, operandAdjoints);
 }
 
 internal readonly struct ExpDefinition : IUnaryOperationDefinition
@@ -211,7 +211,23 @@ internal readonly struct CubeDefinition : IUnaryOperationDefinition
     public static OperationNotation Notation => OperationNotation.Function;
 
     public static double Apply(double value) => value * value * value;
-    public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch) => TensorPrimitives.Pow(value, 3.0, result);
+
+    public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch)
+    {
+        var elementIndex = 0;
+        var vectorizedElementCount = TensorPrimitivesEx.VectorizedCount(value.Length);
+        for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
+        {
+            var v = new Vector<double>(value.Slice(elementIndex));
+            (v * v * v).CopyTo(result.Slice(elementIndex));
+        }
+
+        for (; elementIndex < value.Length; elementIndex++)
+        {
+            var v = value[elementIndex];
+            result[elementIndex] = v * v * v;
+        }
+    }
 
     /// <remarks>The derivative of <c>x * x * x</c> is three times <c>x</c> squared.</remarks>
     public static void Adjoint(ReadOnlySpan<double> upstream, Operand operand, Operand result, Span<double> operandAdjoints, ScratchSpans scratch)
@@ -455,10 +471,10 @@ internal readonly struct AddDefinition : IBinaryOperationDefinition
     public static void Adjoint(ReadOnlySpan<double> upstream, Operand left, Operand right, Operand result, Span<double> leftAdjoints, bool leftIsActive, Span<double> rightAdjoints, bool rightIsActive, ScratchSpans scratch)
     {
         if (leftIsActive)
-            TensorPrimitives.MultiplyAdd(upstream, 1.0, leftAdjoints, leftAdjoints);
+            TensorPrimitives.Add(leftAdjoints, upstream, leftAdjoints);
 
         if (rightIsActive)
-            TensorPrimitives.MultiplyAdd(upstream, 1.0, rightAdjoints, rightAdjoints);
+            TensorPrimitives.Add(rightAdjoints, upstream, rightAdjoints);
     }
 }
 
@@ -480,10 +496,10 @@ internal readonly struct SubtractDefinition : IBinaryOperationDefinition
     public static void Adjoint(ReadOnlySpan<double> upstream, Operand left, Operand right, Operand result, Span<double> leftAdjoints, bool leftIsActive, Span<double> rightAdjoints, bool rightIsActive, ScratchSpans scratch)
     {
         if (leftIsActive)
-            TensorPrimitives.MultiplyAdd(upstream, 1.0, leftAdjoints, leftAdjoints);
+            TensorPrimitives.Add(leftAdjoints, upstream, leftAdjoints);
 
         if (rightIsActive)
-            TensorPrimitives.MultiplyAdd(upstream, -1.0, rightAdjoints, rightAdjoints);
+            TensorPrimitives.Subtract(rightAdjoints, upstream, rightAdjoints);
     }
 }
 
@@ -697,14 +713,13 @@ internal readonly struct RootDefinition : IBinaryOperationDefinition
     }
 }
 
-/// <remarks>The denominator span has to be built before the division can run.</remarks>
 internal readonly struct AnalyticQuotientDefinition : IBinaryOperationDefinition
 {
     public static Operation Operation => Operation.AnalyticQuotient;
     public static string Name => "aq";
     public static bool IsDifferentiable => true;
-    public static int ScratchSpanCount => 1;
-    public static int AdjointScratchSpanCount => 2;
+    public static int ScratchSpanCount => 0;
+    public static int AdjointScratchSpanCount => 0;
     public static OperationNotation Notation => OperationNotation.Function;
 
     public static double Apply(double left, double right) => left / Math.Sqrt(1.0 + (right * right));
@@ -714,14 +729,40 @@ internal readonly struct AnalyticQuotientDefinition : IBinaryOperationDefinition
 
     public static void Apply(double left, ReadOnlySpan<double> right, Span<double> result, ScratchSpans scratch)
     {
-        BuildDenominator(right, scratch[0]);
-        TensorPrimitives.Divide(left, scratch[0], result);
+        var elementIndex = 0;
+        var vectorizedElementCount = TensorPrimitivesEx.VectorizedCount(right.Length);
+        var leftVec = new Vector<double>(left);
+        var one = Vector<double>.One;
+        for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
+        {
+            var r = new Vector<double>(right.Slice(elementIndex));
+            (leftVec / Vector.SquareRoot(one + (r * r))).CopyTo(result.Slice(elementIndex));
+        }
+
+        for (; elementIndex < right.Length; elementIndex++)
+        {
+            var r = right[elementIndex];
+            result[elementIndex] = left / Math.Sqrt(1.0 + (r * r));
+        }
     }
 
     public static void Apply(ReadOnlySpan<double> left, ReadOnlySpan<double> right, Span<double> result, ScratchSpans scratch)
     {
-        BuildDenominator(right, scratch[0]);
-        TensorPrimitives.Divide(left, scratch[0], result);
+        var elementIndex = 0;
+        var vectorizedElementCount = TensorPrimitivesEx.VectorizedCount(left.Length);
+        var one = Vector<double>.One;
+        for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
+        {
+            var l = new Vector<double>(left.Slice(elementIndex));
+            var r = new Vector<double>(right.Slice(elementIndex));
+            (l / Vector.SquareRoot(one + (r * r))).CopyTo(result.Slice(elementIndex));
+        }
+
+        for (; elementIndex < left.Length; elementIndex++)
+        {
+            var r = right[elementIndex];
+            result[elementIndex] = left[elementIndex] / Math.Sqrt(1.0 + (r * r));
+        }
     }
 
     /// <remarks>
@@ -730,28 +771,136 @@ internal readonly struct AnalyticQuotientDefinition : IBinaryOperationDefinition
     /// </remarks>
     public static void Adjoint(ReadOnlySpan<double> upstream, Operand left, Operand right, Operand result, Span<double> leftAdjoints, bool leftIsActive, Span<double> rightAdjoints, bool rightIsActive, ScratchSpans scratch)
     {
-        // Both partials are written in terms of 1 + b squared and its root, so both are built once up front.
-        TensorPrimitivesEx.Square(right, scratch[0]);
-        TensorPrimitives.Add(scratch[0], 1.0, scratch[0]);
-        TensorPrimitives.Sqrt(scratch[0], scratch[1]);
-
-        if (leftIsActive)
-            TensorPrimitivesEx.DivideAdd(upstream, Operand.FromSpan(scratch[1]), leftAdjoints, leftAdjoints);
-
-        if (rightIsActive)
+        if (right.IsScalar)
         {
-            TensorPrimitives.Multiply(scratch[1], scratch[0], scratch[0]);
-            TensorPrimitivesEx.Multiply(upstream, left, scratch[1]);
-            TensorPrimitivesEx.Multiply(scratch[1], right, scratch[1]);
-            TensorPrimitives.Divide(scratch[1], scratch[0], scratch[1]);
-            TensorPrimitives.Subtract(rightAdjoints, scratch[1], rightAdjoints);
+            AdjointScalarRight(upstream, left, right.Scalar, leftAdjoints, leftIsActive, rightAdjoints, rightIsActive);
+            return;
+        }
+
+        var rightSpan = right.Span;
+        var elementIndex = 0;
+        var vectorizedElementCount = TensorPrimitivesEx.VectorizedCount(upstream.Length);
+        var one = Vector<double>.One;
+
+        if (leftIsActive && !rightIsActive)
+        {
+            for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
+            {
+                var u = new Vector<double>(upstream.Slice(elementIndex));
+                var r = new Vector<double>(rightSpan.Slice(elementIndex));
+                var la = new Vector<double>(leftAdjoints.Slice(elementIndex));
+                (la + (u / Vector.SquareRoot(one + (r * r)))).CopyTo(leftAdjoints.Slice(elementIndex));
+            }
+
+            for (; elementIndex < upstream.Length; elementIndex++)
+            {
+                var r = rightSpan[elementIndex];
+                leftAdjoints[elementIndex] += upstream[elementIndex] / Math.Sqrt(1.0 + (r * r));
+            }
+
+            return;
+        }
+
+        if (left.IsScalar)
+        {
+            var leftScalar = left.Scalar;
+            var leftVec = new Vector<double>(leftScalar);
+            for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
+            {
+                var u = new Vector<double>(upstream.Slice(elementIndex));
+                var r = new Vector<double>(rightSpan.Slice(elementIndex));
+                var onePlusR2 = one + (r * r);
+                var root = Vector.SquareRoot(onePlusR2);
+                if (leftIsActive)
+                {
+                    var la = new Vector<double>(leftAdjoints.Slice(elementIndex));
+                    (la + (u / root)).CopyTo(leftAdjoints.Slice(elementIndex));
+                }
+
+                var ra = new Vector<double>(rightAdjoints.Slice(elementIndex));
+                (ra - ((u * leftVec * r) / (root * onePlusR2))).CopyTo(rightAdjoints.Slice(elementIndex));
+            }
+
+            for (; elementIndex < upstream.Length; elementIndex++)
+            {
+                var r = rightSpan[elementIndex];
+                var onePlusR2 = 1.0 + (r * r);
+                var root = Math.Sqrt(onePlusR2);
+                if (leftIsActive)
+                    leftAdjoints[elementIndex] += upstream[elementIndex] / root;
+                rightAdjoints[elementIndex] -= upstream[elementIndex] * leftScalar * r / (root * onePlusR2);
+            }
+
+            return;
+        }
+
+        var leftSpan = left.Span;
+        for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
+        {
+            var u = new Vector<double>(upstream.Slice(elementIndex));
+            var l = new Vector<double>(leftSpan.Slice(elementIndex));
+            var r = new Vector<double>(rightSpan.Slice(elementIndex));
+            var onePlusR2 = one + (r * r);
+            var root = Vector.SquareRoot(onePlusR2);
+            if (leftIsActive)
+            {
+                var la = new Vector<double>(leftAdjoints.Slice(elementIndex));
+                (la + (u / root)).CopyTo(leftAdjoints.Slice(elementIndex));
+            }
+
+            var ra = new Vector<double>(rightAdjoints.Slice(elementIndex));
+            (ra - ((u * l * r) / (root * onePlusR2))).CopyTo(rightAdjoints.Slice(elementIndex));
+        }
+
+        for (; elementIndex < upstream.Length; elementIndex++)
+        {
+            var r = rightSpan[elementIndex];
+            var onePlusR2 = 1.0 + (r * r);
+            var root = Math.Sqrt(onePlusR2);
+            if (leftIsActive)
+                leftAdjoints[elementIndex] += upstream[elementIndex] / root;
+            rightAdjoints[elementIndex] -= upstream[elementIndex] * leftSpan[elementIndex] * r / (root * onePlusR2);
         }
     }
 
-    private static void BuildDenominator(ReadOnlySpan<double> right, Span<double> scratch)
+    private static void AdjointScalarRight(
+        ReadOnlySpan<double> upstream,
+        Operand left,
+        double right,
+        Span<double> leftAdjoints,
+        bool leftIsActive,
+        Span<double> rightAdjoints,
+        bool rightIsActive)
     {
-        TensorPrimitives.Multiply(right, right, scratch);
-        TensorPrimitives.Add(scratch, 1.0, scratch);
-        TensorPrimitives.Sqrt(scratch, scratch);
+        var onePlusR2 = 1.0 + (right * right);
+        var root = Math.Sqrt(onePlusR2);
+        if (leftIsActive)
+            TensorPrimitives.MultiplyAdd(upstream, 1.0 / root, leftAdjoints, leftAdjoints);
+
+        if (!rightIsActive)
+            return;
+
+        var denom = root * onePlusR2;
+        if (left.IsScalar)
+        {
+            TensorPrimitives.MultiplyAdd(upstream, -(left.Scalar * right) / denom, rightAdjoints, rightAdjoints);
+            return;
+        }
+
+        var factor = right / denom;
+        var factorVec = new Vector<double>(factor);
+        var leftSpan = left.Span;
+        var elementIndex = 0;
+        var vectorizedElementCount = TensorPrimitivesEx.VectorizedCount(upstream.Length);
+        for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
+        {
+            var u = new Vector<double>(upstream.Slice(elementIndex));
+            var l = new Vector<double>(leftSpan.Slice(elementIndex));
+            var ra = new Vector<double>(rightAdjoints.Slice(elementIndex));
+            (ra - (u * l * factorVec)).CopyTo(rightAdjoints.Slice(elementIndex));
+        }
+
+        for (; elementIndex < upstream.Length; elementIndex++)
+            rightAdjoints[elementIndex] -= upstream[elementIndex] * leftSpan[elementIndex] * factor;
     }
 }

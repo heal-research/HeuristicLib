@@ -272,6 +272,53 @@ public sealed class LevenbergMarquardtTests
         failure.Message.ShouldNotBeNullOrWhiteSpace();
     }
 
+    [Fact]
+    public void TryMinimize_HandlesSubnormalParameterAndStepNorms()
+    {
+        // Row 0 keeps RSS above tolerance while row 1 has J = 1e150, H = 1e300, gradient = -1e-10,
+        // producing a subnormal step (~1e-310). Direct division keeps ScaledL2Norm(step) finite so
+        // the step-size convergence check stops immediately instead of overflowing 1.0 / maxAbs.
+        double[] input = [0.0, 1e150];
+        var builder = new Builder();
+        var x = builder.Input();
+        var parameter = builder.Parameter();
+        var program = builder.Build(builder.Multiply(parameter, x));
+        using var execution = program.CreateExecution([input], input.Length);
+
+        var success = LevenbergMarquardt.TryMinimize(
+            execution, [1e-315], [1.0, 1e-160], 10, out var result, out var failure,
+            TestContext.Current.CancellationToken);
+
+        success.ShouldBeTrue();
+        failure.ShouldBeNull();
+        result.ShouldNotBeNull();
+        result.Parameters[0].ShouldBe(1e-315);
+        result.MeanSquaredError.ShouldBe(0.5, 1e-12);
+    }
+
+    [Fact]
+    public void TryMinimize_ConvergesOnRankDeficientLinearModel()
+    {
+        double[] input = [-2.0, -1.0, 0.0, 1.0, 2.0];
+        double[] targets = [-6.0, -3.0, 0.0, 3.0, 6.0];
+        var builder = new Builder();
+        var x = builder.Input();
+        var a = builder.Parameter();
+        var b = builder.Parameter();
+        var program = builder.Build(builder.Multiply(builder.Add(a, b), x));
+        using var execution = program.CreateExecution([input], input.Length);
+
+        var success = LevenbergMarquardt.TryMinimize(
+            execution, [0.0, 0.0], targets, 50, out var result, out var failure,
+            TestContext.Current.CancellationToken);
+
+        success.ShouldBeTrue();
+        failure.ShouldBeNull();
+        result.ShouldNotBeNull();
+        (result.Parameters[0] + result.Parameters[1]).ShouldBe(3.0, 1e-8);
+        result.MeanSquaredError.ShouldBe(0.0, 1e-12);
+    }
+
     private static DifferentiationExecution CreateLinearExecution(double[] input)
     {
         var builder = new Builder();
