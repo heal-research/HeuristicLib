@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Numerics;
 using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.RealVectors;
 
@@ -21,6 +23,7 @@ internal sealed class CovarianceMatrixAdaptation
     private readonly int dimension;
     private readonly int parents;
     private readonly double expectedPathLength;
+    private readonly double weightsSum;
 
     public ImmutableArray<double> Weights { get; }
     public double EffectiveParents { get; }
@@ -59,9 +62,14 @@ internal sealed class CovarianceMatrixAdaptation
         var negativeScale = Math.Min(
             Math.Min(1 + (RankOneRate / RankMuRate), 1 + (2 * effectiveNegative / (effectiveParents + 2))),
             Math.Max(0, (1 - RankOneRate - RankMuRate) / (n * RankMuRate)));
+        var totalWeights = 0.0;
         for (var i = 0; i < populationSize; i++)
+        {
             weights[i] *= i < parents ? 1 / positiveSum : negativeScale / Math.Abs(negativeSum);
+            totalWeights += weights[i];
+        }
 
+        weightsSum = totalWeights;
         Weights = ImmutableArray.Create(weights);
         expectedPathLength = Math.Sqrt(n) * (1 - (1 / (4 * n)) + (1 / (21 * n * n)));
         MaximumGenerationsWithEqualBest = 10 + (int)Math.Ceiling(30 * n / populationSize);
@@ -86,23 +94,78 @@ internal sealed class CovarianceMatrixAdaptation
     {
         if (distribution is not { StepSize: > 0 and < double.PositiveInfinity, Generation: >= 0 })
             return null;
-        if (!((RealVector[])[distribution.Mean, distribution.Scales, distribution.StepSizePath, distribution.CovariancePath]).All(vector => vector.All(double.IsFinite)))
+        if (!AreAllFinite(distribution.Mean) || !AreAllFinite(distribution.Scales)
+            || !AreAllFinite(distribution.StepSizePath) || !AreAllFinite(distribution.CovariancePath))
             return null;
 
         // A matrix that is not finite has eigenvalues of NaN, which fail the comparisons too.
         var (eigenvalues, eigenvectors) = distribution.Covariance.DecomposeSymmetric();
-        return eigenvalues[0] > 0 && eigenvalues[^1] <= MaximumConditionNumber * eigenvalues[0]
-            ? new(distribution, eigenvectors, new(eigenvalues.Select(Math.Sqrt)))
-            : null;
+        if (!(eigenvalues[0] > 0 && eigenvalues[^1] <= MaximumConditionNumber * eigenvalues[0]))
+            return null;
+
+        var eigSpan = eigenvalues.AsSpan();
+        var lengths = new double[eigSpan.Length];
+        for (var i = 0; i < lengths.Length; i++)
+            lengths[i] = Math.Sqrt(eigSpan[i]);
+        return new(distribution, eigenvectors, RealVector.FromOwnedArray(lengths));
+    }
+
+    private static bool AreAllFinite(RealVector vector)
+    {
+        var span = vector.AsSpan();
+        for (var i = 0; i < span.Length; i++)
+        {
+            if (!double.IsFinite(span[i]))
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>Draws one sample. Equations 38 to 40.</summary>
     public static Sample Draw(Eigensystem eigensystem, IRandomNumberGenerator random)
     {
         var distribution = eigensystem.Distribution;
-        var z = RealVector.FromOwnedArray(random.NextNormals(distribution.Mean.Count));
-        var y = eigensystem.Axes * (eigensystem.Lengths * (eigensystem.TransposedAxes * z));
-        return new(z, y, distribution.Mean + (distribution.StepSize * distribution.Scales * y));
+        var n = distribution.Mean.Count;
+        var zArr = random.NextNormals(n);
+        var z = RealVector.FromOwnedArray(zArr);
+
+        var temp = ArrayPool<double>.Shared.Rent(n);
+        try
+        {
+            var lengths = eigensystem.Lengths.AsSpan();
+            var transposed = eigensystem.TransposedAxes;
+            for (var i = 0; i < n; i++)
+            {
+                var row = transposed.GetRow(i);
+                var sum = 0.0;
+                for (var j = 0; j < n; j++)
+                    sum += row[j] * zArr[j];
+                temp[i] = lengths[i] * sum;
+            }
+
+            var yArr = new double[n];
+            var xArr = new double[n];
+            var axes = eigensystem.Axes;
+            var mean = distribution.Mean.AsSpan();
+            var scales = distribution.Scales.AsSpan();
+            var stepSize = distribution.StepSize;
+            for (var i = 0; i < n; i++)
+            {
+                var row = axes.GetRow(i);
+                var sum = 0.0;
+                for (var j = 0; j < n; j++)
+                    sum += row[j] * temp[j];
+                yArr[i] = sum;
+                xArr[i] = mean[i] + ((stepSize * scales[i]) * sum);
+            }
+
+            return new(z, RealVector.FromOwnedArray(yArr), RealVector.FromOwnedArray(xArr));
+        }
+        finally
+        {
+            ArrayPool<double>.Shared.Return(temp);
+        }
     }
 
     /// <summary>Learns from the samples of one generation, ordered from best to worst. Equations 41 to 47.</summary>
@@ -147,9 +210,32 @@ internal sealed class CovarianceMatrixAdaptation
     {
         if (eigensystem is null)
             return CMAStopReason.IllConditioned;
-        if (distribution.StepSize * eigensystem.Lengths.Max() > MaximumSpread)
+
+        var lengths = eigensystem.Lengths.AsSpan();
+        var maxLength = double.NegativeInfinity;
+        for (var i = 0; i < lengths.Length; i++)
+        {
+            if (lengths[i] > maxLength || double.IsNaN(lengths[i]))
+                maxLength = lengths[i];
+        }
+
+        if (distribution.StepSize * maxLength > MaximumSpread)
             return CMAStopReason.Diverged;
-        if (Enumerable.Range(0, dimension).All(i => distribution.Scales[i] is 0 || distribution.StepSize * Math.Max(Math.Sqrt(distribution.Covariance[i, i]), Math.Abs(distribution.CovariancePath[i])) < MinimumSpread))
+
+        var converged = true;
+        var scales = distribution.Scales.AsSpan();
+        var covPath = distribution.CovariancePath.AsSpan();
+        for (var i = 0; i < dimension; i++)
+        {
+            var spread = Math.Max(Math.Sqrt(distribution.Covariance[i, i]), Math.Abs(covPath[i]));
+            if (scales[i] is not 0 && !(distribution.StepSize * spread < MinimumSpread))
+            {
+                converged = false;
+                break;
+            }
+        }
+
+        if (converged)
             return CMAStopReason.Converged;
         if (!CanStillMove(eigensystem))
             return CMAStopReason.PrecisionExhausted;
@@ -162,19 +248,22 @@ internal sealed class CovarianceMatrixAdaptation
     {
         var distribution = eigensystem.Distribution;
         var axis = distribution.Generation % dimension;
-        var direction = eigensystem.Axes.GetColumn(axis);
+        var direction = eigensystem.TransposedAxes.GetRow(axis);
         var axisMoves = false;
+        var meanSpan = distribution.Mean.AsSpan();
+        var scaleSpan = distribution.Scales.AsSpan();
+        var axisLength = eigensystem.Lengths[axis];
         for (var i = 0; i < dimension; i++)
         {
-            if (distribution.Scales[i] is 0)
+            if (scaleSpan[i] is 0)
                 continue;
 
-            var mean = distribution.Mean[i];
-            var unit = distribution.StepSize * distribution.Scales[i];
+            var mean = meanSpan[i];
+            var unit = distribution.StepSize * scaleSpan[i];
 #pragma warning disable S1244 // a step too small to change the mean is what this checks
             if ((mean + (0.2 * unit * Math.Sqrt(distribution.Covariance[i, i]))).Equals(mean))
                 return false;
-            axisMoves |= !(mean + (0.1 * unit * eigensystem.Lengths[axis] * direction[i])).Equals(mean);
+            axisMoves |= !(mean + (0.1 * unit * axisLength * direction[i])).Equals(mean);
 #pragma warning restore S1244
         }
 
@@ -185,8 +274,9 @@ internal sealed class CovarianceMatrixAdaptation
     {
         var updated = new double[dimension];
         var stepFactor = Math.Sqrt(rate * (2 - rate) * EffectiveParents);
+        var pathSpan = path.AsSpan();
         for (var i = 0; i < dimension; i++)
-            updated[i] = ((1 - rate) * path[i]) + (stepFactor * step[i]);
+            updated[i] = ((1 - rate) * pathSpan[i]) + (stepFactor * step[i]);
         return RealVector.FromOwnedArray(updated);
     }
 
@@ -194,40 +284,68 @@ internal sealed class CovarianceMatrixAdaptation
     {
         // A stalled path misses variance, which the old matrix then keeps.
         var stallCorrection = isStalled ? RankOneRate * CovariancePathRate * (2 - CovariancePathRate) : 0;
-        var decay = 1 + stallCorrection - RankOneRate - (RankMuRate * Weights.Sum());
+        var decay = 1 + stallCorrection - RankOneRate - (RankMuRate * weightsSum);
 
         // Equation 46 bounds the variance that a bad sample removes, however long its step was.
-        var factors = new double[ranked.Count];
-        for (var k = 0; k < factors.Length; k++)
+        var sampleCount = ranked.Count;
+        var factors = ArrayPool<double>.Shared.Rent(sampleCount);
+        var ys = ArrayPool<RealVector>.Shared.Rent(sampleCount);
+        try
         {
-            var squaredLength = ranked[k].Z.Sum(value => value * value);
-            var normalization = Weights[k] >= 0 ? 1 : dimension / squaredLength;
-            factors[k] = squaredLength > 0 ? RankMuRate * Weights[k] * normalization : 0;
-        }
-
-        var updated = new double[dimension * dimension];
-        for (var i = 0; i < dimension; i++)
-        {
-            // For many variables and samples, this is the longest part of a generation.
-            cancellationToken.ThrowIfCancellationRequested();
-            var row = updated.AsSpan(i * dimension, i + 1);
-            for (var j = 0; j <= i; j++)
-                row[j] = (decay * covariance[i, j]) + (RankOneRate * covariancePath[i] * covariancePath[j]);
-
-            // Each sample adds to the whole row in turn, so every element still sums the samples in rank order.
-            for (var k = 0; k < factors.Length; k++)
+            for (var k = 0; k < sampleCount; k++)
             {
-                var y = ranked[k].Y;
-                var scaled = factors[k] * y[i];
-                for (var j = 0; j <= i; j++)
-                    row[j] += scaled * y[j];
+                var sample = ranked[k];
+                ys[k] = sample.Y;
+                var squaredLength = sample.Z.Dot(sample.Z);
+                var normalization = Weights[k] >= 0 ? 1 : dimension / squaredLength;
+                factors[k] = squaredLength > 0 ? RankMuRate * Weights[k] * normalization : 0;
             }
 
-            for (var j = 0; j < i; j++)
-                updated[(j * dimension) + i] = row[j];
-        }
+            var pathSpan = covariancePath.AsSpan();
+            var updated = new double[dimension * dimension];
+            var vecWidth = Vector<double>.Count;
+            for (var i = 0; i < dimension; i++)
+            {
+                // For many variables and samples, this is the longest part of a generation.
+                cancellationToken.ThrowIfCancellationRequested();
+                var rowLen = i + 1;
+                var row = updated.AsSpan(i * dimension, rowLen);
+                var covRow = covariance.GetRow(i);
+                var rankOneI = RankOneRate * pathSpan[i];
+                for (var j = 0; j < rowLen; j++)
+                    row[j] = (decay * covRow[j]) + (rankOneI * pathSpan[j]);
 
-        return RealMatrix.FromOwnedArray(dimension, dimension, updated);
+                // Each sample adds to the whole row in turn, so every element still sums the samples in rank order.
+                var vecLimit = rowLen - (rowLen % vecWidth);
+                for (var k = 0; k < sampleCount; k++)
+                {
+                    var ySpan = ys[k].AsSpan();
+                    var scaled = factors[k] * ySpan[i];
+                    var scaledVec = new Vector<double>(scaled);
+                    var j = 0;
+                    for (; j < vecLimit; j += vecWidth)
+                    {
+                        var rVec = new Vector<double>(row.Slice(j));
+                        var yVec = new Vector<double>(ySpan.Slice(j));
+                        (rVec + (scaledVec * yVec)).CopyTo(row.Slice(j));
+                    }
+
+                    for (; j < rowLen; j++)
+                        row[j] += scaled * ySpan[j];
+                }
+
+                for (var j = 0; j < i; j++)
+                    updated[(j * dimension) + i] = row[j];
+            }
+
+            return RealMatrix.FromOwnedArray(dimension, dimension, updated);
+        }
+        finally
+        {
+            Array.Clear(ys, 0, sampleCount);
+            ArrayPool<double>.Shared.Return(factors);
+            ArrayPool<RealVector>.Shared.Return(ys);
+        }
     }
 
     private static (double Sum, double EffectiveCount) Summarize(ReadOnlySpan<double> weights)
