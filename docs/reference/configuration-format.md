@@ -155,6 +155,9 @@ A document stores a value independently of the setting that receives it. An edit
 | An enumeration                                           | The case-sensitive name of a member                                              |
 | `CountOrFraction`                                        | An integer count or a real fraction                                              |
 | `RealVector`, `ObjectiveVector`, `ValueArray<double>`    | A sequence of real numbers or exactly representable integers                     |
+| `IntegerVector`                                          | A sequence of 32-bit integers                                                    |
+| `Permutation`                                            | A sequence of the integers from zero, each once                                  |
+| `BoolVector`                                             | A sequence of booleans                                                           |
 | `TimeSpan`                                               | An object with the real number `Seconds`, such as `{"Seconds": 90}`              |
 
 - **A real number stays finite and nonzero.** A finite number that overflows the setting type to infinity is an error, and so is a nonzero number that rounds to zero. Negative zero, the infinities and NaN keep their meaning.

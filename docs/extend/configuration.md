@@ -109,7 +109,7 @@ The attribute takes the case-sensitive document key. `Validate` reports an attri
 
 Discovery does not ensure that every value of an instance can be saved. A delegate or a `CancellationToken` is a runtime value that the host supplies when it starts a run. Descriptions give it the `runtime` shape, and export reports it. [Configurations that hold delegates](/guide/fundamentals/configurations#configurations-that-hold-delegates) explains the consequences.
 
-A catalog converts booleans, text, characters, numbers and enumerations. A catalog that discovers the library also converts `CountOrFraction`, `RealVector`, `ObjectiveVector`, `TimeSpan` and lists of real numbers (`ValueArray<double>`). A setting of another type has the `unknown` shape until the catalog has a converter for it. [Add a setting type](/extend/configuration-advanced#add-a-setting-type) shows how to write one. Call `catalog.CheckExport(configuration)` to list what an instance cannot save.
+A catalog converts booleans, text, characters, numbers and enumerations. A catalog that discovers the library also converts `CountOrFraction`, `RealVector`, `IntegerVector`, `BoolVector`, `Permutation`, `ObjectiveVector`, `TimeSpan` and lists of real numbers (`ValueArray<double>`). A setting of another type has the `unknown` shape until the catalog has a converter for it. [Add a setting type](/extend/configuration-advanced#add-a-setting-type) shows how to write one. Call `catalog.CheckExport(configuration)` to list what an instance cannot save.
 
 ## How compatibility queries see your type
 

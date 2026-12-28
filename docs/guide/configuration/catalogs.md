@@ -82,7 +82,7 @@ With this catalog, `CheckBuild` accepts the complete document from [Constructing
 
 ## Add a setting type
 
-Numbers, Boolean values, text, characters and enumerations are built-in setting types. The core assembly adds converters for `RealVector`, `ObjectiveVector`, `ValueArray<double>`, `CountOrFraction` and `TimeSpan`, so scan it when your settings use them.
+Numbers, Boolean values, text, characters and enumerations are built-in setting types. The core assembly adds converters for `RealVector`, `IntegerVector`, `BoolVector`, `Permutation`, `ObjectiveVector`, `ValueArray<double>`, `CountOrFraction` and `TimeSpan`, so scan it when your settings use them.
 
 For a setting type from an assembly you do not scan, or a converter that needs constructor arguments, call `catalog.WithConverter(converter)`. It returns a new catalog and leaves the original unchanged. Use the returned catalog for descriptions, export and construction. [Advanced configuration authoring](/extend/configuration-advanced) shows how to write a converter and declare options.
 

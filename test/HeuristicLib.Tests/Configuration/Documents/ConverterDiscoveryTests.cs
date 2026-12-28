@@ -39,6 +39,9 @@ public sealed class ConverterDiscoveryTests
         // The scanned library already supplies them, so a host cannot register a second conversion for the same type.
         Should.Throw<ArgumentException>(() => Library.WithConverter(new RealVectorConverter()));
         Should.Throw<ArgumentException>(() => Library.WithConverter(new CountOrFractionConverter()));
+        Should.Throw<ArgumentException>(() => Library.WithConverter(new PermutationConverter()));
+        Should.Throw<ArgumentException>(() => Library.WithConverter(new IntegerVectorConverter()));
+        Should.Throw<ArgumentException>(() => Library.WithConverter(new BoolVectorConverter()));
         // A host that scans only its own assembly registers the library's converters like any other.
         Consumer.WithConverter(new RealVectorConverter()).WithConverter(new CountOrFractionConverter()).ShouldNotBeNull();
     }
