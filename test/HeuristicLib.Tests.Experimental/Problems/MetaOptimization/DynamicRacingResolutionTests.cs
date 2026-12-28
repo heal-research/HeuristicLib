@@ -291,31 +291,38 @@ public sealed class DynamicRacingResolutionTests
         mutator.Mutations.ShouldBe(expectedMutations);
     }
 
-    // A race that cannot end early runs until the epoch changes, also with a single contender, which has nobody to beat.
+    // Every contender evaluates one candidate per move, and a challenger's is worse than the incumbent's. The race starts
+    // in epoch 1 and ends after both moved once, unless the strength disables early termination or a single contender has
+    // nobody to beat. Then it runs until the epoch changes.
     [Theory]
-    [InlineData(1, double.NaN)]
-    [InlineData(1, 0.0)]
-    [InlineData(2, double.NaN)]
-    public async Task EarlyTerminationStrength_NeverEndsARaceForNaNOrZero(int racers, double strength)
+    [InlineData(2, 0.1, 1)]
+    [InlineData(2, 0.0, 2)]
+    [InlineData(2, double.NaN, 2)]
+    [InlineData(1, 0.1, 2)]
+    [InlineData(0, 0.1, 2)]
+    public async Task EarlyTermination_NeedsAPositiveStrengthAndTwoContenders(int racers, double strength, int expectedEpoch)
     {
         using var problem = new EpochProblem(epochLength: 4);
         problem.UpdateOnce();
         var racing = new DynamicRacingAlgorithm<
             int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>, LifetimeProbeAlgorithm>(
             new MetaSpace(new BoundedRealVectorSearchSpace(1, 0, 1), new IntegerVectorSearchSpace(1, [0], [1])),
-            new MetaCreator(), new MetaMutator(), new BestPopulationStateMerger<int>(),
-            _ => new() { Started = static () => { }, Disposed = static () => { } }, algorithm => algorithm.Evaluator)
+            new MetaCreator(), new CountingUpMutator(), new BestPopulationStateMerger<int>(),
+            (candidate, _) => new() { Candidate = () => candidate.Part2[0], Started = static () => { }, Disposed = static () => { } },
+            algorithm => algorithm.Evaluator)
         {
             NoRacers = racers,
             EarlyTerminationStrength = strength,
-            HallOfFameStrength = 0
+            HallOfFameStrength = 0,
+            ModelObservationInterval = 1,
+            MinimumModelObservationCount = 0
         };
         await using var stream = Run(ResolutionScope.Create(TestContext.Current.CancellationToken), racing, problem)
             .GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
         (await stream.MoveNextAsync()).ShouldBeTrue();
 
-        problem.CurrentEpoch.ShouldBe(2);
+        problem.CurrentEpoch.ShouldBe(expectedEpoch);
     }
 
     // A contender restarts after every move here, so each race evaluates in two runs of each of its three contenders.

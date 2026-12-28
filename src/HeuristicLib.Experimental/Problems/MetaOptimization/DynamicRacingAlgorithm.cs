@@ -63,7 +63,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
     public Func<MetaOptimizationGenotype, TAlgorithm?, TAlgorithm> AlgBuilder { get; init; }
     public Func<TAlgorithm, IOperator<Evaluation, TCandidate>> EvaluatorSelector { get; init; }
     /// <summary>Gets the number of contenders in each race. The expected value is at least two.</summary>
-    /// <remarks>One or less races the incumbent alone, and early termination, where it applies, ends such a race after one state.</remarks>
+    /// <remarks>One or less races the incumbent alone until the epoch ends, so the schedule has to end epochs.</remarks>
     public required int NoRacers { get; init; } = 2;
     /// <summary>
     /// Gets the probability that a challenger is an earlier winner instead of a mutated incumbent. The expected value
@@ -79,8 +79,8 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
     /// The expected value is in <c>[0, 1]</c>.
     /// </summary>
     /// <remarks>
-    /// Half of the share suffices for each contender. A value at most zero or <c>NaN</c> disables early termination, as
-    /// does a schedule that does not count evaluations.
+    /// Half of the share suffices for each contender. A value at most zero or <c>NaN</c> disables early termination, as do
+    /// a single contender and a schedule that does not count evaluations.
     /// </remarks>
     public double EarlyTerminationStrength { get; init; } = 0.1;
     /// <summary>
@@ -303,7 +303,8 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
         private bool CanTerminateRace(IReadOnlyList<Entry> entries)
         {
-            if (earlyTerminationStrength is not > 0)
+            // A single contender has no rival to lead, so its race lasts the whole epoch.
+            if (entries.Count < 2 || earlyTerminationStrength is not > 0)
                 return false;
 
             // Early termination projects a contender forward to the end of the epoch, so it needs a schedule that
