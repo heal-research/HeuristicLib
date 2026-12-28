@@ -152,6 +152,25 @@ public sealed class AlgorithmRandomStreamTests
     }
 
     [Fact]
+    public void RandomSearch_GivesEveryOperatorCallOfEveryBatchItsOwnStream()
+    {
+        var algorithm = new RandomSearch<RealVector>
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
+            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, SingleSolutionState<RealVector>>()),
+            MaximumCandidates = 6,
+            BatchSize = 2
+        };
+
+        Run(algorithm, new TestFunctionProblem(new SphereFunction(3)));
+
+        // Each of the three batches: create, refine, evaluate, intercept.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 * 4);
+    }
+
+    [Fact]
     public void TerminatedBy_GivesTheTerminatorItsOwnStream()
     {
         var algorithm = new GeneticAlgorithm<RealVector>

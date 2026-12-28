@@ -14,6 +14,7 @@ public class AlgorithmRefinementTests
 
         CreateAlgorithm(problem).Refiner.ShouldBeNull();
         CreateHillClimber(problem).Refiner.ShouldBeNull();
+        CreateRandomSearch(problem).Refiner.ShouldBeNull();
     }
 
     [Fact]
@@ -249,6 +250,8 @@ public class AlgorithmRefinementTests
             .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Population));
         yield return ("hill climber", refiner => ObjectiveVectorsOf((CreateHillClimber(problem) with { Refiner = refiner })
             .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Population));
+        yield return ("random search", refiner => ObjectiveVectorsOf((CreateRandomSearch(problem) with { Refiner = refiner })
+            .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Population));
         yield return ("evolution strategy", refiner => ObjectiveVectorsOf((CreateEvolutionStrategy(problem) with { Refiner = refiner })
             .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Population));
         yield return ("nsga2", refiner => ObjectiveVectorsOf((CreateNsga2(problem) with { Refiner = refiner })
@@ -288,6 +291,14 @@ public class AlgorithmRefinementTests
             Mutator = new GaussianMutator(0.1, 0.1),
             Direction = LocalSearchDirection.BestImprovement,
             MaxNeighbors = 4,
+            BatchSize = 2
+        };
+
+    private static RandomSearch<RealVector> CreateRandomSearch(TestFunctionProblem problem) =>
+        new()
+        {
+            Creator = new UniformDistributedCreator(problem.SearchSpace),
+            MaximumCandidates = 7,
             BatchSize = 2
         };
 

@@ -451,6 +451,22 @@ public class PractitionerUsageSpecs
     }
 
     [Fact]
+    public async Task RandomSearch_BaselineExample_UsesTheWholeEvaluationBudget()
+    {
+        var problem = CreateRastriginProblem(dimension: 4);
+        var baseline = RandomSearch.Create(new UniformDistributedCreator(), maximumCandidates: 250);
+        var evaluations = new Counter();
+        var run = baseline.CreateRun(problem, RandomNumberGenerator.Create(321),
+            [baseline.Evaluator.Invocations.CountingCandidates(evaluations)],
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        var best = (await run.CompleteAsync()).EvaluatedCandidate;
+
+        run.Result(evaluations).CurrentCount.ShouldBe(250);
+        problem.SearchSpace.Contains(best.Candidate).ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task HillClimber_BenchmarkExample_RunsToCompletion()
     {
         var problem = CreateRastriginProblem(dimension: 4);

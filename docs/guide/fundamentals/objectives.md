@@ -33,7 +33,7 @@ Use `MultiObjective.Create` to specify the directions. Its directions have no to
 
 Algorithms and operators differ in what they ask of the objective:
 
-- **Pairwise comparison.** `TournamentSelector`, `HillClimber`, `OrderedParentPairsSelector` and refiner improvement criteria use the total order when available, otherwise dominance. Use `ObjectiveVector.IsBetterThan(other, objective)` for the same behavior.
+- **Pairwise comparison.** `TournamentSelector`, `HillClimber`, `RandomSearch`, `OrderedParentPairsSelector` and refiner improvement criteria use the total order when available, otherwise dominance. Use `ObjectiveVector.IsBetterThan(other, objective)` for the same behavior.
 - **Ranking candidates** needs a total order. Elitism, `EvolutionStrategy`, `CMAEvolutionStrategy`, `BestSelector`, the rank selectors and `StagnationTerminator` are [refused before the run](/guide/fundamentals/invariants-and-validation#settings) on a problem without one.
 - **Repeated evaluations.** `RepeatingEvaluator` needs a total order for best, worst or median because it ranks whole vectors. Picking each coordinate’s best could invent an impossible result. The componentwise mean estimates expected values without ranking. Custom aggregators declare `RequiresTotalOrder`.
 

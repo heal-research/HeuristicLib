@@ -38,7 +38,7 @@ The distribution carries what the next generation needs to sample new vectors. T
 
 ## Single candidate states
 
-`HillClimber` yields `SingleSolutionState<TCandidate>`. Read its current solution from `EvaluatedCandidate`:
+`HillClimber` and `RandomSearch` yield `SingleSolutionState<TCandidate>`. It holds the current solution of a hill climber and the best candidate so far of a random search. Read it from `EvaluatedCandidate`:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/SearchStateDocumentationSpecs.cs#single-solution-states{csharp}
 
