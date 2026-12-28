@@ -28,9 +28,9 @@ public sealed record PipelineRefiner<TCandidate>
         public override IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
         {
             var current = candidates;
-            foreach (var (refiner, index) in childRefiners.Select((refiner, index) => (refiner, index)))
+            for (var index = 0; index < childRefiners.Length; index++)
             {
-                current = refiner.Refine(current, random.Fork(index));
+                current = childRefiners[index].Refine(current, random.Fork(index));
             }
 
             return current;

@@ -85,7 +85,8 @@ public sealed record WeightedIndexSampler : IDistribution<int>
         var minimumWeight = double.PositiveInfinity;
         var maximumWeight = 0.0;
         var rawTotal = 0.0;
-        foreach (var weight in weights)
+        var weightSpan = weights.AsSpan();
+        foreach (var weight in weightSpan)
         {
             if (double.IsPositiveInfinity(weight))
                 positiveInfinityCount++;
@@ -100,8 +101,8 @@ public sealed record WeightedIndexSampler : IDistribution<int>
 
         if (positiveInfinityCount > 0)
         {
-            if (positiveInfinityCount < weights.Count)
-                selectableIndices = GetSelectableIndices(weights, double.IsPositiveInfinity, positiveInfinityCount);
+            if (positiveInfinityCount < weightSpan.Length)
+                selectableIndices = GetPositiveInfinityIndices(weightSpan, positiveInfinityCount);
             return;
         }
 
@@ -110,23 +111,37 @@ public sealed record WeightedIndexSampler : IDistribution<int>
 
         if (minimumWeight.CompareTo(maximumWeight) == 0)
         {
-            if (positiveWeightCount < weights.Count)
-                selectableIndices = GetSelectableIndices(weights, static weight => weight > 0, positiveWeightCount);
+            if (positiveWeightCount < weightSpan.Length)
+                selectableIndices = GetPositiveIndices(weightSpan, positiveWeightCount);
             return;
         }
 
         // Dividing by the largest weight only guards a sum that overflows, or one so small that a draw times it would
         // lose precision as a subnormal. Otherwise the weights are summed as given, so [rate, 1 - rate] totals exactly
         // one and the first entry is chosen exactly when the draw is below rate.
-        var scale = double.IsFinite(rawTotal) && rawTotal >= SmallestUnscaledTotal ? 1.0 : maximumWeight;
-        cumulativeWeights = new double[weights.Count];
-        for (var i = 0; i < weights.Count; i++)
+        var unscaled = double.IsFinite(rawTotal) && rawTotal >= SmallestUnscaledTotal;
+        cumulativeWeights = new double[weightSpan.Length];
+        if (unscaled)
         {
-            var weight = weights[i];
-            if (weight > 0)
-                totalWeight += weight / scale;
+            for (var i = 0; i < weightSpan.Length; i++)
+            {
+                var weight = weightSpan[i];
+                if (weight > 0)
+                    totalWeight += weight;
 
-            cumulativeWeights[i] = totalWeight;
+                cumulativeWeights[i] = totalWeight;
+            }
+        }
+        else
+        {
+            for (var i = 0; i < weightSpan.Length; i++)
+            {
+                var weight = weightSpan[i];
+                if (weight > 0)
+                    totalWeight += weight / maximumWeight;
+
+                cumulativeWeights[i] = totalWeight;
+            }
         }
 
         if (cumulativeWeights[0] >= 0.75 * totalWeight)
@@ -139,6 +154,61 @@ public sealed record WeightedIndexSampler : IDistribution<int>
             throw new ArgumentException("Weights must not be empty. Use the count constructor for uniform sampling.", nameof(weights));
 
         return weights.Count;
+    }
+
+    internal bool TryGetConstantIndex(out int constantIndex)
+    {
+        if (Count == 1)
+        {
+            constantIndex = 0;
+            return true;
+        }
+
+        if (cumulativeWeights.Length == 0 && selectableIndices.Length == 1)
+        {
+            constantIndex = selectableIndices[0];
+            return true;
+        }
+
+        constantIndex = 0;
+        return false;
+    }
+
+    internal void SampleBatch(IRandomNumberGenerator random, Span<int> assignments, Span<int> counts, out bool allSame, out int firstChoice)
+    {
+        var n = assignments.Length;
+        if (cumulativeWeights.Length == 2 && cumulativeWeights[0] < totalWeight)
+        {
+            var threshold = cumulativeWeights[0];
+            var total = totalWeight;
+            var count0 = 0;
+            for (var i = 0; i < n; i++)
+            {
+                var choice = (random.NextDouble() * total) < threshold ? 0 : 1;
+                assignments[i] = choice;
+                count0 += 1 - choice;
+            }
+
+            counts[0] = count0;
+            counts[1] = n - count0;
+            firstChoice = assignments[0];
+            allSame = count0 == 0 || count0 == n;
+            return;
+        }
+
+        counts.Clear();
+        firstChoice = Sample(random);
+        assignments[0] = firstChoice;
+        counts[firstChoice] = 1;
+        allSame = true;
+        for (var i = 1; i < n; i++)
+        {
+            var choice = Sample(random);
+            assignments[i] = choice;
+            counts[choice]++;
+            if (choice != firstChoice)
+                allSame = false;
+        }
     }
 
     /// <summary>Samples an entry index in <c>[0, Count)</c>.</summary>
@@ -202,13 +272,26 @@ public sealed record WeightedIndexSampler : IDistribution<int>
         return 0;
     }
 
-    private static int[] GetSelectableIndices(IReadOnlyList<double> weights, Func<double, bool> isSelectable, int count)
+    private static int[] GetPositiveInfinityIndices(ReadOnlySpan<double> weights, int count)
     {
         var indices = new int[count];
         var resultIndex = 0;
-        for (var i = 0; i < weights.Count; i++)
+        for (var i = 0; i < weights.Length; i++)
         {
-            if (isSelectable(weights[i]))
+            if (double.IsPositiveInfinity(weights[i]))
+                indices[resultIndex++] = i;
+        }
+
+        return indices;
+    }
+
+    private static int[] GetPositiveIndices(ReadOnlySpan<double> weights, int count)
+    {
+        var indices = new int[count];
+        var resultIndex = 0;
+        for (var i = 0; i < weights.Length; i++)
+        {
+            if (weights[i] > 0)
                 indices[resultIndex++] = i;
         }
 

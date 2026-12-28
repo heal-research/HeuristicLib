@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Runtime.InteropServices;
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
@@ -58,59 +60,95 @@ public record CachingEvaluator<TCandidate, TKey>
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
         {
             var n = candidates.Count;
-            var results = new ObjectiveVector[n];
-            var uncachedCandidates = new List<TCandidate>();
-            var uncachedKeys = new List<TKey>();
-            var uncachedMap = new Dictionary<TKey, (int j, List<int> indices)>();
+            if (n == 0)
+                return [];
 
-            for (var i = 0; i < n; i++)
+            if (n == 1)
             {
-                var candidate = candidates[i];
-                var key = keySelector.SelectKey(candidate);
+                var single = candidates[0];
+                var singleKey = keySelector.SelectKey(single);
+                if (cache.TryGet(singleKey, out var cachedSingle))
+                    return [cachedSingle];
 
-                if (cache.TryGet(key, out var cached))
+                var evaluatedSingle = childEvaluator.Evaluate(candidates, random);
+                if (evaluatedSingle.Count != 1)
                 {
-                    results[i] = cached;
-                    continue;
+                    throw new InvalidOperationException(
+                        $"The evaluator returned {evaluatedSingle.Count} objective vectors for 1 distinct cache misses.");
                 }
 
-                if (!uncachedMap.TryGetValue(key, out var entry))
-                {
-                    var j = uncachedCandidates.Count;
-                    uncachedCandidates.Add(candidate);
-                    uncachedKeys.Add(key);
-                    uncachedMap.Add(key, (j, [i]));
-                }
-                else
-                {
-                    entry.indices.Add(i);
-                }
+                cache.Set(singleKey, evaluatedSingle[0]);
+                return evaluatedSingle;
             }
 
-            if (uncachedCandidates.Count == 0)
+            var results = new ObjectiveVector[n];
+            List<TCandidate>? uncachedCandidates = null;
+            List<TKey>? uncachedKeys = null;
+            Dictionary<TKey, int>? uncachedMap = null;
+            int[]? missSlots = null;
+            try
             {
+                for (var i = 0; i < n; i++)
+                {
+                    var candidate = candidates[i];
+                    var key = keySelector.SelectKey(candidate);
+
+                    if (cache.TryGet(key, out var cached))
+                    {
+                        results[i] = cached;
+                        if (missSlots is not null)
+                            missSlots[i] = -1;
+                        continue;
+                    }
+
+                    if (missSlots is null)
+                    {
+                        var initialCapacity = Math.Min(n - i, 16);
+                        uncachedCandidates = new List<TCandidate>(initialCapacity);
+                        uncachedKeys = new List<TKey>(initialCapacity);
+                        uncachedMap = new Dictionary<TKey, int>(initialCapacity);
+                        missSlots = ArrayPool<int>.Shared.Rent(n);
+                        missSlots.AsSpan(0, i).Fill(-1);
+                    }
+
+                    ref var slot = ref CollectionsMarshal.GetValueRefOrAddDefault(uncachedMap!, key, out var exists);
+                    if (!exists)
+                    {
+                        slot = uncachedCandidates!.Count;
+                        uncachedCandidates.Add(candidate);
+                        uncachedKeys!.Add(key);
+                    }
+
+                    missSlots[i] = slot;
+                }
+
+                if (uncachedCandidates is null)
+                    return results;
+
+                var newObjectiveVectors = childEvaluator.Evaluate(uncachedCandidates, random);
+                if (newObjectiveVectors.Count != uncachedKeys!.Count)
+                {
+                    throw new InvalidOperationException(
+                        $"The evaluator returned {newObjectiveVectors.Count} objective vectors "
+                        + $"for {uncachedKeys.Count} distinct cache misses.");
+                }
+
+                cache.SetBatch(uncachedKeys, newObjectiveVectors);
+
+                for (var i = 0; i < n; i++)
+                {
+                    var slot = missSlots![i];
+                    if (slot >= 0)
+                        results[i] = newObjectiveVectors[slot];
+                }
+
                 return results;
             }
-
-            var newObjectiveVectors = childEvaluator.Evaluate(uncachedCandidates, random);
-            if (newObjectiveVectors.Count != uncachedKeys.Count)
-                throw new InvalidOperationException($"The evaluator returned {newObjectiveVectors.Count} objective vectors for {uncachedKeys.Count} distinct cache misses.");
-
-            for (var k = 0; k < uncachedKeys.Count; k++)
+            finally
             {
-                cache.Set(uncachedKeys[k], newObjectiveVectors[k]);
+                if (missSlots is not null)
+                    ArrayPool<int>.Shared.Return(missSlots);
             }
-
-            foreach (var (_, entry) in uncachedMap)
-            {
-                var objectiveVector = newObjectiveVectors[entry.j];
-                foreach (var i in entry.indices)
-                {
-                    results[i] = objectiveVector;
-                }
-            }
-
-            return results;
         }
     }
 }

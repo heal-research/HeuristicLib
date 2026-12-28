@@ -71,17 +71,24 @@ public sealed record RepeatingEvaluator<TCandidate>
                 maxDegreeOfParallelism,
                 cancellationToken);
 
-            return Enumerable.Range(0, candidates.Count)
-                .Select(candidateIndex =>
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var objectiveVectors = new ObjectiveVector[repetitions];
-                    for (var repetition = 0; repetition < repetitions; repetition++)
-                        objectiveVectors[repetition] = repetitionResults[repetition][candidateIndex];
+            var count = candidates.Count;
+            if (count == 0)
+                return [];
 
-                    return aggregator.Aggregate(objectiveVectors, problem.Objective);
-                })
-                .ToArray();
+            var objective = problem.Objective;
+            var results = new ObjectiveVector[count];
+
+            for (var candidateIndex = 0; candidateIndex < count; candidateIndex++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var objectiveVectors = new ObjectiveVector[repetitions];
+                for (var repetition = 0; repetition < repetitions; repetition++)
+                    objectiveVectors[repetition] = repetitionResults[repetition][candidateIndex];
+
+                results[candidateIndex] = aggregator.Aggregate(objectiveVectors, objective);
+            }
+
+            return results;
         }
     }
 }

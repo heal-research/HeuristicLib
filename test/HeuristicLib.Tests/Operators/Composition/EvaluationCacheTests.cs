@@ -103,6 +103,19 @@ public sealed class EvaluationCacheTests
             .ShouldBe(keys);
     }
 
+    [Fact]
+    public void SetBatch_RespectsSizeLimitAndReplacesExistingKeys()
+    {
+        var cache = new EvaluationCache<int>(sizeLimit: 3);
+        ObjectiveVector[] values = [new(1), new(2), new(3), new(20), new(4)];
+
+        cache.SetBatch([1, 2, 3, 2, 4], values);
+
+        KeysIn(cache, [1, 2, 3, 4]).ShouldBe([2, 3, 4]);
+        cache.TryGet(2, out var updated).ShouldBeTrue();
+        updated.ShouldBe(new ObjectiveVector(20));
+    }
+
     private static void SetAll(EvaluationCache<int> cache, IEnumerable<int> keys)
     {
         foreach (var key in keys)

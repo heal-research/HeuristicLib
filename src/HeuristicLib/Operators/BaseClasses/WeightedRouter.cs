@@ -1,3 +1,6 @@
+using System.Buffers;
+using HEAL.HeuristicLib.Numerics;
+
 namespace HEAL.HeuristicLib.Operators;
 
 /// <summary>
@@ -34,27 +37,81 @@ public sealed class WeightedRouter<TChoice>
     /// <remarks>The handler receives a choice, the inputs of its batch and the random source of that batch.</remarks>
     public IReadOnlyList<TOutput> Route<TInput, TOutput>(IReadOnlyList<TInput> inputs, IRandomNumberGenerator random, Func<TChoice, IReadOnlyList<TInput>, IRandomNumberGenerator, IReadOnlyList<TOutput>> handle)
     {
-        var assignments = Assign(inputs.Count, random);
-        if (inputs.Count == 0)
+        var count = inputs.Count;
+        if (count == 0)
             return [];
-        if (IsSingleChoice(assignments))
-            return CheckCount(handle(choices[assignments[0]], inputs, random), inputs.Count);
 
-        var positions = GroupByChoice(assignments, out var batchStarts);
-        var groupedInputs = new TInput[inputs.Count];
-        for (var i = 0; i < groupedInputs.Length; i++)
-            groupedInputs[i] = inputs[positions[i]];
+        if (sampler.TryGetConstantIndex(out var constantChoice))
+            return CheckCount(handle(choices[constantChoice], inputs, random), count);
 
-        var results = new TOutput[inputs.Count];
-        for (var choice = 0; choice < choices.Length; choice++)
+        var choiceCount = choices.Length;
+        var rentedAssignments = StackAllocation.Fits<int>(count) ? null : ArrayPool<int>.Shared.Rent(count);
+        var rentedCounts = StackAllocation.Fits<int>(choiceCount) ? null : ArrayPool<int>.Shared.Rent(choiceCount);
+        try
         {
-            var start = batchStarts[choice];
-            var length = batchStarts[choice + 1] - start;
-            if (length > 0)
-                Scatter(handle(choices[choice], new ArraySegment<TInput>(groupedInputs, start, length), random.Fork(choice)), positions, start, length, results);
-        }
+            Span<int> assignments = rentedAssignments is not null ? rentedAssignments.AsSpan(0, count) : stackalloc int[count];
+            Span<int> counts = rentedCounts is not null ? rentedCounts.AsSpan(0, choiceCount) : stackalloc int[choiceCount];
+            sampler.SampleBatch(random, assignments, counts, out var allSame, out var firstChoice);
 
-        return results;
+            if (allSame)
+                return CheckCount(handle(choices[firstChoice], inputs, random), count);
+
+            if (choiceCount == 2)
+                return RouteBinary(inputs, assignments, counts[0], counts[1], random, handle);
+
+            var batches = new TInput[choiceCount][];
+            var batchPositions = new int[choiceCount][];
+            var rentedNext = StackAllocation.Fits<int>(choiceCount) ? null : ArrayPool<int>.Shared.Rent(choiceCount);
+            try
+            {
+                Span<int> next = rentedNext is not null ? rentedNext.AsSpan(0, choiceCount) : stackalloc int[choiceCount];
+                next.Clear();
+                for (var c = 0; c < choiceCount; c++)
+                {
+                    if (counts[c] > 0)
+                    {
+                        batches[c] = new TInput[counts[c]];
+                        batchPositions[c] = new int[counts[c]];
+                    }
+                }
+
+                for (var i = 0; i < count; i++)
+                {
+                    var c = assignments[i];
+                    var slot = next[c]++;
+                    batches[c][slot] = inputs[i];
+                    batchPositions[c][slot] = i;
+                }
+            }
+            finally
+            {
+                if (rentedNext is not null)
+                    ArrayPool<int>.Shared.Return(rentedNext);
+            }
+
+            var results = new TOutput[count];
+            for (var choice = 0; choice < choiceCount; choice++)
+            {
+                var length = counts[choice];
+                if (length == 0)
+                    continue;
+
+                var batchResults = handle(choices[choice], batches[choice], random.Fork(choice));
+                CheckCount(batchResults, length);
+                var pos = batchPositions[choice];
+                for (var i = 0; i < length; i++)
+                    results[pos[i]] = batchResults[i];
+            }
+
+            return results;
+        }
+        finally
+        {
+            if (rentedAssignments is not null)
+                ArrayPool<int>.Shared.Return(rentedAssignments);
+            if (rentedCounts is not null)
+                ArrayPool<int>.Shared.Return(rentedCounts);
+        }
     }
 
     /// <summary>Routes each of <paramref name="count"/> items to a choice and returns the results in item order.</summary>
@@ -62,76 +119,120 @@ public sealed class WeightedRouter<TChoice>
     public IReadOnlyList<TOutput> Route<TOutput>(int count, IRandomNumberGenerator random, Func<TChoice, IReadOnlyList<int>, IRandomNumberGenerator, IReadOnlyList<TOutput>> handle)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
-        var assignments = Assign(count, random);
         if (count == 0)
             return [];
 
-        var positions = GroupByChoice(assignments, out var batchStarts);
-        if (IsSingleChoice(assignments))
-            return CheckCount(handle(choices[assignments[0]], positions, random), count);
-
-        var results = new TOutput[count];
-        for (var choice = 0; choice < choices.Length; choice++)
+        if (sampler.TryGetConstantIndex(out var constantChoice))
         {
-            var start = batchStarts[choice];
-            var length = batchStarts[choice + 1] - start;
-            if (length > 0)
-                Scatter(handle(choices[choice], new ArraySegment<int>(positions, start, length), random.Fork(choice)), positions, start, length, results);
+            var allPositions = new int[count];
+            for (var i = 0; i < count; i++)
+                allPositions[i] = i;
+            return CheckCount(handle(choices[constantChoice], allPositions, random), count);
         }
 
-        return results;
+        var choiceCount = choices.Length;
+        var rentedAssignments = StackAllocation.Fits<int>(count) ? null : ArrayPool<int>.Shared.Rent(count);
+        var rentedCounts = StackAllocation.Fits<int>(choiceCount) ? null : ArrayPool<int>.Shared.Rent(choiceCount);
+        try
+        {
+            Span<int> assignments = rentedAssignments is not null ? rentedAssignments.AsSpan(0, count) : stackalloc int[count];
+            Span<int> counts = rentedCounts is not null ? rentedCounts.AsSpan(0, choiceCount) : stackalloc int[choiceCount];
+            sampler.SampleBatch(random, assignments, counts, out var allSame, out var firstChoice);
+
+            if (allSame)
+            {
+                var allPositions = new int[count];
+                for (var i = 0; i < count; i++)
+                    allPositions[i] = i;
+                return CheckCount(handle(choices[firstChoice], allPositions, random), count);
+            }
+
+            var batchPositions = new int[choiceCount][];
+            var rentedNext = StackAllocation.Fits<int>(choiceCount) ? null : ArrayPool<int>.Shared.Rent(choiceCount);
+            try
+            {
+                Span<int> next = rentedNext is not null ? rentedNext.AsSpan(0, choiceCount) : stackalloc int[choiceCount];
+                next.Clear();
+                for (var c = 0; c < choiceCount; c++)
+                {
+                    if (counts[c] > 0)
+                        batchPositions[c] = new int[counts[c]];
+                }
+
+                for (var i = 0; i < count; i++)
+                {
+                    var c = assignments[i];
+                    batchPositions[c][next[c]++] = i;
+                }
+            }
+            finally
+            {
+                if (rentedNext is not null)
+                    ArrayPool<int>.Shared.Return(rentedNext);
+            }
+
+            var results = new TOutput[count];
+            for (var choice = 0; choice < choiceCount; choice++)
+            {
+                var length = counts[choice];
+                if (length == 0)
+                    continue;
+
+                var pos = batchPositions[choice];
+                var batchResults = handle(choices[choice], pos, random.Fork(choice));
+                CheckCount(batchResults, length);
+                for (var i = 0; i < length; i++)
+                    results[pos[i]] = batchResults[i];
+            }
+
+            return results;
+        }
+        finally
+        {
+            if (rentedAssignments is not null)
+                ArrayPool<int>.Shared.Return(rentedAssignments);
+            if (rentedCounts is not null)
+                ArrayPool<int>.Shared.Return(rentedCounts);
+        }
     }
 
     // The same choices and weights with the choices typed as TOther, such as children resolved as executors.
-    internal WeightedRouter<TOther> Cast<TOther>() where TOther : class =>
-        new(choices.Select(choice => (TOther)(object)choice!).ToArray(), sampler);
-
-    private int[] Assign(int count, IRandomNumberGenerator random)
+    internal WeightedRouter<TOther> Cast<TOther>()
+        where TOther : class
     {
-        var assignments = new int[count];
-        for (var i = 0; i < count; i++)
-            assignments[i] = sampler.Sample(random);
-
-        return assignments;
+        return new(choices.Select(choice => (TOther)(object)choice!).ToArray(), sampler);
     }
 
-    private static bool IsSingleChoice(int[] assignments)
+    private TOutput[] RouteBinary<TInput, TOutput>(
+        IReadOnlyList<TInput> inputs,
+        ReadOnlySpan<int> assignments,
+        int count0,
+        int count1,
+        IRandomNumberGenerator random,
+        Func<TChoice, IReadOnlyList<TInput>, IRandomNumberGenerator, IReadOnlyList<TOutput>> handle)
     {
-        for (var i = 1; i < assignments.Length; i++)
+        var batch0 = new TInput[count0];
+        var batch1 = new TInput[count1];
+        var i0 = 0;
+        var i1 = 0;
+        for (var i = 0; i < assignments.Length; i++)
         {
-            if (assignments[i] != assignments[0])
-                return false;
+            if (assignments[i] == 0)
+                batch0[i0++] = inputs[i];
+            else
+                batch1[i1++] = inputs[i];
         }
 
-        return true;
-    }
+        var res0 = CheckCount(handle(choices[0], batch0, random.Fork(0)), count0);
+        var res1 = CheckCount(handle(choices[1], batch1, random.Fork(1)), count1);
 
-    /// <summary>
-    /// Returns the item positions ordered by their assigned choice. The batch of choice <c>c</c> occupies
-    /// <c>[batchStarts[c], batchStarts[c + 1])</c> of the result.
-    /// </summary>
-    private int[] GroupByChoice(int[] assignments, out int[] batchStarts)
-    {
-        batchStarts = new int[choices.Length + 1];
-        foreach (var choice in assignments)
-            batchStarts[choice + 1]++;
+        var results = new TOutput[assignments.Length];
+        i0 = 0;
+        i1 = 0;
+        for (var i = 0; i < assignments.Length; i++)
+            results[i] = assignments[i] == 0 ? res0[i0++] : res1[i1++];
 
-        for (var choice = 0; choice < choices.Length; choice++)
-            batchStarts[choice + 1] += batchStarts[choice];
-
-        var nextSlots = batchStarts[..^1];
-        var positions = new int[assignments.Length];
-        for (var position = 0; position < assignments.Length; position++)
-            positions[nextSlots[assignments[position]]++] = position;
-
-        return positions;
-    }
-
-    private static void Scatter<TOutput>(IReadOnlyList<TOutput> batchResults, int[] positions, int start, int length, TOutput[] results)
-    {
-        CheckCount(batchResults, length);
-        for (var i = 0; i < length; i++)
-            results[positions[start + i]] = batchResults[i];
+        return results;
     }
 
     private static IReadOnlyList<TOutput> CheckCount<TOutput>(IReadOnlyList<TOutput> batchResults, int batchSize) =>
