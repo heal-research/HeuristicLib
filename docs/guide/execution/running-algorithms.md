@@ -11,6 +11,7 @@ Start with a completion method when you only need the final state. Choose stream
 | Final search state              | `algorithm.RunToCompletion(problem, random)` or `RunToCompletionAsync` | [Run to completion or stream](#run-to-completion-or-stream)                                    |
 | Progress from a fresh execution | `algorithm.RunStreaming(problem, random)`                              | [Run to completion or stream](#run-to-completion-or-stream)                                    |
 | Retain control of one execution | `algorithm.CreateRun(problem, random)`                                 | [Explicit runs](#explicit-runs-for-control-and-analysis)                                       |
+| A run in the background         | `RunSession.Create(token => algorithm.CreateRun(...))`                 | [Background runs](#keep-a-run-going-in-the-background)                                         |
 | Analysis results                | Pass analyzers to `CreateRun`, then use `run.Result`                   | [Analysis](#explicit-runs-for-control-and-analysis) and [run results](#read-run-bound-results) |
 
 Executor construction happens automatically. You do not need to manage those steps to use any of these entry points.
@@ -209,6 +210,42 @@ Successful cleanup sets `Completed`. Exceptions propagate after disposal. `Opera
 `run.Failure` keeps the exception of a `Failed` run. `run.LastState` keeps the last state the run yielded, or null if there was none. Both can be read from any thread, so a caller that did not read the stream learns how the run ended.
 
 The run is still `Running` while it cleans up. Once `LifecycleState` is `Completed`, `Canceled` or `Failed`, its results no longer change, so another thread that waits for the end can read them. A canceled run ends as `Canceled` even if cleaning up its iterator throws. [Experiment runs](/guide/execution/experiments#pause-or-cancel-an-experiment) pause, resume and cancel the same way.
+
+## Keep a run going in the background
+
+A run computes only while someone reads its stream. A `RunSession` reads it on the thread pool, so the run continues while callers come and go, such as the requests of a web server or a window that the user closes and opens again.
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunSessionDocumentationSpecs.cs#run-session{csharp}
+
+Pass the token to `CreateRun`, because `session.Cancel()` cancels it. Without it, `Cancel()` cannot interrupt an iteration, and the run stays paused without cleaning up. `Create` also takes an initial state.
+
+`Follow` yields the current status at once, then the newest one after each new search state or status change, and ends with the final status. The state you read from `session.Run` is at least as new. An observer that is slower than the run misses the states in between and never holds the run up. Attach an [analyzer](./observability-and-analysis) when you need all of them.
+
+To wait for the end, take the last status. This also works when the run has already ended:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunSessionDocumentationSpecs.cs#run-session-end{csharp}
+
+A failure is stored in the status and never thrown at an observer.
+
+### Control a run from several callers
+
+Any thread can call these methods at any time. They return `false` when the request comes too late.
+
+| Request          | Ready              | Running                          | Pausing                | Paused             | Canceling | Ended   |
+| ---------------- | ------------------ | -------------------------------- | ---------------------- | ------------------ | --------- | ------- |
+| `Start()`        | Starts             | No effect                        | Withdraws the pause    | Continues          | `false`   | `false` |
+| `RequestPause()` | No effect          | Pauses after the iteration       | No effect              | No effect          | `false`   | `false` |
+| `Cancel()`       | Ends as `Canceled` | Aborts, also within an iteration | Aborts in the same way | Ends as `Canceled` | No effect | `false` |
+
+A canceled run can still end as `Completed` when it was about to, or as `Failed` when it throws another exception or cannot be built.
+
+`status.PauseRequested` is true until the pause takes effect. `status.CancelRequested` stays true after the end. Once `status.HasEnded` is true, the run no longer executes, and its last state and results stay as they are.
+
+- **Control the run only through the session.** Reading the stream of `session.Run` takes the run away from the session. The session can then end as `Failed` while the run goes on, and can no longer cancel it.
+- **Cancel a paused run that you no longer need.** Its algorithm cleans up only then.
+- **An operator that ignores the token keeps the run `Running`** until it returns, as without a session.
+
+A session has no name, queue or time limit and saves nothing. Your application decides when to start a run and how long to keep it. [Experiments](./experiments#run-an-experiment-in-the-background) can have a session too.
 
 ## Next steps
 

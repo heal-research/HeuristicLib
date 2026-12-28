@@ -193,7 +193,7 @@ See [Configuration](#configuration), [Operation](#operation), [Run](#run).
 
 A run is the object that owns one logical execution.
 
-An `AlgorithmRun` executes one algorithm configuration on a problem. Child algorithms and operators participate in the run of the algorithm the user started, unless they are explicitly started as separate runs.
+An `AlgorithmRun` executes one algorithm configuration on a problem. Child algorithms and operators participate in the run of the algorithm the user started, unless they are explicitly started as separate runs. A `RunSession` keeps a run going in the background for several callers.
 
 See [Algorithm](#algorithm), [Executor](#executor), [Run result](#run-result), [Search state](#search-state).
 

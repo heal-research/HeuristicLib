@@ -117,6 +117,14 @@ Leaving the loop also waits for active iterations but drops unread states. `With
 Pause requests outside streaming have no effect. Under `Stream`, pausing one trial lets the others finish before the experiment pauses. `StartTrials` and `Complete` continue that trial. [Run request priority](./running-algorithms#several-requests-at-once) applies.
 :::
 
+## Run an experiment in the background
+
+A [run session](./running-algorithms#keep-a-run-going-in-the-background) also executes an experiment. Observers read the trials, and `Follow` reports each new state of any trial.
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunSessionDocumentationSpecs.cs#experiment-session{csharp}
+
+Every trial keeps its last state and results, also when the experiment is canceled. Trials run ahead of the session, so an experiment that you pause right after its start can stop before its first iteration or compute a few more.
+
 ## Run lifecycle
 
 `CreateRun` returns a `Ready` experiment with one run per trial. Supply an initial state only at startup. It applies to every trial, including those started after a pause.
