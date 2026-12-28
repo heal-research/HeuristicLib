@@ -104,6 +104,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                         { text: "Operator composition", link: "/guide/fundamentals/operator-composition" },
                         { text: "Validation and invariants", link: "/guide/fundamentals/invariants-and-validation" },
                         { text: "Analyzers and observations", link: "/guide/execution/observability-and-analysis" },
+                        { text: "Publish results", link: "/guide/execution/published-results" },
                     ],
                 },
                 {

@@ -83,6 +83,8 @@ On a caching evaluator, count at the outer boundary for requests or at the inner
 
 ### Read a trace while a run is active
 
+To show results in a program outside your application, [publish them as tables](./published-results).
+
 For live progress, get `var result = run.Result(trace);` once per run before the loop. Read `result.SampleCount` or `result.Latest` without copying the history. Before the first entry, `Latest` is null. Read the value and its clock readings from the same entry so they stay together even if another observation arrives.
 
 Use `Snapshot()` when you need a stable copy of the retained history. Project that snapshot with `By(clock)` to read one axis at a time. For a dashboard, you can [monitor the latest value per trial](./experiments#monitor-trial-progress).
@@ -134,7 +136,7 @@ Rank with `Best` or `BestMedianWorst` using `observation.Problem.Objective` for 
 
 ## Accumulating analyzers
 
-`source.Aggregate(create, update)` builds one mutable summary per run. Updates are serialized. Read `run.Result(summary).Value` after completion unless your state supports concurrent reads.
+`source.Aggregate(create, update)` builds one mutable summary per run. Updates are serialized. Read `run.Result(summary).Value` after completion. During the run, copy what you need between two updates with `run.Result(summary).Read(state => ...)`.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-accumulating-analyzer{csharp}
 
@@ -256,6 +258,7 @@ The callback runs on the thread that invoked the operator, inside the wrapped in
 
 ## Next steps
 
+- [Publish results to other programs](./published-results) lets a web page or a notebook follow a run.
 - [Experiments](/guide/execution/experiments) applies analysis to repeated runs and parameter grids.
 - [Analyzers and traces](/reference/analyzers) lists every source, analyzer, clock and retention.
 - [Writing wrappers](/extend/writing-wrappers) shows complete typed and general wrapper examples and their placement.

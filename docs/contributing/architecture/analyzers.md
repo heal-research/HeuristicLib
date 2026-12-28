@@ -65,11 +65,11 @@ The observation is a semantic choice. `ObservedOperator` and `ObservedAlgorithm`
 
 ## Accumulating analyzers
 
-A trace keeps a history of immutable values. A mutable summary over one observation type uses `source.Aggregate(create, update)` or `Analyzer.Aggregate(sources, create, update)`. Each run owns an `Aggregate<TState>` whose `Value` is the plain state created by the factory. The result serializes updates, so the update function needs no synchronization. Reading live state during execution is the state type's concern. Retention and clocks do not apply to it: one current state has no moment of its own. These analyzers hold delegates, making configurations that hold them nonserializable. [Accumulating analyzers](/guide/execution/observability-and-analysis#accumulating-analyzers) shows an example.
+A trace keeps a history of immutable values. A mutable summary over one observation type uses `source.Aggregate(create, update)` or `Analyzer.Aggregate(sources, create, update)`. Each run owns an `Aggregate<TState>` whose `Value` is the plain state created by the factory. The result serializes updates, so the update function needs no synchronization. `Aggregate.Read` passes the state to a function between two updates, so a copy can be taken during execution. Reading `Value` during execution is the state type's concern. Retention and clocks do not apply to it: one current state has no moment of its own. These analyzers hold delegates, making configurations that hold them nonserializable. [Accumulating analyzers](/guide/execution/observability-and-analysis#accumulating-analyzers) shows an example.
 
 An `ObservedOperator` or `ObservedAlgorithm` wrapper holds its `Receiver`, an `IObservationReceiver<TObservation>`, and binds the recorder during construction. An analyzer implements this interface for every observation type it accepts. Other placed nodes, such as clocks that observe, implement it too. A callback-only receiver may publish no result.
 
-An analyzer over several observation types derives from `Analyzer<TResult>` and implements `IObservationReceiver<T>` for each type. Its `CreateExecutionNode(ResolutionScope)` creates an empty result implementing `IRunResult`, and each `CreateRecorder(RunResults)` looks it up with `results.Result(this)`. Experimental's `GenealogyAnalyzer` combines crossover, mutation and algorithm iteration observations to build a `GenealogyGraph`. Rank composes that analyzer, placing genealogy after its own iteration hook so the generation closes before ranks are read. Synchronization belongs to the run-created result or collector. Read a live front, genealogy graph, rank state or performance summary after execution has stopped. Copying it on each read is not part of the contract.
+An analyzer over several observation types derives from `Analyzer<TResult>` and implements `IObservationReceiver<T>` for each type. Its `CreateExecutionNode(ResolutionScope)` creates an empty result implementing `IRunResult`, and each `CreateRecorder(RunResults)` looks it up with `results.Result(this)`. Experimental's `GenealogyAnalyzer` combines crossover, mutation and algorithm iteration observations to build a `GenealogyGraph`. Rank composes that analyzer, placing genealogy after its own iteration hook so the generation closes before ranks are read. Synchronization belongs to the run-created result or collector. A front, genealogy graph, rank state or performance summary can be read during execution through `Read`, which copies the rows that changed since a cursor ([Published tables](#published-tables)). Their other collections are live views to read after execution has stopped.
 
 ## Objective comparison and publication
 
@@ -79,11 +79,24 @@ An observation carries the problem because each observed executor is bound to it
 
 Each trace result serializes value computation, retention and publication. A result collecting several concurrent boundaries must synchronize its updates.
 
-The result lock protects concurrent collection and live reads. Trace storage is an ordinary list, copied when a snapshot or projection is requested. Clock readings are obtained once per result in a fixed column layout shared by every entry. Each retained entry stores one row of boxed times.
+The result lock protects concurrent collection and live reads. Trace storage is an ordinary list, copied when a snapshot or projection is requested. A read from a cursor copies only the entries that were added or replaced. Clock readings are obtained once per result in a fixed column layout shared by every entry. Each retained entry stores one row of boxed times.
 
 Entries contain immutable values. Stopping, canceling or failing a run leaves its results available.
 
 Analyzers, results and resolution scopes have no automatic disposal contract. Deferred execution can retain its scope and result table. Dependencies requiring cleanup need an explicit lifecycle owner.
+
+## Published tables
+
+A program outside the process cannot use `run.Result(analyzer)`, because it has neither the analyzer instance nor the .NET types. The application therefore names what it publishes. A `ResultProjection` joins a name, an analyzer and columns, and `ResultProjections` holds those of one problem. [Publish results to other programs](/guide/execution/published-results) shows the use.
+
+- **Every published result can be read during the run.** A table reads its rows through an `IRowSource<TRow>`, which most results implement and which returns rows from a cursor under the lock that recording holds. The rows are immutable, and columns are computed after the lock is released. The row function of an aggregate runs under the lock, because it reads mutable state, but only once after each update that a reader finds.
+- **The client follows one rule for every result.** It keeps the first rows, drops the others and appends. Only the source knows whether a result grows, replaces its last row or changes everywhere.
+- **A cursor names the first rows of a state, which can be fewer than that state had.** Sources accept such a cursor, so a page can be limited in size without a change to them.
+- **Cursors carry the identity of the opened table.** Any other table sends everything, so a cursor of an earlier process or another run never gives wrong rows.
+- **A projection is no configuration.** It holds functions and is not placed, resolved or saved. The run knows nothing about it, and attaching the analyzers stays with the caller, who also decides their order.
+- **Structured values use the converters of the configuration documents.** One stored form of a candidate serves both.
+
+The tables of a specialized analyzer belong beside it, such as `ToTable` of the Experimental front and genealogy analyzers.
 
 ## Naming and placement
 

@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Analysis;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib;
@@ -8,8 +9,8 @@ namespace HEAL.HeuristicLib;
 /// </summary>
 /// <remarks>
 /// Each run creates its own front. It merges observations from several evaluators into one front, rather than
-/// retaining a front snapshot after every observation. The front is an accumulator, so read it once the run has
-/// finished.
+/// retaining a front snapshot after every observation. <see cref="ToTable"/> publishes the front for programs that follow the
+/// run.
 /// </remarks>
 public sealed class ParetoFrontAnalyzer<T> : Analyzer<ParetoFront<T>>, IObservationReceiver<EvaluationObservation<T>>
 {
@@ -43,4 +44,19 @@ public sealed class ParetoFrontAnalyzer<T> : Analyzer<ParetoFront<T>>, IObservat
 
     private static Action<EvaluationObservation<T>> Record(ParetoFront<T> front) =>
         observation => front.AddPoints(observation.Candidates.ToEvaluated(observation.ObjectiveVectors));
+
+    /// <summary>
+    /// Publishes the front as a table with one row for each point: a <c>candidate</c> column and an <c>objective</c> column for
+    /// each objective, with the directions of this analyzer.
+    /// </summary>
+    /// <param name="name">Unique among the results that are published together.</param>
+    /// <param name="converter">Stores a candidate, such as <see cref="RealVectorConverter"/>.</param>
+    public ResultProjection ToTable(string name, IConfigurationValueConverter<T> converter)
+    {
+        return ResultProjection.Create<ParetoFront<T>, EvaluatedCandidate<T>>(name, this, front => front, columns =>
+        [
+            columns.Structured("candidate", point => point.Candidate, converter),
+            .. columns.Objectives("objective", point => point.ObjectiveVector, Objective)
+        ]);
+    }
 }

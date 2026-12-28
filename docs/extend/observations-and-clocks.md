@@ -32,6 +32,24 @@ The first iteration is the initial population, which the mutator has not touched
 
 For built-in alternatives, see [analysis tools](/guide/execution/observability-and-analysis). For a new operation, see [Make the operation observable](/extend/defining-operations#make-the-operation-observable).
 
+## Publish the result
+
+To let programs outside the application [follow your result](/guide/execution/published-results), implement `IRowSource<TRow>` on it. `Read` returns what a reader has to change since its cursor. For a list that only grows, the reader keeps its rows and receives the others:
+
+<<< ../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-row-source{csharp}
+
+Name the table and its columns with `ResultProjection.Create`:
+
+<<< ../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-row-source-usage{csharp}
+
+Three rules keep every reader correct:
+
+- **Read the rows and the version under the lock that recording holds.** Otherwise a reader can receive half of an update.
+- **Count each change that a reader could miss in the version.** Appending a row needs no count, because the number of rows shows it. Replacing or removing a row does. When the version of the cursor differs, keep only the rows that cannot have changed since, or none.
+- **Return rows that never change.** They are used after the lock is released.
+
+A reader can have fewer rows than the state of its version had, so never assume that a cursor names a complete state. Keep nothing for a cursor that has more rows than there are or a newer version than the present one.
+
 ## Save an analyzer with the algorithm
 
 An analyzer that is placed in an algorithm can be [saved with it](/guide/configuration/persistence#save-an-analysis-with-the-search) like any other configuration. Give it a `[Configuration]` identifier, one public constructor for the catalog and parameter declarations, as [Authoring discoverable configurations](/extend/configuration) describes.

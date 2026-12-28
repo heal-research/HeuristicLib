@@ -31,6 +31,18 @@ Pass an analyzer to `CreateRun` and read its result with `run.Result(analyzer)`.
 
 Each trace and best-so-far analyzer takes optional `clocks` and `retention` arguments. A best-so-far curve point carries its `Evaluations`, `Value` and `Candidate`. A trace offers `SampleCount`, `Latest`, `Snapshot()` and `By(clock)`.
 
+### Published tables
+
+These methods publish the result of an analyzer as a table for other programs. List the tables in a `ResultProjections` and [open them for each run](/guide/execution/published-results).
+
+| Method                                                   | Rows of the table                                                                         |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `best.ToTable(name)` or `best.ToTable(name, columns)`    | The retained points of a best-so-far analyzer                                             |
+| `best.ToLatest(name, row, columns)`                      | One row computed from the latest point                                                    |
+| `trace.ToTable(name, columns)`                           | The retained entries of a trace                                                           |
+| `aggregate.ToTable(name, rows, columns)`                 | The rows you read from the state, all again after an update                               |
+| `ResultProjection.Create(name, analyzer, rows, columns)` | The rows of an [analyzer of your own](/extend/observations-and-clocks#publish-the-result) |
+
 ## Clocks
 
 A clock gives each recorded entry its time. Pass clocks in the `clocks` argument of a trace.

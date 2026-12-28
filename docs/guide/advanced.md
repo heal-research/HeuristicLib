@@ -27,6 +27,10 @@ If the new search finishes sooner, it may have evaluated fewer candidates, reuse
 
 When the choice of algorithm comes from an editor or a file, use [configuration discovery and persistence](/guide/configuration/) to inspect the available components and build a search from the selected settings.
 
+## Show a run to another program
+
+When a web page or a notebook has to follow a run, [publish its results as tables](./execution/published-results).
+
 ## When to write a component
 
 If the change fits an existing operator, wrapper or analyzer, keep the algorithm’s search loop. [Choose an extension point](/extend/#choose-an-extension-point) when the behavior you need is missing. For the implementation rules behind these examples, see the [contributor architecture guide](/contributing/architecture/).

@@ -717,7 +717,7 @@ For example, `ExpressionDraft` takes an `ExpressionTreeSearchSpace` to resolve s
 A program imports the main namespace and one namespace for each choice it makes: the algorithm, the representation and the problem.
 
 - Give a choice one namespace. Do not split it into small public namespaces that a user has to import together.
-- The main namespace, the base class namespaces and `Execution` do not depend on a choice or on `Composition`. They may use `Numerics`, `Random` and the configuration attributes. In the main namespace, only the files in `Analysis` and `Observation` use the `Analysis` namespace, counters or timers.
+- The main namespace, the base class namespaces and `Execution` do not depend on a choice or on `Composition`. They may use `Numerics`, `Random` and the configuration attributes. Files in `Analysis` may also use `ConfigurationValue` and `IConfigurationValueConverter<T>`, to publish values in their stored form. In the main namespace, only the files in `Analysis` and `Observation` use the `Analysis` namespace, counters or timers.
 - Keep base classes out of the main namespace, so users see `IOperator` without `Operator` next to it.
 - The first source folder is a concept, such as `Algorithms`, `Operators`, `Representations` or `Problems`, and holds everything about it. Its own files are in the main namespace.
 - A choice has a folder in its concept, and the concept is not part of the namespace: `Representations/RealVectors` is `HEAL.HeuristicLib.RealVectors`. Base classes for users' own components are in the concept's `BaseClasses` folder: `Operators/BaseClasses` is `HEAL.HeuristicLib.Operators`.

@@ -6,10 +6,10 @@ namespace HEAL.HeuristicLib.DynamicProblems;
 
 /// <summary>The completed epochs and fitted prediction collected during one run.</summary>
 /// <remarks>
-/// Read the live accumulator after execution has stopped. An epoch is published only when a nonempty batch from a
-/// different epoch is observed; the last observed epoch is not published when execution ends.
+/// <see cref="Read"/>, <see cref="Performance"/> and <see cref="Prediction"/> are safe during the run. An epoch is published
+/// only when a nonempty batch from a different epoch is observed; the last observed epoch is not published when execution ends.
 /// </remarks>
-public sealed class BestBeforeChangePerformance<TCandidate> : IRunResult
+public sealed class BestBeforeChangePerformance<TCandidate> : IRunResult, IRowSource<BestBeforeChangePerformanceEntry<TCandidate>>
 {
     private readonly Lock sync = new();
     private readonly List<BestBeforeChangePerformanceEntry<TCandidate>> bestBeforeChange = [];
@@ -27,9 +27,19 @@ public sealed class BestBeforeChangePerformance<TCandidate> : IRunResult
     private int PredictionEpochMultiplier { get; }
 
     /// <summary>
-    /// The best candidate of each published epoch, in observation order; this is a live view.
+    /// The best candidate of each published epoch, in observation order; this is a live view to read once the run has finished.
     /// </summary>
     public IReadOnlyList<BestBeforeChangePerformanceEntry<TCandidate>> BestBeforeChange => bestBeforeChange;
+
+    /// <summary>Copies the entries of the epochs that were published since an earlier read.</summary>
+    public RowSlice<BestBeforeChangePerformanceEntry<TCandidate>> Read(ResultCursor since)
+    {
+        lock (sync)
+        {
+            var keep = since.Version == 0 && since.Rows <= bestBeforeChange.Count ? since.Rows : 0;
+            return new(keep, 0, [.. bestBeforeChange.Skip(keep)]);
+        }
+    }
 
     /// <summary>The mean selected objective value across published epochs, or <see cref="double.NaN"/> before any is published.</summary>
     public double Performance

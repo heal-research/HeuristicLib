@@ -531,6 +531,35 @@ public sealed class LayerDependencyTests
             .ShouldBe(["src/HeuristicLib/Configuration/Declarations/DeclarationProbe.cs | Declarations -> Configuration"]);
     }
 
+    [Fact]
+    public void SemanticCheck_AllowsOnlyStoredValuesOfHostingAndOnlyInAnalysis()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var (compilation, _) = CreateMainCompilation(repositoryRoot);
+        var stored = Probe("Analysis/Results/StoredProbe.cs",
+            "private ConfigurationValue.Sequence? value; private IConfigurationValueConverter<int>? converter;");
+        var converter = Probe("Analysis/Results/ConverterProbe.cs", "private PermutationConverter? converter;");
+        var catalog = Probe("Analysis/Results/CatalogProbe.cs", "private ConfigurationCatalog? catalog;");
+        var elsewhere = Probe("Problems/ElsewhereProbe.cs", "private ConfigurationValue? value;");
+        compilation = compilation.AddSyntaxTrees(stored, converter, catalog, elsewhere);
+
+        ScanTree(compilation, stored, repositoryRoot).ShouldBeEmpty();
+        ScanTree(compilation, converter, repositoryRoot)
+            .ShouldBe(["src/HeuristicLib/Analysis/Results/ConverterProbe.cs | Shared -> Configuration"]);
+        ScanTree(compilation, catalog, repositoryRoot)
+            .ShouldBe(["src/HeuristicLib/Analysis/Results/CatalogProbe.cs | Shared -> Configuration"]);
+        ScanTree(compilation, elsewhere, repositoryRoot)
+            .ShouldContain("src/HeuristicLib/Problems/ElsewhereProbe.cs | Shared -> Configuration");
+
+        SyntaxTree Probe(string file, string members)
+        {
+            var name = Path.GetFileNameWithoutExtension(file);
+            return CSharpSyntaxTree.ParseText(
+                $"using HEAL.HeuristicLib.Configuration; namespace HEAL.HeuristicLib; internal class {name} {{ {members} }}",
+                SourceParseOptions, Path.Combine(repositoryRoot, MainRoot, file), cancellationToken: TestContext.Current.CancellationToken);
+        }
+    }
+
     // Hosting types share the namespace of the declarations that content imports, so each use has to be caught by its type.
     [Fact]
     public void SemanticCheck_CatchesHostingTypesBesideImportedDeclarations()
@@ -660,7 +689,8 @@ public sealed class LayerDependencyTests
                 found.Add($"{path} | Configuration -> RunHosting");
 
             var observing = sourceKind is "Analysis" or "Observation";
-            if (shared && ChoiceNamespace(symbol as INamespaceSymbol, targetType) is { } choice && !(observing && choice == "Analysis"))
+            if (shared && ChoiceNamespace(symbol as INamespaceSymbol, targetType) is { } choice && !(observing && choice == "Analysis") &&
+                !(sourceKind == "Analysis" && targetType is not null && IsStoredValue(targetType)))
                 found.Add($"{path} | Shared -> {choice}");
 
             // Counters and timers share the main namespace, but nothing that every program shares may depend on them.
@@ -757,6 +787,13 @@ public sealed class LayerDependencyTests
 
     // The composition-model attributes share the Configuration namespace with hosting, so its types are classified by their folders.
     private static bool IsConfigurationHosting(INamedTypeSymbol type) => Folder(type)?.Kind == "Configuration";
+
+    // The two hosting types that published results need, to hold and to create the stored form of a value.
+    private static bool IsStoredValue(INamedTypeSymbol type)
+    {
+        type = Outermost(type);
+        return IsConfigurationHosting(type) && type.MetadataName is ("ConfigurationValue" or "IConfigurationValueConverter`1");
+    }
 
     private static string[] SourceFiles(INamedTypeSymbol type)
     {

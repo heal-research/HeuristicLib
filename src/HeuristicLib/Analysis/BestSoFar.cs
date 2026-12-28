@@ -198,11 +198,65 @@ public sealed class BestSoFarAnalyzer<TCandidate> : Analyzer<BestSoFarCurve<TCan
 
     /// <inheritdoc/>
     public Action<EvaluationObservation<TCandidate>> CreateRecorder(RunResults results) => results.Result(this).Record;
+
+    /// <summary>
+    /// Publishes the curve as a table with one row for each retained point and the columns <c>evaluations</c> and <c>quality</c>.
+    /// </summary>
+    /// <param name="name">Unique among the results that are published together.</param>
+    public ResultProjection ToTable(string name)
+    {
+        return ToTable(name, columns =>
+            [columns.Integer("evaluations", point => point.Evaluations), .. columns.Objectives("quality", point => point.Value)]);
+    }
+
+    /// <summary>Publishes the curve as a table with one row for each retained point.</summary>
+    /// <param name="name">Unique among the results that are published together.</param>
+    /// <param name="columns">Creates the columns.</param>
+    public ResultProjection ToTable(string name,
+        Func<ResultColumns<BestSoFarPoint<TCandidate>>, IEnumerable<ResultColumn<BestSoFarPoint<TCandidate>>>> columns)
+    {
+        return ResultProjection.Create(name, this, curve => curve, columns);
+    }
+
+    /// <summary>Publishes only the latest retained point, as a table of at most one row.</summary>
+    /// <param name="name">Unique among the results that are published together.</param>
+    /// <param name="row">
+    /// Computes the row from the point, only for points that a read finds and once for all readers of a run. An expensive value
+    /// that several columns need, such as the scaling of a fitted formula, belongs here. It must not read the same table.
+    /// </param>
+    /// <param name="columns">Creates the columns.</param>
+    public ResultProjection ToLatest<TRow>(string name, Func<BestSoFarPoint<TCandidate>, TRow> row,
+        Func<ResultColumns<TRow>, IEnumerable<ResultColumn<TRow>>> columns)
+    {
+        return ResultProjection.Create(name, this, curve => new LatestRow<TRow>(curve.ReadLatest, row), columns);
+    }
+
+    internal sealed class LatestRow<TRow>(Func<ResultCursor, RowSlice<BestSoFarPoint<TCandidate>>> readLatest,
+        Func<BestSoFarPoint<TCandidate>, TRow> row) : IRowSource<TRow>
+    {
+        private readonly Lock sync = new();
+        private (long Version, TRow Row)? computed;
+
+        // Readers wait for the function, but the run does not, because it uses another lock. Readers can arrive here in another
+        // order than they found their points, so a reader with an older point takes the newer row.
+        public RowSlice<TRow> Read(ResultCursor since)
+        {
+            var latest = readLatest(since);
+            if (latest.Rows.Count == 0)
+                return new(latest.Keep, latest.Version, []);
+            lock (sync)
+            {
+                if (computed is null || computed.Value.Version < latest.Version)
+                    computed = (latest.Version, row(latest.Rows[0]));
+                return new(0, computed.Value.Version, [computed.Value.Row]);
+            }
+        }
+    }
 }
 
 /// <summary>One run's retained running bests. Enumeration reads a snapshot and is safe during collection.</summary>
 /// <remarks>Collection and live reads are synchronized. Points retain candidate references, without copying candidates.</remarks>
-public sealed class BestSoFarCurve<TCandidate> : IRunResult, IEnumerable<BestSoFarPoint<TCandidate>>
+public sealed class BestSoFarCurve<TCandidate> : IRunResult, IEnumerable<BestSoFarPoint<TCandidate>>, IRowSource<BestSoFarPoint<TCandidate>>
 {
     private readonly Lock sync = new();
     private readonly List<BestSoFarPoint<TCandidate>> points = [];
@@ -211,6 +265,7 @@ public sealed class BestSoFarCurve<TCandidate> : IRunResult, IEnumerable<BestSoF
     private readonly CountAccumulator evaluations;
     private readonly IClock[] columns;
     private readonly IClockReading[] readings;
+    private long replacements;
 
     internal BestSoFarCurve(CountAccumulator evaluations, IClock[] columns, IClockReading[] readings,
         RetentionDecider<EvaluatedCandidate<TCandidate>> retention, IComparer<ObjectiveVector>? objectiveComparer)
@@ -225,6 +280,25 @@ public sealed class BestSoFarCurve<TCandidate> : IRunResult, IEnumerable<BestSoF
     public int Count { get { lock (sync) return points.Count; } }
     /// <summary>The latest retained point, or <see langword="null"/> before any point is retained.</summary>
     public BestSoFarPoint<TCandidate>? Latest { get { lock (sync) return points.Count == 0 ? null : points[^1]; } }
+
+    /// <summary>Copies only the points that were added or replaced since an earlier read.</summary>
+    public RowSlice<BestSoFarPoint<TCandidate>> Read(ResultCursor since)
+    {
+        lock (sync)
+            return GrowingRows.Read(points, replacements, since);
+    }
+
+    // The latest point as the only row. It changes with every point that is added or replaced.
+    internal RowSlice<BestSoFarPoint<TCandidate>> ReadLatest(ResultCursor since)
+    {
+        lock (sync)
+        {
+            var version = points.Count + replacements;
+            var latest = points.TakeLast(1).ToArray();
+            var keep = since.Version == version && since.Rows <= latest.Length ? since.Rows : 0;
+            return new(keep, version, [.. latest.Skip(keep)]);
+        }
+    }
 
     /// <summary>Enumerates a stable copy of the retained points in collection order.</summary>
     public IEnumerator<BestSoFarPoint<TCandidate>> GetEnumerator()
@@ -257,6 +331,7 @@ public sealed class BestSoFarCurve<TCandidate> : IRunResult, IEnumerable<BestSoF
                     break;
                 case RetentionDecision.ReplaceLatest:
                     points[^1] = point;
+                    replacements++;
                     break;
                 default:
                     throw new InvalidOperationException($"The retention returned the unknown decision '{decision}'.");

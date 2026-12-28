@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using HEAL.HeuristicLib.Tests.Analysis;
 
 namespace HEAL.HeuristicLib.Tests.DynamicProblems.Analysis;
 
@@ -283,6 +284,23 @@ public class DynamicAnalysisTests
         run.Result(analysis).BestBeforeChange.Select(entry => (entry.Candidate, entry.ObjectiveValue, entry.Epoch))
                 .ShouldBe([(3, 3.0, 0), (1, 1.0, 1)]);
         run.Result(analysis).Performance.ShouldBe(2.0);
+    }
+
+    [Fact]
+    public async Task BestBeforeChangePerformance_CanBeReadWhileTheRunRecords()
+    {
+        var evaluator = new ProblemEvaluator<int>();
+        var problem = new IntegerDynamicProblem(epochLength: 1);
+        var comparer = problem.Objective.GetRequiredTotalOrder();
+        var performance = new BestBeforeChangePerformance<int>(vector => vector[0], predictionEpochMultiplier: 1);
+
+        await RowSourceChecks.CheckConcurrentReads(performance,
+            step => performance.ReadBatch(
+                new(evaluator, [step], [new ObjectiveVector(step)], problem.SearchSpace, problem), epoch: step, comparer),
+            rows => rows.Select(row => (row.Candidate, row.Epoch))
+                .ShouldBe(Enumerable.Range(0, rows.Count).Select(epoch => (epoch, epoch))));
+
+        performance.BestBeforeChange.Count.ShouldBe(19_999);
     }
 
     [Fact]

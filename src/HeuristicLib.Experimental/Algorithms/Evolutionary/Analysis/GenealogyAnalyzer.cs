@@ -1,5 +1,7 @@
 using HEAL.HeuristicLib.Analysis;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.IntegerVectors;
 
 namespace HEAL.HeuristicLib.Evolutionary;
 
@@ -8,7 +10,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// </summary>
 /// <remarks>
 /// Each run creates its own graph. It combines multiple kinds of boundary into a graph with domain-specific
-/// queries. The graph is an accumulator, so read it once the run has finished.
+/// queries. <see cref="ToTable"/> publishes the graph for programs that follow the run.
 /// </remarks>
 public sealed class GenealogyAnalyzer<TCandidate, TSearchState> : Analyzer<GenealogyGraph<TCandidate>>,
     IObservationReceiver<CrossoverObservation<TCandidate>>,
@@ -94,6 +96,29 @@ public sealed class GenealogyAnalyzer<TCandidate, TSearchState> : Analyzer<Genea
 
     /// <summary>Orders each observed population; when omitted, its problem's objective must supply a total order.</summary>
     public IComparer<ObjectiveVector>? ObjectiveComparer { get; init; }
+
+    /// <summary>
+    /// Publishes the graph as a table with one row for each node and the columns of <see cref="GenealogyRow{TCandidate}"/>:
+    /// <c>id</c>, <c>generation</c>, <c>layer</c>, <c>rank</c>, <c>candidate</c> and <c>parents</c>.
+    /// </summary>
+    /// <remarks>
+    /// The first read of a program copies the whole graph while recording waits. That can hold up a run whose graph has several
+    /// hundred thousand nodes. Later reads copy only what is new.
+    /// </remarks>
+    /// <param name="name">Unique among the results that are published together.</param>
+    /// <param name="converter">Stores a candidate, such as <see cref="PermutationConverter"/>.</param>
+    public ResultProjection ToTable(string name, IConfigurationValueConverter<TCandidate> converter)
+    {
+        return ResultProjection.Create<GenealogyGraph<TCandidate>, GenealogyRow<TCandidate>>(name, this, graph => graph, columns =>
+        [
+            columns.Integer("id", row => row.Id),
+            columns.Integer("generation", row => row.Generation),
+            columns.Integer("layer", row => row.Layer),
+            columns.Integer("rank", row => row.Rank),
+            columns.Structured("candidate", row => row.Candidate, converter),
+            columns.Structured("parents", row => new IntegerVector(row.Parents), new IntegerVectorConverter())
+        ]);
+    }
 }
 
 public static class GenealogyAnalysisTraces

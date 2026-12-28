@@ -1,4 +1,5 @@
 using System.Text;
+using HEAL.HeuristicLib.Analysis;
 using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Evolutionary;
@@ -8,14 +9,18 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// </summary>
 /// <remarks>
 /// This is an accumulator: one mutable graph that grows while the run executes, and reading it means reading that
-/// graph. Everything it exposes is a live view, so read it once the run has finished rather than during it. Its own
-/// writes take a lock so one run can collect observations from concurrent boundaries.
+/// graph. <see cref="Read"/> is safe during the run. The generations and nodes are live views, so read them once the run
+/// has finished. Its own writes take a lock so one run can collect observations from concurrent boundaries.
 /// </remarks>
-public class GenealogyGraph<TCandidate> : IRunResult where TCandidate : notnull
+public class GenealogyGraph<TCandidate> : IRunResult, IRowSource<GenealogyRow<TCandidate>>
+    where TCandidate : notnull
 {
     private readonly Lock sync = new();
     private readonly List<Dictionary<TCandidate, Node>> nodes = [];
     private readonly IEqualityComparer<TCandidate> equality;
+    // The version at which each generation was closed. From then on, its nodes keep their parents, layer and rank.
+    private readonly List<long> closedAt = [];
+    private long version;
     private int nextId;
 
     public GenealogyGraph(IEqualityComparer<TCandidate> equality)
@@ -40,6 +45,33 @@ public class GenealogyGraph<TCandidate> : IRunResult where TCandidate : notnull
         get { lock (sync) return nodes[^1].Values; }
     }
 
+    /// <summary>Copies the nodes that are new or can have changed since an earlier read, oldest generation first.</summary>
+    /// <remarks>
+    /// A reader keeps the generations that it has seen closed. If the graph keeps only the latest generations, the older ones
+    /// have no nodes, and a reader receives the remaining nodes again after each generation.
+    /// </remarks>
+    public RowSlice<GenealogyRow<TCandidate>> Read(ResultCursor since)
+    {
+        lock (sync)
+        {
+            var unchanged = since.Version == version ? nodes.Count : closedAt.Count(change => change <= since.Version);
+            var keep = since.Version <= version && since.Rows <= nodes.Sum(generation => generation.Count)
+                ? Math.Min(since.Rows, nodes.Take(unchanged).Sum(generation => generation.Count))
+                : 0;
+
+            var rows = new List<GenealogyRow<TCandidate>>();
+            var skip = keep;
+            foreach (var generation in nodes)
+            {
+                // Skipping nodes visits them, so a kept generation is passed as a whole.
+                if (skip < generation.Count)
+                    rows.AddRange(generation.Values.Skip(skip).Select(node => node.ToRow()));
+                skip = Math.Max(0, skip - generation.Count);
+            }
+            return new(keep, version, rows.ToValueArray());
+        }
+    }
+
     public void AddConnection(ICollection<TCandidate> parent, TCandidate child)
     {
         lock (sync)
@@ -49,6 +81,7 @@ public class GenealogyGraph<TCandidate> : IRunResult where TCandidate : notnull
             {
                 return; // operators sometimes just "give up" and return one of the parents as child
             }
+            version++;
 
             var parentNodes = parent.Where(x => !equality.Equals(x, child))
                                     .Select(x => current.TryGetValue(x, out var node) ? node : null)
@@ -101,6 +134,7 @@ public class GenealogyGraph<TCandidate> : IRunResult where TCandidate : notnull
             }
 
             nodes.Add(newGeneration);
+            closedAt.Add(++version);
         }
     }
 
@@ -257,6 +291,9 @@ public class GenealogyGraph<TCandidate> : IRunResult where TCandidate : notnull
 
         internal void ForgetParents() => parents.Clear();
 
+        internal GenealogyRow<TCandidate> ToRow() =>
+            new(Id, Generation, Layer, Rank, Value, [.. parents.Select(parent => parent.Id).Order()]);
+
         private IEnumerable<Node> Reachable(Func<Node, HashSet<Node>> step)
         {
             var seen = new HashSet<Node> { this };
@@ -277,3 +314,12 @@ public class GenealogyGraph<TCandidate> : IRunResult where TCandidate : notnull
         }
     }
 }
+
+/// <summary>One node of a genealogy as it was at one moment, with the identifiers of its parents instead of links.</summary>
+/// <param name="Id">Unique within the graph.</param>
+/// <param name="Generation">Counts from the oldest.</param>
+/// <param name="Layer">Zero for a survivor, deeper for each step of variation within the generation.</param>
+/// <param name="Rank">The position of a survivor in its generation, counting from the best at zero, or -1 for an offspring.</param>
+/// <param name="Candidate">The candidate of the node.</param>
+/// <param name="Parents">The identifiers of its parents in ascending order. Their rows are in the same table.</param>
+public sealed record GenealogyRow<TCandidate>(int Id, int Generation, int Layer, int Rank, TCandidate Candidate, ValueArray<int> Parents);

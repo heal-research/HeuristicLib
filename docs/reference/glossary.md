@@ -215,6 +215,12 @@ A run result belongs to the run as a whole, not to an individual executor or cal
 
 See [Analyzer](#analyzer), [Clock](#clock), [Run](#run).
 
+### Published result
+
+A published result is a named table of typed columns that an application offers to programs outside its process. It reads the run result of one analyzer, and a reader that returns receives what changed since its last read. [Publish results to other programs](/guide/execution/published-results) shows how to define one.
+
+See [Analyzer](#analyzer), [Run](#run), [Run result](#run-result).
+
 ### Random number generator (RNG)
 
 A random number generator is the explicit source of randomness passed to algorithms, operators, problems, and execution helpers.

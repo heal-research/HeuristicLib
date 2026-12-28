@@ -72,6 +72,15 @@ public sealed class TraceAnalyzer<TObservation, TValue> : Analyzer<Trace<TValue>
     /// <inheritdoc/>
     public override Trace<TValue> CreateExecutionNode(ResolutionScope scope) =>
         new Trace<TObservation, TValue>(Value(), [.. Clocks], [.. Clocks.Select(clock => scope.Results.Result(clock))], Retention.CreateDecider<TValue>());
+
+    /// <summary>Publishes the trace as a table with one row for each retained entry.</summary>
+    /// <param name="name">Unique among the results that are published together.</param>
+    /// <param name="columns">Creates the columns, for the values and for the clock readings that readers need.</param>
+    public ResultProjection ToTable(string name,
+        Func<ResultColumns<TraceEntry<TValue>>, IEnumerable<ResultColumn<TraceEntry<TValue>>>> columns)
+    {
+        return ResultProjection.Create(name, this, trace => trace, columns);
+    }
 }
 
 /// <summary>A run's trace: the entries a trace analyzer recorded, read through immutable snapshots.</summary>
@@ -81,13 +90,14 @@ public sealed class TraceAnalyzer<TObservation, TValue> : Analyzer<Trace<TValue>
 /// Entries follow collection order, which need not be deterministic for concurrent observations. Results remain
 /// readable after completion, cancellation or failure.
 /// </remarks>
-public abstract class Trace<TValue> : IRunResult, IEnumerable<TraceEntry<TValue>>
+public abstract class Trace<TValue> : IRunResult, IEnumerable<TraceEntry<TValue>>, IRowSource<TraceEntry<TValue>>
 {
     private readonly Lock sync = new();
     private readonly List<TraceEntry<TValue>> entries = [];
     private readonly RetentionDecider<TValue> decider;
     private readonly IClock[] columns;
     private readonly IClockReading[] readings;
+    private long replacements;
 
     private protected Trace(IClock[] columns, IClockReading[] readings, RetentionDecider<TValue> decider)
     {
@@ -113,6 +123,13 @@ public abstract class Trace<TValue> : IRunResult, IEnumerable<TraceEntry<TValue>
             return entries.Count == 0
                 ? throw new InvalidOperationException("The trace has not retained any values.")
                 : entries[^1].Value;
+    }
+
+    /// <summary>Copies only the entries that were added or replaced since an earlier read.</summary>
+    public RowSlice<TraceEntry<TValue>> Read(ResultCursor since)
+    {
+        lock (sync)
+            return GrowingRows.Read(entries, replacements, since);
     }
 
     /// <summary>Copies the retained entries in collection order, keeping value references.</summary>
@@ -145,9 +162,12 @@ public abstract class Trace<TValue> : IRunResult, IEnumerable<TraceEntry<TValue>
                 case RetentionDecision.ReplaceLatest:
                     var entry = new TraceEntry<TValue>(Moment.Read(columns, readings), value);
                     if (entries.Count == 0)
+                    {
                         entries.Add(entry);
-                    else
-                        entries[^1] = entry;
+                        break;
+                    }
+                    entries[^1] = entry;
+                    replacements++;
                     break;
                 case RetentionDecision.Skip:
                     break;

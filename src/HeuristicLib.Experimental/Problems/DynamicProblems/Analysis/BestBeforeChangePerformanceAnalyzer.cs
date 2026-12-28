@@ -6,7 +6,7 @@ namespace HEAL.HeuristicLib.DynamicProblems;
 /// <summary>Defines the completed-epoch performance analysis of the observed evaluators.</summary>
 /// <remarks>
 /// Each run owns a separate result. The problem is read from each evaluation observation and must be
-/// <typeparamref name="TProblem"/>. Updates are synchronized; read the live result after execution has stopped.
+/// <typeparamref name="TProblem"/>. Updates are synchronized.
 /// The objective value selector is a delegate, so configurations holding this analyzer are not persistable.
 /// </remarks>
 public sealed class BestBeforeChangePerformanceAnalyzer<TCandidate, TSearchSpace, TProblem>

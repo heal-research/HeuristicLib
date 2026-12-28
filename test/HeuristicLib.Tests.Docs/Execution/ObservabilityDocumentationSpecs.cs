@@ -61,7 +61,7 @@ public sealed class MutationsPerIterationAnalyzer<TCandidate, TSearchState>(
 }
 
 // The run result synchronizes its own updates, because the boundaries may report concurrently.
-public sealed class MutationsPerIteration : IRunResult
+public sealed partial class MutationsPerIteration : IRunResult
 {
     private readonly Lock sync = new();
     private readonly List<int> perIteration = [];
@@ -90,6 +90,20 @@ public sealed class MutationsPerIteration : IRunResult
 }
 #endregion observability-mixed-analyzer
 
+#region observability-row-source
+// Closed iterations never change, so a reader keeps the rows it has and receives the others.
+public sealed partial class MutationsPerIteration : IRowSource<int>
+{
+    public RowSlice<int> Read(ResultCursor since)
+    {
+        lock (sync)
+        {
+            var keep = since.Version == 0 && since.Rows <= perIteration.Count ? since.Rows : 0;
+            return new(keep, Version: 0, [.. perIteration.Skip(keep)]);
+        }
+    }
+}
+#endregion observability-row-source
 
 public sealed class ObservabilityDocumentationSpecs
 {
@@ -394,6 +408,16 @@ public sealed class ObservabilityDocumentationSpecs
         #endregion observability-mixed-analyzer-usage
 
         counts.ShouldBe([0, 3, 3]);
+
+        #region observability-row-source-usage
+        var published = new ResultProjections(problem,
+            ResultProjection.Create("mutations", mutationsPerIteration, result => result,
+                columns => [columns.Integer("offspring", count => count)]));
+
+        var page = published.Open(run).Read("mutations");
+        #endregion observability-row-source-usage
+
+        page.Columns.ShouldBe([new ResultColumnData.Integers([0, 3, 3])]);
     }
 
     [Fact]

@@ -8,7 +8,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// </summary>
 /// <remarks>
 /// Each run creates its own graph and rank history. Genealogy observations update that graph before rank recording.
-/// Both observations share the same objective ordering. Read the live graph and history after execution has stopped.
+/// Both observations share the same objective ordering.
 /// </remarks>
 public sealed class RankAnalyzer<TCandidate, TSearchState> : Analyzer<RankState<TCandidate>>,
     IObservationReceiver<AlgorithmObservation<TCandidate, TSearchState>>
@@ -74,8 +74,12 @@ public sealed class RankAnalyzer<TCandidate, TSearchState> : Analyzer<RankState<
 /// <summary>
 /// The graph a rank analysis builds and the ranks it read from it, one row per closed generation.
 /// </summary>
-/// <remarks>Both are accumulators, so read them once the run has finished.</remarks>
-public class RankState<TCandidate> : IRunResult where TCandidate : notnull
+/// <remarks>
+/// Both are accumulators. <see cref="Read"/> is safe during the run. <see cref="Ranks"/> is a live view, so read it once the
+/// run has finished.
+/// </remarks>
+public class RankState<TCandidate> : IRunResult, IRowSource<ValueArray<double>>
+    where TCandidate : notnull
 {
     private readonly List<ImmutableArray<double>> ranks = [];
 
@@ -88,6 +92,16 @@ public class RankState<TCandidate> : IRunResult where TCandidate : notnull
 
     /// <summary>Live rows of average descendant ranks, oldest first; generations without a rank row are omitted.</summary>
     public IReadOnlyList<ImmutableArray<double>> Ranks => ranks;
+
+    /// <summary>Copies the rows of average descendant ranks that were added since an earlier read.</summary>
+    public RowSlice<ValueArray<double>> Read(ResultCursor since)
+    {
+        lock (ranks)
+        {
+            var keep = since.Version == 0 && since.Rows <= ranks.Count ? since.Rows : 0;
+            return new(keep, 0, [.. ranks.Skip(keep).Select(row => row.ToValueArray())]);
+        }
+    }
 
     internal void RecordRanks()
     {

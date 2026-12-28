@@ -173,11 +173,11 @@ Attach [analyzers](./observability-and-analysis) with `algorithm.CreateRun(probl
 
 Keep the analyzer instance you passed to `CreateRun`. Use that same instance to retrieve the result.
 
-| When you read                                      | What to expect                                                                                                                                                                                |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Before the first stream                            | `run.Result(analyzer)` creates an empty result on demand.                                                                                                                                     |
-| During execution                                   | A [trace snapshot](/guide/execution/observability-and-analysis#read-a-trace-while-a-run-is-active) gives you a stable copy. Wait for execution to stop before reading an accumulating result. |
-| After a pause, completion, cancellation or failure | You can still read the data the run collected.                                                                                                                                                |
+| When you read                                      | What to expect                                                                                                                                                                                                                                   |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Before the first stream                            | `run.Result(analyzer)` creates an empty result on demand.                                                                                                                                                                                        |
+| During execution                                   | A [trace snapshot](/guide/execution/observability-and-analysis#read-a-trace-while-a-run-is-active) gives you a stable copy. For a [summary](/guide/execution/observability-and-analysis#accumulating-analyzers), copy what you need with `Read`. |
+| After a pause, completion, cancellation or failure | You can still read the data the run collected.                                                                                                                                                                                                   |
 
 All placements of one analyzer share a result across cycle turns. Other runs have separate results. Private caches stay with the [executor](/extend/how-execution-works).
 
