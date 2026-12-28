@@ -120,6 +120,53 @@ public sealed class ParameterCompletenessAnalyzerTests
         diagnostics.ShouldBeEmpty();
     }
 
+    // An abstract declaration has no parameters to include, and the compiler rejects a call to it.
+    [Theory]
+    [InlineData("IConfigurationNode", "public abstract")]
+    [InlineData("TournamentSelector<int>(3)", "public abstract override")]
+    public async Task AnOverrideOfAnAbstractDeclarationHasNoBaseParameters(string contract, string declaration)
+    {
+        var diagnostics = await Analyze($$"""
+            public abstract record Slot() : {{contract}}
+            {
+                {{declaration}} IReadOnlyList<IParameter> GetParameters();
+            }
+
+            public record Consumer(int Count) : Slot
+            {
+                public static Parameter<Consumer, int> CountParameter { get; } =
+                    new(nameof(Count), node => node.Count, (node, value) => node with { Count = value });
+                public override IReadOnlyList<IParameter> GetParameters() => [CountParameter];
+            }
+            """);
+
+        diagnostics.ShouldBeEmpty();
+    }
+
+    // Only the declaration that a type overrides directly counts, not the abstract one further up.
+    [Fact]
+    public async Task AnOverrideOfAnImplementationIncludesItsParameters()
+    {
+        var diagnostics = await Analyze("""
+            public abstract record Slot : IConfigurationNode
+            {
+                public abstract IReadOnlyList<IParameter> GetParameters();
+            }
+
+            public record Middle : Slot
+            {
+                public override IReadOnlyList<IParameter> GetParameters() => [];
+            }
+
+            public record Consumer : Middle
+            {
+                public override IReadOnlyList<IParameter> GetParameters() => [];
+            }
+            """);
+
+        diagnostics.ShouldHaveSingleItem().GetMessage().ShouldBe("Return base.GetParameters() as part of the parameters of 'Consumer'");
+    }
+
     private static async Task<Diagnostic[]> Analyze(string source)
     {
         const string preamble = """

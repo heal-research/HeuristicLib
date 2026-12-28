@@ -118,7 +118,7 @@ public class ProblemGeneration
 
         public override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
         {
-            return tsps.Select(problem => EvaluateSolutionFromRealVector(problem, solution, random, cancellationToken)[0]).ToArray();
+            return tsps.Select((problem, index) => EvaluateSolutionFromRealVector(problem, solution, random.Fork(index), cancellationToken)[0]).ToArray();
         }
 
         private static ObjectiveVector EvaluateSolutionFromRealVector(TravelingSalesmanProblem problem, RealVector solution, IRandomNumberGenerator random, CancellationToken cancellationToken)

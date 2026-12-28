@@ -77,8 +77,8 @@ public sealed class OperatorDocumentationSpecs
 
         EvaluatedCandidate<RealVector>[] population =
         [
-            new(parent1, problem.Evaluate(parent1, random)),
-            new(parent2, problem.Evaluate(parent2, random)),
+            new(parent1, problem.Evaluate(parent1, random.Fork("parent 1"))),
+            new(parent2, problem.Evaluate(parent2, random.Fork("parent 2"))),
         ];
         var selected = executor.Select(population, count: 4, random.Fork("selection"));
         #endregion resolve-operator
