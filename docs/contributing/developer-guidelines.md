@@ -707,14 +707,17 @@ For example, `ExpressionDraft` takes an `ExpressionTreeSearchSpace` to resolve s
 A program imports the main namespace and one namespace for each choice it makes: the algorithm, the representation and the problem.
 
 - Give a choice one namespace. Do not split it into small public namespaces that a user has to import together.
-- The main namespace, the base class namespaces and `Execution` do not depend on a choice or on `Composition`. They may use `Numerics`, `Random` and the configuration attributes. In the main namespace, only `Core/Analysis` and `Core/Observation` use `Analysis`, counters or timers.
+- The main namespace, the base class namespaces and `Execution` do not depend on a choice or on `Composition`. They may use `Numerics`, `Random` and the configuration attributes. In the main namespace, only the files in `Analysis` and `Observation` use the `Analysis` namespace, counters or timers.
 - Keep base classes out of the main namespace, so users see `IOperator` without `Operator` next to it.
-- The first source folder is the namespace. Deeper folders only sort files: `RealVectors/Mutators/GaussianMutator.cs` is in `HEAL.HeuristicLib.RealVectors`. Files of the main namespace are in `Core`, sorted by concept.
+- The first source folder is a concept, such as `Algorithms`, `Operators`, `Representations` or `Problems`, and holds everything about it. Its own files are in the main namespace.
+- A choice has a folder in its concept, and the concept is not part of the namespace: `Representations/RealVectors` is `HEAL.HeuristicLib.RealVectors`. Base classes for users' own components are in the concept's `BaseClasses` folder: `Operators/BaseClasses` is `HEAL.HeuristicLib.Operators`.
+- `Execution` and `Numerics` hold only the namespace of the same name. `Problems/MachineLearning` holds the data, predictors and metrics that learning problems share. `Composition` is one namespace with a folder in `Algorithms` and one in `Operators`. In `Configuration`, the files for configuration nodes, parameters and validation are in the main namespace, and `Documents` and `Declarations` are in the `Configuration` namespace. `Random/Engines` is the `Random` namespace.
+- Every other folder only sorts files: `Representations/RealVectors/Mutators/GaussianMutator.cs` is in `HEAL.HeuristicLib.RealVectors`, and `Operators/Terminators` is in the main namespace.
 - Only `Interop.*`, `TestFunctions.BBoB`, `Numerics.AutomaticDifferentiation`, `Numerics.LeastSquares` and `Legacy`, for code awaiting removal, have a second namespace level.
-- Keep sorting folders optional and shallow. Folders for operator roles, such as `Creators` and `Mutators`, have the same names everywhere. There are no `BaseClasses` folders.
-- `Core/Observation` and `Analysis/Observation` hold the counters, timers and observations that operators of a choice may use, and `Configuration/Declarations` holds the attributes that every layer may use. The architecture tests rely on these folders.
-- Experimental follows the same rules and shares the core namespaces. PythonInterop is one namespace. Test projects use the same folders as the source they test.
-- The architecture test compares source folders with namespaces and lists every namespace, so adding one is a deliberate act. `IDE0130` stays off because it cannot express these rules.
+- Keep sorting folders optional and shallow. Folders for operator roles, such as `Creators` and `Mutators`, have the same names everywhere.
+- `Observation` and `Analysis/BaseClasses/Observation` hold the counters, timers and observations that operators of a choice may use, and `Configuration/Declarations` holds the attributes that every layer may use. The architecture tests rely on these folders.
+- Experimental follows the same rules and shares the core namespaces. PythonInterop is one namespace. Test projects use the same folders as the source they test, without `BaseClasses`.
+- `SourceFolders` in the architecture tests lists every folder that has its own namespace or layer, so adding one is a deliberate act. The tests compare the listed namespaces with the source. `IDE0130` stays off because it cannot express these rules.
 - Keep project roots free of source files.
 
 ### § 9.6 Keep package placement deliberate
