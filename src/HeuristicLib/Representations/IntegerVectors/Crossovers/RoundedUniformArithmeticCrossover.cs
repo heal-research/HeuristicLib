@@ -6,7 +6,7 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 
 /// <summary>
 /// Computes a fixed weighted average of both parents at selected positions, then rounds and clamps it to the search space bounds.
-/// Unselected positions keep the first parent's value.
+/// Unselected positions keep the first parent's value. Parents must have equal lengths.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -34,9 +34,13 @@ public record RoundedUniformArithmeticCrossover : SingleCandidateCrossover<Integ
     public double Alpha { get; init; } = 0.5;
 
     /// <summary>
-    /// An integer is an exact count of positions to change, and a count above the vector length changes all of them. A
-    /// fraction is a per-position probability, and <c>1.0</c> means all positions.
+    /// The positions to change. An integer is an exact count, which is expected to be nonnegative. A fraction is a
+    /// per-position probability, expected in <c>[0, 1]</c>, and <c>1.0</c> means all positions.
     /// </summary>
+    /// <remarks>
+    /// A negative count and a probability at most zero or <c>NaN</c> change nothing. A count above the vector length and
+    /// a probability above one change every position.
+    /// </remarks>
     public CountOrFraction Positions { get; init; } = 1.0;
 
     public static Parameter<RoundedUniformArithmeticCrossover, double> AlphaParameter { get; } =
@@ -50,19 +54,18 @@ public record RoundedUniformArithmeticCrossover : SingleCandidateCrossover<Integ
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override IntegerVector CrossParents(Parents<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
-        Cross(random, parents.Parent1, parents.Parent2, searchSpace, Alpha, Positions);
+        Cross(parents.Parent1, parents.Parent2, random, searchSpace, Alpha, Positions);
 
-    public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector parent1, IntegerVector parent2, IntegerVectorSearchSpace searchSpace,
+    public static IntegerVector Cross(
+        IntegerVector parent1, IntegerVector parent2, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace,
         double alpha, CountOrFraction positions)
     {
-        return Cross(random, parent1, parent2, searchSpace.Minimum, searchSpace.Maximum, alpha, positions);
+        return Cross(parent1, parent2, random, searchSpace.Minimum, searchSpace.Maximum, alpha, positions);
     }
 
-    public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector parent1, IntegerVector parent2, IntegerVector minimum,
+    public static IntegerVector Cross(IntegerVector parent1, IntegerVector parent2, IRandomNumberGenerator random, IntegerVector minimum,
         IntegerVector maximum, double alpha, CountOrFraction positions)
     {
-        if (parent1.Count != parent2.Count)
-            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         IntegerVectorSearchSpace.ThrowIfInvalidBounds(parent1.Count, minimum, maximum);
         int[] result = [.. parent1];
         foreach (var index in random.NextPositions(positions, result.Length))

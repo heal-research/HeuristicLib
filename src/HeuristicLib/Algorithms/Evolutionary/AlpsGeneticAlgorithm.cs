@@ -52,7 +52,10 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// <remarks>Validation rejects zero or less, which leaves no population to evolve.</remarks>
     public int LayerSize { get; init; } = AlpsGeneticAlgorithmDefaults.LayerSize;
 
-    /// <summary>Gets the number of layers the run can open, or <see langword="null"/> to set no limit.</summary>
+    /// <summary>
+    /// The number of layers the run can open, or <see langword="null"/> to set no limit. The expected value is
+    /// positive.
+    /// </summary>
     /// <remarks>
     /// Layers open one after another during the run according to <see cref="AgingScheme"/> and <see cref="AgeGap"/>.
     /// Values below one act as one. A run from a state with more layers than the configured limit fails.

@@ -11,7 +11,8 @@ public sealed record SubtreeCrossover
 {
     /// <summary>
     /// Gets the probability of selecting an internal node before selecting uniformly within that category.
-    /// A value of <see langword="null"/> selects uniformly among all eligible nodes.
+    /// A value of <see langword="null"/> selects uniformly among all eligible nodes. The expected value is in
+    /// <c>[0, 1]</c>.
     /// </summary>
     /// <remarks>
     /// A non-null value is used as a threshold against a random draw in <c>[0, 1)</c> and is retained as configured.

@@ -24,20 +24,24 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
         MaximumIterations = maximumIterations;
     }
 
-    /// <summary>The number of iterations over which the step size decays.</summary>
+    /// <summary>The number of iterations over which the step size decays. The expected value is positive.</summary>
     /// <remarks>Zero or less means the schedule is complete, so candidates return unchanged without drawing.</remarks>
     public int MaximumIterations { get; init; }
 
-    /// <summary>The exponent with which the remaining progress shrinks the step size.</summary>
+    /// <summary>The exponent with which the remaining progress shrinks the step size. The expected value is positive.</summary>
     /// <remarks>
     /// Zero makes the step size independent of the iteration, and <c>NaN</c> acts as zero. A negative value enlarges
     /// later steps, and positive infinity allows a step only in the first iteration.
     /// </remarks>
     public double IterationDependency { get; init; } = 5;
     /// <summary>
-    /// An integer is an exact count of positions to change, and a count above the vector length changes all of them. A
-    /// fraction is a per-position probability, and <c>1.0</c> means all positions.
+    /// The positions to change. An integer is an exact count, which is expected to be nonnegative. A fraction is a
+    /// per-position probability, expected in <c>[0, 1]</c>, and <c>1.0</c> means all positions.
     /// </summary>
+    /// <remarks>
+    /// A negative count and a probability at most zero or <c>NaN</c> change nothing. A count above the vector length and
+    /// a probability above one change every position.
+    /// </remarks>
     public CountOrFraction Positions { get; init; } = 1;
 
     /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>

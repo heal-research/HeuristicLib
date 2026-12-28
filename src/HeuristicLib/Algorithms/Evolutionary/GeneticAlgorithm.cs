@@ -12,7 +12,7 @@ public record GeneticAlgorithm<TCandidate>
     : IterativeAlgorithm<GeneticAlgorithm<TCandidate>, TCandidate, PopulationState<TCandidate>>
 {
     /// <summary>The number of candidates in each population. The expected value is positive.</summary>
-    /// <remarks>Building the executor rejects zero or less, which leaves no population to evolve.</remarks>
+    /// <remarks>Validation rejects zero or less, which leaves no population to evolve.</remarks>
     public int PopulationSize { get; init; } = GeneticAlgorithmDefaults.PopulationSize;
 
     /// <summary>Creates the initial population.</summary>
@@ -68,12 +68,13 @@ public record GeneticAlgorithm<TCandidate>
     /// <summary>
     /// Gets the number of offspring created each generation, or <see langword="null"/> to create one for every place that the
     /// <see cref="Elites"/> leave. An integer is an exact count. A fraction is a multiple of <see cref="PopulationSize"/>,
-    /// rounded up, so <c>1.0</c> creates as many offspring as the population has members.
+    /// rounded up, so <c>1.0</c> creates as many offspring as the population has members. Both are expected to be positive,
+    /// and to fill the places that the elites leave.
     /// </summary>
     /// <remarks>
     /// The best <see cref="PopulationSize"/> of the elites and the offspring survive. With <see langword="null"/>, there are no
     /// more of them than places, so all survive. If the elites take every place, one offspring is still created and competes
-    /// with them. Building the executor rejects a number that is not positive or leaves places empty, and an infinite one.
+    /// with them. Validation rejects a number that is not positive or leaves places empty, and an infinite one.
     /// </remarks>
     public CountOrFraction? NumberOfOffspring { get; init; }
 

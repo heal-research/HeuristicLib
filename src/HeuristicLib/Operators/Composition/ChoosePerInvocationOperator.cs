@@ -18,7 +18,10 @@ public sealed record ChoosePerInvocationOperator<TOperation, TCandidate> : Multi
     {
     }
 
-    /// <summary>Relative weight of each child, in child order. An empty collection chooses every child uniformly.</summary>
+    /// <summary>
+    /// Relative weight of each child, in child order, expected to be finite and nonnegative. An empty collection
+    /// chooses every child uniformly.
+    /// </summary>
     /// <remarks>
     /// Weights are retained exactly as configured and follow <see cref="WeightedIndexSampler"/> semantics for zero,
     /// negative, infinite and NaN values.

@@ -16,6 +16,7 @@ public sealed record LimitEvaluator<TCandidate>
     /// The number of evaluations from which candidates are no longer evaluated. The expected value is positive.
     /// </summary>
     /// <remarks>
+    /// Zero or less evaluates no candidate, so every candidate receives <see cref="FallbackObjectiveVector"/>.
     /// Each executor counts its own evaluations; share this configuration to let several uses draw from one allowance.
     /// Checking and incrementing are separate, so concurrent callers may exceed the limit.
     /// </remarks>
@@ -49,6 +50,13 @@ public sealed record LimitEvaluator<TCandidate>
     public new static IReadOnlyList<IParameter> Parameters { get; } = [MaximumEvaluationsParameter, FallbackObjectiveVectorParameter, EnforceLimitWithinBatchParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        if (FallbackObjectiveVector is not null)
+            context.RequireOneValuePerObjective(FallbackObjectiveVector, FallbackObjectiveVectorParameter);
+    }
 
     public LimitEvaluator(IOperator<Evaluation, TCandidate> childOperator, int maximumEvaluations)
         : base(childOperator)

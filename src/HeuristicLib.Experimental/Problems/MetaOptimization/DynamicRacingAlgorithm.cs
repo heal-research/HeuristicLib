@@ -62,24 +62,44 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
     private EmptyMetaOptProblem EmptyMetaOptProblem { get; }
     public Func<MetaOptimizationGenotype, TAlgorithm?, TAlgorithm> AlgBuilder { get; init; }
     public Func<TAlgorithm, IOperator<Evaluation, TCandidate>> EvaluatorSelector { get; init; }
+    /// <summary>Gets the number of contenders in each race. The expected value is at least two.</summary>
+    /// <remarks>One or less races the incumbent alone until the epoch ends, so the schedule has to end epochs.</remarks>
     public required int NoRacers { get; init; } = 2;
+    /// <summary>
+    /// Gets the probability that a challenger is an earlier winner instead of a mutated incumbent. The expected value
+    /// is in <c>[0, 1]</c>.
+    /// </summary>
+    /// <remarks>
+    /// A value at most zero or <c>NaN</c> never revives a winner. A value of at least one does so whenever another
+    /// winner is known.
+    /// </remarks>
     public double HallOfFameStrength { get; init; } = 0.1;
+    /// <summary>
+    /// Gets the share of an epoch's evaluations the contenders must have used before a clear leader ends the race early.
+    /// The expected value is in <c>[0, 1]</c>.
+    /// </summary>
+    /// <remarks>
+    /// Half of the share suffices for each contender. A value at most zero or <c>NaN</c> disables early termination, as do
+    /// a single contender and a schedule that does not count evaluations.
+    /// </remarks>
     public double EarlyTerminationStrength { get; init; } = 0.1;
+    /// <summary>
+    /// Gets the number of observations a contender's model must exceed before it can end a race. The expected value is
+    /// nonnegative.
+    /// </summary>
+    /// <remarks>A negative value sets no minimum.</remarks>
     public int MinimumModelObservationCount { get; init; } = 10;
+    /// <summary>Gets the number of evaluations between two observations of a contender's model. The expected value is positive.</summary>
+    /// <remarks>Validation rejects zero or less, because the next observation would never lie ahead.</remarks>
     public int ModelObservationInterval { get; init; } = 100;
     public Func<ObjectiveVector, double> ObjectiveValueSelector { get; init; } = static objectiveVector => objectiveVector[0];
 
-    private readonly int burnInEpochs;
-
-    public int BurnInEpochs
-    {
-        get => burnInEpochs;
-        init
-        {
-            ArgumentOutOfRangeException.ThrowIfNegative(value);
-            burnInEpochs = value;
-        }
-    }
+    /// <summary>
+    /// Gets the number of epochs the first contender runs alone before the first race. The expected value is
+    /// nonnegative.
+    /// </summary>
+    /// <remarks>A negative value acts as zero.</remarks>
+    public int BurnInEpochs { get; init; }
 
     public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, IRacingStateMerger<TCandidate, TSearchState>> StateMergerParameter { get; } =
         new(nameof(StateMerger), static algorithm => algorithm.StateMerger, static (algorithm, value) => algorithm with { StateMerger = value });
@@ -129,10 +149,14 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    /// <summary>Requires the problem's total order, by which the racers' best objective vectors are compared.</summary>
+    /// <summary>
+    /// Requires a positive observation interval and the problem's total order, by which the racers' best objective
+    /// vectors are compared.
+    /// </summary>
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);
+        context.Require(ModelObservationInterval > 0, ModelObservationIntervalParameter, "must be positive");
         context.RequireTotalOrder();
     }
 
@@ -181,7 +205,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             if (completedEpochs < burnInEpochs)
                 return ExecuteBurnInStep(previousState, random);
 
-            var entries = new List<Entry>(noRacers);
+            var entries = new List<Entry>(Math.Max(noRacers, 1));
             Exception? failure = null;
             TSearchState? nextState = null;
             try
@@ -279,7 +303,8 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
         private bool CanTerminateRace(IReadOnlyList<Entry> entries)
         {
-            if (earlyTerminationStrength <= 0)
+            // A single contender has no rival to lead, so its race lasts the whole epoch.
+            if (entries.Count < 2 || earlyTerminationStrength is not > 0)
                 return false;
 
             // Early termination projects a contender forward to the end of the epoch, so it needs a schedule that
@@ -329,7 +354,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
         private MetaOptimizationGenotype? TryReviveFromHallOfFame(MetaOptimizationGenotype currentIncumbent, IRandomNumberGenerator random)
         {
-            if (hallOfFame.Count < 2 || hallOfFameStrength <= 0 || random.NextDouble() >= hallOfFameStrength)
+            if (hallOfFame.Count < 2 || hallOfFameStrength <= 0 || !random.NextBool(hallOfFameStrength))
                 return null;
 
             var incumbentKey = CreateKey(currentIncumbent);
@@ -467,7 +492,6 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
 
         public PerformanceTrackingEvaluatorObserver(int modelObservationInterval, Func<ObjectiveVector, double> objectiveValueSelector)
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(modelObservationInterval);
             this.modelObservationInterval = modelObservationInterval;
             this.objectiveValueSelector = objectiveValueSelector;
             nextModelObservationAt = modelObservationInterval;

@@ -11,8 +11,13 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 /// The mean of the distribution before rounding, with one value for all elements or one for each.
 /// </param>
 /// <param name="Sigmas">
-/// The standard deviation of the distribution before rounding, with one value for all elements or one for each.
+/// The standard deviation of the distribution before rounding, with one value for all elements or one for each. The
+/// expected values are nonnegative and finite.
 /// </param>
+/// <remarks>
+/// A negative deviation mirrors the noise, and an infinite one moves the element to the bound on the side of its normal
+/// sample. A <c>NaN</c> mean or deviation gives zero, clamped to the bounds.
+/// </remarks>
 [Configuration("IntegerVector.NormalDistributedCreator")]
 public record NormalDistributedCreator(RealVector Means, RealVector Sigmas)
     : SingleCandidateCreator<IntegerVector, IntegerVectorSearchSpace>

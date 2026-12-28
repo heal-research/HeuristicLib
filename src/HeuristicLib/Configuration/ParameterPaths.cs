@@ -50,7 +50,6 @@ public record ParameterPath
     /// <exception cref="ArgumentException">A configuration on the path does not declare the next parameter, or a slot on it is empty.</exception>
     public IParameter GetParameter(IConfigurationNode root)
     {
-        ArgumentNullException.ThrowIfNull(root);
         return ParameterPathResolution.Resolve(root, this).Parameter;
     }
 
@@ -58,7 +57,6 @@ public record ParameterPath
     /// <exception cref="ArgumentException">A configuration on the path does not declare the next parameter, or a slot on it is empty.</exception>
     public object? GetValue(IConfigurationNode root)
     {
-        ArgumentNullException.ThrowIfNull(root);
         return ParameterPathResolution.Resolve(root, this).Value;
     }
 
@@ -75,7 +73,6 @@ public record ParameterPath
     public TRoot WithValue<TRoot>(TRoot root, object? value)
         where TRoot : class, IConfigurationNode
     {
-        ArgumentNullException.ThrowIfNull(root);
         return ParameterPathResolution.With(root, this, value);
     }
 
@@ -260,7 +257,6 @@ internal static partial class ParameterPathResolution
 
     internal static ParameterStep StepOf(IParameter parameter)
     {
-        ArgumentNullException.ThrowIfNull(parameter);
         return new ParameterStep(parameter.Name, parameter, null);
     }
 

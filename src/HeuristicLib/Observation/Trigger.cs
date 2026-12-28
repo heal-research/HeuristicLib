@@ -25,7 +25,9 @@ public static class Trigger
 /// Fires on every n-th check, such as every n-th iteration of an algorithm. Creating the initial population does not
 /// count.
 /// </summary>
-/// <param name="Interval">The number of checks from one firing to the next. The value must be positive.</param>
+/// <param name="Interval">
+/// The number of checks from one firing to the next. The expected value is positive, and validation rejects others.
+/// </param>
 [Configuration("EveryNthIterationTrigger")]
 public sealed record EveryNthIterationTrigger(int Interval) : ITrigger
 {

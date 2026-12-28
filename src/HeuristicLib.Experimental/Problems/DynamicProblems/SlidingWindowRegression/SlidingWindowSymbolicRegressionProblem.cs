@@ -29,10 +29,12 @@ public class SlidingWindowSymbolicRegressionProblem
 
     public (int StartIndex, int EndIndex) CurrentState { get; private set; }
 
-    protected override ObjectiveVector Evaluate(ExpressionTree solution, IRandomNumberGenerator random, int epoch)
-    {
-        return windowProblem.Evaluate(solution);
-    }
+    protected override ObjectiveVector Evaluate(ExpressionTree solution, IRandomNumberGenerator random, int epoch) =>
+        Evaluate(solution, random, epoch, CancellationToken.None);
+
+    protected override ObjectiveVector Evaluate(
+        ExpressionTree solution, IRandomNumberGenerator random, int epoch, CancellationToken cancellationToken) =>
+        windowProblem.Evaluate(solution, random, cancellationToken);
 
     protected override void Update()
     {

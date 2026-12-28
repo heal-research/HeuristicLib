@@ -30,7 +30,7 @@ public sealed record StepSizeSelfAdaptation<TCandidate, TSearchSpace>(
     /// size mutates like its absolute value. NaN and positive infinity bound nothing; see
     /// <see cref="StepSizeSelfAdaptation.IsValidMinimumStepSize"/>.
     /// </remarks>
-    public double MinimumStepSize { get; init; } = 1e-12;
+    public double MinimumStepSize { get; init; } = StepSizeSelfAdaptation.DefaultMinimumStepSize;
 
     /// <summary>The problem's candidate within a self-adaptive candidate.</summary>
     public ICandidateComponent<SelfAdaptiveCandidate<TCandidate, RealVector>, SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>, TCandidate, TSearchSpace> ObjectParameters => SelfAdaptiveSearchSpace<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace>.ObjectParameters;
@@ -64,6 +64,8 @@ public sealed record StepSizeSelfAdaptation<TCandidate, TSearchSpace>(
 
 public static class StepSizeSelfAdaptation
 {
+    internal const double DefaultMinimumStepSize = 1e-12;
+
     /// <summary>
     /// Determines whether <paramref name="minimumStepSize"/> bounds step sizes from below: any number up to
     /// <see cref="double.MaxValue"/>, the largest step size, but neither NaN nor positive infinity.
@@ -75,18 +77,22 @@ public static class StepSizeSelfAdaptation
 
     /// <summary>Adapts mutation step sizes for a real-vector problem.</summary>
     /// <param name="stepSizePerPosition">Whether every position has its own step size, rather than one for all.</param>
-    public static StepSizeSelfAdaptation<RealVector, BoundedRealVectorSearchSpace> ForVectors(bool stepSizePerPosition = true)
+    /// <param name="minimumStepSize">The lower bound of every step size, expected to be a small positive number.</param>
+    public static StepSizeSelfAdaptation<RealVector, BoundedRealVectorSearchSpace> ForVectors(
+        bool stepSizePerPosition = true, double minimumStepSize = DefaultMinimumStepSize)
     {
-        return new(WholeCandidate<RealVector, BoundedRealVectorSearchSpace>.Instance, stepSizePerPosition);
+        return For(WholeCandidate<RealVector, BoundedRealVectorSearchSpace>.Instance, stepSizePerPosition, minimumStepSize);
     }
 
     /// <summary>Adapts mutation step sizes for one real-vector component of a composite problem's candidate.</summary>
     /// <param name="component">The component whose step sizes the candidates carry.</param>
     /// <param name="stepSizePerPosition">Whether every position has its own step size, rather than one for all.</param>
+    /// <param name="minimumStepSize">The lower bound of every step size, expected to be a small positive number.</param>
     public static StepSizeSelfAdaptation<TCandidate, TSearchSpace> For<TCandidate, TSearchSpace>(
-        ICandidateComponent<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace> component, bool stepSizePerPosition = true)
+        ICandidateComponent<TCandidate, TSearchSpace, RealVector, BoundedRealVectorSearchSpace> component,
+        bool stepSizePerPosition = true, double minimumStepSize = DefaultMinimumStepSize)
         where TSearchSpace : class, ISearchSpace<TCandidate>
     {
-        return new(component, stepSizePerPosition);
+        return new(component, stepSizePerPosition) { MinimumStepSize = minimumStepSize };
     }
 }

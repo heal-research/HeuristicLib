@@ -37,9 +37,10 @@ public sealed record NumericParameterFittingRefiner
     : Refiner<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>
 {
     /// <summary>
-    /// The maximum number of Levenberg-Marquardt iterations spent on one candidate. Zero returns every candidate
-    /// unchanged.
+    /// The maximum number of Levenberg-Marquardt iterations spent on one candidate. The expected value is
+    /// positive.
     /// </summary>
+    /// <remarks>Zero returns every candidate unchanged. Validation rejects a negative value.</remarks>
     public int MaximumIterations { get; init; } = 5;
 
     /// <summary>

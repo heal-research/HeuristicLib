@@ -10,6 +10,26 @@ namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Operators;
 public class InferenceConstructionSpecs
 {
     [Fact]
+    public void Create_AcceptsTheOptionalMembers()
+    {
+        var problem = new TestFunctionProblem(new RastriginFunction(dimension: 3));
+        var algorithm = CreateAlgorithm(problem);
+        var adaptation = new ScaleAdaptation();
+
+        var cycle = CycleAlgorithm.Create([algorithm], maximumCycles: 2);
+        var repeating = RepeatingEvaluator.Create(
+            algorithm.Evaluator, repetitions: 3, ObjectiveVectorAggregation.Median, maxDegreeOfParallelism: -1);
+        var relative = RelativeQualityEvaluator.Create(algorithm.Evaluator, bestKnown: 0.0, RelativeQualityZeroBestKnownPolicy.Difference);
+        var strategy = EvolutionStrategy.Create(algorithm.Creator, algorithm.Mutator, mutationStrengthAdaptation: adaptation);
+
+        cycle.MaximumCycles.ShouldBe(2);
+        repeating.Aggregator.ShouldBe(ObjectiveVectorAggregation.Median);
+        repeating.MaxDegreeOfParallelism.ShouldBe(-1);
+        relative.ZeroBestKnownPolicy.ShouldBe(RelativeQualityZeroBestKnownPolicy.Difference);
+        strategy.MutationStrengthAdaptation.ShouldBeSameAs(adaptation);
+    }
+
+    [Fact]
     public void StaticAndFluentCompositionHelpers_InferTheirGenericArguments()
     {
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 3));

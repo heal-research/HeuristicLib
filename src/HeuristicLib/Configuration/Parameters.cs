@@ -99,7 +99,6 @@ internal static class ParameterNames
 {
     internal static string Require(string name)
     {
-        ArgumentNullException.ThrowIfNull(name);
         if (!IsValid(name))
             throw new ArgumentException($"'{name}' is not a parameter name; use a name a C# identifier can have, such as nameof gives for a property.", nameof(name));
         return name;

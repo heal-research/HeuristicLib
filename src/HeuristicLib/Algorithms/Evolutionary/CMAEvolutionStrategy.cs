@@ -47,7 +47,7 @@ public record CMAEvolutionStrategy
     /// <summary>
     /// Gets the initial standard deviation of each variable, with one value for all variables or one for each, or
     /// <see langword="null"/> for 30% of the distance between its bounds. The optimum should lie within about three
-    /// of them from the start.
+    /// of them from the start. The expected values are positive and finite.
     /// </summary>
     /// <remarks>
     /// Their ratios also set the units the algorithm measures the variables in. Negative values act as their absolute

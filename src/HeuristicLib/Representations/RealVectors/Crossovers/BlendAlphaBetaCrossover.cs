@@ -21,12 +21,14 @@ namespace HEAL.HeuristicLib.RealVectors;
 public record BlendAlphaBetaCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     /// <summary>
-    /// How far the interval extends beyond the better parent, as a fraction of the distance between the parents.
+    /// How far the interval extends beyond the better parent, as a fraction of the distance between the parents. The
+    /// expected value is nonnegative.
     /// </summary>
     public double Alpha { get; init; } = 0.75;
 
     /// <summary>
-    /// How far the interval extends beyond the worse parent, as a fraction of the distance between the parents.
+    /// How far the interval extends beyond the worse parent, as a fraction of the distance between the parents. The
+    /// expected value is nonnegative.
     /// </summary>
     public double Beta { get; init; } = 0.25;
 

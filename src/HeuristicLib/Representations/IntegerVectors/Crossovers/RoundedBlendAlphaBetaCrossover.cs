@@ -22,7 +22,8 @@ public record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerV
 {
     /// <summary>
     /// Widens the sampling interval beyond the better parent, as a fraction of the distance between the parents.
-    /// Larger values explore further away from the better parent; zero samples only between the parents.
+    /// Larger values explore further away from the better parent; zero samples only between the parents. The
+    /// expected value is nonnegative.
     /// </summary>
     /// <remarks>
     /// A negative value narrows the interval, and an inverted interval is sampled between its swapped ends. Positive
@@ -33,7 +34,8 @@ public record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerV
 
     /// <summary>
     /// Widens the sampling interval beyond the worse parent, as a fraction of the distance between the parents.
-    /// It is usually smaller than <see cref="Alpha"/> so the offspring leans towards the better parent.
+    /// It is usually smaller than <see cref="Alpha"/> so the offspring leans towards the better parent. The
+    /// expected value is nonnegative.
     /// </summary>
     /// <remarks>
     /// A negative value narrows the interval, and an inverted interval is sampled between its swapped ends. Positive
@@ -53,12 +55,16 @@ public record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerV
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override IntegerVector CrossParents(Parents<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
-        Cross(random, parents.Parent1, parents.Parent2, searchSpace, Alpha, Beta);
+        Cross(parents.Parent1, parents.Parent2, random, searchSpace, Alpha, Beta);
 
-    public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector betterParent, IntegerVector worseParent, IntegerVectorSearchSpace searchSpace, double alpha, double beta) =>
-        Cross(random, betterParent, worseParent, searchSpace.Minimum, searchSpace.Maximum, alpha, beta);
+    public static IntegerVector Cross(
+        IntegerVector betterParent, IntegerVector worseParent, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace,
+        double alpha, double beta) =>
+        Cross(betterParent, worseParent, random, searchSpace.Minimum, searchSpace.Maximum, alpha, beta);
 
-    public static IntegerVector Cross(IRandomNumberGenerator random, IntegerVector betterParent, IntegerVector worseParent, IntegerVector minimum, IntegerVector maximum, double alpha, double beta)
+    public static IntegerVector Cross(
+        IntegerVector betterParent, IntegerVector worseParent, IRandomNumberGenerator random, IntegerVector minimum, IntegerVector maximum,
+        double alpha, double beta)
     {
         IntegerVectorSearchSpace.ThrowIfInvalidBounds(betterParent.Count, minimum, maximum);
         int length = betterParent.Count;

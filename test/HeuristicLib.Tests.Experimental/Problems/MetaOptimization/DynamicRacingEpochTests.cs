@@ -15,6 +15,7 @@ public sealed class DynamicRacingEpochTests
     [InlineData(2, 0, new[] { 1, 1 })]
     [InlineData(6, 0, new[] { 2, 2 })]
     [InlineData(2, 1, new[] { 1 })]
+    [InlineData(2, -1, new[] { 1, 1 })]
     public async Task ARaceThatEndsBeforeEveryContenderMoved_MergesOnlyTheStatesOfThisRace(int evaluationsPerEpoch, int burnInEpochs, int[] expectedStateCounts)
     {
         using var problem = new EpochProblem(evaluationsPerEpoch);

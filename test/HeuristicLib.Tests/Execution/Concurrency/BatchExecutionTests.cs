@@ -16,6 +16,17 @@ public class BatchExecutionTests
         started.ShouldBe(0);
     }
 
+    [Theory]
+    [InlineData(-2, false)]
+    [InlineData(-1, true)]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    public void TheCheckAndTheGuardOfAMaxDegreeOfParallelism_Agree(int maxDegreeOfParallelism, bool valid)
+    {
+        BatchExecution.IsValidMaxDegreeOfParallelism(maxDegreeOfParallelism).ShouldBe(valid);
+        (Record.Exception(() => BatchExecution.ThrowIfInvalidMaxDegreeOfParallelism(maxDegreeOfParallelism)) is null).ShouldBe(valid);
+    }
+
     // A count beyond Array.MaxLength fails at allocation without reserving storage, so only an earlier check passes.
     [Theory]
     [InlineData(1)]

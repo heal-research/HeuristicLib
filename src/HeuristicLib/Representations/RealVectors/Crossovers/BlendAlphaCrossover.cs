@@ -17,7 +17,10 @@ namespace HEAL.HeuristicLib.RealVectors;
 [Configuration("RealVector.BlendAlphaCrossover")]
 public record BlendAlphaCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
-    /// <summary>How far the interval extends beyond both parents, as a fraction of the distance between them.</summary>
+    /// <summary>
+    /// How far the interval extends beyond both parents, as a fraction of the distance between them. The expected value
+    /// is nonnegative.
+    /// </summary>
     public double Alpha { get; init; } = 0.5;
 
     public static Parameter<BlendAlphaCrossover, double> AlphaParameter { get; } =

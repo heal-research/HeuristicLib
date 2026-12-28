@@ -107,6 +107,10 @@ public static class CycleAlgorithm
     public static CycleAlgorithm<TCandidate, TSearchState> Create<TCandidate, TSearchState>(
         params IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> algorithms)
         where TSearchState : class, ISearchState => new([.. algorithms]);
+
+    public static CycleAlgorithm<TCandidate, TSearchState> Create<TCandidate, TSearchState>(
+        IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> algorithms, int? maximumCycles)
+        where TSearchState : class, ISearchState => new([.. algorithms]) { MaximumCycles = maximumCycles };
 }
 
 public static class CycleAlgorithmExtensions

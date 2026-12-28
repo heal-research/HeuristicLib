@@ -11,6 +11,8 @@ public interface IBestKnownObjectiveProvider<TCandidate, TSearchSpace, in TProbl
     ObjectiveVector GetBestKnown(TProblem problem);
 }
 
+/// <summary>Obtains the best-known objective vector from a delegate.</summary>
+/// <remarks>The delegate exists only in this process, so a configuration holding this provider cannot be saved.</remarks>
 public sealed class FuncBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem>(Func<TProblem, ObjectiveVector> getBestKnown)
     : IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem>
     where TSearchSpace : class, ISearchSpace<TCandidate>
@@ -111,10 +113,13 @@ public sealed record DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, T
 
 public static class DynamicRelativeQualityEvaluator
 {
-    public static DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, TProblem> Create<TCandidate, TSearchSpace, TProblem>(IOperator<Evaluation, TCandidate> childEvaluator, IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem> bestKnownProvider)
+    public static DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, TProblem> Create<TCandidate, TSearchSpace, TProblem>(
+        IOperator<Evaluation, TCandidate> childEvaluator,
+        IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem> bestKnownProvider,
+        RelativeQualityZeroBestKnownPolicy zeroBestKnownPolicy = RelativeQualityZeroBestKnownPolicy.SignedInfinity)
         where TSearchSpace : class, ISearchSpace<TCandidate>
         where TProblem : DynamicProblem<TProblem, TCandidate, TSearchSpace> =>
-        new(childEvaluator, bestKnownProvider);
+        new(childEvaluator, bestKnownProvider) { ZeroBestKnownPolicy = zeroBestKnownPolicy };
 }
 
 public static class DynamicRelativeQualityEvaluatorExtensions

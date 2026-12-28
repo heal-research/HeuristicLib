@@ -88,8 +88,10 @@ public class MovingPeaksTests
             .ShouldBe(untouched.Peaks().SelectMany(peak => peak.Center.Append(peak.Height).Append(peak.Width)));
     }
 
-    // A unit height step changes fitness at the peak by exactly its severity. Zero leaves it unchanged.
+    // A unit height step changes fitness at the peak by exactly its severity. Zero leaves it unchanged, and a
+    // negative severity mirrors the step.
     [Theory]
+    [InlineData(-7.0, 43.0)]
     [InlineData(0.0, 50.0)]
     [InlineData(7.0, 57.0)]
     public void Update_AppliesTheHeightSeverityToFitness(double severity, double expected)
@@ -111,6 +113,7 @@ public class MovingPeaksTests
     {
         { "negative interior step", 50, 1, -3, 47 },
         { "positive interior step", 50, 1, 3, 53 },
+        { "positive interior step mirrored by a negative severity", 50, -1, 3, 47 },
         { "step onto the lower bound", 33, 1, -3, 30 },
         { "step onto the upper bound", 67, 1, 3, 70 },
         { "overshoot of the upper bound", 68, 1, 5, 67 },
@@ -281,6 +284,37 @@ public class MovingPeaksTests
     public void Constructor_ChecksTheCorrelationRange(double correlation, bool accepted)
     {
         var parameters = MovingPeaksDefaults.Scenario2() with { Correlation = correlation };
+
+        var create = () => new MovingPeaksProblem(parameters, RandomNumberGenerator.Create(0));
+
+        if (accepted)
+        {
+            create.ShouldNotThrow();
+        }
+        else
+        {
+            create.ShouldThrow<ArgumentOutOfRangeException>();
+        }
+    }
+
+    // A length has no sign, so the shift severity must be nonnegative. The other two scale normal noise, which a negative
+    // severity mirrors, and NaN of either sign leaves no landscape.
+    public static TheoryData<double, double, double, bool> Severities => new()
+    {
+        { -double.Epsilon, 0, 0, false },
+        { double.NaN, 0, 0, false },
+        { Math.Abs(double.NaN), 0, 0, false },
+        { 0, -double.Epsilon, 0, true },
+        { 0, double.NaN, 0, false },
+        { 0, 0, -double.Epsilon, true },
+        { 0, 0, double.NaN, false }
+    };
+
+    [Theory]
+    [MemberData(nameof(Severities))]
+    public void Constructor_ChecksTheSeverities(double shift, double height, double width, bool accepted)
+    {
+        var parameters = MovingPeaksDefaults.Scenario2() with { ShiftSeverity = shift, HeightSeverity = height, WidthSeverity = width };
 
         var create = () => new MovingPeaksProblem(parameters, RandomNumberGenerator.Create(0));
 

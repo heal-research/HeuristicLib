@@ -55,7 +55,7 @@ public sealed class MutatorParameterSemanticsTests
         var searchSpace = new IntegerVectorSearchSpace(3, IntegerVector.Create(0), IntegerVector.Create(10));
 
         Should.Throw<ArgumentException>(() => RoundedNormalMutator.Mutate(candidate, new SequenceRandomNumberGenerator(), searchSpace, sigma, positions: 1.0))
-            .Message.ShouldContain("Minimum, maximum, and sigma");
+            .ParamName.ShouldBe("sigma");
     }
 
     [Fact]
@@ -82,9 +82,9 @@ public sealed class MutatorParameterSemanticsTests
         var randomWithoutValues = new SequenceRandomNumberGenerator();
 
         Should.Throw<ArgumentException>(() => IntegerUniformMutator.Mutate(integerCandidate, randomWithoutValues, incompatibleIntegerMinimum, integerMaximum, positions: 1))
-            .Message.ShouldContain("Minimum and maximum");
+            .ParamName.ShouldBe("minimum");
         Should.Throw<ArgumentException>(() => RoundedNormalMutator.Mutate(integerCandidate, randomWithoutValues, incompatibleIntegerMinimum, integerMaximum, sigma: 1, positions: 1.0))
-            .Message.ShouldContain("Minimum, maximum, and sigma");
+            .ParamName.ShouldBe("minimum");
         Should.Throw<ArgumentException>(() => GaussianMutator.Mutate(realCandidate, randomWithoutValues, incompatibleRealMinimum, realMaximum, positions: 0.5, mutationStrength: 1))
             .Message.ShouldContain("Minimum and maximum");
         Should.Throw<ArgumentException>(() => PolynomialMutator.Mutate(realCandidate, randomWithoutValues, incompatibleRealMinimum, realMaximum, eta: 20, positions: 0.0))

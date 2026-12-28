@@ -11,6 +11,11 @@ public sealed class NoisyFlowQuadraticAssignmentProblem
     private readonly double[,] noisyFlows; // current state
     private readonly double sigma;
 
+    /// <summary>
+    /// Creates a problem whose environments each add fresh normal noise to every flow of the base problem, with standard
+    /// deviation <paramref name="sigma"/>, which is expected to be nonnegative.
+    /// </summary>
+    /// <remarks>A negative standard deviation mirrors the noise.</remarks>
     public NoisyFlowQuadraticAssignmentProblem(
         QuadraticAssignmentProblemData problemData,
         IRandomNumberGenerator environmentRandom,
@@ -19,7 +24,7 @@ public sealed class NoisyFlowQuadraticAssignmentProblem
         UpdatePolicy updatePolicy = UpdatePolicy.AfterEachEvaluation
     ) : base(SingleObjective.Minimize, new PermutationSearchSpace(problemData.Size), environmentRandom, epochSchedule ?? new EvaluationCountSchedule(int.MaxValue), updatePolicy)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(sigma);
+        ArgumentOutOfRangeException.ThrowIfEqual(sigma, double.NaN);
 
         baseProblemData = problemData;
         this.sigma = sigma;

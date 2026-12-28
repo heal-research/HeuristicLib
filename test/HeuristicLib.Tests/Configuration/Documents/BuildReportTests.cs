@@ -108,19 +108,6 @@ public sealed class BuildReportTests
             .ShouldHaveSingleItem().ShouldReport(ConfigurationCodes.InvalidValue, "root.Mutator.ChildOperators[0]", "expected a configuration.");
     }
 
-    [Fact]
-    public void OnlyBuildRunsTheConstructorThatRejectsAnEmptySharedList()
-    {
-        var document = new ConfigurationDocument(new ConfigurationDefinition("SharingAlgorithm",
-        [
-            ("ChildAlgorithm", Draft.Root), ("Shared", new Value.Sequence([]))
-        ]));
-
-        Check(document).Diagnostics.ShouldBeEmpty();
-        Should.Throw<InvalidOperationException>(() => Build(document))
-            .Message.ShouldContain("At least one configuration must be shared");
-    }
-
     // The algorithm occurs only in the reference list, so no walk along the children reaches its default selector.
     [Fact]
     public void AnExcludedDefaultChildIsRejectedAlsoBehindAReferenceList()

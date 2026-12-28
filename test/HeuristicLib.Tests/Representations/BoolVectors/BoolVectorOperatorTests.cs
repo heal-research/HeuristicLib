@@ -67,9 +67,9 @@ public class BoolVectorOperatorTests
         BoolVector first = [false, false, false, false, true, false, false, false, false];
         BoolVector second = [true, true, false, true, false, false, false, false, true];
         double[] draws = [0.35, 0.62, 0.18, 0.42, 0.83, 0.76, 0.39, 0.51, 0.36];
-        BitUniformCrossover.Cross(new SequenceRandomNumberGenerator(draws), [first, second])
+        BitUniformCrossover.Cross([first, second], new SequenceRandomNumberGenerator(draws))
             .ShouldBe(new BoolVector(false, true, false, false, false, false, false, false, false));
-        BitUniformCrossover.Cross(new SequenceRandomNumberGenerator(draws), [second, first])
+        BitUniformCrossover.Cross([second, first], new SequenceRandomNumberGenerator(draws))
             .ShouldBe(new BoolVector(true, false, false, true, true, false, false, false, true));
         first[4].ShouldBeTrue();
         second[4].ShouldBeFalse();
@@ -78,8 +78,8 @@ public class BoolVectorOperatorTests
     [Fact]
     public void BitUniformCrossover_ValidatesParentCountAndAcceptsEmptyCandidates()
     {
-        Should.Throw<ArgumentException>(() => BitUniformCrossover.Cross(new SequenceRandomNumberGenerator(), []));
-        BitUniformCrossover.Cross(new SequenceRandomNumberGenerator(), [[], []]).ShouldBeEmpty();
+        Should.Throw<ArgumentException>(() => BitUniformCrossover.Cross([], new SequenceRandomNumberGenerator()));
+        BitUniformCrossover.Cross([[], []], new SequenceRandomNumberGenerator()).ShouldBeEmpty();
     }
 
     /// <remarks>

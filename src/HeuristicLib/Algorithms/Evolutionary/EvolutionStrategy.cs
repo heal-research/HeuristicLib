@@ -23,7 +23,7 @@ public record EvolutionStrategy<TCandidate>
     /// Gets the number of parents μ: the size of the initial population and the number of candidates that survive each
     /// generation. The expected value is positive.
     /// </summary>
-    /// <remarks>Building the executor rejects zero or less, which leaves no population to evolve.</remarks>
+    /// <remarks>Validation rejects zero or less, which leaves no population to evolve.</remarks>
     public int PopulationSize { get; init; } = EvolutionStrategyDefaults.PopulationSize;
 
     /// <summary>
@@ -38,7 +38,7 @@ public record EvolutionStrategy<TCandidate>
     /// the number of offspring. With exactly as many, it keeps all offspring regardless of their quality.
     /// <para>
     /// <see cref="CountOrFraction.ToCount"/> describes the rounding, by which a positive fraction produces at least one
-    /// offspring. Building the executor rejects a value at most zero and <c>NaN</c>, which leave no offspring to select survivors
+    /// offspring. Validation rejects a value at most zero and <c>NaN</c>, which leave no offspring to select survivors
     /// from, and an infinite one.
     /// </para>
     /// </remarks>
@@ -294,7 +294,8 @@ public static class EvolutionStrategy
         CountOrFraction? numberOfOffspring = null,
         EvolutionStrategyType strategy = EvolutionStrategyDefaults.Strategy,
         int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations,
-        ITrigger? reevaluation = null)
+        ITrigger? reevaluation = null,
+        ScaleAdaptation? mutationStrengthAdaptation = null)
         where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
         where TSearchSpace : class, ISearchSpace<TCandidate>
     {
@@ -309,7 +310,8 @@ public static class EvolutionStrategy
             numberOfOffspring: numberOfOffspring,
             strategy: strategy,
             maximumGenerations: maximumGenerations,
-            reevaluation: reevaluation);
+            reevaluation: reevaluation,
+            mutationStrengthAdaptation: mutationStrengthAdaptation);
     }
 
     /// <summary>
@@ -335,7 +337,8 @@ public static class EvolutionStrategy
         CountOrFraction? numberOfOffspring = null,
         EvolutionStrategyType strategy = EvolutionStrategyDefaults.Strategy,
         int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations,
-        ITrigger? reevaluation = null)
+        ITrigger? reevaluation = null,
+        ScaleAdaptation? mutationStrengthAdaptation = null)
     {
         var recommendations = new OperatorRecommendationResolution(problem: null, searchSpace);
         creator = recommendations.GetOrRecommend(nameof(creator), creator);
@@ -347,7 +350,8 @@ public static class EvolutionStrategy
             numberOfOffspring: numberOfOffspring,
             strategy: strategy,
             maximumGenerations: maximumGenerations,
-            reevaluation: reevaluation);
+            reevaluation: reevaluation,
+            mutationStrengthAdaptation: mutationStrengthAdaptation);
     }
 
     /// <summary>
@@ -366,12 +370,14 @@ public static class EvolutionStrategy
         CountOrFraction? numberOfOffspring = null,
         EvolutionStrategyType strategy = EvolutionStrategyDefaults.Strategy,
         int? maximumGenerations = EvolutionStrategyDefaults.MaximumGenerations,
-        ITrigger? reevaluation = null)
+        ITrigger? reevaluation = null,
+        ScaleAdaptation? mutationStrengthAdaptation = null)
     {
         return new()
         {
             Creator = creator,
             Mutator = mutator,
+            MutationStrengthAdaptation = mutationStrengthAdaptation,
             Crossover = crossover,
             Selector = selector ?? EvolutionStrategyDefaults.Selector<TCandidate>(),
             Evaluator = evaluator ?? EvolutionStrategyDefaults.Evaluator<TCandidate>(),

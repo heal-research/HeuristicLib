@@ -172,8 +172,6 @@ public sealed record NaryExpressionNode : OperationExpressionNode
 
     private static OperationSymbol ValidateSymbol(OperationSymbol symbol, ImmutableArray<ExpressionNode> children)
     {
-        if (children.IsDefault)
-            throw new ArgumentException("Children must be initialized.", nameof(children));
         if (children.Length < 3)
             throw new ArgumentException("An n-ary node requires at least three children.", nameof(children));
         if (symbol.Arity != children.Length)

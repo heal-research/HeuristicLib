@@ -228,12 +228,12 @@ public sealed class CatalogGuideSpecs
         #endregion describe-json
 
         InputJson(json, "Positions").ShouldBe(
-            """{"key":"Positions","description":"An integer is an exact count of positions to change, and a count above the vector length changes all of them. A fraction is a per-position probability, and \u00601.0\u0060 means all positions.","required":true,"nullable":false,"participation":"setting","shape":{"kind":"choice","alternatives":{"Count":{"kind":"integer"},"Fraction":{"kind":"real"}}}}""");
+            """{"key":"Positions","description":"The positions to change. An integer is an exact count, which is expected to be nonnegative. A fraction is a per-position probability, expected in \u0060[0, 1]\u0060, and \u00601.0\u0060 means all positions.","required":true,"nullable":false,"participation":"setting","shape":{"kind":"choice","alternatives":{"Count":{"kind":"integer"},"Fraction":{"kind":"real"}}}}""");
         // The JSON block on the descriptions page, indented for reading.
         Indented(InputJson(json, "Positions")).ShouldBe(Lf("""
             {
               "key": "Positions",
-              "description": "An integer is an exact count of positions to change, and a count above the vector length changes all of them. A fraction is a per-position probability, and `1.0` means all positions.",
+              "description": "The positions to change. An integer is an exact count, which is expected to be nonnegative. A fraction is a per-position probability, expected in `[0, 1]`, and `1.0` means all positions.",
               "required": true,
               "nullable": false,
               "participation": "setting",

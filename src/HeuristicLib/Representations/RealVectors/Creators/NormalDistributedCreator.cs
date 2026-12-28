@@ -8,8 +8,13 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// <summary>Draws each element from a normal distribution, clamped to the search space bounds.</summary>
 /// <param name="Means">The mean of the distribution, with one value for all elements or one for each.</param>
 /// <param name="Sigmas">
-/// The standard deviation of the distribution, with one value for all elements or one for each.
+/// The standard deviation of the distribution, with one value for all elements or one for each. The expected values are
+/// nonnegative and finite.
 /// </param>
+/// <remarks>
+/// A negative deviation mirrors the noise, and an infinite one moves the element to the bound on the side of its normal
+/// sample. A <c>NaN</c> mean or deviation makes the element <c>NaN</c>.
+/// </remarks>
 [Configuration("RealVector.NormalDistributedCreator")]
 public record NormalDistributedCreator(RealVector Means, RealVector Sigmas)
     : SingleCandidateCreator<RealVector, BoundedRealVectorSearchSpace>

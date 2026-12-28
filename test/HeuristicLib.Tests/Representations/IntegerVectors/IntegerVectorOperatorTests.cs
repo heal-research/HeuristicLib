@@ -14,7 +14,7 @@ public class IntegerVectorOperatorTests
     {
         IntegerVector first = [1, 2, 3];
         IntegerVector second = [4, 5, 6];
-        var result = DiscreteCrossover.Cross(new SequenceRandomNumberGenerator(0, 0.9, 0), [first, second]);
+        var result = DiscreteCrossover.Cross([first, second], new SequenceRandomNumberGenerator(0, 0.9, 0));
         result.ShouldBe(new IntegerVector(1, 5, 3));
         first.ShouldBe(new IntegerVector(1, 2, 3));
         second.ShouldBe(new IntegerVector(4, 5, 6));
@@ -49,7 +49,7 @@ public class IntegerVectorOperatorTests
     {
         IntegerVector first = [2, 2, 3, 5, 1];
         IntegerVector second = [4, 1, 3, 2, 8];
-        DiscreteCrossover.Cross(new SequenceRandomNumberGenerator(0, 0, 0.75, 0, 0.75), [first, second])
+        DiscreteCrossover.Cross([first, second], new SequenceRandomNumberGenerator(0, 0, 0.75, 0, 0.75))
             .ShouldBe(new IntegerVector(2, 2, 3, 5, 8));
         SinglePointCrossover.Cross(first, second, new SequenceRandomNumberGenerator(0.5))
             .ShouldBe(new IntegerVector(2, 2, 3, 2, 8));
@@ -61,12 +61,12 @@ public class IntegerVectorOperatorTests
     public void BasicCrossovers_ValidateBeforeRandomnessAndHandleShortInputs()
     {
         var random = new SequenceRandomNumberGenerator();
-        Should.Throw<ArgumentException>(() => DiscreteCrossover.Cross(random, []));
+        Should.Throw<ArgumentException>(() => DiscreteCrossover.Cross([], random));
         Should.Throw<ArgumentException>(() => SinglePointCrossover.Cross([0, 1], [1, 2], random, -1));
         Should.Throw<ArgumentException>(() => SinglePointCrossover.Cross([0, 1], [1, 2], random, 3));
         SinglePointCrossover.Cross([], [], random).ShouldBeEmpty();
         SinglePointCrossover.Cross([3], [4], random).ShouldBe(new IntegerVector(3));
-        DiscreteCrossover.Cross(random, [[], []]).ShouldBeEmpty();
+        DiscreteCrossover.Cross([[], []], random).ShouldBeEmpty();
     }
 
     [Theory]
@@ -95,15 +95,16 @@ public class IntegerVectorOperatorTests
     {
         IntegerVector minimum = [int.MinValue];
         IntegerVector maximum = [int.MaxValue];
-        RoundedBlendAlphaCrossover.Cross(new SequenceRandomNumberGenerator(0.5), [minimum, maximum], minimum, maximum, 0)
+        RoundedBlendAlphaCrossover.Cross([minimum, maximum], new SequenceRandomNumberGenerator(0.5), minimum, maximum, 0)
             .ShouldBe(new IntegerVector(0));
-        RoundedBlendAlphaBetaCrossover.Cross(new SequenceRandomNumberGenerator(0.5), minimum, maximum, minimum, maximum, 0, 0)
+        RoundedBlendAlphaBetaCrossover.Cross(minimum, maximum, new SequenceRandomNumberGenerator(0.5), minimum, maximum, 0, 0)
             .ShouldBe(new IntegerVector(0));
-        RoundedHeuristicCrossover.Cross(new SequenceRandomNumberGenerator(0.5), maximum, minimum, minimum, maximum)
+        RoundedHeuristicCrossover.Cross(maximum, minimum, new SequenceRandomNumberGenerator(0.5), minimum, maximum)
             .ShouldBe(maximum);
-        RoundedHeuristicCrossover.Cross(new SequenceRandomNumberGenerator(0.5), minimum, maximum, minimum, maximum)
+        RoundedHeuristicCrossover.Cross(minimum, maximum, new SequenceRandomNumberGenerator(0.5), minimum, maximum)
             .ShouldBe(minimum);
-        RoundedUniformArithmeticCrossover.Cross(new SequenceRandomNumberGenerator(), maximum, maximum, minimum, maximum, 0.5, 1.0).ShouldBe(maximum);
+        RoundedUniformArithmeticCrossover.Cross(maximum, maximum, new SequenceRandomNumberGenerator(), minimum, maximum, 0.5, 1.0)
+            .ShouldBe(maximum);
     }
 
     // One row per factor class forwarded to the blend interval of parents 2 and 6 within [-10, 20].
@@ -113,7 +114,7 @@ public class IntegerVectorOperatorTests
     [InlineData(2, 6, double.PositiveInfinity, 0.0, -10)]
     public void RoundedBlendAlphaBeta_SamplesTheBlendIntervalForEveryFactor(int better, int worse, double alpha, double beta, int expected)
     {
-        RoundedBlendAlphaBetaCrossover.Cross(new SequenceRandomNumberGenerator(0), [better], [worse], [-10], [20], alpha, beta)
+        RoundedBlendAlphaBetaCrossover.Cross([better], [worse], new SequenceRandomNumberGenerator(0), [-10], [20], alpha, beta)
             .ShouldBe(new IntegerVector(expected));
     }
 
@@ -121,7 +122,7 @@ public class IntegerVectorOperatorTests
     [Fact]
     public void RoundedBlendAlphaBeta_RoundsTheMidpointWithoutDrawingWhenNoIntegerFits()
     {
-        RoundedBlendAlphaBetaCrossover.Cross(new SequenceRandomNumberGenerator(), [2], [3], [-10], [20], -0.2, -0.4)
+        RoundedBlendAlphaBetaCrossover.Cross([2], [3], new SequenceRandomNumberGenerator(), [-10], [20], -0.2, -0.4)
             .ShouldBe(new IntegerVector(2));
     }
 
@@ -129,7 +130,7 @@ public class IntegerVectorOperatorTests
     public void RoundedBlendAlpha_ExtendsBothSidesToTheBoundsForAnInfiniteAlpha()
     {
         // The interval [-10, 20] holds 31 integers; the draw 0.5 takes the sixteenth.
-        RoundedBlendAlphaCrossover.Cross(new SequenceRandomNumberGenerator(0.5), [[2], [6]], [-10], [20], double.PositiveInfinity)
+        RoundedBlendAlphaCrossover.Cross([[2], [6]], new SequenceRandomNumberGenerator(0.5), [-10], [20], double.PositiveInfinity)
             .ShouldBe(new IntegerVector(5));
     }
 
@@ -139,7 +140,7 @@ public class IntegerVectorOperatorTests
     [InlineData(double.PositiveInfinity, -100, 100)]
     public void RoundedUniformArithmetic_ForwardsUnusualWeights(double alpha, int first, int second)
     {
-        RoundedUniformArithmeticCrossover.Cross(new SequenceRandomNumberGenerator(), [0, 10], [10, 0], [-100], [100], alpha, 1.0)
+        RoundedUniformArithmeticCrossover.Cross([0, 10], [10, 0], new SequenceRandomNumberGenerator(), [-100], [100], alpha, 1.0)
             .ShouldBe(new IntegerVector(first, second));
     }
 
@@ -147,7 +148,7 @@ public class IntegerVectorOperatorTests
     public void RoundedBlendAlpha_BroadcastsScalarBounds()
     {
         // Without extension each coordinate samples between its parents; the lowest draw takes the lower parent.
-        RoundedBlendAlphaCrossover.Cross(new SequenceRandomNumberGenerator(0, 0), [[0, 7], [2, 9]], [-10], [10], 0)
+        RoundedBlendAlphaCrossover.Cross([[0, 7], [2, 9]], new SequenceRandomNumberGenerator(0, 0), [-10], [10], 0)
             .ShouldBe(new IntegerVector(0, 7));
     }
 
@@ -158,20 +159,20 @@ public class IntegerVectorOperatorTests
         var first = IntegerVector.Create(Enumerable.Range(0, 10));
         var second = IntegerVector.Create(Enumerable.Range(1, 10));
 
-        RoundedUniformArithmeticCrossover.Cross(new SequenceRandomNumberGenerator(), first, second, [-100], [100], 0.5, 1.0)
+        RoundedUniformArithmeticCrossover.Cross(first, second, new SequenceRandomNumberGenerator(), [-100], [100], 0.5, 1.0)
             .Average().ShouldBe(5.0, 1e-12);
     }
 
     [Fact]
     public void RoundedOperators_RespectMidpointRoundingAndParentOrder()
     {
-        RoundedUniformArithmeticCrossover.Cross(new SequenceRandomNumberGenerator(), [0, 1, -1, -2], [1, 2, 0, -1], [-10], [10], 0.5, 1.0)
+        RoundedUniformArithmeticCrossover.Cross([0, 1, -1, -2], [1, 2, 0, -1], new SequenceRandomNumberGenerator(), [-10], [10], 0.5, 1.0)
             .ShouldBe(new IntegerVector(0, 2, 0, -2));
-        RoundedLocalCrossover.Cross(new SequenceRandomNumberGenerator(0.5, 0.5), [0, 1], [1, 2], [-10], [10])
+        RoundedLocalCrossover.Cross([0, 1], [1, 2], new SequenceRandomNumberGenerator(0.5, 0.5), [-10], [10])
             .ShouldBe(new IntegerVector(0, 2));
-        RoundedHeuristicCrossover.Cross(new SequenceRandomNumberGenerator(0.5), [2, 8], [8, 2], [-10], [20])
+        RoundedHeuristicCrossover.Cross([2, 8], [8, 2], new SequenceRandomNumberGenerator(0.5), [-10], [20])
             .ShouldBe(new IntegerVector(-1, 11));
-        RoundedBlendAlphaBetaCrossover.Cross(new SequenceRandomNumberGenerator(0, 0.99), [2, 8], [8, 2], [-20], [20], 0.75, 0.25)
+        RoundedBlendAlphaBetaCrossover.Cross([2, 8], [8, 2], new SequenceRandomNumberGenerator(0, 0.99), [-20], [20], 0.75, 0.25)
             .ShouldBe(new IntegerVector(-2, 12));
     }
 
@@ -208,19 +209,23 @@ public class IntegerVectorOperatorTests
     public void RoundedUniformArithmeticCrossover_AveragesOnlySelectedPositions()
     {
         new RoundedUniformArithmeticCrossover().Positions.ShouldBe(1.0);
-        RoundedUniformArithmeticCrossover.Cross(new SequenceRandomNumberGenerator(0.5), [0, 0], [10, 10], [0], [10], 0.5, 1)
+        RoundedUniformArithmeticCrossover.Cross([0, 0], [10, 10], new SequenceRandomNumberGenerator(0.5), [0], [10], 0.5, 1)
             .ShouldBe(new IntegerVector(0, 5));
-        RoundedUniformArithmeticCrossover.Cross(new SequenceRandomNumberGenerator(), [0, 0], [10, 10], [0], [10], 0.5, 1.0)
+        RoundedUniformArithmeticCrossover.Cross([0, 0], [10, 10], new SequenceRandomNumberGenerator(), [0], [10], 0.5, 1.0)
             .ShouldBe(new IntegerVector(5, 5));
     }
 
-    private static IntegerVector Cross(string name, IRandomNumberGenerator random, IntegerVector first, IntegerVector second, IntegerVector minimum, IntegerVector maximum) => name switch
+    private static IntegerVector Cross(
+        string name, IRandomNumberGenerator random, IntegerVector first, IntegerVector second, IntegerVector minimum, IntegerVector maximum)
     {
-        "Alpha" => RoundedBlendAlphaCrossover.Cross(random, [first, second], minimum, maximum, 0.5),
-        "AlphaBeta" => RoundedBlendAlphaBetaCrossover.Cross(random, first, second, minimum, maximum, 0.75, 0.25),
-        "Heuristic" => RoundedHeuristicCrossover.Cross(random, first, second, minimum, maximum),
-        "Local" => RoundedLocalCrossover.Cross(random, first, second, minimum, maximum),
-        "Arithmetic" => RoundedUniformArithmeticCrossover.Cross(random, first, second, minimum, maximum, 0.5, 0.5),
-        _ => throw new ArgumentOutOfRangeException(nameof(name))
-    };
+        return name switch
+        {
+            "Alpha" => RoundedBlendAlphaCrossover.Cross([first, second], random, minimum, maximum, 0.5),
+            "AlphaBeta" => RoundedBlendAlphaBetaCrossover.Cross(first, second, random, minimum, maximum, 0.75, 0.25),
+            "Heuristic" => RoundedHeuristicCrossover.Cross(first, second, random, minimum, maximum),
+            "Local" => RoundedLocalCrossover.Cross(first, second, random, minimum, maximum),
+            "Arithmetic" => RoundedUniformArithmeticCrossover.Cross(first, second, random, minimum, maximum, 0.5, 0.5),
+            _ => throw new ArgumentOutOfRangeException(nameof(name))
+        };
+    }
 }

@@ -77,10 +77,20 @@ public static class BatchExecution
     public static IReadOnlyList<TOut> Parallel<TState, TOut>(int count, TState state, Func<IRandomNumberGenerator, TState, TOut> func, IRandomNumberGenerator random, int maxDegreeOfParallelism) =>
         Execute(count, state, func, random, maxDegreeOfParallelism);
 
-    // As ParallelOptions.MaxDegreeOfParallelism accepts it: -1 or a positive value.
-    internal static bool IsValidMaxDegreeOfParallelism(int maxDegreeOfParallelism) => maxDegreeOfParallelism is -1 or > 0;
+    /// <summary>
+    /// Determines whether a maximum degree of parallelism is positive or -1, as
+    /// <see cref="ParallelOptions.MaxDegreeOfParallelism"/> requires.
+    /// </summary>
+    /// <remarks>
+    /// A configuration checks its own setting with this in <c>Validate</c>. The batch methods check their argument
+    /// themselves.
+    /// </remarks>
+    public static bool IsValidMaxDegreeOfParallelism(int maxDegreeOfParallelism) => maxDegreeOfParallelism is -1 or > 0;
 
-    internal static void ThrowIfInvalidMaxDegreeOfParallelism(int maxDegreeOfParallelism, [CallerArgumentExpression(nameof(maxDegreeOfParallelism))] string? parameterName = null)
+    /// <summary>Throws unless a maximum degree of parallelism is positive or -1.</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxDegreeOfParallelism"/> is 0 or less than -1.</exception>
+    public static void ThrowIfInvalidMaxDegreeOfParallelism(
+        int maxDegreeOfParallelism, [CallerArgumentExpression(nameof(maxDegreeOfParallelism))] string? parameterName = null)
     {
         if (!IsValidMaxDegreeOfParallelism(maxDegreeOfParallelism))
             throw new ArgumentOutOfRangeException(parameterName, maxDegreeOfParallelism, "The maximum degree of parallelism must be positive or -1.");

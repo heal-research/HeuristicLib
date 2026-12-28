@@ -10,7 +10,13 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 public sealed record RampedHalfAndHalfTreeCreator
     : StatelessCreator<ExpressionTree, ExpressionTreeSearchSpace>
 {
-    /// <summary>Gets the first requested depth in the ramp.</summary>
+    /// <summary>
+    /// Gets the first requested depth in the ramp. The expected value is positive and at most
+    /// <see cref="MaximumDepth"/>.
+    /// </summary>
+    /// <remarks>
+    /// Validation rejects other values. The default of two gives way to one in a search space that only holds single nodes.
+    /// </remarks>
     public int MinimumDepth { get; init; } = 2;
 
     /// <summary>
@@ -50,26 +56,10 @@ public sealed record RampedHalfAndHalfTreeCreator
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
 
-        if (MinimumDepth <= 0)
-            throw new InvalidOperationException("The configured minimum depth must be positive.");
-        if (MaximumDepth is <= 0)
-            throw new InvalidOperationException("The configured maximum depth must be positive.");
-        if (MaximumDepth is int configuredMaximumDepth && configuredMaximumDepth < MinimumDepth)
-            throw new InvalidOperationException("The configured maximum depth must be greater than or equal to the minimum depth.");
-
-        var maximumFeasibleDepth = FullTreeCreator.GetMaximumFeasibleDepth(searchSpace);
-        var maximumDepth = MaximumDepth ?? maximumFeasibleDepth;
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumDepth, maximumFeasibleDepth);
-
-        var minimumDepth = MinimumDepth;
-        if (minimumDepth > maximumDepth)
-        {
-            if (MinimumDepth == 2 && MaximumDepth is null && maximumDepth == 1)
-                minimumDepth = 1;
-            else
-                throw new ArgumentException($"The configured minimum depth {minimumDepth} exceeds the maximum feasible depth {maximumDepth}.", nameof(searchSpace));
-        }
-
+        var maximumDepth = MaximumDepth ?? FullTreeCreator.GetMaximumFeasibleDepth(searchSpace);
+        // The minimum never exceeds the maximum, so the ramp has at least one depth. Validation accepts a larger minimum
+        // only for the default, which gives way to a search space that only holds single nodes.
+        var minimumDepth = Math.Min(MinimumDepth, maximumDepth);
         var depthCount = maximumDepth - minimumDepth + 1;
 
         var result = new ExpressionTree[count];

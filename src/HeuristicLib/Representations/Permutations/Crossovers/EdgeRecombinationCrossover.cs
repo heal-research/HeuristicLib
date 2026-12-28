@@ -6,9 +6,8 @@ namespace HEAL.HeuristicLib.Permutations;
 /// <summary>
 /// Builds a child from the union of both parents' edges. It starts at the first city of a randomly chosen parent and
 /// moves to the neighbor with the fewest remaining edges, breaking ties uniformly. When the current city has no
-/// remaining edge, it continues at a uniformly drawn unvisited city. Parents must have equal lengths; otherwise an
-/// <see cref="ArgumentException"/> is thrown before any random draw. Empty and singleton inputs are returned unchanged
-/// without random draws.
+/// remaining edge, it continues at a uniformly drawn unvisited city. Parents must have equal lengths. Empty and
+/// singleton inputs are returned unchanged without random draws.
 /// </summary>
 /// <remarks>
 /// Described as edge recombination by Whitley, Starkweather and Fuquay (1989), Scheduling Problems and Traveling
@@ -23,8 +22,6 @@ public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator random)
     {
-        if (parent1.Count != parent2.Count)
-            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         if (parent1.Count < 2)
             return parent1;
 

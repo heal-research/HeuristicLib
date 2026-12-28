@@ -395,6 +395,23 @@ public class DynamicEvaluationCacheTests
         }
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    public void Cache_WithoutAPositiveSizeLimitKeepsNothingBetweenCalls(long sizeLimit)
+    {
+        using var problem = new DummyDynamicProblem(RandomNumberGenerator.Create(0), 10_000);
+        var evaluator = new CountingEvaluator();
+        var source = evaluator.CachedPerEpoch(DummyGenotypeValueCacheKeySelector.Instance) with { SizeLimit = sizeLimit };
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken)
+            .Resolve<DummyGenotype, DummySearchSpace, DummyDynamicProblem>(source, problem);
+
+        executor.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom);
+        executor.Evaluate([new DummyGenotype(1)], TestRandoms.NoRandom);
+
+        evaluator.Invocations.ShouldBe(2);
+    }
+
     [Fact]
     public void Cache_AtItsSizeLimitReplacesTheLeastRecentlyUsedEntry()
     {

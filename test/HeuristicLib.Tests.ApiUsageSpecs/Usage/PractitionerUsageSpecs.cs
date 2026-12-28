@@ -73,8 +73,8 @@ public class PractitionerUsageSpecs
         integerVector.All(x => x is >= -2 and <= 2).ShouldBeTrue();
 
         var searchSpaceIntegerVector = HEAL.HeuristicLib.IntegerVectors.UniformDistributedCreator.Create(
-          integerSearchSpace,
-          RandomNumberGenerator.Create(2027));
+          RandomNumberGenerator.Create(2027),
+          integerSearchSpace);
         searchSpaceIntegerVector.Count.ShouldBe(3);
         searchSpaceIntegerVector.All(x => x is >= -2 and <= 2).ShouldBeTrue();
 

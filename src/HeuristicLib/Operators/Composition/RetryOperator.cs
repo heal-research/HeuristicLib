@@ -27,7 +27,8 @@ public sealed record RetryOperator<TOperation, TCandidate> : WrappingOperator<TO
         MaximumAttempts = maximumAttempts;
     }
 
-    /// <summary>The most attempts for one call, including the first. The value must be positive.</summary>
+    /// <summary>The most attempts for one call, including the first. The expected value is positive.</summary>
+    /// <remarks>Validation rejects zero or less, which leaves no call to return a result.</remarks>
     public int MaximumAttempts { get; init; }
 
     public static Parameter<RetryOperator<TOperation, TCandidate>, int> MaximumAttemptsParameter { get; } =

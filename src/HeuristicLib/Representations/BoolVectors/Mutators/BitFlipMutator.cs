@@ -17,10 +17,14 @@ namespace HEAL.HeuristicLib.BoolVectors;
 public record BitFlipMutator : SingleCandidateMutator<BoolVector, BoolVectorSearchSpace>, IOperatorContract<BoolVector>
 {
     /// <summary>
-    /// An integer is an exact count of positions to change, and a count above the vector length changes all of them. A
-    /// fraction is a per-position probability, and <c>1.0</c> means all positions.
+    /// The positions to change. An integer is an exact count, which is expected to be nonnegative. A fraction is a
+    /// per-position probability, expected in <c>[0, 1]</c>, and <c>1.0</c> means all positions.
     /// <see langword="null"/> uses the per-position probability <c>1 / length</c>.
     /// </summary>
+    /// <remarks>
+    /// A negative count and a probability at most zero or <c>NaN</c> change nothing. A count above the vector length and
+    /// a probability above one change every position.
+    /// </remarks>
     public CountOrFraction? Positions { get; init; }
 
     public static Parameter<BitFlipMutator, CountOrFraction?> PositionsParameter { get; } =

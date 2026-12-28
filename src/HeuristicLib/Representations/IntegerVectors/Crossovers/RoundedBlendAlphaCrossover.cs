@@ -17,7 +17,7 @@ public record RoundedBlendAlphaCrossover : SingleCandidateCrossover<IntegerVecto
 {
     /// <summary>
     /// Widens the sampling interval beyond both parents, as a fraction of the distance between them. Larger values
-    /// explore further outside the parents; zero samples only between them.
+    /// explore further outside the parents; zero samples only between them. The expected value is nonnegative.
     /// </summary>
     /// <remarks>
     /// A negative value narrows the interval, and an inverted interval is sampled between its swapped ends. Positive
@@ -34,16 +34,18 @@ public record RoundedBlendAlphaCrossover : SingleCandidateCrossover<IntegerVecto
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override IntegerVector CrossParents(Parents<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
-        Cross(random, [parents.Parent1, parents.Parent2], searchSpace, Alpha);
+        Cross([parents.Parent1, parents.Parent2], random, searchSpace, Alpha);
 
-    public static IntegerVector Cross(IRandomNumberGenerator random, IReadOnlyList<IntegerVector> parents, IntegerVectorSearchSpace searchSpace, double alpha) =>
-        Cross(random, parents, searchSpace.Minimum, searchSpace.Maximum, alpha);
+    public static IntegerVector Cross(
+        IReadOnlyList<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace, double alpha) =>
+        Cross(parents, random, searchSpace.Minimum, searchSpace.Maximum, alpha);
 
-    public static IntegerVector Cross(IRandomNumberGenerator random, IReadOnlyList<IntegerVector> parents, IntegerVector minimum, IntegerVector maximum, double alpha)
+    public static IntegerVector Cross(
+        IReadOnlyList<IntegerVector> parents, IRandomNumberGenerator random, IntegerVector minimum, IntegerVector maximum, double alpha)
     {
         if (parents.Count != 2)
             throw new ArgumentException("Exactly two parents are required.", nameof(parents));
 
-        return RoundedBlendAlphaBetaCrossover.Cross(random, parents[0], parents[1], minimum, maximum, alpha, alpha);
+        return RoundedBlendAlphaBetaCrossover.Cross(parents[0], parents[1], random, minimum, maximum, alpha, alpha);
     }
 }

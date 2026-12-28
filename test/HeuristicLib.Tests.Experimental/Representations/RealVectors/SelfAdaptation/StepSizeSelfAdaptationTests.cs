@@ -41,7 +41,7 @@ public class StepSizeSelfAdaptationTests
     [Fact]
     public void SearchSpace_BoundsStepSizesByTheMinimumAndTheLargestFiniteNumber()
     {
-        var searchSpace = (StepSizeSelfAdaptation.ForVectors() with { MinimumStepSize = 0 }).DeriveSearchSpace(new BoundedRealVectorSearchSpace(3, -5, 5));
+        var searchSpace = StepSizeSelfAdaptation.ForVectors(minimumStepSize: 0).DeriveSearchSpace(new BoundedRealVectorSearchSpace(3, -5, 5));
 
         searchSpace.StrategyParameterSpace.Minimum.ShouldBe(RealVector.FromOwnedArray([0.0]));
         searchSpace.StrategyParameterSpace.Maximum.ShouldBe(RealVector.FromOwnedArray([double.MaxValue]));

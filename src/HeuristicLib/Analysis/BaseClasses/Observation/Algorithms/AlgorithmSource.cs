@@ -15,7 +15,6 @@ public sealed class AlgorithmSource<TCandidate, TSearchState, TObservation> : Ob
         Algorithm = algorithm;
     }
 
-    /// <summary>The observed algorithm.</summary>
     public IAlgorithm<TCandidate, TSearchState> Algorithm { get; }
 
     public override IConfigurationNode Configuration => Algorithm;

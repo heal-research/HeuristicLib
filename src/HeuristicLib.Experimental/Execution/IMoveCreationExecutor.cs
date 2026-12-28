@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace HEAL.HeuristicLib.Execution;
 
-public interface IMoveCreationExecutor<in TCandidate, out TMove> : IOperatorExecutor
+public interface IMoveCreationExecutor<TCandidate, out TMove> : IOperatorExecutor
 {
     IEnumerable<TMove> Moves(
         TCandidate candidate, IRandomNumberGenerator random);
