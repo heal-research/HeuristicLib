@@ -168,5 +168,35 @@ public sealed class ConfigurationJsonTests
         ConfigurationJson.Read(Items(value)).Root.Parameters["items"].ShouldBe(new Value.Sequence([new Value.Real(expected)]));
     }
 
+    // A copy of the key for each item would take 200 MB.
+    [Theory]
+    [InlineData("""{"version":1,"root":{"type":"T","parameters":{"KEY":[ITEMS]}}}""")]
+    [InlineData("""{"version":1,"root":{"type":"T"},"definitions":{"KEY":{"type":"T","parameters":{"P":[ITEMS]}}}}""")]
+    public void ALongKeyIsNotCopiedForEachValueBelowIt(string json)
+    {
+        json = json.Replace("KEY", new string('k', 10_000)).Replace("ITEMS", string.Join(',', Enumerable.Repeat(0, 10_000)));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        ConfigurationJson.Read(json);
+
+        (GC.GetAllocatedBytesForCurrentThread() - before).ShouldBeLessThan(20_000_000);
+    }
+
+    // A copy of the key for each nested list would take 11 MB.
+    [Fact]
+    public void AnErrorBelowALongKeyCopiesTheKeyOnlyForItsMessage()
+    {
+        const int lists = 55;
+        var key = new string('k', 100_000);
+        var json = """{"version":1,"root":{"type":"T","parameters":{"KEY":VALUE}}}""".Replace("KEY", key)
+            .Replace("VALUE", new string('[', lists) + "1e999" + new string(']', lists));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        var error = Should.Throw<JsonException>(() => ConfigurationJson.Read(json));
+
+        (GC.GetAllocatedBytesForCurrentThread() - before).ShouldBeLessThan(5_000_000);
+        error.Path.ShouldBe($"$.root.parameters.{key}{string.Concat(Enumerable.Repeat("[0]", lists))}");
+    }
+
     private static string Items(string value) => """{"version":1,"root":{"type":"T","parameters":{"items":[""" + value + "]}}}";
 }

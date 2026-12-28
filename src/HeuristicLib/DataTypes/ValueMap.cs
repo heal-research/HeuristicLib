@@ -40,7 +40,8 @@ public readonly struct ValueMap<TKey, TValue>
     public bool TryGetValue(TKey key, [MaybeNullWhen(false)] out TValue value) => Items.TryGetValue(key, out value);
 
     /// <summary>Returns a map in which <paramref name="key"/> maps to <paramref name="value"/>.</summary>
-    public ValueMap<TKey, TValue> SetItem(TKey key, TValue value) => new(Items.SetItem(key, value));
+    // Replacing a value directly would compare it with the new one, and deeply nested values can overflow the stack.
+    public ValueMap<TKey, TValue> SetItem(TKey key, TValue value) => new(Items.Remove(key).Add(key, value));
 
     /// <summary>Returns a map without <paramref name="key"/>, or an equal map when the key is absent.</summary>
     public ValueMap<TKey, TValue> Remove(TKey key) => new(Items.Remove(key));

@@ -44,15 +44,17 @@ public sealed class ConfigurationDepthTests
         Should.Throw<InvalidOperationException>(() => Catalog.Build<IOperator<Mutation, RealVector>>(referenced)).Message.ShouldContain(finding.Path);
     }
 
-    [Fact]
-    public void TheLongestChainToASharedDefinitionCounts()
+    // The root reaches the shared definition first as a direct child. It is the last level or spans the last two.
+    [Theory]
+    [InlineData(Maximum + 1)]
+    [InlineData(Maximum)]
+    public void TheLongestChainToASharedDefinitionCounts(int level)
     {
-        // The leaf is also a direct child of the root, which reaches it first.
-        var last = new Value.Reference($"level{Maximum + 1}");
+        var child = new Value.Reference($"level{level}");
         var deep = Chain(Maximum + 1, inline: false);
-        var shared = new ConfigurationDocument(Pipeline(last, new Value.Reference("level2"), last), deep.Definitions);
+        var shared = new ConfigurationDocument(Pipeline(child, new Value.Reference("level2"), child), deep.Definitions);
 
-        Check(shared).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe($"definitions[\"{last.Id}\"]");
+        Check(shared).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe($"definitions[\"level{Maximum + 1}\"]");
     }
 
     [Fact]
@@ -67,6 +69,20 @@ public sealed class ConfigurationDepthTests
         var document = new ConfigurationDocument(Pipeline(new Value.Reference("level2"), new Value.Reference("level2")), [.. definitions]);
 
         Check(document).Diagnostics.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ALongListAtTheEndOfAChainIsSearchedOnce()
+    {
+        var items = new Value.Sequence([.. Enumerable.Repeat<Value>(0, 10_000)]);
+        var chain = Chain(Maximum, inline: false);
+        var document = chain.WithDefinition($"level{Maximum}", new ConfigurationDefinition("Unknown", [("Items", items)]));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        document.ValidateDepth().Diagnostics.ShouldBeEmpty();
+
+        // One search takes 2 MB, and one for each level of the chain takes 150 MB.
+        (GC.GetAllocatedBytesForCurrentThread() - before).ShouldBeLessThan(20_000_000);
     }
 
     [Fact]

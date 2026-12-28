@@ -227,34 +227,50 @@ public sealed record ConfigurationDocument
     /// <param name="follow">Whether references add levels. Without them, each named definition counts on its own.</param>
     internal ValidationReport ValidateDepth(bool follow = true)
     {
-        // Each round holds the distinct definitions that some chain reaches at this depth, so sharing cannot multiply the work.
-        List<(ConfigurationDefinition Definition, ValidationLocation Location)> level =
-            [(Root, RootLocation), .. Ordered(Definitions).Select(pair => (pair.Value, DefinitionLocation(pair.Key)))];
-        for (var depth = 1; level.Count > 0 && depth <= MaximumDepth; depth++)
-            level = NextLevel(level, follow);
-        return new ValidationReport(level.Count == 0
+        // The levels that each searched definition spans, so that it is searched again only on the way to a chain that is too long.
+        var heights = new Dictionary<ConfigurationDefinition, int>(ReferenceEqualityComparer.Instance);
+        var excessive = Ordered(Definitions).Select(pair => (Definition: pair.Value, Location: DefinitionLocation(pair.Key)))
+            .Prepend((Definition: Root, Location: RootLocation))
+            .Select(start => FindExcessive(start.Definition, start.Location, 1))
+            .FirstOrDefault(location => location is not null);
+        return new ValidationReport(excessive is null
             ? []
-            : [new ValidationDiagnostic(ConfigurationCodes.ExcessiveDepth, level[0].Location, DepthMessage)]);
+            : [new ValidationDiagnostic(ConfigurationCodes.ExcessiveDepth, excessive, DepthMessage)]);
+
+        // Recurses at most one level beyond the limit.
+        ValidationLocation? FindExcessive(ConfigurationDefinition definition, ValidationLocation location, int depth)
+        {
+            if (depth > MaximumDepth)
+                return location;
+            if (heights.TryGetValue(definition, out var height) && depth + height - 1 <= MaximumDepth)
+                return null;
+            height = 1;
+            foreach (var (child, childLocation) in NestedDefinitions(definition, location, follow))
+            {
+                if (FindExcessive(child, childLocation, depth + 1) is ValidationLocation found)
+                    return found;
+                height = Math.Max(height, heights[child] + 1);
+            }
+            heights[definition] = height;
+            return null;
+        }
     }
 
-    private List<(ConfigurationDefinition Definition, ValidationLocation Location)> NextLevel(
-        List<(ConfigurationDefinition Definition, ValidationLocation Location)> level, bool follow)
+    // The definitions one level below the owner, directly or in lists and data.
+    private IEnumerable<(ConfigurationDefinition Definition, ValidationLocation Location)> NestedDefinitions(
+        ConfigurationDefinition owner, ValidationLocation location, bool follow)
     {
-        var next = new List<(ConfigurationDefinition, ValidationLocation)>();
-        var seen = new HashSet<ConfigurationDefinition>(ReferenceEqualityComparer.Instance);
-        var pending = new Queue<(ConfigurationValue Value, ValidationLocation Location)>(
-            level.SelectMany(owner => Children(owner.Definition, owner.Location)));
+        var pending = new Queue<(ConfigurationValue Value, ValidationLocation Location)>(Children(owner, location));
         while (pending.TryDequeue(out var entry))
         {
             switch (entry.Value)
             {
                 case ConfigurationDefinition child:
-                    if (seen.Add(child))
-                        next.Add((child, entry.Location));
+                    yield return (child, entry.Location);
                     break;
                 case Reference link:
-                    if (follow && Definitions.TryGetValue(link.Id, out var target) && seen.Add(target))
-                        next.Add((target, DefinitionLocation(link.Id)));
+                    if (follow && Definitions.TryGetValue(link.Id, out var target))
+                        yield return (target, DefinitionLocation(link.Id));
                     break;
                 default:
                     foreach (var nested in Children(entry.Value, entry.Location))
@@ -262,7 +278,6 @@ public sealed record ConfigurationDocument
                     break;
             }
         }
-        return next;
     }
 
     /// <summary>The values directly inside a value with their locations, by ordinal key or ascending index. References are not followed.</summary>

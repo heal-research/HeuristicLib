@@ -133,46 +133,46 @@ public static class ConfigurationJson
 
     internal static ConfigurationDocument ReadDocument(JsonElement json)
     {
-        var fields = Fields(json, "$", "version", "root", "definitions");
+        var fields = Fields(json, Place.Root, "version", "root", "definitions");
         if (!fields.TryGetValue("version", out var version) || version.ValueKind != JsonValueKind.Number
             || !version.TryGetInt32(out var number) || number < 1)
         {
-            throw Error("$.version", "Expected a positive integer version.");
+            throw Error(Place.Root.At("version"), "Expected a positive integer version.");
         }
         if (!fields.TryGetValue("root", out var root))
         {
-            throw Error("$.root", "Missing root definition.");
+            throw Error(Place.Root.At("root"), "Missing root definition.");
         }
-        return new ConfigurationDocument(ReadDefinition(root, "$.root"),
+        return new ConfigurationDocument(ReadDefinition(root, Place.Root.At("root")),
             fields.TryGetValue("definitions", out var definitions)
-                ? ReadMap(Fields(definitions, "$.definitions"), "$.definitions", ReadDefinition)
+                ? ReadMap(Fields(definitions, Place.Root.At("definitions")), Place.Root.At("definitions"), ReadDefinition)
                 : default, number);
     }
 
-    private static ConfigurationDefinition ReadDefinition(JsonElement element, string path)
+    private static ConfigurationDefinition ReadDefinition(JsonElement element, Place path)
     {
         return ReadDefinitionFields(Fields(element, path), path);
     }
 
-    private static ConfigurationDefinition ReadDefinitionFields(Dictionary<string, JsonElement> fields, string path)
+    private static ConfigurationDefinition ReadDefinitionFields(Dictionary<string, JsonElement> fields, Place path)
     {
         var unexpected = fields.Keys.FirstOrDefault(key => key is not ("type" or "parameters"));
         if (unexpected is not null)
         {
-            throw Error($"{path}.{unexpected}", "Unexpected definition field.");
+            throw Error(path.At(unexpected), "Unexpected definition field.");
         }
         if (!fields.TryGetValue("type", out var type))
         {
-            throw Error($"{path}.type", "Missing definition type.");
+            throw Error(path.At("type"), "Missing definition type.");
         }
-        var parametersPath = $"{path}.parameters";
-        return new ConfigurationDefinition(Name(type, $"{path}.type"),
+        var parametersPath = path.At("parameters");
+        return new ConfigurationDefinition(Name(type, path.At("type")),
             fields.TryGetValue("parameters", out var parameters)
                 ? ReadMap(Fields(parameters, parametersPath), parametersPath, ReadValue)
                 : default);
     }
 
-    private static Value ReadValue(JsonElement element, string path)
+    private static Value ReadValue(JsonElement element, Place path)
     {
         switch (element.ValueKind)
         {
@@ -193,7 +193,7 @@ public static class ConfigurationJson
                     : throw Error(path, "Expected a finite real number that does not round to zero.");
             case JsonValueKind.Array:
                 return new Value.Sequence([.. element.EnumerateArray()
-                    .Select((item, i) => ReadValue(item, $"{path}[{i}]"))]);
+                    .Select((item, i) => ReadValue(item, path.At(i)))]);
             default:
                 return ReadObject(Fields(element, path), path);
         }
@@ -216,7 +216,7 @@ public static class ConfigurationJson
 
     private static bool IsReserved(string key) => ReservedKeys.Contains(key);
 
-    private static Value ReadObject(Dictionary<string, JsonElement> fields, string path)
+    private static Value ReadObject(Dictionary<string, JsonElement> fields, Place path)
     {
         var tag = fields.Keys.FirstOrDefault(IsReserved);
         if (tag is null)
@@ -229,10 +229,10 @@ public static class ConfigurationJson
         }
         if (fields.Count != 1)
         {
-            throw Error($"{path}.{fields.Keys.First(key => key != tag)}", $"Unexpected field alongside {tag}.");
+            throw Error(path.At(fields.Keys.First(key => key != tag)), $"Unexpected field alongside {tag}.");
         }
         var element = fields[tag];
-        var location = $"{path}.{tag}";
+        var location = path.At(tag);
         if (tag == "$data")
         {
             return new Value.Data(ReadMap(Fields(element, location), location, ReadValue, allowBlank: true));
@@ -256,7 +256,7 @@ public static class ConfigurationJson
         };
     }
 
-    private static Value.DecimalNumber ReadDecimal(string text, string path)
+    private static Value.DecimalNumber ReadDecimal(string text, Place path)
     {
         const NumberStyles style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
         // TryParse can round excess fractional digits. Only trailing zeroes can be dropped losslessly.
@@ -269,7 +269,7 @@ public static class ConfigurationJson
         return new Value.DecimalNumber(number);
     }
 
-    private static Dictionary<string, JsonElement> Fields(JsonElement element, string path, params string[] allowed)
+    private static Dictionary<string, JsonElement> Fields(JsonElement element, Place path, params string[] allowed)
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
@@ -281,18 +281,18 @@ public static class ConfigurationJson
             var name = Decode(() => property.Name, path);
             if (allowed.Length > 0 && !allowed.Contains(name))
             {
-                throw Error($"{path}.{name}", "Unexpected document field.");
+                throw Error(path.At(name), "Unexpected document field.");
             }
             if (!fields.TryAdd(name, property.Value))
             {
-                throw Error($"{path}.{name}", "Duplicate field.");
+                throw Error(path.At(name), "Duplicate field.");
             }
         }
         return fields;
     }
 
-    private static ValueMap<string, T> ReadMap<T>(Dictionary<string, JsonElement> fields, string path,
-        Func<JsonElement, string, T> read, bool allowBlank = false) where T : Value
+    private static ValueMap<string, T> ReadMap<T>(Dictionary<string, JsonElement> fields, Place path,
+        Func<JsonElement, Place, T> read, bool allowBlank = false) where T : Value
     {
         ValueMap<string, T> result = default;
         foreach (var (key, element) in fields)
@@ -301,19 +301,19 @@ public static class ConfigurationJson
             {
                 throw Error(path, "Expected a nonblank key.");
             }
-            result = result.SetItem(key, read(element, $"{path}.{key}"));
+            result = result.SetItem(key, read(element, path.At(key)));
         }
         return result;
     }
 
-    private static string Name(JsonElement element, string path)
+    private static string Name(JsonElement element, Place path)
     {
         var text = element.ValueKind == JsonValueKind.String ? Decode(element.GetString, path) : null;
         return string.IsNullOrWhiteSpace(text) ? throw Error(path, "Expected a nonblank string.") : text;
     }
 
     // A parsed document accepts an escaped unpaired surrogate until its text is read.
-    private static string Decode(Func<string?> read, string path)
+    private static string Decode(Func<string?> read, Place path)
     {
         try
         {
@@ -325,9 +325,32 @@ public static class ConfigurationJson
         }
     }
 
-    private static JsonException Error(string path, string message)
+    private static JsonException Error(Place path, string message)
     {
-        return new JsonException($"{path}: {message}", path, null, null);
+        var text = path.ToString();
+        return new JsonException($"{text}: {message}", text, null, null);
+    }
+
+    /// <summary>Where a value is, which only an error spells out. Otherwise, each value below a long key would copy the key.</summary>
+    private sealed class Place(string step, Place? parent = null)
+    {
+        private readonly string step = step;
+        private readonly Place? parent = parent;
+
+        public static Place Root { get; } = new("$");
+
+        public Place At(string field) => new($".{field}", this);
+
+        public Place At(int item) => new($"[{item}]", this);
+
+        public override string ToString()
+        {
+            var steps = new Stack<string>();
+            for (var place = this; place is not null; place = place.parent)
+                steps.Push(place.step);
+
+            return string.Concat(steps);
+        }
     }
 }
 
